@@ -6,12 +6,12 @@ the changes to make, in order, when traffic needs them. Load limits and their de
 are in [PRODUCTION.md](./PRODUCTION.md#load-and-abuse-limits); where code lives is
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-Today: one `app` machine (shared CPU, 1 GB, one uvicorn process, one event loop) and one
+Today: one `app` machine (shared CPU, 2 GB, one uvicorn process, one event loop) and one
 `worker` (512 MB). Both talk to the same Neon Postgres (through its `-pooler` host),
 Upstash Redis and R2. Scale out by adding machines (`fly scale count app=N worker=M`),
 not uvicorn `--workers`: every per-process item below would multiply inside one machine
 (three more SymPy processes per uvicorn worker, a socket cap per process, one more
-signal hook) and the 1 GB budget is sized for one.
+signal hook) and the 2 GB budget is sized for one.
 
 ## Already safe on N app machines and M workers
 
@@ -79,8 +79,9 @@ Everything a turn or a request must agree on across machines lives in Redis or P
   saturation report logs each pool's fill. Prompt building and the finalize passes' text
   work still run on the loop.
 - **Memory.** About 270–400 MB for the API plus 90–150 MB per SymPy worker and about
-  70 MB per document worker once one starts (PRODUCTION.md); hence 1 GB per `app`
-  machine.
+  70 MB per document worker once one starts (PRODUCTION.md), about 990 MB at peak on
+  Python 3.12; Python 3.14 takes 11–14% more, about 1.1 GB, so each `app` machine has
+  2 GB.
 
 ## Changes for scaling out, most useful first
 
