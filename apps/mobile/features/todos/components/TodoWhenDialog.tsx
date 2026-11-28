@@ -9,6 +9,7 @@ import { RECURRENCE_RULES } from "@/lib/api/types";
 import { timeFromDate, withTimeOfDay } from "@/lib/datetime/clockDial";
 import { formatDate } from "@/lib/datetime/format";
 import { selection } from "@/lib/haptics";
+import type { Translate } from "@/lib/i18n/translate";
 import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
 import { Type, Weight } from "@/lib/type";
@@ -30,6 +31,14 @@ type Props = {
 /** What the calendar holds while it is open: nothing is the to-do's until OK. */
 type Pending = { date: Date; hasTime: boolean; repeat: RecurrenceRule | null };
 
+/** The repeat choices: none, then each rule. */
+function repeatOptions(t: Translate) {
+  return [
+    { key: "none", label: t("todos.repeat_none") },
+    ...RECURRENCE_RULES.map((rule) => ({ key: rule, label: t(repeatMessageKey(rule)) })),
+  ];
+}
+
 function startOfToday(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -43,8 +52,6 @@ function startOfToday(): Date {
  */
 export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Props) {
   const { t } = useTranslation();
-  const C = useTheme();
-  const s = useMemo(() => makeStyles(C), [C]);
   const [step, setStep] = useState<"date" | "time" | "repeat" | null>(null);
   const [pending, setPending] = useState<Pending>({ date: new Date(), hasTime: false, repeat: null });
 
@@ -73,24 +80,6 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
   const keepDay = (draft: Date) =>
     setPending((current) => ({ ...current, date: current.hasTime ? withCalendarDate(current.date, draft) : draft }));
 
-  const row = (icon: IconName, label: string, value: string, onPress: () => void, testID: string) => (
-    <Pressable
-      style={({ pressed }) => [s.row, pressed && s.pressed]}
-      onPress={() => {
-        selection();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}, ${value}`}
-      testID={testID}
-    >
-      <Icon name={icon} size={IconSize.sm} color={C.textSecondary} />
-      <Text style={s.label}>{label}</Text>
-      <Text style={s.value} numberOfLines={1}>{value}</Text>
-      <Icon name="chevron-right" size={IconSize.xs} color={C.textTertiary} />
-    </Pressable>
-  );
-
   return (
     <>
       <DatePickerDialog
@@ -114,14 +103,20 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
         testID="todo-when"
         footer={(draft) => (
           <View>
-            {row("clock", t("todos.time_label"), pending.hasTime ? formatDate(pending.date, "time") : t("todos.no_time"), () => {
-              keepDay(draft);
-              setStep("time");
-            }, "todo-when-time")}
-            {row("repeat", t("todos.repeat_label"), t(repeatMessageKey(pending.repeat)), () => {
-              keepDay(draft);
-              setStep("repeat");
-            }, "todo-when-repeat")}
+            <WhenRow
+              icon="clock"
+              label={t("todos.time_label")}
+              value={pending.hasTime ? formatDate(pending.date, "time") : t("todos.no_time")}
+              onPress={() => { keepDay(draft); setStep("time"); }}
+              testID="todo-when-time"
+            />
+            <WhenRow
+              icon="repeat"
+              label={t("todos.repeat_label")}
+              value={t(repeatMessageKey(pending.repeat))}
+              onPress={() => { keepDay(draft); setStep("repeat"); }}
+              testID="todo-when-repeat"
+            />
           </View>
         )}
       />
@@ -145,15 +140,41 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
       />
       <SelectMenu
         visible={step === "repeat"}
-        options={[
-          { key: "none", label: t("todos.repeat_none") },
-          ...RECURRENCE_RULES.map((rule) => ({ key: rule, label: t(repeatMessageKey(rule)) })),
-        ]}
+        options={repeatOptions(t)}
         selectedKey={pending.repeat ?? "none"}
         onSelect={(key) => setPending((current) => ({ ...current, repeat: key === "none" ? null : (key as RecurrenceRule) }))}
         onClose={() => setStep("date")}
       />
     </>
+  );
+}
+
+/** A row under the days: what it sets, its value, and a chevron to the window that sets it. */
+function WhenRow({ icon, label, value, onPress, testID }: {
+  icon: IconName;
+  label: string;
+  value: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const C = useTheme();
+  const s = useMemo(() => makeStyles(C), [C]);
+  return (
+    <Pressable
+      style={({ pressed }) => [s.row, pressed && s.pressed]}
+      onPress={() => {
+        selection();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${value}`}
+      testID={testID}
+    >
+      <Icon name={icon} size={IconSize.sm} color={C.textSecondary} />
+      <Text style={s.label}>{label}</Text>
+      <Text style={s.value} numberOfLines={1}>{value}</Text>
+      <Icon name="chevron-right" size={IconSize.xs} color={C.textTertiary} />
+    </Pressable>
   );
 }
 

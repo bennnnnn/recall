@@ -67,7 +67,6 @@ jest.mock("@/ui/overlay/Sheet", () => {
       (visible ? <View>{children}</View> : null),
   };
 });
-jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const original = new Date(2026, 8, 4, 9, 30);
 const timed = (date: Date) => ({ date, hasTime: true });

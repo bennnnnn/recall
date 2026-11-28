@@ -11,7 +11,7 @@ export type SubtaskDraft = { key: string; id?: string; content: string; checked:
 
 let nextKey = 0;
 /** A key for a line made on this phone; never sent. */
-export function newSubtaskKey(): string {
+function newSubtaskKey(): string {
   nextKey += 1;
   return `new-subtask-${nextKey}`;
 }

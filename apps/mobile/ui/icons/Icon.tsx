@@ -35,7 +35,7 @@ type Props = {
 };
 
 /** A glyph's straight line as a path, end to end. */
-export function linePath(attrs: Readonly<Record<string, string>>): string {
+export function lineAsPathData(attrs: Readonly<Record<string, string>>): string {
   return `M${attrs.x1 ?? 0} ${attrs.y1 ?? 0}L${attrs.x2 ?? 0} ${attrs.y2 ?? 0}`;
 }
 
@@ -87,7 +87,7 @@ export const Icon = memo(function Icon({
           : nodes?.map(([tag, attrs], index) => {
               // A straight line is drawn as a path: react-native-svg's <Line> left share's two
               // connecting strokes (decimal ends, 8.59 13.51) undrawn, three loose dots.
-              if (tag === "line") return <Path key={index} d={linePath(attrs)} fill="none" />;
+              if (tag === "line") return <Path key={index} d={lineAsPathData(attrs)} fill="none" />;
               const Element = ELEMENTS[tag];
               return (
                 <Element

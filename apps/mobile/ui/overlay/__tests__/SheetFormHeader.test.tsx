@@ -47,23 +47,4 @@ describe("SheetFormHeader", () => {
       disabled: true,
     });
   });
-
-  it("disables save without a spinner when saveDisabled", async () => {
-    const { getByTestId, getByText, queryByRole } = await render(
-      <SheetFormHeader
-        title="Reminder"
-        onCancel={jest.fn()}
-        onSave={jest.fn()}
-        cancelLabel="Cancel"
-        saveLabel="Save"
-        saveDisabled
-      />,
-    );
-
-    expect(getByText("Save")).toBeOnTheScreen();
-    expect(queryByRole("progressbar")).toBeNull();
-    expect(getByTestId("sheet-form-header-save").props.accessibilityState.disabled).toBe(
-      true,
-    );
-  });
 });

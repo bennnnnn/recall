@@ -68,31 +68,15 @@ export function TodoSubtaskList({ items, onChange, editable = true, tickable = f
     <View style={s.list}>
       {items.map((item) => (
         <View key={item.key} style={s.line}>
-          {tickable ? (
-            <Pressable
-              disabled={!editable}
-              hitSlop={Space.xs}
-              onPress={() => {
-                selection();
-                if (onTick) onTick(item);
-                else update(item.key, { checked: !item.checked });
-              }}
-              accessibilityRole="checkbox"
-              accessibilityLabel={item.content || t("todos.subtask_placeholder")}
-              accessibilityState={{ checked: item.checked, disabled: !editable }}
-            >
-              <Icon
-                name={item.checked ? "check-circle-filled" : "circle"}
-                size={IconSize.sm}
-                color={item.checked ? C.primary : C.textTertiary}
-              />
-            </Pressable>
-          ) : (
-            // A new to-do's line is not done yet: a plain mark, nothing to tick or to hear.
-            <View accessible={false} importantForAccessibility="no-hide-descendants">
-              <Icon name="circle" size={IconSize.sm} color={C.textTertiary} />
-            </View>
-          )}
+          <SubtaskMark
+            item={item}
+            tickable={tickable}
+            editable={editable}
+            onTick={() => {
+              if (onTick) onTick(item);
+              else update(item.key, { checked: !item.checked });
+            }}
+          />
           {editable ? (
             <TextInput
               ref={(node) => {
@@ -133,6 +117,44 @@ export function TodoSubtaskList({ items, onChange, editable = true, tickable = f
         </View>
       ))}
     </View>
+  );
+}
+
+/** A line's mark: a checkbox on the to-do's page, a plain circle on a new to-do. */
+function SubtaskMark({ item, tickable, editable, onTick }: {
+  item: SubtaskDraft;
+  tickable: boolean;
+  editable: boolean;
+  onTick: () => void;
+}) {
+  const { t } = useTranslation();
+  const C = useTheme();
+  if (!tickable) {
+    // A new to-do's line is not done yet: a plain mark, nothing to tick or to hear.
+    return (
+      <View accessible={false} importantForAccessibility="no-hide-descendants">
+        <Icon name="circle" size={IconSize.sm} color={C.textTertiary} />
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      disabled={!editable}
+      hitSlop={Space.xs}
+      onPress={() => {
+        selection();
+        onTick();
+      }}
+      accessibilityRole="checkbox"
+      accessibilityLabel={item.content || t("todos.subtask_placeholder")}
+      accessibilityState={{ checked: item.checked, disabled: !editable }}
+    >
+      <Icon
+        name={item.checked ? "check-circle-filled" : "circle"}
+        size={IconSize.sm}
+        color={item.checked ? C.primary : C.textTertiary}
+      />
+    </Pressable>
   );
 }
 

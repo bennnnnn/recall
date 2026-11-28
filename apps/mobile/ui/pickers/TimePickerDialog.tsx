@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -152,60 +152,23 @@ export function TimePickerDialog({
     if (!confirmed.current) onCancel();
   };
 
-  const readoutBox = (part: ClockMode) => {
-    const active = typing ? focused === part : mode === part;
-    const text = part === "hour" ? hourLabel(draft.hour, is24Hour) : pad2(draft.minute);
-    const label = t(part === "hour" ? "picker.hour" : "picker.minute");
-    if (typing) {
-      const invalid = part === "hour" ? typedHour == null : typedMinute == null;
-      return (
-        <View style={s.field}>
-          <TextInput
-            value={part === "hour" ? hourText : minuteText}
-            onChangeText={part === "hour" ? setHourText : setMinuteText}
-            onFocus={() => setFocused(part)}
-            onBlur={() => setFocused((current) => (current === part ? null : current))}
-            keyboardType="number-pad"
-            maxLength={2}
-            selectTextOnFocus
-            autoFocus={part === "hour"}
-            maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
-            style={[
-              s.box,
-              s.boxInput,
-              { width: boxWidth, height: boxHeight },
-              active && s.boxActive,
-              active && s.boxInputFocused,
-              invalid && s.boxInvalid,
-            ]}
-            accessibilityLabel={label}
-            testID={`${testID}-${part}-input`}
-          />
-          <Text style={s.fieldCaption}>{label}</Text>
-        </View>
-      );
-    }
-    return (
-      <Pressable
-        onPress={() => {
-          if (mode !== part) selection();
-          setMode(part);
-        }}
-        style={[s.box, { width: boxWidth, height: boxHeight }, active && s.boxActive]}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${text}`}
-        accessibilityState={{ selected: active }}
-        testID={`${testID}-${part}`}
-      >
-        <Text
-          style={[s.boxText, active && s.boxTextActive]}
-          maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
-        >
-          {text}
-        </Text>
-      </Pressable>
-    );
-  };
+  const readoutBox = (part: ClockMode) => (
+    <ReadoutBox
+      part={part}
+      typing={typing}
+      active={typing ? focused === part : mode === part}
+      text={part === "hour" ? hourLabel(draft.hour, is24Hour) : pad2(draft.minute)}
+      typed={part === "hour" ? hourText : minuteText}
+      invalid={part === "hour" ? typedHour == null : typedMinute == null}
+      onChangeTyped={part === "hour" ? setHourText : setMinuteText}
+      setFocused={setFocused}
+      onSelect={setMode}
+      width={boxWidth}
+      height={boxHeight}
+      styles={s}
+      testID={testID}
+    />
+  );
 
   return (
     <Dialog
@@ -256,22 +219,7 @@ export function TimePickerDialog({
         </View>
         {readoutBox("minute")}
         {is24Hour ? null : (
-          <View style={[s.period, { height: boxHeight }]} accessibilityRole="radiogroup">
-            {([false, true] as const).map((isPm) => (
-              <Pressable
-                key={isPm ? "pm" : "am"}
-                onPress={() => setPeriod(isPm)}
-                style={[s.periodHalf, isPm && s.periodSplit, pm === isPm && s.periodActive]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: pm === isPm }}
-                testID={`${testID}-${isPm ? "pm" : "am"}`}
-              >
-                <Text style={[s.periodText, pm === isPm && s.periodTextActive]}>
-                  {isPm ? periods.pm : periods.am}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <PeriodToggle pm={pm} periods={periods} height={boxHeight} onPick={setPeriod} styles={s} testID={testID} />
         )}
       </View>
 
@@ -311,6 +259,108 @@ export function TimePickerDialog({
         </View>
       ) : null}
     </Dialog>
+  );
+}
+
+/**
+ * The hour or the minute box: tapped, the dial sets it; while typing, a field that takes two
+ * digits, red when they are no time.
+ */
+function ReadoutBox({
+  part, typing, active, text, typed, invalid, onChangeTyped, setFocused, onSelect, width, height, styles: s, testID,
+}: {
+  part: ClockMode;
+  typing: boolean;
+  active: boolean;
+  text: string;
+  typed: string;
+  invalid: boolean;
+  onChangeTyped: (text: string) => void;
+  setFocused: Dispatch<SetStateAction<ClockMode | null>>;
+  onSelect: (part: ClockMode) => void;
+  width: number;
+  height: number;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  const label = t(part === "hour" ? "picker.hour" : "picker.minute");
+  if (typing) {
+    return (
+      <View style={s.field}>
+        <TextInput
+          value={typed}
+          onChangeText={onChangeTyped}
+          onFocus={() => setFocused(part)}
+          onBlur={() => setFocused((current) => (current === part ? null : current))}
+          keyboardType="number-pad"
+          maxLength={2}
+          selectTextOnFocus
+          autoFocus={part === "hour"}
+          maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+          style={[
+            s.box,
+            s.boxInput,
+            { width, height },
+            active && s.boxActive,
+            active && s.boxInputFocused,
+            invalid && s.boxInvalid,
+          ]}
+          accessibilityLabel={label}
+          testID={`${testID}-${part}-input`}
+        />
+        <Text style={s.fieldCaption}>{label}</Text>
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => {
+        if (!active) selection();
+        onSelect(part);
+      }}
+      style={[s.box, { width, height }, active && s.boxActive]}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${text}`}
+      accessibilityState={{ selected: active }}
+      testID={`${testID}-${part}`}
+    >
+      <Text
+        style={[s.boxText, active && s.boxTextActive]}
+        maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+      >
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** AM over PM beside the boxes, on a 12-hour clock. */
+function PeriodToggle({ pm, periods, height, onPick, styles: s, testID }: {
+  pm: boolean;
+  periods: { am: string; pm: string };
+  height: number;
+  onPick: (pm: boolean) => void;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <View style={[s.period, { height }]} accessibilityRole="radiogroup">
+      {([false, true] as const).map((isPm) => (
+        <Pressable
+          key={isPm ? "pm" : "am"}
+          onPress={() => onPick(isPm)}
+          style={[s.periodHalf, isPm && s.periodSplit, pm === isPm && s.periodActive]}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: pm === isPm }}
+          testID={`${testID}-${isPm ? "pm" : "am"}`}
+        >
+          <Text style={[s.periodText, pm === isPm && s.periodTextActive]}>
+            {isPm ? periods.pm : periods.am}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 
