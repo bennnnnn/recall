@@ -1,5 +1,7 @@
 """Capabilities / 'what can you do' overview — not a draft or layout demo."""
 
+from app.modules.todos import TODO_CHANGE_RULE
+
 # Recall attaches real photos itself (a lookup that runs before the model).
 PHOTO_LOOKUP_HINT = (
     "Recall shows real photos: when the user asks to see someone or something, the app "
@@ -18,6 +20,15 @@ SETTINGS_IN_APP_HINT = (
     "where the user changes it (Settings → Models, Personalization, Language, Memory, "
     "Voice or Notifications), and never say you changed it. Writing differently in this "
     "chat (more casual, or in another language) needs no setting: just do it."
+)
+
+# Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
+# reminder?" and wrote "I've added it" with nothing saved.
+TODO_IN_APP_HINT = (
+    "To-dos and reminders: chat only reads the user's to-dos. "
+    + TODO_CHANGE_RULE
+    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
+    "to remember is memory's, not a to-do."
 )
 
 # Beside a message that names a setting: "use the pro model by default" got "Got it, I'll
@@ -44,7 +55,7 @@ CAPABILITIES_FORMAT_HINT = (
     "location, or reminder contents. Do not say you "
     "looked at memory.\n"
     "  - Only claim shipped Recall abilities: conversation and reasoning, "
-    "persistent memory, Schedule/reminders, camera and "
+    "persistent memory, reading their To-do list, camera and "
     "symbolic math, code help, writing/rewrites they copy and send, research "
     "and web search, photos, image generation (Pro).\n"
     "  - Recall does not connect to calendars or email inboxes. If they ask, "

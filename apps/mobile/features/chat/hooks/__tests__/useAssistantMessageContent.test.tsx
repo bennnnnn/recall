@@ -61,3 +61,30 @@ describe("useAssistantMessageContent markdownPresented", () => {
     expect(await presented(row(SAVED_ID, AFTER_CUTOVER), { isUser: true })).toBe(false);
   });
 });
+
+describe("useAssistantMessageContent old reminder card", () => {
+  const card = '```reminder_proposal\n{"proposal_id":"p1","items":[]}\n```';
+
+  async function shown(content: string) {
+    const message: Message = { ...row(SAVED_ID, AFTER_CUTOVER), content };
+    const { result } = await renderHook(() =>
+      useAssistantMessageContent({ message, layoutFrozen: false, isGenerating: false, isUser: false }),
+    );
+    return result.current;
+  }
+
+  it("shows a card-only reply as the To-do line", async () => {
+    const result = await shown(card);
+    // The line is the translated `todos.change_in_todo` (tests read keys as their text).
+    expect(result.markdownContent).toBe("todos.change_in_todo");
+    expect(result.hasMarkdown).toBe(true);
+    expect(result.showTodoLink).toBe(true);
+  });
+
+  it("puts the To-do line under the text above the card", async () => {
+    const result = await shown(`Want it on your list?\n\n${card}`);
+    expect(result.markdownContent).toBe(
+      "Want it on your list?\n\ntodos.change_in_todo",
+    );
+  });
+});
