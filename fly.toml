@@ -89,8 +89,10 @@ kill_timeout = 45
 
 [[vm]]
   # The API warms SYMPY_MAX_WORKERS (3) SymPy worker processes at boot: about
-  # 270-400 MB for the API plus 90-150 MB per worker (docs/PRODUCTION.md).
-  memory = "1gb"
+  # 270-400 MB for the API plus 90-150 MB per worker and 70 MB per document
+  # worker on Python 3.12, about 990 MB at peak. Python 3.14 takes 11-14% more,
+  # about 1.1 GB, past a 1 GB machine, hence 2 GB (docs/PRODUCTION.md).
+  memory = "2gb"
   cpu_kind = "shared"
   cpus = 1
   processes = ["app"]

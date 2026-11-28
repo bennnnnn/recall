@@ -739,8 +739,11 @@ or `[env]` only when you have a measured reason.
 **Memory:** the API warms `SYMPY_MAX_WORKERS` (3) SymPy workers at boot, each
 its own process. Measured PSS: the API about 270 MB at boot and 400 MB under
 load; each worker 90–150 MB (150 once a chemistry fence loads RDKit). That is
-550–850 MB, more than a 512 MB machine without swap, so `fly.toml` gives the
-`app` machine 1 GB. On 512 MB, run `SYMPY_MAX_WORKERS=1` and accept that a
+550–850 MB, more than a 512 MB machine without swap. With both document
+workers running the peak was about 990 MB on Python 3.12, and Python 3.14 takes
+11–14% more (importing the API: 355 MB RSS against 312 MB; the three warmed
+SymPy workers: 527 MB against 473 MB), about 1.1 GB, past a 1 GB machine. So
+`fly.toml` gives the `app` machine 2 GB. On 512 MB, run `SYMPY_MAX_WORKERS=1` and accept that a
 second maths turn inside the 2 s slot wait gets an unverified answer.
 Documents parse and PDF pages render in their own processes
 (`DOCUMENT_POOL_WORKERS`, 2), each about 70 MB, started on a machine's first
