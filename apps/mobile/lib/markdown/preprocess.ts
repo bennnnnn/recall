@@ -52,6 +52,7 @@ import { applyOutsideFences } from "@/lib/fence/scan";
 import { layoutCalculations } from "@/lib/markdown/calculationLayout";
 import { presentAssistantMarkdown } from "@/lib/markdown/presentation";
 import { isWorkedReply } from "@/lib/markdown/workoutSection";
+import { nameLines } from "@/lib/markdown/nameLines";
 import { repairBrokenMarkdownLinks } from "@/lib/markdown/replyLinks";
 
 export { markdownHasNestedMathView, splitInlineMath } from "@/lib/markdown/inlineMath";
@@ -85,6 +86,8 @@ export function preprocessMarkdown(
   const worked = options.workedAbove === true || isWorkedReply(content);
   // SMILES ("CC(=O)O") becomes code first: the maths passes read "(=O)" as maths.
   let out = codeNotation(repairBrokenMarkdownLinks(content));
+  // A recommended name on its own line, before the list and paragraph passes read the lines.
+  out = nameLines(out);
   out = trimBoldDelimiterWhitespace(out);
   // Do this before math normalization can reinterpret a punctuation-only
   // continuation line.
