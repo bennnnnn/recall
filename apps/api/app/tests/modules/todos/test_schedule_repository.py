@@ -109,3 +109,27 @@ async def test_one_statement_stamps_a_page_and_skips_a_row_changed_since(db_sess
     await db_session.refresh(edited)
     assert kept.notification_sent_at == sent_at
     assert edited.notification_sent_at is None
+
+
+@pytest.mark.asyncio
+async def test_a_rolled_over_occurrence_starts_its_checklist_over(db_session):
+    """Moved on without being ticked, the next occurrence's lines are all unticked, ids and
+    order kept; a to-do with nothing ticked keeps its checklist as it is."""
+    ticked, plain = await _new_todo(db_session), await _new_todo(db_session)
+    lines = [
+        {"id": "a1", "content": "Stretch", "checked": True},
+        {"id": "b2", "content": "Run", "checked": False},
+        {"id": "c3", "content": "Shower", "checked": True},
+    ]
+    ticked.subtasks = lines
+    plain.subtasks = [{"id": "d4", "content": "Read", "checked": False}]
+    await db_session.flush()
+    snapshots = [TodoScheduleSnapshot.from_todo(todo) for todo in [ticked, plain]]
+    moved = await advance_schedules_if_current(
+        db_session, [(snapshot, snapshot.due_at + timedelta(days=1)) for snapshot in snapshots]
+    )
+    assert moved == 2
+    await db_session.refresh(ticked)
+    await db_session.refresh(plain)
+    assert ticked.subtasks == [{**line, "checked": False} for line in lines]
+    assert plain.subtasks == [{"id": "d4", "content": "Read", "checked": False}]

@@ -7,8 +7,9 @@ moved in between no longer matches its copy and is left alone.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from app.models.orm import TodoItem
@@ -46,6 +47,9 @@ class TodoScheduleSnapshot:
     recurrence_rule: str | None
     checked: bool
     notification_sent_at: datetime | None
+    # Its checklist as read: moving it to the next occurrence unticks every line. Not part of
+    # the row's identity (``_matches``), nor of the snapshot's equality.
+    subtasks: tuple[dict[str, Any], ...] = field(default=(), compare=False)
 
     @classmethod
     def from_todo(cls, todo: TodoItem) -> TodoScheduleSnapshot:
@@ -57,4 +61,5 @@ class TodoScheduleSnapshot:
             todo.recurrence_rule,
             todo.checked,
             todo.notification_sent_at,
+            tuple(todo.subtasks or ()),
         )

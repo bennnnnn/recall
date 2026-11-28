@@ -92,13 +92,18 @@ jest.mock("@/features/todos/components/TodosScrollList", () => ({ TodosScrollLis
 } }));
 jest.mock("@/features/todos/components/TodosListHeader", () => ({ TodosListHeader: (props: typeof mockHeader) => { mockHeader = props; return null; } }));
 jest.mock("@/features/todos/components/TodosListMenu", () => ({ TodosListMenu: (props: typeof mockListMenu) => { mockListMenu = props; return null; } }));
+let mockDetailMenu: { onMarkDone: () => void } | undefined;
+jest.mock("@/features/todos/components/TodoDetailMenu", () => ({
+  TodoDetailMenu: (props: { onMarkDone: () => void }) => { mockDetailMenu = props; return null; },
+}));
+const mockToggle = jest.fn(async () => undefined);
 jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: (params: typeof mockActionParams) => {
   mockActionParams = params;
   return {
     busyTodoIds: new Set(),
     editingTodo: mockEditingTodo,
     savingTodo: false,
-    handleToggle: jest.fn(),
+    handleToggle: mockToggle,
     openTodoEditor: mockOpenTodo,
     handleDeleteItem: jest.fn(),
     closeTodoEditor: jest.fn(),
@@ -420,4 +425,19 @@ it("gives an open to-do's page the whole screen", async () => {
   const root = ui.toJSON() as { children: { props: { style?: unknown } }[] };
   const cover = root.children[0]!;
   expect(StyleSheet.flatten(cover.props.style as never)?.flex).toBeUndefined();
+});
+
+// Mark done on a repeating to-do's page: it moves to its next date, its checklist unticked. The
+// page reads it again, so leaving does not save its old date and ticks back over it.
+it("reads the page's to-do again after Mark done from its menu", async () => {
+  const before = { ...todoAt("todo-1", 0), recurrence_rule: "weekly" };
+  mockTodos = [before];
+  mockEditingTodo = before;
+  await render(<TodosScreen />);
+  const moved = { ...before, due_at: todoAt("todo-1", 7).due_at };
+  mockToggle.mockImplementationOnce(async () => { mockTodos = [moved]; });
+  await act(async () => { mockDetailMenu?.onMarkDone(); });
+  await act(async () => {});
+  expect(mockToggle).toHaveBeenCalledWith(before);
+  expect(mockOpenTodo).toHaveBeenLastCalledWith(moved);
 });

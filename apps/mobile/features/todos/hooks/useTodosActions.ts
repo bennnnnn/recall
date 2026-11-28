@@ -13,6 +13,7 @@ import {
   beginTodoMutation,
   getTodoMutationState,
   setQuietTodoMutation,
+  untilRowSettles,
 } from "@/features/todos/model/todoMutationState";
 import { DEFAULT_TOPIC } from "@/features/todos/model/todoTopics";
 import { createAttemptKey, createAttempts, type CreateAttempts } from "@/features/todos/model/createAttempt";
@@ -116,12 +117,22 @@ export function useTodosActions({ token, userId, todos, getTodos,
     if (isSameOwner()) void refresh({ silent: true, force: true, afterPending: true });
   }, [isSameOwner, refresh]);
 
+  // Each to-do's sub-task saves, in order. A change to the to-do itself (an edit, a tick, a
+  // delete) waits for them first; one queued after such a change waits for it in turn. Out of
+  // order, a repeating to-do ticked right after its lines got them written back onto its next
+  // occurrence, and an edit's not-yet-saved line ids reached the server.
+  const checklistSaves = useRef(new Map<string, { queued: number; last: Promise<void> }>());
   const mutateRow = useCallback(async (
     id: string, change: (snapshot: Todo) => Todo | null,
     request: (snapshot: Todo) => Promise<Todo | null>, errorKey: string,
     kind: "row" | "toggle" = "row",
   ): Promise<boolean> => {
     if (!canAct()) return false;
+    const checklist = checklistSaves.current.get(id)?.last;
+    if (checklist) {
+      await checklist;
+      if (!canAct()) return false;
+    }
     const snapshot = latestTodo(id);
     if (!snapshot) return false;
     const release = beginTodoMutation(owner.mutations, id, kind);
@@ -206,7 +217,6 @@ export function useTodosActions({ token, userId, todos, getTodos,
 
   // A sub-task's tick: shown at once, saved in order with the to-do's others (each save sends
   // the checklist as it then is), the server's row applied once the last one lands.
-  const checklistSaves = useRef(new Map<string, { queued: number; last: Promise<void> }>());
   const handleToggleSubtask = useCallback((todo: Todo, subtaskId: string) => {
     if (!token || !canAct()) return;
     const flip = (row: Todo): Todo => ({
@@ -220,13 +230,17 @@ export function useTodosActions({ token, userId, todos, getTodos,
     checklistSaves.current.set(todo.id, entry);
     setQuietTodoMutation(mutations, todo.id, true);
     entry.last = entry.last.then(async () => {
+      await untilRowSettles(mutations, todo.id);
       const latest = latestTodo(todo.id);
       try {
         if (!latest) return;
         const saved = await api.updateTodo(token, todo.id, {
           subtasks: (latest.subtasks ?? []).map(({ id, content, checked }) => ({ id, content, checked })),
         });
-        if (entry.queued === 1) applyTodos((rows) => replaceTodoById(rows, todo.id, saved));
+        // The last save's row, unless a change to the to-do began meanwhile: its answer is newer.
+        if (entry.queued === 1 && !mutations.pendingIds.has(todo.id)) {
+          applyTodos((rows) => replaceTodoById(rows, todo.id, saved));
+        }
       } catch (error) {
         reportError(todoErrorKey(error, "todos.error_update"));
         reconcile();

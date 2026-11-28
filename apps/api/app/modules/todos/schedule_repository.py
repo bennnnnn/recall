@@ -4,13 +4,14 @@ from datetime import datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import and_, case, func, or_, update
+from sqlalchemy import and_, case, func, literal, or_, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.orm import TodoItem
 from app.modules.todos.occurrences import TodoScheduleSnapshot
+from app.modules.todos.subtasks import unchecked
 
 
 def _matches(snapshot: TodoScheduleSnapshot) -> ColumnElement[bool]:
@@ -32,17 +33,27 @@ async def advance_schedules_if_current(
     many moved."""
     if not advances:
         return 0
+    values: dict[str, Any] = {
+        "due_at": case({snapshot.id: due for snapshot, due in advances}, value=TodoItem.id),
+        "due_set_at": func.now(),
+        "notification_sent_at": None,
+        "email_sent_at": None,
+    }
+    # The next occurrence starts its checklist over, as ticking it does
+    # (``recurrence.completed_fields``): every line unticked, ids and order kept.
+    restarted = {
+        snapshot.id: literal(unchecked(snapshot.subtasks), type_=TodoItem.subtasks.type)
+        for snapshot, _ in advances
+        if any(line.get("checked") for line in snapshot.subtasks)
+    }
+    if restarted:
+        values["subtasks"] = case(restarted, value=TodoItem.id, else_=TodoItem.subtasks)
     result = cast(
         CursorResult[Any],
         await session.execute(
             update(TodoItem)
             .where(or_(*(_matches(snapshot) for snapshot, _ in advances)))
-            .values(
-                due_at=case({snapshot.id: due for snapshot, due in advances}, value=TodoItem.id),
-                due_set_at=func.now(),
-                notification_sent_at=None,
-                email_sent_at=None,
-            )
+            .values(**values)
             .execution_options(synchronize_session=False)
         ),
     )

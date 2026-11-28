@@ -69,6 +69,7 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const allDone = !showTodosEmptyHero && todos.every((todo) => todo.checked);
   const { completedOpen, toggleCompleted, revealId, reveal, revealed } = useTodoReveal();
 
+  const editingIdRef = useRef<string | null>(null);
   const actions = useTodosActions({
     token,
     userId: user?.id,
@@ -175,6 +176,9 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   // When a ticked to-do's moment ends, the rows slide to their new places instead of jumping.
   const slideNextChange = useRef<(() => void) | null>(null);
   const slideRows = useCallback(() => slideNextChange.current?.(), []);
+  useEffect(() => {
+    editingIdRef.current = actions.editingTodo?.id ?? null;
+  }, [actions.editingTodo]);
   const { lingering, onToggle: tickInPlace } = useLingeringTicks(actions.handleToggle, slideRows);
   const rows = useMemo(() => buildTodoListRows(todos, now, lingering), [todos, now, lingering]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -353,6 +357,11 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
               if (!saved) return;
             }
             await actions.handleToggle(current);
+            // The page reads the to-do again as it now is: a repeating one has moved to its next
+            // date with its checklist unticked, and the page's old date and ticks, saved on
+            // leaving, would have put it back on the occurrence just done.
+            const fresh = getTodos().find((todo) => todo.id === current.id);
+            if (fresh && editingIdRef.current === current.id) actions.openTodoEditor(fresh);
           })();
         }}
         onDelete={() => {

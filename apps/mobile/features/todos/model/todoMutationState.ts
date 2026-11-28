@@ -45,3 +45,16 @@ export function setQuietTodoMutation(state: TodoMutationState, id: string, savin
   else state.quietIds.delete(id);
   state.listeners.forEach((listener) => listener());
 }
+
+/** Settles once `id` has no edit, tick or delete in flight (at once when it has none). */
+export function untilRowSettles(state: TodoMutationState, id: string): Promise<void> {
+  if (!state.pendingIds.has(id)) return Promise.resolve();
+  return new Promise((resolve) => {
+    const changed = () => {
+      if (state.pendingIds.has(id)) return;
+      state.listeners.delete(changed);
+      resolve();
+    };
+    state.listeners.add(changed);
+  });
+}

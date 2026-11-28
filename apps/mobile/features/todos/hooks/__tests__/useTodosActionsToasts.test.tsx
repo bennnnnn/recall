@@ -139,6 +139,50 @@ describe("ticking a sub-task on the list", () => {
     await act(async () => { answers[1]!(rows[0]!); });
   });
 
+  it("a tick of the to-do waits for its sub-task saves, so they cannot land after it", async () => {
+    rows = [withLines()];
+    const answers: ((value: Todo) => void)[] = [];
+    mockApi.updateTodo.mockImplementation(() => new Promise<Todo>((resolve) => { answers.push(resolve); }));
+    await render(<Probe />);
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s1"); });
+    let ticking!: Promise<void>;
+    await act(async () => { ticking = actions.handleToggle(rows[0]!); });
+    // Only the sub-task save is out; the tick waits for its answer.
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(1);
+    expect(mockApi.updateTodo.mock.calls[0]![2]).toHaveProperty("subtasks");
+    await act(async () => { answers[0]!({ ...rows[0]! }); });
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(2);
+    expect(mockApi.updateTodo.mock.calls[1]![2]).toEqual({ checked: true });
+    await act(async () => { answers[1]!({ ...rows[0]!, checked: true }); await ticking; });
+  });
+
+  it("a sub-task save queued during an edit waits for it, then sends the saved lines' real ids", async () => {
+    rows = [withLines()];
+    const answers: ((value: Todo) => void)[] = [];
+    mockApi.updateTodo.mockImplementation(() => new Promise<Todo>((resolve) => { answers.push(resolve); }));
+    await render(<Probe />);
+    await act(async () => { actions.openTodoEditor(rows[0]!); });
+    let editing!: Promise<boolean>;
+    await act(async () => {
+      editing = actions.handleUpdateTodo(rows[0]!, "Tea", null, null, "General", false, [
+        { key: "s1", id: "s1", content: "Sunscreen", checked: false },
+        { key: "new", content: "Towel", checked: false },
+      ]);
+    });
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s1"); });
+    // The edit is out; the sub-task save waits for it.
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(1);
+    const saved: Todo = { ...rows[0]!, subtasks: [
+      { id: "s1", content: "Sunscreen", checked: false },
+      { id: "t9", content: "Towel", checked: false },
+    ] };
+    await act(async () => { answers[0]!(saved); await editing; });
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(2);
+    const sent = (mockApi.updateTodo.mock.calls[1]![2] as { subtasks: { id: string }[] }).subtasks;
+    expect(sent.map((line) => line.id)).toEqual(["s1", "t9"]);
+    await act(async () => { answers[1]!(saved); });
+  });
+
   it("a failed save says so and reads the list again", async () => {
     rows = [withLines()];
     mockApi.updateTodo.mockRejectedValueOnce(new Error("offline"));
