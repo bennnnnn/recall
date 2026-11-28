@@ -65,5 +65,6 @@ def without_false_claims(text: str) -> tuple[str, bool]:
         if re.search(r"[^\W_]", joined):
             indent = line[: len(line) - len(line.lstrip())]
             lines.append(indent + joined)
-    body = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
-    return body, dropped
+    if not dropped:
+        return text, False
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip(), True
