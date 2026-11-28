@@ -60,7 +60,7 @@
   "chat.home.was_due_at": "Prévu à {{time}}",
   "chat.home.was_due_today": "Prévu aujourd'hui",
   "chat.home.was_due_yesterday": "Prévu hier",
-  "chat.home.was_due_on": "Prévu {{when}}",
+  "chat.home.was_due_on": "Prévu le {{when}}",
   "chat.home.reminder_done": "Fait",
   "chat.home.reminder_later": "Plus tard",
   "chat.home.hello": "Bonjour",

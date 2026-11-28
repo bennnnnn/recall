@@ -15,9 +15,9 @@ describe("overdueLabel", () => {
     ["earlier today, with a time", { date: new Date(2026, 10, 28, 8, 30), hasTime: true }, 'chat.home.was_due_at {"time":"time:28"}'],
     ["today, a date alone", { date: new Date(2026, 10, 28), hasTime: false }, "chat.home.was_due_today"],
     ["yesterday", { date: new Date(2026, 10, 27, 9, 0), hasTime: true }, "chat.home.was_due_yesterday"],
-    ["this week, by the day's name", { date: new Date(2026, 10, 24), hasTime: false }, 'chat.home.was_due_on {"when":"longWeekday:24"}'],
-    ["six days ago, still by name", { date: new Date(2026, 10, 22), hasTime: false }, 'chat.home.was_due_on {"when":"longWeekday:22"}'],
-    ["a week or more, by its date", { date: new Date(2026, 10, 21), hasTime: false }, 'chat.home.was_due_on {"when":"monthDay:21"}'],
+    ["two days ago, by its date, never a weekday", { date: new Date(2026, 10, 26), hasTime: true }, 'chat.home.was_due_on {"when":"monthDay:26"}'],
+    ["three weeks ago, by its date", { date: new Date(2026, 10, 7), hasTime: false }, 'chat.home.was_due_on {"when":"monthDay:7"}'],
+    ["another year, with its year", { date: new Date(2025, 11, 30), hasTime: false }, 'chat.home.was_due_on {"when":"monthDayYear:30"}'],
   ])("%s", (_what, due, label) => {
     expect(overdueLabel(due, NOW)).toBe(label);
   });
