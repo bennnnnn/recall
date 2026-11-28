@@ -59,7 +59,6 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/chat/model/sendUpload.ts#current": "hideSendUpload",
   "features/chat/model/quotaNudgeDismissal.ts#dismissedDate": "resetQuotaNudgeDismissal",
   "features/memory/model/memoryListCache.ts#resource": "invalidateMemoriesCache",
-  "features/todos/model/reminderProposal.ts#savedHere": "clearSavedProposals",
   "features/todos/model/todoReminders.ts#pending": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#revision": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#scheduledVersions": "cancelAllTodoReminders",

@@ -106,8 +106,7 @@ more than one machine they hold only that machine's share (the rest of the app i
 | The reply's commit, post-turn enqueue and follow-up questions | `create_background_task` in `stream_pipeline` | A machine that dies after the reply streamed loses the commit (the marker expires) or, after the commit, its post-turn jobs (no title, no memory pass) | Enqueue the post-turn jobs in the same transaction as the reply (an outbox row the worker drains) |
 
 Shared state is already in Redis: the prepare lock (`chatprep:{chat}`), quota and the spend cap,
-rate limits, model health, the finalize marker, the related-question cache and reminder
-proposals. Pure function caches (`turn_prep.intents.plan_turn`) are safe per process.
+rate limits, model health, the finalize marker and the related-question cache. Pure function caches (`turn_prep.intents.plan_turn`) are safe per process.
 
 ## Mobile feature shape
 
