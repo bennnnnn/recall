@@ -5,7 +5,7 @@ import {
   type HostInstance,
 } from "react-native";
 import { registerNewChat, setActiveChatIdGlobal } from "@/features/chat/drawer/drawer";
-import { Redirect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
+import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
@@ -48,6 +48,9 @@ import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { isComposerMenuOverlayOpen, CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { locationSwitchOf } from "@/features/chat/model/resolveClientGeoForQuery";
 import { useChatImageGeneration } from "@/features/chat/hooks/useChatImageGeneration";
+import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
+import { useScreenHeight } from "@/hooks/useScreenHeight";
+import { sendStatusLine } from "@/features/chat/model/sendUpload";
 import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 
@@ -72,14 +75,14 @@ function ChatScreen() {
   const s = useMemo(() => makeChatScreenStyles(C), [C]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { height: windowHeight, fontScale } = useWindowDimensions();
+  const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight(); // Below the offline banner.
   const { routeChatId, routeHighlightMessage } = useChatRouteParams();
 
   const [chatId, setChatId] = useState<string | null>(null);
   const composerActive = useComposerDraftActivity();
   const draft = useDraftChat({ chatId, intent: composerActive });
   const { isPaid, autoEnabled, modelEnabledSet, AUTO_MODEL_ID } = useModels();
-  const errors = useChatErrorHandlers(isPaid);
+  const errors = useChatErrorHandlers(isPaid, { token, chatId });
   const { chatError, dismissChatError } = errors;
   const quotaNudge = useQuotaNudge({ isPaid, chatError });
   // The one hook cycle left: useChat calls it on the first reply, and the title poll that
@@ -152,6 +155,7 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
+  const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,
     openUpgrade: upgrade.open, onFirstReplyRef, t,
@@ -159,14 +163,10 @@ function ChatScreen() {
   const { liveTalk } = composerWiring;
 
   useEffect(() => setActiveChatIdGlobal(chatId), [chatId]);
-  useEffect(
-    () =>
-      registerNewChat((opts) => {
-        dismissChatError();
-        startNewChat(opts);
-      }),
-    [startNewChat, dismissChatError],
-  );
+  useEffect(() => registerNewChat((opts) => {
+    dismissChatError();
+    startNewChat(opts);
+  }), [startNewChat, dismissChatError]);
   const scrollToLatest = newerPage ? () => void jumpToLatest().then(scroll.scrollToLatest) : scroll.scrollToLatest;
 
   const { regenerate: handleRegenerate, regenerating } = useChatRegenerate({
@@ -204,12 +204,12 @@ function ChatScreen() {
     messages, chatTitle: metadata.chatTitle, routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
     isOffline, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
-    sendStatus: sendPhase === "locating" ? t("chat.locating") : undefined, stopGeneration: stopTurn,
+    sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });
   useWelcomePlans({ user, busy: streamActive || regenerating, outOfCredit: quotaNudge.usedPct >= 100 || chatError?.kind === "quota", open: upgrade.open });
 
-  if (!token) return <Redirect href="/login" />;
+  if (!token) return null;
 
   const { chatTitle, pinned, archived } = metadata;
   return (
