@@ -368,8 +368,6 @@ type FakeSocket = {
 };
 
 let replies = 0;
-/** The next reply's `done` says it changed the to-do list. */
-let nextReplyChangesTodos = false;
 
 function serverFrame(socket: FakeSocket, frame: object): void {
   if (!socket.closed) socket.onmessage?.({ data: JSON.stringify(frame) });
@@ -396,15 +394,13 @@ function answerFrame(socket: FakeSocket, raw: string): void {
   // A new chat's first reply: its title follows done on the stream (title_event).
   const chat = socket.url.split("/ws/chats/")[1]?.split("?")[0] ?? "";
   const titled = untitledChats.delete(chat);
-  const todosChanged = nextReplyChangesTodos;
-  nextReplyChangesTodos = false;
   setTimeout(() => serverFrame(socket, { type: "start" }), 50);
   for (let i = 0; i < 20; i++) {
     setTimeout(() => serverFrame(socket, { type: "token", content: `word${i} ` }), 100 + i * 20);
   }
   setTimeout(() => serverFrame(socket, { type: "stream_end" }), 600);
   setTimeout(() => serverFrame(socket, {
-    type: "done", message_id: id, todos_changed: todosChanged,
+    type: "done", message_id: id,
     usage: { used_tokens: 10, daily_limit: 100000 }, ...(titled ? { title_pending: "1" } : {}),
   }), 700);
   setTimeout(() => serverFrame(socket, { type: "related_prompts", message_id: id, prompts: ["a?", "b?"] }), 900);
@@ -690,6 +686,9 @@ const SCREENS = [
 /** A screen's read on opening it (none: it shows what the app already holds). */
 const SCREEN_READS: Record<string, number> = {
   memory: 1, gallery: 1, usage: 1, archived: 1, memorySettings: 1, security: 1,
+  // To-do reads its list on focus once the list is past its 20 s window
+  // (useTodosFocusRefresh); chat only reads to-dos, so no reply read it since cold start.
+  todos: 1,
   // Storage: what Library keeps of the plan's total, read each time Settings shows. And the
   // profile (/auth/me): a Settings page that gains focus reads it again once the last read is
   // 30 s old, so a change made on another device shows. Settings opens a minute after launch.
@@ -716,8 +715,9 @@ const CEILINGS: Record<string, number> = {
   "send in chat 1": 1,
   "the reply finishes": 0,
   "20 s after the reply": 0,
-  // On the socket kept since the last reply; the to-do list the reply changed: one read of it.
-  "a reply that changes a to-do": 1,
+  // On the socket kept since the last reply. Chat only reads to-dos: a reply about them
+  // reads nothing more.
+  "a reply about the to-dos": 0,
   // This phone finished turns since the drawer read its chats: read again behind the rows
   // shown (ETag, 304). With nothing changed an open reads nothing (useDrawerChatList.test).
   "open the drawer": 1,
@@ -791,10 +791,9 @@ it("keeps every step of an everyday session within its requests", async () => {
   step("the reply finishes");
   await settle(20_000);
   step("20 s after the reply");
-  nextReplyChangesTodos = true;
-  await send(app, "Remind me to call Sam at 5");
+  await send(app, "What's on my to-do list today?");
   await settle(3000);
-  step("a reply that changes a to-do");
+  step("a reply about the to-dos");
 
   const { openDrawer, closeDrawer } = await import("@/features/chat/drawer/drawer");
   await rtl.act(async () => { openDrawer(); });
@@ -932,12 +931,16 @@ const TYPICAL_CEILINGS: Record<string, number> = {
   // The phone finished turns since the last read: the list once (its ETag answers a 304 when the
   // phone already has it all), then nothing.
   "open the drawer": 1,
-  "open the drawer again": 0,
+  // Half a minute later the list is past its stale window (20 s): read once behind the rows, a
+  // 304 when nothing changed. A chat started on another device showed only after a pull
+  // (pre-launch review 2026-11-27); an open within the window reads nothing.
+  "open the drawer again": 1,
   // The old chat's page and its three files' statuses (this server's pages carry files);
   // reading it opens no socket.
   "open an old chat": 4,
-  // From the drawer, unchanged since; nothing while it sits there.
-  "go to To-do and stay 3 minutes": 0,
+  // The drawer opened past its stale window (a 304), and To-do read on the visit, its list past
+  // the window (a 304); nothing while it sits there.
+  "go to To-do and stay 3 minutes": 2,
 };
 
 it("keeps the owner's typical session light: one socket for the conversation, and no rereads", async () => {

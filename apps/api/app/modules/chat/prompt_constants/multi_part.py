@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from app.modules.todos import TODO_CHANGE_RULE
 from app.modules.turn_reading.plan import PartKind, TurnPart, TurnPlan
 from app.services.picture_copy import PICTURE_PLACEMENT_RULE
 
@@ -28,9 +29,7 @@ _KIND_NOTES: dict[PartKind, str] = {
         "for it on one line (the app swaps it for a real photo); never describe the photo. "
         "No section."
     ),
-    "reminder": (
-        "a reminder. Handle it the way the To-do instructions say, in one short line; no section."
-    ),
+    "reminder": "a reminder or a to-do change. " + TODO_CHANGE_RULE + " No section.",
 }
 _NO_SECTION_KINDS: frozenset[PartKind] = frozenset({"settings", "image", "photo", "reminder"})
 # The pictures a part may ask for.

@@ -7,11 +7,11 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.orm import TodoItem
-from app.modules.todos import write_log
 from app.modules.todos.limits import TodoLimitError, ensure_room_for_open
 
 DEFAULT_TOPIC = "General"
 OPEN_CONTENT_DUE_UNIQUE = "uq_todo_open_content_due"
+CLIENT_ID_UNIQUE = "uq_todo_user_client_id"
 
 
 def is_open_content_due_conflict(exc: BaseException) -> bool:
@@ -22,6 +22,26 @@ def is_open_content_due_conflict(exc: BaseException) -> bool:
         return True
     blob = f"{exc} {orig if orig is not None else ''}".lower()
     return OPEN_CONTENT_DUE_UNIQUE in blob
+
+
+def is_client_id_conflict(exc: BaseException) -> bool:
+    """True when INSERT hit the (user, client id) unique: the create was made already."""
+    orig = getattr(exc, "orig", None)
+    constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
+    if constraint == CLIENT_ID_UNIQUE:
+        return True
+    blob = f"{exc} {orig if orig is not None else ''}".lower()
+    return CLIENT_ID_UNIQUE in blob
+
+
+async def get_by_client_id(
+    session: AsyncSession, user_id: UUID, client_id: UUID
+) -> TodoItem | None:
+    """The to-do this account's create named ``client_id`` made, if it was made."""
+    result = await session.execute(
+        select(TodoItem).where(TodoItem.user_id == user_id, TodoItem.client_id == client_id)
+    )
+    return result.scalar_one_or_none()
 
 
 async def list_due_soon(
@@ -210,6 +230,7 @@ async def create(
     recurrence_rule: str | None = None,
     sort_order: int | None = None,
     due_has_time: bool = True,
+    client_id: UUID | None = None,
     commit: bool = True,
 ) -> TodoItem:
     normalized_topic = topic.strip() or DEFAULT_TOPIC
@@ -225,11 +246,9 @@ async def create(
         due_has_time=due_has_time or due_at is None,
         recurrence_rule=recurrence_rule,
         sort_order=resolved_sort,
+        client_id=client_id,
     )
-    planned = write_log.planned()
-    if planned is not None:
-        return write_log.plan_create(planned, todo)
-    # Every add goes through here (the list, a chat card's tap): one cap for all of them.
+    # Every add goes through here: one cap for all of them.
     try:
         await ensure_room_for_open(session, user_id)
     except TodoLimitError:
@@ -256,9 +275,9 @@ async def update(
         fields["email_sent_at"] = None
         # Its reminder instant reads when the time was set; no other edit moves it.
         fields["due_set_at"] = datetime.now(UTC)
-        # A new due_at is a time unless the write says otherwise: chat and live talk always
-        # give one, and a cleared date leaves the undated row's flag true. A write that
-        # moves a date alone (a repeat's next day) passes its flag.
+        # A new due_at is a time unless the write says otherwise: a cleared date leaves
+        # the undated row's flag true. A write that moves a date alone (a repeat's next
+        # day) passes its flag.
         fields.setdefault("due_has_time", True)
     changes: dict[str, Any] = {}
     for key, value in fields.items():
@@ -266,9 +285,6 @@ async def update(
             if key == "topic" and isinstance(value, str):
                 value = value.strip() or DEFAULT_TOPIC
             changes[key] = value
-    planned = write_log.planned()
-    if planned is not None:
-        return cast(TodoItem, write_log.plan_update(planned, todo, changes))
     if changes.get("checked") is False and todo.checked:
         # Reopening a completed to-do adds an open one, as a new one does.
         await ensure_room_for_open(session, todo.user_id)
@@ -283,10 +299,6 @@ async def update(
 async def delete_by_id(
     session: AsyncSession, todo_id: UUID, user_id: UUID, *, commit: bool = True
 ) -> bool:
-    planned = write_log.planned()
-    if planned is not None:
-        todo = await get_by_id(session, todo_id, user_id)
-        return write_log.plan_delete(planned, todo_id, todo)
     result = cast(
         CursorResult[Any],
         await session.execute(

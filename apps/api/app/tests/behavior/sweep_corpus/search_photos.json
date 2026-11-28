@@ -193,7 +193,8 @@
   "area": "time",
   "prompt": "Move my 3pm call to tomorrow",
   "reply": "Moved your **3 PM call** to **tomorrow (Thursday) at 3:00 PM**.",
-  "expect": "todo"
+  "expect": "todo",
+  "gap": "a request in its own words (no 'remind me to …' or time right after it, no reminder or to-do word) is the model's: told chat sets none, it should send the user to To-do; the instant reply needs reminder or to-do wording (review of #2619)"
  },
  {
   "id": "sp-026",

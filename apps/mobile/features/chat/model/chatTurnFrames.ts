@@ -70,8 +70,6 @@ function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number
     out.push({ type: "first_reply", reply: { titleOnStream: payload.title_pending === true } });
   }
   out.push({ type: "reply_saved" });
-  // Rows the turn wrote: one reload (code-health audit NET-14).
-  if (payload.todos_changed) out.push({ type: "todos_changed" });
   if (payload.usage) out.push({ type: "usage", usage: payload.usage });
 }
 
@@ -115,7 +113,11 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
     clearStreamingBubble(s, out);
   }
   const queuedReason = pending && reason ? headRejectedSend(s)?.reason : undefined;
-  reportError(out, { message: payload.message, key: "chat.error_generic", code: queuedReason ?? code });
+  reportError(out, {
+    message: payload.message, key: "chat.error_generic", code: queuedReason ?? code,
+    // A send refused because its chat is gone: the screen asks whether the chat is (chatGone.ts).
+    ...(queuedReason && frameCode === "not_found" ? { cause: frameCode } : {}),
+  });
 }
 
 /**

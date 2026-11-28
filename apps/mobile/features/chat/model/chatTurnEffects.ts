@@ -26,9 +26,8 @@ export type ChatTurnEffects = {
   /** Pops the last answer for Regenerate from the newest list. */
   popForRegenerate: () => void;
   cue: ReturnType<typeof createStreamCueGate>;
-  onError?: (message: string, code?: string) => void;
+  onError?: (message: string, code?: string, cause?: string) => void;
   onFirstReply?: (reply: FirstReply) => void;
-  onTodosSync?: () => void;
   onUsage?: (usage: TurnUsage) => void;
   dropSocket: () => void;
   /** Close the SSE stream; `stop`: the user's Stop, said to the server first. */
@@ -68,7 +67,8 @@ function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
       notifyConsentRequired();
       return;
     case "report_error":
-      effects.onError?.(command.message ?? effects.t(command.key), command.code);
+      if (command.cause === undefined) effects.onError?.(command.message ?? effects.t(command.key), command.code);
+      else effects.onError?.(command.message ?? effects.t(command.key), command.code, command.cause);
       return;
     case "first_reply":
       effects.onFirstReply?.(command.reply);
@@ -82,9 +82,6 @@ function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
       return;
     case "reply_saved":
       noteChatListChanged();
-      return;
-    case "todos_changed":
-      effects.onTodosSync?.();
       return;
     case "usage":
       effects.onUsage?.(command.usage);

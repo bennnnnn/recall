@@ -165,10 +165,9 @@ describe("frames", () => {
     expect(run.messages).toEqual([expect.objectContaining({ id: "m-1", content: "Hello", generationStopped: true })]);
   });
 
-  it("done reports a to-do change and the day's usage", () => {
+  it("done reports the day's usage", () => {
     const usage = { used_tokens: 81_000, daily_limit: 100_000 };
-    const run = play(streaming(), [frame({ type: "done", message_id: "m-1", final_content: "Added", todos_changed: true, usage })], [bubble]);
-    expect(run.of("todos_changed")).toHaveLength(1);
+    const run = play(streaming(), [frame({ type: "done", message_id: "m-1", final_content: "Hello", usage })], [bubble]);
     expect(run.of("usage")).toEqual([{ type: "usage", usage }]);
   });
 
@@ -224,6 +223,16 @@ describe("errors", () => {
     expect(run.state).toMatchObject({ pending: null, ttftTurnId: null, regenerating: false, phase: "idle" });
     expect(run.messages).toEqual([]);
     expect(run.of("report_error")).toEqual([{ type: "report_error", message: "Busy", key: "chat.error_generic", code: "send_rejected" }]);
+  });
+
+  // Pre-launch review 2026-11-27: a send to a chat deleted on another device said only
+  // "wasn't sent"; the server's not_found rides with it so the screen can ask about the chat.
+  it("an unsaved send refused as not found keeps the server's code beside its Retry", () => {
+    const run = play(streaming({ pending: pending() }), [
+      frame({ type: "error", code: "not_found", message: "Chat not found.", user_message_saved: false }, "turn-1"),
+    ], [bubble]);
+    expect(headRejectedSend(run.state)?.reason).toBe("send_rejected");
+    expect(run.of("report_error")[0]).toMatchObject({ code: "send_rejected", cause: "not_found" });
   });
 
   it("a rejected attachment waits under its own reason", () => {

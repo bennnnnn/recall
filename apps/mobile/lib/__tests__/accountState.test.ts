@@ -59,7 +59,6 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/chat/model/sendUpload.ts#current": "hideSendUpload",
   "features/chat/model/quotaNudgeDismissal.ts#dismissedDate": "resetQuotaNudgeDismissal",
   "features/memory/model/memoryListCache.ts#resource": "invalidateMemoriesCache",
-  "features/todos/model/reminderProposal.ts#savedHere": "clearSavedProposals",
   "features/todos/model/todoReminders.ts#pending": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#revision": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#scheduledVersions": "cancelAllTodoReminders",
@@ -131,6 +130,8 @@ const IN_FLIGHT = [
   "features/attachments/model/localAttachmentFile.ts#ownedCopies",
   "features/attachments/model/openedDocument.ts#copying",
   "features/chat/drawer/drawer.ts#_pendingTitleChatIds",
+  // The chats found gone and said so once, by their server ids.
+  "features/chat/model/chatGone.ts#toldChatIds",
   "features/chat/model/draftLogic.ts#emptyChatChecks",
   "features/chat/model/latency.ts#pending",
   "features/chat/model/mutationLock.ts#pendingMutations",
