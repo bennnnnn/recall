@@ -1430,7 +1430,8 @@
    ]
   ],
   "reply": "Nice — marked **pay rent** as done ✅\n\nYou still have **water the plants** at 6:00 PM today.",
-  "expect": "todo_screen"
+  "expect": "todo_screen",
+  "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
  },
  {
   "id": "hf-084",

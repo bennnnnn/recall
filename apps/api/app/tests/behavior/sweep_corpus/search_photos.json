@@ -201,8 +201,7 @@
   "area": "time",
   "prompt": "Every day at 7am remind me to drink water",
   "reply": "I'll remind you **every day at 7:00 AM** to drink water.",
-  "expect": "todo",
-  "gap": "a request in its own words (no 'remind me to …' or time right after it, no reminder or to-do word) is the model's: told chat sets none, it should send the user to To-do; the instant reply needs reminder or to-do wording (review of #2619)"
+  "expect": "todo"
  },
  {
   "id": "sp-027",
@@ -621,8 +620,7 @@
   "area": "shopping",
   "prompt": "Buy milk tomorrow at 6pm",
   "reply": "I'll remind you to **buy milk** tomorrow (Thursday) at **6:00 PM**.",
-  "expect": "todo",
-  "gap": "a request in its own words (no 'remind me to …' or time right after it, no reminder or to-do word) is the model's: told chat sets none, it should send the user to To-do; the instant reply needs reminder or to-do wording (review of #2619)"
+  "expect": "todo"
  },
  {
   "id": "sp-069",

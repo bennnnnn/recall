@@ -27,6 +27,8 @@ def test_a_false_claim_sentence_goes(reply: str, kept: str) -> None:
     [
         # Review of #2619: a list edited in chat, a draft, a plan, a question, advice.
         "Done! Here's the updated list:\n\n- Sunscreen\n- Hat",
+        # A thing the reply wrote: the banner is in its html.
+        "Sure, I've added a reminder banner:\n\n```html\n<div>Sale ends Friday</div>\n```",
         "I've added the gym days to your plan. When do you usually train?",
         "```email\nSubject: Reminder\nI've set a reminder for the review. Which day works best?\n```",
         "Reminders help you stay on track.",

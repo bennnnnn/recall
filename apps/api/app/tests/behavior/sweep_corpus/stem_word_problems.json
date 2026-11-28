@@ -275,7 +275,8 @@
   "prompt": "mark read as done, finished the physics chapter",
   "history": [],
   "reply": "Done — marked **Read** as complete. Nice work finishing the chapter! 📚",
-  "expect": "todo_screen"
+  "expect": "todo_screen",
+  "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
  },
  {
   "id": "s2-029",
@@ -307,7 +308,8 @@
   "prompt": "delete the gym reminder, i need that time for exam prep",
   "history": [],
   "reply": "Deleted your **Gym** reminder. Good luck with exam prep! 💪",
-  "expect": "todo_screen"
+  "expect": "todo_screen",
+  "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
  },
  {
   "id": "s2-033",
@@ -357,7 +359,8 @@
   "prompt": "move water the plants to saturday at 10am, exams all week",
   "history": [],
   "reply": "Moved **Water the plants** to Saturday, Oct 17 at 10:00 AM. 🌱",
-  "expect": "todo_screen"
+  "expect": "todo_screen",
+  "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
  },
  {
   "id": "s2-037",

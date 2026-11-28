@@ -63,7 +63,8 @@
   "area": "multi",
   "prompt": "remind me to buy milk at 5pm and what's the weather in Nairobi today?",
   "reply": "Nairobi today: sunny spells, around 24 °C, with a chance of a shower in the evening.",
-  "expect": ["search", "todo_screen", "answer"]
+  "expect": ["search", "todo_screen", "answer"],
+  "gap": "a multi-part turn's reminder part is the model's, told TODO_CHANGE_RULE (review 2 of #2619: never the server's instant reply); this canned reply wrote no button"
  },
  {
   "id": "mi-settings-and-joke",

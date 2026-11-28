@@ -7,7 +7,8 @@ sentences and keeps the rest of the reply; the caller adds the To-do line and bu
 A false claim is one sentence, in prose outside a fence, that is in the first person, says
 the change is made or will be ("I've set", "I'll remind you", "I've marked …"), and names a
 reminder, an alarm or a to-do in that same sentence. "I've added the gym days to your plan",
-"Done! Here's the updated list" and "Reminders help you stay on track" are not: they change
+"Done! Here's the updated list", "I've added a reminder banner" and "Reminders help you
+stay on track" are not: they change
 nothing chat could have saved, or claim nothing at all. A question claims nothing.
 """
 
@@ -27,8 +28,14 @@ _DOES_IT = re.compile(
     r"|put|remind|reminding|booked|logged|noted)\b",
     re.IGNORECASE,
 )
-# The thing changed, named in the same sentence.
-_NAMES_A_TODO = re.compile(r"\b(?:remind\w*|reminders?|alarms?|to-?dos?)\b", re.IGNORECASE)
+# The thing changed, named in the same sentence; "a reminder banner" or "a reminder email"
+# is a thing the reply wrote, not a to-do.
+_NAMES_A_TODO = re.compile(
+    r"\b(?:remind\w*|reminders?|alarms?|to-?dos?)\b(?![\s-]+(?:banners?|e-?mails?|messages?"
+    r"|texts?|notes?|letters?|cards?|signs?|pop-?ups?|sections?|buttons?|templates?|features?"
+    r"|widgets?|components?|functions?|plans?|scripts?|copy|lines?)\b)",
+    re.IGNORECASE,
+)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+")
 
 

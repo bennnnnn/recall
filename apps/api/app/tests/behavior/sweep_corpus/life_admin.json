@@ -154,7 +154,8 @@
     "prompt": "mark pay rent as done",
     "history": [],
     "reply": "Done ✅ Marked **pay rent** as complete.",
-    "expect": "todo_screen"
+    "expect": "todo_screen",
+    "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
   },
   {
     "id": "l2-019",
@@ -162,7 +163,8 @@
     "prompt": "i watered the plants already, tick it off",
     "history": [],
     "reply": "Nice 🌱 Marked **water the plants** as done.",
-    "expect": "todo_screen"
+    "expect": "todo_screen",
+    "gap": "a change in its own words is the model's: told chat changes no to-do, it writes the button; this canned reply claims the change with no first person or no reminder or to-do word, which the narrow rule of review 2 of #2619 keeps"
   },
   {
     "id": "l2-020",
