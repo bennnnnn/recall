@@ -40,6 +40,7 @@ import { Type, Weight } from "@/lib/type";
 import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { StateView } from "@/ui/feedback/StateView";
 import { Icon } from "@/ui/icons/Icon";
+import { IconSize } from "@/ui/icons/sizes";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { Menu } from "@/ui/overlay/Menu";
 import { MemoryHeaderMenu } from "@/features/memory/components/MemoryHeaderMenu";
@@ -354,7 +355,7 @@ const FactRow = memo(function FactRow({ fact, s, onOpenMenu }: {
         importantForAccessibility="no"
         testID={`memory-fact-more-${fact.id}`}
       >
-        <Icon name="more-horizontal" size={18} color={theme.textTertiary} />
+        <Icon name="more-horizontal" size={IconSize.sm} color={theme.textTertiary} />
       </Pressable>
     </Pressable>
   );
@@ -391,6 +392,6 @@ function makeStyles(theme: Theme) {
     factMuted: { color: theme.textSecondary },
     factMeta: { ...Type.caption, color: theme.textSecondary },
     factSource: { color: theme.textSecondary },
-    factMore: { paddingTop: 3, paddingLeft: Space.xs },
+    factMore: { paddingTop: Space.xxs, paddingLeft: Space.xs },
   });
 }
