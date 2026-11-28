@@ -686,6 +686,9 @@ const SCREENS = [
 /** A screen's read on opening it (none: it shows what the app already holds). */
 const SCREEN_READS: Record<string, number> = {
   memory: 1, gallery: 1, usage: 1, archived: 1, memorySettings: 1, security: 1,
+  // To-do reads its list on focus once the list is past its 20 s window
+  // (useTodosFocusRefresh); chat only reads to-dos, so no reply read it since cold start.
+  todos: 1,
   // Storage: what Library keeps of the plan's total, read each time Settings shows. And the
   // profile (/auth/me): a Settings page that gains focus reads it again once the last read is
   // 30 s old, so a change made on another device shows. Settings opens a minute after launch.
