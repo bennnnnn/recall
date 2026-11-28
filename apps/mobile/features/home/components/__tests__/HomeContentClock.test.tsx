@@ -34,7 +34,7 @@ jest.mock("@/features/home/model/homeWelcome", () => ({
   homeGreeting: () => ({ hello: "Hi, Bini", question: "What's next?" }),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
-jest.mock("@/lib/api", () => ({ api: { updateTodo: jest.fn() } }));
+jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: () => ({ handleMarkDone: jest.fn() }) }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 
 it("shows a reminder as overdue once the clock passes its due time", async () => {

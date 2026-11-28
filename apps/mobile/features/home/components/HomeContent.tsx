@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
@@ -8,7 +8,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTodos } from "@/features/todos/context/TodosContext";
 import { dueOfTodo } from "@/features/todos/model/dueDate";
 import { overdueLabel } from "@/features/home/model/overdueLabel";
-import { api, type Todo } from "@/lib/api";
+import type { Todo } from "@/lib/api";
+import { useTodosActions } from "@/features/todos/hooks/useTodosActions";
 import { homeGreeting } from "@/features/home/model/homeWelcome";
 import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { firstOverdueHomeTodo } from "@/features/todos/model/homeUrgentTodos";
@@ -19,6 +20,9 @@ import { Theme, useTheme, withAlpha } from "@/lib/theme";
 import { IconSize } from "@/ui/icons/sizes";
 import { Type, Weight } from "@/lib/type";
 
+/** A press this soon after a card appears is the tail of a tap on the card before it. */
+const FRESH_CARD_MS = 600;
+
 function OverdueReminderRow({
   todo,
   onLater,
@@ -28,7 +32,7 @@ function OverdueReminderRow({
 }: {
   todo: Todo;
   onLater: (todoId: string) => void;
-  onDone: (todo: Todo) => void;
+  onDone: (todoId: string) => void;
   styles: ReturnType<typeof makeStyles>;
   theme: Theme;
 }) {
@@ -36,35 +40,44 @@ function OverdueReminderRow({
   const router = useRouter();
   const day = dueOfTodo(todo);
   const due = day ? overdueLabel(day) : null;
+  // Done shows the next overdue reminder in this card's place: a second tap of a double
+  // tap would land on it, a to-do the user never saw. The row is keyed by its to-do, so a
+  // new one mounts afresh and ignores presses for a moment.
+  const [shownAt] = useState(() => Date.now());
+  const settled = () => Date.now() - shownAt >= FRESH_CARD_MS;
 
   // A gentle card: a small dot says it is late, the words say when it was due, and the two
-  // things one does with a late reminder sit on the card. The tap opens it on Schedule.
+  // things one does with a late reminder sit beside them. The three are siblings, so a
+  // screen reader reaches each (an accessible Pressable folds its children into one on iOS).
   return (
-    <Pressable
-      style={({ pressed }) => [s.urgentCard, pressed && s.pressed]}
-      onPress={() => {
-        tap();
-        // Same target as a due-reminder push: Schedule with the row lit up.
-        router.push({ pathname: "/todos", params: { highlight: todo.id } });
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={due ? `${todo.content}. ${due}` : todo.content}
-    >
-      <View style={[s.urgentDot, { backgroundColor: theme.warning }]} />
-      <View style={s.urgentMain}>
-        <Text style={s.urgentTitle} numberOfLines={2}>
-          {todo.content}
-        </Text>
-        {due ? (
-          <Text style={s.urgentDue} numberOfLines={1}>
-            {due}
+    <View style={s.urgentCard} testID="home-overdue-card">
+      <Pressable
+        style={({ pressed }) => [s.urgentOpen, pressed && s.pressed]}
+        onPress={() => {
+          tap();
+          // Same target as a due-reminder push: Schedule with the row lit up.
+          router.push({ pathname: "/todos", params: { highlight: todo.id } });
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={due ? `${todo.content}. ${due}` : todo.content}
+      >
+        <View style={[s.urgentDot, { backgroundColor: theme.warning }]} />
+        <View style={s.urgentMain}>
+          <Text style={s.urgentTitle} numberOfLines={2}>
+            {todo.content}
           </Text>
-        ) : null}
-      </View>
+          {due ? (
+            <Text style={s.urgentDue} numberOfLines={1}>
+              {due}
+            </Text>
+          ) : null}
+        </View>
+      </Pressable>
       <Pressable
         style={s.urgentLater}
         hitSlop={Space.xs}
         onPress={() => {
+          if (!settled()) return;
           tap();
           onLater(todo.id);
         }}
@@ -77,8 +90,9 @@ function OverdueReminderRow({
         style={({ pressed }) => [s.urgentDone, pressed && s.pressed]}
         hitSlop={Space.xs}
         onPress={() => {
+          if (!settled()) return;
           tap();
-          onDone(todo);
+          onDone(todo.id);
         }}
         accessibilityRole="button"
         accessibilityLabel={t("chat.home.reminder_done")}
@@ -86,7 +100,7 @@ function OverdueReminderRow({
         <Icon name="check" size={IconSize.xxs} color={theme.primary} />
         <Text style={s.urgentDoneText}>{t("chat.home.reminder_done")}</Text>
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
@@ -103,14 +117,22 @@ export function HomeContent({ composerActive, footer }: Props) {
   const { user, token } = useAuth();
   const {
     todos,
+    getTodos,
     setTodos,
     refresh,
+    isCurrentSession,
+    markSeenIds,
     loading: todosLoading,
     remindersReady,
     homeNudgeDismissed,
     dismissReminderNudge,
     now,
   } = useTodos();
+  // Done is the same change Schedule's own tick makes: tracked, so a list read cannot undo it,
+  // put back with an error when the save fails, and the server's row applied when it lands.
+  const { handleMarkDone } = useTodosActions({
+    token, userId: user?.id, todos, getTodos, isCurrentSession, markSeenIds, setTodos, refresh,
+  });
 
   const overdueTodo = useMemo(() => {
     // Wait until todos + nudge-state are in sync. Silent refreshes used to paint
@@ -151,17 +173,9 @@ export function HomeContent({ composerActive, footer }: Props) {
       {overdueTodo ? (
         <OverdueReminderRow
           todo={overdueTodo}
+          key={overdueTodo.id}
           onLater={(id) => void dismissReminderNudge(id)}
-          onDone={(todo) => {
-            if (!token) return;
-            // Off the home at once; the list is read again either way, so a failed save
-            // brings the reminder back rather than hiding it.
-            setTodos((rows) => rows.map((row) => (row.id === todo.id ? { ...row, checked: true } : row)));
-            void api
-              .updateTodo(token, todo.id, { checked: true })
-              .catch(() => undefined)
-              .finally(() => void refresh({ silent: true, force: true }));
-          }}
+          onDone={(id) => void handleMarkDone([id])}
           styles={s}
           theme={theme}
         />
@@ -181,7 +195,7 @@ function makeStyles(t: Theme) {
     urgentCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: Space.sm,
+      gap: Space.xs,
       marginTop: Space.xs,
       backgroundColor: t.surface,
       borderRadius: Radius.lg,
@@ -191,6 +205,7 @@ function makeStyles(t: Theme) {
       paddingRight: Space.sm,
       paddingVertical: Space.sm,
     },
+    urgentOpen: { flex: 1, flexDirection: "row", alignItems: "center", gap: Space.sm, minHeight: Space.minTouch },
     pressed: { opacity: 0.85 },
     urgentDot: { width: 8, height: 8, borderRadius: Radius.full },
     urgentMain: { flex: 1, gap: 2 },

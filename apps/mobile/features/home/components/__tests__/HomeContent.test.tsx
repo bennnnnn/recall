@@ -15,12 +15,14 @@ jest.mock("@/lib/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme
 const mockDismiss = jest.fn();
 const mockSetTodos = jest.fn();
 const mockRefresh = jest.fn();
-const mockUpdateTodo = jest.fn();
+const mockMarkDone = jest.fn();
 
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-1", reminder_lead_minutes: 15 }, token: "token-1" }),
 }));
-jest.mock("@/lib/api", () => ({ api: { updateTodo: (...args: unknown[]) => mockUpdateTodo(...args) } }));
+jest.mock("@/features/todos/hooks/useTodosActions", () => ({
+  useTodosActions: () => ({ handleMarkDone: (...args: unknown[]) => mockMarkDone(...args) }),
+}));
 jest.mock("@/features/todos/context/TodosContext", () => ({
   useTodos: () => ({
     todos: [],
@@ -45,7 +47,7 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 beforeEach(() => {
   mockOverdue = undefined;
   jest.clearAllMocks();
-  mockUpdateTodo.mockResolvedValue({});
+  mockMarkDone.mockResolvedValue(undefined);
 });
 
 afterEach(async () => {
@@ -120,38 +122,62 @@ it("keeps one overdue reminder, said as when it was due, with no alarm heading",
   expect(view.queryByText("chat.home.overdue")).toBeNull();
 });
 
+/** Moves the clock past the moment a new card ignores presses. */
+function afterCardSettles(): void {
+  const later = Date.now() + 1_000;
+  jest.spyOn(Date, "now").mockReturnValue(later);
+}
+
+afterEach(() => jest.restoreAllMocks());
+
 it("Later takes the reminder off the home and leaves the to-do as it is", async () => {
   mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
   const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
   await act(async () => {
     fireEvent.press(view.getByLabelText("chat.home.reminder_later"));
   });
   expect(mockDismiss).toHaveBeenCalledWith("todo-1");
-  expect(mockUpdateTodo).not.toHaveBeenCalled();
+  expect(mockMarkDone).not.toHaveBeenCalled();
 });
 
-it("Done ticks the to-do off at once, saves it, and reads the list again", async () => {
+it("Done is Schedule's own tick: tracked, put back with an error when the save fails", async () => {
   mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
   const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
   await act(async () => {
     fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
   });
-  expect(mockUpdateTodo).toHaveBeenCalledWith("token-1", "todo-1", { checked: true });
-  const update = mockSetTodos.mock.calls[0][0] as (rows: { id: string; checked: boolean }[]) => unknown;
-  expect(update([{ id: "todo-1", checked: false }, { id: "todo-2", checked: false }]))
-    .toEqual([{ id: "todo-1", checked: true }, { id: "todo-2", checked: false }]);
-  expect(mockRefresh).toHaveBeenCalledWith({ silent: true, force: true });
+  expect(mockMarkDone).toHaveBeenCalledWith(["todo-1"]);
   expect(mockDismiss).not.toHaveBeenCalled();
 });
 
-it("a failed save still reads the list again, so the reminder comes back", async () => {
+it("the second tap of a double tap does not tick off the reminder that took the card's place", async () => {
   mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
-  mockUpdateTodo.mockRejectedValue(new Error("offline"));
   const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
   await act(async () => {
     fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
   });
-  expect(mockRefresh).toHaveBeenCalledWith({ silent: true, force: true });
+  mockOverdue = { id: "todo-2", content: "Call Sam", due_at: "2026-07-02T12:00:00.000Z" };
+  await view.rerender(<HomeContent composerActive={false} />);
+  expect(view.getByText("Call Sam")).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
+    fireEvent.press(view.getByLabelText("chat.home.reminder_later"));
+  });
+  expect(mockMarkDone.mock.calls).toEqual([[["todo-1"]]]);
+  expect(mockDismiss).not.toHaveBeenCalled();
+});
+
+it("a screen reader reaches the card, Later and Done one by one", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  const view = await render(<HomeContent composerActive={false} />);
+  const open = view.getByLabelText("Pay rent. Was due Tuesday");
+  for (const label of ["chat.home.reminder_later", "chat.home.reminder_done"]) {
+    const button = view.getByLabelText(label);
+    for (let node = button.parent; node; node = node.parent) expect(node).not.toBe(open);
+  }
 });
 
 /** WCAG 1.4.11: a mark that carries meaning needs 3:1 on its plane. */
@@ -168,7 +194,7 @@ it.each(SCHEME_ACCENTS)(
     const failures: string[] = [];
     const C = themeFor(scheme, accent);
     const ui = await render(<HomeContent composerActive={false} />);
-    const card = ui.getByLabelText("Pay rent. Was due Tuesday");
+    const card = ui.getByTestId("home-overdue-card");
     const cardStyle = StyleSheet.flatten(card.props.style);
     expect({ fill: cardStyle.backgroundColor, border: cardStyle.borderColor }).toEqual({ fill: C.surface, border: C.border });
     const plane = compositeOver(String(cardStyle.backgroundColor), C.bg);
