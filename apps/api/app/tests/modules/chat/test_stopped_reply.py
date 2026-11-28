@@ -38,7 +38,6 @@ async def _fake_session() -> Any:
 def _deps() -> tuple[Any, MagicMock, MagicMock]:
     todos = MagicMock()
     todos.read_back = AsyncMock(return_value="Nothing scheduled.")
-    todos.saved_todo_named = AsyncMock(return_value=None)
     math_fence = MagicMock()
     math_fence.needs_check = MagicMock(return_value=True)
     math_fence.check = MagicMock(
@@ -106,8 +105,6 @@ async def test_a_stopped_reply_gets_no_server_card_note_sources_or_to_do_pass(
     assert outcome.final_content == saved
     assert outcome.search_sources == []
     math_fence.check.assert_not_called()
-    # The message's reminder part gets no To-do line under a stopped reply.
-    assert "```todo_link" not in saved
 
 
 @pytest.mark.asyncio
@@ -119,7 +116,6 @@ async def test_the_same_reply_finished_gets_them(monkeypatch: pytest.MonkeyPatch
     math_fence.check.assert_called_once()
     assert "```sources" in saved
     assert outcome.search_sources
-    assert saved.endswith("```todo_link\n```")
 
 
 @pytest.mark.asyncio

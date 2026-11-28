@@ -299,7 +299,7 @@ describe("deriveAssistantMessageContent", () => {
       const result = deriveAssistantMessageContent({ ...base, content, layoutFrozen });
       expect(result.markdownContent).toBe("Want it on your list?");
       expect(result).not.toHaveProperty("reminderProposals");
-      expect(result.oldReminderCardOnly).toBe(false);
+      expect(result.oldReminderCard).toBe(true);
     }
   });
 
@@ -307,7 +307,7 @@ describe("deriveAssistantMessageContent", () => {
     const content = '```reminder_proposal\n{"proposal_id":"p1","items":[]}\n```';
     const result = deriveAssistantMessageContent({ ...base, content });
     expect(result.markdownContent).toBe("");
-    expect(result.oldReminderCardOnly).toBe(true);
+    expect(result.oldReminderCard).toBe(true);
     expect(result.showTodoLink).toBe(true);
   });
 

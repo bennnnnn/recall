@@ -59,7 +59,6 @@ async def _fake_session() -> Any:
 def _deps() -> Any:
     todos = MagicMock()
     todos.read_back = AsyncMock(return_value="Nothing scheduled.")
-    todos.saved_todo_named = AsyncMock(return_value=None)
     math_fence = MagicMock()
     math_fence.check = _passthrough_math
     math_fence.recover = lambda content, _verified: content
@@ -730,9 +729,9 @@ async def test_a_reminder_fence_saves_nothing_and_sends_the_user_to_todo(
     fake_redis: Any,
     text_pass_fails: bool,
 ) -> None:
-    """Chat only reads to-dos (owner, 2026-11-27): a reply that took the turn for a change
-    becomes the line and button that open To-do, whatever a text pass did, and no row is
-    written."""
+    """Chat only reads to-dos (owner, 2026-11-27): a reply's old card and its false claim go,
+    the line and button that open To-do follow the rest, whatever a text pass did, and no
+    row is written."""
     monkeypatch.setattr("app.core.sympy_executor.run_sympy", _run_sympy_inline)
     if text_pass_fails:
         _fail_mermaid_pass(monkeypatch)
@@ -742,7 +741,7 @@ async def test_a_reminder_fence_saves_nothing_and_sends_the_user_to_todo(
 
     persisted, outcome, rows, _user = await _reminder_turn(db_session, fake_redis, reply)
 
-    assert persisted == todo_screen_answer("en")
+    assert persisted == f"Good idea to book early.\n\n{todo_screen_answer('en')}"
     assert "I'll set a reminder" not in persisted
     assert TODO_HINT not in persisted
     assert outcome.final_content == persisted

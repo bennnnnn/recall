@@ -75,11 +75,6 @@ _ASKS_WHEN = re.compile(
     r"|\b(?:am|a\.m\.) or (?:pm|p\.m\.)\?",
     re.IGNORECASE,
 )
-# "What time tomorrow?", "6 am or 6 pm?": a question asking when.
-_ASKS_A_TIME = re.compile(
-    r"\b(?:when|what time|which day|what day)\b|\b(?:am|a\.m\.) or (?:pm|p\.m\.)",
-    re.IGNORECASE,
-)
 _TAIL_CHARS = 300
 
 
@@ -102,12 +97,6 @@ def asked_about_a_change(prior_reply: str | None) -> bool:
         return False
     questions = _QUESTION.findall(prior_reply.rstrip()[-_TAIL_CHARS:])
     return bool(questions) and (_offers(questions[-1]) or bool(_ASKS_WHEN.search(questions[-1])))
-
-
-def asks_when(text: str) -> bool:
-    """Whether a reply asks when: under a request for a to-do change, it took on a change
-    chat cannot make ("What time on Thursday?")."""
-    return any(_ASKS_A_TIME.search(question) for question in _QUESTION.findall(text))
 
 
 # "I can set a reminder for that instead.": the same offer, said as a statement. "I can't

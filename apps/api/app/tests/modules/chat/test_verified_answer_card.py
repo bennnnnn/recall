@@ -52,7 +52,6 @@ def _deps() -> Any:
         users=SimpleNamespace(get_by_id=AsyncMock(return_value=MagicMock())),
         todos=SimpleNamespace(
             read_back=AsyncMock(return_value="Nothing scheduled."),
-            saved_todo_named=AsyncMock(return_value=None),
         ),
         math_fence=subject_adapter("math").fence,
         web_search=web_search_service,

@@ -1,5 +1,7 @@
 """Capabilities / 'what can you do' overview — not a draft or layout demo."""
 
+from app.modules.todos import TODO_CHANGE_RULE
+
 # Recall attaches real photos itself (a lookup that runs before the model).
 PHOTO_LOOKUP_HINT = (
     "Recall shows real photos: when the user asks to see someone or something, the app "
@@ -23,12 +25,10 @@ SETTINGS_IN_APP_HINT = (
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
 # reminder?" and wrote "I've added it" with nothing saved.
 TODO_IN_APP_HINT = (
-    "To-dos and reminders: the user adds, changes and deletes them in the app's To-do list; "
-    "chat never does. You cannot add, change, complete or delete a to-do or set a reminder "
-    "or an alarm: when asked, say in one short line that they can do it in To-do. Never say "
-    "a reminder was set, added or changed, and never offer to set one or to add something "
-    "to their list. When their to-dos are in this prompt, answer questions about them from "
-    "it. A fact to remember is memory's, not a to-do."
+    "To-dos and reminders: chat only reads the user's to-dos. "
+    + TODO_CHANGE_RULE
+    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
+    "to remember is memory's, not a to-do."
 )
 
 # Beside a message that names a setting: "use the pro model by default" got "Got it, I'll

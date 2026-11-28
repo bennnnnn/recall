@@ -165,11 +165,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # recommended name written as a link the server places, in the rules and beside the message
 # (NAME_LINK_RULE, NAME_LINK_NOTE), and the "near me" places card's layout hint gone
 # (LOCAL_PLACES_FORMAT_HINT; the owner, 2026-11-27); then chat only reading to-dos (owner,
-# 2026-11-27): TODO_IN_APP_HINT in the opening rules, and the multi-part reminder part left
-# to the app's To-do line.
-_RULES = 233
-_RULE_GRAMS = 21319
-_RULE_GRAMS_SHA = "805652b63239c95f"
+# 2026-11-27): one rule for a to-do change (TODO_CHANGE_RULE) in the opening rules, the To-do
+# hint and a multi-part message's reminder part.
+_RULES = 234
+_RULE_GRAMS = 21354
+_RULE_GRAMS_SHA = "8b2b163d9960f9ef"
 
 
 def _rules() -> list[str]:

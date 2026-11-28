@@ -49,8 +49,6 @@ _ONTO_LIST_RE = re.compile(
     r"(?!\s+(?:of|list|app|apps|service|feature|page|screen|component|api|code|project)\b)",
     re.IGNORECASE,
 )
-# The request may follow a clause of its own: "no time, just put it on the list".
-_CLAUSE_RE = re.compile(r"[,;.!]\s+")
 # "Add a line …", "add a rest day", "add two more examples": a part of what
 # the assistant just wrote.
 _CONTENT_ADD_RE = re.compile(
@@ -111,7 +109,7 @@ def asks_in_english(text: str | None) -> bool:
     """
     if not text or _adds_content(text):
         return False
-    return any(_asks(clause) for clause in _CLAUSE_RE.split(text.strip()) if clause)
+    return _asks(text.strip())
 
 
 def _asks(text: str) -> bool:

@@ -1,8 +1,9 @@
 """The to-do pass: chat reads to-dos and never writes them (owner, 2026-11-27).
 
-A question about what is saved is answered from the rows; a reply that took the turn for a
-change becomes the line and button that open To-do, in the user's language; a multi-part
-message keeps its other answers; an offer to set a reminder goes from every reply.
+A question about what is saved is answered from the rows. A one-request reply that writes
+the old fence or the button for a request becomes the line and button that open To-do, in
+the user's language. Every other reply is kept, less any sentence that says a reminder or
+to-do was set, changed or will fire; when one goes, the line and button follow.
 """
 
 from __future__ import annotations
@@ -17,8 +18,9 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.finalize_todos import apply_todo_pass
+from app.modules.chat.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.turn_prep.context import StreamContext
-from app.modules.todos.chat_language import todo_screen_answer
+from app.modules.todos.chat_language import todo_screen_answer, todo_screen_line
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _LINK = "```todo_link\n```"
@@ -33,10 +35,9 @@ async def _session() -> Any:
     yield MagicMock()
 
 
-def _deps(read_back: AsyncMock | None = None, named: str | None = None) -> Any:
+def _deps(read_back: AsyncMock | None = None) -> Any:
     reads = read_back or AsyncMock(return_value="Call mom — Tuesday, Oct 20, 6:00 PM.")
-    todos = SimpleNamespace(read_back=reads, saved_todo_named=AsyncMock(return_value=named))
-    return turn_deps(session_factory=_session, todos=todos)
+    return turn_deps(session_factory=_session, todos=SimpleNamespace(read_back=reads))
 
 
 def _ctx(message: str, locale: str = "en", prior_reply: str | None = None) -> StreamContext:
@@ -77,59 +78,93 @@ async def test_a_read_is_answered_from_the_saved_rows() -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("message", "reply", "locale", "answer"),
+    ("message", "reply", "answer"),
     [
-        # The model wrote a reminder anyway: nothing is saved, the line and button instead.
-        ("can you make sure I don't forget to call mom", f"Sure!\n\n{_FENCE}", "en", _EN),
-        # The button the prompt asks for, with words of the model's beside it.
-        ("cancel my dentist", f"I can't change that here.\n\n{_LINK}", "en", _EN),
-        # Live, beside the button: "Done. I've added Buy milk…" for a change nothing made.
-        (
-            "añade leche a mis tareas",
-            f"Ya está. He añadido **Comprar leche** para mañana.\n\n{_LINK}",
-            "en",
-            _ES,
-        ),
-        ("ነገ እናቴን እንድደውል አስታውሰኝ", _FENCE, "en", _AM),
+        ("can you make sure I don't forget to call mom", f"Sure!\n\n{_FENCE}", f"Sure!\n\n{_EN}"),
+        ("ነገ እናቴን እንድደውል አስታውሰኝ", _FENCE, _AM),
     ],
 )
-async def test_a_change_the_model_took_on_becomes_the_todo_line(
-    message: str, reply: str, locale: str, answer: str
+async def test_an_old_card_goes_and_the_todo_line_follows(
+    message: str, reply: str, answer: str
 ) -> None:
-    assert await _pass(message, reply, locale=locale) == answer
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "reply",
-    [
-        "Done! I've marked **call mom** as complete ✅",
-        "Sure, I've moved the gym to Friday at 6 PM.",
-        "All set!",
-    ],
-)
-async def test_a_reply_saying_a_change_was_made_becomes_the_todo_line(reply: str) -> None:
-    assert await _pass("mark call mom as done", reply) == _EN
+    assert await _pass(message, reply) == answer
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("message", "reply"),
     [
-        # A question about a saved row: "it's set for 3 PM" is true, it reads the list.
-        ("is my dentist appointment still on?", "Yes, it's set for Friday at 3 PM."),
-        ("when is my dentist appointment?", "Your dentist appointment is Friday at 3 PM."),
-        # Ordinary turns that use the words.
-        ("what time does the gym open?", "Most gyms open at 6 AM. I've set aside a list."),
-        ("write a reminder email to my team", "Subject: Reminder\n\nHi team, the report is due."),
+        ("cancel my dentist", f"I can't change that here.\n\n{_LINK}"),
+        # Review 2 of #2619: a model reply is never replaced whole; its own button stays.
+        ("make me a to-do list for my move", f"Here's a start: pack, label boxes.\n\n{_LINK}"),
     ],
 )
-async def test_a_read_or_an_ordinary_reply_is_kept(message: str, reply: str) -> None:
+async def test_a_button_the_model_wrote_keeps_its_reply(message: str, reply: str) -> None:
     assert await _pass(message, reply) == reply
 
 
 @pytest.mark.asyncio
-async def test_a_multi_part_message_keeps_its_other_answer_and_gets_the_line() -> None:
+@pytest.mark.parametrize(
+    ("message", "reply", "kept"),
+    [
+        (
+            "mark call mom as done",
+            "Done! I've marked your **call mom** reminder as complete. Anything else?",
+            "Done! Anything else?",
+        ),
+        (
+            "remind me about the parent-teacher meeting on friday",
+            "Got it — I'll remind you Friday about the meeting.",
+            "",
+        ),
+        (
+            "Could you delete my dentist reminder?",
+            "Done! I've deleted your dentist reminder.",
+            "Done!",
+        ),
+    ],
+)
+async def test_a_false_claim_goes_and_the_line_follows(message: str, reply: str, kept: str) -> None:
+    out = await _pass(message, reply)
+    assert out == (f"{kept}\n\n{_EN}" if kept else _EN)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("message", "reply", "prior"),
+    [
+        # Review of #2619: an ordinary reply is never replaced, whatever came before it.
+        ("explain photosynthesis", "The sugar is then moved through the phloem.", _EN),
+        ("now add type hints", "Done — added type hints to every function.", "Done: Milk."),
+        (
+            "add sunscreen to the list",
+            "Done! Here's the updated list:\n\n- Sunscreen\n- Hat",
+            "- Hat",
+        ),
+        ("Give me a gym workout plan", "## Plan\n\n1. Squats\n\nWhen do you usually train?", None),
+        (
+            "Write a reminder email to my team asking which day works for the review",
+            "```email\nSubject: Review\n\nWhich day works best?\n```",
+            None,
+        ),
+        ("make me a to-do list for my move", "1. Book movers\n\nWhen is your moving date?", None),
+        # A question about a saved row may say it is set: that is true.
+        ("is my dentist appointment still on?", "Yes, it's set for Friday at 3 PM.", None),
+    ],
+)
+async def test_an_ordinary_reply_is_kept(message: str, reply: str, prior: str | None) -> None:
+    assert await _pass(message, reply, prior_reply=prior) == reply
+
+
+@pytest.mark.asyncio
+async def test_a_multi_part_reply_keeps_its_answer_and_its_own_button() -> None:
+    reply = f"The capital of France is **Paris**.\n\nYou can add it yourself in To-do.\n\n{_LINK}"
+    out = await _pass("What is the capital of France, and remind me to call mom at 6pm", reply)
+    assert out == reply
+
+
+@pytest.mark.asyncio
+async def test_a_multi_part_claim_goes_and_the_line_follows_once() -> None:
     out = await _pass(
         "What is the capital of France, and remind me to call mom at 6pm",
         "The capital of France is **Paris**.\n\nI've set a reminder to call mom at 6 PM.",
@@ -147,78 +182,27 @@ async def test_an_offer_to_set_a_reminder_goes_from_any_reply() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_remember_turn_claims_no_to_do() -> None:
-    out = await _pass(
-        "remember that I want to try cacio e pepe again",
-        "Noted! I've added that to your to-do list so you don't forget.",
-    )
-    assert "to-do" not in out
-    assert "```todo_link" not in out
-
-
-@pytest.mark.asyncio
-async def test_a_failure_keeps_the_finished_reply() -> None:
-    deps = _deps(AsyncMock(side_effect=RuntimeError("db")))
-    assert await _pass("what's on my to-do list?", "You have none.", deps=deps) == "You have none."
-
-
-@pytest.mark.asyncio
-async def test_a_message_naming_a_saved_to_do_is_a_change() -> None:
-    deps = _deps(named="gym")
-    assert await _pass("move gym to 7pm", "Moved **gym** to 7:00 PM.", deps=deps) == _EN
-
-
-@pytest.mark.asyncio
-async def test_a_title_the_reply_before_holds_is_that_replys() -> None:
-    """ "Remove the gym days" edits the workout plan above, whatever the user saved."""
-    plan = "| **Mon** | Gym — Push |\n| **Tue** | Run |"
-    reply = "Removed the gym days. Here's the new plan."
-    out = await _pass(
-        "remove the gym days, i'll just run outside",
-        reply,
-        deps=_deps(named="gym"),
-        prior_reply=plan,
-    )
-    assert out == reply
-
-
-@pytest.mark.asyncio
 async def test_a_reply_that_was_only_an_offer_sends_the_user_to_todo() -> None:
     reply = "Want me to add **Buy milk** to your reminders?"
     assert await _pass("buy milk", reply) == _EN
 
 
 @pytest.mark.asyncio
-async def test_a_worked_answer_s_set_line_is_no_claim() -> None:
-    reply = "Remember: for $ax^2 + bx + c = 0$,\n\nSet: $a = 1$, $b = 4$, $c = 1$."
-    assert await _pass("remind me the quadratic formula and use it", reply) == reply
+async def test_a_remember_turn_claims_no_to_do() -> None:
+    out = await _pass(
+        "remember that I want to try cacio e pepe again",
+        "Noted! I've added that to your to-do list so you don't forget.",
+    )
+    assert "to-do list" not in out.split("\n\n")[0]
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("prior", "message", "reply"),
-    [
-        # Review of #2619: after the button or a read-back, an ordinary turn keeps its reply.
-        (_EN, "explain photosynthesis", "The sugar is then moved through the phloem to the roots."),
-        (
-            "Call mom — Tuesday, Oct 20, 6:00 PM.\nDone: Milk.",
-            "now add type hints",
-            "Done — added type hints to every function.",
-        ),
-        ("Set: gym — Thursday, 6:00 PM.", "make it shorter", "Done. Here's a shorter version."),
-    ],
-)
-async def test_an_ordinary_turn_after_a_to_do_reply_keeps_its_reply(
-    prior: str, message: str, reply: str
-) -> None:
-    assert await _pass(message, reply, prior_reply=prior) == reply
+async def test_a_failure_keeps_the_finished_reply() -> None:
+    deps = _deps(AsyncMock(side_effect=RuntimeError("db")))
+    out = await _pass("what's on my to-do list?", "You have none.", deps=deps)
+    assert out == "You have none."
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "message",
-    ["Can you mark call mom as done?", "Could you delete my dentist reminder?"],
-)
-async def test_a_polite_request_is_still_a_request(message: str) -> None:
-    reply = "Done! I've deleted your dentist reminder and marked call mom as done."
-    assert await _pass(message, reply) == _EN
+def test_an_old_card_reaches_the_model_as_the_todo_line() -> None:
+    card = '```reminder_proposal\n{"proposal_id": "p1", "items": []}\n```'
+    assert strip_prompt_owned_fences(f"Sure.\n\n{card}") == f"Sure.\n\n{todo_screen_line('en')}"

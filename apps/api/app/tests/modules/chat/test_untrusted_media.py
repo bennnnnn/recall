@@ -142,7 +142,6 @@ async def _fake_session() -> Any:
 def _deps() -> Any:
     todos = MagicMock()
     todos.read_back = AsyncMock(return_value="Nothing scheduled.")
-    todos.saved_todo_named = AsyncMock(return_value=None)
     math_fence = MagicMock()
     math_fence.check = lambda content, *_a, **_k: content
     math_fence.recover = lambda content, _verified: content

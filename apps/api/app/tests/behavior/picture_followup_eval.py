@@ -295,7 +295,6 @@ async def run_turn(settings: Any, row: dict[str, Any]) -> tuple[str, str]:
         users=SimpleNamespace(get_by_id=AsyncMock(return_value=None)),
         todos=SimpleNamespace(
             read_back=AsyncMock(side_effect=_no_todos),
-            saved_todo_named=AsyncMock(return_value=None),
         ),
     )
     saved = await enrich_final_content(

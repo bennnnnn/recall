@@ -7,7 +7,6 @@ question is the saved rows, written here; the model's list is never shown.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
@@ -25,27 +24,12 @@ _READ_ROWS = 500
 _HIDDEN_TOPICS = frozenset({"", "General", "Reminders"})
 _READ_LIMIT = 30
 _FAR = datetime(9999, 1, 1, tzinfo=UTC)
-# A title shorter than this ("go") names nothing for certain.
-_TITLE_MIN_CHARS = 3
-_WORDS = re.compile(r"[^\W_]+")
 
 
 async def read_back(session: AsyncSession, user_id: UUID, user_timezone: str | None) -> str:
     """The user's saved to-dos, as the reply to a question about them."""
     items = await todos_repo.list_for_user(session, user_id, limit=_READ_ROWS, needed_first=True)
     return format_reminder_reading(items, user_timezone)
-
-
-async def saved_todo_named(session: AsyncSession, user_id: UUID, text: str) -> str | None:
-    """The user's saved to-do ``text`` names ("move gym to 7pm" names "gym"), casefolded:
-    a message about that to-do, whatever its verb. None when it names none."""
-    folded = f" {' '.join(_WORDS.findall(text.casefold()))} "
-    items = await todos_repo.list_for_user(session, user_id, limit=_READ_ROWS, needed_first=True)
-    for item in items:
-        title = " ".join(_WORDS.findall((getattr(item, "content", None) or "").casefold()))
-        if len(title) >= _TITLE_MIN_CHARS and f" {title} " in folded:
-            return title
-    return None
 
 
 def format_reminder_reading(items: Sequence[Any], user_timezone: str | None) -> str:

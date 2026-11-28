@@ -5,13 +5,12 @@ added and changed in the To-do screen. So:
 
 - a question about what is saved ("what's on my to-do list?") is answered from the saved
   rows, never the model's list (``todos.read_back``);
-- a reply that took a request for a change, by a ```reminder or ```todo_link fence or by
-  a sentence saying one was made ("Done! I've marked call mom as complete"), becomes the
-  server's line and the Open To-do button in the user's language. Beside a fence a model
-  wrote "He añadido…" (I've added it) for a change nothing made, so its words go too. A
-  fence under a question or a fact to remember is no request: that reply is kept;
-- a message of several requests keeps its other answers, and its reminder part gets that
-  line under them;
+- a reply's old ```reminder card goes, and the server's line and the Open To-do button
+  follow what is left; a ```todo_link button the model wrote stays with its own line;
+- every reply is kept, less any sentence saying a reminder or to-do was set,
+  changed or will fire ("I'll remind you Friday"); when one goes, the line and the button
+  follow what is left (``todos.without_false_claims``). Nothing else decides it: not the
+  reply before, not a title the user saved, not a question asking when;
 - a question offering to set a reminder goes from every reply, and a "remember …" turn's
   reply claims no to-do (``remember_reply``).
 
@@ -21,37 +20,21 @@ A request the server reads before the model (``todos.todo_screen_reply``) never 
 from __future__ import annotations
 
 import logging
-import re
 
 from app.core.config import Settings
-from app.modules import memory as memory_service
 from app.modules import todos as todos_service
 from app.modules.chat.remember_reply import without_remember_turn_claims
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import StreamContext
-from app.modules.chat.turn_prep.reading import plan_of
-from app.services.draft_fences import has_draft
 from app.services.md_fence_scan import iter_fences, strip_closed_fences
 from app.services.prompt_safety import said_by_user
 from app.services.subject_scan import without_photo_reading
 
 logger = logging.getLogger(__name__)
 
-# The fences a model writes for a change: the old reminder fence, and the button the
-# prompt asks for.
-_CHANGE_FENCES = ("reminder", todos_service.TODO_LINK_FENCE)
-# A question asks what is saved; a claim beside it may be true ("yes, it's set for 6pm").
-_QUESTION_END = re.compile(r"\?\W*$")
-# "Can you mark call mom as done?": a request asked politely.
-_ASKS_TO_CHANGE = re.compile(
-    r"^\W*(?:can|could|would|will)\s+(?:you|u)\s+(?:please\s+)?(?:mark|delete|remove|move"
-    r"|change|cancel|reschedule|add|set|create|complete|uncheck|edit|update|push|clear)\b",
-    re.IGNORECASE,
-)
-_ASKS = re.compile(
-    r"^\W*(?:what|when|which|where|who|how|did|do|does|is|are|was|were|have|has|any)\b",
-    re.IGNORECASE,
-)
+_TODO_LINK = todos_service.TODO_LINK_FENCE
+# The old reminder fence: the phone hides it, and chat writes nothing from it.
+_OLD_REMINDER_FENCE = "reminder"
 
 
 def own_words(ctx: StreamContext) -> str:
@@ -76,83 +59,33 @@ async def apply_todo_pass(
         if todos_service.asks_to_read_reminders(message):
             return await _read_back(deps, ctx)
         text = without_remember_turn_claims(message, ctx.user, text)
-        return await _without_changes(deps, settings, ctx, message, text)
+        return _without_changes(text, ctx, message)
     except Exception:
         logger.exception("To-do pass failed; keeping the finished reply")
         return text
 
 
-async def _without_changes(
-    deps: ChatTurnDeps, settings: Settings, ctx: StreamContext, message: str, text: str
-) -> str:
-    prior_user, prior_reply = _prior_text(ctx, "user"), _prior_text(ctx, "assistant")
-    plan = plan_of(ctx.user_message_content or "", settings)
-    wrote_fence = any(fence.lang in _CHANGE_FENCES for fence in iter_fences(text))
-    body = _without_change_fences(text) if wrote_fence else text
-    asked = plan.multi and bool(plan.of_kind("reminder"))
-    # A model put the button under a question about the list ("ዛሬ ምን አለኝ?") or a fact to
-    # remember, too: only a request's fence asks for a change; elsewhere the reply stays
-    # as written, its button opening the list (live, 2026-11-27).
-    changed = _requests(message) and (
-        wrote_fence or await _took_on_a_change(deps, ctx, message, prior_reply, body)
-    )
-    if not (changed or asked):
-        kept = todos_service.without_reminder_offers(text)
-        # A reply that was only an offer to set a reminder took the turn for one.
-        if kept.strip() or not text.strip():
-            return kept
-    locale = ctx.user.locale if ctx.user else None
-    answer = todos_service.todo_screen_answer(
-        todos_service.answer_language(message, prior_user=prior_user, locale=locale)
-    )
-    if not plan.multi:
-        return answer
-    kept = todos_service.without_reminder_offers(todos_service.without_claims(body))
+def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
+    """The model's reply kept, less any sentence claiming a change: a dropped claim, an old
+    card or a reply that was only an offer gets the To-do line and button once. A button the
+    model wrote stays with its own line."""
+    langs = {fence.lang for fence in iter_fences(text)}
+    had_card = _OLD_REMINDER_FENCE in langs
+    body = strip_closed_fences(text, _OLD_REMINDER_FENCE).strip() if had_card else text
+    kept, dropped = todos_service.without_false_claims(body)
+    kept = todos_service.without_reminder_offers(kept)
+    if (not (dropped or had_card) and kept.strip()) or _TODO_LINK in langs:
+        return kept
+    answer = _answer(ctx, message)
     return f"{kept}\n\n{answer}" if kept.strip() else answer
 
 
-def _requests(message: str) -> bool:
-    """The message asks for something done: no question ("is my dentist still on?", "did
-    you set it"), no fact for memory to keep. "What's on my list? push gym to friday" ends
-    on a request, and "Could you delete my dentist reminder?" is one."""
-    stripped = message.strip()
-    if memory_service.asks_to_remember(stripped):
-        return False
-    if _ASKS_TO_CHANGE.match(stripped):
-        return True
-    if _QUESTION_END.search(stripped):
-        return False
-    return "?" in stripped or not _ASKS.match(stripped)
-
-
-async def _took_on_a_change(
-    deps: ChatTurnDeps, ctx: StreamContext, message: str, prior: str, reply: str
-) -> bool:
-    """The reply says a to-do changed, or asks when as if it would make the change, for a
-    request about a to-do: in its own reminder or to-do words ("delete my dentist
-    reminder", "mark it done"), with the reminder or the time in the claim, or naming one the
-    user saved ("move gym to 7pm"), where "Moved." is enough. Any other turn keeps its
-    reply, whatever came before it. A title the reply before also holds is that reply's
-    ("remove the gym days" from a workout plan), and a line after a draft edits the draft."""
-    if todos_service.names_a_todo(message):
-        return _takes_on(reply, about_todos=False)
-    if has_draft(prior) or not _takes_on(reply, about_todos=True):
-        return False
-    async with deps.session_factory() as session:
-        title = await deps.todos.saved_todo_named(session, ctx.user_id, message)
-    return title is not None and title not in prior.casefold()
-
-
-def _takes_on(reply: str, *, about_todos: bool) -> bool:
-    return todos_service.claims_change(reply, about_todos=about_todos) or todos_service.asks_when(
-        reply
+def _answer(ctx: StreamContext, message: str) -> str:
+    locale = ctx.user.locale if ctx.user else None
+    language = todos_service.answer_language(
+        message, prior_user=_prior_text(ctx, "user"), locale=locale
     )
-
-
-def _without_change_fences(text: str) -> str:
-    for lang in _CHANGE_FENCES:
-        text = strip_closed_fences(text, lang)
-    return text.strip()
+    return todos_service.todo_screen_answer(language)
 
 
 async def _read_back(deps: ChatTurnDeps, ctx: StreamContext) -> str:

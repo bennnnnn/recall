@@ -311,16 +311,11 @@ class ConversationReferences(Protocol):
 
 
 class Todos(Protocol):
-    """The user's saved to-dos as chat reads them: read back as the reply to a question
-    about them, and whether a message names one."""
+    """The user's saved to-dos, read back as the reply to a question about them."""
 
     async def read_back(
         self, session: AsyncSession, user_id: UUID, user_timezone: str | None
     ) -> str: ...
-
-    async def saved_todo_named(
-        self, session: AsyncSession, user_id: UUID, text: str
-    ) -> str | None: ...
 
 
 @dataclass(frozen=True)
@@ -328,7 +323,6 @@ class _PackageTodos:
     """``app.modules.todos`` exports these lazily, which a protocol check cannot see."""
 
     read_back: Callable[..., Coroutine[Any, Any, str]]
-    saved_todo_named: Callable[..., Coroutine[Any, Any, str | None]]
 
 
 class _ConversationChats:
@@ -410,7 +404,7 @@ def default_deps() -> ChatTurnDeps:
         attachments=attachment_lifecycle,
         attachment_links=attachments_service,
         references=conversation_reference,
-        todos=_PackageTodos(read_back=todos.read_back, saved_todo_named=todos.saved_todo_named),
+        todos=_PackageTodos(read_back=todos.read_back),
         web_search=web_search,
         math_fence=subject_adapter("math").fence,
     )

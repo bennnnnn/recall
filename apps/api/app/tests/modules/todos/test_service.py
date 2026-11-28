@@ -301,9 +301,22 @@ def test_todo_hint_only_reads():
     hint = todos_service.TODO_HINT
     assert "```reminder" not in hint
     assert "```todo_link" in hint
-    assert "You cannot add, change, complete or delete" in hint  # safety phrase
-    assert "never offer to set a reminder" in hint  # safety phrase
+    assert todos_service.TODO_CHANGE_RULE in hint
     assert "do not ask" in hint and "flight number" in hint
+
+
+def test_every_prompt_gives_one_to_do_rule():
+    """The opening rules, the To-do hint and a multi-part message's reminder part say the
+    same thing, so no two of them disagree (review of #2619)."""
+    from app.modules.chat.prompt_constants import TODO_IN_APP_HINT
+    from app.modules.chat.prompt_constants.multi_part import multi_part_contract
+    from app.modules.turn_reading.plan import TurnPart, TurnPlan
+
+    plan = TurnPlan(parts=(TurnPart("what is 2 + 2"), TurnPart("remind me at 6", "reminder")))
+    rule = todos_service.TODO_CHANGE_RULE
+    assert rule in TODO_IN_APP_HINT
+    assert rule in todos_service.TODO_HINT
+    assert rule in multi_part_contract(plan, [[], []])
 
 
 def test_should_inject_todos_prompt():

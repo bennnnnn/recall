@@ -147,6 +147,27 @@ def asks_to_change_todos(text: str | None, *, prior_assistant: str | None = None
     return bool(_ADD_OR_CHANGE_RE.search(folded) and _TODO_TARGET_RE.search(folded))
 
 
+# Text the user quotes or asks to have worked on is theirs to edit, not a request: "Fix the
+# grammar: \"I'm late. Remind me to call you tomorrow.\"" goes to the model.
+_QUOTED = re.compile('["“”«»„`]')
+_WORKS_ON_TEXT = re.compile(
+    r"\b(?:fix|translate|translation|rewrite|re-?word|rephrase|paraphrase|grammar|proofread"
+    r"|edit|correct|spelling|spell-?check|polish|improve)\b",
+    re.IGNORECASE,
+)
+# A sentence break inside the message: another part beside the request.
+_SECOND_SENTENCE = re.compile(r"[.!?।።]\s+\S")
+
+
+def _only_the_request(text: str | None) -> bool:
+    """The whole message is one request: one sentence, nothing quoted, no text to fix or
+    translate. Anything more is the model's to answer (review of #2619)."""
+    body = (text or "").strip()
+    return bool(body) and not (
+        _QUOTED.search(body) or _WORKS_ON_TEXT.search(body) or _SECOND_SENTENCE.search(body)
+    )
+
+
 def todo_screen_reply(
     text: str | None,
     *,
@@ -154,7 +175,10 @@ def todo_screen_reply(
     prior_assistant: str | None = None,
     locale: str | None = None,
 ) -> str | None:
-    """The server's whole reply to a to-do change asked in chat, else None."""
-    if not asks_to_change_todos(text, prior_assistant=prior_assistant):
+    """The server's whole reply to a to-do change asked in chat, else None: only when the
+    whole message is that request (``_only_the_request``)."""
+    if not _only_the_request(text) or not asks_to_change_todos(
+        text, prior_assistant=prior_assistant
+    ):
         return None
     return todo_screen_answer(answer_language(text, prior_user=prior_user, locale=locale))

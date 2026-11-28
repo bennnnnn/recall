@@ -62,11 +62,14 @@ export function useAssistantMessageContent({
     ],
   );
 
-  // An old reply that was only a reminder card reads as the line chat says now.
-  const oldCardLine = derived.oldReminderCardOnly ? t("todos.change_in_todo") : null;
+  // An old reply's reminder card reads as the line chat says now, under its text.
+  const oldCardLine = derived.oldReminderCard ? t("todos.change_in_todo") : null;
+  const withLine = oldCardLine
+    ? [derived.markdownContent, oldCardLine].filter(Boolean).join("\n\n")
+    : null;
   return {
     ...derived,
-    ...(oldCardLine ? { markdownContent: oldCardLine, hasMarkdown: true } : {}),
+    ...(withLine ? { markdownContent: withLine, hasMarkdown: true } : {}),
     content,
     hasContent: content.trim().length > 0,
     // A saved row the server presented is shown as saved; a live draft is the

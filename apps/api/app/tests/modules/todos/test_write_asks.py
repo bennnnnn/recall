@@ -262,3 +262,23 @@ def test_a_time_after_the_button_in_a_spanish_chat_gets_it_again() -> None:
 )
 def test_a_yes_to_an_offered_reminder_asks_for_it(text: str, prior: str, asks: bool) -> None:
     assert asks_to_change_todos(text, prior_assistant=prior) is asks
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2619: text to work on, quoted, or a message with more than the request.
+        'Fix the grammar: "I\'m late. Remind me to call you tomorrow."',
+        "translate to Spanish: remind me to call mom",
+        "rewrite this: remind me to water the plants at 6",
+        "proofread: set a reminder to pay rent",
+        "I'm busy today. Remind me to call mom at 6",
+        "corrige esto: «recuérdame llamar a mamá»",
+    ],
+)
+def test_only_a_whole_message_request_gets_the_instant_reply(text: str) -> None:
+    assert todo_screen_reply(text) is None
+
+
+def test_an_alarm_asked_in_english_is_answered_in_english() -> None:
+    assert todo_screen_reply("set an alarm for 7", locale="es") == _EN_BUTTON

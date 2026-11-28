@@ -22,18 +22,22 @@ TODO_READ_HINT = (
     "about reminders, planning, or productivity — not in general or identity questions.\n"
     "When a dated item appears under ### Today, say it is due today — never call it tomorrow.\n"
 )
-# Chat only reads the list (owner, 2026-11-27): to-dos are added and changed in To-do.
+# Chat only reads the list (owner, 2026-11-27): to-dos are added and changed in To-do. The
+# one rule every prompt that names to-dos gives (this hint, the opening rules and a
+# multi-part message's reminder part), so none of them tells the model otherwise.
+TODO_CHANGE_RULE = (
+    "You can't add or change to-dos, or set a reminder or an alarm: when asked, write one "
+    "short line, in their language, saying they can do it themselves in To-do (in the app: "
+    "To-do, Tareas, Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू), then an empty "  # noqa: RUF001 - the Turkish name for To-do has a dotless i
+    "```todo_link fence, which the app shows as a button that opens the list. Do not ask "
+    "when or for any detail. Never say a to-do or reminder was set, added or changed, and "
+    "never offer to set one or to add something to their list. A list, plan or checklist "
+    "they ask you to write is a reply you write in full, with no button."
+)
 _TODO_READ_ONLY_TURN = (
-    "This chat can only read the user's to-dos: to-dos and reminders are added and changed "
-    "only by the user, in the app's To-do list. You cannot add, change, complete or delete "
-    "one, or set an alarm, and nothing you write saves one. When they ask to, do not ask "
-    "when, for a time or for any detail, and do not offer to do it: write one short line in "
-    "their language saying they can do it themselves in their To-do list (in the app: "
-    "To-do, Tareas, Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू), then an "  # noqa: RUF001 - the Turkish name for To-do has a dotless i
-    "empty ```todo_link fence last, which the app shows as a button that opens the list. "
-    "Never say a to-do was added, changed, set or updated, and never offer to set a "
-    "reminder or to add something to their list. The button is only for such a request: a "
-    "question about their list, their day or a date is answered from **To-do** with no "
+    "This chat can only read the user's to-dos. "
+    + TODO_CHANGE_RULE
+    + " A question about their list, their day or a date is answered from **To-do** with no "
     "button, and a fact to remember is memory's, not a to-do.\n"
 )
 _TODO_DATES_HINT = (

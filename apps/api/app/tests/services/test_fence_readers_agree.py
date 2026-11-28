@@ -12,7 +12,7 @@ from app.modules.chat.related_questions import answer_excerpt
 from app.modules.chat.reply_labels import one_answer_label
 from app.modules.images.answer_photo import strip_photo_fences
 from app.modules.math.text_plot import strip_text_plots
-from app.modules.todos.reply_claims import without_claims
+from app.modules.todos.reply_claims import without_false_claims
 from app.services.draft_fences import draft_langs, has_draft
 
 # A how-to: the ~~~ block shows a fence opener, and the reply goes on after it.
@@ -32,9 +32,9 @@ def test_a_plot_shown_inside_a_longer_fence_is_left_as_written() -> None:
 
 
 def test_a_claim_shown_inside_a_longer_fence_is_left_as_written() -> None:
-    text = "Print it like this:\n````markdown\n```\nAdded: milk\n```\n````"
+    text = "Print it like this:\n````markdown\n```\nI've set a reminder for 9.\n```\n````"
 
-    assert without_claims(text) == text
+    assert without_false_claims(text) == (text, False)
 
 
 def test_answer_labels_in_a_shown_block_stay() -> None:

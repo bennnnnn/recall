@@ -797,7 +797,6 @@ async def saved_reply(route: Route, settings: Settings | None = None) -> str:
         users=SimpleNamespace(get_by_id=AsyncMock(return_value=None)),
         todos=SimpleNamespace(
             read_back=AsyncMock(side_effect=_no_todos),
-            saved_todo_named=AsyncMock(return_value=None),
         ),
     )
     with offline_pubchem():

@@ -453,6 +453,37 @@ async def test_a_spoken_reminder_saves_nothing_and_keeps_what_was_said(said: str
     assert "todos" not in [call.args[1] for call in enqueue.await_args_list]
 
 
+@pytest.mark.asyncio
+async def test_a_spoken_false_claim_is_saved_as_the_todo_line() -> None:
+    """Review of #2619: "Sure, I've set a reminder for 5" was spoken, but nothing was set;
+    the saved row drops that sentence and carries the To-do line and button instead."""
+    user = MagicMock(id=uuid4(), memory_enabled=False, timezone="UTC", locale="en")
+    session = fake_session()
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=None)
+    create = AsyncMock(side_effect=[MagicMock(id=uuid4()), MagicMock(id=uuid4())])
+    with (
+        patch("app.modules.speech.live_talk.SessionLocal", return_value=session),
+        patch(
+            "app.modules.speech.live_talk.chat_history.get_chat",
+            AsyncMock(return_value=MagicMock()),
+        ),
+        patch.object(messages_repository, "create", create),
+        patch_job_enqueue(),
+    ):
+        await persist_live_talk_turn(
+            user=user,
+            chat_id=uuid4(),
+            user_text="remind me to call mom at 5",
+            assistant_text="Sure, I've set a reminder for 5. Talk soon!",
+            untitled=False,
+            settings=Settings(chat_history_rag_enabled=False),
+            redis=redis_mock(),
+        )
+    saved = create.await_args_list[1].kwargs["content"]
+    assert saved == "Talk soon!\n\nYou can add or change it in **To-do**.\n\n```todo_link\n```"
+
+
 async def _persist_voice_turn(
     *, user_text: str, assistant_text: str, settings, memory=False, rows_before: int = 0
 ):

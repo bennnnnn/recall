@@ -29,9 +29,6 @@ if TYPE_CHECKING:
         todo_screen_line as todo_screen_line,
     )
     from app.modules.todos.classification import (
-        names_a_todo as names_a_todo,
-    )
-    from app.modules.todos.classification import (
         query_implies_todos as query_implies_todos,
     )
     from app.modules.todos.due_reminders import (
@@ -80,6 +77,9 @@ if TYPE_CHECKING:
         select_todos_for_prompt as select_todos_for_prompt,
     )
     from app.modules.todos.prompt_hint import (
+        TODO_CHANGE_RULE as TODO_CHANGE_RULE,
+    )
+    from app.modules.todos.prompt_hint import (
         TODO_HINT as TODO_HINT,
     )
     from app.modules.todos.read_asks import (
@@ -88,17 +88,8 @@ if TYPE_CHECKING:
     from app.modules.todos.reading import (
         read_back as read_back,
     )
-    from app.modules.todos.reading import (
-        saved_todo_named as saved_todo_named,
-    )
     from app.modules.todos.reply_claims import (
-        claims_change as claims_change,
-    )
-    from app.modules.todos.reply_claims import (
-        without_claims as without_claims,
-    )
-    from app.modules.todos.reply_offers import (
-        asks_when as asks_when,
+        without_false_claims as without_false_claims,
     )
     from app.modules.todos.reply_offers import (
         without_reminder_offers as without_reminder_offers,
@@ -115,27 +106,24 @@ if TYPE_CHECKING:
 
 _EXPORTS = {
     "TODO_HINT": ("prompt_hint", "TODO_HINT"),
+    "TODO_CHANGE_RULE": ("prompt_hint", "TODO_CHANGE_RULE"),
     "TODO_LINK_FENCE": ("chat_language", "TODO_LINK_FENCE"),
     "answer_language": ("chat_language", "answer_language"),
     "asks_in_english": ("write_asks_english", "asks_in_english"),
     "asks_to_read_reminders": ("read_asks", "asks_to_read_reminders"),
     "build_todos_system_section": ("prompt_context", "build_todos_system_section"),
-    "claims_change": ("reply_claims", "claims_change"),
     "format_todos_voice_block": ("prompt_context", "format_todos_voice_block"),
     "is_only_a_when": ("spoken_when", "is_only_a_when"),
     "language_evidence": ("chat_language", "language_evidence"),
     "message_language": ("chat_language", "message_language"),
     "query_implies_todos": ("classification", "query_implies_todos"),
     "read_back": ("reading", "read_back"),
-    "saved_todo_named": ("reading", "saved_todo_named"),
-    "names_a_todo": ("classification", "names_a_todo"),
-    "asks_when": ("reply_offers", "asks_when"),
     "select_todos_for_prompt": ("prompt_context", "select_todos_for_prompt"),
     "todo_screen_answer": ("chat_language", "todo_screen_answer"),
     "todo_screen_line": ("chat_language", "todo_screen_line"),
     "todo_screen_reply": ("write_asks", "todo_screen_reply"),
-    "without_claims": ("reply_claims", "without_claims"),
     "without_reminder_offers": ("reply_offers", "without_reminder_offers"),
+    "without_false_claims": ("reply_claims", "without_false_claims"),
     "TodoEmailSnapshot": ("occurrences", "TodoEmailSnapshot"),
     "AccountShare": ("limits", "AccountShare"),
     "TodoLimitError": ("limits", "TodoLimitError"),

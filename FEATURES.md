@@ -790,7 +790,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   per chat turn. With Auto off, every message goes to one model: the screen names it
   ("Messages use") and lets the user pick it among the models switched on.
 - ✅ **Chat settings from natural language** — small allowlist, confirm-then-write
-  (the same card a reminder change gets): model (Flash / Pro / Auto, nicknames like “GPT” → GPT-6 Luna),
+  (a card the user taps): model (Flash / Pro / Auto, nicknames like “GPT” → GPT-6 Luna),
   tone (funny / professional / casual / soft), app language, and appearance
   (light / dark / system — applied on-device). Respects `enabled_models` + plan.
   No open settings tool.
@@ -1303,20 +1303,25 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   change one (“remind me to call mom”, “add milk to my list”, “set an alarm for 7”,
   “recuérdame…”, “напомни…”, “አስታውሰኝ”) gets the server's own reply, no model call: one line in
   the user's language and an **Open To-do** button (` ```todo_link `,
-  `todos/write_asks.py`, `todos/chat_language.py`). Only reminder or to-do words count:
-  “remind me” with the task right after it or a time, “set a reminder/alarm”, “to-do”, “my
-  list”; “remind me the steps to solve…” and “create a task queue” go to the model. A time
-  right after the button, or a yes to an old offer of a reminder, gets it again. A change
-  the words did not catch (“mark call mom as done”) is the model's: it is told it cannot
-  change one and writes the button. A reply to a request that writes the old fence or the
-  button, or that says a change was made (“Done! I've marked it”) when the request names a
-  to-do in to-do words or names one the user saved, becomes the server's line and button
-  (`chat/finalize_todos.py`, `todos/reply_claims.py`); every other reply is kept, whatever
-  came before it. A message of several requests keeps its other answers, with the line
-  under them. A question offering to set a reminder (“Want me to set a reminder?”) is
-  dropped from every reply; an offer of written text (“a to-do list for your move”) stays
-  (`todos/reply_offers.py`). An old reply that was only a card shows the line and the
-  button. Live talk reads a compact snapshot of
+  `todos/write_asks.py`, `todos/chat_language.py`), only when the whole message is that
+  request: one sentence, nothing quoted, no text to fix or translate, and reminder or to-do
+  words (“remind me” with the task right after it or a time, “set a reminder/alarm”,
+  “to-do”, “my list”); “remind me the steps to solve…”, “create a task queue” and `Fix the
+  grammar: "…Remind me to call you…"` go to the model, and so does a message of several
+  requests, whose reminder part is told the same rule as every prompt
+  (`todos.TODO_CHANGE_RULE`). A time right after the button, or a yes to an old offer of a
+  reminder, gets it again. No model reply is replaced whole: an old fence goes and the
+  server's line and button follow, a button the model wrote stays with its own line
+  (a list, plan or checklist the user asks for is written in full, no button), and every
+  reply is kept, less any
+  sentence that says, in the first person, that a reminder, alarm or to-do was set,
+  changed or will fire (“I'll remind you Friday”); when one goes, the line and the button
+  follow what is left (`chat/finalize_todos.py`, `todos/reply_claims.py`). Nothing else
+  decides it: not the reply before, a saved title or a question asking when. A question
+  offering to set a reminder (“Want me to set a reminder?”) is dropped from every reply; an
+  offer of written text (“a to-do list for your move”) stays (`todos/reply_offers.py`). An
+  old reply's card shows the line, under any text above it, and the button. A live-talk
+  reply is saved without its false-claim sentences, the line and button after them. Live talk reads a compact snapshot of
   the list and is told to answer a spoken “remind me…” by sending the user to the To-do
   screen, in their language; it saves nothing.
 - ✅ **To-dos in the prompt** — Schedule + overdue summary in the system prompt when a turn

@@ -299,6 +299,14 @@ async def load_live_talk_session_context(
     )
 
 
+def _without_false_claims(user: User, text: str) -> str:
+    kept, dropped = todos_service.without_false_claims(text)
+    if not dropped:
+        return text
+    answer = todos_service.todo_screen_answer(user.locale)
+    return f"{kept}\n\n{answer}" if kept.strip() else answer
+
+
 async def persist_live_talk_turn(
     *,
     user: User,
@@ -318,8 +326,13 @@ async def persist_live_talk_turn(
     saved the user line so cancel-during-STS does not drop what they said.
     """
     user_content = (user_text or "").strip()
-    # Saved presented, like every other assistant row: the phone shows it as saved.
-    assistant_content = present_assistant_markdown((assistant_text or "").strip())
+    # Saved presented, like every other assistant row: the phone shows it as saved. A
+    # spoken "I've set a reminder for 5" was false (live talk only reads to-dos): its
+    # sentence goes and the To-do line and button follow, so the next typed turn reads no
+    # change that never happened.
+    assistant_content = _without_false_claims(
+        user, present_assistant_markdown((assistant_text or "").strip())
+    )
     if not user_content and not assistant_content:
         return None, None
 

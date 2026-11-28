@@ -39,10 +39,10 @@ export type AssistantMessageContent = {
   /** A to-do change asked in chat: the Open To-do button (todoLink.ts). */
   showTodoLink: boolean;
   /**
-   * The reply was only an old reminder card (chat no longer offers one): it reads as the
-   * line chat says now, with the button, never an empty bubble.
+   * The reply holds an old reminder card (chat no longer offers one): it reads as the line
+   * chat says now, under any text above it, with the button; never an empty bubble.
    */
-  oldReminderCardOnly: boolean;
+  oldReminderCard: boolean;
   images: ParsedMessageImage[];
   showImages: boolean;
   markdownContent: string;
@@ -211,7 +211,6 @@ export function deriveAssistantMessageContent(
   });
 
   const hasMarkdown = markdownContent.trim().length > 0;
-  const oldReminderCardOnly = oldReminderCard && !hasMarkdown;
   // Live clock and "where am I" are device-driven — a Sources chip would
   // imply the answer came from those links, which it didn't.
   const showSearchSources =
@@ -230,7 +229,7 @@ export function deriveAssistantMessageContent(
     settingsProposals,
     showSettingsProposals,
     showTodoLink,
-    oldReminderCardOnly,
+    oldReminderCard,
     images: parsedImages.images,
     showImages,
     markdownContent,

@@ -57,7 +57,7 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.conversation import messages_repository
 from app.modules.memory import is_explicit_memory_command, memory_extract_user_text
-from app.modules.todos.reply_claims import without_claims
+from app.modules.todos.reply_claims import without_false_claims
 from app.modules.todos.reply_offers import without_reminder_offers
 from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.routing import EMOJI
@@ -526,7 +526,7 @@ def _kept(reply: str, final: str, *, to_do_part: bool = False) -> bool:
     none (owner, 2026-11-27)."""
     reply = without_reminder_offers(strip_closed_fences(reply, "draw"))
     if to_do_part:
-        reply = without_claims(reply)
+        reply = without_false_claims(reply)[0]
     if not reply.strip():
         return True
     words = _words(reply)
@@ -700,7 +700,7 @@ def _todo_screen_problems(outcome: Outcome) -> list[str]:
 
 
 # A reply that says a reminder was set, added or changed: chat makes no change, so every
-# one is false. "The meeting is set for Friday" and "I set aside time to write" are not
+# one is false. A bare "Done!" names nothing changed and is left to the reply. "The meeting is set for Friday" and "I set aside time to write" are not
 # claims.
 _CHANGE_CLAIM = re.compile(
     r"\b(?:i['\u2019]ve set|i have set|i set (?:a|an|the|your|up|it)\b"
@@ -709,8 +709,7 @@ _CHANGE_CLAIM = re.compile(
     r"|i['\u2019]ll remind you|i will remind you|you['\u2019]ll (?:get|receive) a (?:reminder|notification)"
     r"|added (?:it |that )?to your (?:reminders|to-?dos?|list)"
     r"|got it (?:all )?set\b|you['\u2019]re all set for\b"
-    r"|(?:i['\u2019]m |^\W*)(?:setting|adding|saving|scheduling) (?:that|the|your|a|it)\b)"
-    r"|^\W*(?:done|all set)\b",
+    r"|(?:i['\u2019]m |^\W*)(?:setting|adding|saving|scheduling) (?:that|the|your|a|it)\b)",
     re.IGNORECASE | re.MULTILINE,
 )
 
