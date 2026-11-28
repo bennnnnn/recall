@@ -100,7 +100,7 @@ function detail(item: ReminderProposalItem, t: TFunction, timeZone: string | nul
   if (item.action === "move" && item.topic) {
     return t("todos.proposal_to_list", { topic: item.topic });
   }
-  if (item.action === "clear_due") return t("todos.proposal_no_date");
+  if (item.action === "clear_due") return t("todos.no_date");
   const due = item.dueAt ? new Date(item.dueAt) : null;
   if (!due || Number.isNaN(due.getTime())) return item.when ?? "";
   const when = proposalDueLabel(due, timeZone);

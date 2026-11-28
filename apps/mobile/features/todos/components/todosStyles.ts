@@ -97,11 +97,12 @@ export function makeTodosStyles(C: Theme) {
       fontVariant: ["tabular-nums"],
     },
     todoTimeToday: { color: C.primary },
-    todoTimeOverdue: { color: C.danger },
+    todoTimeOverdue: { color: C.textSecondary },
+    todoOverdueDot: { width: 8, height: 8, borderRadius: Radius.full },
     /**
      * Grey and danger ink on a lit row's primaryLight, which carries text and primary ink
      * (accent.test): textSecondary is under 4.5:1 there in dark sapphire, orchid, berry and
-     * graphite. An overdue time keeps the danger mark beside it.
+     * graphite. An overdue time keeps the warning dot beside it.
      */
     todoInkLit: { color: C.text },
     todoTimeLater: { color: C.textSecondary },
@@ -141,8 +142,6 @@ export function makeTodosStyles(C: Theme) {
       color: C.textSecondary,
       textDecorationLine: "line-through",
     },
-    formLabel: { ...Type.label, color: C.textSecondary },
-    fieldGap: { marginTop: Space.md },
     dateRow: { flexDirection: "row", alignItems: "center", gap: Space.xs },
     fieldGrow: { flex: 1 },
     /** The width of a row's remove button, kept empty on rows without one. */
@@ -169,24 +168,6 @@ export function makeTodosStyles(C: Theme) {
     selectionAction: { ...Type.secondary, ...Weight.semibold, color: C.primary },
     selectionDelete: { ...Type.secondary, ...Weight.semibold, color: C.danger },
     selectionDisabled: { color: C.textDisabled },
-    repeatField: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: Space.xs,
-      minHeight: Space.minTouch,
-      backgroundColor: C.surface,
-      borderRadius: Radius.md,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm,
-      borderWidth: 1,
-      borderColor: C.border,
-    },
-    repeatFieldText: {
-      flex: 1,
-      ...Type.navTitle,
-      color: C.text,
-    },
     sheet: {
       backgroundColor: C.surface,
       borderTopLeftRadius: Radius.sheet,

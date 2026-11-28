@@ -153,17 +153,7 @@ it("Done is Schedule's own tick: tracked, put back with an error when the save f
   });
   expect(mockMarkDone).toHaveBeenCalledWith(["todo-1"]);
   expect(mockDismiss).not.toHaveBeenCalled();
-  expect(mockToast.success).toHaveBeenCalledWith("chat.home.reminder_done_toast", { icon: "check" });
-});
-
-it("a Done that failed to save says nothing more: its error was already shown", async () => {
-  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
-  mockMarkDone.mockResolvedValue(false);
-  const view = await render(<HomeContent composerActive={false} />);
-  afterCardSettles();
-  await act(async () => {
-    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
-  });
+  // Its toast is the action's own, the same words as To-do's tick: the home adds none.
   expect(mockToast.success).not.toHaveBeenCalled();
 });
 

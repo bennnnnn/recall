@@ -9,6 +9,15 @@ import { TimePickerDialog } from "../TimePickerDialog";
 
 let mockPhone: PhoneClock = { timeZone: "UTC", hourCycle: "h12" };
 jest.mock("@/lib/datetime/phoneClock", () => ({ readPhoneClock: () => mockPhone }));
+// The none choice, read for whether it is lit (its own test draws it).
+let mockChoice: { selected: boolean } | undefined;
+jest.mock("../NoValueChoice", () => ({
+  NoValueChoice: (props: { label: string; selected: boolean; onPress: () => void; testID?: string }) => {
+    mockChoice = props;
+    const { Pressable, Text } = jest.requireActual("react-native") as typeof import("react-native");
+    return <Pressable testID={props.testID} onPress={props.onPress}><Text>{props.label}</Text></Pressable>;
+  },
+}));
 
 // 256 dial: center 128, outer ring 100 out, inner ring 60 out.
 const CENTER = 128;
@@ -39,6 +48,37 @@ async function open(props: Partial<Parameters<typeof TimePickerDialog>[0]> = {})
 }
 
 describe("TimePickerDialog", () => {
+  it("has a No time switch: words at first; on, the window stays open and OK answers none", async () => {
+    const onNone = jest.fn();
+    const { view, onCancel, onConfirm } = await open({ none: { label: "No time", onConfirm: onNone } });
+    expect(mockChoice?.selected).toBe(false);
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    expect(mockChoice?.selected).toBe(true);
+    expect(onCancel).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByTestId("time-picker-ok", hidden));
+    expect(onNone).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("turns No time off when it is tapped again, or the time is changed", async () => {
+    const onNone = jest.fn();
+    const { view, onConfirm } = await open({ none: { label: "No time", onConfirm: onNone } });
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    expect(mockChoice?.selected).toBe(false);
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    await fireEvent.press(view.getByTestId("time-picker-am", hidden));
+    expect(mockChoice?.selected).toBe(false);
+    await fireEvent.press(view.getByTestId("time-picker-ok", hidden));
+    expect(onNone).not.toHaveBeenCalled();
+    expect(onConfirm).toHaveBeenCalledWith({ hour: 9, minute: 11 });
+  });
+
+  it("has no switch unless given one", async () => {
+    const { view } = await open();
+    expect(view.queryByTestId("time-picker-clear", hidden)).toBeNull();
+  });
+
   it("opens on the value with the hour box active", async () => {
     const { view } = await open();
     expect(view.getByText("picker.select_time", hidden)).toBeTruthy();

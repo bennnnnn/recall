@@ -15,6 +15,7 @@ from app.modules.todos import proposals as reminder_proposals
 from app.modules.todos.due_day import has_time, local_day
 from app.modules.todos.due_reminders import preview_instant, reminder_instant
 from app.modules.todos.schemas import (
+    ClearDoneOut,
     RecurrenceRule,
     ReminderPreviewOut,
     TodoCreate,
@@ -103,6 +104,7 @@ async def create_todo(
         recurrence_rule=body.recurrence_rule,
         due_has_time=body.due_has_time,
         client_id=body.client_id,
+        subtasks=body.subtasks,
     )
     return _todo_out(item, user)
 
@@ -146,6 +148,15 @@ async def update_todo(
         session, user, todo_id, body.model_dump(exclude_unset=True)
     )
     return _todo_out(updated, user)
+
+
+# Before "/{todo_id}": "done" is no to-do's id.
+@router.delete("/done", response_model=ClearDoneOut)
+async def clear_done_todos(
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> ClearDoneOut:
+    return ClearDoneOut(deleted=await todos_crud.clear_done(session, user))
 
 
 @router.delete("/{todo_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -58,7 +58,7 @@ async def test_a_duplicate_create_returns_the_open_one_without_reading_the_expir
 async def test_an_edit_into_a_duplicate_is_a_409_not_a_500() -> None:
     session = fake_session()
     user: Any = SimpleNamespace(id=uuid4(), timezone="UTC")
-    item = SimpleNamespace(due_at=_MONDAY, recurrence_rule=None, checked=False)
+    item = SimpleNamespace(due_at=_MONDAY, recurrence_rule=None, checked=False, subtasks=[])
     with (
         patch.object(todos_repo, "get_by_id", AsyncMock(return_value=item)),
         patch.object(todos_repo, "update", AsyncMock(side_effect=_CONFLICT)),
@@ -82,7 +82,7 @@ async def test_an_edit_into_a_duplicate_is_a_409_not_a_500() -> None:
 async def test_ticking_a_to_do(rule: str | None, written: dict[str, Any]) -> None:
     session = fake_session()
     user: Any = SimpleNamespace(id=uuid4(), timezone="UTC")
-    item = SimpleNamespace(due_at=_MONDAY, recurrence_rule=rule, checked=False)
+    item = SimpleNamespace(due_at=_MONDAY, recurrence_rule=rule, checked=False, subtasks=[])
     update = AsyncMock(return_value=MagicMock())
     with (
         patch.object(todos_repo, "get_by_id", AsyncMock(return_value=item)),

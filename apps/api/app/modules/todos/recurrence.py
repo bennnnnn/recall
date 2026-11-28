@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 from calendar import monthrange
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, TypeGuard
 from zoneinfo import ZoneInfo
 
 from app.modules.todos.due_day import start_of_day
+from app.modules.todos.subtasks import unchecked
 
 RecurrenceRule = Literal["daily", "weekdays", "weekly", "monthly"]
 RECURRENCE_RULES: tuple[RecurrenceRule, ...] = (
@@ -128,15 +129,20 @@ def completed_fields(
     rule: object,
     timezone: str | None,
     now: datetime,
+    subtasks: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """A write's fields, where ticking a repeating to-do finishes this occurrence only.
 
     Ticking "gym, every Monday" checked the row for good and ended the series. It now
     stays open, due at the next occurrence after this one (or after now, when several
-    passed). Any other change passes through as it is.
+    passed), and its checklist (the write's, else ``subtasks``, the row's) starts over,
+    every line unticked. Any other change passes through as it is.
     """
     if fields.get("checked") is not True or due_at is None or not is_recurrence_rule(rule):
         return dict(fields)
     changed = {key: value for key, value in fields.items() if key != "checked"}
     changed["due_at"] = next_recurring_due(due_at, rule, now=max(now, due_at), timezone=timezone)
+    lines = changed.get("subtasks", subtasks)
+    if lines:
+        changed["subtasks"] = unchecked(lines)
     return changed

@@ -11,8 +11,12 @@ import { formatDate } from "@/lib/datetime/format";
 import { categoryText } from "@/features/todos/model/todoCategories";
 import { dueOfTodo, isDateOnly } from "@/features/todos/model/dueDate";
 import type { TodoSection } from "@/features/todos/model/todoListRows";
+import { subtaskProgress } from "@/features/todos/model/subtasks";
+import { Space } from "@/lib/space";
+import { Type } from "@/lib/type";
 import { selection } from "@/lib/haptics";
 import { useTheme } from "@/lib/theme";
+import type { Translate } from "@/lib/i18n/translate";
 import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {
@@ -27,6 +31,8 @@ type Props = {
   onToggle: (todo: Todo) => void;
   onOpen?: (todo: Todo) => void;
   onDelete: (todo: Todo) => void;
+  /** Ticks one of its sub-tasks; the to-do itself stays open until it is ticked. */
+  onToggleSubtask?: (todo: Todo, subtaskId: string) => void;
   selecting?: boolean;
   selected?: boolean;
   onSelect?: (todo: Todo) => void;
@@ -61,16 +67,33 @@ function SwipeDeleteAction({ progress, busy, onDelete }: {
   );
 }
 
+const rowStyles = StyleSheet.create({
+  // Under the to-do's words: the checkbox column's width in, so the lines start where it does.
+  subtasks: { paddingLeft: Space.sm + Space.minTouch, paddingRight: Space.md, paddingBottom: Space.xs },
+  subtask: { flexDirection: "row", alignItems: "center", gap: Space.xs, minHeight: 36 },
+  subtaskText: { ...Type.secondary, flex: 1 },
+  subtaskDone: { textDecorationLine: "line-through" },
+  metaLine: { flexDirection: "row", alignItems: "center", gap: Space.xs },
+  progress: { flexDirection: "row", alignItems: "center", gap: 2 },
+  metaText: { flexShrink: 1 },
+});
+
 const actionStyles = StyleSheet.create({
   // A row, so the action stretches to the row's height.
   wrap: { flexDirection: "row" },
 });
 
-function completedMeta(iso: string | null | undefined): string | null {
+/**
+ * When a completed to-do was done: its time under Today and Yesterday (and while it stays in
+ * place just ticked), its date under Earlier, with the year only for another year.
+ */
+function completedMeta(iso: string | null | undefined, section: TodoSection, t: Translate): string | null {
   if (!iso) return null;
   const done = new Date(iso);
   if (Number.isNaN(done.getTime())) return null;
-  return `${formatDate(done, "monthDayYear")} · ${formatDate(done, "time")}`;
+  if (section !== "done_earlier") return t("todos.done_at", { time: formatDate(done, "time") });
+  const sameYear = done.getFullYear() === new Date().getFullYear();
+  return t("todos.done_on", { date: formatDate(done, sameYear ? "monthDay" : "monthDayYear") });
 }
 
 export const TodoRow = memo(function TodoRow({
@@ -82,6 +105,7 @@ export const TodoRow = memo(function TodoRow({
   onToggle,
   onOpen,
   onDelete,
+  onToggleSubtask,
   selecting = false,
   selected = false,
   onSelect,
@@ -101,8 +125,12 @@ export const TodoRow = memo(function TodoRow({
   const handleDelete = () => onDelete(todo);
   const marked = selecting ? selected : todo.checked;
 
+  // An open to-do shows its checklist under it, each line ticked on its own; a done one, folded
+  // in Completed, only its count.
+  const lines = !todo.checked ? (todo.subtasks ?? []) : [];
+  const progress = todo.checked ? subtaskProgress(todo) : null;
   const meta = (() => {
-    if (todo.checked) return completedMeta(todo.updated_at);
+    if (todo.checked) return completedMeta(todo.updated_at, section, t);
     const parts: string[] = [];
     const category = categoryText(todo.topic, t);
     if (category) parts.push(category);
@@ -131,7 +159,8 @@ export const TodoRow = memo(function TodoRow({
         : s.todoTimeLater;
 
   const row = (
-    <View style={[s.todoRow, highlighted && s.todoRowHighlighted, selected && s.todoRowSelected]}>
+    <View style={[highlighted && s.todoRowHighlighted, selected && s.todoRowSelected]}>
+    <View style={s.todoRow}>
       <Pressable
         onPress={choose}
         hitSlop={10}
@@ -165,20 +194,71 @@ export const TodoRow = memo(function TodoRow({
         <Text style={[s.todoText, todo.checked && s.todoDone, lit && s.todoInkLit]} numberOfLines={3}>
           {todo.content}
         </Text>
-        {meta ? (
-          <Text style={[s.todoMeta, lit && s.todoInkLit]} numberOfLines={1}>
-            {meta}
-          </Text>
+        {meta || progress ? (
+          <View style={rowStyles.metaLine}>
+            {progress ? (
+              // Its checklist: done of all, beside the line's other details.
+              <View
+                style={rowStyles.progress}
+                accessible
+                accessibilityLabel={t("todos.subtask_progress_spoken", { done: progress.done, total: progress.total })}
+                testID="todo-subtask-progress"
+              >
+                <Icon name="list" size={IconSize.xxs} color={lit ? C.text : C.textSecondary} />
+                <Text style={[s.todoMeta, lit && s.todoInkLit]}>{`${progress.done}/${progress.total}`}</Text>
+              </View>
+            ) : null}
+            {meta ? (
+              <Text style={[s.todoMeta, lit && s.todoInkLit, rowStyles.metaText]} numberOfLines={1}>
+                {meta}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
       </Pressable>
       {timeLabel || overdue ? (
         <View style={s.todoTimeWrap}>
           {overdue ? (
-            <Icon name="alert-circle" size={IconSize.xs} color={C.danger} testID="todo-overdue-mark" />
+            // A small dot says late; the time keeps its usual ink. The red alarm mark scolded.
+            <View style={[s.todoOverdueDot, { backgroundColor: C.warning }]} testID="todo-overdue-mark" />
           ) : null}
           {timeLabel ? <Text style={[s.todoTime, timeTone]} numberOfLines={1}>{timeLabel}</Text> : null}
         </View>
       ) : null}
+    </View>
+    {lines.length ? (
+      <View style={rowStyles.subtasks}>
+        {lines.map((item) => (
+          <Pressable
+            key={item.id}
+            style={rowStyles.subtask}
+            hitSlop={Space.xxs}
+            disabled={busy || selecting || !onToggleSubtask}
+            onPress={() => {
+              selection();
+              onToggleSubtask?.(todo, item.id);
+            }}
+            accessibilityRole="checkbox"
+            accessibilityLabel={item.content}
+            accessibilityState={{ checked: item.checked, disabled: busy || selecting }}
+            testID={`todo-subtask-${item.id}`}
+          >
+            <Icon
+              name={item.checked ? "check-circle-filled" : "circle"}
+              size={IconSize.sm}
+              color={item.checked ? C.primary : lit ? C.textSecondary : C.textTertiary}
+            />
+            <Text
+              style={[rowStyles.subtaskText, { color: lit || !item.checked ? C.text : C.textSecondary },
+                item.checked && rowStyles.subtaskDone]}
+              numberOfLines={2}
+            >
+              {item.content}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+    ) : null}
     </View>
   );
 

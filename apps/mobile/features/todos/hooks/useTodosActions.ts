@@ -1,14 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { api, type RecurrenceRule, type Todo } from "@/lib/api";
+import { api, type RecurrenceRule, type SubtaskInput, type Todo } from "@/lib/api";
+import { optimisticSubtasks, subtaskPayload, type SubtaskDraft } from "@/features/todos/model/subtasks";
 import { getSessionGeneration } from "@/lib/auth";
 import { notifyDestructive } from "@/lib/haptics";
 import { dueFields, dueFieldsToSend, dueOfTodo, sameDue, type TodoDue } from "@/features/todos/model/dueDate";
 import { allowReminderAlerts, shouldTellAlertsOff } from "@/features/todos/model/reminderAlerts";
 import { markReminderIdsSeen } from "@/features/todos/model/reminderSeen";
 import { buildOptimisticTodo, removeTodoById, replaceTodoById } from "@/features/todos/model/optimisticTodo";
-import { beginTodoMutation, getTodoMutationState } from "@/features/todos/model/todoMutationState";
+import {
+  beginTodoMutation,
+  getTodoMutationState,
+  setQuietTodoMutation,
+} from "@/features/todos/model/todoMutationState";
 import { DEFAULT_TOPIC } from "@/features/todos/model/todoTopics";
 import { createAttemptKey, createAttempts, type CreateAttempts } from "@/features/todos/model/createAttempt";
 import { todoErrorKey } from "@/features/todos/model/todoLimit";
@@ -27,16 +32,19 @@ type Params = {
   refresh: (opts?: { silent?: boolean; force?: boolean; afterPending?: boolean }) => Promise<void>;
 };
 const alwaysCurrent = () => true;
+/** The key "Clear all done to-dos" holds the list's reads back under while it saves. */
+const CLEAR_DONE_KEY = "clear-done";
 
 /** POST /todos under the create's own id, the same when the same to-do is saved again. */
 async function sendCreate(
   attempts: CreateAttempts, token: string, content: string, topic: string, due: TodoDue | null,
-  recurrenceRule: RecurrenceRule | null,
+  recurrenceRule: RecurrenceRule | null, subtasks: SubtaskInput[],
 ): Promise<Todo> {
   const sent = dueFieldsToSend(due);
-  const attempt = createAttemptKey(content, topic, sent.due_at, sent.due_has_time, recurrenceRule);
+  // Another checklist is another to-do: it gets its own create id, not the last attempt's.
+  const attempt = createAttemptKey(content, topic, sent.due_at, sent.due_has_time, recurrenceRule, subtasks);
   const created = await api.createTodo(token, content, topic, {
-    dueAt: sent.due_at, dueHasTime: sent.due_has_time, recurrenceRule, clientId: attempts.idFor(attempt),
+    dueAt: sent.due_at, dueHasTime: sent.due_has_time, recurrenceRule, clientId: attempts.idFor(attempt), subtasks,
   });
   attempts.made(attempt);
   return created;
@@ -85,6 +93,12 @@ export function useTodosActions({ token, userId, todos, getTodos,
     if (feedback) feedback.error(t(bodyKey));
     else void alertDialog({ title: t("todos.error"), message: t(bodyKey) });
   }, [canAct, feedback, t]);
+  // What a change did, said once it saved: the same words on the home and on To-do.
+  const tell = useCallback((message: string, icon: "check" | "circle" | "trash") => {
+    if (!canAct() || !feedback) return;
+    if (icon === "check") feedback.success(message, { icon });
+    else feedback.info(message, { icon });
+  }, [canAct, feedback]);
 
   // A to-do with a time asks for alerts before it saves, so its reminder sync may schedule; one the
   // phone refused is told once per session, with a way to Settings (Not now to Recall is an answer).
@@ -134,6 +148,7 @@ export function useTodosActions({ token, userId, todos, getTodos,
     onCreated: (created: Todo) => void,
     recurrence: RecurrenceRule | null = null,
     topic: string = DEFAULT_TOPIC,
+    subtasks: readonly SubtaskDraft[] = [],
   ) => {
     if (!token || !canAct()) return;
     const trimmed = content.trim();
@@ -152,12 +167,15 @@ export function useTodosActions({ token, userId, todos, getTodos,
       topic: nextTopic,
       dueAt: shown.due_at, dueHasTime: shown.due_has_time, dueDate: shown.due_date,
       recurrenceRule,
+      subtasks: optimisticSubtasks(subtasks),
     });
     const release = beginTodoMutation(owner.mutations, optimistic.id, "create");
     if (!release) return;
     applyTodos((rows) => [optimistic, ...rows]);
     try {
-      const created = await sendCreate(attempts.current, token, trimmed, nextTopic, due, recurrenceRule);
+      const created = await sendCreate(
+        attempts.current, token, trimmed, nextTopic, due, recurrenceRule, subtaskPayload(subtasks),
+      );
       applyTodos((rows) => replaceTodoById(rows, optimistic.id, created));
       if (created.due_at && isSameOwner()) {
         if (markSeenIds) void markSeenIds([created.id]);
@@ -176,13 +194,51 @@ export function useTodosActions({ token, userId, todos, getTodos,
 
   const handleToggle = useCallback(async (todo: Todo) => {
     if (!token) return;
-    await mutateRow(todo.id, (snapshot) => ({
+    const wasChecked = latestTodo(todo.id)?.checked ?? todo.checked;
+    const saved = await mutateRow(todo.id, (snapshot) => ({
       ...snapshot,
       checked: !snapshot.checked,
       updated_at: snapshot.checked ? snapshot.updated_at : new Date().toISOString(),
     }),
       (snapshot) => api.updateTodo(token, todo.id, { checked: !snapshot.checked }), "todos.error_update", "toggle");
-  }, [token, mutateRow]);
+    if (saved) tell(t(wasChecked ? "todos.toast_undone" : "todos.toast_done"), wasChecked ? "circle" : "check");
+  }, [token, latestTodo, mutateRow, tell, t]);
+
+  // A sub-task's tick: shown at once, saved in order with the to-do's others (each save sends
+  // the checklist as it then is), the server's row applied once the last one lands.
+  const checklistSaves = useRef(new Map<string, { queued: number; last: Promise<void> }>());
+  const handleToggleSubtask = useCallback((todo: Todo, subtaskId: string) => {
+    if (!token || !canAct()) return;
+    const flip = (row: Todo): Todo => ({
+      ...row,
+      subtasks: (row.subtasks ?? []).map((item) => (item.id === subtaskId ? { ...item, checked: !item.checked } : item)),
+    });
+    applyTodos((rows) => rows.map((row) => (row.id === todo.id ? flip(row) : row)));
+    const mutations = owner.mutations;
+    const entry = checklistSaves.current.get(todo.id) ?? { queued: 0, last: Promise.resolve() };
+    entry.queued += 1;
+    checklistSaves.current.set(todo.id, entry);
+    setQuietTodoMutation(mutations, todo.id, true);
+    entry.last = entry.last.then(async () => {
+      const latest = latestTodo(todo.id);
+      try {
+        if (!latest) return;
+        const saved = await api.updateTodo(token, todo.id, {
+          subtasks: (latest.subtasks ?? []).map(({ id, content, checked }) => ({ id, content, checked })),
+        });
+        if (entry.queued === 1) applyTodos((rows) => replaceTodoById(rows, todo.id, saved));
+      } catch (error) {
+        reportError(todoErrorKey(error, "todos.error_update"));
+        reconcile();
+      } finally {
+        entry.queued -= 1;
+        if (entry.queued === 0) {
+          checklistSaves.current.delete(todo.id);
+          setQuietTodoMutation(mutations, todo.id, false);
+        }
+      }
+    });
+  }, [token, canAct, owner, applyTodos, latestTodo, reportError, reconcile]);
 
   const handleDeleteItem = useCallback((todo: Todo) => {
     if (!token || !canAct() || owner.mutations.pendingIds.has(todo.id)) return;
@@ -200,9 +256,11 @@ export function useTodosActions({ token, userId, todos, getTodos,
         await api.deleteTodo(token, todo.id);
         return null;
       }, "todos.error_delete");
-      if (deleted) notifyDestructive();
+      if (!deleted) return;
+      notifyDestructive();
+      tell(t("todos.toast_deleted"), "trash");
     });
-  }, [token, canAct, owner, latestTodo, t, mutateRow]);
+  }, [token, canAct, owner, latestTodo, t, mutateRow, tell]);
 
   const openTodoEditor = useCallback((todo: Todo) => {
     if (!canAct() || owner.mutations.pendingIds.has(todo.id)) return;
@@ -225,6 +283,8 @@ export function useTodosActions({ token, userId, todos, getTodos,
     recurrence: RecurrenceRule | null,
     topic: string = todo.topic,
     closeOnSave = true,
+    /** The edited checklist; left out, the saved one stays as it is. */
+    subtasks?: readonly SubtaskDraft[],
   ): Promise<boolean> => {
     if (!token || !canAct()) return false;
     if (editorRef.current.owner !== owner || editorRef.current.value?.id !== todo.id) return false;
@@ -249,12 +309,14 @@ export function useTodosActions({ token, userId, todos, getTodos,
       recurrence_rule: recurrenceRule,
       // A new time's reminder instant is the server's to work out: no alert until it answers.
       notify_at: sameDue(dueOfTodo(snapshot), due) ? snapshot.notify_at : null,
+      ...(subtasks ? { subtasks: optimisticSubtasks(subtasks) } : {}),
     }),
       () => api.updateTodo(token, todo.id, {
         content: trimmed,
         topic: nextTopic,
         ...dueFieldsToSend(due, todo),
         recurrence_rule: recurrenceRule,
+        ...(subtasks ? { subtasks: subtaskPayload(subtasks) } : {}),
       }), "todos.error_update");
     if (saved && closeOnSave && editorRef.current.value?.id === todo.id) setEditingTodo(null);
     return saved;
@@ -264,6 +326,7 @@ export function useTodosActions({ token, userId, todos, getTodos,
   const handleMarkDone = useCallback(async (ids: string[]): Promise<boolean> => {
     if (!token) return false;
     let saved = true;
+    let done = 0;
     for (const id of ids) {
       const current = latestTodo(id);
       if (!current || current.checked) continue;
@@ -273,30 +336,69 @@ export function useTodosActions({ token, userId, todos, getTodos,
         updated_at: new Date().toISOString(),
       }), () => api.updateTodo(token, id, { checked: true }), "todos.error_update", "toggle");
       saved = saved && ok;
+      if (ok) done += 1;
     }
+    // One toast for the batch; a failure already said so.
+    if (done === 1 && ids.length === 1) tell(t("todos.toast_done"), "check");
+    else if (done > 0) tell(t("todos.toast_done_many", { count: done }), "check");
     return saved;
-  }, [token, latestTodo, mutateRow]);
+  }, [token, latestTodo, mutateRow, tell, t]);
+
+  // "Clear all done to-dos": asked first; the done ones leave the list at once and come back if
+  // the server refuses. The server deletes older done ones the phone never read as well.
+  const handleClearDone = useCallback(async () => {
+    if (!token || !canAct()) return;
+    const ok = await confirmDialog({
+      title: t("todos.clear_done_confirm"),
+      message: t("todos.clear_done_body"),
+      cancelLabel: t("common.cancel"),
+      confirmLabel: t("todos.clear_done_action"),
+      destructive: true,
+    });
+    if (!ok || !canAct()) return;
+    const done = (getTodos?.() ?? todosRef.current).filter((row) => row.checked);
+    const mutations = owner.mutations;
+    applyTodos((rows) => rows.filter((row) => !row.checked));
+    setQuietTodoMutation(mutations, CLEAR_DONE_KEY, true);
+    try {
+      const { deleted } = await api.clearDoneTodos(token);
+      if (deleted > 0) {
+        notifyDestructive();
+        tell(t("todos.toast_deleted_many", { count: deleted }), "trash");
+      }
+    } catch (error) {
+      applyTodos((rows) => [...rows, ...done.filter((row) => !rows.some((kept) => kept.id === row.id))]);
+      reportError(todoErrorKey(error, "todos.error_delete"));
+    } finally {
+      setQuietTodoMutation(mutations, CLEAR_DONE_KEY, false);
+      // Read again: "Show older completed" has nothing left to show.
+      if (isSameOwner()) void refresh({ silent: true, force: true, afterPending: true });
+    }
+  }, [token, canAct, t, getTodos, todosRef, owner, applyTodos, tell, reportError, isSameOwner, refresh]);
 
   const handleDeleteMany = useCallback(async (ids: string[]) => {
     if (!token) return;
     let deletedAll = ids.length > 0;
+    let deletedCount = 0;
     for (const id of ids) {
       const deleted = await mutateRow(id, () => null, async () => {
         await api.deleteTodo(token, id);
         return null;
       }, "todos.error_delete");
       deletedAll &&= deleted;
+      if (deleted) deletedCount += 1;
     }
-    // One haptic for the batch; a failure already says so.
+    // One haptic and one toast for the batch; a failure already says so.
     if (deletedAll) notifyDestructive();
-  }, [token, mutateRow]);
+    if (deletedCount > 0) tell(t("todos.toast_deleted_many", { count: deletedCount }), "trash");
+  }, [token, mutateRow, tell, t]);
 
   return {
     togglingId: owner.mutations.togglingIds.values().next().value ?? null,
     busyTodoIds: new Set(owner.mutations.pendingIds),
     editingTodo,
     savingTodo: owner.mutations.createId !== null,
-    handleCreateTodo, handleToggle, handleDeleteItem,
+    handleCreateTodo, handleToggle, handleToggleSubtask, handleDeleteItem, handleClearDone,
     // A new to-do's sheet: its own create id (a lost answer's held id returned the old row).
     startNewTodo: () => { attempts.current = createAttempts(); closeTodoEditor(); },
     openTodoEditor,

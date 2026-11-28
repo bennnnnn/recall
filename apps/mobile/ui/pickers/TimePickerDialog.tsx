@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { NoValueChoice } from "./NoValueChoice";
+
 import {
   dayPeriodLabels,
   from12Hour,
@@ -58,6 +60,12 @@ type Props = {
   onCancel: () => void;
   /** Heading. Defaults to "Select time". */
   title?: string;
+  /**
+   * A "none" switch under the dial ("No time"): words at first; tapped, a lit chip, and OK
+   * answers `none.onConfirm`; tapped again, or the time changed, words again. Not a third
+   * button beside Cancel and OK: three stacked them one under another.
+   */
+  none?: { label: string; onConfirm: () => void };
   testID?: string;
 };
 
@@ -72,6 +80,7 @@ export function TimePickerDialog({
   onConfirm,
   onCancel,
   title,
+  none,
   testID = "time-picker",
 }: Props) {
   const { t } = useTranslation();
@@ -83,6 +92,8 @@ export function TimePickerDialog({
   const periods = dayPeriodLabels();
 
   const [draft, setDraft] = useState<TimeOfDay>(value);
+  // "No time" is on for the time it was turned on at: a time changed after it turns it off.
+  const [noneAt, setNoneAt] = useState<TimeOfDay | null>(null);
   const [mode, setMode] = useState<ClockMode>("hour");
   const [typing, setTyping] = useState(false);
   const [hourText, setHourText] = useState("");
@@ -94,6 +105,7 @@ export function TimePickerDialog({
     if (!visible) return;
     confirmed.current = false;
     setDraft(value);
+    setNoneAt(null);
     setMode("hour");
     setTyping(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
@@ -115,6 +127,7 @@ export function TimePickerDialog({
     ? { hour: is24Hour ? typedHour : from12Hour(typedHour, pm), minute: typedMinute }
     : null;
   const result = typing ? typed : draft;
+  const noneOn = noneAt != null && result != null && result.hour === noneAt.hour && result.minute === noneAt.minute;
 
   const startTyping = () => {
     setHourText(hourLabel(draft.hour, is24Hour));
@@ -223,7 +236,8 @@ export function TimePickerDialog({
           onPress: () => {
             if (!result) return;
             confirmed.current = true;
-            onConfirm(result);
+            if (none && noneOn) none.onConfirm();
+            else onConfirm(result);
           },
         },
       ]}
@@ -286,6 +300,16 @@ export function TimePickerDialog({
           />
         </View>
       )}
+      {none ? (
+        <View style={s.clearRow}>
+          <NoValueChoice
+            label={none.label}
+            selected={noneOn}
+            onPress={() => setNoneAt(noneOn ? null : result)}
+            testID={`${testID}-clear`}
+          />
+        </View>
+      ) : null}
     </Dialog>
   );
 }
@@ -339,6 +363,7 @@ function makeStyles(t: Theme) {
     periodText: { ...Type.label, ...Weight.semibold, color: t.textSecondary },
     periodTextActive: { color: t.primary },
     dialWrap: { marginTop: Space.lg, alignItems: "center" },
+    clearRow: { marginTop: Space.md, alignItems: "center" },
     error: { ...Type.caption, color: t.danger, marginTop: Space.xs },
   });
 }

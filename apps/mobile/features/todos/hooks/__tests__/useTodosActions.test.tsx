@@ -197,6 +197,62 @@ describe("useTodosActions reminders", () => {
     expect(shown).not.toContain("todos.error_update");
   });
 
+  it("sends a new to-do's checklist trimmed, blank lines dropped, and shows it at once", async () => {
+    let finish!: (value: unknown) => void;
+    (api.createTodo as jest.Mock).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    let rows: { subtasks?: unknown }[] = [];
+    await act(async () => {
+      render(<Probe todos={[]} />);
+    });
+    setTodos.mockImplementation((update: unknown) => {
+      rows = typeof update === "function" ? (update as (r: unknown[]) => typeof rows)(rows) : (update as typeof rows);
+    });
+    let saving!: Promise<void>;
+    await act(async () => {
+      saving = actions.handleCreateTodo("Pack", null, jest.fn(), null, "General", [
+        { key: "a", content: "  Sunscreen ", checked: false },
+        { key: "b", content: "   ", checked: false },
+        { key: "c", content: "Hat", checked: true },
+      ]);
+    });
+    expect(api.createTodo).toHaveBeenCalledWith("tok", "Pack", "General", expect.objectContaining({
+      subtasks: [{ content: "Sunscreen", checked: false }, { content: "Hat", checked: true }],
+    }));
+    expect(rows[0]?.subtasks).toEqual([
+      { id: "pending-subtask-0", content: "Sunscreen", checked: false },
+      { id: "pending-subtask-1", content: "Hat", checked: true },
+    ]);
+    await act(async () => {
+      finish(todo({ id: "made-1", content: "Pack" }));
+      await saving;
+    });
+    setTodos.mockReset();
+  });
+
+  it("an edit sends the whole checklist, ids kept; an edit without one leaves it out", async () => {
+    const open = todo({ id: "open-1", content: "Pack" });
+    (api.updateTodo as jest.Mock).mockResolvedValue(open);
+    await act(async () => {
+      render(<Probe todos={[open]} />);
+    });
+    await act(async () => {
+      actions.openTodoEditor(open);
+    });
+    await act(async () => {
+      await actions.handleUpdateTodo(open, "Pack", null, null, "General", false, [
+        { key: "s1", id: "s1", content: "Sunscreen", checked: true },
+        { key: "new", content: "Towel", checked: false },
+      ]);
+    });
+    expect(api.updateTodo).toHaveBeenLastCalledWith("tok", "open-1", expect.objectContaining({
+      subtasks: [{ id: "s1", content: "Sunscreen", checked: true }, { content: "Towel", checked: false }],
+    }));
+    await act(async () => {
+      await actions.handleUpdateTodo(open, "Pack up", null, null);
+    });
+    expect(jest.mocked(api.updateTodo).mock.calls.at(-1)?.[2]).not.toHaveProperty("subtasks");
+  });
+
   it("creates a plain to-do without a due date", async () => {
     const created = todo({ id: "plain-1", content: "Buy milk" });
     (api.createTodo as jest.Mock).mockResolvedValue(created);
@@ -213,6 +269,7 @@ describe("useTodosActions reminders", () => {
       dueHasTime: true,
       recurrenceRule: null,
       clientId: expect.stringMatching(/^create-/),
+      subtasks: [],
     });
     const addUpdater = setTodos.mock.calls[0][0] as (prev: Todo[]) => Todo[];
     expect(addUpdater([])[0]).toMatchObject({ content: "Buy milk", due_at: null });
@@ -409,6 +466,7 @@ describe("useTodosActions: a date alone", () => {
       dueHasTime: false,
       recurrenceRule: null,
       clientId: expect.stringMatching(/^create-/),
+      subtasks: [],
     });
     const addUpdater = setTodos.mock.calls[0][0] as (prev: Todo[]) => Todo[];
     expect(addUpdater([])[0]).toMatchObject({ due_at: day.toISOString(), due_has_time: false, notify_at: null });

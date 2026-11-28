@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -23,6 +24,8 @@ from app.modules.todos.recurrence import (
     snap_first_due,
 )
 from app.modules.todos.schedule_repository import advance_schedules_if_current
+from app.modules.todos.schemas import SubtaskIn
+from app.modules.todos.subtasks import stored_subtasks
 from app.services.time_context import normalize_due_at
 
 
@@ -85,6 +88,7 @@ async def create_todo(
     recurrence_rule: RecurrenceRule | None = None,
     due_has_time: bool = True,
     client_id: UUID | None = None,
+    subtasks: Sequence[SubtaskIn] = (),
 ) -> TodoItem:
     # A create sent again under the phone's id (its answer was lost): the row it made.
     if client_id is not None:
@@ -115,6 +119,7 @@ async def create_todo(
                 recurrence_rule=recurrence_rule,
                 due_has_time=due_has_time,
                 client_id=client_id,
+                subtasks=stored_subtasks(line.model_dump() for line in subtasks),
                 commit=False,
             )
     except IntegrityError as exc:
@@ -147,6 +152,11 @@ async def update_todo(
     if not item:
         raise TodosError("Todo not found", status_code=404)
     patch = dict(fields)
+    if "subtasks" in patch:
+        # Null leaves the checklist as it is; a list, even an empty one, replaces it.
+        lines = patch.pop("subtasks")
+        if lines is not None:
+            patch["subtasks"] = stored_subtasks(lines)
     if "due_at" in patch and patch["due_at"] is None:
         if is_recurrence_rule(patch.get("recurrence_rule")):
             raise TodosError("recurrence_rule requires due_at", status_code=422)
@@ -167,6 +177,7 @@ async def update_todo(
         rule=rule,
         timezone=user.timezone,
         now=datetime.now(UTC),
+        subtasks=item.subtasks,
     )
     if "due_at" in patch:
         # Ticking a repeating date alone moves it to its next day, still without a time.
@@ -238,6 +249,11 @@ async def advance_past_recurring(
         await session.rollback()
         raise
     return True
+
+
+async def clear_done(session: AsyncSession, user: User) -> int:
+    """To-do's "Clear all done to-dos": every done one goes; how many."""
+    return await todos_repo.delete_done_for_user(session, user.id)
 
 
 async def delete_todo(session: AsyncSession, user: User, todo_id: UUID) -> None:

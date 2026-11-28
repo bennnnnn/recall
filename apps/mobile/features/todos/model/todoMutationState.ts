@@ -3,6 +3,9 @@ export type TodoMutationState = {
   key: string;
   pendingIds: Set<string>;
   togglingIds: Set<string>;
+  /** To-dos whose checklist is saving: a list read waits for them, but the row stays usable
+   * (no spinner), so its other sub-tasks can be ticked meanwhile. */
+  quietIds: Set<string>;
   createId: string | null;
   listeners: Set<() => void>;
 };
@@ -10,7 +13,7 @@ let current: TodoMutationState | undefined;
 
 export function getTodoMutationState(key: string): TodoMutationState {
   if (current?.key !== key) current = {
-    key, pendingIds: new Set(), togglingIds: new Set(), createId: null, listeners: new Set(),
+    key, pendingIds: new Set(), togglingIds: new Set(), quietIds: new Set(), createId: null, listeners: new Set(),
   };
   return current;
 }
@@ -29,4 +32,16 @@ export function beginTodoMutation(
     if (state.createId === id) state.createId = null;
     state.listeners.forEach((listener) => listener());
   };
+}
+
+/** Anything a list read must wait for: an edit, a tick, or a checklist saving. */
+export function hasPendingTodoMutations(state: TodoMutationState): boolean {
+  return state.pendingIds.size > 0 || state.quietIds.size > 0;
+}
+
+/** A checklist save of `id` began (`true`) or ended; the list hears of it either way. */
+export function setQuietTodoMutation(state: TodoMutationState, id: string, saving: boolean): void {
+  if (saving) state.quietIds.add(id);
+  else state.quietIds.delete(id);
+  state.listeners.forEach((listener) => listener());
 }

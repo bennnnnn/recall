@@ -42,10 +42,13 @@ it("lists, heads and edits it on its own day on a phone west of the profile", as
   expect(overdueAt(RENT)).toBe(new Date(2026, 10, 11).getTime());
 
   const editor = await render(
-    <TodoDateFields review due={dueOfTodo(RENT)} onDueChange={noop} repeat={null}
-      onRepeatChange={noop} todos={[]} onOpen={noop} />,
+    <TodoDateFields due={dueOfTodo(RENT)} onDueChange={noop} repeat={null}
+      onRepeatChange={noop} todos={[]} />,
   );
-  expect(editor.getByText(formatDate(new Date(2026, 10, 10), "monthDayYear"))).toBeTruthy();
+  // Its own day, the 10th, with no time.
+  const shown = editor.getByTestId("todo-page-when").props.accessibilityLabel as string;
+  expect(shown).toContain(formatDate(new Date(2026, 10, 10), "weekdayDate"));
+  expect(shown).not.toMatch(/\d:\d\d/);
 });
 
 it("holds a date alone picked on the phone with its day until the server answers", () => {

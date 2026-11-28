@@ -75,14 +75,14 @@ jest.mock("@/lib/i18n", () => ({
 jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));
 jest.mock("@/ui/controls/AddFab", () => ({ AddFab: (props: typeof mockAdd) => { mockAdd = props; return null; } }));
-jest.mock("@/features/todos/components/TodoEditorSheet", () => ({
-  TodoEditorSheet: (props: typeof mockSheet & { editTodo?: unknown }) => {
-    // The screen renders two instances: the add sheet (no editTodo prop) and
-    // the edit sheet (editTodo, possibly null). Tests observe the add sheet.
-    if (!("editTodo" in props)) mockSheet = props;
-    // The add sheet, drawn beside what it covers: a screen reader must still reach it.
+// A to-do's own page; the tests observe the quick-add bar (a new to-do) below.
+jest.mock("@/features/todos/components/TodoEditorSheet", () => ({ TodoEditorSheet: () => null }));
+jest.mock("@/features/todos/components/TodoQuickAdd", () => ({
+  TodoQuickAdd: (props: typeof mockSheet) => {
+    mockSheet = props;
+    // The add bar, drawn beside what it covers: a screen reader must still reach it.
     const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
-    return !("editTodo" in props) && props.visible ? <MockView testID="todo-add-sheet" accessible /> : null;
+    return props.visible ? <MockView testID="todo-add-sheet" accessible /> : null;
   },
 }));
 jest.mock("@/features/todos/components/TodosScrollList", () => ({ TodosScrollList: (props: typeof mockList & { listHeader: React.ReactNode }) => {

@@ -99,7 +99,8 @@ async function drawn(item: Todo, state: State) {
   const result = {
     ink: String(StyleSheet.flatten(time.props.style).color),
     plane: planeUnder(time),
-    mark: mark ? { ink: String(mark.props.color), plane: planeUnder(mark) } : null,
+    // The mark is a small warning dot: its fill is its ink.
+    mark: mark ? { ink: String(StyleSheet.flatten(mark.props.style).backgroundColor), plane: planeUnder(mark) } : null,
   };
   await ui.unmount();
   return result;
@@ -151,15 +152,16 @@ it.each(SCHEME_ACCENTS)(
 );
 
 it.each(SCHEME_ACCENTS)(
-  "%s %s: an unlit overdue time keeps its danger ink on the card; a lit row is primaryLight",
+  "%s %s: an unlit overdue time is calm grey with a warning dot on the card; a lit row is primaryLight",
   async (scheme, accent) => {
     mockScheme = scheme;
     await act(async () => setAccentSnapshot(accent));
     const C = themeFor(scheme, accent);
     const unlit = await drawn(OVERDUE[0]!, "unlit");
-    expect({ ink: unlit.ink, plane: unlit.plane }).toEqual({ ink: C.danger, plane: C.surface });
+    expect({ ink: unlit.ink, plane: unlit.plane, mark: unlit.mark?.ink })
+      .toEqual({ ink: C.textSecondary, plane: C.surface, mark: C.warning });
     const lit = await drawn(OVERDUE[0]!, "highlighted");
-    expect({ plane: lit.plane, mark: lit.mark?.ink }).toEqual({ plane: C.primaryLight, mark: C.danger });
+    expect({ plane: lit.plane, mark: lit.mark?.ink }).toEqual({ plane: C.primaryLight, mark: C.warning });
   },
 );
 

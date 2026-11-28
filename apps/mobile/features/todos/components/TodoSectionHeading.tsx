@@ -22,6 +22,13 @@ type Props = {
   onToggleCompleted: () => void;
 };
 
+/** Completed's groups reuse the words the drawer and the list already have. */
+const DONE_GROUP_KEYS = {
+  done_today: "todos.group_today",
+  done_yesterday: "drawer.yesterday",
+  done_earlier: "todos.group_done_earlier",
+} as const;
+
 /** The heading of a later day: its local noon (`localDayKey` read the day in the user's zone). */
 function futureDayLabel(dayKey: string): string {
   const date = new Date(`${dayKey}T12:00:00`);
@@ -60,6 +67,14 @@ export function TodoSectionHeading({ section, dayKey, count, first, completedOpe
       </Pressable>
     );
   }
+  if (section === "done_today" || section === "done_yesterday" || section === "done_earlier") {
+    // Completed's own groups: quieter than a section, so they read as part of it.
+    return (
+      <View style={styles.doneGroup}>
+        <Text style={[s.todoMeta, styles.doneGroupText]} accessibilityRole="header">{t(DONE_GROUP_KEYS[section])}</Text>
+      </View>
+    );
+  }
   const title = section === "date" && dayKey ? futureDayLabel(dayKey) : t(`todos.group_${section}`);
   const prominent = section === "today" || section === "overdue";
   return (
@@ -72,4 +87,6 @@ export function TodoSectionHeading({ section, dayKey, count, first, completedOpe
 const styles = StyleSheet.create({
   // A row the height of a touch target, its chevron after the words.
   completed: { flexDirection: "row", alignItems: "center", gap: Space.xxs, minHeight: Space.minTouch },
+  doneGroup: { paddingHorizontal: Space.md, paddingTop: Space.xs, paddingBottom: Space.xxs },
+  doneGroupText: { textTransform: "uppercase", letterSpacing: 0.4 },
 });

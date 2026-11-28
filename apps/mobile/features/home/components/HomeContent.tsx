@@ -181,11 +181,8 @@ export function HomeContent({ composerActive, footer }: Props) {
             void dismissReminderNudge(id);
             feedback?.info(t("chat.home.reminder_later_toast"), { icon: "clock" });
           }}
-          onDone={(id) => {
-            void handleMarkDone([id]).then((saved) => {
-              if (saved) feedback?.success(t("chat.home.reminder_done_toast"), { icon: "check" });
-            });
-          }}
+          // Its toast ("Marked as done") is the action's own, the same as on To-do.
+          onDone={(id) => void handleMarkDone([id])}
           styles={s}
           theme={theme}
         />

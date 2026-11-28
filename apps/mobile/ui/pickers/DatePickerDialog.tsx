@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   PanResponder,
@@ -34,6 +34,7 @@ import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
 import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/type";
 
+import { NoValueChoice } from "./NoValueChoice";
 import { IconButton } from "../controls/IconButton";
 import { Icon } from "../icons/Icon";
 import { IconSize } from "../icons/sizes";
@@ -54,9 +55,19 @@ type Props = {
   visible: boolean;
   /** The day to start from. Its time of day is kept in the result. */
   value: Date;
+  /**
+   * A "none" switch under the month ("No date"): words at first; tapped, a lit chip, no day
+   * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, words again.
+   */
+  none?: { label: string; onConfirm: () => void };
   onConfirm: (date: Date) => void;
   /** Cancel, scrim tap, or Android back. */
   onCancel: () => void;
+  /**
+   * More under the days (a to-do's time and repeat), given the day picked so far: a row that
+   * opens something else keeps it. Drawn after the month, before Cancel and OK.
+   */
+  footer?: (draft: Date, none: boolean) => ReactNode;
   testID?: string;
 };
 
@@ -67,8 +78,10 @@ type Props = {
 export function DatePickerDialog({
   visible,
   value,
+  none,
   onConfirm,
   onCancel,
+  footer,
   testID = "date-picker",
 }: Props) {
   const { t } = useTranslation();
@@ -79,6 +92,7 @@ export function DatePickerDialog({
 
   const [draft, setDraft] = useState(() => new Date(value.getTime()));
   const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
+  const [noneOn, setNoneOn] = useState(false);
   const [years, setYears] = useState(false);
   const confirmed = useRef(false);
   const slide = useSharedValue(0);
@@ -89,6 +103,7 @@ export function DatePickerDialog({
     confirmed.current = false;
     const start = new Date(value.getTime());
     setDraft(start);
+    setNoneOn(false);
     setShown({ year: start.getFullYear(), month: start.getMonth() });
     setYears(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
@@ -104,6 +119,22 @@ export function DatePickerDialog({
   // clock (a re-render) redraws them.
   const weekdays = weekdayLabels(weekStart);
   const weeks = useMemo(() => monthGrid(shown.year, shown.month, weekStart), [shown, weekStart]);
+  // The grid pads a month to six weeks. With rows or No date under the days, only the weeks that
+  // hold a day are drawn, so what follows sits after the month's last day.
+  const compact = Boolean(footer || none) && !years;
+  const shownWeeks = compact ? weeks.filter((week) => week.some((day) => day != null)) : weeks;
+  const lastWeek = shownWeeks.length - 1;
+  const lastColumn = (shownWeeks[lastWeek] ?? []).reduce<number>((last, day, column) => (day != null ? column : last), -1);
+  // No date goes in the free cells after the last day when three or more are free; else a row.
+  const noneSpot: "inline" | "row" | null = !none || years ? null : 6 - lastColumn >= 3 ? "inline" : "row";
+  const noneChoice = none ? (
+    <NoValueChoice
+      label={none.label}
+      selected={noneOn}
+      onPress={() => setNoneOn((on) => !on)}
+      testID={`${testID}-none`}
+    />
+  ) : null;
   const today = new Date();
 
   const go = (delta: number) => {
@@ -166,13 +197,14 @@ export function DatePickerDialog({
           testID: `${testID}-ok`,
           onPress: () => {
             confirmed.current = true;
-            onConfirm(draft);
+            if (none && noneOn) none.onConfirm();
+            else onConfirm(draft);
           },
         },
       ]}
     >
       <Text style={s.headline} accessibilityLiveRegion="polite" testID={`${testID}-headline`}>
-        {formatDate(draft, "weekdayDate")}
+        {none && noneOn ? none.label : formatDate(draft, "weekdayDate")}
       </Text>
       <View style={s.divider} />
 
@@ -211,7 +243,9 @@ export function DatePickerDialog({
         )}
       </View>
 
-      <View style={{ height: cell + DAY_ROW * 6 }}>
+      {/* Six weeks' room keeps the card still from month to month; with rows under it, they
+          follow the month's last day instead. The years keep the full room. */}
+      <View style={{ height: cell + DAY_ROW * (compact ? shownWeeks.length + (noneSpot === "row" ? 1 : 0) : 6) }}>
         {years ? (
           <YearGrid
             selected={shown.year}
@@ -232,9 +266,17 @@ export function DatePickerDialog({
                 </View>
               ))}
             </View>
-            {weeks.map((week, row) => (
+            {shownWeeks.map((week, row) => (
               <View key={row} style={s.week}>
                 {week.map((day, column) => {
+                  // No date in the free cells after the month's last day, when they hold it.
+                  if (noneSpot === "inline" && row === lastWeek && column > lastColumn) {
+                    return column === lastColumn + 1 ? (
+                      <View key="none" style={[s.noneCell, { width: cell * (6 - lastColumn), height: DAY_ROW }]}>
+                        {noneChoice}
+                      </View>
+                    ) : null;
+                  }
                   if (day == null) return <View key={column} style={{ width: cell, height: DAY_ROW }} />;
                   const date = withDay(draft, shown, day);
                   return (
@@ -242,9 +284,12 @@ export function DatePickerDialog({
                       key={column}
                       date={date}
                       cell={cell}
-                      selected={isSameDay(date, draft)}
+                      selected={!noneOn && isSameDay(date, draft)}
                       isToday={isSameDay(date, today)}
-                      onPick={setDraft}
+                      onPick={(picked) => {
+                        setDraft(picked);
+                        setNoneOn(false);
+                      }}
                       styles={s}
                       testID={`${testID}-day-${day}`}
                     />
@@ -252,9 +297,11 @@ export function DatePickerDialog({
                 })}
               </View>
             ))}
+            {noneSpot === "row" ? <View style={[s.noneCell, { height: DAY_ROW }]}>{noneChoice}</View> : null}
           </Animated.View>
         )}
       </View>
+      {footer && !years ? <View style={s.footer}>{footer(draft, noneOn)}</View> : null}
     </Dialog>
   );
 }
@@ -377,6 +424,12 @@ function YearGrid({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     headline: { ...Type.display, ...Weight.regular, color: t.text, marginTop: Space.xs },
+    noneCell: { alignItems: "center", justifyContent: "center" },
+    footer: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.separator,
+      paddingTop: Space.xs,
+    },
     divider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: t.separator,

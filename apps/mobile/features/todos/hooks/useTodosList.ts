@@ -4,7 +4,11 @@ import { getSessionGeneration, requireTokenSession } from "@/lib/auth";
 import { isContextFresh } from "@/lib/cache/contextRefresh";
 import { useOnForeground } from "@/lib/foregroundRefresh";
 import { zoneReportSettled } from "@/lib/zoneReport";
-import { getTodoMutationState, type TodoMutationState } from "@/features/todos/model/todoMutationState";
+import {
+  getTodoMutationState,
+  hasPendingTodoMutations,
+  type TodoMutationState,
+} from "@/features/todos/model/todoMutationState";
 import { useLatestRef } from "@/lib/latestRef";
 
 type TodosRefreshOptions = { silent?: boolean; force?: boolean; afterPending?: boolean };
@@ -12,10 +16,10 @@ type Update = (rows: Todo[]) => Todo[];
 type Pending = { task: Promise<void>; updates: Update[] };
 
 function waitForMutations(state: TodoMutationState, signal: AbortSignal): Promise<void> {
-  if (!state.pendingIds.size || signal.aborted) return Promise.resolve();
+  if (!hasPendingTodoMutations(state) || signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const changed = () => {
-      if (state.pendingIds.size && !signal.aborted) return;
+      if (hasPendingTodoMutations(state) && !signal.aborted) return;
       state.listeners.delete(changed);
       signal.removeEventListener("abort", changed);
       resolve();
@@ -86,7 +90,7 @@ export function useTodosList(token: string | null | undefined, userId: string | 
     if (opts?.afterPending && cache.pending) await cache.pending.task;
     if (!isCurrentSession()) return;
     const mutations = getTodoMutationState(`${owner.session}:${owner.userId ?? ""}`);
-    if (mutations.pendingIds.size) await waitForMutations(mutations, cache.controller.signal);
+    if (hasPendingTodoMutations(mutations)) await waitForMutations(mutations, cache.controller.signal);
     if (!isCurrentSession()) return;
     const currentToken = accessToken.current;
     if (!currentToken) return;

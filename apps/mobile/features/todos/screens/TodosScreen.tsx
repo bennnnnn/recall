@@ -8,11 +8,13 @@ import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { TodosListHeader } from "@/features/todos/components/TodosListHeader";
 import { TodoDetailMenu } from "@/features/todos/components/TodoDetailMenu";
 import { TodoEditorSheet, type TodoEditorHandle } from "@/features/todos/components/TodoEditorSheet";
+import { TodoQuickAdd } from "@/features/todos/components/TodoQuickAdd";
 import { TodoSelectionBar } from "@/features/todos/components/TodoSelectionBar";
 import { TodosScrollList } from "@/features/todos/components/TodosScrollList";
 import { TodosListMenu } from "@/features/todos/components/TodosListMenu";
 import { makeTodosStyles } from "@/features/todos/components/todosStyles";
 import { useTodosActions } from "@/features/todos/hooks/useTodosActions";
+import { useLingeringTicks } from "@/features/todos/hooks/useLingeringTicks";
 import { useTodosHeader } from "@/features/todos/hooks/useTodosHeader";
 import { useTodoReveal } from "@/features/todos/hooks/useTodoReveal";
 import { useTodosFocusRefresh } from "@/features/todos/hooks/useTodosFocusRefresh";
@@ -170,7 +172,11 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   );
 
   // `now` moves on as reminders fall due, so a to-do moves to Overdue while the list is open.
-  const rows = useMemo(() => buildTodoListRows(todos, now), [todos, now]);
+  // When a ticked to-do's moment ends, the rows slide to their new places instead of jumping.
+  const slideNextChange = useRef<(() => void) | null>(null);
+  const slideRows = useCallback(() => slideNextChange.current?.(), []);
+  const { lingering, onToggle: tickInPlace } = useLingeringTicks(actions.handleToggle, slideRows);
+  const rows = useMemo(() => buildTodoListRows(todos, now, lingering), [todos, now, lingering]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   // Every row takes these: a new function each render redrew every row on any change (a toggle).
   const openTodoEditor = actions.openTodoEditor;
@@ -230,7 +236,9 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
           onRefresh={onPullRefresh}
           highlight={highlightId}
           busyTodoIds={actions.busyTodoIds}
-          onToggle={actions.handleToggle}
+          onToggle={tickInPlace}
+          slideRowsRef={slideNextChange}
+          onToggleSubtask={actions.handleToggleSubtask}
           onOpen={openTodo}
           onDeleteItem={actions.handleDeleteItem}
           selecting={selecting}
@@ -269,15 +277,17 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
           setSelectedIds([]);
           setSelecting(true);
         }}
+        hasDone={olderCompleted || todos.some((todo) => todo.checked)}
+        onClearDone={() => void actions.handleClearDone()}
         onClose={() => setMenuOpen(false)}
       />
 
-      <TodoEditorSheet
+      <TodoQuickAdd
         visible={editorOpen}
         saving={actions.savingTodo}
         todos={todos}
         onClose={() => { if (isCurrentView()) setEditorOpen(false); }}
-        onSave={(content, due, recurrence, topic) =>
+        onSave={(content, due, recurrence, topic, subtasks) =>
           void actions.handleCreateTodo(
             content,
             due,
@@ -290,12 +300,12 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
             },
             recurrence,
             topic,
+            subtasks,
           )
         }
       />
 
       <TodoEditorSheet
-        page
         ref={editRef}
         visible={actions.editingTodo != null}
         editTodo={actions.editingTodo}
@@ -310,9 +320,13 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         leadMinutes={user?.reminder_lead_minutes}
         onChangeLead={(minutes) => updateUser({ reminder_lead_minutes: minutes })}
         onClose={actions.closeTodoEditor}
-        onSave={(content, due, recurrence, topic) => {
+        onToggleSubtask={(subtaskId) => {
           const target = actions.editingTodo;
-          if (target) void actions.handleUpdateTodo(target, content, due, recurrence, topic);
+          if (target) actions.handleToggleSubtask(target, subtaskId);
+        }}
+        onSave={(content, due, recurrence, topic, subtasks) => {
+          const target = actions.editingTodo;
+          if (target) void actions.handleUpdateTodo(target, content, due, recurrence, topic, true, subtasks);
         }}
       />
 
@@ -334,6 +348,7 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
                 draft.recurrence,
                 draft.topic,
                 false,
+                draft.subtasks,
               );
               if (!saved) return;
             }

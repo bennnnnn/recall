@@ -1303,11 +1303,38 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   list reads and row mutations, Android date-then-time selection, serialized local
   notifications, and conditional server recurrence/delivery writes protect reminder state.
   Schedule is one list of sections: Overdue, Today, Tomorrow, each later day, Anytime, and
-  Completed folded at the end under its count ("Completed · 3"); ⋯ only starts selecting.
+  Completed folded at the end under its count ("Completed · 3"); ⋯ starts selecting or clears
+  every done to-do (below).
   A new to-do, or one Home or a push opens, is scrolled to in its section.
   Schedule loads through immutable-ID cursor pages so edits between pages cannot hide
   existing reminders. Recurring reminders are excluded from email; one-shot email
   finalization cannot mark a concurrently edited occurrence as delivered.
+- ✅ **Adding a to-do** — a bar on the keyboard (`features/todos/components/TodoQuickAdd.tsx`):
+  the words, an optional checklist under them (a short window that scrolls; Return starts the
+  next line, a blank line starts none), and one row of Category, a calendar icon holding
+  today's date (lit when a date is set), a sub-task button and a ✓ that saves. The calendar
+  (`TodoWhenDialog`) is the days, then Time and Repeat under them; each opens its window and
+  comes back to the calendar with the day kept. **No date** (in the free cells after the
+  month's last day) and **No time** (under the clock's dial) are switches: a grey chip while
+  off, lit while on; only OK saves. A to-do's own page shows Date, Time, Remind at and Repeat on
+  a line each; Date opens the same calendar, Time the same clock. No remove buttons.
+- ✅ **Sub-tasks** — a checklist inside one to-do (not the removed Lists: no list of its own,
+  no drawer row): `todo_items.subtasks` (JSONB, migration `0139`), at most 30 lines, sent
+  whole on create and update (`TodoCreate.subtasks`, `TodoUpdate.subtasks`; a line keeps its
+  id). An open to-do shows its lines under it on the list, each ticked on its own and saved at
+  once, in order; the to-do stays open until it is ticked itself. A done to-do shows only its
+  count ("≡ 2/3"). Ticking a repeating to-do moves it on and unticks its lines. Chat does not
+  read sub-tasks yet.
+- ✅ **Ticking, toasts and Completed** — a ticked to-do stays struck through in its place for
+  1.5 s (`useLingeringTicks`), then slides into Completed (no slide with Reduce Motion).
+  Completed groups by the day each was done (Today, Yesterday, Earlier; "Done at 11:03 AM",
+  "Done Nov 20"). Tick, untick, mark several done and delete each say so in a toast once the
+  server has it (a failure shows its error instead). Overdue rows carry a small warning dot
+  and the time in its usual ink (no red alarm). **Clear all done to-dos** (⋯, asked first)
+  deletes every done to-do, older ones the phone never read included (`DELETE /todos/done`).
+- ✅ **Home's overdue card** — the page's own card with a warning dot, "Was due yesterday /
+  Nov 24 / at 3:00 PM" (never a count of days late), and **Done** (Schedule's own tick, tracked
+  and put back on failure) and **Later** (off the home; the to-do stays) with a toast each.
 - ✅ **Todos API** — create, check off, delete dated reminders; `due_at` is required
   on create and cannot be cleared on update. Recurring without a due date stays invalid.
   Chat extract skips undated adds.

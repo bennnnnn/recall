@@ -264,6 +264,7 @@ async def _apply(
             rule=fields.get("recurrence_rule", row.recurrence_rule),
             timezone=stored.user_timezone,
             now=datetime.now(UTC),
+            subtasks=row.subtasks,
         )
         if stepped and "due_at" in fields:
             # Ticking a repeating date alone moves it to its next day, still without a time. A
