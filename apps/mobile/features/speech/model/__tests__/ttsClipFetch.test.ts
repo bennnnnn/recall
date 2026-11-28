@@ -3,6 +3,8 @@ import {
   ensureChunk,
   ensurePrefetchState,
   prefetchChunk,
+  restoreReading,
+  resumePoint,
   type ClipVoice,
 } from "@/features/speech/model/ttsClipFetch";
 
@@ -133,5 +135,49 @@ describe("the clips kept for a reply", () => {
     await expect(ensureChunk(after, 0, "tok", new AbortController().signal)).resolves.toMatchObject({ audio_base64: "TkVX" });
     const body = JSON.parse(requestRaw.mock.calls[1]?.[2]?.body as string) as Record<string, string>;
     expect(body).toMatchObject({ language: change.language ?? "en-US", model: change.model ?? "speech-tts-model" });
+  });
+});
+
+// Each clip's voice was decided on the server by its own words: a reply's voice changed mid-way.
+describe("the voice a reading plays in", () => {
+  beforeEach(() => requestRaw.mockReset());
+
+  const answer = (extra: Record<string, unknown>) => ({
+    ok: true,
+    json: async () => ({ audio_base64: "QUJD", content_type: "audio/mpeg", ...extra }),
+  });
+  const sent = (call: number) => JSON.parse(requestRaw.mock.calls[call]?.[2]?.body as string) as Record<string, unknown>;
+
+  it("is the lead's, sent back with every rest clip, and the backup's once the server names it", async () => {
+    const lead = { alias: "speech-tts-kokoro-model", language: "es" };
+    const backup = { alias: "speech-tts-model", language: "es" };
+    requestRaw
+      .mockResolvedValueOnce(answer({ lead_hash: "abc", reading: lead }))
+      .mockResolvedValueOnce(answer({ reading: backup }))
+      .mockResolvedValueOnce(answer({ reading: backup }));
+    const state = ensurePrefetchState("uno|dos|tres", VOICE);
+    const signal = new AbortController().signal;
+    for (const index of [0, 1, 2]) await ensureChunk(state, index, "tok", signal);
+
+    expect(sent(0)).toMatchObject({ part: "lead" });
+    expect(sent(0)).not.toHaveProperty("reading");
+    expect(sent(1)).toMatchObject({ part: "rest", lead_hash: "abc", reading: lead });
+    expect(sent(2)).toMatchObject({ part: "rest", lead_hash: "abc", reading: backup });
+  });
+
+  it("is kept for Retry, which restores it on a reading started afresh", async () => {
+    const lead = { alias: "speech-tts-kokoro-model", language: "en" };
+    requestRaw.mockResolvedValueOnce(answer({ lead_hash: "h", reading: lead }));
+    const state = ensurePrefetchState("kept lead|kept rest", VOICE);
+    await ensureChunk(state, 0, "tok", new AbortController().signal);
+    const resume = resumePoint(state, 1);
+    expect(resume).toEqual({ chunk: 1, leadHash: "h", reading: lead });
+
+    ensurePrefetchState("another reply", VOICE);
+    const again = ensurePrefetchState("kept lead|kept rest", VOICE);
+    restoreReading(again, resume);
+    requestRaw.mockResolvedValueOnce(answer({ reading: lead }));
+    await ensureChunk(again, 1, "tok", new AbortController().signal);
+    expect(sent(1)).toMatchObject({ text: "kept rest", part: "rest", lead_hash: "h", reading: lead });
   });
 });

@@ -2,6 +2,12 @@
  * The cloud voice's clips for read-aloud: one request per chunk of a reply (the first
  * sentence as a short "lead", then the rest), fetched ahead of playback and kept for the
  * reply being read, so a second tap on the same reply plays without asking again.
+ *
+ * One reading is one voice: the server answers each clip with the voice it played it in
+ * (`reading`: its model and language, decided by the lead), and every later clip sends that
+ * back, so the server never picks another voice for a clip whose words read differently. A
+ * clip its model failed on twice is played by the backup model, whose name comes back the
+ * same way and holds for the rest of the reading.
  */
 
 import { requestRaw } from "@/lib/api/client";
@@ -10,7 +16,15 @@ import { splitTtsChunks } from "@/features/speech/model/ttsLead";
 
 const TTS_JSON_TIMEOUT_MS = 60_000;
 
-type TtsClip = { audio_base64: string; content_type: string; lead_hash?: string | null };
+/** The voice a reading plays in, as the server named it (`ListenReading`). */
+export type ListenReading = { alias: string; language: string | null };
+
+type TtsClip = {
+  audio_base64: string;
+  content_type: string;
+  lead_hash?: string | null;
+  reading?: ListenReading | null;
+};
 
 /**
  * Everything the server's audio depends on besides the text: the model, the user's voice
@@ -28,6 +42,8 @@ type PrefetchState = {
   clips: (TtsClip | null)[];
   inflight: (Promise<TtsClip | null> | null)[];
   leadHash: string | null;
+  /** The reading's voice, from the last clip the server answered; sent with each rest clip. */
+  reading: ListenReading | null;
 };
 
 let prefetch: PrefetchState | null = null;
@@ -44,10 +60,11 @@ async function fetchCloudTtsClip(
   part: "full" | "lead" | "rest",
   signal: AbortSignal,
   leadHash?: string | null,
+  reading?: ListenReading | null,
 ): Promise<TtsClip | null> {
   const plain = readAloudPart(text);
   if (!plain) return null;
-  const body: Record<string, string> = {
+  const body: Record<string, string | ListenReading> = {
     text: plain,
     language,
     model,
@@ -55,6 +72,9 @@ async function fetchCloudTtsClip(
   };
   if (part === "rest" && leadHash) {
     body.lead_hash = leadHash;
+  }
+  if (part === "rest" && reading) {
+    body.reading = reading;
   }
   const response = await requestRaw(
     "/speech/tts",
@@ -73,12 +93,14 @@ async function fetchCloudTtsClip(
     audio_base64?: string;
     content_type?: string;
     lead_hash?: string | null;
+    reading?: ListenReading | null;
   };
   if (!data.audio_base64) return null;
   return {
     audio_base64: data.audio_base64,
     content_type: data.content_type ?? "audio/mpeg",
     lead_hash: data.lead_hash ?? null,
+    reading: data.reading ?? null,
   };
 }
 
@@ -100,6 +122,7 @@ export function ensurePrefetchState(text: string, voice: ClipVoice): PrefetchSta
     clips: chunks.map(() => null),
     inflight: chunks.map(() => null),
     leadHash: null,
+    reading: null,
   };
   prefetch = next;
   return next;
@@ -113,7 +136,7 @@ export function ensureChunk(
 ): Promise<TtsClip | null> {
   const cached = state.clips[index];
   if (cached) {
-    if (cached.lead_hash) state.leadHash = cached.lead_hash;
+    keepReading(state, cached);
     return Promise.resolve(cached);
   }
   const pending = state.inflight[index];
@@ -128,9 +151,10 @@ export function ensureChunk(
     ttsPartForChunk(index, state.chunks.length),
     signal,
     state.leadHash,
+    state.reading,
   )
     .then((clip) => {
-      if (clip?.lead_hash) state.leadHash = clip.lead_hash;
+      if (clip) keepReading(state, clip);
       if (state.clips[index] == null) state.clips[index] = clip;
       if (state.inflight[index] === request) state.inflight[index] = null;
       return state.clips[index];
@@ -138,12 +162,35 @@ export function ensureChunk(
     .catch((error: unknown) => {
       if (state.inflight[index] === request) state.inflight[index] = null;
       // Only the reading's own Stop is a cancel. A deadline is an AbortError too, and a failure:
-      // the reading falls back to the phone's voice rather than end mid-reply.
+      // the reading asks for the clip again rather than end mid-reply.
       if (signal.aborted) return state.clips[index];
       throw error;
     });
   state.inflight[index] = request;
   return request;
+}
+
+/** What a clip says of its reading: the lead's hash, and the voice later clips keep. */
+function keepReading(state: PrefetchState, clip: TtsClip): void {
+  if (clip.lead_hash) state.leadHash = clip.lead_hash;
+  if (clip.reading) state.reading = clip.reading;
+}
+
+/**
+ * Where a reading that stopped short goes on from: its first unread clip, with the lead's hash
+ * and the voice it was playing in, so Retry asks for that clip, in that voice, even when
+ * another reply was read in between.
+ */
+export type ReadAloudResume = { chunk: number; leadHash: string | null; reading: ListenReading | null };
+
+export function resumePoint(state: PrefetchState, chunk: number): ReadAloudResume {
+  return { chunk, leadHash: state.leadHash, reading: state.reading };
+}
+
+/** Back on a reading that stopped short: what its clips have not told this state yet. */
+export function restoreReading(state: PrefetchState, resume: ReadAloudResume): void {
+  state.leadHash ??= resume.leadHash;
+  state.reading ??= resume.reading;
 }
 
 /**

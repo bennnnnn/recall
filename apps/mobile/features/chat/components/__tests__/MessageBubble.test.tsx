@@ -98,8 +98,9 @@ jest.mock("@/contexts/AuthContext", () => ({
   useAuthUserReader: () => () => mockAuthUser,
   useAuthToken: () => "token",
 }));
+let mockFeedback: { error: jest.Mock; info: jest.Mock } | null = null;
 jest.mock("@/contexts/actionFeedbackCore", () => ({
-  useActionFeedbackOptional: () => null,
+  useActionFeedbackOptional: () => mockFeedback,
 }));
 jest.mock("@/features/chat/hooks/useAssistantMessageContent", () => ({
   useAssistantMessageContent: ({ isUser }: { isUser: boolean }) => ({
@@ -128,7 +129,7 @@ jest.mock("@/lib/haptics", () => ({
   tap: jest.fn(),
 }));
 // As the real one does, a reading holds the read-aloud session (the row's icon reads it).
-let mockReading: Promise<{ ok: true }> = Promise.resolve({ ok: true });
+let mockReading: Promise<unknown> = Promise.resolve({ ok: true });
 jest.mock("@/features/speech/model/pronunciation", () => {
   const session = jest.requireActual("@/features/speech/model/readAloudSession");
   return {
@@ -409,6 +410,25 @@ describe("MessageBubble copy feedback timers", () => {
       await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
       expect(jest.mocked(readReplyAloud).mock.calls.at(-1)?.[0]).toBe("assistant-2");
       expect(stopReadingAloud).not.toHaveBeenCalled();
+    });
+
+    it("offers Retry when a reading stops short, which goes on from the clip not heard", async () => {
+      mockAuthUser = { plan: "pro", features: ["speech_tts"], locale: "en", reply_voice: null };
+      mockFeedback = { error: jest.fn(), info: jest.fn() };
+      const resume = { chunk: 2, leadHash: "h", reading: { alias: "speech-tts-kokoro-model", language: "en" } };
+      mockReading = Promise.resolve({ ok: false, reason: "cut", resume });
+      const view = await render(<MessageBubble message={assistantMessage} />);
+      await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
+      expect(mockFeedback.error).toHaveBeenCalledWith("chat.read_aloud_rest_failed", {
+        action: { label: "common.retry", onPress: expect.any(Function) },
+      });
+
+      mockReading = Promise.resolve({ ok: true });
+      const [, { action }] = mockFeedback.error.mock.calls[0] as [string, { action: { onPress: () => void } }];
+      await act(async () => action.onPress());
+      expect(readReplyAloud).toHaveBeenCalledTimes(2);
+      expect(jest.mocked(readReplyAloud).mock.calls[1]?.[3]).toMatchObject({ resume });
+      mockFeedback = null;
     });
 
     it("stops its own reading when pressed again", async () => {

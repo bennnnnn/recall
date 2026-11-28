@@ -218,6 +218,7 @@
   "chat.rate_limited": "Demasiadas solicitudes ahora mismo. Espera un minuto y vuelve a intentarlo.",
   "chat.read_aloud_a11y": "Escuchar",
   "chat.read_aloud_failed_body": "No se pudo reproducir esa respuesta. El chat sigue funcionando: inténtalo de nuevo.",
+  "chat.read_aloud_rest_failed": "No se pudo leer el resto",
   "chat.read_aloud_cut": "Esta respuesta es larga, así que Escuchar se detiene tras la primera parte.",
   "chat.read_aloud_unavailable_body": "La lectura en voz alta no está disponible en este dispositivo.",
   "chat.read_aloud_preparing": "Preparando la voz…",

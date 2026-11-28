@@ -25,13 +25,16 @@ import {
   ensureChunk,
   ensurePrefetchState,
   prefetchChunk,
-  type ClipVoice,
+  restoreReading,
+  resumePoint,
+  type ReadAloudResume,
 } from "@/features/speech/model/ttsClipFetch";
 import { currentSpeechRate, getSpeechRate } from "@/features/speech/model/speechRate";
 import { getTtsModel, TTS_DEVICE_MODEL, TTS_FAST_MODEL } from "@/features/speech/model/ttsPreference";
 import { loadExpoAudio, preparePlaybackAudioMode } from "@/lib/speech/voiceAudio";
 
 export { readAloudIsCut } from "@/features/speech/model/readAloudLength";
+export type { ReadAloudResume } from "@/features/speech/model/ttsClipFetch";
 
 type SpeechModule = typeof import("expo-speech");
 
@@ -77,9 +80,14 @@ function loadSpeech(): SpeechModule | null {
   }
 }
 
-type SpeakResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
-/** A cloud reading that stopped short carries what its voice had not read yet. */
-type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error"; unread: string };
+type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
+/**
+ * How a reading ended. `cut`: the cloud voice read part of the reply, then a later clip could
+ * not be had or played; the reading stopped there, and `resume` goes on from that clip.
+ */
+export type SpeakResult = PlayResult | { ok: false; reason: "cut"; resume: ReadAloudResume };
+/** A cloud reading that stopped short names its first unread clip. */
+type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error"; at: number };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -205,7 +213,7 @@ async function playCloudBase64(
   contentType: string,
   generation: number,
   maxWaitMs?: number,
-): Promise<SpeakResult> {
+): Promise<PlayResult> {
   const Audio = loadExpoAudio();
   if (!Audio || !cacheDirectory) return { ok: false, reason: "unavailable" };
   if (!isCurrentSpeak(generation)) return { ok: true };
@@ -266,7 +274,7 @@ async function beginDeviceSpeech(
   text: string,
   language: string,
   generation: number,
-): Promise<SpeakResult> {
+): Promise<PlayResult> {
   if (!isCurrentSpeak(generation)) return { ok: true };
   await preparePlaybackAudioMode();
   if (!isCurrentSpeak(generation)) return { ok: true };
@@ -310,46 +318,62 @@ function laterClip(state: ReturnType<typeof ensurePrefetchState>, index: number,
   });
 }
 
+/**
+ * The clip the reading plays next. The lead is asked once: when it fails nothing has played,
+ * and the phone's voice may read the whole reply. A later clip that fails is asked once more
+ * before the reading stops at it: one voice reads a reply, never the phone's after the cloud's.
+ */
+async function clipToPlay(
+  state: ReturnType<typeof ensurePrefetchState>,
+  index: number,
+  token: string,
+  signal: AbortSignal,
+) {
+  if (index === 0) {
+    const cached = Boolean(state.clips[0]);
+    logTtsLatency("lead_request", { leadChars: state.chunks[0]?.length ?? 0, chunks: state.chunks.length, cached });
+    const lead = await ensureChunk(state, 0, token, signal);
+    logTtsLatency(lead ? "lead_ready" : "lead_failed", { cached });
+    return lead;
+  }
+  const clip = await laterClip(state, index, token, signal);
+  if (clip || signal.aborted) return clip;
+  logTtsLatency("clip_retry", { chunk: index });
+  return laterClip(state, index, token, signal);
+}
+
+/** Play the reply's clips from `start`, each fetched while the one before it plays. */
 async function playChunkPipeline(
   token: string,
-  text: string,
-  voice: ClipVoice,
+  state: ReturnType<typeof ensurePrefetchState>,
+  start: number,
   generation: number,
   signal: AbortSignal,
 ): Promise<CloudReading> {
-  const state = ensurePrefetchState(text, voice);
-  const first = state.chunks[0];
-  if (!first) return { ok: false, reason: "error", unread: text };
-  const cached = Boolean(state.clips[0]);
-  logTtsLatency("lead_request", {
-    leadChars: first.length,
-    chunks: state.chunks.length,
-    cached,
-  });
-  const leadClip = await ensureChunk(state, 0, token, signal);
-  if (!isCurrentSpeak(generation)) return { ok: true };
-  if (!leadClip) {
-    logTtsLatency("lead_failed");
-    return { ok: false, reason: "error", unread: text };
-  }
-  logTtsLatency("lead_ready", { leadChars: first.length, cached });
-
-  for (let index = 0; index < state.chunks.length; index += 1) {
-    if (!isCurrentSpeak(generation)) return { ok: true };
-    const clip = index === 0 ? leadClip : await laterClip(state, index, token, signal);
-    if (!isCurrentSpeak(generation)) return { ok: true };
-    // A later clip that could not be had ended the reading as if it had finished, after its
-    // first sentence: it fails as the first clip does, with the rest still to read.
-    const unread = state.chunks.slice(index).join(" ");
-    if (!clip) return { ok: false, reason: "error", unread };
-    if (index + 1 < state.chunks.length) {
-      void prefetchChunk(state, index + 1, token, signal);
+  let at = start;
+  try {
+    for (; at < state.chunks.length; at += 1) {
+      if (!isCurrentSpeak(generation)) return { ok: true };
+      const clip = await clipToPlay(state, at, token, signal);
+      if (!isCurrentSpeak(generation)) return { ok: true };
+      // A later clip that could not be had ended the reading as if it had finished, after its
+      // first sentence: it stops there, with the rest still to read.
+      if (!clip) return { ok: false, reason: "error", at };
+      if (at + 1 < state.chunks.length) {
+        void prefetchChunk(state, at + 1, token, signal);
+      }
+      readAloudChunk(at, state.chunks.length);
+      const played = await playCloudBase64(clip.audio_base64, clip.content_type, generation);
+      if (!played.ok) return { ...played, at };
     }
-    readAloudChunk(index, state.chunks.length);
-    const played = await playCloudBase64(clip.audio_base64, clip.content_type, generation);
-    if (!played.ok) return { ...played, unread };
+    return { ok: true };
+  } catch (error) {
+    // Stop and the next reading end this one (a new generation). A clip's deadline is an
+    // AbortError as well, and still a failure.
+    if (!isCurrentSpeak(generation)) return { ok: true };
+    logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
+    return { ok: false, reason: "error", at };
   }
-  return { ok: true };
 }
 
 type SpeakOptions = {
@@ -357,6 +381,8 @@ type SpeakOptions = {
   preferCloud?: boolean;
   /** The account's voice setting: the server speaks with it, so a clip kept for another is not reused. */
   voice?: string | null;
+  /** Retry after a reading stopped short: go on from its first unread clip, in its voice. */
+  resume?: ReadAloudResume;
 };
 
 /**
@@ -392,23 +418,18 @@ export async function speakPlainText(
   const ac = new AbortController();
   ttsAbort = ac;
   try {
-    const voice = { model: cloudModel, voice: options?.voice ?? null, language };
-    const played = await playChunkPipeline(token, plain, voice, generation, ac.signal);
-    if (played.ok) return played;
-    if (!isCurrentSpeak(generation) || !options?.preferCloud) return { ok: false, reason: played.reason };
-    // The phone's voice reads on from where the cloud voice stopped (all of it when nothing played).
-    return beginDeviceSpeech(played.unread, language, generation);
-  } catch (error) {
-    // Stop and the next reading end this one (a new generation). A clip's deadline is an
-    // AbortError as well, and still a failure: the phone's voice reads it instead.
-    if (!isCurrentSpeak(generation)) {
-      return { ok: true };
-    }
-    logTtsLatency("cloud_failed", { error: error instanceof Error ? error.name : typeof error });
-    if (options?.preferCloud) {
-      return beginDeviceSpeech(plain, language, generation);
-    }
-    return { ok: false, reason: "error" };
+    const state = ensurePrefetchState(plain, { model: cloudModel, voice: options?.voice ?? null, language });
+    const resume = options?.resume;
+    if (resume) restoreReading(state, resume);
+    const played = await playChunkPipeline(token, state, resume?.chunk ?? 0, generation, ac.signal);
+    if (played.ok || !isCurrentSpeak(generation)) return { ok: true };
+    // The cloud voice has read part of the reply: the reading stops where it is, for Retry to go
+    // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
+    // never the reply again from its start.
+    if (played.at > 0) return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
+    // No cloud clip could play at all: the phone's voice reads the whole reply, once.
+    if (!options?.preferCloud) return { ok: false, reason: played.reason };
+    return beginDeviceSpeech(plain, language, generation);
   } finally {
     if (ttsAbort === ac) ttsAbort = null;
   }
@@ -437,7 +458,7 @@ export async function readReplyAloud(
  * Play a voice preview (Settings → Voice) once, in the audio session Listen uses, so it obeys
  * the silent switch and ducks other audio the same way. It stops a reading in progress.
  */
-export async function playVoicePreview(audioBase64: string, contentType: string): Promise<SpeakResult> {
+export async function playVoicePreview(audioBase64: string, contentType: string): Promise<PlayResult> {
   stopSpeaking();
   stopReadingInBackground();
   const generation = speakGeneration;

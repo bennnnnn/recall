@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, View, type ViewStyle } from "react-native";
 import Animated, {
   runOnJS,
   type SharedValue,
@@ -11,14 +11,14 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Icon } from "../icons/Icon";
-import { ACTION_BANNER_MS } from "@/lib/feedbackTiming";
+import { ACTION_BANNER_MS, ACTION_BANNER_WITH_ACTION_MS } from "@/lib/feedbackTiming";
 import type { IconName } from "../icons/names";
 import { Layer } from "@/lib/layer";
 import { Motion, useReduceMotion } from "@/lib/motion";
 import { Radius } from "@/lib/radius";
 import { shadowElevated } from "@/lib/shadow";
 import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Type, Weight } from "@/lib/type";
 import { Space } from "@/lib/space";
 import { IconSize } from "../icons/sizes";
 import { useBottomLiftStyle } from "../hooks/useBottomLiftStyle";
@@ -28,6 +28,8 @@ type Props = {
   message: string | null;
   icon?: IconName;
   tone?: ActionFeedbackTone;
+  /** One button on the toast (Retry): pressing it closes the toast and runs `onPress`. */
+  action?: { label: string; onPress: () => void };
   /** `media`: a white pill with black ink, for a toast over a photo viewer's black stage. */
   appearance?: ActionBannerAppearance;
   onDismiss: () => void;
@@ -43,6 +45,7 @@ export function ActionBanner({
   message,
   icon = "check-circle-filled",
   tone = "success",
+  action,
   appearance = "default",
   onDismiss,
   bottomOffset = 24,
@@ -55,6 +58,7 @@ export function ActionBanner({
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(24);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasAction = Boolean(action);
 
   useLiveAnnouncement(message);
 
@@ -78,12 +82,12 @@ export function ActionBanner({
         if (finished) runOnJS(onDismiss)();
       });
       translateY.value = withTiming(16, { duration: Motion.duration.snappy });
-    }, ACTION_BANNER_MS[tone]);
+    }, hasAction ? ACTION_BANNER_WITH_ACTION_MS : ACTION_BANNER_MS[tone]);
 
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [message, onDismiss, opacity, reduceMotion, tone, translateY]);
+  }, [hasAction, message, onDismiss, opacity, reduceMotion, tone, translateY]);
 
   const bannerStyle = useAnimatedStyle(() => ({
     opacity: opacity.value,
@@ -102,6 +106,19 @@ export function ActionBanner({
           ? theme.primary
           : theme.success;
   const liveRegion = tone === "error" || tone === "warning" ? "assertive" : "polite";
+  const renderMessage = (style: ViewStyle) => (
+    <Pressable
+      style={style}
+      onPress={onDismiss}
+      accessibilityRole="alert"
+      accessibilityLiveRegion={liveRegion}
+      accessibilityLabel={message}
+    >
+      <Icon name={icon} size={IconSize.sm} color={iconColor} />
+      {/* Never cut: at the largest text sizes a toast takes the lines it needs. */}
+      <Text style={s.text}>{message}</Text>
+    </Pressable>
+  );
 
   return (
     <Animated.View
@@ -119,17 +136,27 @@ export function ActionBanner({
         ]}
         pointerEvents="box-none"
       >
-        <Pressable
-          style={s.toast}
-          onPress={onDismiss}
-          accessibilityRole="alert"
-          accessibilityLiveRegion={liveRegion}
-          accessibilityLabel={message}
-        >
-          <Icon name={icon} size={IconSize.sm} color={iconColor} />
-          {/* Never cut: at the largest text sizes a toast takes the lines it needs. */}
-          <Text style={s.text}>{message}</Text>
-        </Pressable>
+        {action ? (
+          // The button is its own element beside the message: inside the message's pressable a
+          // screen reader would read the toast as one element and never reach the button.
+          <View style={s.toast}>
+            {renderMessage(s.message)}
+            <Pressable
+              style={s.action}
+              onPress={() => {
+                onDismiss();
+                action.onPress();
+              }}
+              hitSlop={Space.sm}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+            >
+              <Text style={s.actionText}>{action.label}</Text>
+            </Pressable>
+          </View>
+        ) : (
+          renderMessage(s.toast)
+        )}
       </Animated.View>
     </Animated.View>
   );
@@ -176,6 +203,22 @@ function makeStyles(theme: Theme, appearance: ActionBannerAppearance) {
       ...Type.callout,
       color: toastText,
       textAlign: "center",
+    },
+    message: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Space.xs,
+      flexShrink: 1,
+    },
+    action: {
+      paddingHorizontal: Space.xs,
+      paddingVertical: Space.xxs,
+    },
+    actionText: {
+      ...Type.callout,
+      ...Weight.semibold,
+      color: toastText,
+      textDecorationLine: "underline",
     },
   });
 }

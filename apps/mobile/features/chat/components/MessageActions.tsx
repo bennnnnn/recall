@@ -5,7 +5,12 @@ import { useTranslation } from "react-i18next";
 
 import { useAuthToken, useAuthUserReader } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { readAloudIsCut, readReplyAloud, stopReadingAloud } from "@/features/speech/model/pronunciation";
+import {
+  readAloudIsCut,
+  readReplyAloud,
+  stopReadingAloud,
+  type ReadAloudResume,
+} from "@/features/speech/model/pronunciation";
 import { readAloudSession } from "@/features/speech/model/readAloudSession";
 import { listenVoiceKey } from "@/features/speech/model/voices";
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
@@ -129,25 +134,41 @@ function useReadAloud(messageId: string, markdown: string) {
       return;
     }
     tap();
+    if (readAloudIsCut(markdown)) feedbackApi?.info(t("chat.read_aloud_cut"));
+    await read();
+  };
+
+  /** Read the reply, from its start or (Retry) from the clip a reading stopped at. */
+  const read = async (resume?: ReadAloudResume) => {
     // The natural (cloud) voice is a paid feature the server enforces; other
     // plans read with the phone's own voice, which never reaches the server.
     const user = readUser();
     const cloudVoice = hasPlanFeature(user, "speech_tts");
-    if (readAloudIsCut(markdown)) feedbackApi?.info(t("chat.read_aloud_cut"));
     const result = await readReplyAloud(messageId, markdown, speechLocale(user?.locale), {
       token: cloudVoice ? token : null,
       preferCloud: cloudVoice,
       // The server plays the account's voices; a change of either must not replay a cached clip.
       voice: listenVoiceKey(user),
+      resume,
     });
-    if (!result.ok) {
-      reportRecoverableError(
-        feedbackApi,
-        result.reason === "unavailable"
-          ? t("chat.read_aloud_unavailable_body")
-          : t("chat.read_aloud_failed_body"),
-      );
+    if (result.ok) return;
+    if (result.reason === "cut") {
+      // Part of the reply was read: Retry goes on from the first clip not heard.
+      const retry = () => {
+        tap();
+        void read(result.resume);
+      };
+      const message = t("chat.read_aloud_rest_failed");
+      if (feedbackApi) feedbackApi.error(message, { action: { label: t("common.retry"), onPress: retry } });
+      else reportRecoverableError(null, message);
+      return;
     }
+    reportRecoverableError(
+      feedbackApi,
+      result.reason === "unavailable"
+        ? t("chat.read_aloud_unavailable_body")
+        : t("chat.read_aloud_failed_body"),
+    );
   };
 
   return { speaking, toggleSpeaking };

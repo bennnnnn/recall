@@ -22,6 +22,17 @@ class SpeechTranscriptionIn(BaseModel):
     language: str | None = Field(default=None, max_length=16)
 
 
+class ListenReading(BaseModel):
+    """The voice one reading (a reply played aloud, in clips) plays in, decided once by its
+    lead clip: the catalog alias that played the clip and the language it was read in (None:
+    unclear, the any-language model). Every response carries it; the phone sends it back on
+    each rest clip, so the whole reading stays in one model and voice. A model that failed
+    twice on a clip hands the reading to its backup, and the response names the backup."""
+
+    alias: str = Field(min_length=1, max_length=64)
+    language: str | None = Field(default=None, pattern=r"^[a-z]{2}$")
+
+
 class SpeechTtsIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: str | None = Field(default=None, max_length=16)
@@ -30,6 +41,8 @@ class SpeechTtsIn(BaseModel):
     part: str | None = Field(default="full", max_length=8)
     # SHA-256 prefix of the lead clip text. Required for unbilled ``rest``.
     lead_hash: str | None = Field(default=None, max_length=64)
+    # A rest clip: the reading's voice, as the clip before it answered (``ListenReading``).
+    reading: ListenReading | None = None
 
 
 class SpeechTtsOut(BaseModel):
@@ -37,6 +50,8 @@ class SpeechTtsOut(BaseModel):
     content_type: str = "audio/mpeg"
     model: str = "speech-tts-model"
     lead_hash: str | None = None
+    # The voice this clip played in: the phone sends it with the reading's next clip.
+    reading: ListenReading | None = None
 
 
 class SpeechLiveStatusOut(BaseModel):
