@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
 import { useAuth } from "@/contexts/AuthContext";
+import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useTodos } from "@/features/todos/context/TodosContext";
 import { dueOfTodo } from "@/features/todos/model/dueDate";
 import { overdueLabel } from "@/features/home/model/overdueLabel";
@@ -114,6 +115,8 @@ type Props = {
 export function HomeContent({ composerActive, footer }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const { t } = useTranslation();
+  const feedback = useActionFeedbackOptional();
   const { user, token } = useAuth();
   const {
     todos,
@@ -174,8 +177,15 @@ export function HomeContent({ composerActive, footer }: Props) {
         <OverdueReminderRow
           todo={overdueTodo}
           key={overdueTodo.id}
-          onLater={(id) => void dismissReminderNudge(id)}
-          onDone={(id) => void handleMarkDone([id])}
+          onLater={(id) => {
+            void dismissReminderNudge(id);
+            feedback?.info(t("chat.home.reminder_later_toast"), { icon: "clock" });
+          }}
+          onDone={(id) => {
+            void handleMarkDone([id]).then((saved) => {
+              if (saved) feedback?.success(t("chat.home.reminder_done_toast"), { icon: "check" });
+            });
+          }}
           styles={s}
           theme={theme}
         />

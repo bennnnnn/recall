@@ -260,17 +260,21 @@ export function useTodosActions({ token, userId, todos, getTodos,
     return saved;
   }, [token, canAct, owner, reportError, mutateRow, setEditingTodo, askForAlerts]);
 
-  const handleMarkDone = useCallback(async (ids: string[]) => {
-    if (!token) return;
+  /** Ticks each off; true when every one that was open saved (a failure reported its error). */
+  const handleMarkDone = useCallback(async (ids: string[]): Promise<boolean> => {
+    if (!token) return false;
+    let saved = true;
     for (const id of ids) {
       const current = latestTodo(id);
       if (!current || current.checked) continue;
-      await mutateRow(id, (snapshot) => ({
+      const ok = await mutateRow(id, (snapshot) => ({
         ...snapshot,
         checked: true,
         updated_at: new Date().toISOString(),
       }), () => api.updateTodo(token, id, { checked: true }), "todos.error_update", "toggle");
+      saved = saved && ok;
     }
+    return saved;
   }, [token, latestTodo, mutateRow]);
 
   const handleDeleteMany = useCallback(async (ids: string[]) => {

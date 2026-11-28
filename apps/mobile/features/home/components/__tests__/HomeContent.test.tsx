@@ -16,6 +16,8 @@ const mockDismiss = jest.fn();
 const mockSetTodos = jest.fn();
 const mockRefresh = jest.fn();
 const mockMarkDone = jest.fn();
+const mockToast = { success: jest.fn(), info: jest.fn(), error: jest.fn() };
+jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockToast }));
 
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-1", reminder_lead_minutes: 15 }, token: "token-1" }),
@@ -47,7 +49,7 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 beforeEach(() => {
   mockOverdue = undefined;
   jest.clearAllMocks();
-  mockMarkDone.mockResolvedValue(undefined);
+  mockMarkDone.mockResolvedValue(true);
 });
 
 afterEach(async () => {
@@ -139,6 +141,7 @@ it("Later takes the reminder off the home and leaves the to-do as it is", async 
   });
   expect(mockDismiss).toHaveBeenCalledWith("todo-1");
   expect(mockMarkDone).not.toHaveBeenCalled();
+  expect(mockToast.info).toHaveBeenCalledWith("chat.home.reminder_later_toast", { icon: "clock" });
 });
 
 it("Done is Schedule's own tick: tracked, put back with an error when the save fails", async () => {
@@ -150,6 +153,18 @@ it("Done is Schedule's own tick: tracked, put back with an error when the save f
   });
   expect(mockMarkDone).toHaveBeenCalledWith(["todo-1"]);
   expect(mockDismiss).not.toHaveBeenCalled();
+  expect(mockToast.success).toHaveBeenCalledWith("chat.home.reminder_done_toast", { icon: "check" });
+});
+
+it("a Done that failed to save says nothing more: its error was already shown", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  mockMarkDone.mockResolvedValue(false);
+  const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
+  });
+  expect(mockToast.success).not.toHaveBeenCalled();
 });
 
 it("the second tap of a double tap does not tick off the reminder that took the card's place", async () => {
