@@ -16,9 +16,9 @@ export const STANDARD_DOCUMENT_KEYS = [
 ] as const;
 
 const STANDARD = new Set<string>(STANDARD_DOCUMENT_KEYS);
-export const DOCUMENT_GROUPS: readonly MemoryDocumentGroup[] = ["you", "topics", "areas"];
+const DOCUMENT_GROUPS: readonly MemoryDocumentGroup[] = ["you", "topics", "areas"];
 
-function isStandardDocument(key: string): boolean {
+export function isStandardDocument(key: string): boolean {
   return STANDARD.has(key);
 }
 
@@ -26,11 +26,8 @@ export function documentTitle(document: MemoryDocument, t: TFunction): string {
   return isStandardDocument(document.key) ? t(`memory.doc.${document.key}.title`) : document.title;
 }
 
-export function documentSummary(document: MemoryDocument, t: TFunction): string {
-  return isStandardDocument(document.key)
-    ? t(`memory.doc.${document.key}.summary`)
-    : document.summary;
-}
+/** The catch-all page ("Other") sits last in its group, after the named ones. */
+const LAST_KEYS = new Set(["notes"]);
 
 /** Documents under their group, each group in alphabetical order of its shown title. */
 export function groupDocuments(
@@ -43,7 +40,11 @@ export function groupDocuments(
     documents: documents
       .filter((document) => document.group === group)
       .map((document) => ({ document, title: documentTitle(document, t) }))
-      .sort((a, b) => a.title.localeCompare(b.title, locale, { sensitivity: "base" }))
+      .sort(
+        (a, b) =>
+          Number(LAST_KEYS.has(a.document.key)) - Number(LAST_KEYS.has(b.document.key)) ||
+          a.title.localeCompare(b.title, locale, { sensitivity: "base" }),
+      )
       .map(({ document }) => document),
   })).filter((section) => section.documents.length > 0);
 }

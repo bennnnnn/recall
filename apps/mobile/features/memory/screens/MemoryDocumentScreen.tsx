@@ -17,11 +17,12 @@ import { MemoryComposer } from "@/features/memory/components/MemoryComposer";
 import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
 import { useSubmitInstruction } from "@/features/memory/hooks/useSubmitInstruction";
 import {
-  documentSummary,
   documentTitle,
+  isStandardDocument,
   parseMemoryDate,
 } from "@/features/memory/model/memoryDocuments";
 import {
+  factDisplayText,
   MEMORY_TEXT_MAX_LENGTH,
   memorySourceChatHref,
   stripMemoryAsOf,
@@ -38,6 +39,7 @@ import { type Theme, useTheme } from "@/lib/theme";
 import { Type, Weight } from "@/lib/type";
 import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { StateView } from "@/ui/feedback/StateView";
+import { Icon } from "@/ui/icons/Icon";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { Menu } from "@/ui/overlay/Menu";
 import { MemoryHeaderMenu } from "@/features/memory/components/MemoryHeaderMenu";
@@ -76,7 +78,9 @@ function DocumentContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   useReconnectRefresh(() => void load(), { onScreen: isCurrentView, readAt });
 
   const title = document ? documentTitle(document, t) : "";
-  const summary = document ? documentSummary(document, t) : "";
+  // A named page's summary is the app's own line about it, the same on every account; only an
+  // area's says something of its own.
+  const summary = document && !isStandardDocument(document.key) ? document.summary : "";
   const updated = parseMemoryDate(document?.updated_at);
 
   const openMenu = useCallback((fact: Memory, event: GestureResponderEvent) => {
@@ -206,23 +210,16 @@ function DocumentContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         keyboardShouldPersistTaps="handled"
         testID="memory-document"
       >
-        <View style={s.titleRow}>
+        <View style={s.heading}>
           <Text style={s.title} accessibilityRole="header">{title}</Text>
+          {updated ? (
+            <Text style={s.updated}>
+              {t("memory.updated", { date: formatDate(updated, "monthDayYear") })}
+            </Text>
+          ) : null}
+          {summary ? <Text style={s.summary}>{summary}</Text> : null}
         </View>
-        {updated ? (
-          <View style={s.block}>
-            <Text style={s.label}>{t("memory.last_updated")}</Text>
-            <Text style={s.value}>{formatDate(updated, "monthDayYear")}</Text>
-          </View>
-        ) : null}
-        {summary ? (
-          <View style={s.block}>
-            <Text style={s.label}>{t("memory.summary_label")}</Text>
-            <Text style={s.value}>{summary}</Text>
-          </View>
-        ) : null}
-        <View style={s.block}>
-          <Text style={s.label}>{t("memory.details_label")}</Text>
+        <View style={s.facts}>
           {document.facts.map((fact) => (
             <FactRow key={fact.id} fact={fact} s={s} onOpenMenu={openMenu} />
           ))}
@@ -300,7 +297,8 @@ const FactRow = memo(function FactRow({ fact, s, onOpenMenu }: {
   const { t } = useTranslation();
   const router = useRouter();
   const muted = fact.status === "muted";
-  const text = stripMemoryAsOf(fact.text);
+  const theme = useTheme();
+  const text = factDisplayText(fact.text);
   const source = fact.source_chat_title
     ? t("memory.source_chat", { title: fact.source_chat_title })
     : null;
@@ -348,6 +346,16 @@ const FactRow = memo(function FactRow({ fact, s, onOpenMenu }: {
           <Text style={s.factMeta}>{source}</Text>
         ) : null}
       </View>
+      <Pressable
+        onPress={(event) => onOpenMenu(fact, event)}
+        hitSlop={10}
+        style={s.factMore}
+        accessible={false}
+        importantForAccessibility="no"
+        testID={`memory-fact-more-${fact.id}`}
+      >
+        <Icon name="more-horizontal" size={18} color={theme.textTertiary} />
+      </Pressable>
     </Pressable>
   );
 });
@@ -363,15 +371,11 @@ function makeStyles(theme: Theme) {
     root: { flex: 1, backgroundColor: theme.bg },
     scroll: { flex: 1 },
     content: { padding: Space.md, paddingBottom: Space.lg, gap: Space.lg },
-    titleRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: Space.sm,
-    },
-    title: { ...Type.title, color: theme.text, flex: 1 },
-    block: { gap: Space.xxs },
-    label: { ...Type.label, color: theme.textSecondary },
-    value: { ...Type.body, color: theme.text },
+    heading: { gap: Space.xxs },
+    title: { ...Type.title, color: theme.text },
+    updated: { ...Type.caption, color: theme.textTertiary },
+    summary: { ...Type.secondary, color: theme.textSecondary, marginTop: Space.xs },
+    facts: { gap: Space.xs },
     fact: {
       flexDirection: "row",
       gap: Space.xs,
@@ -385,7 +389,8 @@ function makeStyles(theme: Theme) {
     factBody: { flex: 1, gap: Space.xxs },
     factText: { ...Type.body, color: theme.text },
     factMuted: { color: theme.textSecondary },
-    factMeta: { ...Type.label, color: theme.textSecondary },
-    factSource: { color: theme.primary },
+    factMeta: { ...Type.caption, color: theme.textSecondary },
+    factSource: { color: theme.textSecondary },
+    factMore: { paddingTop: 3, paddingLeft: Space.xs },
   });
 }

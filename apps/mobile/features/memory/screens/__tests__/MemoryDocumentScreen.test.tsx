@@ -189,13 +189,13 @@ describe("MemoryDocumentScreen", () => {
     expect(mockClearAll).toHaveBeenCalled();
   });
 
-  it("shows the page: title, last updated, summary and details", async () => {
+  it("shows the page: title, when it changed, an area's summary and its facts", async () => {
     const ui = await render(<MemoryDocumentScreen />);
     expect(ui.getByText("Recall")).toBeTruthy();
-    expect(ui.getByText("memory.last_updated")).toBeTruthy();
+    expect(ui.getByText("memory.updated")).toBeTruthy();
     expect(ui.getByText("Personal AI chat app")).toBeTruthy();
-    // The freshness stamp is the server's, not part of the fact.
-    expect(ui.getByText("User is building Recall with Expo")).toBeTruthy();
+    // The freshness stamp is the server's, not part of the fact; "User" reads as a note.
+    expect(ui.getByText("Is building Recall with Expo")).toBeTruthy();
     expect(ui.getByText("Recall uses FastAPI")).toBeTruthy();
   });
 

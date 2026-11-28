@@ -1,7 +1,6 @@
 import type { TFunction } from "i18next";
 
 import {
-  documentSummary,
   documentTitle,
   groupDocuments,
   parseMemoryDate,
@@ -10,7 +9,6 @@ import type { MemoryDocument } from "@/features/memory/types";
 
 const WORDS: Record<string, string> = {
   "memory.doc.profile.title": "Profil",
-  "memory.doc.profile.summary": "Wer du bist",
   "memory.doc.preferences.title": "Vorlieben",
   "memory.doc.tech-stack.title": "Tech-Stack",
   "memory.doc.interests.title": "Interessen",
@@ -26,9 +24,7 @@ describe("memory documents", () => {
     const profile = doc("profile", "you", "Profile");
     const area = doc("area:africana", "areas", "Africana");
     expect(documentTitle(profile, t)).toBe("Profil");
-    expect(documentSummary(profile, t)).toBe("Wer du bist");
     expect(documentTitle(area, t)).toBe("Africana");
-    expect(documentSummary(area, t)).toBe("Africana summary");
   });
 
   it("groups You, Topics, Areas and sorts each by the shown title", () => {

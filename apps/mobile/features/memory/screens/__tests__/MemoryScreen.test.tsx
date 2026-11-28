@@ -103,7 +103,7 @@ describe("MemoryScreen", () => {
     expect(mockLoad).toHaveBeenCalled();
   });
 
-  it("lists You, Topics and Areas pages and loads on open", async () => {
+  it("lists the pages in three unlabelled groups and loads on open", async () => {
     const ui = await render(<MemoryScreen />);
 
     expect(mockLoad).toHaveBeenCalled();
@@ -114,8 +114,9 @@ describe("MemoryScreen", () => {
     expect(within(ui.getByTestId("memory-group-topics")).getByText("memory.doc.tech-stack.title")).toBeTruthy();
     const areas = within(ui.getByTestId("memory-group-areas"));
     expect(areas.getByText("Recall")).toBeTruthy();
-    expect(areas.getByText("Recall summary")).toBeTruthy();
-    expect(ui.getByLabelText(/^Recall, memory\.updated:/)).toBeTruthy();
+    // A row is its page's name alone: no summary, no date.
+    expect(areas.queryByText("Recall summary")).toBeNull();
+    expect(ui.queryByText(/^memory\.group\./)).toBeNull();
   });
 
   it("opens a page", async () => {

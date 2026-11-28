@@ -9,15 +9,9 @@ import { MemoryHeaderMenu } from "@/features/memory/components/MemoryHeaderMenu"
 import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories";
 import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
 import { useSubmitInstruction } from "@/features/memory/hooks/useSubmitInstruction";
-import {
-  documentSummary,
-  documentTitle,
-  groupDocuments,
-  parseMemoryDate,
-} from "@/features/memory/model/memoryDocuments";
+import { documentTitle, groupDocuments } from "@/features/memory/model/memoryDocuments";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
 import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
-import { formatDate } from "@/lib/datetime/format";
 import { Radius } from "@/lib/radius";
 import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
@@ -135,26 +129,21 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         {sections.map((section) => (
           <ListGroup
             key={section.group}
-            label={t(`memory.group.${section.group}`)}
             style={s.group}
             testID={`memory-group-${section.group}`}
           >
             {section.documents.map((document) => {
               const title = documentTitle(document, t);
-              const updated = parseMemoryDate(document.updated_at);
-              const date = updated ? formatDate(updated, "monthDay") : undefined;
               return (
                 <ListRow
                   key={document.key}
                   title={title}
-                  subtitle={documentSummary(document, t) || undefined}
-                  detail={date}
                   accessory="chevron"
                   onPress={() => router.push({
                     pathname: "/memory/[key]",
                     params: { key: document.key },
                   })}
-                  accessibilityLabel={date ? `${title}, ${t("memory.updated", { date })}` : title}
+                  accessibilityLabel={title}
                   testID={`memory-document-${document.key}`}
                 />
               );
