@@ -22,7 +22,7 @@ async function setup() {
   const showNotice = jest.fn();
   const send = jest.fn();
   const hook = await renderHook(() => useOfflineRetry(showNotice, t));
-  hook.result.current.sendRef.current = send;
+  hook.result.current.setRetrySend(send);
   return { showNotice, send, hook };
 }
 

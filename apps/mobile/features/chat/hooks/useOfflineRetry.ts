@@ -43,5 +43,10 @@ export function useOfflineRetry(showNotice: ShowNotice, t: TFunction) {
     });
   }, [showNotice, status, recheck, t]);
 
-  return { notifyOfflineBlocked, sendRef };
+  /** The send Retry runs: the screen's own, set after each render. */
+  const setRetrySend = useCallback((send: () => void) => {
+    sendRef.current = send;
+  }, []);
+
+  return { notifyOfflineBlocked, setRetrySend };
 }
