@@ -211,19 +211,6 @@ async def test_the_instruction_model_has_one_deadline_its_fallback_included() ->
     assert seen["timeout_seconds"] == 1
 
 
-def test_the_phone_waits_longer_than_the_server_may_work() -> None:
-    import re
-    from pathlib import Path
-
-    api_ts = Path(__file__).parents[5] / "mobile/features/memory/api.ts"
-    found = re.search(r"INSTRUCT_TIMEOUT_MS = ([\d_]+)", api_ts.read_text())
-    assert found is not None
-    # The model's budget, the embeddings' own deadline, then the writes.
-    settings = Settings()
-    budget = settings.memory_instruct_model_seconds + settings.memory_instruct_embed_seconds
-    assert int(found[1].replace("_", "")) >= (budget + 20) * 1000
-
-
 @pytest.mark.wall_clock
 @pytest.mark.asyncio
 async def test_a_stalled_embedding_leaves_the_vectors_for_a_later_pass() -> None:

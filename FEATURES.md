@@ -890,9 +890,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
-- ✅ **Plain-words edits** — a box under the pages ("You can disagree with me more", "Keep
-  lists under five things") calls `POST /memories/instruct`; the model turns it into fact
-  edits (saved like "remember this") and replies in a sentence. 30 edits per hour per user.
+- ✅ **Plain-words edits (API only)** — `POST /memories/instruct` ("You can disagree with me
+  more") turns words into fact edits (saved like "remember this") and replies in a sentence,
+  30 an hour per user. The phone has no box for it any more: a page is edited whole (its ⋯
+  menu's Edit).
 - ✅ **Typed memories** — `profile` · `preference` · `project` · `fact` · `focus` (grouping
   categories, not a 20-type taxonomy). Each row is one atomic fact (the old one-paragraph-per-type
   unique constraint is gone). Cap **150 active** facts per user.
@@ -1664,8 +1665,8 @@ Still open (non-blocking):
 - ⚠️ **Android keyboard** — the app is edge to edge (enforced from Android 15), so nothing
   resizes for the keyboard. The chat composer follows Reanimated's `useAnimatedKeyboard`, put
   right from React Native's keyboard events when Reanimated loses the keyboard
-  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and the
-  memory composer lift by the keyboard's height from the screen's edge, navigation bar included
+  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
+  memory page in edit lift by the keyboard's height from the screen's edge, navigation bar included
   (`ui/hooks/useKeyboardHeight.ts`); the maths pad holds no field focus on Android, so the phone's
   keyboard never stacks under it (`features/chat/hooks/useMathPadField.ts`). Needs an on-device
   smoke test (Galaxy S23, Nov 2026).

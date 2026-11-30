@@ -27,13 +27,14 @@ def _facts(*texts: str) -> list[AreaFact]:
             {"facts": [{"fact": 1, "topic": "goals"}, {"fact": 2, "topic": "interests"}]},
             ["goals", "interests"],
         ),
-        # An area, a made-up topic or no answer at all: Other.
+        # An area or a made-up topic, read and fitting none of the topics: Other.
         (
             {"facts": [{"fact": 1, "topic": "area:lake-tana"}, {"fact": 2, "topic": "fishing"}]},
             ["notes", "notes"],
         ),
-        ({"facts": [{"fact": 2, "topic": " Side-Projects "}]}, ["notes", "side-projects"]),
-        (None, ["notes", "notes"]),
+        # A fact the answer leaves out, or no answer at all: it keeps its area, unread.
+        ({"facts": [{"fact": 2, "topic": " Side-Projects "}]}, ["side-projects"]),
+        (None, []),
     ],
 )
 def test_each_area_fact_gets_a_fixed_topic(answer, topics):
@@ -54,8 +55,9 @@ async def test_refilings_read_each_batch_once():
     ):
         moves = await refile.refilings(Settings(), uuid4())
     assert complete.await_count == 2
-    assert [move.topic for move in moves][:2] == ["goals", "notes"]
-    assert moves[40].topic == "goals"
+    # Each batch's answer filed only its first fact: the rest keep their area.
+    assert [move.topic for move in moves] == ["goals", "goals"]
+    assert moves[1].fact is facts[40]
 
 
 @pytest.mark.asyncio

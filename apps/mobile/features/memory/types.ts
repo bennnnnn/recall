@@ -22,10 +22,3 @@ export type MemoryDocuments = {
   scanning: boolean;
 };
 
-export type MemoryInstructResult = {
-  reply: string;
-  applied: number;
-  /** Edits the model proposed that never landed. */
-  dropped?: number;
-  documents: MemoryDocument[];
-};

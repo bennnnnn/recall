@@ -53,12 +53,10 @@ def _document_out(
 
 
 async def _documents_out(session: AsyncSession, user: User) -> list[MemoryDocumentOut]:
-    """Every page, each fact with the chat it was learned in (M12)."""
+    """Every page and its facts. A page shows no "From" line, so its chats' titles are not
+    read (the facts keep ``source_chat_id`` for provenance)."""
     documents = await documents_service.list_documents(session, user.id)
-    titles = await enqueue_policy.source_chat_titles(
-        session, user.id, [fact for document in documents for fact in document.facts]
-    )
-    return [_document_out(document, titles) for document in documents]
+    return [_document_out(document, {}) for document in documents]
 
 
 @router.get("", response_model=list[MemoryOut])

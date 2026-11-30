@@ -117,9 +117,11 @@ describe("MemoryScreen", () => {
     expect(within(ui.getByTestId("memory-page-profile")).getByText("memory.doc.profile.title")).toBeTruthy();
     const notes = within(ui.getByTestId("memory-page-notes"));
     expect(notes.getByText("memory.doc.notes.title")).toBeTruthy();
-    // A row is its page's name alone: no summary, no date.
-    expect(notes.queryByText("Other summary")).toBeNull();
-    expect(ui.queryByText(/^memory\.updated/)).toBeNull();
+    // A row is its page's name alone: no summary (the app's own line for a named page), no
+    // date (Other changed on Aug 30), in its text or in what a screen reader hears.
+    expect(notes.queryByText("memory.doc.notes.summary")).toBeNull();
+    expect(notes.queryByText(/Aug/)).toBeNull();
+    expect(ui.queryByLabelText(/memory\.updated/)).toBeNull();
     // No group headings.
     expect(ui.queryByText(/^memory\.group\./)).toBeNull();
     expect(ui.queryByTestId(/^memory-group-/)).toBeNull();

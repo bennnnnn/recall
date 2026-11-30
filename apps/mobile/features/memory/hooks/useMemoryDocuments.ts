@@ -13,7 +13,6 @@ import {
 } from "@/features/memory/model/memoryDocumentsCache";
 import { invalidateMemoriesCache } from "@/features/memory/model/memoryListCache";
 import { memoryFailure, type MemoryChange } from "@/features/memory/model/memoryFailure";
-import { useMemoryInstruct } from "@/features/memory/hooks/useMemoryInstruct";
 import type { MemoryDocument, MemoryDocuments } from "@/features/memory/types";
 
 const NOT_SIGNED_IN = { ok: false, failure: "failed" } as const;
@@ -110,7 +109,6 @@ export function useMemoryDocuments(token: string | null) {
     if (result.error && !getCachedMemoryDocuments()) setError(true);
   }, [token, reportFailure]);
 
-  const instruct = useMemoryInstruct(token);
 
   const removeOptimistically = useCallback(async (
     remove: (documents: MemoryDocument[]) => MemoryDocument[],
@@ -189,7 +187,6 @@ export function useMemoryDocuments(token: string | null) {
     load,
     /** When the pages last came from the server this sign-in. */
     readAt: memoryDocumentsReadAt,
-    instruct,
     deleteDocument,
     deleteFact,
     editFact,

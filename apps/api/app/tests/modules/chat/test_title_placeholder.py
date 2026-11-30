@@ -175,6 +175,51 @@ async def test_a_later_turn_that_still_names_nothing_is_a_try_and_writes_nothing
 
 
 @pytest.mark.asyncio
+async def test_the_users_own_words_never_replace_the_placeholder() -> None:
+    """The model's name was rejected and the user's words stood in ("Ok thanks"): a try,
+    so the turn that does name something still renames the chat."""
+    redis, chat_id = _redis(), uuid4()
+    await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")
+    applied, _, replace = await _title(
+        ChatTitle("Ok thanks", fallback=True), redis=redis, chat_id=chat_id, replaces="Greeting"
+    )
+    assert applied is False
+    replace.assert_not_awaited()
+    assert await title_placeholder.placeholder_title(redis, chat_id) == "Greeting"
+
+
+@pytest.mark.asyncio
+async def test_a_queued_retitle_whose_note_is_gone_asks_no_model() -> None:
+    """Renamed by the user (or named by another turn) before the job ran: nothing to replace."""
+    redis, chat_id = _redis(), uuid4()
+    generate = AsyncMock(return_value=ChatTitle("Fishing company on Lake Tana"))
+    with patch.object(titles, "generate_title", generate):
+        applied = await titles.generate_chat_title(
+            Settings(),
+            chat_id,
+            "fishing on Lake Tana",
+            "Here is a plan.",
+            user_id=_USER,
+            redis=redis,
+            replaces="Greeting",
+        )
+    assert applied is False
+    generate.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("small_talk", ["ok thanks!", "thanks", "oh really?", "how are you", "yes"])
+async def test_small_talk_names_nothing_before_any_model_call(small_talk: str) -> None:
+    complete = AsyncMock(return_value="Thanks")
+    with patch("app.gateways.litellm_gateway.complete_text", complete):
+        title = await titles.generate_title(
+            Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test"), small_talk, "Sure!"
+        )
+    assert title == _SMALL_TALK
+    complete.assert_not_awaited()
+
+
+@pytest.mark.asyncio
 async def test_renaming_a_chat_drops_its_note() -> None:
     redis, chat_id = _redis(), uuid4()
     await title_placeholder.remember_placeholder(redis, chat_id, "Greeting")

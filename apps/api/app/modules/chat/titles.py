@@ -26,11 +26,14 @@ from app.modules.attachments.markers import (
 from app.modules.chat import title_placeholder
 from app.modules.chat.title_event import announce_title
 from app.modules.conversation import service as conversation_service
+from app.modules.turn_reading.conversation import is_social_opener
+from app.modules.turn_reading.reactions import is_reaction_turn
 from app.modules.turn_reading.readable import (
     has_english_word,
     has_other_language_word,
     in_other_script,
 )
+from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.services.glyphs import TO_SUPERSCRIPT
 from app.services.subject_scan import words_after_scanner_caption
 from app.services.symbolic_text import fold_braced_powers, fold_latex_marks
@@ -47,6 +50,9 @@ class ChatTitle:
 
     text: str
     nothing_to_name: bool = False
+    # The user's own first words, the model's name rejected: never good enough to replace a
+    # placeholder ("Ok thanks" over "Greeting" left the real question unnamed).
+    fallback: bool = False
 
 
 def title_job_key(chat_id: UUID) -> str:
@@ -269,6 +275,20 @@ def is_casual_opener(user_message: str) -> bool:
     return bool(line) and line in _CASUAL_OPENERS
 
 
+def names_nothing(user_message: str) -> bool:
+    """Small talk with nothing to name, read before any model call: a greeting, thanks, a
+    bare "ok" or a reaction ("oh really?"). A photo or file with no words names something."""
+    words = _own_words(user_message)
+    if not words:
+        return False
+    return (
+        is_casual_opener(user_message)
+        or is_social_opener(words)
+        or is_reaction_turn(words)
+        or is_lightweight_chat_turn(words)
+    )
+
+
 def _without_open_mark(title: str) -> str:
     """A model's "¿Qué tal?" loses its "?" in the unwrap; its "¿" goes with it. A pair still
     closed inside ("¿Qué es Python? Guía") stays whole. Only for a model's title: a user's
@@ -354,7 +374,7 @@ def fallback_title(user_message: str) -> ChatTitle:
     if words[0].isalpha() and words[0].islower():
         head = head[0].upper() + head[1:]
     named = normalize_chat_title(head)
-    return ChatTitle(named) if named else _SMALL_TALK
+    return ChatTitle(named, fallback=True) if named else _SMALL_TALK
 
 
 async def generate_title(
@@ -364,7 +384,7 @@ async def generate_title(
     *,
     locale: str | None = None,
 ) -> ChatTitle | None:
-    if is_casual_opener(user_message):
+    if names_nothing(user_message):
         return _SMALL_TALK
 
     if mock_llm.should_mock_llm(settings):
@@ -408,6 +428,11 @@ async def generate_chat_title(
     """
     if not user_message.strip() or not assistant_message.strip():
         return False
+    # A retitle queued before the user renamed the chat, or before another turn named it:
+    # nothing is left to replace, and no model call is paid for it.
+    if replaces is not None and redis is not None:
+        if await title_placeholder.placeholder_title(redis, chat_id) != replaces:
+            return False
     try:
         title = await asyncio.wait_for(
             generate_title(settings, user_message, assistant_message, locale=locale),
@@ -416,7 +441,7 @@ async def generate_chat_title(
         text = normalize_chat_title(title.text) if title is not None else None
         if title is None or not text:
             return False
-        named = ChatTitle(text, title.nothing_to_name)
+        named = ChatTitle(text, title.nothing_to_name, title.fallback)
         if replaces is not None:
             applied = await _replace_placeholder(chat_id, replaces, named, user_id, redis)
         else:
@@ -445,8 +470,9 @@ async def _title_untitled(
 async def _replace_placeholder(
     chat_id: UUID, placeholder: str, title: ChatTitle, user_id: UUID, redis: Redis | None
 ) -> bool:
-    """A later turn's name over the placeholder; one that names nothing again is a try."""
-    if title.nothing_to_name:
+    """A later turn's name over the placeholder; one that names nothing again, or only
+    repeats the user's words because the model's name was rejected, is a try."""
+    if title.nothing_to_name or title.fallback:
         if redis is not None:
             await title_placeholder.count_try(redis, chat_id)
         return False

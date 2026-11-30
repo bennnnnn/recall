@@ -8,6 +8,7 @@ const mockLoad = jest.fn(async () => {});
 const mockDeleteDocument = jest.fn();
 const mockDeleteFact = jest.fn();
 const mockEditFact = jest.fn();
+const mockSetFactMuted = jest.fn();
 const mockConfirm = jest.fn(async (..._args: unknown[]) => true);
 const mockFeedback = { error: jest.fn(), success: jest.fn(), warning: jest.fn() };
 const mockRouter = { back: jest.fn(), push: jest.fn() };
@@ -78,6 +79,7 @@ jest.mock("@/features/memory/hooks/useMemoryDocuments", () => ({
     deleteDocument: mockDeleteDocument,
     deleteFact: mockDeleteFact,
     editFact: mockEditFact,
+    setFactMuted: mockSetFactMuted,
   }),
 }));
 
@@ -171,9 +173,72 @@ describe("MemoryDocumentScreen", () => {
     };
     const ui = await render(<MemoryDocumentScreen />);
     expect(ui.queryByText(/^memory\.source_chat/)).toBeNull();
+    expect(ui.queryByText("Building Recall")).toBeNull();
     expect(ui.queryByTestId("memory-fact-source-f1")).toBeNull();
     expect(ui.queryByText(/^memory\.(un)?mute_fact/)).toBeNull();
-    expect(ui.getByTestId("memory-fact-f1").props.onPress).toBeUndefined();
+    // A tap on a fact opens nothing: no menu, no edit, no mute.
+    await fireEvent.press(ui.getByText("Is building Recall with Expo"));
+    // Only the page menu's own Edit: no per-fact Edit, Delete or Mute appeared.
+    expect(ui.getAllByText("memory.edit_fact")).toHaveLength(1);
+    expect(ui.queryByText("common.delete")).toBeNull();
+    expect(ui.queryByTestId("memory-field-f1")).toBeNull();
+    expect(mockSetFactMuted).not.toHaveBeenCalled();
+  });
+
+  // Recheck may mute a fact on two model reads: the user can always use it again.
+  it("offers Unmute on a muted fact, and only there", async () => {
+    mockSetFactMuted.mockResolvedValue({ ok: true });
+    mockDocuments[0].facts[1] = { ...mockDocuments[0].facts[1], status: "muted" };
+    const ui = await render(<MemoryDocumentScreen />);
+    expect(ui.getByText("memory.muted_label")).toBeTruthy();
+    expect(ui.queryByTestId("memory-unmute-f1")).toBeNull();
+    await act(async () => {
+      fireEvent.press(ui.getByTestId("memory-unmute-f2"));
+      await flush();
+    });
+    expect(mockSetFactMuted).toHaveBeenCalledWith("f2", false);
+  });
+
+  it("says so when an unmute fails", async () => {
+    mockSetFactMuted.mockResolvedValue({ ok: false, failure: "failed" });
+    mockDocuments[0].facts[1] = { ...mockDocuments[0].facts[1], status: "muted" };
+    const ui = await render(<MemoryDocumentScreen />);
+    await act(async () => {
+      fireEvent.press(ui.getByTestId("memory-unmute-f2"));
+      await flush();
+    });
+    expect(mockFeedback.error).toHaveBeenCalledWith("memory.mute_failed");
+  });
+
+  // The field holds the fact as saved: "Is building …" saved as is would lose its subject.
+  it("edits the fact as saved, not as the page words it, and hides Edit while editing", async () => {
+    mockEditFact.mockResolvedValue({ ok: true });
+    const ui = await render(<MemoryDocumentScreen />);
+    await fireEvent.press(ui.getByTestId("memory-edit"));
+    expect(ui.getByTestId("memory-field-f1").props.value).toBe("User is building Recall with Expo");
+    expect(ui.queryByTestId("memory-edit")).toBeNull();
+    await fireEvent.changeText(ui.getByTestId("memory-field-f1"), "User is building Recall with Expo and Neon");
+    await act(async () => {
+      fireEvent.press(ui.getByTestId("memory-edit-save"));
+      await flush();
+    });
+    expect(mockEditFact).toHaveBeenCalledWith("f1", "User is building Recall with Expo and Neon");
+  });
+
+  it("never deletes a fact that arrived after Edit was tapped", async () => {
+    mockDeleteFact.mockResolvedValue({ ok: true });
+    const ui = await render(<MemoryDocumentScreen />);
+    await fireEvent.press(ui.getByTestId("memory-edit"));
+    mockDocuments = [
+      { ...mockDocuments[0], facts: [...mockDocuments[0].facts, fact("f3", "User likes chess")] },
+    ];
+    await ui.rerender(<MemoryDocumentScreen />);
+    await act(async () => {
+      fireEvent.press(ui.getByTestId("memory-edit-save"));
+      await flush();
+    });
+    expect(mockDeleteFact).not.toHaveBeenCalled();
+    expect(mockEditFact).not.toHaveBeenCalled();
   });
 
   it("edits the page: a field per fact, one changed and one removed, saved in one go", async () => {
@@ -182,8 +247,8 @@ describe("MemoryDocumentScreen", () => {
     const ui = await render(<MemoryDocumentScreen />);
     await fireEvent.press(ui.getByTestId("memory-edit"));
 
-    // Edit, from the page menu: each field starts with the fact as the page reads it.
-    expect(ui.getByTestId("memory-field-f1").props.value).toBe("Is building Recall with Expo");
+    // Edit, from the page menu: each field starts with the fact as saved, its date stamp off.
+    expect(ui.getByTestId("memory-field-f1").props.value).toBe("User is building Recall with Expo");
     expect(ui.getByTestId("memory-field-f2").props.value).toBe("Recall uses FastAPI");
 
     await fireEvent.changeText(ui.getByTestId("memory-field-f2"), "Recall uses FastAPI and Neon");

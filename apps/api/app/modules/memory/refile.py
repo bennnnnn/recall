@@ -88,11 +88,13 @@ def _messages(facts: Sequence[AreaFact]) -> list[dict[str, str]]:
 
 
 def chosen_topics(facts: Sequence[AreaFact], filings: _Filings | None) -> list[Refiling]:
-    """Each fact with the topic the model chose for it, or Other when it chose none."""
+    """Each fact the model answered for, with the topic it chose (Other when none it named
+    fits). A fact it left out keeps its area for a later run: nothing is filed unread."""
     by_number = {filing.fact: filing.topic for filing in (filings.facts if filings else [])}
     return [
-        Refiling(fact, by_number.get(index) or FALLBACK_TOPIC)
+        Refiling(fact, by_number[index] or FALLBACK_TOPIC)
         for index, fact in enumerate(facts, start=1)
+        if index in by_number
     ]
 
 
