@@ -1,4 +1,4 @@
-import { memorySourceChatHref, stripMemoryAsOf } from "@/features/memory/model/memoryFacts";
+import { factDisplayText, stripMemoryAsOf } from "@/features/memory/model/memoryFacts";
 
 describe("memoryFacts", () => {
   it("drops the server's freshness stamp from a fact", () => {
@@ -6,25 +6,21 @@ describe("memoryFacts", () => {
     expect(stripMemoryAsOf("  Likes tea ")).toBe("Likes tea");
   });
 
-  it("opens a fact's chat at the message that states it", () => {
-    expect(
-      memorySourceChatHref({ source_chat_id: "c1", source_chat_title: "Trip", source_message_id: "m1" }),
-    ).toEqual({ pathname: "/", params: { chatId: "c1", highlightMessage: "m1" } });
-  });
-
-  it("opens the chat alone when the message is not known", () => {
-    expect(
-      memorySourceChatHref({ source_chat_id: "c1", source_chat_title: "Trip", source_message_id: null }),
-    ).toEqual({ pathname: "/", params: { chatId: "c1" } });
-  });
-
   it.each([
-    // A deleted chat clears the fact's chat id (SET NULL): nothing to open.
-    [{ source_chat_id: null, source_chat_title: null }],
-    [{ source_chat_id: undefined, source_chat_title: "Trip" }],
-    // The page shows no "From" line without a title, so it opens nothing either.
-    [{ source_chat_id: "c1", source_chat_title: null }],
-  ])("has no link without a chat to open: %j", (fact) => {
-    expect(memorySourceChatHref(fact)).toBeNull();
+    // A line written about "User" for the model reads as a note.
+    ["User prefers brief replies", "Prefers brief replies"],
+    ["User's car is a 2019 Civic", "Your car is a 2019 Civic"],
+    // A plain line stays as it is.
+    ["Recall uses FastAPI", "Recall uses FastAPI"],
+    // The server's freshness stamp is not part of the fact.
+    ["As of 2026-01-01: User prefers brief replies", "Prefers brief replies"],
+    ["As of 2026-01-01: Recall uses FastAPI", "Recall uses FastAPI"],
+    // A lesson's progress line shows its first part, not the notes for the model.
+    [
+      'Learning X: reached Lesson 2, Limits (chat "Calculus"). Covered: limits, continuity',
+      "Learning X: reached Lesson 2, Limits",
+    ],
+  ])("shows %j as %j", (text, shown) => {
+    expect(factDisplayText(text)).toBe(shown);
   });
 });
