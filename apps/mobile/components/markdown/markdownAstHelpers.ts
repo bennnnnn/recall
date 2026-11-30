@@ -1,3 +1,4 @@
+import { isPlacedSearch } from "@/lib/markdown/replyLinks";
 import { citationAuthor, isStandaloneUrl } from "@/lib/richBlocks";
 import { Type } from "@/lib/type";
 
@@ -303,22 +304,6 @@ export function listHasOpenTask(parent: unknown): boolean {
 }
 
 const OPEN_TASK_LISTS = new WeakMap<AstNode, boolean>();
-
-/**
- * A Google search or Maps link the server placed for a name (apps/api `name_links.py`): it
- * stays the name's dotted link, never a preview card of google.com.
- */
-function isPlacedSearch(href: string): boolean {
-  try {
-    const url = new URL(href);
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    if (host === "maps.google.com") return true;
-    return host === "google.com" && (url.pathname.startsWith("/maps") || url.pathname.startsWith("/search"));
-  } catch (error) {
-    if (error instanceof TypeError) return false;
-    throw error;
-  }
-}
 
 export function detectStandaloneLink(node: AstNode): string | null {
   let kids = node.children ?? [];

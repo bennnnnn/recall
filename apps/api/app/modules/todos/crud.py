@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -40,6 +40,15 @@ def _duplicate(*, has_time: bool = True) -> TodosError:
     return TodosError(
         f"You already have this to-do {when}.", status_code=409, code="todo_duplicate"
     )
+
+
+def _same_lines(sent: Sequence[SubtaskIn], stored: Sequence[Mapping[str, Any]] | None) -> bool:
+    """Whether a create's checklist is the open to-do's: no lines sent, or the same words and
+    ticks in the same order (a line sent again has no id yet)."""
+    if not sent:
+        return True
+    kept = [(str(line.get("content")), bool(line.get("checked"))) for line in stored or ()]
+    return [(line.content, line.checked) for line in sent] == kept
 
 
 def _reminder_pushes_on(user: User) -> bool:
@@ -134,7 +143,9 @@ async def create_todo(
         existing = await todos_repo.get_open_dated_duplicate(
             session, user_id, content=content, due_at=normalized_due, due_has_time=due_has_time
         )
-        if existing is None:
+        if existing is None or not _same_lines(subtasks, existing.subtasks):
+            # Another to-do, or this one with another checklist: returned as the open one, the
+            # lines sent would be lost without a word.
             raise _duplicate(has_time=due_has_time) from exc
         return existing
     await session.commit()

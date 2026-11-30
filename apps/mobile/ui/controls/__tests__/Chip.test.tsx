@@ -66,4 +66,19 @@ describe("Chip", () => {
     const android = await render(tabs());
     expect(android.getByRole("tab", { name: "Basics" }).props.accessibilityState.selected).toBe(true);
   });
+
+  // A picker's No time / No date: a screen reader hears whether it is on, and each press ticks.
+  it("reads a switch chip as on or off", async () => {
+    const view = await render(
+      <>
+        <Chip accessibilityRole="switch" label="No time" selected onPress={jest.fn()} />
+        <Chip accessibilityRole="switch" label="No date" onPress={jest.fn()} />
+      </>,
+    );
+    const on = view.getByRole("switch", { name: "No time" });
+    expect(on.props.accessibilityState).toEqual({ checked: true });
+    expect(view.getByRole("switch", { name: "No date" }).props.accessibilityState).toEqual({ checked: false });
+    await fireEvent.press(on);
+    expect(selection).toHaveBeenCalledTimes(1);
+  });
 });

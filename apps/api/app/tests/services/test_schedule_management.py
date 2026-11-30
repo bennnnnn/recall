@@ -142,6 +142,7 @@ async def test_stale_push_does_not_mark_changed_schedule_sent(schedule_sql, chan
                 "due_at",
                 "recurrence_rule",
                 "notification_sent_at",
+                "subtasks",
             )
         }
     )

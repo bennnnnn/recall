@@ -15,13 +15,14 @@ const MAX_WAIT_MS = 2_147_483_647;
 /**
  * The next moment an open reminder changes for Home, the badge or the To-do list: its
  * reminder goes out (its `notify_at`, the server's), its due time passes, or the local day
- * turns (the list groups by day: Tomorrow becomes Today, Today becomes Overdue). Null when
- * none will.
+ * turns (the list groups by day: Tomorrow becomes Today, Today becomes Overdue, and a done
+ * one completed today moves under Yesterday). Null when none will.
  */
 export function nextReminderChange(todos: Todo[], now: Date): number | null {
   const nowMs = now.getTime();
   let next: number | null = null;
-  let dated = false;
+  // A done to-do is grouped by the day it was completed: midnight moves it.
+  let dated = todos.some((todo) => todo.checked);
   for (const todo of todos) {
     const goesOut = reminderGoesOutAt(todo);
     // When it turns overdue: its time, or for a date alone the end of its day.

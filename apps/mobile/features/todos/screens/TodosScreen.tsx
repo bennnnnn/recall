@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams, usePreventRemove } from "expo-router";
 import { Keyboard, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -23,6 +23,7 @@ import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTodos } from "@/features/todos/context/TodosContext";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";
+import type { Todo } from "@/lib/api";
 import { routeServerId } from "@/lib/serverId";
 import { useTheme } from "@/lib/theme";
 import { confirmDialog } from "@/ui/overlay/dialogs";
@@ -309,6 +310,39 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         }
       />
 
+      <TodoDetail
+        actions={actions}
+        todos={todos}
+        getTodos={getTodos}
+        editRef={editRef}
+        editingIdRef={editingIdRef}
+        menuAnchorRef={menuAnchorRef}
+        menuOpen={detailMenu}
+        closeMenu={() => setDetailMenu(false)}
+        leadMinutes={user?.reminder_lead_minutes}
+        onChangeLead={(minutes) => updateUser({ reminder_lead_minutes: minutes })}
+      />
+    </View>
+  );
+}
+
+/** A to-do's page and the menu its header's ⋮ drops: Mark done and Delete. */
+function TodoDetail({
+  actions, todos, getTodos, editRef, editingIdRef, menuAnchorRef, menuOpen, closeMenu, leadMinutes, onChangeLead,
+}: {
+  actions: ReturnType<typeof useTodosActions>;
+  todos: Todo[];
+  getTodos: () => Todo[];
+  editRef: RefObject<TodoEditorHandle | null>;
+  editingIdRef: RefObject<string | null>;
+  menuAnchorRef: RefObject<HostInstance | null>;
+  menuOpen: boolean;
+  closeMenu: () => void;
+  leadMinutes: ComponentProps<typeof TodoEditorSheet>["leadMinutes"];
+  onChangeLead: ComponentProps<typeof TodoEditorSheet>["onChangeLead"];
+}) {
+  return (
+    <>
       <TodoEditorSheet
         ref={editRef}
         visible={actions.editingTodo != null}
@@ -321,8 +355,8 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
             : false
         }
         todos={todos}
-        leadMinutes={user?.reminder_lead_minutes}
-        onChangeLead={(minutes) => updateUser({ reminder_lead_minutes: minutes })}
+        leadMinutes={leadMinutes}
+        onChangeLead={onChangeLead}
         onClose={actions.closeTodoEditor}
         onToggleSubtask={(subtaskId) => {
           const target = actions.editingTodo;
@@ -335,12 +369,12 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
       />
 
       <TodoDetailMenu
-        visible={detailMenu && actions.editingTodo != null}
+        visible={menuOpen && actions.editingTodo != null}
         anchorRef={menuAnchorRef}
         checked={todos.find((todo) => todo.id === actions.editingTodo?.id)?.checked ?? actions.editingTodo?.checked ?? false}
         onMarkDone={() => {
           const current = todos.find((todo) => todo.id === actions.editingTodo?.id) ?? actions.editingTodo;
-          setDetailMenu(false);
+          closeMenu();
           if (!current) return;
           const draft = editRef.current?.pending() ?? null;
           void (async () => {
@@ -366,12 +400,12 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         }}
         onDelete={() => {
           const current = todos.find((todo) => todo.id === actions.editingTodo?.id) ?? actions.editingTodo;
-          setDetailMenu(false);
+          closeMenu();
           if (current) actions.handleDeleteItem(current);
         }}
-        onClose={() => setDetailMenu(false)}
+        onClose={closeMenu}
       />
-    </View>
+    </>
   );
 }
 

@@ -21,12 +21,13 @@ let mockList: {
   onRefresh: () => Promise<void>; refreshing: boolean; rows: TodoListRow[];
   onOpen: (row: { id: string; content: string }) => void; onSelect: (row: { id: string }) => void;
   completedOpen: boolean; onToggleCompleted: () => void; revealId?: string | null; onRevealed?: () => void;
-  onShowOlder?: () => void; highlight?: string;
+  onShowOlder?: () => void; highlight?: string; onToggle: (todo: (typeof mockTodos)[number]) => void;
 };
 let mockHeader: { onRetry: () => void; showEmpty: boolean; allDone?: boolean };
 let mockOlderCompleted = false;
 let mockEditingTodo: { id: string } | null = null;
-let mockListMenu: { onSelect: () => void } | undefined;
+let mockListMenu: { onSelect: () => void; onClearDone: () => void; hasDone: boolean } | undefined;
+const mockClearDone = jest.fn(async () => undefined);
 const mockOpenTodo = jest.fn();
 const mockCreate = jest.fn();
 const mockInfo = jest.fn();
@@ -104,6 +105,7 @@ jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: (p
     editingTodo: mockEditingTodo,
     savingTodo: false,
     handleToggle: mockToggle,
+    handleClearDone: mockClearDone,
     openTodoEditor: mockOpenTodo,
     handleDeleteItem: jest.fn(),
     closeTodoEditor: jest.fn(),
@@ -271,6 +273,39 @@ it("opens on one list of every to-do, overdue first and completed last, folded",
   expect(mockList.completedOpen).toBe(true);
   await act(() => { mockList.onToggleCompleted(); });
   expect(mockList.completedOpen).toBe(false);
+});
+
+// A to-do ticked on the list stays in its place a moment (`useLingeringTicks`), then moves.
+it("keeps a to-do ticked on the list in its section a moment, then moves it to Completed", async () => {
+  jest.useFakeTimers();
+  try {
+    const today = todoAt("today", 0);
+    mockTodos = [today, todoAt("anytime", null)];
+    mockToggle.mockImplementationOnce(async () => {
+      mockTodos = mockTodos.map((todo) => (todo.id === "today" ? { ...todo, checked: true } : todo));
+    });
+    const ui = await render(<TodosScreen />);
+    await act(async () => { mockList.onToggle(today); });
+    expect(mockToggle).toHaveBeenCalledWith(today);
+    await ui.rerender(<TodosScreen />);
+    expect(listed()).toEqual(["# today", "today", "# anytime", "anytime"]);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await ui.rerender(<TodosScreen />);
+    expect(listed()).toEqual(["# anytime", "anytime", "# completed", "today"]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("offers Clear all done while a done to-do is listed, and clears through the actions", async () => {
+  mockTodos = [todoAt("open", null)];
+  const ui = await render(<TodosScreen />);
+  expect(mockListMenu?.hasDone).toBe(false);
+  mockTodos = [todoAt("open", null), todoAt("done", 0, true)];
+  await ui.rerender(<TodosScreen />);
+  expect(mockListMenu?.hasDone).toBe(true);
+  await act(() => { mockListMenu?.onClearDone(); });
+  expect(mockClearDone).toHaveBeenCalledTimes(1);
 });
 
 /** A to-do the server made: a notification or link names it by this id. */

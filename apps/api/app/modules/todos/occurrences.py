@@ -2,14 +2,14 @@
 
 The cycle reads a page of due to-dos, lets the read transaction go before the provider
 call, and afterwards changes only the occurrence it sent. A to-do edited, completed or
-moved in between no longer matches its copy and is left alone.
+moved in between no longer matches its copy and is left alone. Its checklist is no part of
+the copy: an occurrence moved on starts over the lines it then has (``schedule_repository``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
 from uuid import UUID
 
 from app.models.orm import TodoItem
@@ -24,9 +24,6 @@ class TodoScheduleSnapshot:
     recurrence_rule: str | None
     checked: bool
     notification_sent_at: datetime | None
-    # Its checklist as read: moving it to the next occurrence unticks every line. Not part of
-    # the row's identity (``_matches``), nor of the snapshot's equality.
-    subtasks: tuple[dict[str, Any], ...] = field(default=(), compare=False)
 
     @classmethod
     def from_todo(cls, todo: TodoItem) -> TodoScheduleSnapshot:
@@ -38,5 +35,4 @@ class TodoScheduleSnapshot:
             todo.recurrence_rule,
             todo.checked,
             todo.notification_sent_at,
-            tuple(todo.subtasks or ()),
         )
