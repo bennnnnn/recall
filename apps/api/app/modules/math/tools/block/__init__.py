@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
+from app.modules.math.money_answer import counts_for_money, with_money_answer
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.math.solve.restated import REWRITES, card_restates
 from app.modules.math.tools.block.algebra import (
@@ -148,6 +149,8 @@ def _build_verified_block(intent: MathIntent, settings: Settings) -> VerifiedMat
         # A reader's declined_reading: there is nothing to solve.
         return None
     lines: list[str] = []
+    # "How many pencils can I buy for $4?": the count a sum of money buys (``money_answer``).
+    intent = counts_for_money(intent)
 
     try:
         builder: _BlockBuilder | None = _BLOCK_BUILDERS.get(intent.kind)
@@ -161,6 +164,9 @@ def _build_verified_block(intent: MathIntent, settings: Settings) -> VerifiedMat
         if block is not None:
             # Several measures asked of one shape: all on the card, or no card.
             block = with_every_measure(intent, block)
+        if block is not None:
+            # A sum of money shows as one: "$4.00", never "4".
+            block = with_money_answer(intent, block)
         if block is None or _shows_non_finite(block):
             return None
         if _restates(intent, block):

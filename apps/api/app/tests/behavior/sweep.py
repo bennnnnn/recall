@@ -62,6 +62,7 @@ from app.modules.todos.reply_offers import without_reminder_offers
 from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.routing import EMOJI
 from app.services.md_fence_scan import iter_closed_fences, strip_closed_fences, without_fences
+from app.tests.behavior.answer_order import answer_before_working, card_money_problem
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import (
     USER_TIMEZONE,
@@ -199,6 +200,12 @@ LESSON_LOOKALIKE_AREAS = {"walkthrough lookalike", "teaching lookalike"}
 # owner's chat, 2026-11-14). A new question asked after a card is solved as any question is.
 QUIZ_ANSWER_AREAS = {"quiz answer"}
 AFTER_QUIZ_QUESTION_AREAS = {"quiz new question"}
+# A worked calculation states its answer once, after its working (``answer_order``); a
+# "worked lead kept" reply's opening line states no result and stays whole.
+WORKED_LAST_AREAS = {"worked answer last"}
+LEAD_KEPT_AREAS = {"worked lead kept"}
+# A card of a sum of money shows its currency to the cent; a count asked of a price none.
+MONEY_CARD_AREAS = {"money card": True, "money card lookalike": False}
 
 
 def _lesson_parts(text: str) -> tuple[bool, int]:
@@ -563,6 +570,23 @@ def judge(outcome: Outcome) -> list[str]:
         problems.append("a ```draw description reached the reply")
     if entry.area in DRAW_LOOKALIKE_AREAS and "```geometry" in outcome.final:
         problems.append("drew a picture no maths question asked to see")
+    problems.extend(_worked_reply_problems(entry, outcome.final))
+    return problems
+
+
+def _worked_reply_problems(entry: Entry, final: str) -> list[str]:
+    """The answer said before the working, an opening that states no result cut, or a
+    money card without its currency (``answer_order``)."""
+    problems: list[str] = []
+    if entry.area in WORKED_LAST_AREAS and (early := answer_before_working(final, entry.prompt)):
+        problems.append(f"answer before the working: {early}")
+    opening = entry.reply.strip().split("\n\n", 1)[0]
+    if entry.area in LEAD_KEPT_AREAS and opening not in final:
+        problems.append(f"an opening that states no result was cut: {opening[:60]!r}")
+    if entry.area in MONEY_CARD_AREAS and (
+        wrong := card_money_problem(final, money=MONEY_CARD_AREAS[entry.area])
+    ):
+        problems.append(wrong)
     return problems
 
 

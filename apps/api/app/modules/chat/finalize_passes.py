@@ -345,6 +345,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
             s.text,
             laid_out=getattr(getattr(s, "ctx", None), "worked", None) is not None,
             decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None)),
+            question=getattr(getattr(s, "ctx", None), "user_message_content", None) or "",
         ),
         kind=TEXT,
         after=frozenset({"working_check"}),

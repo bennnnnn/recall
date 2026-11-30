@@ -166,10 +166,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (NAME_LINK_RULE, NAME_LINK_NOTE), and the "near me" places card's layout hint gone
 # (LOCAL_PLACES_FORMAT_HINT; the owner, 2026-11-27); then chat only reading to-dos (owner,
 # 2026-11-27): one rule for a to-do change (TODO_CHANGE_RULE) in the opening rules, the To-do
-# hint and a multi-part message's reminder part.
+# hint and a multi-part message's reminder part; then a calculation as the exception to the
+# short answer first, opening with its working and saying its answer once, at the end
+# (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30).
 _RULES = 234
-_RULE_GRAMS = 21354
-_RULE_GRAMS_SHA = "8b2b163d9960f9ef"
+_RULE_GRAMS = 21384
+_RULE_GRAMS_SHA = "6624e7a293269b98"
 
 
 def _rules() -> list[str]:

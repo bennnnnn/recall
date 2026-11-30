@@ -118,6 +118,9 @@ NAME_LINK_RULE = (
 # together in a sentence ("including physics, chemistry, biology…"), because the rules here
 # forbade an intro, a title for one topic, numbers for kinds of things and nesting. One
 # template now, said once beside the message; the model judges which kind a message is.
+# A calculation is the exception to its short answer: told only that a working "keeps its
+# worked layout", a circle's area opened "The area of the circle is **28.27 square units**."
+# over its working and card (owner, 2026-11-30: "dont put answer before working").
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to be "
@@ -137,7 +140,9 @@ SCAN_LAYOUT = (
     "End on the last point or one short takeaway line. "
     "A question with a one-line answer (a name, a date, a number, a yes or no) gets that "
     "line, its key part bold, and at most one more line: no title, list or section. "
-    "A maths, physics or chemistry working keeps its worked layout and answer card. "
+    "A maths, physics or chemistry calculation is the exception to (1): it keeps its worked "
+    "layout, opens with its working, never with its result, and states the answer once, at "
+    "the end, in its answer card. "
     "A card or table this turn's own rules ask for (a steps card, a comparison table, code) "
     "takes the place of the list, under the short answer and the title. A format the user "
     "asked for (one paragraph, a draft, a poem) replaces this layout, and a message with "
@@ -186,7 +191,8 @@ FORMAT_CONTRACT = (
     "markers, tables, code, poems, and multiple draft versions keep that shape.\n"
     "Default:\n"
     "  - Layout: the layout note beside the message (a short answer first, a `##` title, "
-    "numbered items with bold names, their members nested under them). A one-line fact is "
+    "numbered items with bold names, their members nested under them; a calculation opens "
+    "with its working and states its answer once, at the end). A one-line fact is "
     "one or two lines; a conversational reply is a few plain lines.\n"
     "  - What the message already says (next weekend, the city they are in) needs no "
     "restating. Say plainly, once, when you are unsure; no stacked disclaimers.\n"

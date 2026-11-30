@@ -44,10 +44,14 @@ from app.services.workout import REQUIRED_PATTERN
 # The first label of the working, as a heading or a bare line: **Given**, **Working**,
 # ## Solution, "Given". Replies label it several ways; the guess sits above any of them.
 _GIVEN = re.compile(
-    rf"^[^\S\n]*(?:#{{1,4}}[^\S\n]+)?(?:\*\*)?(?:Given|Working|Solution|{REQUIRED_PATTERN}|Formula"
-    r"|Substitution|Steps)(?:\*\*)?:?(?:\*\*)?[^\S\n]*$",
+    rf"^[^\S\n]*(?:#{{1,4}}[^\S\n]+)?(?:\*\*)?(?:(?P<label>Given|Working|Solution|{REQUIRED_PATTERN}"
+    r"|Formula|Substitution|Steps)(?:\*\*)?:?(?:\*\*)?[^\S\n]*"
+    # A first step as a heading of its own: "### Step 1: Factor", "**Step 1 - Factor**".
+    r"|(?P<step>Step[^\S\n]+1\b)[^\n*#]{0,60}(?:\*\*)?:?[^\S\n]*)$",
     re.I | re.M,
 )
+# The data the working starts from, under Given or what is asked; anything after is worked.
+_DATA_LABELS = frozenset({"given", *(label.lower() for label in REQUIRED_PATTERN.split("|"))})
 # A heading: "## Stage 1", "**Atomic structure of Mg**"; a bold sentence ("**The ratio is
 # 1 : 5.**") is a statement, and so is a bold value ("**x = 3**", "**25 m**": ``_a_heading``).
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]*[^*.!?\s]\*\*\s*$)")
@@ -199,12 +203,66 @@ def _cards_text(text: str) -> str:
     return cards_text(text).replace(UNCHECKED_ANSWER_MARKER, "")
 
 
-def drop_guessed_lead(text: str, *, laid_out: bool = False, decimal_comma: bool = False) -> str:
+def _data_numbers(rest: str, question: str, comma: bool) -> set[str]:
+    """The numbers the working starts from: the question's, and its Given's (the lines under
+    Given or what is asked, before the first worked label). With no worked label, every
+    line above the first card: what it works may be anywhere there."""
+    worked = next(
+        (
+            match.start()
+            for match in _GIVEN.finditer(rest)
+            if match.group("step") or (match.group("label") or "").lower() not in _DATA_LABELS
+        ),
+        None,
+    )
+    if worked is None:
+        worked = next((card.fence.start for card in answer_cards(rest)), len(rest))
+    return _plain_numbers(question, comma) | _plain_numbers(rest[:worked], comma)
+
+
+# A card's power ("\mathrm{units}^{2}", "m²") is its unit's, not a value a lead may state.
+_POWER = re.compile(r"\^\{?-?\d+\}?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+")
+
+
+def _shown_values(rest: str, comma: bool) -> set[str]:
+    """Every number the cards show, without their units' powers."""
+    return _plain_numbers(_POWER.sub(" ", _cards_text(rest)), comma)
+
+
+# Not the result said early, whatever its numbers: a picture.
+_ASIDE_LINE = re.compile(r"^\s*(?:\[Image:|!\[)")
+
+
+def _states_a_shown_value(
+    paragraph: str,
+    fenced: list[tuple[int, int]],
+    span: tuple[int, int],
+    shown: set[str],
+    data: set[str],
+    comma: bool,
+) -> bool:
+    """A lead paragraph stating a number a card shows that the question and its Given do not
+    hold: the result, said before it is worked ("The area is **28.27 square units**." over the
+    working and a card of 28.27; "x = 2 or x = 3" over a card of both, 2026-11-30). "Let's
+    solve 5x - 3 = 12" over a card of x = 3 states only the question's numbers, and stays."""
+    if any(span[0] < end and start < span[1] for start, end in fenced):
+        return False
+    stripped = paragraph.strip()
+    if _a_heading(stripped) or _ASIDE_LINE.match(stripped):
+        return False
+    said = _POWER.sub(" ", _ASIDE.sub(" ", stripped))  # "x^2" states no 2
+    return bool((_plain_numbers(said, comma) & shown) - data)
+
+
+def drop_guessed_lead(
+    text: str, *, laid_out: bool = False, decimal_comma: bool = False, question: str = ""
+) -> str:
     """``text`` without a short lead above its working that states a result: a number the
-    working and its card never reach, or one a card shows. ``laid_out``: the turn asked for
-    a ```worked block, whose contract allows no sentence before it, so a lead of any length
-    goes where it states the results, parts' lettered lines too ("a) The height is **3
-    cm**." over the parts' cards, 2026-11-21)."""
+    working and its card never reach, or one a card shows that the question and the
+    working's Given do not hold (``question``: the user's message). ``laid_out``: the turn
+    asked for a ```worked block, whose contract allows no sentence before it, so a lead of
+    any length goes where it states the results, parts' lettered lines too ("a) The height
+    is **3 cm**." over the parts' cards, 2026-11-21)."""
     given = _GIVEN.search(text)
     if given is None:
         return text
@@ -222,8 +280,10 @@ def drop_guessed_lead(text: str, *, laid_out: bool = False, decimal_comma: bool 
     comma = decimal_comma
     worked = _numbers(rest, comma) | any_numbers(rest, decimal_comma=comma)
     said = _card_statements(rest)
+    shown, data = _shown_values(rest, comma), _data_numbers(rest, question, comma)
     dropped = [
         _states_a_result(lead, span, fenced, worked, said, comma)
+        or _states_a_shown_value(lead[span[0] : span[1]], fenced, span, shown, data, comma)
         or (laid_out and _states_a_card(lead[span[0] : span[1]], fenced, span, rest, comma))
         for span in spans
     ]

@@ -291,7 +291,9 @@ steps in words ("step by step"); tips and ways ("how to look handsome") keep the
 and no hint names the kind of turn, which a reply repeats ("It's a how-to"; `test_hints_name_no_turn.py`); a message with several requests puts each under its own
 `###` heading (`prompt_constants/multi_part.py`); a lesson lays out its own sections. A one-line
 fact stays a line or two; a conversation stays plain lines; a maths, physics or chemistry
-working keeps its worked layout.
+working keeps its worked layout: no answer above the working, the answer once, at the end, in
+its card (a lead stating a card's value goes, `modules/chat/worked_lead.py`). A card of a sum of
+money shows its currency to the cent (`modules/math/money_answer.py`, `modules/chat/card_money.py`).
 `apps/api/app/tests/behavior/format_corpus.json` holds 42 chat questions by kind and
 `format_shape.py` judges a reply's layout; `python3 scripts/format_eval.py` sends them to the
 running API (Free and Pro) and reports each kind (`--rescore tmp/format/run.json` re-judges).

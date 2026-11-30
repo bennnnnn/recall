@@ -423,7 +423,9 @@ def test_a_worked_turn_never_opens_with_its_results() -> None:
     from app.modules.chat.worked_lead import drop_guessed_lead
 
     assert drop_guessed_lead(_RESULTS_FIRST + _PARTS_BELOW, laid_out=True) == _PARTS_BELOW
-    assert drop_guessed_lead(_RESULTS_FIRST + _PARTS_BELOW) == _RESULTS_FIRST + _PARTS_BELOW
+    # Not laid out, the parts' results listed first are the answer said first too (owner,
+    # 2026-11-30): none of 3, 48 or 42 is the question's or the Given's.
+    assert drop_guessed_lead(_RESULTS_FIRST + _PARTS_BELOW) == _PARTS_BELOW
 
 
 @pytest.mark.parametrize(
