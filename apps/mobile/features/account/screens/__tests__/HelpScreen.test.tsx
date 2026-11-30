@@ -39,12 +39,14 @@ beforeEach(() => {
   mockConfig.supportEmail = null;
 });
 
-it("writes every help row to the support address, and no legal pages", async () => {
+it("has one way to reach help: Contact support, written to the support address", async () => {
   mockConfig.supportEmail = "help@recall.test";
   mockOpenUrl.mockResolvedValue(true);
   const view = await render(<HelpScreen />);
   expect(view.queryByText("privacy.title")).toBeNull();
-  for (const row of ["settings.contact_support", "settings.report_problem", "settings.send_feedback"]) {
+  expect(view.queryByText("settings.report_problem")).toBeNull();
+  expect(view.queryByText("settings.send_feedback")).toBeNull();
+  for (const row of ["settings.contact_support"]) {
     mockOpenUrl.mockClear();
     await act(async () => {
       fireEvent.press(view.getByText(row));
@@ -76,30 +78,13 @@ it("copies the address for any email app when no mail app opens", async () => {
   expect(mockReportError).not.toHaveBeenCalled();
 });
 
-it.each(["settings.report_problem", "settings.send_feedback"])(
-  "%s copies the address with the subject and the version, when no mail app opens",
-  async (row) => {
-    mockConfig.supportEmail = "help@recall.test";
-    mockOpenUrl.mockResolvedValue(false);
-    const view = await render(<HelpScreen />);
-    await act(async () => {
-      fireEvent.press(view.getByText(row));
-    });
-    const copied = mockSetString.mock.calls[0]![0];
-    expect(copied.startsWith("help@recall.test\n\n")).toBe(true);
-    expect(copied).toContain(`settings.contact_support_subject: ${row}`);
-    expect(copied).toContain("settings.about_version: 2.3.4");
-    expect(mockReportWarning).toHaveBeenCalledWith(null, "settings.mail_copied_report");
-  },
-);
-
 it("says it could not open mail when the copy fails too", async () => {
   mockConfig.supportEmail = "help@recall.test";
   mockOpenUrl.mockResolvedValue(false);
   mockSetString.mockRejectedValueOnce(new Error("denied"));
   const view = await render(<HelpScreen />);
   await act(async () => {
-    fireEvent.press(view.getByText("settings.report_problem"));
+    fireEvent.press(view.getByText("settings.contact_support"));
   });
   expect(mockReportError).toHaveBeenCalledWith(null, "settings.link_failed");
   expect(mockReportWarning).not.toHaveBeenCalled();

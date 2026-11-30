@@ -796,8 +796,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`decision.decided_by`). Measured on the 100-chat check-up of 2026-11-10.
 - ✅ **Manual switching** — model selection lives in Settings → Models (settings-only by
   design; the composer picker was removed to keep the composer single-purpose). Respected
-  per chat turn. With Auto off, every message goes to one model: the screen names it
-  ("Messages use") and lets the user pick it among the models switched on.
+  per chat turn. With Auto off, every message goes to one model: the one switched on most
+  recently (the switches alone show it; no "Messages use" row).
 - ✅ **Chat settings from natural language** — small allowlist, confirm-then-write
   (a card the user taps): model (Flash / Pro / Auto, nicknames like “GPT” → GPT-6 Luna),
   tone (funny / professional / casual / soft), app language, and appearance
@@ -1105,8 +1105,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   export, delete account.
 - ✅ **Security** — session list + revoke + sign out of all devices. Removing a device stops its
   access token at once (the session id is revoked), not when the token expires. No MFA.
-- ✅ **Help & about** — Contact support (only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set),
-  Report a problem / Send feedback via the OS share sheet (version, plan, locale),
+- ✅ **Help & about** — Contact support, the one way to reach help (an email with version,
+  plan and locale; only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set),
   Privacy, Terms, Open-source licenses (`lib/licenses.generated.json`, rebuilt by
   `pnpm oss-licenses`; a test fails when it is stale) and the version. No fake Help Center URL.
 - ✅ **Sidebar controls** — search uses a translucent white surface and border; the
