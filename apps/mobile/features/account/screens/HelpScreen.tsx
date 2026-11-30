@@ -47,12 +47,11 @@ export default function HelpScreen() {
     const title = t(titleKey);
     const subject = `${t("settings.contact_support_subject")}: ${title}`;
     const body = reportBody(title);
-    const report = titleKey !== "settings.contact_support";
     const mailto = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     void action.run("mail", async () => {
       if (await openSettingsLink(mailto).then(() => true, () => false)) return;
-      if (!(await copy(report ? [email, "", subject, "", body].join("\n") : email))) throw new Error("copy_failed");
-      reportRecoverableWarning(feedback, t(report ? "settings.mail_copied_report" : "settings.mail_copied", { email }));
+      if (!(await copy(email))) throw new Error("copy_failed");
+      reportRecoverableWarning(feedback, t("settings.mail_copied", { email }));
     }, { errorKey: "settings.link_failed" });
   };
 
@@ -66,14 +65,6 @@ export default function HelpScreen() {
             title={t("settings.contact_support")}
             value={supportEmail}
             onPress={() => write(supportEmail, "settings.contact_support")}
-          />
-          <SettingsLinkRow
-            title={t("settings.report_problem")}
-            onPress={() => write(supportEmail, "settings.report_problem")}
-          />
-          <SettingsLinkRow
-            title={t("settings.send_feedback")}
-            onPress={() => write(supportEmail, "settings.send_feedback")}
           />
         </SettingsGroup>
       ) : (

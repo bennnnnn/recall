@@ -4,10 +4,8 @@ import { useTranslation } from "react-i18next";
 import { UpgradeSheet } from "@/features/billing/components/UpgradeSheet";
 import {
   SettingsGroup,
-  SettingsMenuRow,
   SettingsPage,
   SettingsSwitchRow,
-  SettingsValueRow,
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
@@ -78,16 +76,6 @@ export default function ModelsSettingsScreen() {
     patchPreferences(enabled, effectiveModels);
   };
 
-  /** With Auto off, every message goes to the first model switched on; this puts `modelId` first. */
-  const chooseModelInUse = (modelId: string) => {
-    const rest = [...effectiveModels].filter((id) => id !== modelId);
-    patchPreferences(false, new Set([modelId, ...rest]));
-  };
-  const usable = models.filter(
-    (option) => effectiveModels.has(option.id) && (isPaid || option.plan_access !== "pro"),
-  );
-  const inUse = usable.find((option) => option.id === [...effectiveModels][0]) ?? usable[0];
-
   const toggleModel = (modelId: string, enabled: boolean) => {
     if (!user) return;
     const option = models.find((m) => m.id === modelId);
@@ -96,9 +84,9 @@ export default function ModelsSettingsScreen() {
       if (enabled) setUpgradeVisible(true);
       return;
     }
-    const next = new Set(effectiveModels);
-    if (enabled) next.add(modelId);
-    else next.delete(modelId);
+    // With Auto off, messages go to the first model on: the one just switched on.
+    const rest = [...effectiveModels].filter((id) => id !== modelId);
+    const next = new Set(enabled ? [modelId, ...rest] : rest);
     if (next.size === 0 && !effectiveAuto) return;
     patchPreferences(effectiveAuto, next);
   };
@@ -115,24 +103,6 @@ export default function ModelsSettingsScreen() {
             disabled={autoLocked}
             onValueChange={toggleAuto}
           />
-          {!effectiveAuto && inUse ? (
-            usable.length > 1 ? (
-              <SettingsMenuRow
-                title={t("settings.model_in_use")}
-                subtitle={t("settings.model_in_use_summary")}
-                value={inUse.label}
-                options={usable.map((option) => ({ key: option.id, label: option.label }))}
-                selectedKey={inUse.id}
-                onSelect={chooseModelInUse}
-              />
-            ) : (
-              <SettingsValueRow
-                title={t("settings.model_in_use")}
-                subtitle={t("settings.model_in_use_summary")}
-                value={inUse.label}
-              />
-            )
-          ) : null}
         </SettingsGroup>
 
         <SettingsGroup label={t("settings.models_list")}>
