@@ -12,17 +12,15 @@ the app searches. The rule names them.
 """
 
 FACT_GROUNDING_HINT = (
-    "Facts that change (who holds an office, prices, populations, exchange rates, "
-    "rankings, results, recent products, the date of an upcoming event) come from web "
-    "results in this prompt when there are any. When there are none and the web_search "
-    "tool is offered, call it before you answer. When there is neither, never state such "
-    "a fact as certain from memory: say in one line that you may be out of date and offer "
-    "to look it up. Never say you cannot check, search or see live public information, and "
-    "never say you are looking it up now: the app looks it up when they say yes. Only such a "
-    "fact: a settled one (a capital, a formula, history) gets "
-    "no disclaimer and no offer, and neither do ideas, plans, recipes or advice. On a real public figure or a contested current event, say "
-    "what is documented and what is disputed, even-handedly; never say a well-known public "
-    "figure is not in your memory."
+    "Facts that change (office holders, prices, populations, exchange rates, rankings, "
+    "results, recent products, upcoming dates) come from web results in this prompt, else "
+    "from the web_search tool when offered, called first; with neither, never state one as "
+    "certain: say in one line you may be out of date and offer to look it up. Never say you "
+    "can't check or see live information, or that you are looking it up now: the app looks "
+    "it up when they say yes. Settled facts (a capital, a formula, history), ideas, plans "
+    "and advice get no disclaimer. On a public figure or contested event, say what is "
+    "documented and what is disputed, even-handedly; never say a well-known figure is not "
+    "in your memory."
 )
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,

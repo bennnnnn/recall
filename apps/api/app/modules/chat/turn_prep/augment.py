@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
+from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.posed_read import posed_for_turn
 from app.modules.chat.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
 from app.modules.chat.referent_read import (
@@ -38,6 +39,7 @@ from app.modules.chat.turn_prep.reading import (
     subject_of,
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
+from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import whole_question_fetch
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.chat.worked_turn import (
@@ -50,7 +52,7 @@ from app.modules.turn_reading.plan import TurnPlan, solved_parts
 from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
-from app.services.solving import VerifiedSolveBlock
+from app.services.solving import VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.dispatch import SubjectName, read_direct_reply, read_subject
 from app.services.subjects.registry import SUBJECTS
 
@@ -148,17 +150,45 @@ async def gather_and_inject(
             request, identity, settings, redis, prompt_messages, followup, plan, referent
         )
     fetched = _readable_fetch(request, identity, prompt_messages, followup, fetched, referent)
+    asks_more = plan.multi and any(part.kind != "solve" for part in plan.parts)
+    messages = for_the_solve(
+        inject_subject_block(prompt_messages, fetched.subject_block),
+        fetched.verified,
+        asks_more=asks_more,
+    )
     return Augmentation(
-        prompt_messages=inject_subject_block(prompt_messages, fetched.subject_block),
+        prompt_messages=messages,
         verified_subject=fetched.verified,
         solver_unverified=fetched.solver_unverified,
         unverified_subject=fetched.unverified_subject,
         direct_text=fetched.direct_text,
-        asks_more=plan.multi and any(part.kind != "solve" for part in plan.parts),
+        asks_more=asks_more,
         solve_timed_out=any(timed_out),
         subject=detected_subject,
         unanswerable=fetched.unanswerable,
     )
+
+
+def _carries_a_result(block: VerifiedSolveBlock) -> bool:
+    """Not a physics picture alone ("show the forces on a hanging mass"): that reply explains
+    the picture in prose, which the layout note still shapes."""
+    return not (
+        isinstance(block, VerifiedPhysicsBlock)
+        and block.physics_intent is None
+        and block.symbolic_request is None
+        and not (block.canonical_answer or block.display_answer)
+    )
+
+
+def for_the_solve(
+    messages: list[dict[str, str]], verified: VerifiedSolveBlock | None, *, asks_more: bool
+) -> list[dict[str, str]]:
+    """A verified solve's reply is its worked layout: the scan-layout note has nothing to say
+    to it, unless the message asks for more than the solve or the block is a picture alone."""
+    if verified is None or asks_more or not _carries_a_result(verified):
+        return messages
+    note_prompt_rule("subject.no_reader_note")
+    return without_reader_note(messages)
 
 
 def _readable_fetch(
