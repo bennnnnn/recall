@@ -50,11 +50,6 @@ function splitClip(plain: string, { min, max }: ClipSize): { lead: string; rest:
   return { lead, rest };
 }
 
-/** The reply's lead (its first sentence) and what follows it. */
-export function splitTtsLead(plain: string): { lead: string; rest: string } {
-  return splitClip(plain, LEAD);
-}
-
 /** Split a reply into its lead and ~120–160 character clips, so the whole page is never synthesized at once. */
 export function splitTtsChunks(plain: string): string[] {
   const chunks: string[] = [];

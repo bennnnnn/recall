@@ -97,6 +97,47 @@ export function ActionBanner({
 
   if (!message) return null;
 
+  return (
+    <Animated.View
+      testID="action-banner-host"
+      style={[s.host, lift ? liftStyle : null]}
+      pointerEvents="box-none"
+    >
+      <Animated.View
+        style={[
+          s.wrap,
+          {
+            bottom: insets.bottom + bottomOffset,
+          },
+          bannerStyle,
+        ]}
+        pointerEvents="box-none"
+      >
+        <ToastBody
+          message={message}
+          icon={icon}
+          tone={tone}
+          action={action}
+          styles={s}
+          onDismiss={onDismiss}
+        />
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+type ToastBodyProps = {
+  message: string;
+  icon: IconName;
+  tone: ActionFeedbackTone;
+  action?: Props["action"];
+  styles: ReturnType<typeof makeStyles>;
+  onDismiss: () => void;
+};
+
+/** The toast itself: its message, and the one button beside it when it has one. */
+function ToastBody({ message, icon, tone, action, styles: s, onDismiss }: ToastBodyProps) {
+  const theme = useTheme();
   const iconColor =
     tone === "error"
       ? theme.danger
@@ -119,46 +160,25 @@ export function ActionBanner({
       <Text style={s.text}>{message}</Text>
     </Pressable>
   );
-
+  if (!action) return renderMessage(s.toast);
+  // The button is its own element beside the message: inside the message's pressable a
+  // screen reader would read the toast as one element and never reach the button.
   return (
-    <Animated.View
-      testID="action-banner-host"
-      style={[s.host, lift ? liftStyle : null]}
-      pointerEvents="box-none"
-    >
-      <Animated.View
-        style={[
-          s.wrap,
-          {
-            bottom: insets.bottom + bottomOffset,
-          },
-          bannerStyle,
-        ]}
-        pointerEvents="box-none"
+    <View style={s.toast}>
+      {renderMessage(s.message)}
+      <Pressable
+        style={s.action}
+        onPress={() => {
+          onDismiss();
+          action.onPress();
+        }}
+        hitSlop={Space.sm}
+        accessibilityRole="button"
+        accessibilityLabel={action.label}
       >
-        {action ? (
-          // The button is its own element beside the message: inside the message's pressable a
-          // screen reader would read the toast as one element and never reach the button.
-          <View style={s.toast}>
-            {renderMessage(s.message)}
-            <Pressable
-              style={s.action}
-              onPress={() => {
-                onDismiss();
-                action.onPress();
-              }}
-              hitSlop={Space.sm}
-              accessibilityRole="button"
-              accessibilityLabel={action.label}
-            >
-              <Text style={s.actionText}>{action.label}</Text>
-            </Pressable>
-          </View>
-        ) : (
-          renderMessage(s.toast)
-        )}
-      </Animated.View>
-    </Animated.View>
+        <Text style={s.actionText}>{action.label}</Text>
+      </Pressable>
+    </View>
   );
 }
 

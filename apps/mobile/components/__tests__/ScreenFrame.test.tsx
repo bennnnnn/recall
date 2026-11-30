@@ -4,7 +4,7 @@
  */
 import { useEffect } from "react";
 import { Dimensions, StyleSheet, Text } from "react-native";
-import { act, render } from "@testing-library/react-native";
+import { render } from "@testing-library/react-native";
 import { SafeAreaFrameContext, SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import * as ts from "typescript";

@@ -1,13 +1,18 @@
 import {
   splitTtsChunks,
-  splitTtsLead,
   TTS_CLIP_MAX_CHARS,
   TTS_CLIP_MIN_CHARS,
   TTS_LEAD_MAX_CHARS,
   TTS_LEAD_MIN_CHARS,
 } from "@/features/speech/model/ttsLead";
 
-describe("splitTtsLead", () => {
+/** The reply's lead (its first clip) and what is read after it. */
+function splitTtsLead(plain: string): { lead: string; rest: string } {
+  const [lead = "", ...rest] = splitTtsChunks(plain);
+  return { lead, rest: rest.join(" ") };
+}
+
+describe("the lead", () => {
   it("keeps a short reply intact", () => {
     expect(splitTtsLead("Hello there.")).toEqual({
       lead: "Hello there.",
