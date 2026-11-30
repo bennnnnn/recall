@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.orm import Chat
 from app.modules.memory.models import Memory
 from app.modules.memory.ops import ACTIVE_STATUS
 
@@ -49,11 +50,14 @@ async def latest_course(session: AsyncSession, user_id: UUID, *, since: datetime
     """The user's most recently advanced course, when its line changed since ``since``.
 
     Only an active line from a lesson chat counts: one the user muted or deleted, or one
-    whose chat is gone, offers no next lesson.
+    whose chat is gone or archived, offers no next lesson.
     """
     rows = await session.execute(
         select(Memory.text, Memory.source_chat_id, Memory.updated_at)
+        .join(Chat, Chat.id == Memory.source_chat_id)
         .where(
+            Chat.user_id == user_id,
+            Chat.archived.is_(False),
             Memory.user_id == user_id,
             Memory.topic == LEARNING_TOPIC,
             Memory.status == ACTIVE_STATUS,

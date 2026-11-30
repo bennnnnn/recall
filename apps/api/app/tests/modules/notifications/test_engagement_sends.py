@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
@@ -23,6 +25,7 @@ from app.modules.notifications.engagement_state import (
     note_unseen_reply,
     unseen_replies_due,
 )
+from app.tests.fakes import FakeSessionCM
 
 NOW = datetime(2033, 6, 1, 16, 0, tzinfo=UTC)
 
@@ -130,6 +133,22 @@ async def test_a_delivered_push_is_recorded_and_a_failed_one_is_not(
         record.assert_not_awaited()
 
 
+async def test_a_push_with_no_device_counts_as_tried(fake_redis):
+    push = _push()
+    attempted: set = set()
+    dispatch = AsyncMock()
+    with (
+        patch.object(scheduler, "SessionLocal", FakeSessionCM()),
+        patch.object(scheduler.push_repo, "list_for_users", AsyncMock(return_value=[])),
+        patch.object(scheduler.push_notifications, "dispatch_expo", dispatch),
+    ):
+        assert await scheduler.send_engagement_pushes(
+            Settings(), fake_redis, [push], AsyncMock(return_value=True), attempted
+        ) == (0, False)
+    dispatch.assert_not_awaited()
+    assert attempted == {push.user_id}
+
+
 async def test_a_throttled_send_stops_the_cycle(fake_redis):
     push = _push()
     result = PushSendResult(invalid_tokens=[], delivered=[False], throttled=True)
@@ -164,19 +183,55 @@ async def test_the_kill_switch_stops_both_cycles(push_enabled, engagement_enable
     assert seen == [runs, runs]
 
 
-async def test_the_answer_cycle_settles_what_it_tried(fake_redis):
-    reply = str(uuid4())
-    await note_unseen_reply(fake_redis, reply, now=NOW - timedelta(minutes=5))
-    batch = engagement.AnswerReadyBatch(pushes=[_push()], settled=[reply])
-    session = AsyncMock()
-    session.__aenter__.return_value = session
+async def _answers_cycle(fake_redis, batch, send) -> None:
     with (
         patch.object(scheduler, "get_redis_client", return_value=fake_redis),
-        patch.object(scheduler, "SessionLocal", return_value=session),
+        patch.object(scheduler, "SessionLocal", FakeSessionCM()),
         patch.object(scheduler.engagement, "answer_ready_pushes", AsyncMock(return_value=batch)),
-        patch.object(scheduler, "send_engagement_pushes", AsyncMock(return_value=(0, False))),
+        patch.object(scheduler, "send_engagement_pushes", send),
     ):
-        await scheduler._answers_cycle(Settings(), SimpleNamespace(refresh=AsyncMock()))
+        lock = cast(Any, SimpleNamespace(refresh=AsyncMock()))
+        await scheduler._answers_cycle(Settings(), lock)
+
+
+async def test_the_answer_cycle_settles_what_it_tried_and_keeps_what_it_did_not(fake_redis):
+    dropped, tried, untried, waiting = (str(uuid4()) for _ in range(4))
+    for reply in (dropped, tried, untried, waiting):
+        await note_unseen_reply(fake_redis, reply, now=NOW - timedelta(minutes=5))
+    first, second = _push(), _push()
+    batch = engagement.AnswerReadyBatch(
+        pushes=[replace(first, entry=tried), replace(second, entry=untried)],
+        settled=[dropped],
+        deferred={waiting: (NOW + timedelta(hours=9)).timestamp()},
+    )
+
+    async def send(_settings, _redis, _pushes, _keep, attempted):
+        # Expo throttled the cycle after the first push: the second was never tried.
+        attempted.add(first.user_id)
+        return 1, True
+
+    await _answers_cycle(fake_redis, batch, AsyncMock(side_effect=send))
+    assert await unseen_replies_due(fake_redis, now=NOW, wait_seconds=0) == [untried]
+    later = NOW + timedelta(hours=10)
+    assert sorted(await unseen_replies_due(fake_redis, now=later, wait_seconds=0)) == sorted(
+        [untried, waiting]
+    )
+
+
+async def test_a_record_that_fails_after_a_send_still_settles_the_push(fake_redis):
+    reply = str(uuid4())
+    await note_unseen_reply(fake_redis, reply, now=NOW - timedelta(minutes=5))
+    push = replace(_push(), entry=reply)
+
+    async def send(_settings, _redis, _pushes, _keep, attempted):
+        attempted.add(push.user_id)
+        raise RuntimeError("database down")
+
+    with pytest.raises(RuntimeError):
+        await _answers_cycle(
+            fake_redis, engagement.AnswerReadyBatch(pushes=[push]), AsyncMock(side_effect=send)
+        )
+    # Delivered once: not pushed again a minute later.
     assert await unseen_replies_due(fake_redis, now=NOW, wait_seconds=0) == []
 
 

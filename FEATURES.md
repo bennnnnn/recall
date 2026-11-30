@@ -1157,9 +1157,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;
   a 429 waits its Retry-After and a 5xx backs off; a request Expo refuses as a whole (a 400) is
-  split in halves so one bad token holds back only itself. Push and email cycles send while due
+  split in halves so one bad token holds back only itself. The push cycle sends while due
   reminders remain for `reminder_cycle_budget_seconds` (no fixed page cap), but each account
-  gets at most `REMINDERS_PER_ACCOUNT_PER_CYCLE` (20) per channel per cycle, counted only for
+  gets at most `REMINDERS_PER_ACCOUNT_PER_CYCLE` (20) per cycle, counted only for
   sends tried (a held reminder takes no share); the rest go next cycle, so one account's
   backlog never delays everyone else's (`modules/todos/limits.py`). An account keeps at most
   `OPEN_TODOS_MAX` (1,000) open to-dos: one more, or reopening a done one, is refused 409
@@ -1309,8 +1309,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   every done to-do (below).
   A new to-do, or one Home or a push opens, is scrolled to in its section.
   Schedule loads through immutable-ID cursor pages so edits between pages cannot hide
-  existing reminders. Recurring reminders are excluded from email; one-shot email
-  finalization cannot mark a concurrently edited occurrence as delivered.
+  existing reminders.
 - ✅ **Adding a to-do** — a bar on the keyboard (`features/todos/components/TodoQuickAdd.tsx`):
   the words, an optional checklist under them (a short window that scrolls; Return starts the
   next line, a blank line starts none), and one row of Category, a calendar icon holding

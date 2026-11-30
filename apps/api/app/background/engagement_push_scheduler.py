@@ -29,7 +29,10 @@ from app.core.redis import get_redis_client
 from app.gateways.expo_push_gateway import MAX_MESSAGES_PER_REQUEST, HoldReason
 from app.modules.notifications import engagement
 from app.modules.notifications import push as push_notifications
-from app.modules.notifications.engagement_state import forget_unseen_replies
+from app.modules.notifications.engagement_state import (
+    defer_unseen_replies,
+    forget_unseen_replies,
+)
 from app.repositories import push_tokens as push_repo
 
 logger = logging.getLogger(__name__)
@@ -58,24 +61,29 @@ async def send_engagement_pushes(
     redis: Redis,
     pushes: list[engagement.EngagementPush],
     keep_lock: Callable[[], Awaitable[bool]],
+    attempted: set[UUID] | None = None,
 ) -> tuple[int, bool]:
     """Send the pushes and record the delivered ones; how many users were reached, and
     whether the cycle must stop (Expo throttled it, or the lock was lost).
 
     A push Expo may have taken (an ambiguous answer) is recorded too: sent again, it
-    would show twice.
+    would show twice. ``attempted`` collects the users whose push was tried: sent to
+    Expo, or with no device to send to.
     """
     if not pushes:
         return 0, False
+    tried = attempted if attempted is not None else set()
     async with SessionLocal() as session:
         tokens = await push_repo.list_for_users(session, list({p.user_id for p in pushes}))
     pairs = engagement.messages_for(pushes, tokens)
+    tried.update({p.user_id for p in pushes} - {push.user_id for _, push in pairs})
     reached: dict[UUID, engagement.EngagementPush] = {}
     for start in range(0, len(pairs), MAX_MESSAGES_PER_REQUEST):
         if not await keep_lock():
             logger.warning("Engagement cycle lost its lock; stopping before the next send")
             return await _record(reached), True
         chunk = pairs[start : start + MAX_MESSAGES_PER_REQUEST]
+        tried.update(push.user_id for _, push in chunk)
         result = await push_notifications.dispatch_expo([message for message, _ in chunk], settings)
         holds = result.holds or [None] * len(chunk)
         for (_message, push), ok, hold in zip(chunk, result.delivered, holds, strict=False):
@@ -115,9 +123,18 @@ async def _answers_cycle(settings: Settings, lock: CycleLock) -> None:
     redis = get_redis_client()
     async with SessionLocal() as session:
         batch = await engagement.answer_ready_pushes(session, redis, now=datetime.now(UTC))
-    sent, _stopped = await send_engagement_pushes(settings, redis, batch.pushes, lock.refresh)
-    # Tried once whatever became of it: an answer's push never repeats a minute later.
-    await forget_unseen_replies(redis, batch.settled)
+    await defer_unseen_replies(redis, batch.deferred)
+    attempted: set[UUID] = set()
+    try:
+        sent, _stopped = await send_engagement_pushes(
+            settings, redis, batch.pushes, lock.refresh, attempted
+        )
+    finally:
+        # Tried once whatever became of it (a record that failed after a delivered send
+        # included): an answer's push never repeats a minute later. A push a stopped cycle
+        # never tried stays for the next minute.
+        tried = [p.entry for p in batch.pushes if p.entry and p.user_id in attempted]
+        await forget_unseen_replies(redis, [*batch.settled, *tried])
     if sent:
         logger.info("Answer-ready pushes sent count=%s", sent)
 

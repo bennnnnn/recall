@@ -12,7 +12,7 @@ sends them and records the delivered ones (``record_sent``).
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -33,12 +33,15 @@ from app.modules.notifications.engagement_rules import (
     history_after_push,
     may_nudge,
     may_push,
+    next_push_open,
     pick_nudge,
     push_hour_open,
     pushed_today,
 )
 from app.modules.notifications.engagement_state import (
+    UNSEEN_MAX_AGE_SECONDS,
     chat_read_at,
+    in_app_at,
     latest_follow_up,
     unseen_replies_due,
 )
@@ -65,13 +68,18 @@ class EngagementPush:
     body: str
     data: dict[str, str]
     history: PushHistory
+    # The unseen reply an answer-ready push is for (its entry in ``engagement_state``).
+    entry: str | None = None
 
 
 @dataclass
 class AnswerReadyBatch:
     pushes: list[EngagementPush] = field(default_factory=list)
-    # The unseen replies settled (pushed or owed none); the rest wait for the hour.
+    # The unseen replies that owe no push (read, pushes off, the day's push sent, gone).
     settled: list[str] = field(default_factory=list)
+    # Replies waiting for the user's push hours, each with the score it is due again at
+    # (the next open moment): a waiting entry is not read again every minute until then.
+    deferred: dict[str, float] = field(default_factory=dict)
 
 
 def _push(
@@ -103,28 +111,34 @@ def _reaches(user: User | None) -> bool:
     )
 
 
-# An unseen reply that owes no push now: ``wait`` for the user's push hours, or ``drop``
-# (read since, the day's push already sent, the account or chat gone, pushes off).
-_Deferral = Literal["wait", "drop"]
-
-
 async def _answer_ready_for(
     session: AsyncSession, redis: Redis, message: Message | None, now: datetime
-) -> EngagementPush | _Deferral:
-    """The push an unseen reply owes now, or why not."""
+) -> EngagementPush | datetime | Literal["drop"]:
+    """The push an unseen reply owes now; or when it may be owed (the user's next push
+    hour); or ``drop`` (read since, the day's push already sent, the account or chat gone,
+    pushes off)."""
     if message is None or message.role != "assistant" or message.user_id is None:
+        return "drop"
+    # A wait for the morning never makes a day-old reply news.
+    if (now - message.created_at).total_seconds() > UNSEEN_MAX_AGE_SECONDS:
         return "drop"
     user = await session.get(User, message.user_id)
     if user is None or not _reaches(user):
         return "drop"
+    saved = message.created_at.timestamp()
     read_at = await chat_read_at(redis, user.id, message.chat_id)
-    if read_at is not None and read_at >= message.created_at.timestamp():
+    if read_at is not None and read_at >= saved:
+        return "drop"
+    # Another chat read since the reply saved: the user switched chats in the app, never
+    # left it, and the reply waits in the drawer.
+    active_at = await in_app_at(redis, user.id)
+    if active_at is not None and active_at >= saved:
         return "drop"
     history = PushHistory.of(user)
     if pushed_today(user, history, now):
         return "drop"
     if not push_hour_open(user, now):
-        return "wait"
+        return next_push_open(user, now)
     turned = message.created_at
     if not may_push(user, history, last_turn_at=turned, now=now):
         return "drop"
@@ -152,12 +166,14 @@ async def answer_ready_pushes(
             batch.settled.append(raw)
             continue
         owed = await _answer_ready_for(session, redis, message, now)
-        if owed == "wait":
-            continue
-        batch.settled.append(raw)
-        if isinstance(owed, EngagementPush):
+        if isinstance(owed, datetime):
+            # Due again once that hour comes, as if noted a minute before it.
+            batch.deferred[raw] = owed.timestamp() - ANSWER_READY_WAIT_SECONDS
+        elif isinstance(owed, EngagementPush):
             pushed.add(owed.user_id)
-            batch.pushes.append(owed)
+            batch.pushes.append(replace(owed, entry=raw))
+        else:
+            batch.settled.append(raw)
     return batch
 
 
@@ -197,7 +213,7 @@ async def _nudge_for(
     if not may_nudge(user, history, last_turn_at=last_turn_at, now=now):
         return None
     options = await _nudge_options(session, redis, user, now=now)
-    nudge = pick_nudge(options, idle=now - last_turn_at, history=history)
+    nudge = pick_nudge(options, idle=now - last_turn_at, history=history, last_turn_at=last_turn_at)
     if nudge is None:
         return None
     return _push(

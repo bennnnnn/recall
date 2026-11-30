@@ -151,6 +151,18 @@ async def test_a_lesson_in_progress_comes_first_unless_memory_is_off(
         assert push.data["chat_id"] == str(lessons.id)
 
 
+async def test_a_course_in_an_archived_chat_offers_no_lesson(db_session, fake_redis):
+    user = await _user(db_session)
+    lessons, _ = await _chat(db_session, user, "Py", idle=timedelta(days=6))
+    await _chat(db_session, user, "Groceries", idle=timedelta(days=3))
+    _learning(db_session, user, lessons, 3)
+    lessons.archived = True
+    await db_session.flush()
+    push = (await _nudges(db_session, fake_redis, [user]))[user.id]
+    assert push.data["kind"] == "pick_up"
+    assert push.data["chat_id"] != str(lessons.id)
+
+
 async def test_a_sensitive_chat_title_stays_off_the_lock_screen(db_session, fake_redis):
     user = await _user(db_session)
     await _chat(db_session, user, "My diabetes diet plan", idle=timedelta(days=2))
@@ -205,7 +217,8 @@ async def test_an_answer_saved_after_the_phone_left_is_pushed_a_minute_later(
     [push] = batch.pushes
     assert (push.title, push.body) == ("Your answer is ready", "Trip to Lisbon")
     assert push.data == {"kind": "answer_ready", "chat_id": str(chat.id)}
-    assert batch.settled == [str(reply.id)]
+    # The push carries its entry: the cycle forgets it once the push was tried.
+    assert (push.entry, batch.settled, batch.deferred) == (str(reply.id), [], {})
 
 
 @pytest.mark.parametrize(
@@ -226,6 +239,30 @@ async def test_an_answer_owes_no_push(db_session, fake_redis, columns, read, set
     batch = await _answer_ready(db_session, fake_redis)
     assert batch.pushes == []
     assert (str(reply.id) in batch.settled) is settled
+    assert (str(reply.id) in batch.deferred) is not settled
+
+
+async def test_a_reply_that_finished_while_another_chat_was_open_owes_no_push(
+    db_session, fake_redis
+):
+    # Sent in one chat, opened another while it streamed: the user never left the app.
+    user = await _user(db_session)
+    _first, reply = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
+    other, _ = await _chat(db_session, user, "Groceries", idle=timedelta(days=1))
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    await note_chat_read(fake_redis, user.id, other.id, now=NOW - timedelta(minutes=1))
+    batch = await _answer_ready(db_session, fake_redis)
+    assert (batch.pushes, batch.settled) == ([], [str(reply.id)])
+
+
+async def test_a_reply_waiting_for_the_morning_is_due_again_at_ten(db_session, fake_redis):
+    # 01:00 in Tokyo: the next push hour is 10:00 there, nine hours on.
+    user = await _user(db_session, timezone="Asia/Tokyo")
+    _chat_row, reply = await _chat(db_session, user, "Trip", idle=timedelta(minutes=3))
+    await note_unseen_reply(fake_redis, str(reply.id), now=NOW - timedelta(minutes=2))
+    batch = await _answer_ready(db_session, fake_redis)
+    ten = NOW + timedelta(hours=9)
+    assert batch.deferred == {str(reply.id): ten.timestamp() - engagement.ANSWER_READY_WAIT_SECONDS}
 
 
 async def _keep_follow_up(redis, *, user_id, chat_id, message_id, question) -> None:

@@ -321,20 +321,17 @@ async def test_gateway_real_path_swallows_errors(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "status, headers, outcome, retry_after",
+    "status, headers, outcome",
     [
-        (200, {}, email_gateway.EmailOutcome.SENT, None),
-        (409, {}, email_gateway.EmailOutcome.SENT, None),  # already sent under its key
-        (429, {"Retry-After": "30"}, email_gateway.EmailOutcome.RETRY, 30.0),
-        (429, {"Retry-After": "soon"}, email_gateway.EmailOutcome.RETRY, None),
-        (500, {}, email_gateway.EmailOutcome.RETRY, None),
-        (503, {}, email_gateway.EmailOutcome.RETRY, None),
-        (422, {}, email_gateway.EmailOutcome.REJECTED, None),  # a bad address
+        (200, {}, email_gateway.EmailOutcome.SENT),
+        (409, {}, email_gateway.EmailOutcome.SENT),  # already sent under its key
+        (429, {"Retry-After": "30"}, email_gateway.EmailOutcome.RETRY),
+        (500, {}, email_gateway.EmailOutcome.RETRY),
+        (503, {}, email_gateway.EmailOutcome.RETRY),
+        (422, {}, email_gateway.EmailOutcome.REJECTED),  # a bad address
     ],
 )
-async def test_deliver_email_says_what_became_of_the_send(
-    monkeypatch, status, headers, outcome, retry_after
-):
+async def test_deliver_email_says_what_became_of_the_send(monkeypatch, status, headers, outcome):
     import httpx
 
     settings = Settings(resend_api_key="rk_test")
@@ -357,7 +354,7 @@ async def test_deliver_email_says_what_became_of_the_send(
         text="t",
         idempotency_key="todo-reminder/abc:123",
     )
-    assert (result.outcome, result.retry_after) == (outcome, retry_after)
+    assert result.outcome == outcome
     assert sent_headers["Idempotency-Key"] == "todo-reminder/abc:123"
 
 

@@ -10,6 +10,14 @@ const ENGAGEMENT_KINDS: ReadonlySet<string> = new Set(["answer_ready", "pick_up"
 
 type EngagementData = { kind?: unknown; chat_id?: unknown; question?: unknown };
 
+/**
+ * An engagement push: it is for a user away from the app, so one that lands while the app is
+ * open (a reply finished while another chat was open) is not shown.
+ */
+export function isEngagementPush(data: EngagementData | undefined): boolean {
+  return typeof data?.kind === "string" && ENGAGEMENT_KINDS.has(data.kind);
+}
+
 /** The chat an engagement push opens; null for any other push, or a chat id that is not one. */
 function engagementChatId(data: EngagementData | undefined): string | null {
   if (!data || typeof data.kind !== "string" || !ENGAGEMENT_KINDS.has(data.kind)) return null;

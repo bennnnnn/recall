@@ -157,6 +157,26 @@ def test_only_a_follow_up_may_follow_a_pick_up_in_its_chat(last_kind, expected):
     assert (nudge.kind if nudge else None) == expected
 
 
+@pytest.mark.parametrize(
+    "turn_after_nudge, expected",
+    [
+        # The user came back to the nudged chat and chatted there: it may be nudged again.
+        (True, "pick_up"),
+        # The nudge is still unanswered: not the same chat again.
+        (False, None),
+    ],
+)
+def test_the_same_chat_rule_holds_only_while_the_last_nudge_is_unanswered(
+    turn_after_nudge, expected
+):
+    pushed = NOW - timedelta(days=10)
+    history = PushHistory(nudge_pushed_at=pushed, nudge_chat_id=CHAT_A, nudge_kind="pick_up")
+    last_turn = pushed + timedelta(days=5) if turn_after_nudge else pushed - timedelta(days=1)
+    options = [Nudge("pick_up", CHAT_A, "Trip plan")]
+    nudge = pick_nudge(options, idle=NOW - last_turn, history=history, last_turn_at=last_turn)
+    assert (nudge.kind if nudge else None) == expected
+
+
 def test_a_push_after_a_turn_counts_one_and_a_nudge_moves_the_week():
     before = PushHistory(
         engagement_pushed_at=NOW - timedelta(days=5),

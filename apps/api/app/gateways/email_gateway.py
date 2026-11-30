@@ -82,8 +82,6 @@ class EmailOutcome(StrEnum):
 @dataclass(frozen=True)
 class EmailResult:
     outcome: EmailOutcome
-    # The provider's Retry-After on a 429, in seconds.
-    retry_after: float | None = None
 
     @property
     def sent(self) -> bool:
@@ -164,7 +162,7 @@ def _result(response: httpx.Response, to_label: str) -> EmailResult:
         return EmailResult(EmailOutcome.SENT)
     if status == 429:
         logger.warning("Transactional email throttled to=%s", to_label)
-        return EmailResult(EmailOutcome.RETRY, retry_after=_retry_after(response))
+        return EmailResult(EmailOutcome.RETRY)
     if 400 <= status < 500:
         error_name, message = _error_body(response)
         if _account_or_sender_error(status, error_name, message):
@@ -220,11 +218,3 @@ def _account_or_sender_error(status: int, error_name: str, message: str) -> bool
     if status in _ACCOUNT_STATUSES or error_name in _SENDER_ERROR_NAMES:
         return True
     return status == 422 and bool(_SENDER_FIELD.search(message))
-
-
-def _retry_after(response: httpx.Response) -> float | None:
-    try:
-        seconds = float(response.headers.get("Retry-After", ""))
-    except ValueError:
-        return None
-    return seconds if seconds > 0 else None

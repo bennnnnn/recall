@@ -14,7 +14,7 @@ import {
   ensureAndroidNotificationChannels,
   UPDATES_ANDROID_CHANNELS,
 } from "@/features/notifications/model/notificationChannels";
-import { openEngagementPush } from "@/features/notifications/model/engagementPush";
+import { isEngagementPush, openEngagementPush } from "@/features/notifications/model/engagementPush";
 import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { reportFailure } from "@/lib/sentry";
@@ -405,11 +405,10 @@ export async function handlePushNotificationResponse(
 export function configurePushNotificationHandler(): void {
   void ensureReminderChannel();
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({
-      shouldShowBanner: true,
-      shouldShowList: true,
-      shouldPlaySound: true,
-      shouldSetBadge: false,
-    }),
+    handleNotification: async (notification) => {
+      // In the app already: an engagement push (`engagementPush.ts`) has nothing to say.
+      const shown = !isEngagementPush(notification.request.content.data as Record<string, unknown> | undefined);
+      return { shouldShowBanner: shown, shouldShowList: shown, shouldPlaySound: shown, shouldSetBadge: false };
+    },
   });
 }

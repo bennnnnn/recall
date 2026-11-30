@@ -46,6 +46,7 @@ from app.modules.chat.stream_events import (
     pop_finalize_tasks,
     restarting_payload,
     settle_after_transport,
+    settle_when_done,
     settled_turn_event,
     turn_error_payload,
 )
@@ -333,18 +334,18 @@ async def _turn_sse_lines(
         clear_task_cancellation()
         if not producer.done():
             left.set()  # the response ended first: the watcher reads the user's Stop now
-        # Settled off this task once the producer is done: a disconnected
-        # client's response is cancelled again at every await below.
+        # Settled off this task once the producer is done (the claim, and the unseen-reply
+        # note): a disconnected client's response is cancelled again at every await below.
         claim.settle_after(producer, outcome)
+        settle_when_done(producer, outcome)
         if not producer.done():
             with suppress(asyncio.CancelledError):
                 await _until_done(producer)
-        # M10: if the SSE transport failed mid-stream (client disconnect,
-        # proxy drop) the success-path finalize await above never ran, so
-        # the background DB commit that persists the assistant message
-        # would be orphaned. Await it here too (bounded). The shield inside
-        # await_finalize_commit means this never cancels the commit task.
-        await settle_after_transport(outcome)
+        # M10: a transport that failed mid-stream (client disconnect, proxy drop) never ran
+        # the success-path finalize await above: the commit persisting the assistant row
+        # would be orphaned. Await it here too (bounded; the shield inside
+        # await_finalize_commit never cancels the commit task).
+        await settle_after_transport(outcome, note=False)
         if producer.done() and not disconnect_watcher.done():
             disconnect_watcher.cancel()
             with suppress(asyncio.CancelledError):

@@ -5,12 +5,13 @@ import { holdPushedQuestion } from "@/features/notifications/model/pushedQuestio
 
 let mockSession = 1;
 let mockComposerText = "";
+let mockDraftsLoaded = true;
 const mockSetInput = jest.fn((next: string | ((current: string) => string)) => {
   mockComposerText = typeof next === "function" ? next(mockComposerText) : next;
 });
 jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
-  useComposerDraftApi: () => ({ setInput: mockSetInput }),
+  useComposerDraftApi: () => ({ setInput: mockSetInput, draftsLoaded: mockDraftsLoaded }),
 }));
 
 const CHAT = "0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b";
@@ -26,6 +27,7 @@ function render(composerThread: string, signedIn = true) {
 beforeEach(() => {
   mockSession += 1;
   mockComposerText = "";
+  mockDraftsLoaded = true;
   mockSetInput.mockClear();
 });
 
@@ -61,4 +63,16 @@ it("never hands another account the question", async () => {
   mockSession += 1;
   await render(CHAT);
   expect(mockComposerText).toBe("");
+});
+
+// A push tapped on a cold start: the chat's draft from the last run is read first, and kept.
+it("waits for the saved drafts before it puts the question in", async () => {
+  mockDraftsLoaded = false;
+  holdPushedQuestion(CHAT, "Is there a night train?");
+  const hook = await render(CHAT);
+  expect(mockSetInput).not.toHaveBeenCalled();
+  mockComposerText = "my draft from yesterday";
+  mockDraftsLoaded = true;
+  await act(async () => hook.rerender({ thread: CHAT }));
+  expect(mockComposerText).toBe("my draft from yesterday");
 });

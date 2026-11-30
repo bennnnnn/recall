@@ -28,6 +28,8 @@ UNSEEN_MAX_AGE_SECONDS = 24 * 60 * 60
 # Entries one answer-ready cycle reads at most; the rest wait for the next minute.
 UNSEEN_BATCH = 200
 _READ_KEY = "recall:engagement:read:{user_id}:{chat_id}"
+# When the phone last read any chat: a user reading chats is in the app, not away.
+_ACTIVE_KEY = "recall:engagement:active:{user_id}"
 _FOLLOW_UP_KEY = "recall:engagement:follow_up:{user_id}"
 # As long as the reply's own follow-up questions are kept (chat's related_prompts).
 FOLLOW_UP_TTL_SECONDS = 7 * 24 * 60 * 60
@@ -58,6 +60,17 @@ async def unseen_replies_due(redis: Redis, *, now: datetime, wait_seconds: float
     return [item.decode() if isinstance(item, bytes) else str(item) for item in raw]
 
 
+async def defer_unseen_replies(redis: Redis, due_at: dict[str, float]) -> None:
+    """Move waiting replies to the score they are due again at; one already forgotten is
+    not brought back (``xx``)."""
+    if not due_at:
+        return
+    try:
+        await redis.zadd(UNSEEN_REPLIES_KEY, due_at, xx=True)
+    except Exception:
+        logger.warning("Unseen replies not deferred", exc_info=True)
+
+
 async def forget_unseen_replies(redis: Redis, message_ids: list[str]) -> None:
     if not message_ids:
         return
@@ -68,21 +81,36 @@ async def forget_unseen_replies(redis: Redis, message_ids: list[str]) -> None:
 
 
 async def note_chat_read(redis: Redis, user_id: UUID, chat_id: UUID, *, now: datetime) -> None:
-    """The phone read the chat's newest messages at ``now``."""
+    """The phone read the chat's newest messages at ``now``: that chat's replies before it
+    were seen, and the user was in the app then (``in_app_at``)."""
+    stamp = str(now.timestamp())
     try:
-        await redis.set(
-            _READ_KEY.format(user_id=user_id, chat_id=chat_id),
-            str(now.timestamp()),
-            ex=UNSEEN_MAX_AGE_SECONDS,
-        )
+        async with redis.pipeline(transaction=False) as pipe:
+            pipe.set(
+                _READ_KEY.format(user_id=user_id, chat_id=chat_id),
+                stamp,
+                ex=UNSEEN_MAX_AGE_SECONDS,
+            )
+            pipe.set(_ACTIVE_KEY.format(user_id=user_id), stamp, ex=UNSEEN_MAX_AGE_SECONDS)
+            await pipe.execute()
     except Exception:
         logger.warning("Chat read not noted", exc_info=True)
 
 
 async def chat_read_at(redis: Redis, user_id: UUID, chat_id: UUID) -> float | None:
     """When the phone last read the chat's newest messages (epoch seconds), if lately."""
+    return await _stamp(redis, _READ_KEY.format(user_id=user_id, chat_id=chat_id))
+
+
+async def in_app_at(redis: Redis, user_id: UUID) -> float | None:
+    """When the phone last read any chat (epoch seconds), if lately: a reply saved before it
+    finished while the user was in the app (another chat open), not away."""
+    return await _stamp(redis, _ACTIVE_KEY.format(user_id=user_id))
+
+
+async def _stamp(redis: Redis, key: str) -> float | None:
     try:
-        raw = await redis.get(_READ_KEY.format(user_id=user_id, chat_id=chat_id))
+        raw = await redis.get(key)
         return float(raw) if raw is not None else None
     except (TypeError, ValueError):
         return None

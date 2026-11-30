@@ -46,7 +46,12 @@ jest.mock("react-native", () => ({
 
 jest.mock("@/lib/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn() }));
 
-import { handlePushNotificationResponse } from "@/features/notifications/model/pushNotifications";
+import * as Notifications from "expo-notifications";
+
+import {
+  configurePushNotificationHandler,
+  handlePushNotificationResponse,
+} from "@/features/notifications/model/pushNotifications";
 import { takePushedQuestion } from "@/features/notifications/model/pushedQuestion";
 
 function fakeRouter() {
@@ -122,5 +127,19 @@ describe("handlePushNotificationResponse: engagement pushes", () => {
     await handlePushNotificationResponse(router, data, "/todos");
     expect(router.push).not.toHaveBeenCalled();
     expect(router.replace).not.toHaveBeenCalled();
+  });
+});
+
+// A reply that finished while another chat was open: the user is in the app, so it is not shown.
+describe("configurePushNotificationHandler", () => {
+  it.each([
+    [{ kind: "answer_ready", chat_id: "c" }, false],
+    [{ kind: "pick_up", chat_id: "c" }, false],
+    [{ type: "todo_reminder", todo_id: "t" }, true],
+  ])("shows %j in the foreground: %s", async (data, shown) => {
+    configurePushNotificationHandler();
+    const handler = jest.mocked(Notifications.setNotificationHandler).mock.calls.at(-1)?.[0];
+    const behavior = await handler?.handleNotification({ request: { content: { data } } } as never);
+    expect(behavior).toMatchObject({ shouldShowBanner: shown, shouldShowList: shown, shouldPlaySound: shown });
   });
 });

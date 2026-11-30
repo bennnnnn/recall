@@ -99,6 +99,22 @@ def push_hour_open(user: User, now: datetime) -> bool:
     return FIRST_PUSH_HOUR <= hour < LAST_PUSH_HOUR and not in_quiet_hours(user, now)
 
 
+# How finely ``next_push_open`` steps through the user's day, and how far it looks.
+_OPEN_STEP = timedelta(minutes=15)
+_OPEN_HORIZON = timedelta(days=2)
+
+
+def next_push_open(user: User, now: datetime) -> datetime:
+    """The first moment from ``now`` a push may arrive (``push_hour_open``), to the quarter
+    hour; two days on when quiet hours never open (then the reply has aged out)."""
+    at = now
+    while at - now < _OPEN_HORIZON:
+        if push_hour_open(user, at):
+            return at
+        at += _OPEN_STEP
+    return now + _OPEN_HORIZON
+
+
 def pushed_today(user: User, history: PushHistory, now: datetime) -> bool:
     """An engagement push already went out on the user's calendar day."""
     last = history.engagement_pushed_at
@@ -133,22 +149,32 @@ def may_nudge(
 _AGAIN_IN_THE_CHAT: frozenset[tuple[str, str]] = frozenset({("pick_up", "follow_up")})
 
 
-def _repeats_the_last(option: Nudge, history: PushHistory) -> bool:
-    """The option opens the chat the last nudge opened, and says nothing new there."""
+def _repeats_the_last(option: Nudge, history: PushHistory, last_turn_at: datetime | None) -> bool:
+    """The option opens the chat the last nudge opened, and says nothing new there, while
+    that nudge is unanswered: a turn since it (the user came back) lifts the rule."""
     if option.chat_id != history.nudge_chat_id:
+        return False
+    pushed = history.nudge_pushed_at
+    if pushed is not None and last_turn_at is not None and last_turn_at > pushed:
         return False
     return (history.nudge_kind or "", option.kind) not in _AGAIN_IN_THE_CHAT
 
 
-def pick_nudge(options: Sequence[Nudge], *, idle: timedelta, history: PushHistory) -> Nudge | None:
+def pick_nudge(
+    options: Sequence[Nudge],
+    *,
+    idle: timedelta,
+    history: PushHistory,
+    last_turn_at: datetime | None = None,
+) -> Nudge | None:
     """The one nudge to send: the first kind in ``NUDGE_PRIORITY`` that applies after
-    ``idle`` without a turn, never one that repeats the last nudge's chat
+    ``idle`` without a turn, never one that repeats an unanswered last nudge's chat
     (``_repeats_the_last``)."""
     for kind in NUDGE_PRIORITY:
         if idle < NUDGE_IDLE[kind]:
             continue
         for option in options:
-            if option.kind == kind and not _repeats_the_last(option, history):
+            if option.kind == kind and not _repeats_the_last(option, history, last_turn_at):
                 return option
     return None
 
