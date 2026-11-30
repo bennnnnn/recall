@@ -523,12 +523,20 @@ def held_to_server(
 
     numbers = written_numbers(text)
     marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    cards = reply_cards(text, marks)
+    pairs = _pairs(cards, values)
+    if check and not pairs and len(values) == len(cards) == 1:
+        # One value asked, one card: a word problem's card in its own words for what it
+        # counts or measures ("24 years", "7.50 cups", "4 dollars") answers it.
+        pairs = [(cards[0], values[0])]
     changes: list[tuple[ReplyCard, FormalValue, bool]] = []
-    for card, value in _pairs(reply_cards(text, marks), values):
+    for card, value in pairs:
         if not _read_it_so(value, numbers):
             logger.info("formal answer: the reply read a part another way")
             continue
         verdict = agrees(card, value, asked)
+        if verdict is None and check:
+            verdict = _same_number(card, value, asked)
         logger.info("formal answer: a card agrees=%s", verdict is True)
         if verdict is True and check:
             changes.append((card, value, True))
@@ -547,6 +555,15 @@ def held_to_server(
         body = f"{UNCHECKED_ANSWER_MARKER}\n{named}\n"
         text = f"{text[:opener]}{line}\n\n{text[opener : card.body_start]}{body}{text[card.body_end :]}"
     return text
+
+
+def _same_number(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
+    """The card's number is the server's, within its rounding: a unit the card writes in
+    its own words ("dollars", "USD") is read as the server's unit."""
+    shown = abs(card.value)
+    slack = max(_rounding(card), _asked_slack(card, asked), _ROUNDING * max(shown, 1e-12))
+    low, high = sorted((abs(value.low), abs(value.high)))
+    return low - slack <= shown <= high + slack
 
 
 def _checked_value(written: str, value: FormalValue) -> str:

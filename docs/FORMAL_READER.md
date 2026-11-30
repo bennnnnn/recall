@@ -141,7 +141,54 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   longer, so finalize rarely waits; the wait it does take is logged (`formal answer: reply
   …, waited … s`).
 - **The adapter:** `SubjectAdapter.formal` (`SubjectFormal`, guarded), so chat reaches it
-  through the registry; maths and chemistry answer None until they have a reader.
+  through the registry; maths has its word problems' reader (below), chemistry answers None.
+
+## Maths word problems (`math_formal_reader_enabled`, on; owner, 2026-11-30)
+
+Word problems were read by rules on their words, one reader a wording: a proportion took its
+three numbers in order ("3 pencils cost $1.20. How many pencils can I buy for $4?" was a
+checked 1.6), a price's card lost its dollar ("how much do 10 cost?" was a checked `4`), and
+discounts, interest, change from a payment, a total shared in a ratio, two workers, mixtures
+and the templates' ages, tickets and consecutive integers each had a reader of their own.
+They are retired; notation stays deterministic (an equation, an expression, `15% of 80`, a
+percent change between two numbers, a ratio to simplify, rounding, sequences, sets).
+
+- **The reader:** `math/formal_read.py`, maths' prompt over this engine. A sum of money's unit
+  is `currency:` and the currency as the question writes it beside that amount
+  (`currency:$`, `currency:ብር`, `currency:ETB`): the given's own words must hold the mark,
+  one currency a setup, the answer in the givens' (`services/formal/money.py`; no table of
+  currency names). pint reads them all as one kind, so a price never adds to a length. A
+  percentage is a fraction by its unit, never divided by 100 in an equation.
+- **When:** a turn the read calls maths that no solver answered; a typed word problem asks no
+  model before the reply (the pre-reply translation and extraction are skipped).
+- **At finalize:** as physics, with one difference: a card that agrees with the server's value
+  is marked checked as the reply wrote it, a sum of money written in its currency to the cent
+  (`\$4.00`, `€36.00`, `126.00\ \text{ETB}`); one value asked and one card pair whatever
+  words the card names its unit in ("24 years", "7.50 cups", "4 dollars"). A card no right
+  working reaches gets the server's value, unchecked, with the line saying so; one the reply's
+  own working reaches stands. A working line whose sides differ ("4 / 0.40 = 10 × 2 = 20") is
+  a slip, not a working, for physics too.
+
+Measured live (2026-11-30, port 8003, `formal_corpus/math_word_problems.json`: 20 problems in
+English, Spanish and Amharic with $, €, ₹, ETB, ብር and shillings, each on Free and Pro):
+
+| | Card right | Card wrong | No card | Checked (all right) | Money card in its currency, to the cent |
+|---|---|---|---|---|---|
+| main, Free | 18 | 0 | 2 | 11 | 2 of 11 |
+| main, Pro | 18 | 0 | 2 | 11 | 2 of 11 |
+| formal reader, Free | 18 | 0 | 2 | 18 | 10 of 11 |
+| formal reader, Pro | 18 | 0 | 2 | 18 | 10 of 11 |
+
+The two with no card are replies in prose (the Amharic one, consecutive integers): a card is
+never added. "3 pencils cost $1.20. How many pencils can I buy for $4?" 20 times on Free and
+10 on Pro: every card a checked 10 (with #2641's rules, 3 of 10 Free cards were 20); "how much
+do 10 cost?" 10 on Free and 5 on Pro: every card right, 12 a checked `\$4.00`, 3 Free cards
+left the model's own (right) value unchecked where it wrote a dollar sign inside its maths.
+
+- **Wait:** the setup read takes a median 0.86 s (p90 1.12 s, max 2.77 s, 43 reads) beside
+  the reply; finalize waited 0 s on 41 of 43 turns (max 1.09 s). The first word is not later:
+  on the problems the model wrote on both, a median 2.04 s against main's 2.43 s. Nine
+  problems a rule answered instantly on main (0.7 s) are now the model's reply.
 
 **Harder US grade-7 questions (2026-11-16).** 33 two-step questions (an average over two
 legs, efficiency from a pulley's work, mixing water, a heater's time); the catalog solvers

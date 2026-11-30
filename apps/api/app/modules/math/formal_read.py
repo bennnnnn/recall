@@ -39,15 +39,16 @@ PROMPT = (
     'of money is "currency:" followed by the currency exactly as the problem writes it '
     'beside that amount ("currency:$", "currency:€", "currency:ETB", "currency:ብር", '
     '"currency:₹"), and its quote holds that mark; a measure in standard symbols (cm, m^2, '
-    'kg, L, h, min, km/h); a percentage in "%"; a count of things or a pure number "". A '
+    'kg, L, cup, h, min, year, km/h; an age in year); a percentage in "%" (its value as '
+    'written, "15" for 15%); a count of things or a pure number "". A '
     'count written in words is a given too ("two boxes" -> 2). Never invent a value; when '
     "a value the answer needs is missing, solvable is false.\n"
     "unknowns: the quantity asked, and every other symbol the equations use that is not a "
     "given, each with its unit (money in the givens' currency).\n"
     'equations: the relations that join them, one per entry, "lhs = rhs" in the symbols, '
     "with * / ** and sqrt. Put no given value into an equation as a number: use its symbol "
-    "(small factors like 2, 1 or 1/2 are fine). A percentage given is its symbol (25% is "
-    "0.25 as a value), so 25% off is price*(1 - r).\n"
+    "(small factors like 2, 1 or 1/2 are fine). A percentage given is a fraction by its "
+    "unit, so 25% off is price*(1 - r): never divide it by 100.\n"
     "asked (always): one entry per value the problem asks for, in order: part (the letter "
     'of a problem asked in labelled parts, a to h, else ""), symbol (the unknown asked '
     "for), unit (as the answer is given: a sum of money in the givens' currency, a count "

@@ -444,14 +444,14 @@
   "area": "math",
   "prompt": "btw whats a 15% tip on 48 dollars",
   "reply": "$48 \\times 0.15 = 7.20$",
-  "expect": "instant"
+  "expect": "answer"
  },
  {
   "id": "rg-080",
   "area": "math",
   "prompt": "8% tax on $25",
   "reply": "$25 \\times 0.08 = 2$",
-  "expect": "instant"
+  "expect": "answer"
  },
  {
   "id": "rg-081",

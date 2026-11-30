@@ -62,7 +62,7 @@ def percent_cue(cleaned: str, lower: str) -> bool:
         return True
     if cleaned.count("%") == 2 and has_any_word(lower, ("mix", "mixed", "mixture")):
         return True
-    # The charges ``tools/school/charges.py`` reads: "20% VAT on £50", "a 15% gratuity".
+    # A charge on a bill: "20% VAT on £50", "a 15% gratuity" (a word problem: maths).
     charge = has_any_word(lower, ("vat", "gratuity")) or "service charge" in lower
     return "%" in cleaned and (
         charge or has_any_word(lower, ("tax", "tip", "discount", "off", "markup"))

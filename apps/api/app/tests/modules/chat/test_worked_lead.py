@@ -414,9 +414,50 @@ def test_a_shared_number_from_the_givens_is_no_result() -> None:
 
 
 def test_the_pass_reads_the_question() -> None:
+    """The question's own numbers are data, not a result: the lead stays only because the
+    pass hands the question in (review of #2641)."""
     step = next(item for item in FINALIZE_PASSES if item.name == "worked_lead")
-    state = SimpleNamespace(
-        text=f"The area is **28.27 square units**.\n\n{_CIRCLE}",
-        ctx=SimpleNamespace(worked=None, user_message_content=_CIRCLE_ASKED),
+    reply = (
+        "Let's solve 5x - 3 = 12.\n\n**Solution**\n$5x = 15$\n\n$x = 3$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nx = 3\n```\n"
     )
-    assert step.run(state) == _CIRCLE  # type: ignore[arg-type]
+
+    def ran(question: str) -> str:
+        ctx = SimpleNamespace(worked=None, user_message_content=question)
+        out = step.run(SimpleNamespace(text=reply, ctx=ctx))  # type: ignore[arg-type]
+        assert isinstance(out, str)
+        return out
+
+    assert ran("solve 5x - 3 = 12") == reply
+    assert ran("") != reply
+
+
+@pytest.mark.parametrize(
+    ("lead", "worked", "asked"),
+    [
+        # A power of ten's 10 and a formula's 1/2 state no result (review of #2641).
+        (
+            "Using $G = 6.67 \\times 10^{-11}$.",
+            "**Given**\n$m = 5$\n\n**Solution**\n$F = 6.67 \\times 10^{-11} \\times 25 = "
+            "1.67 \\times 10^{-9}$\n\n**Answer**\n\n```answer\nverified: false\n"
+            "1.67 \\times 10^{-9}\\,\\mathrm{N}\n```\n",
+            "two 5 kg balls 1 m apart: the force?",
+        ),
+        (
+            "We use $s = ut + \\frac{1}{2}at^2$.",
+            "**Given**\n$a = 1$, $t = 2$\n\n**Solution**\n$s = \\frac{1}{2} \\times 1 \\times "
+            "2^2 = 2$\n\n**Answer**\n\n```answer\nverified: false\ns = 2\\,\\mathrm{m}\n```\n",
+            "from rest at 1 m/s^2 for 2 s, how far?",
+        ),
+        # A photo's turn: no numbers to tell the problem from its result.
+        (
+            "The image shows $2x + 3 = 7$.",
+            "### Step 1: Subtract 3\n$2x = 4$\n\n**Answer**\n\n```answer\nverified: false\n"
+            "x = 2\n```\n",
+            "Solve the math problem in this image step by step.",
+        ),
+    ],
+)
+def test_a_method_or_a_read_problem_is_no_result(lead: str, worked: str, asked: str) -> None:
+    text = f"{lead}\n\n{worked}"
+    assert drop_guessed_lead(text, question=asked) == text

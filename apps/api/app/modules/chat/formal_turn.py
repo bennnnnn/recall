@@ -106,7 +106,8 @@ _SUBJECTS: dict[str, SubjectName] = {"physics": "physics", "maths": "math"}
 def _subject(read: asyncio.Task[TurnDecision | None], settings: Settings) -> SubjectName | None:
     """The subject the turn's read names, when its reading is on."""
     decision = settled_result(read)
-    subject = _SUBJECTS.get(decision.subject) if decision is not None else None
+    read_subject = decision.subject if decision is not None else None
+    subject = _SUBJECTS.get(read_subject) if read_subject is not None else None
     if subject == "physics" and settings.physics_enabled:
         return subject
     if subject == "math" and settings.math_tools_enabled and settings.math_formal_reader_enabled:

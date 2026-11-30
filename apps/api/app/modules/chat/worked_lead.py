@@ -9,10 +9,15 @@ textbook, and the reply's own layout, give the result once, at the end. In a rep
 worked section (Given, Working, Solution, Required, Formula, Substitution or Steps) and an
 answer card below it, a short lead above the section stating a number the working never
 reaches (a guess) or what a card says (the answer, early: "x = 3", or "25 m" with its
-unit) goes. A digit the card shares is not enough: "Let's solve 5x - 3 = 12 for x." over
-a card of x = 3 states no result. A heading, a photo, a part, a note or a lead with
-neither stays ("the car does not reach 100 m in 5 s" over a card of 25 m), and so does a
-long lead, which may be an answer of its own.
+unit) goes. So does one stating, in any words, a number a card shows that neither the
+question nor the working's Given holds ("The area of the circle is **28.27 square units**."
+over a card of ≈ 28.27 units², a list of the roots, a note: owner, 2026-11-30, "dont put
+answer before working"); a working may also start at a "Step 1" heading. A digit the
+question holds is not enough: "Let's solve 5x - 3 = 12 for x." over a card of x = 3 states
+no result, and nor do a power, a power of ten's 10 or a formula's ½. A heading, a photo, or
+a lead with no such number stays ("the car does not reach 100 m in 5 s" over a card of
+25 m), and so does a long lead, which may be an answer of its own, and a lead on a turn
+with no numbers to read (a photo's: "The image shows 2x + 3 = 7").
 
 Below the cards it is not said again either (``drop_restated_tail``): asked to write
 nothing outside its ```worked block, a model still closed with "The car's speed is
@@ -217,16 +222,26 @@ def _data_numbers(rest: str, question: str, comma: bool) -> set[str]:
     )
     if worked is None:
         worked = next((card.fence.start for card in answer_cards(rest)), len(rest))
-    return _plain_numbers(question, comma) | _plain_numbers(rest[:worked], comma)
+    return _values(question, comma) | _values(rest[:worked], comma)
 
 
-# A card's power ("\mathrm{units}^{2}", "m²") is its unit's, not a value a lead may state.
-_POWER = re.compile(r"\^\{?-?\d+\}?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+")
+# What no lead states as a result: a power ("\mathrm{units}^{2}", "x^2", "m²"), a power of
+# ten's 10 ("6.67 \times 10^{-11}"), and a formula's fraction ("\frac{1}{2}at^2").
+_NOT_A_VALUE = re.compile(
+    "(?:\\\\times|\u00d7|\\\\cdot)\\s*10\\s*\\^\\s*\\{?\\s*[-\u2212]?\\d+\\s*\\}?"
+    "|\\^\\s*\\{?\\s*[-\u2212]?\\d+\\s*\\}?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+"
+    r"|\\[dt]?frac\s*\{\d+\}\s*\{\d+\}(?=\s*[A-Za-z\\(])"
+)
+
+
+def _values(text: str, comma: bool) -> set[str]:
+    """The numbers ``text`` states as values, read alike in a lead, a card and the data."""
+    return _plain_numbers(_NOT_A_VALUE.sub(" ", text), comma)
 
 
 def _shown_values(rest: str, comma: bool) -> set[str]:
-    """Every number the cards show, without their units' powers."""
-    return _plain_numbers(_POWER.sub(" ", _cards_text(rest)), comma)
+    """Every number the cards show."""
+    return _values(_cards_text(rest), comma)
 
 
 # Not the result said early, whatever its numbers: a picture.
@@ -250,8 +265,7 @@ def _states_a_shown_value(
     stripped = paragraph.strip()
     if _a_heading(stripped) or _ASIDE_LINE.match(stripped):
         return False
-    said = _POWER.sub(" ", _ASIDE.sub(" ", stripped))  # "x^2" states no 2
-    return bool((_plain_numbers(said, comma) & shown) - data)
+    return bool((_values(_ASIDE.sub(" ", stripped), comma) & shown) - data)
 
 
 def drop_guessed_lead(
@@ -278,12 +292,21 @@ def drop_guessed_lead(
     spans = _paragraphs(lead)
     rest = text[given.start() :]
     comma = decimal_comma
-    worked = _numbers(rest, comma) | any_numbers(rest, decimal_comma=comma)
+    # A number the question holds is no guess, whether or not the working writes it again.
+    worked = _numbers(rest, comma) | any_numbers(f"{rest}\n{question}", decimal_comma=comma)
     said = _card_statements(rest)
     shown, data = _shown_values(rest, comma), _data_numbers(rest, question, comma)
+    # With no data to tell the question's numbers from the result's (a photo's turn: "Solve
+    # the problem in this image", no Given), a lead restating the problem it read stays.
+    known = bool(data)
+    if given.group("step") and not known:
+        return text
     dropped = [
         _states_a_result(lead, span, fenced, worked, said, comma)
-        or _states_a_shown_value(lead[span[0] : span[1]], fenced, span, shown, data, comma)
+        or (
+            known
+            and _states_a_shown_value(lead[span[0] : span[1]], fenced, span, shown, data, comma)
+        )
         or (laid_out and _states_a_card(lead[span[0] : span[1]], fenced, span, rest, comma))
         for span in spans
     ]
