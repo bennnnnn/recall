@@ -42,14 +42,23 @@ describe("nameLines", () => {
     "%s: streamed and saved split alike",
     (_id, c) => {
       const saved = c.markdown.replace(/\]\((?:[^()\n]|\([^()\n]*\))*\)/, `](${c.url})`);
-      const lines = (text: string) => nameLines(text).split("\n").length;
-      expect(lines(c.markdown)).toBe(lines(saved));
+      const lines = (text: string, streaming = false) => nameLines(text, { streaming }).split("\n").length;
+      expect(lines(c.markdown, true)).toBe(lines(saved));
     },
   );
 
   // The API's `is_a_name` answers the same cases (test_reply_links.py).
   it.each(NAMES.map((c) => [c.words, c.name] as const))("%s names a thing: %s", (words, name) => {
     expect(isLinkableName(words)).toBe(name);
+  });
+
+  it("while streaming, splits an address the model wrote only when it is a search or Maps link", () => {
+    const written = "1. **[OPA!](https://opa-site.com)** - Greek fare.";
+    // The server keeps it only when the turn's results gave it; the saved reply's links are its own.
+    expect(nameLines(written, { streaming: true })).toBe(written);
+    expect(nameLines(written)).toBe("1. **[OPA!](https://opa-site.com)**\n\n   Greek fare.");
+    expect(nameLines(`1. **[OPA!](${URL})** - Greek fare.`, { streaming: true }))
+      .toBe(`1. **[OPA!](${URL})**\n\n   Greek fare.`);
   });
 
   it("leaves code alone", () => {

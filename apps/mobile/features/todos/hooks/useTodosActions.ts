@@ -69,7 +69,7 @@ export function useTodosActions(params: TodosActionsParams) {
 
   return {
     togglingId: owner.mutations.togglingIds.values().next().value ?? null,
-    busyTodoIds: new Set(owner.mutations.pendingIds),
+    busyTodoIds: new Set([...owner.mutations.pendingIds, ...owner.mutations.waitingIds]),
     editingTodo,
     savingTodo: owner.mutations.createId !== null,
     handleCreateTodo, handleToggle, handleToggleSubtask, handleDeleteItem, handleClearDone,

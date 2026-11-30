@@ -62,3 +62,19 @@ export function isLinkableName(words: string): boolean {
   const cased = chars.filter((char) => char.toLowerCase() !== char.toUpperCase());
   return cased.length === 0 || chars.some((char) => /\p{Nd}/u.test(char) || (char !== char.toLowerCase() && char === char.toUpperCase()));
 }
+
+/**
+ * A Google search or Maps link the server placed for a name (apps/api `name_links.py`): it
+ * stays the name's blue link, never a preview card of google.com.
+ */
+export function isPlacedSearch(href: string): boolean {
+  try {
+    const url = new URL(href);
+    const host = url.hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "maps.google.com") return true;
+    return host === "google.com" && (url.pathname.startsWith("/maps") || url.pathname.startsWith("/search"));
+  } catch (error) {
+    if (error instanceof TypeError) return false;
+    throw error;
+  }
+}

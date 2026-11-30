@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { notifyDestructive } from "@/lib/haptics";
-import { setQuietTodoMutation } from "@/features/todos/model/todoMutationState";
+import { setQuietTodoMutation, untilNoMutations } from "@/features/todos/model/todoMutationState";
 import { todoErrorKey } from "@/features/todos/model/todoLimit";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import type { MutateRow } from "@/features/todos/hooks/useTodoRowSaves";
@@ -20,10 +20,9 @@ export function useTodoBatchActions(
 ) {
   const { t } = useTranslation();
 
-  /** Ticks each off; true when every one that was open saved (a failure reported its error). */
-  const handleMarkDone = useCallback(async (ids: string[]): Promise<boolean> => {
-    if (!token) return false;
-    let saved = true;
+  /** Ticks each off; a failure reports its error and puts that one back. */
+  const handleMarkDone = useCallback(async (ids: string[]): Promise<void> => {
+    if (!token) return;
     let done = 0;
     for (const id of ids) {
       const current = latestTodo(id);
@@ -33,13 +32,11 @@ export function useTodoBatchActions(
         checked: true,
         updated_at: new Date().toISOString(),
       }), () => api.updateTodo(token, id, { checked: true }), "todos.error_update", "toggle");
-      saved = saved && ok;
       if (ok) done += 1;
     }
     // One toast for the batch; a failure already said so.
     if (done === 1 && ids.length === 1) tell(t("todos.toast_done"), "check");
     else if (done > 0) tell(t("todos.toast_done_many", { count: done }), "check");
-    return saved;
   }, [token, latestTodo, mutateRow, tell, t]);
 
   // "Clear all done to-dos": asked first; the done ones leave the list at once and come back if
@@ -54,8 +51,12 @@ export function useTodoBatchActions(
       destructive: true,
     });
     if (!ok || !canAct()) return;
-    const done = (getTodos?.() ?? todosRef.current).filter((row) => row.checked);
     const mutations = owner.mutations;
+    // A tick or untick still out would reach the server after the clear: what is done there
+    // must be what is done here, so the clear waits for them.
+    await untilNoMutations(mutations);
+    if (!isSameOwner()) return;
+    const done = (getTodos?.() ?? todosRef.current).filter((row) => row.checked);
     applyTodos((rows) => rows.filter((row) => !row.checked));
     setQuietTodoMutation(mutations, CLEAR_DONE_KEY, true);
     try {

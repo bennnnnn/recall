@@ -160,3 +160,25 @@ async def test_a_checklist_edited_while_a_push_is_out_is_kept_on_roll_over(db_se
         {"id": "a1", "content": "Warm up well", "checked": False},
         {"id": "b2", "content": "Stretch", "checked": False},
     ]
+
+
+@pytest.mark.asyncio
+async def test_a_line_ticked_after_the_read_is_unticked_on_roll_over(db_session):
+    """Read with nothing ticked, a line ticked while the push was out: the next occurrence
+    starts over all the same."""
+    todo = await _new_todo(db_session)
+    todo.subtasks = [{"id": "a1", "content": "Shoes", "checked": False}]
+    await db_session.flush()
+    snapshot = TodoScheduleSnapshot.from_todo(todo)
+    todo.subtasks = [{"id": "a1", "content": "Shoes", "checked": True}]
+    await db_session.flush()
+
+    assert (
+        await advance_schedules_if_current(
+            db_session, [(snapshot, snapshot.due_at + timedelta(days=1))]
+        )
+        == 1
+    )
+
+    await db_session.refresh(todo)
+    assert todo.subtasks == [{"id": "a1", "content": "Shoes", "checked": False}]

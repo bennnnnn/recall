@@ -86,6 +86,16 @@ describe("TimePickerDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith({ hour: 21, minute: 11 });
   });
 
+  it("takes No time with the typed boxes empty: OK needs no time to take none", async () => {
+    const onNone = jest.fn();
+    const { view } = await open({ none: { label: "No time", onConfirm: onNone } });
+    await fireEvent.press(view.getByTestId("time-picker-mode", hidden));
+    await fireEvent.changeText(view.getByTestId("time-picker-hour-input", hidden), "");
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    await fireEvent.press(view.getByTestId("time-picker-ok", hidden));
+    expect(onNone).toHaveBeenCalledTimes(1);
+  });
+
   it("has no switch unless given one", async () => {
     const { view } = await open();
     expect(view.queryByTestId("time-picker-clear", hidden)).toBeNull();

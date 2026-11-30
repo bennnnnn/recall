@@ -1,5 +1,5 @@
 import { applyOutsideFences } from "@/lib/fence/scan";
-import { isLinkableName, isNameMark, nameText } from "@/lib/markdown/replyLinks";
+import { isLinkableName, isNameMark, isPlacedSearch, nameText } from "@/lib/markdown/replyLinks";
 
 /** A link's target: up to its own closing bracket, holding one level of brackets of its own (a
  * mark's city, `check "New York (Greenwich Village)"`; a page such as `…/Foo_(bar)`). */
@@ -34,13 +34,21 @@ function isMark(link: Link): boolean {
 }
 
 /**
- * Whether a name keeps its link once the reply is saved. A placed link does; a mark does when
- * the server will place it (a name, the first time: apps/api `reply_links._marked`), so a
- * streaming reply lays it out as the saved one is, and one the server leaves as words stays in
- * its sentence while it streams too.
+ * Whether a name keeps its link once the reply is saved, so a streaming reply lays it out as
+ * the saved one is. A saved reply's links are the server's. While it streams, a mark keeps one
+ * when the server will place it (a name, the first time: apps/api `reply_links._marked`), and
+ * an address only when it is a search or Maps link: one the model wrote is kept only if the
+ * turn's results gave it, which the phone cannot tell, and is most often its words alone.
  */
-function keepsLink(link: Link, marked: Set<string>): boolean {
-  return !isMark(link) || (isLinkableName(link.words) && !marked.has(nameText(link.words).toLowerCase()));
+function keepsLink(link: Link, marked: Set<string>, streaming: boolean): boolean {
+  if (isMark(link)) return isLinkableName(link.words) && !marked.has(nameText(link.words).toLowerCase());
+  return !streaming || isPlacedSearch(link.target.trim().split(/\s/, 1)[0] ?? "");
+}
+
+/** Whether `line` puts a linked name first (`1. **[Name](…)** - …`): a line `nameLines` may
+ * split, which a streaming reply's parts read across (`streamSegments`). */
+export function isNameLine(line: string): boolean {
+  return LINE.test(line);
 }
 
 /** The name on its own line in bold (`**[Name](…)**`), however the reply wrote it: a bare link
@@ -57,14 +65,14 @@ function boldName(name: string): string {
  * blue link with no underline; inside a sentence it would sit among the words. Lines with no
  * name first, a mark the server will leave as its words, and code, are left as they are.
  */
-export function nameLines(markdown: string): string {
+export function nameLines(markdown: string, { streaming = false }: { streaming?: boolean } = {}): string {
   const marked = new Set<string>();
   return applyOutsideFences(markdown, (prose) =>
     prose
       .split("\n")
       .map((line) => {
         const match = LINE.exec(line);
-        const split = match && keepsLink(linkOf(match[2] ?? match[3] ?? ""), marked);
+        const split = match && keepsLink(linkOf(match[2] ?? match[3] ?? ""), marked, streaming);
         for (const [, words = "", target = ""] of line.matchAll(LINKS)) {
           if (isMark({ words, target }) && isLinkableName(words) && !line.trimStart().startsWith("#")) {
             marked.add(nameText(words).toLowerCase());

@@ -353,7 +353,7 @@ export function preprocessMarkdownForStream(
     reusable ? (cache.segments ?? null) : null,
     content,
     stableLen,
-    (raw, workedAbove) => preprocessMarkdown(raw, mathFormat, { ...options, workedAbove }),
+    (raw, workedAbove) => preprocessMarkdown(raw, mathFormat, { ...options, workedAbove, streaming: !presented }),
   );
   const tail = content.slice(stableLen);
   // A heading in the tail of a worked reply starts its own paragraph (`separateLeadLines`),

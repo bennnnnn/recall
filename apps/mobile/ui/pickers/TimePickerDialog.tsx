@@ -61,8 +61,8 @@ type Props = {
   /** Heading. Defaults to "Select time". */
   title?: string;
   /**
-   * A "none" switch under the dial ("No time"): words at first; tapped, a lit chip, and OK
-   * answers `none.onConfirm`; tapped again, or the time changed, words again. Not a third
+   * A "none" switch under the dial ("No time"): a grey chip at first; tapped, a lit chip, and OK
+   * answers `none.onConfirm`; tapped again, or the time changed, grey again. Not a third
    * button beside Cancel and OK: three stacked them one under another.
    */
   none?: { label: string; onConfirm: () => void };
@@ -194,13 +194,13 @@ export function TimePickerDialog({
         {
           label: t("common.ok"),
           style: "primary",
-          disabled: result == null,
+          disabled: result == null && !(none && noneOn),
           testID: `${testID}-ok`,
           onPress: () => {
-            if (!result) return;
+            if (!result && !(none && noneOn)) return;
             confirmed.current = true;
             if (none && noneOn) none.onConfirm();
-            else onConfirm(result);
+            else if (result) onConfirm(result);
           },
         },
       ]}

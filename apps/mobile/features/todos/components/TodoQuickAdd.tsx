@@ -114,7 +114,7 @@ export function TodoQuickAdd({ visible, saving, todos, onClose, onSave }: Props)
       >
         <QuickAddWords styles={s} value={text} onChangeText={setText} onSubmit={save} editable={!saving} />
         {subtasks.length ? (
-          <SubtaskWindow style={s.subtasks}>
+          <SubtaskWindow style={s.subtasks} lastKey={subtasks.at(-1)?.key}>
             <TodoSubtaskList items={subtasks} onChange={setSubtasks} focusKey={focusKey} />
           </SubtaskWindow>
         ) : null}
@@ -202,16 +202,27 @@ function useBackToClose(visible: boolean, onBack: () => void) {
 
 /**
  * A short window under the words: a long checklist scrolls in it, and the words and the
- * buttons stay where they are.
+ * buttons stay where they are. A line added at the end (the bar's button, Return on the last
+ * line) scrolls into view; one added or removed in the middle leaves the window where the
+ * cursor is.
  */
-function SubtaskWindow({ style, children }: { style: StyleProp<ViewStyle>; children: ReactNode }) {
+function SubtaskWindow({ style, lastKey, children }: {
+  style: StyleProp<ViewStyle>;
+  lastKey: string | undefined;
+  children: ReactNode;
+}) {
   const subtaskScroll = useRef<ScrollViewInstance>(null);
+  const scrolledTo = useRef(lastKey);
   return (
     <ScrollView
       ref={subtaskScroll}
       style={style}
       keyboardShouldPersistTaps="handled"
-      onContentSizeChange={() => subtaskScroll.current?.scrollToEnd({ animated: true })}
+      onContentSizeChange={() => {
+        if (scrolledTo.current === lastKey) return;
+        scrolledTo.current = lastKey;
+        subtaskScroll.current?.scrollToEnd({ animated: true });
+      }}
       testID="todo-quick-add-subtasks"
     >
       {children}

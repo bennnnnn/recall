@@ -266,6 +266,17 @@ it("drops the clock's answer once the page is gone", async () => {
   expect(save).not.toHaveBeenCalled();
 });
 
+it("turns the Time and Repeat rows off while No date is on: OK drops them", async () => {
+  const ui = await render(quickAdd(jest.fn()));
+  await fireEvent.changeText(ui.getByTestId("todo-quick-add-input"), "Stretch");
+  await fireEvent.press(ui.getByTestId("todo-quick-add-when"));
+  const rows = await render(<>{mockDate.footer!(mockDate.value, true)}</>);
+  for (const id of ["todo-when-time", "todo-when-repeat"]) {
+    expect(rows.getByTestId(id).props.accessibilityState).toEqual({ disabled: true });
+  }
+  expect(rows.getByTestId("todo-when-repeat").props.accessibilityLabel).toBe("todos.repeat_label, todos.repeat_none");
+});
+
 it("removes a date and its repeat rule together: the calendar's No date, then OK", async () => {
   const save = jest.fn();
   const repeating = { ...todo, recurrence_rule: "weekly" as const };

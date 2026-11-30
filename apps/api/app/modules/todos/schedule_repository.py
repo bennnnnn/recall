@@ -8,6 +8,7 @@ from sqlalchemy import and_, case, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.elements import ColumnElement
 
 from app.models.orm import TodoItem
@@ -26,21 +27,41 @@ def _matches(snapshot: TodoScheduleSnapshot) -> ColumnElement[bool]:
     )
 
 
-def _unticked_lines() -> ColumnElement[Any]:
+class _UntickedLines(ColumnElement[Any]):
     """The row's own checklist, every line unticked, ids and order kept
     (``subtasks.unchecked`` in SQL). Read from the column the update writes, so a line
     added, renamed or ticked after the worker read the row is kept, only unticked."""
+
+    inherit_cache = True
+    type = JSONB()
+
+
+def _unticked_postgres() -> ColumnElement[Any]:
     line = (
         func.jsonb_array_elements(TodoItem.subtasks)
         .table_valued("value", with_ordinality="position")
         .render_derived(name="line")
     )
-    restarted = func.jsonb_agg(
-        aggregate_order_by(
-            line.c.value.op("||")(literal({"checked": False}, JSONB)), line.c.position
-        )
-    )
-    return select(func.coalesce(restarted, literal([], JSONB))).scalar_subquery()
+    unticked = line.c.value.op("||")(literal({"checked": False}, JSONB))
+    lines = func.jsonb_agg(aggregate_order_by(unticked, line.c.position))
+    return select(func.coalesce(lines, literal([], JSONB))).scalar_subquery()
+
+
+def _unticked_sqlite() -> ColumnElement[Any]:
+    # The schedule tests' in-memory database.
+    line = func.json_each(TodoItem.subtasks).table_valued("value").alias("line")
+    unticked = func.json_set(line.c.value, "$.checked", func.json("false"))
+    return select(func.coalesce(func.json_group_array(unticked), "[]")).scalar_subquery()
+
+
+@compiles(_UntickedLines, "postgresql")
+def _compile_postgres(_element: _UntickedLines, compiler: Any, **kw: Any) -> str:
+    return str(compiler.process(_unticked_postgres(), **kw))
+
+
+@compiles(_UntickedLines, "sqlite")
+def _compile_sqlite(_element: _UntickedLines, compiler: Any, **kw: Any) -> str:
+    return str(compiler.process(_unticked_sqlite(), **kw))
 
 
 async def advance_schedules_if_current(
@@ -60,15 +81,7 @@ async def advance_schedules_if_current(
     # (``recurrence.completed_fields``). The checklist is no part of the match, and its lines
     # are the column's own, not the copy read: a line added, renamed or ticked while a push was
     # out still lets the occurrence move, and is kept, unticked.
-    restarted = [
-        snapshot.id
-        for snapshot, _ in advances
-        if any(line.get("checked") for line in snapshot.subtasks)
-    ]
-    if restarted:
-        values["subtasks"] = case(
-            (TodoItem.id.in_(restarted), _unticked_lines()), else_=TodoItem.subtasks
-        )
+    values["subtasks"] = _UntickedLines()
     result = cast(
         CursorResult[Any],
         await session.execute(

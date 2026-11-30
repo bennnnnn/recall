@@ -13,7 +13,7 @@ import type { TodosOwner } from "@/features/todos/hooks/useTodosOwner";
  */
 export function useTodoRowSaves(
   token: string | null,
-  { canAct, latestTodo, owner, applyTodos, reportError, reconcile }: TodosOwner,
+  { canAct, isSameOwner, latestTodo, owner, applyTodos, reportError, reconcile }: TodosOwner,
 ) {
   // Each to-do's sub-task saves, in order (`owner.mutations.checklistSaves`, shared by every
   // visit). A change to the to-do itself (an edit, a tick, a delete) waits for all of them
@@ -25,10 +25,11 @@ export function useTodoRowSaves(
     request: (snapshot: Todo) => Promise<Todo | null>, errorKey: string,
     kind: "row" | "toggle" = "row",
   ): Promise<boolean> => {
-    if (!canAct()) return false;
+    if (!canAct() || owner.mutations.waitingIds.has(id)) return false;
     if (owner.mutations.checklistSaves.has(id)) {
+      // Busy while it waits; begun on this screen, it still saves if the user leaves it.
       await untilChecklistSaved(owner.mutations, id);
-      if (!canAct()) return false;
+      if (!isSameOwner()) return false;
     }
     const snapshot = latestTodo(id);
     if (!snapshot) return false;
@@ -48,7 +49,7 @@ export function useTodoRowSaves(
     } finally {
       release();
     }
-  }, [canAct, latestTodo, owner, applyTodos, reportError, reconcile]);
+  }, [canAct, isSameOwner, latestTodo, owner, applyTodos, reportError, reconcile]);
 
   // A sub-task's tick: shown at once, saved in order with the to-do's others (each save sends
   // the checklist as it then is), the server's row applied once the last one lands.

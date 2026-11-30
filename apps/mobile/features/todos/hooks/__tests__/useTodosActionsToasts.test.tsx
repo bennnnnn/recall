@@ -186,6 +186,21 @@ describe("ticking a sub-task on the list", () => {
     await act(async () => { answers[2]!({ ...bothSaved, checked: true }); await ticking; });
   });
 
+  it("shows the to-do busy while its tick waits for the sub-task saves", async () => {
+    rows = [withLines()];
+    const answers: ((value: Todo) => void)[] = [];
+    mockApi.updateTodo.mockImplementation(() => new Promise<Todo>((resolve) => { answers.push(resolve); }));
+    await render(<Probe />);
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s1"); });
+    expect(actions.busyTodoIds.has(A.id)).toBe(false);
+    let ticking!: Promise<void>;
+    await act(async () => { ticking = actions.handleToggle(rows[0]!); });
+    expect(actions.busyTodoIds.has(A.id)).toBe(true);
+    await act(async () => { answers[0]!({ ...rows[0]! }); });
+    await act(async () => { answers[1]!({ ...rows[0]!, checked: true }); await ticking; });
+    expect(actions.busyTodoIds.has(A.id)).toBe(false);
+  });
+
   it("another visit's change to the to-do (Home's card) waits for these sub-task saves too", async () => {
     rows = [withLines()];
     const answers: ((value: Todo) => void)[] = [];
@@ -257,6 +272,22 @@ describe("clear all done to-dos", () => {
     expect(rows.map((row) => row.id)).toEqual(["c"]);
     expect(mockFeedback.info).toHaveBeenCalledWith("todos.toast_deleted_many:5", { icon: "trash" });
     expect(refresh).toHaveBeenCalledWith({ silent: true, force: true, afterPending: true });
+  });
+
+  it("waits for an untick still out, so the server clears only what is done there too", async () => {
+    rows = [doneA, C];
+    let answer!: (value: Todo) => void;
+    mockApi.updateTodo.mockImplementationOnce(() => new Promise<Todo>((resolve) => { answer = resolve; }));
+    mockApi.clearDoneTodos.mockResolvedValue({ deleted: 0 });
+    await render(<Probe />);
+    let unticking!: Promise<void>;
+    await act(async () => { unticking = actions.handleToggle(doneA); });
+    let clearing!: Promise<void>;
+    await act(async () => { clearing = actions.handleClearDone(); });
+    expect(api.clearDoneTodos).not.toHaveBeenCalled();
+    await act(async () => { answer({ ...doneA, checked: false }); await unticking; await clearing; });
+    expect(api.clearDoneTodos).toHaveBeenCalledTimes(1);
+    expect(rows.map((row) => row.id).sort()).toEqual(["a", "c"]);
   });
 
   it("does nothing when the question is answered no", async () => {

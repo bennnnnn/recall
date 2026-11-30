@@ -21,7 +21,7 @@ type Props = {
   /**
    * `radio` when the choices exclude each other; `tab` for a row that switches what is shown
    * under it (in a `tablist`), read as a button on iOS (`tabRole`); `button` for a chip that
-   * opens a choice (a new to-do's date), `selected` meaning a value is set; `switch` for a chip
+   * opens a choice (a new to-do's category), `selected` meaning a value is set; `switch` for a chip
    * that turns one thing on and off (a picker's No time), read as on or off.
    */
   accessibilityRole: "radio" | "tab" | "button" | "switch";
