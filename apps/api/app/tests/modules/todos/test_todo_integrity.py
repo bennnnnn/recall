@@ -14,6 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.modules.todos import crud as todos_crud
 from app.modules.todos import repository as todos_repo
 from app.modules.todos.recurrence import completed_fields
+from app.modules.todos.schemas import SubtaskIn
 from app.tests.fakes import fake_session
 
 _CONFLICT = IntegrityError("update", {}, Exception("uq_todo_open_content_due"))
@@ -40,7 +41,7 @@ async def test_a_duplicate_create_returns_the_open_one_without_reading_the_expir
     session = fake_session()
     user: Any = _ExpiringUser()
     session.rollback = AsyncMock(side_effect=lambda: setattr(user, "expired", True))
-    existing = SimpleNamespace(id=uuid4())
+    existing = SimpleNamespace(id=uuid4(), subtasks=[])
     with (
         patch.object(todos_repo, "create", AsyncMock(side_effect=_CONFLICT)),
         patch.object(
@@ -52,6 +53,42 @@ async def test_a_duplicate_create_returns_the_open_one_without_reading_the_expir
         )
     assert item is existing
     assert lookup.await_args is not None and lookup.await_args.args[1] == user._id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("stored", "returned"),
+    [
+        ([{"id": "a1", "content": "Shoes", "checked": False}], True),
+        ([], False),
+        ([{"id": "a1", "content": "Socks", "checked": False}], False),
+    ],
+)
+async def test_a_duplicate_create_with_a_checklist_returns_the_open_one_only_with_those_lines(
+    stored: list[dict[str, Any]], returned: bool
+) -> None:
+    """Returned as the open one, a create's lines that differ would be lost: a 409 instead."""
+    existing = SimpleNamespace(id=uuid4(), subtasks=stored)
+    user: Any = SimpleNamespace(id=uuid4(), timezone="UTC")
+    with (
+        patch.object(todos_repo, "create", AsyncMock(side_effect=_CONFLICT)),
+        patch.object(todos_repo, "get_open_dated_duplicate", AsyncMock(return_value=existing)),
+    ):
+        create = todos_crud.create_todo(
+            fake_session(),
+            user,
+            content="Gym",
+            topic=None,
+            chat_id=None,
+            due_at=_MONDAY,
+            subtasks=[SubtaskIn(content="Shoes")],
+        )
+        if returned:
+            assert await create is existing
+        else:
+            with pytest.raises(todos_crud.TodosError) as refused:
+                await create
+            assert refused.value.code == "todo_duplicate"
 
 
 @pytest.mark.asyncio

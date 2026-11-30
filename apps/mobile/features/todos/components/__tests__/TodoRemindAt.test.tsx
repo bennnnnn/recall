@@ -212,8 +212,8 @@ describe("a date alone on the detail page", () => {
     const day = new Date(2026, 10, 2);
     const rent = { ...savedTodo(day, null), due_has_time: false };
     const view = await render(page(rent));
-    // One Date row, its day with no time.
-    expect(view.getByTestId("todo-page-when").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
+    // Its Time row says it has no time.
+    expect(view.getByTestId("todo-page-time").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
     expect(remindAtLabel(view)).toBeUndefined();
     await advance(1000);
     expect(previews()).toEqual([]);
@@ -230,7 +230,7 @@ describe("a date alone on the detail page", () => {
     await fireEvent.press(view.getByTestId("time-picker-ok", HIDDEN));
     await fireEvent.press(view.getByTestId("todo-when-ok", HIDDEN));
     expect(remindAtLabel(view)).toBeUndefined();
-    expect(view.getByTestId("todo-page-when").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
+    expect(view.getByTestId("todo-page-time").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
     await advance(1000);
     expect(previews()).toEqual([]);
   });

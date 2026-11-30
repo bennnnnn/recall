@@ -1,6 +1,6 @@
 /**
- * Home's overdue card stays until the user dismisses (X) or completes the reminder.
- * Dismiss is persisted across restarts.
+ * Home's overdue card stays until the user puts it off (Later) or completes the reminder.
+ * Later is persisted across restarts.
  */
 import {
   deletePrefFile,

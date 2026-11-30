@@ -67,7 +67,6 @@ jest.mock("@/ui/overlay/Sheet", () => {
       (visible ? <View>{children}</View> : null),
   };
 });
-jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) }));
 
 const original = new Date(2026, 8, 4, 9, 30);
 const timed = (date: Date) => ({ date, hasTime: true });
@@ -265,6 +264,17 @@ it("drops the clock's answer once the page is gone", async () => {
   await ui.unmount();
   await act(() => { late({ hour: 7, minute: 0 }); });
   expect(save).not.toHaveBeenCalled();
+});
+
+it("turns the Time and Repeat rows off while No date is on: OK drops them", async () => {
+  const ui = await render(quickAdd(jest.fn()));
+  await fireEvent.changeText(ui.getByTestId("todo-quick-add-input"), "Stretch");
+  await fireEvent.press(ui.getByTestId("todo-quick-add-when"));
+  const rows = await render(<>{mockDate.footer!(mockDate.value, true)}</>);
+  for (const id of ["todo-when-time", "todo-when-repeat"]) {
+    expect(rows.getByTestId(id).props.accessibilityState).toEqual({ disabled: true });
+  }
+  expect(rows.getByTestId("todo-when-repeat").props.accessibilityLabel).toBe("todos.repeat_label, todos.repeat_none");
 });
 
 it("removes a date and its repeat rule together: the calendar's No date, then OK", async () => {

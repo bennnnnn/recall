@@ -1,9 +1,9 @@
 import { render } from "@testing-library/react-native";
 
-import { Icon, linePath } from "@/ui/icons/Icon";
+import { Icon, lineAsPathData } from "@/ui/icons/Icon";
 
 it("draws a glyph's straight line as a path, end to end", () => {
-  expect(linePath({ x1: "8.59", y1: "13.51", x2: "15.42", y2: "17.49" })).toBe("M8.59 13.51L15.42 17.49");
+  expect(lineAsPathData({ x1: "8.59", y1: "13.51", x2: "15.42", y2: "17.49" })).toBe("M8.59 13.51L15.42 17.49");
 });
 
 it("draws share's two connecting lines, not three loose dots", async () => {

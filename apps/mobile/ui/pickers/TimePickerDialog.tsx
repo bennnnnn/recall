@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type Dispatch, type SetStateAction, useEffect, useMemo, useRef, useState } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -61,8 +61,8 @@ type Props = {
   /** Heading. Defaults to "Select time". */
   title?: string;
   /**
-   * A "none" switch under the dial ("No time"): words at first; tapped, a lit chip, and OK
-   * answers `none.onConfirm`; tapped again, or the time changed, words again. Not a third
+   * A "none" switch under the dial ("No time"): a grey chip at first; tapped, a lit chip, and OK
+   * answers `none.onConfirm`; tapped again, or the time changed, grey again. Not a third
    * button beside Cancel and OK: three stacked them one under another.
    */
   none?: { label: string; onConfirm: () => void };
@@ -92,8 +92,8 @@ export function TimePickerDialog({
   const periods = dayPeriodLabels();
 
   const [draft, setDraft] = useState<TimeOfDay>(value);
-  // "No time" is on for the time it was turned on at: a time changed after it turns it off.
-  const [noneAt, setNoneAt] = useState<TimeOfDay | null>(null);
+  // "No time": on only by a tap, off once the time is touched (`edit`), even if put back.
+  const [noneOn, setNoneOn] = useState(false);
   const [mode, setMode] = useState<ClockMode>("hour");
   const [typing, setTyping] = useState(false);
   const [hourText, setHourText] = useState("");
@@ -105,7 +105,7 @@ export function TimePickerDialog({
     if (!visible) return;
     confirmed.current = false;
     setDraft(value);
-    setNoneAt(null);
+    setNoneOn(false);
     setMode("hour");
     setTyping(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
@@ -127,7 +127,7 @@ export function TimePickerDialog({
     ? { hour: is24Hour ? typedHour : from12Hour(typedHour, pm), minute: typedMinute }
     : null;
   const result = typing ? typed : draft;
-  const noneOn = noneAt != null && result != null && result.hour === noneAt.hour && result.minute === noneAt.minute;
+  const edit = <A,>(change: (value: A) => void) => (value: A) => { setNoneOn(false); change(value); };
 
   const startTyping = () => {
     setHourText(hourLabel(draft.hour, is24Hour));
@@ -140,11 +140,11 @@ export function TimePickerDialog({
     setMode("hour");
   };
 
-  const setPeriod = (nextPm: boolean) => {
+  const setPeriod = edit((nextPm: boolean) => {
     if (nextPm === pm) return;
     selection();
     setDraft((current) => ({ ...current, hour: withDayHalf(current.hour, nextPm) }));
-  };
+  });
 
   const spokenTime = formatMinuteOfDay(minutesFromTime(draft), is24Hour ? "h23" : "h12");
 
@@ -152,60 +152,23 @@ export function TimePickerDialog({
     if (!confirmed.current) onCancel();
   };
 
-  const readoutBox = (part: ClockMode) => {
-    const active = typing ? focused === part : mode === part;
-    const text = part === "hour" ? hourLabel(draft.hour, is24Hour) : pad2(draft.minute);
-    const label = t(part === "hour" ? "picker.hour" : "picker.minute");
-    if (typing) {
-      const invalid = part === "hour" ? typedHour == null : typedMinute == null;
-      return (
-        <View style={s.field}>
-          <TextInput
-            value={part === "hour" ? hourText : minuteText}
-            onChangeText={part === "hour" ? setHourText : setMinuteText}
-            onFocus={() => setFocused(part)}
-            onBlur={() => setFocused((current) => (current === part ? null : current))}
-            keyboardType="number-pad"
-            maxLength={2}
-            selectTextOnFocus
-            autoFocus={part === "hour"}
-            maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
-            style={[
-              s.box,
-              s.boxInput,
-              { width: boxWidth, height: boxHeight },
-              active && s.boxActive,
-              active && s.boxInputFocused,
-              invalid && s.boxInvalid,
-            ]}
-            accessibilityLabel={label}
-            testID={`${testID}-${part}-input`}
-          />
-          <Text style={s.fieldCaption}>{label}</Text>
-        </View>
-      );
-    }
-    return (
-      <Pressable
-        onPress={() => {
-          if (mode !== part) selection();
-          setMode(part);
-        }}
-        style={[s.box, { width: boxWidth, height: boxHeight }, active && s.boxActive]}
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${text}`}
-        accessibilityState={{ selected: active }}
-        testID={`${testID}-${part}`}
-      >
-        <Text
-          style={[s.boxText, active && s.boxTextActive]}
-          maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
-        >
-          {text}
-        </Text>
-      </Pressable>
-    );
-  };
+  const readoutBox = (part: ClockMode) => (
+    <ReadoutBox
+      part={part}
+      typing={typing}
+      active={typing ? focused === part : mode === part}
+      text={part === "hour" ? hourLabel(draft.hour, is24Hour) : pad2(draft.minute)}
+      typed={part === "hour" ? hourText : minuteText}
+      invalid={part === "hour" ? typedHour == null : typedMinute == null}
+      onChangeTyped={edit(part === "hour" ? setHourText : setMinuteText)}
+      setFocused={setFocused}
+      onSelect={setMode}
+      width={boxWidth}
+      height={boxHeight}
+      styles={s}
+      testID={testID}
+    />
+  );
 
   return (
     <Dialog
@@ -231,13 +194,13 @@ export function TimePickerDialog({
         {
           label: t("common.ok"),
           style: "primary",
-          disabled: result == null,
+          disabled: result == null && !(none && noneOn),
           testID: `${testID}-ok`,
           onPress: () => {
-            if (!result) return;
+            if (!result && !(none && noneOn)) return;
             confirmed.current = true;
             if (none && noneOn) none.onConfirm();
-            else onConfirm(result);
+            else if (result) onConfirm(result);
           },
         },
       ]}
@@ -256,22 +219,7 @@ export function TimePickerDialog({
         </View>
         {readoutBox("minute")}
         {is24Hour ? null : (
-          <View style={[s.period, { height: boxHeight }]} accessibilityRole="radiogroup">
-            {([false, true] as const).map((isPm) => (
-              <Pressable
-                key={isPm ? "pm" : "am"}
-                onPress={() => setPeriod(isPm)}
-                style={[s.periodHalf, isPm && s.periodSplit, pm === isPm && s.periodActive]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: pm === isPm }}
-                testID={`${testID}-${isPm ? "pm" : "am"}`}
-              >
-                <Text style={[s.periodText, pm === isPm && s.periodTextActive]}>
-                  {isPm ? periods.pm : periods.am}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+          <PeriodToggle pm={pm} periods={periods} height={boxHeight} onPick={setPeriod} styles={s} testID={testID} />
         )}
       </View>
 
@@ -293,10 +241,10 @@ export function TimePickerDialog({
             accessibilityValueText={spokenTime}
             testID={`${testID}-dial`}
             onHourChange={(hour, final) => {
-              setDraft((current) => ({ ...current, hour }));
+              edit(setDraft)((current) => ({ ...current, hour }));
               if (final) setMode("minute");
             }}
-            onMinuteChange={(minute) => setDraft((current) => ({ ...current, minute }))}
+            onMinuteChange={(minute) => edit(setDraft)((current) => ({ ...current, minute }))}
           />
         </View>
       )}
@@ -305,12 +253,114 @@ export function TimePickerDialog({
           <NoValueChoice
             label={none.label}
             selected={noneOn}
-            onPress={() => setNoneAt(noneOn ? null : result)}
+            onPress={() => setNoneOn((on) => !on)}
             testID={`${testID}-clear`}
           />
         </View>
       ) : null}
     </Dialog>
+  );
+}
+
+/**
+ * The hour or the minute box: tapped, the dial sets it; while typing, a field that takes two
+ * digits, red when they are no time.
+ */
+function ReadoutBox({
+  part, typing, active, text, typed, invalid, onChangeTyped, setFocused, onSelect, width, height, styles: s, testID,
+}: {
+  part: ClockMode;
+  typing: boolean;
+  active: boolean;
+  text: string;
+  typed: string;
+  invalid: boolean;
+  onChangeTyped: (text: string) => void;
+  setFocused: Dispatch<SetStateAction<ClockMode | null>>;
+  onSelect: (part: ClockMode) => void;
+  width: number;
+  height: number;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  const label = t(part === "hour" ? "picker.hour" : "picker.minute");
+  if (typing) {
+    return (
+      <View style={s.field}>
+        <TextInput
+          value={typed}
+          onChangeText={onChangeTyped}
+          onFocus={() => setFocused(part)}
+          onBlur={() => setFocused((current) => (current === part ? null : current))}
+          keyboardType="number-pad"
+          maxLength={2}
+          selectTextOnFocus
+          autoFocus={part === "hour"}
+          maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+          style={[
+            s.box,
+            s.boxInput,
+            { width, height },
+            active && s.boxActive,
+            active && s.boxInputFocused,
+            invalid && s.boxInvalid,
+          ]}
+          accessibilityLabel={label}
+          testID={`${testID}-${part}-input`}
+        />
+        <Text style={s.fieldCaption}>{label}</Text>
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => {
+        if (!active) selection();
+        onSelect(part);
+      }}
+      style={[s.box, { width, height }, active && s.boxActive]}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}, ${text}`}
+      accessibilityState={{ selected: active }}
+      testID={`${testID}-${part}`}
+    >
+      <Text
+        style={[s.boxText, active && s.boxTextActive]}
+        maxFontSizeMultiplier={DYNAMIC_TYPE_PICKER_MAX}
+      >
+        {text}
+      </Text>
+    </Pressable>
+  );
+}
+
+/** AM over PM beside the boxes, on a 12-hour clock. */
+function PeriodToggle({ pm, periods, height, onPick, styles: s, testID }: {
+  pm: boolean;
+  periods: { am: string; pm: string };
+  height: number;
+  onPick: (pm: boolean) => void;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  return (
+    <View style={[s.period, { height }]} accessibilityRole="radiogroup">
+      {([false, true] as const).map((isPm) => (
+        <Pressable
+          key={isPm ? "pm" : "am"}
+          onPress={() => onPick(isPm)}
+          style={[s.periodHalf, isPm && s.periodSplit, pm === isPm && s.periodActive]}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: pm === isPm }}
+          testID={`${testID}-${isPm ? "pm" : "am"}`}
+        >
+          <Text style={[s.periodText, pm === isPm && s.periodTextActive]}>
+            {isPm ? periods.pm : periods.am}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
   );
 }
 

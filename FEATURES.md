@@ -725,8 +725,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   search; a heading, a kind of thing, a bare URL, a name's second mark and a mark inside a card
   or draft keep only their words, and maths, code and a target that is no web address are left
   as written. While a reply streams the phone draws a mark as its words; the server's link
-  appears when it is saved. Every link a reply shows looks one way, the text's colour with a
-  dotted underline (the retired `places` card's look, 2026-11-27); a saved `places` card, or
+  appears when it is saved. Every link a reply shows looks one way: blue, the app's accent, with
+  no underline; a list item's name with its description after it goes on its own line, the
+  description under it (`lib/markdown/nameLines.ts`). A saved `places` card, or
   its venue list fenced as `json`, is dropped. Layout fences
   (`comparison`, `keyvalue`, `quote`, `clock`, `callout`)
   still render for history; the prompt must not choose them. A `>` quote card is

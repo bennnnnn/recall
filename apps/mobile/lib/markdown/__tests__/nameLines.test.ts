@@ -1,15 +1,22 @@
+import nameLinks from "../../../../../docs/fixtures/name_links.json";
 import { nameLines } from "@/lib/markdown/nameLines";
+import { isLinkableName } from "@/lib/markdown/replyLinks";
 
 const URL = "https://www.google.com/maps/search/?api=1&query=OPA";
+const NAME_LINK_MARKDOWN = nameLinks.markdown as { id: string; markdown: string; words: string; url: string }[];
+const NAMES = nameLinks.names as { words: string; name: boolean }[];
 
 describe("nameLines", () => {
   it.each([
     ["a bold link, a dash", `1. **[OPA!](${URL})** - Greek fare.`, `1. **[OPA!](${URL})**\n\n   Greek fare.`],
     ["an en dash", `1. **[OPA!](${URL})** – Greek fare.`, `1. **[OPA!](${URL})**\n\n   Greek fare.`],
     ["a colon in the bold", `- **[OPA!](${URL}):** Greek fare.`, `- **[OPA!](${URL}):**\n\n  Greek fare.`],
-    ["bold inside the link", `2. [**OPA!**](${URL}) — Greek fare.`, `2. [**OPA!**](${URL})\n\n   Greek fare.`],
+    ["bold inside the link", `2. [**OPA!**](${URL}) — Greek fare.`, `2. **[OPA!](${URL})**\n\n   Greek fare.`],
+    ["a bare link", `1. [OPA!](${URL}) — Greek fare.`, `1. **[OPA!](${URL})**\n\n   Greek fare.`],
     ["a streaming name's mark", `1. **[OPA!](check "Avon")** - Greek fare.`, `1. **[OPA!](check "Avon")**\n\n   Greek fare.`],
     ["a paragraph, no list", `**[OPA!](${URL})** - Greek fare.`, `**[OPA!](${URL})**\n\nGreek fare.`],
+    ["a target with brackets", "1. **[Foo](https://en.wikipedia.org/wiki/Foo_(bar))** - a page.",
+      "1. **[Foo](https://en.wikipedia.org/wiki/Foo_(bar))**\n\n   a page."],
   ])("puts the name on its own line: %s", (_what, input, output) => {
     expect(nameLines(input)).toBe(output);
   });
@@ -19,8 +26,39 @@ describe("nameLines", () => {
     ["a link inside a sentence", `Try [OPA!](${URL}) - it is good.`],
     ["a name with nothing after it", `1. **[OPA!](${URL})**`],
     ["a name with no separator", `1. **[OPA!](${URL})** has Greek fare.`],
+    ["a mark that names nothing", "1. **[a taqueria](check)** - tacos."],
   ])("leaves %s as it is", (_what, input) => {
     expect(nameLines(input)).toBe(input);
+  });
+
+  it("splits a name's first mark only: the server links a name once", () => {
+    const input = "1. **[OPA!](check)** - Greek fare.\n2. **[OPA!](check)** - again.";
+    expect(nameLines(input)).toBe("1. **[OPA!](check)**\n\n   Greek fare.\n2. **[OPA!](check)** - again.");
+  });
+
+  // The streamed reply (its marks) and the saved one (the server's addresses) lay each name
+  // out the same way, so nothing moves when the reply settles.
+  it.each(NAME_LINK_MARKDOWN.map((c) => [c.id, c] as const))(
+    "%s: streamed and saved split alike",
+    (_id, c) => {
+      const saved = c.markdown.replace(/\]\((?:[^()\n]|\([^()\n]*\))*\)/, `](${c.url})`);
+      const lines = (text: string, streaming = false) => nameLines(text, { streaming }).split("\n").length;
+      expect(lines(c.markdown, true)).toBe(lines(saved));
+    },
+  );
+
+  // The API's `is_a_name` answers the same cases (test_reply_links.py).
+  it.each(NAMES.map((c) => [c.words, c.name] as const))("%s names a thing: %s", (words, name) => {
+    expect(isLinkableName(words)).toBe(name);
+  });
+
+  it("while streaming, splits an address the model wrote only when it is a search or Maps link", () => {
+    const written = "1. **[OPA!](https://opa-site.com)** - Greek fare.";
+    // The server keeps it only when the turn's results gave it; the saved reply's links are its own.
+    expect(nameLines(written, { streaming: true })).toBe(written);
+    expect(nameLines(written)).toBe("1. **[OPA!](https://opa-site.com)**\n\n   Greek fare.");
+    expect(nameLines(`1. **[OPA!](${URL})** - Greek fare.`, { streaming: true }))
+      .toBe(`1. **[OPA!](${URL})**\n\n   Greek fare.`);
   });
 
   it("leaves code alone", () => {

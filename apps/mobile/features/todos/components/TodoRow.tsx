@@ -1,5 +1,5 @@
 import { memo, useMemo } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 import Swipeable from "react-native-gesture-handler/ReanimatedSwipeable";
 import Animated, { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
@@ -78,6 +78,8 @@ const rowStyles = StyleSheet.create({
   metaText: { flexShrink: 1 },
 });
 
+type TodosStyles = ReturnType<typeof makeTodosStyles>;
+
 const actionStyles = StyleSheet.create({
   // A row, so the action stretches to the row's height.
   wrap: { flexDirection: "row" },
@@ -94,6 +96,156 @@ function completedMeta(iso: string | null | undefined, section: TodoSection, t: 
   if (section !== "done_earlier") return t("todos.done_at", { time: formatDate(done, "time") });
   const sameYear = done.getFullYear() === new Date().getFullYear();
   return t("todos.done_on", { date: formatDate(done, sameYear ? "monthDay" : "monthDayYear") });
+}
+
+/**
+ * The line under an open to-do's words: its category, in Overdue its date, and its repeat; a
+ * completed one's when it was done.
+ */
+function rowMeta(todo: Todo, section: TodoSection, due: Date | null, t: Translate): string | null {
+  if (todo.checked) return completedMeta(todo.updated_at, section, t);
+  const parts: string[] = [];
+  const category = categoryText(todo.topic, t);
+  if (category) parts.push(category);
+  if (section === "overdue" && due) parts.push(formatDate(due, "weekdayDate"));
+  if (todo.recurrence_rule) parts.push(t(`todos.repeat_${todo.recurrence_rule}`));
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** The time's ink: primary later today, the text ink on a lit row, else late or later. */
+function timeTone(s: TodosStyles, section: TodoSection, overdue: boolean, lit: boolean) {
+  if (section === "today" && !overdue) return s.todoTimeToday;
+  if (lit) return s.todoInkLit;
+  return overdue ? s.todoTimeOverdue : s.todoTimeLater;
+}
+
+/** The row's checkbox: a spinner while it saves. */
+function RowCheckbox({ todo, busy, marked, lit, onPress }: {
+  todo: Todo;
+  busy?: boolean;
+  marked: boolean;
+  lit: boolean;
+  onPress: () => void;
+}) {
+  const C = useTheme();
+  const s = useMemo(() => makeTodosStyles(C), [C]);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={10}
+      style={s.checkbox}
+      disabled={busy}
+      accessibilityRole="checkbox"
+      accessibilityLabel={todo.content}
+      accessibilityState={{ checked: todo.checked, disabled: busy, busy }}
+    >
+      {busy ? (
+        <ActivityIndicator size="small" color={C.primary} />
+      ) : (
+        <Icon
+          name={marked ? "check-circle-filled" : "circle"}
+          size={IconSize.md}
+          color={marked ? C.primary : lit ? C.textSecondary : C.textTertiary}
+        />
+      )}
+    </Pressable>
+  );
+}
+
+/** The row's time at its end, after a dot when it is late. */
+function RowTime({ timeLabel, overdue, tone }: {
+  timeLabel: string | null;
+  overdue: boolean;
+  tone: StyleProp<TextStyle>;
+}) {
+  const C = useTheme();
+  const s = useMemo(() => makeTodosStyles(C), [C]);
+  return (
+    <View style={s.todoTimeWrap}>
+      {overdue ? (
+        // A small dot says late; the time keeps its usual ink. The red alarm mark scolded.
+        <View style={[s.todoOverdueDot, { backgroundColor: C.warning }]} testID="todo-overdue-mark" />
+      ) : null}
+      {timeLabel ? <Text style={[s.todoTime, tone]} numberOfLines={1}>{timeLabel}</Text> : null}
+    </View>
+  );
+}
+
+/** A done to-do's checklist count and the row's details, in one line under its words. */
+function RowMetaLine({ meta, progress, lit }: {
+  meta: string | null;
+  progress: { done: number; total: number } | null;
+  lit: boolean;
+}) {
+  const { t } = useTranslation();
+  const C = useTheme();
+  const s = useMemo(() => makeTodosStyles(C), [C]);
+  return (
+    <View style={rowStyles.metaLine}>
+      {progress ? (
+        // Its checklist: done of all, beside the line's other details.
+        <View
+          style={rowStyles.progress}
+          accessible
+          accessibilityLabel={t("todos.subtask_progress_spoken", { done: progress.done, total: progress.total })}
+          testID="todo-subtask-progress"
+        >
+          <Icon name="list" size={IconSize.xxs} color={lit ? C.text : C.textSecondary} />
+          <Text style={[s.todoMeta, lit && s.todoInkLit]}>{`${progress.done}/${progress.total}`}</Text>
+        </View>
+      ) : null}
+      {meta ? (
+        <Text style={[s.todoMeta, lit && s.todoInkLit, rowStyles.metaText]} numberOfLines={1}>
+          {meta}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+/** An open to-do's checklist under it, each line ticked on its own. */
+function RowSubtasks({ todo, lines, lit, busy, selecting, onToggleSubtask }: {
+  todo: Todo;
+  lines: NonNullable<Todo["subtasks"]>;
+  lit: boolean;
+  busy?: boolean;
+  selecting: boolean;
+  onToggleSubtask?: (todo: Todo, subtaskId: string) => void;
+}) {
+  const C = useTheme();
+  return (
+    <View style={rowStyles.subtasks}>
+      {lines.map((item) => (
+        <Pressable
+          key={item.id}
+          style={rowStyles.subtask}
+          hitSlop={Space.xxs}
+          disabled={busy || selecting || !onToggleSubtask}
+          onPress={() => {
+            selection();
+            onToggleSubtask?.(todo, item.id);
+          }}
+          accessibilityRole="checkbox"
+          accessibilityLabel={item.content}
+          accessibilityState={{ checked: item.checked, disabled: busy || selecting }}
+          testID={`todo-subtask-${item.id}`}
+        >
+          <Icon
+            name={item.checked ? "check-circle-filled" : "circle"}
+            size={IconSize.sm}
+            color={item.checked ? C.primary : lit ? C.textSecondary : C.textTertiary}
+          />
+          <Text
+            style={[rowStyles.subtaskText, { color: lit || !item.checked ? C.text : C.textSecondary },
+              item.checked && rowStyles.subtaskDone]}
+            numberOfLines={2}
+          >
+            {item.content}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
 }
 
 export const TodoRow = memo(function TodoRow({
@@ -129,15 +281,7 @@ export const TodoRow = memo(function TodoRow({
   // in Completed, only its count.
   const lines = !todo.checked ? (todo.subtasks ?? []) : [];
   const progress = todo.checked ? subtaskProgress(todo) : null;
-  const meta = (() => {
-    if (todo.checked) return completedMeta(todo.updated_at, section, t);
-    const parts: string[] = [];
-    const category = categoryText(todo.topic, t);
-    if (category) parts.push(category);
-    if (section === "overdue" && dueOk && due) parts.push(formatDate(due, "weekdayDate"));
-    if (todo.recurrence_rule) parts.push(t(`todos.repeat_${todo.recurrence_rule}`));
-    return parts.length ? parts.join(" · ") : null;
-  })();
+  const meta = rowMeta(todo, section, dueOk ? due : null, t);
 
   // A date alone has no time to show: its day heading, or in Overdue the date, says when.
   const timeLabel = !todo.checked && dueOk && due && !isDateOnly(todo) ? formatDate(due, "time") : null;
@@ -150,36 +294,11 @@ export const TodoRow = memo(function TodoRow({
   // primary) and its empty checkbox the secondary ink; the danger mark says overdue in both
   // states, so lighting a row never reflows it.
   const lit = Boolean(highlighted) || selected;
-  const timeTone = section === "today" && !overdue
-    ? s.todoTimeToday
-    : lit
-      ? s.todoInkLit
-      : overdue
-        ? s.todoTimeOverdue
-        : s.todoTimeLater;
 
   const row = (
     <View style={[highlighted && s.todoRowHighlighted, selected && s.todoRowSelected]}>
     <View style={s.todoRow}>
-      <Pressable
-        onPress={choose}
-        hitSlop={10}
-        style={s.checkbox}
-        disabled={busy}
-        accessibilityRole="checkbox"
-        accessibilityLabel={todo.content}
-        accessibilityState={{ checked: todo.checked, disabled: busy, busy }}
-      >
-        {busy ? (
-          <ActivityIndicator size="small" color={C.primary} />
-        ) : (
-          <Icon
-            name={marked ? "check-circle-filled" : "circle"}
-            size={IconSize.md}
-            color={marked ? C.primary : lit ? C.textSecondary : C.textTertiary}
-          />
-        )}
-      </Pressable>
+      <RowCheckbox todo={todo} busy={busy} marked={marked} lit={lit} onPress={choose} />
       <Pressable
         style={s.todoMain}
         onPress={() => {
@@ -194,70 +313,14 @@ export const TodoRow = memo(function TodoRow({
         <Text style={[s.todoText, todo.checked && s.todoDone, lit && s.todoInkLit]} numberOfLines={3}>
           {todo.content}
         </Text>
-        {meta || progress ? (
-          <View style={rowStyles.metaLine}>
-            {progress ? (
-              // Its checklist: done of all, beside the line's other details.
-              <View
-                style={rowStyles.progress}
-                accessible
-                accessibilityLabel={t("todos.subtask_progress_spoken", { done: progress.done, total: progress.total })}
-                testID="todo-subtask-progress"
-              >
-                <Icon name="list" size={IconSize.xxs} color={lit ? C.text : C.textSecondary} />
-                <Text style={[s.todoMeta, lit && s.todoInkLit]}>{`${progress.done}/${progress.total}`}</Text>
-              </View>
-            ) : null}
-            {meta ? (
-              <Text style={[s.todoMeta, lit && s.todoInkLit, rowStyles.metaText]} numberOfLines={1}>
-                {meta}
-              </Text>
-            ) : null}
-          </View>
-        ) : null}
+        {meta || progress ? <RowMetaLine meta={meta} progress={progress} lit={lit} /> : null}
       </Pressable>
       {timeLabel || overdue ? (
-        <View style={s.todoTimeWrap}>
-          {overdue ? (
-            // A small dot says late; the time keeps its usual ink. The red alarm mark scolded.
-            <View style={[s.todoOverdueDot, { backgroundColor: C.warning }]} testID="todo-overdue-mark" />
-          ) : null}
-          {timeLabel ? <Text style={[s.todoTime, timeTone]} numberOfLines={1}>{timeLabel}</Text> : null}
-        </View>
+        <RowTime timeLabel={timeLabel} overdue={overdue} tone={timeTone(s, section, overdue, lit)} />
       ) : null}
     </View>
     {lines.length ? (
-      <View style={rowStyles.subtasks}>
-        {lines.map((item) => (
-          <Pressable
-            key={item.id}
-            style={rowStyles.subtask}
-            hitSlop={Space.xxs}
-            disabled={busy || selecting || !onToggleSubtask}
-            onPress={() => {
-              selection();
-              onToggleSubtask?.(todo, item.id);
-            }}
-            accessibilityRole="checkbox"
-            accessibilityLabel={item.content}
-            accessibilityState={{ checked: item.checked, disabled: busy || selecting }}
-            testID={`todo-subtask-${item.id}`}
-          >
-            <Icon
-              name={item.checked ? "check-circle-filled" : "circle"}
-              size={IconSize.sm}
-              color={item.checked ? C.primary : lit ? C.textSecondary : C.textTertiary}
-            />
-            <Text
-              style={[rowStyles.subtaskText, { color: lit || !item.checked ? C.text : C.textSecondary },
-                item.checked && rowStyles.subtaskDone]}
-              numberOfLines={2}
-            >
-              {item.content}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <RowSubtasks todo={todo} lines={lines} lit={lit} busy={busy} selecting={selecting} onToggleSubtask={onToggleSubtask} />
     ) : null}
     </View>
   );
