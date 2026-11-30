@@ -167,10 +167,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (LOCAL_PLACES_FORMAT_HINT; the owner, 2026-11-27); then chat only reading to-dos (owner,
 # 2026-11-27): one rule for a to-do change (TODO_CHANGE_RULE) in the opening rules, the To-do
 # hint and a multi-part message's reminder part; then the prompt trim (2026-11-30): the same
-# rules said shorter, with duplicates within one turn's prompt said once.
-_RULES = 234
-_RULE_GRAMS = 19678
-_RULE_GRAMS_SHA = "a95160b539e33043"
+# rules said shorter, with duplicates within one turn's prompt said once, and a maths,
+# physics or chemistry turn's own format contract and baseline (SUBJECT_FORMAT_CONTRACT,
+# WORKED_SUBJECT_BASELINE, CALCULATION_INK_RULE).
+_RULES = 241
+_RULE_GRAMS = 19708
+_RULE_GRAMS_SHA = "739430a7fcb19ec3"
 
 
 def _rules() -> list[str]:

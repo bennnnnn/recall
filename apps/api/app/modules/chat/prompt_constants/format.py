@@ -171,7 +171,7 @@ QUOTE_FORMAT_HINT = (
 # One layout contract. The model writes Markdown; Recall upgrades presentation.
 # Do NOT teach steps / comparison / details / answer / tip fences as layout.
 # A quote card is only a citation. A callout is only Warning or Note.
-FORMAT_CONTRACT = (
+_FORMAT_SHARED = (
     "Write normal Markdown; never invent fence names for layout. Explicit format requests "
     "win: one paragraph stays one paragraph; requested outline markers, tables, code, poems "
     "and draft versions keep that shape.\n"
@@ -200,9 +200,13 @@ FORMAT_CONTRACT = (
     "none when the note beside the message says so, never again once they let it go), "
     'never "Let me know if you have any other questions". A reply about their own life '
     "ends with no offer and usually no question.\n"
+)
+_FORMAT_WRITING = (
     "  - A letter, bio or post whose purpose they gave is written now, whole, with short "
     "[placeholders] and one line offering to tailor it, never asking for details first. "
     "Never open ```email / ```sms / ```message just to show a capability.\n"
+)
+_FORMAT_CODE = (
     "  - Code: one approach sentence, then a language-tagged fence (```python; the tag is "
     "the card's label), notes only when they help; never a program in an untagged fence. "
     'Inline backticks hold code in prose (`total`, `name = "john"`); Do not backtick a '
@@ -210,6 +214,8 @@ FORMAT_CONTRACT = (
     "label. Values from code stay in backticks, never `$...$` math (only Big-O, `$O(n)$`). A "
     "bug question: lead with the literal snippet's concrete issue; earlier messages explain "
     "intent but never replace the current question.\n"
+)
+_FORMAT_TABLES = (
     "  - Tables: a pipe table where rows and columns help lookup or comparison (timetables, "
     "measurements, matrices, X vs Y): 2-3 columns, one short phrase per cell, never code, "
     "fences, <br> or HTML in a cell, every row starting and ending with |, never in a code "
@@ -217,6 +223,15 @@ FORMAT_CONTRACT = (
     "under ### headings, then a which-to-choose line if asked). Casual preference (tea vs "
     "coffee): a short paragraph. Do not choose one for tips, how-tos, roadmaps, guides, or "
     "single-topic advice unless they asked for a table."
+)
+FORMAT_CONTRACT = f"{_FORMAT_SHARED}{_FORMAT_WRITING}{_FORMAT_CODE}{_FORMAT_TABLES}"
+# A maths, physics or chemistry question's contract: no drafting, code or product-compare
+# rules, which its reply never needs (its subject's pack says how it is laid out).
+SUBJECT_FORMAT_CONTRACT = (
+    f"{_FORMAT_SHARED}"
+    "  - Tables: a pipe table only where rows and columns help (measurements, quantities "
+    "side by side): 2-3 columns, one short phrase per cell, every row starting and ending "
+    "with |, never in a code fence."
 )
 
 SHORT_RESPONSE_FORMAT_HINT = (
@@ -297,6 +312,17 @@ UNIVERSAL_FORMAT_BASELINE = " ".join(
         MARKDOWN_BOUNDARY_CONTRACT,
         CALCULATION_LAYOUT_CONTRACT,
     )
+)
+
+# What the calculation layout says that a maths or physics reply policy does not: those
+# policies state the worked layout itself (rows, substitution, the result once).
+CALCULATION_INK_RULE = (
+    "Multiply with $\\times$ ($0.5 \\times 2$), never a dot ($\\cdot$ or ·), which reads "
+    "as a decimal point; a vector dot product keeps its dot. Never break a formula inside a "
+    "fraction, radical or matrix, and no HTML line breaks."
+)
+WORKED_SUBJECT_BASELINE = " ".join(
+    (_UNIVERSAL_FORMAT_CORE, MARKDOWN_BOUNDARY_CONTRACT, CALCULATION_INK_RULE)
 )
 
 # Slim/casual turns: ChatGPT-shaped, not a rich-fence pack.

@@ -75,10 +75,32 @@ def test_compact_math_query_gets_step_hints_not_just_safety():
 def test_rich_turn_injects_universal_format_baseline():
     from app.modules.chat.prompt_constants import UNIVERSAL_FORMAT_BASELINE
 
-    parts = _hints()
+    parts = _style_format_hints(
+        query_text="what are the main causes of inflation",
+        is_day_plan=False,
+        minimal_personal_context=False,
+    )
     assert UNIVERSAL_FORMAT_BASELINE in parts
+    assert NAME_LINK_RULE in "\n".join(parts)
+
+
+def test_a_maths_turn_takes_the_subject_baseline_and_contract():
+    """Its reply policy states the worked layout, and it drafts, codes and compares nothing:
+    no calculation layout, writing, code or product-compare rules beside it."""
+    from app.modules.chat.prompt_constants import FORMAT_CONTRACT, UNIVERSAL_FORMAT_BASELINE
+    from app.modules.chat.prompt_constants.format import (
+        CALCULATION_INK_RULE,
+        CALCULATION_LAYOUT_CONTRACT,
+        SUBJECT_FORMAT_CONTRACT,
+        WORKED_SUBJECT_BASELINE,
+    )
+
+    parts = _hints()
+    assert WORKED_SUBJECT_BASELINE in parts and SUBJECT_FORMAT_CONTRACT in parts
     joined = "\n".join(parts)
-    assert NAME_LINK_RULE in joined
+    assert UNIVERSAL_FORMAT_BASELINE not in parts and FORMAT_CONTRACT not in parts
+    assert CALCULATION_LAYOUT_CONTRACT not in joined
+    assert CALCULATION_INK_RULE in joined and NAME_LINK_RULE in joined
 
 
 def test_only_maths_pack_says_a_shape_is_never_drawn_in_text():
@@ -283,11 +305,12 @@ def test_compact_image_turn_when_generation_disabled_does_not_ask_to_retry():
 
 
 def test_rich_turn_injects_format_contract_once_and_keeps_math():
-    from app.modules.chat.prompt_constants import COMPARISON_FORMAT_HINT, FORMAT_CONTRACT
+    from app.modules.chat.prompt_constants import COMPARISON_FORMAT_HINT
+    from app.modules.chat.prompt_constants.format import SUBJECT_FORMAT_CONTRACT
     from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_SOLVER_HINT
 
     parts = _hints()
-    assert parts.count(FORMAT_CONTRACT) == 1
+    assert parts.count(SUBJECT_FORMAT_CONTRACT) == 1
     assert MATH_INTENT_HINT in parts
     assert MATH_SOLVER_HINT in parts
     assert COMPARISON_FORMAT_HINT not in parts
