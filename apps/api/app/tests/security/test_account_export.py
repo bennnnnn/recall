@@ -74,9 +74,7 @@ async def test_export_includes_profile_all_memory_and_every_owned_record(world: 
     assert "Muted fact" in texts and f"User is planning {data.secret_word}" in texts
     secret = next(m for m in memories if m["text"].endswith(data.secret_word))
     assert secret["topic"] == data.area_key and secret["status"] == "active"
-    assert export["memory_areas"] == [
-        {"key": data.area_key, "title": f"Project {data.secret_word}", "summary": ""}
-    ]
+    assert "memory_areas" not in export
 
     [chat] = export["chats"]
     assert chat["archived"] is True

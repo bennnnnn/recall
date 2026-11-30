@@ -8,7 +8,7 @@ from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.memory.erase as erase
-from app.models.orm import Memory, MemoryArea, User
+from app.models.orm import Memory, User
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
 from app.modules.memory.topics import FALLBACK_TOPIC, STANDARD_BY_KEY
 from app.modules.memory.writes_repository import MemoryFactWrite as MemoryFactWrite
@@ -83,14 +83,6 @@ async def list_embed_state(
     return [(row[0], row[1], bool(row[2]), row[3]) for row in result.all()]
 
 
-async def list_areas(session: AsyncSession, user_id: UUID) -> list[MemoryArea]:
-    """The old area pages' title rows, read only for the data export until the table goes."""
-    result = await session.execute(
-        select(MemoryArea).where(MemoryArea.user_id == user_id).order_by(MemoryArea.title.asc())
-    )
-    return list(result.scalars().all())
-
-
 async def delete_topic(
     session: AsyncSession,
     user_id: UUID,
@@ -110,9 +102,6 @@ async def delete_topic(
         CursorResult[Any],
         await session.execute(delete(Memory).where(Memory.user_id == user_id, shown)),
     )
-    if topic == FALLBACK_TOPIC:
-        # Every area fact went with Other: the old pages' own titles and summaries go too.
-        await session.execute(delete(MemoryArea).where(MemoryArea.user_id == user_id))
     if commit:
         await session.commit()
     else:
@@ -187,8 +176,6 @@ async def delete_all_for_user(
         CursorResult[Any],
         await session.execute(delete(Memory).where(Memory.user_id == user_id)),
     )
-    # The old area pages' title rows, until the table goes.
-    await session.execute(delete(MemoryArea).where(MemoryArea.user_id == user_id))
     # With every fact gone, past-chat recall must not repeat any of them. Here, not at
     # the top: chat's history index loads modules that read memory.
     from app.modules.conversation import history_rag

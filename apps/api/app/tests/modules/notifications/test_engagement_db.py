@@ -190,9 +190,9 @@ async def test_no_nudge(db_session, fake_redis, columns):
 @pytest.mark.parametrize(
     "idle_days, columns, read",
     [
-        # Quiet past any nudge: not read every half hour for good.
-        (31, {}, False),
-        (29, {}, True),
+        # Long quiet is no stop: only three unanswered pushes stop the nudges.
+        (90, {}, True),
+        (1, {}, False),  # not quiet long enough for any nudge
         # A follow-up question went since the last turn: nothing new until the next turn.
         (6, {"nudge_kind": "follow_up", "nudge_pushed_at": NOW - timedelta(days=1)}, False),
         # One before the last turn says nothing.
