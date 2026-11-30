@@ -19,10 +19,10 @@ import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { useCopyText } from "@/ui/share/useCopyText";
 
 /**
- * Settings → Help: write to support, report a problem, send feedback. Each is an email
- * to the configured support address; a build without one says so instead of opening
- * a share sheet that reaches nobody. With no mail app, the address (and a report's
- * details) is copied for any email app instead.
+ * Settings → Help: one way to reach help, Contact support, an email to the configured
+ * support address with the app's version, plan and language; a build without one says
+ * so instead of opening a share sheet that reaches nobody. With no mail app, the address
+ * is copied for any email app instead.
  */
 export default function HelpScreen() {
   const { user } = useAuth();
