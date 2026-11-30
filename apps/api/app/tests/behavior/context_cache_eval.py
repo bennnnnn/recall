@@ -29,7 +29,7 @@ import statistics
 import sys
 from collections import defaultdict
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +54,21 @@ _HERE = Path(__file__).parent
 STABLE_TOKENS = 1_416
 TURN_RULES_TOKENS = 3_512
 CONTEXT_TOKENS = 1_249
+# Each kind of turn's rules (characters / 4, the same day): a chat that moves between kinds
+# sends another rules message on each switch.
+RULES_BY_KIND = {
+    "everyday": 1_610,
+    "steps": 1_866,
+    "code": 3_416,
+    "maths": 3_227,
+    "physics": 2_894,
+    "draft": 3_719,
+}
+# Where ``prompt_builder`` puts the turn's rules: before the history. After it, a turn of
+# another kind would still reuse the cached history, but the rules would be sent uncached on
+# every turn: on the real chat's own sequence of rules (37 switches in 80 turns) that read
+# 47% from the cache against 51%, and 48% against 82% on a chat of one kind (2026-11-30).
+RULES_AFTER_HISTORY = False
 # Each fold adds its facts and topic lines; ``SUMMARY_MAX_CHARS`` (6000) holds it to ~1.5k.
 SUMMARY_FOLD_TOKENS = 120
 SUMMARY_MAX_TOKENS = 1_500
@@ -197,16 +212,29 @@ def _compact(chat: _Chat, policy: Policy) -> None:
         chat.fold_to(total - keep)
 
 
-def _prompt(chat: _Chat, policy: Policy, turn: int) -> list[tuple[str, int]]:
+def _prompt(
+    chat: _Chat, policy: Policy, turn: int, kind: str | None = None, *, rules_after: bool
+) -> list[tuple[str, int]]:
     """The prompt as segments: a provider's cache serves the run that repeats the last
-    prompt's from the start. The summary lives in the turn's system message, so a fold
-    changes it; the context carries the clock, new on every turn, and goes just before the
-    turn's own line, as ``prompt_builder`` puts it, so the next turn reuses none of that line."""
-    rules = TURN_RULES_TOKENS + chat.summary_tokens
+    prompt's from the start. A fold changes the summary; the context carries the clock, new
+    on every turn, and goes just before the turn's own line, as ``prompt_builder`` puts it,
+    so the next turn reuses none of that line. ``kind``: the turn's kind of rules (one kind
+    for the whole chat when None); ``rules_after``: the rules after the history, the summary
+    alone before it."""
+    rules = RULES_BY_KIND[kind] if kind else TURN_RULES_TOKENS
     history = _history(chat, policy)
+    if rules_after:
+        return [
+            ("stable", STABLE_TOKENS),
+            (f"summary{chat.summary_version}", chat.summary_tokens),
+            *history[:-1],
+            (f"rules-{kind}-{turn}", rules),
+            (f"context{turn}", CONTEXT_TOKENS),
+            *history[-1:],
+        ]
     return [
         ("stable", STABLE_TOKENS),
-        (f"rules+summary{chat.summary_version}", rules),
+        (f"rules-{kind}+summary{chat.summary_version}", rules + chat.summary_tokens),
         *history[:-1],
         (f"context{turn}", CONTEXT_TOKENS),
         *history[-1:],
@@ -237,7 +265,13 @@ class Result:
         return paid / 1_000_000 * INPUT_PRICE_PER_M
 
 
-def simulate(turns: list[tuple[str, str]], policy: Policy) -> Result:
+def simulate(
+    turns: list[tuple[str, str]],
+    policy: Policy,
+    kinds: list[str] | None = None,
+    *,
+    rules_after: bool = RULES_AFTER_HISTORY,
+) -> Result:
     chat = _Chat()
     previous: list[tuple[str, int]] = []
     totals: list[int] = []
@@ -246,7 +280,8 @@ def simulate(turns: list[tuple[str, str]], policy: Policy) -> Result:
     verbatim_tokens: list[int] = []
     for index, (user, reply) in enumerate(turns):
         chat.rows.append(_Row(len(chat.rows), "user", user))
-        prompt = _prompt(chat, policy, index)
+        kind = kinds[index % len(kinds)] if kinds else None
+        prompt = _prompt(chat, policy, index, kind, rules_after=rules_after)
         history = [seg for seg in prompt if seg[0].startswith(("row", "gap"))]
         verbatim.append(sum(1 for seg in history if seg[0].startswith("row")))
         verbatim_tokens.append(sum(seg[1] for seg in history))
@@ -304,6 +339,30 @@ def _print_table(title: str, results: list[Result]) -> None:
             f"{r.cacheable / r.total_input:.0%} | ${r.cost(1.0):.3f} | ${r.cost(0.25):.3f} | "
             f"${r.cost(0.10):.3f} |"
         )
+
+
+def mixed_kinds(count: int, seed: int = 11, stay: float = 0.6) -> list[str]:
+    """A chat that moves between kinds of turn: each turn keeps the last one's kind with
+    probability ``stay``, else takes any kind."""
+    rng = random.Random(seed)  # noqa: S311 - a repeatable synthetic chat, not a secret
+    kinds = list(RULES_BY_KIND)
+    out = [kinds[0]]
+    while len(out) < count:
+        out.append(out[-1] if rng.random() < stay else rng.choice(kinds))
+    return out
+
+
+def run_layouts() -> list[Result]:
+    """The shipped history policy with the turn's rules before the history and after it, on
+    a chat of one kind and on the same chat moving between kinds."""
+    policy = shipped_policy()
+    turns = replay_turns()
+    out = []
+    for label, kinds in (("one kind", None), ("mixed kinds", mixed_kinds(len(turns)))):
+        for after in (False, True):
+            name = f"{label}, rules {'after' if after else 'before'} the history"
+            out.append(simulate(turns, replace(policy, name=name), kinds, rules_after=after))
+    return out
 
 
 def run_sim(policies: Iterable[Policy] = POLICIES) -> dict[str, list[Result]]:
@@ -385,6 +444,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "sim":
         for title, results in run_sim().items():
             _print_table(title, results)
+        _print_table("Real chat, the turn's rules before or after the history", run_layouts())
         return
     stream = open(args.path, encoding="utf-8") if args.path else sys.stdin
     with stream:
