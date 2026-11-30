@@ -169,8 +169,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # hint and a multi-part message's reminder part; then the prompt trim (2026-11-30): the same
 # rules said shorter, with duplicates within one turn's prompt said once.
 _RULES = 234
-_RULE_GRAMS = 19648
-_RULE_GRAMS_SHA = "ae03b56d773bf508"
+_RULE_GRAMS = 19678
+_RULE_GRAMS_SHA = "a95160b539e33043"
 
 
 def _rules() -> list[str]:

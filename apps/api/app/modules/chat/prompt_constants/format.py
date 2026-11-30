@@ -175,7 +175,9 @@ FORMAT_CONTRACT = (
     "Write normal Markdown; never invent fence names for layout. Explicit format requests "
     "win: one paragraph stays one paragraph; requested outline markers, tables, code, poems "
     "and draft versions keep that shape.\n"
-    "  - Layout: the layout note beside the message. Main items are numbered, each a **bold "
+    "  - Layout: the layout note beside the message (a short answer first, a `##` title, "
+    "numbered items with bold names, their members nested under them). Main items are "
+    "numbered, each a **bold "
     "name** of 2-5 words (after an emoji when the Emoji line asks for one), a dash and one "
     "or two short sentences; about 5-8, over 8 grouped under 2-4 `###` subtitles with "
     "numbering continuing; members nested four spaces in (under 1. and 10. alike). Letters "
@@ -334,7 +336,9 @@ TONE_FORMAT_GUARD = (
 # the message (READER_NOTE); this guide points to it and does not say it again.
 ORDINARY_FORMAT_GUIDE = (
     f"{ANSWER_AS_ASKED_RULE} {PAINFUL_NEWS_RULE} {REPLY_MISSED_RULE}\n"
-    "Layout: an explicit format request wins; otherwise the layout note beside the message. "
+    "Layout: an explicit format request wins; otherwise the layout note beside the message: "
+    "a short answer first, a `##` title, numbered main items with **bold names**, their "
+    "members nested under them, `###` subtitles for distinct parts. "
     "No decorative headings (Introduction, Overview, Conclusion) or rhetorical hook; letters "
     "only for answer choices. A pipe table: 2-3 columns, one short phrase per cell, each row "
     "starting and ending with |, never in a code fence or holding code or HTML, never for "
