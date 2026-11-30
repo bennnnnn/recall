@@ -75,8 +75,18 @@ describe("splitTtsChunks", () => {
     expect(chunks.join(" ")).toBe(`${first} ${rest}`);
   });
 
+  it("keeps a short reply with no sentence end in range as one clip", () => {
+    const reply = "Here's a quick answer about your trip to Rome tonight, enjoy it! 🎉";
+    expect(splitTtsChunks(reply)).toEqual([reply]);
+    const unended = "Sure thing, the museum opens at nine and the queue is shortest right then";
+    expect(splitTtsChunks(unended)).toEqual([unended]);
+  });
+
   it("keeps a lead of at least the minimum, joining a short opener to the next sentence", () => {
-    const chunks = splitTtsChunks("Sure. Here is the answer you asked for, in a sentence or two. And then a little more.");
+    const chunks = splitTtsChunks(
+      "Sure. Here is the answer you asked for, in a sentence or two. And then a little more, " +
+        "which goes on for long enough that the whole reply does not fit in a single clip.",
+    );
     expect(chunks[0]).toBe("Sure. Here is the answer you asked for, in a sentence or two.");
   });
 });

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -55,6 +56,10 @@ class ListenClip:
 # Each model gets a second try at a clip before its backup reads it: a model's one-off
 # failure must not switch a reading to another voice.
 _TRIES_PER_MODEL = 2
+# Every try of a clip ends within this, from the clip's first ask: the phone gives up on a clip
+# at 60 s (``TTS_JSON_TIMEOUT_MS``) and asks again, so work past it is paid for and unheard.
+# A provider that hangs (tts-1's own timeout is 60 s) gets no second try past it either.
+_CLIP_DEADLINE_SECONDS = 50.0
 
 
 def normalize_tts_alias(raw: str | None) -> str:
@@ -255,8 +260,9 @@ async def synthesize_speech(
     A lead clip's own language picks the model (``text_language``): Kokoro for the languages
     it reads, tts-1 for the rest and for a text whose language is unclear. ``reading`` is the
     voice the reading's earlier clips played in, and a rest clip keeps it (``listen_plan``).
-    Each model gets two tries; when both fail, its backup (tts-1) reads the clip, and the
-    ``ListenClip`` says so, so the rest of the reading stays on the backup. ``language`` is
+    Each model gets two tries, all within ``_CLIP_DEADLINE_SECONDS``; when both fail, its
+    backup (tts-1) reads the clip, and the ``ListenClip`` says so, so the rest of the
+    reading stays on the backup. ``language`` is
     the app's locale and ``reply_voice`` the reply voice the user picked (``voice_catalog``).
     ``on_call`` runs just before the first provider is asked (the mock counts as one), and
     ``on_played`` with what played the clip (``ListenClip``)."""
@@ -278,11 +284,22 @@ async def synthesize_speech(
         return None
     if on_call is not None:
         on_call()
+    deadline = time.monotonic() + _CLIP_DEADLINE_SECONDS
     for alias in aliases:
         speaker = voice_for(alias, spoken, reply_voice)
         audio: tuple[bytes, str] | None = None
         for attempt in range(1, _TRIES_PER_MODEL + 1):
-            audio = await _synthesize_with(settings, alias, plain, speaker, language, model_alias)
+            left = deadline - time.monotonic()
+            if left <= 0:
+                logger.warning("Listen clip out of time model=%s try=%s", alias, attempt)
+                return None
+            try:
+                audio = await asyncio.wait_for(
+                    _synthesize_with(settings, alias, plain, speaker, language, model_alias),
+                    timeout=left,
+                )
+            except TimeoutError:
+                audio = None
             if audio is not None:
                 break
             logger.warning("Listen clip failed model=%s try=%s", alias, attempt)

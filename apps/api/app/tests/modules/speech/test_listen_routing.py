@@ -6,6 +6,7 @@ and the reply voice the user picked is the one heard.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from pathlib import Path
@@ -460,6 +461,26 @@ async def test_a_kokoro_timeout_falls_back_to_tts1() -> None:
     openai = _client(_response(b"ID3tts1", "audio/mpeg"))
     with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
         assert await synthesize_speech(_keys(), ENGLISH) == (b"ID3tts1", "audio/mpeg")
+
+
+@pytest.mark.asyncio
+async def test_a_hanging_provider_gets_no_try_past_the_clips_deadline() -> None:
+    async def hang(*_args: Any, **_kwargs: Any) -> MagicMock:
+        await asyncio.sleep(5)
+        return _response(b"ID3late", "audio/mpeg")
+
+    openrouter = _client(_response(b"ID3kokoro", "audio/mpeg"))
+    openai = AsyncMock()
+    openai.post = AsyncMock(side_effect=hang)
+    backup = ListenReading(alias=TTS1, language="en")
+    with (
+        patch(_OPENROUTER, return_value=openrouter),
+        patch(_OPENAI, return_value=openai),
+        patch("app.modules.speech.service._CLIP_DEADLINE_SECONDS", 0.05),
+    ):
+        # The phone would have given up: no second try, no answer it will not hear.
+        assert await synthesize_speech(_keys(), ENGLISH, reading=backup) is None
+    assert openai.post.await_count == 1
 
 
 @pytest.mark.asyncio

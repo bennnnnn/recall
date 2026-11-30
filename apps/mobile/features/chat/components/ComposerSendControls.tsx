@@ -85,7 +85,8 @@ export function ComposerSendControls({
     );
   }
   const voiceActive = voiceRecording || voiceTranscribing;
-  const sendDisabled = isOffline || sendBusy || attachBusy || quotaBlocked || tooLong;
+  // Offline, Send looks dimmed but still takes the tap: the send says why, with Retry.
+  const sendDisabled = sendBusy || attachBusy || quotaBlocked || tooLong;
   return (
     <View style={s.sendBtnSlot}>
       {showMic && onVoicePress ? (
@@ -102,7 +103,7 @@ export function ComposerSendControls({
       ) : null}
       {showSend || sendBusy ? (
         <Pressable
-          style={[s.sendBtn, sendDisabled && s.sendBtnDisabled]}
+          style={[s.sendBtn, (sendDisabled || isOffline) && s.sendBtnDisabled]}
           onPress={onSend}
           disabled={sendDisabled}
           hitSlop={6}

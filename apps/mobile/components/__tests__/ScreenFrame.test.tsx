@@ -49,10 +49,8 @@ beforeEach(() => {
   seen.mounts = 0;
 });
 
-it("draws no connection banner; the screens and a layer over the window read their own insets", async () => {
-  const view = await render(app());
-  expect(view.queryByTestId("offline-banner")).toBeNull();
-  expect(view.queryByText(/reach|internet/i)).toBeNull();
+it("the screens and a layer over the window read their own insets", async () => {
+  await render(app());
   expect(seen.windowTop).toBe(WINDOW.top);
   expect(seen.layerTop).toBe(WINDOW.top);
   expect(seen.mounts).toBe(1);

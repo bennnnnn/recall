@@ -58,7 +58,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 - `hooks/`: useKeyboardHeight, useBottomLiftStyle (bottom chrome that rides a keyboard-lifted composer on the UI thread),
   useLiveAnnouncement (the iOS half of a live region: VoiceOver hears a result or error that appears),
   useWindowInsets / WindowInsetsScope (the window's safe area for a sheet, menu or full-screen page:
-  the screens' own is their frame's, under the offline banner).
+  the screens' own is their frame's, `components/ScreenFrame.tsx`).
 
 ## Tokens
 

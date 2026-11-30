@@ -413,7 +413,8 @@ describe("the read-aloud player", () => {
     requestRaw.mockImplementation(async () => ok("QUJD", { reading: kokoro }));
     const again = readReplyAloud("m1", text, "en-US", { token: "tok", preferCloud: true, resume: result.resume });
     await flush();
-    expect(readAloudSession.get()).toMatchObject({ messageId: "m1", progress: 0.5 });
+    // The bar counts from the clip it went on from, as the time does (from 0:00).
+    expect(readAloudSession.get()).toMatchObject({ messageId: "m1", progress: 0, elapsedMs: 0 });
     mockPlayers[3].emit({ didJustFinish: true });
     await flush();
     mockPlayers[4].emit({ didJustFinish: true });

@@ -225,6 +225,32 @@ describe("useChatSend", () => {
     expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
   });
 
+  // Retry over the composer sends the line that was stopped, not whatever the composer holds.
+  it("hands the offline notice a retry that sends the stopped line, by the newest send", async () => {
+    const sendMessage = sent();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      await current.handleSend("Tell me more", { leaveComposer: true });
+    });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    expect(typeof retry).toBe("function");
+    inputRef.current = "an unrelated draft";
+    await act(async () => {
+      await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      retry();
+      await Promise.resolve();
+    });
+    expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalled();
+    expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Tell me more");
+    expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
+  });
+
   // A clarify card's button stays live when its picks did not go out.
   it("says whether the send went out: not offline, yes once its bubble painted", async () => {
     await act(async () => {

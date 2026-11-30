@@ -76,7 +76,7 @@ function ChatScreen() {
   const s = useMemo(() => makeChatScreenStyles(C), [C]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight(); // Below the offline banner.
+  const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight();
   const { routeChatId, routeHighlightMessage } = useChatRouteParams();
 
   const [chatId, setChatId] = useState<string | null>(null);
@@ -109,7 +109,7 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork();
   const upgrade = useUpgradeSheet();
-  const { notifyOfflineBlocked, setRetrySend } = useOfflineRetry(showActionBanner, t);
+  const { notifyOfflineBlocked } = useOfflineRetry(showActionBanner, chatActions.dismissActionBanner, t, chatId);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
@@ -154,7 +154,6 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
-  useLayoutEffect(() => setRetrySend(() => void send.handleSend()));
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

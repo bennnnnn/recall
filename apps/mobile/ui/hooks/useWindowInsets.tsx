@@ -1,8 +1,7 @@
 /**
  * The window's safe area, for a layer drawn over the whole window (a sheet, a menu, a
- * full-screen page). The screens sit in a frame of their own under the offline banner
- * (`OfflineFrame`), so their `useSafeAreaInsets()` is the frame's: no top inset while the
- * banner covers the status bar. A layer over the window still needs the window's.
+ * full-screen page). The screens sit in a frame of their own (`ScreenFrame`), so their
+ * `useSafeAreaInsets()` is the frame's. A layer over the window needs the window's.
  */
 import { createContext, type ReactNode, useContext } from "react";
 import { type EdgeInsets, SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";

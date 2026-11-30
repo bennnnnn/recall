@@ -356,8 +356,8 @@ async function playChunkPipeline(
       if (!isCurrentSpeak(generation)) return { ok: true };
       const clip = await clipToPlay(state, at, token, signal);
       if (!isCurrentSpeak(generation)) return { ok: true };
-      // A later clip that could not be had ended the reading as if it had finished, after its
-      // first sentence: it stops there, with the rest still to read.
+      // A later clip that could not be had stops the reading there, with the rest still to
+      // read: the caller offers Retry from this clip.
       if (!clip) return { ok: false, reason: "error", at };
       if (at + 1 < state.chunks.length) {
         void prefetchChunk(state, at + 1, token, signal);
