@@ -1,13 +1,16 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
 import { useAuth } from "@/contexts/AuthContext";
+import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useTodos } from "@/features/todos/context/TodosContext";
+import { dueOfTodo } from "@/features/todos/model/dueDate";
+import { overdueLabel } from "@/features/home/model/overdueLabel";
 import type { Todo } from "@/lib/api";
-import { describeDueAt, dueOfTodo } from "@/features/todos/model/dueDate";
+import { useTodosActions } from "@/features/todos/hooks/useTodosActions";
 import { homeGreeting } from "@/features/home/model/homeWelcome";
 import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { firstOverdueHomeTodo } from "@/features/todos/model/homeUrgentTodos";
@@ -18,66 +21,86 @@ import { Theme, useTheme, withAlpha } from "@/lib/theme";
 import { IconSize } from "@/ui/icons/sizes";
 import { Type, Weight } from "@/lib/type";
 
+/** A press this soon after a card appears is the tail of a tap on the card before it. */
+const FRESH_CARD_MS = 600;
+
 function OverdueReminderRow({
   todo,
-  onDismiss,
+  onLater,
+  onDone,
   styles: s,
   theme,
 }: {
   todo: Todo;
-  onDismiss: (todoId: string) => void;
+  onLater: (todoId: string) => void;
+  onDone: (todoId: string) => void;
   styles: ReturnType<typeof makeStyles>;
   theme: Theme;
 }) {
   const { t } = useTranslation();
   const router = useRouter();
   const day = dueOfTodo(todo);
-  const due = day && describeDueAt(day.date.toISOString(), day.hasTime);
+  const due = day ? overdueLabel(day) : null;
+  // Done shows the next overdue reminder in this card's place: a second tap of a double
+  // tap would land on it, a to-do the user never saw. The row is keyed by its to-do, so a
+  // new one mounts afresh and ignores presses for a moment.
+  const [shownAt] = useState(() => Date.now());
+  const settled = () => Date.now() - shownAt >= FRESH_CARD_MS;
 
+  // A gentle card: a small dot says it is late, the words say when it was due, and the two
+  // things one does with a late reminder sit beside them. The three are siblings, so a
+  // screen reader reaches each (an accessible Pressable folds its children into one on iOS).
   return (
-    <View style={s.urgentBlock}>
-      <Text style={[s.sectionLabel, s.sectionLabelUrgent]} accessibilityRole="header">{t("chat.home.overdue")}</Text>
-      <View style={s.urgentCardWrap}>
-        <Pressable
-          style={s.urgentCard}
-          onPress={() => {
-            tap();
-            // Same target as a due-reminder push: Schedule with the row lit up.
-            router.push({
-              pathname: "/todos",
-              params: { highlight: todo.id },
-            });
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={todo.content}
-        >
-              <Icon name="alert-circle" size={IconSize.sm} color={theme.danger} />
-          <View style={s.urgentMain}>
-            <Text style={s.urgentTitle} numberOfLines={2}>
-              {todo.content}
+    <View style={s.urgentCard} testID="home-overdue-card">
+      <Pressable
+        style={({ pressed }) => [s.urgentOpen, pressed && s.pressed]}
+        onPress={() => {
+          tap();
+          // Same target as a due-reminder push: Schedule with the row lit up.
+          router.push({ pathname: "/todos", params: { highlight: todo.id } });
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={due ? `${todo.content}. ${due}` : todo.content}
+      >
+        <View style={[s.urgentDot, { backgroundColor: theme.warning }]} />
+        <View style={s.urgentMain}>
+          <Text style={s.urgentTitle} numberOfLines={2}>
+            {todo.content}
+          </Text>
+          {due ? (
+            <Text style={s.urgentDue} numberOfLines={1}>
+              {due}
             </Text>
-            {due ? (
-              <Text style={s.urgentDue} numberOfLines={1}>
-                {due.label}
-              </Text>
-            ) : null}
-          </View>
-          <Icon name="chevron-right" size={IconSize.xs} color={theme.danger} />
-        </Pressable>
-        <Pressable
-          style={s.urgentDismiss}
-          onPress={() => {
-            tap();
-            onDismiss(todo.id);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.home.dismiss_reminder")}
-        >
-          <View style={s.urgentDismissCircle}>
-            <Icon name="close" size={IconSize.xxs} color={theme.textSecondary} />
-          </View>
-        </Pressable>
-      </View>
+          ) : null}
+        </View>
+      </Pressable>
+      <Pressable
+        style={s.urgentLater}
+        hitSlop={Space.xs}
+        onPress={() => {
+          if (!settled()) return;
+          tap();
+          onLater(todo.id);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={t("chat.home.reminder_later")}
+      >
+        <Text style={s.urgentLaterText}>{t("chat.home.reminder_later")}</Text>
+      </Pressable>
+      <Pressable
+        style={({ pressed }) => [s.urgentDone, pressed && s.pressed]}
+        hitSlop={Space.xs}
+        onPress={() => {
+          if (!settled()) return;
+          tap();
+          onDone(todo.id);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={t("chat.home.reminder_done")}
+      >
+        <Icon name="check" size={IconSize.xxs} color={theme.primary} />
+        <Text style={s.urgentDoneText}>{t("chat.home.reminder_done")}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -92,15 +115,27 @@ type Props = {
 export function HomeContent({ composerActive, footer }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const { user } = useAuth();
+  const { t } = useTranslation();
+  const feedback = useActionFeedbackOptional();
+  const { user, token } = useAuth();
   const {
     todos,
+    getTodos,
+    setTodos,
+    refresh,
+    isCurrentSession,
+    markSeenIds,
     loading: todosLoading,
     remindersReady,
     homeNudgeDismissed,
     dismissReminderNudge,
     now,
   } = useTodos();
+  // Done is the same change Schedule's own tick makes: tracked, so a list read cannot undo it,
+  // put back with an error when the save fails, and the server's row applied when it lands.
+  const { handleMarkDone } = useTodosActions({
+    token, userId: user?.id, todos, getTodos, isCurrentSession, markSeenIds, setTodos, refresh,
+  });
 
   const overdueTodo = useMemo(() => {
     // Wait until todos + nudge-state are in sync. Silent refreshes used to paint
@@ -141,7 +176,13 @@ export function HomeContent({ composerActive, footer }: Props) {
       {overdueTodo ? (
         <OverdueReminderRow
           todo={overdueTodo}
-          onDismiss={(id) => void dismissReminderNudge(id)}
+          key={overdueTodo.id}
+          onLater={(id) => {
+            void dismissReminderNudge(id);
+            feedback?.info(t("chat.home.reminder_later_toast"), { icon: "clock" });
+          }}
+          // Its toast ("Marked as done") is the action's own, the same as on To-do.
+          onDone={(id) => void handleMarkDone([id])}
           styles={s}
           theme={theme}
         />
@@ -158,55 +199,36 @@ function makeStyles(t: Theme) {
     greeting: { paddingTop: Space.xl, marginBottom: Space.xs },
     hello: { ...Type.greeting, color: t.primary },
     question: { ...Type.greeting, color: t.textTertiary },
-    sectionLabel: {
-      ...Type.overline,
-      color: t.textTertiary,
-      marginBottom: Space.xs,
-    },
-    sectionLabelUrgent: {
-      color: t.danger,
-    },
-    urgentBlock: { width: "100%", gap: Space.xs, marginTop: Space.xxs },
-    urgentCardWrap: {
-      position: "relative",
-    },
     urgentCard: {
       flexDirection: "row",
       alignItems: "center",
-      gap: Space.sm,
-      // An 8% danger tint, the card it was in amber: at 12% the due time was 4.35:1 in light
-      // mode, and the theme's dangerLight well is 1.04:1 on the page, an outline, not a card.
-      backgroundColor: withAlpha(t.danger, 0.08),
-      borderRadius: Radius.lg,
-      paddingHorizontal: Space.md,
-      paddingVertical: Space.sm,
-      paddingRight: Space.xl + Space.xxs,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: t.danger,
-    },
-    urgentDismiss: {
-      position: "absolute",
-      // 44×44 touch target; negative offsets keep the visible 24px circle at
-      // its old center (top 6 + 12).
-      top: -4,
-      right: -4,
-      width: Space.minTouch,
-      height: Space.minTouch,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    urgentDismissCircle: {
-      width: Space.lg,
-      height: Space.lg,
-      borderRadius: Radius.md,
+      gap: Space.xs,
+      marginTop: Space.xs,
       backgroundColor: t.surface,
-      alignItems: "center",
-      justifyContent: "center",
+      borderRadius: Radius.lg,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
+      paddingLeft: Space.md,
+      paddingRight: Space.sm,
+      paddingVertical: Space.sm,
     },
+    urgentOpen: { flex: 1, flexDirection: "row", alignItems: "center", gap: Space.sm, minHeight: Space.minTouch },
+    pressed: { opacity: 0.85 },
+    urgentDot: { width: 8, height: 8, borderRadius: Radius.full },
     urgentMain: { flex: 1, gap: 2 },
-    urgentTitle: { ...Type.navTitle, color: t.text },
-    urgentDue: { ...Type.caption, ...Weight.semibold, color: t.danger },
+    urgentTitle: { ...Type.body, ...Weight.semibold, color: t.text },
+    urgentDue: { ...Type.caption, color: t.textSecondary },
+    urgentLater: { paddingHorizontal: Space.xs, minHeight: Space.minTouch, justifyContent: "center" },
+    urgentLaterText: { ...Type.secondary, color: t.textSecondary },
+    urgentDone: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: Space.xxs,
+      paddingHorizontal: Space.sm,
+      paddingVertical: Space.xs,
+      borderRadius: Radius.full,
+      backgroundColor: withAlpha(t.primary, 0.07),
+    },
+    urgentDoneText: { ...Type.secondary, ...Weight.semibold, color: t.primary },
   });
 }

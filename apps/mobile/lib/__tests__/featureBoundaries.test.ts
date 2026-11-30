@@ -105,6 +105,7 @@ const PUBLIC: Record<string, readonly string[]> = {
   todos: [
     "components/TodoLinkButton.tsx",
     "context/TodosContext.tsx",
+    "hooks/useTodosActions.ts",
     "hooks/useReminderBadgeCount.ts",
     "model/dueDate.ts",
     "model/homeReminderNudges.ts",

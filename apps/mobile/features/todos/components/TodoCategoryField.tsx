@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, TextInput } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
@@ -41,13 +41,10 @@ function choices(
 export function TodoCategoryField({
   topic,
   disabled,
-  review = false,
   onOpen,
 }: {
   topic: string;
   disabled?: boolean;
-  /** Chip on the detail page, instead of a labeled form field. */
-  review?: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
@@ -59,35 +56,18 @@ export function TodoCategoryField({
     onOpen();
   };
 
-  if (review) {
-    return (
-      <Pressable
-        style={s.reviewChip}
-        onPress={open}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={`${t("todos.category_label")}, ${current}`}
-      >
-        <Text style={s.reviewChipText}>{current}</Text>
-        {disabled ? null : <Icon name="chevron-down" size={IconSize.sm} color={C.textTertiary} />}
-      </Pressable>
-    );
-  }
-
+  // A chip on the to-do's page; the quick-add bar has its own.
   return (
-    <View>
-      <Text style={s.formLabel}>{t("todos.category_label")}</Text>
-      <Pressable
-        style={s.repeatField}
-        onPress={open}
-        disabled={disabled}
-        accessibilityRole="button"
-        accessibilityLabel={`${t("todos.category_label")}, ${current}`}
-      >
-        <Text style={s.repeatFieldText}>{current}</Text>
-        <Icon name="chevron-right" size={IconSize.sm} color={C.textTertiary} />
-      </Pressable>
-    </View>
+    <Pressable
+      style={s.reviewChip}
+      onPress={open}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${t("todos.category_label")}, ${current}`}
+    >
+      <Text style={s.reviewChipText}>{current}</Text>
+      {disabled ? null : <Icon name="chevron-down" size={IconSize.sm} color={C.textTertiary} />}
+    </Pressable>
   );
 }
 

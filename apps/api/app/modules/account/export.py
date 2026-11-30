@@ -185,6 +185,11 @@ def _todo_payload(todo: TodoItem) -> dict[str, Any]:
         "recurrence_rule": _json_safe(todo.recurrence_rule),
         "chat_id": str(todo.chat_id) if todo.chat_id is not None else None,
         "sort_order": todo.sort_order,
+        # Its checklist in order: each line's id, text and whether it is ticked.
+        "subtasks": [
+            {"id": str(line["id"]), "content": line["content"], "checked": bool(line["checked"])}
+            for line in todo.subtasks or []
+        ],
         "created_at": todo.created_at.isoformat(),
         "updated_at": todo.updated_at.isoformat(),
     }

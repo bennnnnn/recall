@@ -231,6 +231,7 @@ async def create(
     sort_order: int | None = None,
     due_has_time: bool = True,
     client_id: UUID | None = None,
+    subtasks: list[dict[str, Any]] | None = None,
     commit: bool = True,
 ) -> TodoItem:
     normalized_topic = topic.strip() or DEFAULT_TOPIC
@@ -247,6 +248,7 @@ async def create(
         recurrence_rule=recurrence_rule,
         sort_order=resolved_sort,
         client_id=client_id,
+        subtasks=subtasks or [],
     )
     # Every add goes through here: one cap for all of them.
     try:
@@ -308,6 +310,19 @@ async def delete_by_id(
     if commit:
         await session.commit()
     return result.rowcount > 0
+
+
+async def delete_done_for_user(session: AsyncSession, user_id: UUID, *, commit: bool = True) -> int:
+    """Every done to-do of the user, older ones the phone has not read included: how many went."""
+    result = cast(
+        CursorResult[Any],
+        await session.execute(
+            delete(TodoItem).where(TodoItem.user_id == user_id, TodoItem.checked.is_(True))
+        ),
+    )
+    if commit:
+        await session.commit()
+    return int(result.rowcount or 0)
 
 
 async def list_date_only(session: AsyncSession, user_id: UUID) -> list[TodoItem]:

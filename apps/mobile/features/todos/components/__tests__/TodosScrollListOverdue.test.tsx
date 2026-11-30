@@ -57,13 +57,16 @@ it("shows a time that falls due while the list is open as overdue", async () => 
   jest.useFakeTimers({ now: new Date("2026-10-24T12:00:00.000Z") });
   const ui = await render(list(new Date()));
   const timeColor = () => StyleSheet.flatten(ui.getByText(/\d:\d\d/).props.style).color;
-  expect(timeColor()).not.toBe("danger");
+  expect(timeColor()).toBe("primary");
+  expect(ui.queryByTestId("todo-overdue-mark")).toBeNull();
 
   // The to-do clock wakes just after the due time and the list is drawn again.
   jest.setSystemTime(new Date("2026-10-24T12:01:00.500Z"));
   await ui.rerender(list(new Date()));
 
-  expect(timeColor()).toBe("danger");
+  // Overdue is calm: the time leaves today's accent for grey, and a warning dot marks it.
+  expect(timeColor()).toBe("textSecondary");
+  expect(ui.getByTestId("todo-overdue-mark")).toBeTruthy();
 });
 
 it("says overdue to a screen reader when the row shows it, and only then", async () => {

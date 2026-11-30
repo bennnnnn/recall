@@ -21,12 +21,13 @@ let mockList: {
   onRefresh: () => Promise<void>; refreshing: boolean; rows: TodoListRow[];
   onOpen: (row: { id: string; content: string }) => void; onSelect: (row: { id: string }) => void;
   completedOpen: boolean; onToggleCompleted: () => void; revealId?: string | null; onRevealed?: () => void;
-  onShowOlder?: () => void; highlight?: string;
+  onShowOlder?: () => void; highlight?: string; onToggle: (todo: (typeof mockTodos)[number]) => void;
 };
 let mockHeader: { onRetry: () => void; showEmpty: boolean; allDone?: boolean };
 let mockOlderCompleted = false;
 let mockEditingTodo: { id: string } | null = null;
-let mockListMenu: { onSelect: () => void } | undefined;
+let mockListMenu: { onSelect: () => void; onClearDone: () => void; hasDone: boolean } | undefined;
+const mockClearDone = jest.fn(async () => undefined);
 const mockOpenTodo = jest.fn();
 const mockCreate = jest.fn();
 const mockInfo = jest.fn();
@@ -75,14 +76,14 @@ jest.mock("@/lib/i18n", () => ({
 jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));
 jest.mock("@/ui/controls/AddFab", () => ({ AddFab: (props: typeof mockAdd) => { mockAdd = props; return null; } }));
-jest.mock("@/features/todos/components/TodoEditorSheet", () => ({
-  TodoEditorSheet: (props: typeof mockSheet & { editTodo?: unknown }) => {
-    // The screen renders two instances: the add sheet (no editTodo prop) and
-    // the edit sheet (editTodo, possibly null). Tests observe the add sheet.
-    if (!("editTodo" in props)) mockSheet = props;
-    // The add sheet, drawn beside what it covers: a screen reader must still reach it.
+// A to-do's own page; the tests observe the quick-add bar (a new to-do) below.
+jest.mock("@/features/todos/components/TodoEditorSheet", () => ({ TodoEditorSheet: () => null }));
+jest.mock("@/features/todos/components/TodoQuickAdd", () => ({
+  TodoQuickAdd: (props: typeof mockSheet) => {
+    mockSheet = props;
+    // The add bar, drawn beside what it covers: a screen reader must still reach it.
     const { View: MockView } = jest.requireActual("react-native") as typeof import("react-native");
-    return !("editTodo" in props) && props.visible ? <MockView testID="todo-add-sheet" accessible /> : null;
+    return props.visible ? <MockView testID="todo-add-sheet" accessible /> : null;
   },
 }));
 jest.mock("@/features/todos/components/TodosScrollList", () => ({ TodosScrollList: (props: typeof mockList & { listHeader: React.ReactNode }) => {
@@ -92,13 +93,19 @@ jest.mock("@/features/todos/components/TodosScrollList", () => ({ TodosScrollLis
 } }));
 jest.mock("@/features/todos/components/TodosListHeader", () => ({ TodosListHeader: (props: typeof mockHeader) => { mockHeader = props; return null; } }));
 jest.mock("@/features/todos/components/TodosListMenu", () => ({ TodosListMenu: (props: typeof mockListMenu) => { mockListMenu = props; return null; } }));
+let mockDetailMenu: { onMarkDone: () => void } | undefined;
+jest.mock("@/features/todos/components/TodoDetailMenu", () => ({
+  TodoDetailMenu: (props: { onMarkDone: () => void }) => { mockDetailMenu = props; return null; },
+}));
+const mockToggle = jest.fn(async () => undefined);
 jest.mock("@/features/todos/hooks/useTodosActions", () => ({ useTodosActions: (params: typeof mockActionParams) => {
   mockActionParams = params;
   return {
     busyTodoIds: new Set(),
     editingTodo: mockEditingTodo,
     savingTodo: false,
-    handleToggle: jest.fn(),
+    handleToggle: mockToggle,
+    handleClearDone: mockClearDone,
     openTodoEditor: mockOpenTodo,
     handleDeleteItem: jest.fn(),
     closeTodoEditor: jest.fn(),
@@ -268,6 +275,39 @@ it("opens on one list of every to-do, overdue first and completed last, folded",
   expect(mockList.completedOpen).toBe(false);
 });
 
+// A to-do ticked on the list stays in its place a moment (`useLingeringTicks`), then moves.
+it("keeps a to-do ticked on the list in its section a moment, then moves it to Completed", async () => {
+  jest.useFakeTimers();
+  try {
+    const today = todoAt("today", 0);
+    mockTodos = [today, todoAt("anytime", null)];
+    mockToggle.mockImplementationOnce(async () => {
+      mockTodos = mockTodos.map((todo) => (todo.id === "today" ? { ...todo, checked: true } : todo));
+    });
+    const ui = await render(<TodosScreen />);
+    await act(async () => { mockList.onToggle(today); });
+    expect(mockToggle).toHaveBeenCalledWith(today);
+    await ui.rerender(<TodosScreen />);
+    expect(listed()).toEqual(["# today", "today", "# anytime", "anytime"]);
+    await act(async () => { jest.advanceTimersByTime(2000); });
+    await ui.rerender(<TodosScreen />);
+    expect(listed()).toEqual(["# anytime", "anytime", "# completed", "today"]);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("offers Clear all done while a done to-do is listed, and clears through the actions", async () => {
+  mockTodos = [todoAt("open", null)];
+  const ui = await render(<TodosScreen />);
+  expect(mockListMenu?.hasDone).toBe(false);
+  mockTodos = [todoAt("open", null), todoAt("done", 0, true)];
+  await ui.rerender(<TodosScreen />);
+  expect(mockListMenu?.hasDone).toBe(true);
+  await act(() => { mockListMenu?.onClearDone(); });
+  expect(mockClearDone).toHaveBeenCalledTimes(1);
+});
+
 /** A to-do the server made: a notification or link names it by this id. */
 const DUE_ID = "0d4f6a52-91b3-4c1e-a7e2-3f5b8c9d1e20";
 
@@ -420,4 +460,19 @@ it("gives an open to-do's page the whole screen", async () => {
   const root = ui.toJSON() as { children: { props: { style?: unknown } }[] };
   const cover = root.children[0]!;
   expect(StyleSheet.flatten(cover.props.style as never)?.flex).toBeUndefined();
+});
+
+// Mark done on a repeating to-do's page: it moves to its next date, its checklist unticked. The
+// page reads it again, so leaving does not save its old date and ticks back over it.
+it("reads the page's to-do again after Mark done from its menu", async () => {
+  const before = { ...todoAt("todo-1", 0), recurrence_rule: "weekly" };
+  mockTodos = [before];
+  mockEditingTodo = before;
+  await render(<TodosScreen />);
+  const moved = { ...before, due_at: todoAt("todo-1", 7).due_at };
+  mockToggle.mockImplementationOnce(async () => { mockTodos = [moved]; });
+  await act(async () => { mockDetailMenu?.onMarkDone(); });
+  await act(async () => {});
+  expect(mockToggle).toHaveBeenCalledWith(before);
+  expect(mockOpenTodo).toHaveBeenLastCalledWith(moved);
 });

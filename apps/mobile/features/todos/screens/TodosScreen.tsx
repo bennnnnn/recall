@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ComponentProps, type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocalSearchParams, usePreventRemove } from "expo-router";
 import { Keyboard, View, type HostInstance } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -8,11 +8,13 @@ import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { TodosListHeader } from "@/features/todos/components/TodosListHeader";
 import { TodoDetailMenu } from "@/features/todos/components/TodoDetailMenu";
 import { TodoEditorSheet, type TodoEditorHandle } from "@/features/todos/components/TodoEditorSheet";
+import { TodoQuickAdd } from "@/features/todos/components/TodoQuickAdd";
 import { TodoSelectionBar } from "@/features/todos/components/TodoSelectionBar";
 import { TodosScrollList } from "@/features/todos/components/TodosScrollList";
 import { TodosListMenu } from "@/features/todos/components/TodosListMenu";
 import { makeTodosStyles } from "@/features/todos/components/todosStyles";
 import { useTodosActions } from "@/features/todos/hooks/useTodosActions";
+import { useLingeringTicks } from "@/features/todos/hooks/useLingeringTicks";
 import { useTodosHeader } from "@/features/todos/hooks/useTodosHeader";
 import { useTodoReveal } from "@/features/todos/hooks/useTodoReveal";
 import { useTodosFocusRefresh } from "@/features/todos/hooks/useTodosFocusRefresh";
@@ -21,6 +23,7 @@ import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTodos } from "@/features/todos/context/TodosContext";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";
+import type { Todo } from "@/lib/api";
 import { routeServerId } from "@/lib/serverId";
 import { useTheme } from "@/lib/theme";
 import { confirmDialog } from "@/ui/overlay/dialogs";
@@ -67,6 +70,7 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const allDone = !showTodosEmptyHero && todos.every((todo) => todo.checked);
   const { completedOpen, toggleCompleted, revealId, reveal, revealed } = useTodoReveal();
 
+  const editingIdRef = useRef<string | null>(null);
   const actions = useTodosActions({
     token,
     userId: user?.id,
@@ -170,7 +174,14 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   );
 
   // `now` moves on as reminders fall due, so a to-do moves to Overdue while the list is open.
-  const rows = useMemo(() => buildTodoListRows(todos, now), [todos, now]);
+  // When a ticked to-do's moment ends, the rows slide to their new places instead of jumping.
+  const slideNextChange = useRef<(() => void) | null>(null);
+  const slideRows = useCallback(() => slideNextChange.current?.(), []);
+  useEffect(() => {
+    editingIdRef.current = actions.editingTodo?.id ?? null;
+  }, [actions.editingTodo]);
+  const { lingering, onToggle: tickInPlace } = useLingeringTicks(actions.handleToggle, slideRows);
+  const rows = useMemo(() => buildTodoListRows(todos, now, lingering), [todos, now, lingering]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
   // Every row takes these: a new function each render redrew every row on any change (a toggle).
   const openTodoEditor = actions.openTodoEditor;
@@ -230,7 +241,9 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
           onRefresh={onPullRefresh}
           highlight={highlightId}
           busyTodoIds={actions.busyTodoIds}
-          onToggle={actions.handleToggle}
+          onToggle={tickInPlace}
+          slideRowsRef={slideNextChange}
+          onToggleSubtask={actions.handleToggleSubtask}
           onOpen={openTodo}
           onDeleteItem={actions.handleDeleteItem}
           selecting={selecting}
@@ -269,15 +282,17 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
           setSelectedIds([]);
           setSelecting(true);
         }}
+        hasDone={olderCompleted || todos.some((todo) => todo.checked)}
+        onClearDone={() => void actions.handleClearDone()}
         onClose={() => setMenuOpen(false)}
       />
 
-      <TodoEditorSheet
+      <TodoQuickAdd
         visible={editorOpen}
         saving={actions.savingTodo}
         todos={todos}
         onClose={() => { if (isCurrentView()) setEditorOpen(false); }}
-        onSave={(content, due, recurrence, topic) =>
+        onSave={(content, due, recurrence, topic, subtasks) =>
           void actions.handleCreateTodo(
             content,
             due,
@@ -290,12 +305,45 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
             },
             recurrence,
             topic,
+            subtasks,
           )
         }
       />
 
+      <TodoDetail
+        actions={actions}
+        todos={todos}
+        getTodos={getTodos}
+        editRef={editRef}
+        editingIdRef={editingIdRef}
+        menuAnchorRef={menuAnchorRef}
+        menuOpen={detailMenu}
+        closeMenu={() => setDetailMenu(false)}
+        leadMinutes={user?.reminder_lead_minutes}
+        onChangeLead={(minutes) => updateUser({ reminder_lead_minutes: minutes })}
+      />
+    </View>
+  );
+}
+
+/** A to-do's page and the menu its header's ⋮ drops: Mark done and Delete. */
+function TodoDetail({
+  actions, todos, getTodos, editRef, editingIdRef, menuAnchorRef, menuOpen, closeMenu, leadMinutes, onChangeLead,
+}: {
+  actions: ReturnType<typeof useTodosActions>;
+  todos: Todo[];
+  getTodos: () => Todo[];
+  editRef: RefObject<TodoEditorHandle | null>;
+  editingIdRef: RefObject<string | null>;
+  menuAnchorRef: RefObject<HostInstance | null>;
+  menuOpen: boolean;
+  closeMenu: () => void;
+  leadMinutes: ComponentProps<typeof TodoEditorSheet>["leadMinutes"];
+  onChangeLead: ComponentProps<typeof TodoEditorSheet>["onChangeLead"];
+}) {
+  return (
+    <>
       <TodoEditorSheet
-        page
         ref={editRef}
         visible={actions.editingTodo != null}
         editTodo={actions.editingTodo}
@@ -307,22 +355,26 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
             : false
         }
         todos={todos}
-        leadMinutes={user?.reminder_lead_minutes}
-        onChangeLead={(minutes) => updateUser({ reminder_lead_minutes: minutes })}
+        leadMinutes={leadMinutes}
+        onChangeLead={onChangeLead}
         onClose={actions.closeTodoEditor}
-        onSave={(content, due, recurrence, topic) => {
+        onToggleSubtask={(subtaskId) => {
           const target = actions.editingTodo;
-          if (target) void actions.handleUpdateTodo(target, content, due, recurrence, topic);
+          if (target) actions.handleToggleSubtask(target, subtaskId);
+        }}
+        onSave={(content, due, recurrence, topic, subtasks) => {
+          const target = actions.editingTodo;
+          if (target) void actions.handleUpdateTodo(target, content, due, recurrence, topic, true, subtasks);
         }}
       />
 
       <TodoDetailMenu
-        visible={detailMenu && actions.editingTodo != null}
+        visible={menuOpen && actions.editingTodo != null}
         anchorRef={menuAnchorRef}
         checked={todos.find((todo) => todo.id === actions.editingTodo?.id)?.checked ?? actions.editingTodo?.checked ?? false}
         onMarkDone={() => {
           const current = todos.find((todo) => todo.id === actions.editingTodo?.id) ?? actions.editingTodo;
-          setDetailMenu(false);
+          closeMenu();
           if (!current) return;
           const draft = editRef.current?.pending() ?? null;
           void (async () => {
@@ -334,20 +386,26 @@ function TodosContent({ isCurrentView }: { isCurrentView: () => boolean }) {
                 draft.recurrence,
                 draft.topic,
                 false,
+                draft.subtasks,
               );
               if (!saved) return;
             }
             await actions.handleToggle(current);
+            // The page reads the to-do again as it now is: a repeating one has moved to its next
+            // date with its checklist unticked, and the page's old date and ticks, saved on
+            // leaving, would have put it back on the occurrence just done.
+            const fresh = getTodos().find((todo) => todo.id === current.id);
+            if (fresh && editingIdRef.current === current.id) actions.openTodoEditor(fresh);
           })();
         }}
         onDelete={() => {
           const current = todos.find((todo) => todo.id === actions.editingTodo?.id) ?? actions.editingTodo;
-          setDetailMenu(false);
+          closeMenu();
           if (current) actions.handleDeleteItem(current);
         }}
-        onClose={() => setDetailMenu(false)}
+        onClose={closeMenu}
       />
-    </View>
+    </>
   );
 }
 

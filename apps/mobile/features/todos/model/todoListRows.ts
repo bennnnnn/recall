@@ -8,7 +8,25 @@ export type TodoSection =
   | "tomorrow"
   | "date"
   | "anytime"
-  | "completed";
+  | "completed"
+  // Completed's own groups, by the day each was done.
+  | "done_today"
+  | "done_yesterday"
+  | "done_earlier";
+
+export type DoneDay = Extract<TodoSection, "done_today" | "done_yesterday" | "done_earlier">;
+
+/** The day a completed to-do was done (its `updated_at`), on the user's clock. */
+export function doneDay(iso: string | null | undefined, now: Date): DoneDay {
+  const done = iso ? new Date(iso) : null;
+  if (!done || Number.isNaN(done.getTime())) return "done_earlier";
+  const key = localDayKey(done);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (key === localDayKey(today)) return "done_today";
+  const yesterday = new Date(today);
+  yesterday.setDate(yesterday.getDate() - 1);
+  return key === localDayKey(yesterday) ? "done_yesterday" : "done_earlier";
+}
 
 export type TodoListRow =
   | { kind: "heading"; section: TodoSection; key: string; dayKey?: string; count: number }
@@ -41,8 +59,15 @@ function appendGroup(
   rows.push(...items.map((todo) => ({ kind: "todo" as const, todo })));
 }
 
-/** Build one urgency-ordered list, separated into readable day groups. */
-export function buildTodoListRows(todos: Todo[], now = new Date()): TodoListRow[] {
+/**
+ * Build one urgency-ordered list, separated into readable day groups. A to-do in `lingering`
+ * was just ticked: it stays in its own section, struck through, until its moment ends.
+ */
+export function buildTodoListRows(
+  todos: Todo[],
+  now = new Date(),
+  lingering: ReadonlySet<string> = new Set(),
+): TodoListRow[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -57,7 +82,7 @@ export function buildTodoListRows(todos: Todo[], now = new Date()): TodoListRow[
   const due = new Map<Todo, number>();
 
   for (const todo of todos) {
-    if (todo.checked) {
+    if (todo.checked && !lingering.has(todo.id)) {
       completed.push(todo);
       continue;
     }

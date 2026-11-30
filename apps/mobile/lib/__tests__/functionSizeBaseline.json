@@ -87,13 +87,11 @@
   "features/search/hooks/useDrawerSearch.ts::useDrawerSearch": 125,
   "features/speech/hooks/useLiveTalk.ts::useLiveTalk": 343,
   "features/speech/hooks/useVoiceInput.ts::useVoiceInput": 203,
-  "features/todos/components/TodoDateFields.tsx::TodoDateFields": 204,
-  "features/todos/components/TodoEditorSheet.tsx::TodoEditorSheet": 239,
-  "features/todos/components/TodoRow.tsx::TodoRow": 124,
-  "features/todos/components/todosStyles.ts::makeTodosStyles": 190,
-  "features/todos/hooks/useTodosActions.ts::useTodosActions": 260,
+  "features/todos/components/TodoDateFields.tsx::TodoDateFields": 199,
+  "features/todos/components/TodoEditorSheet.tsx::TodoEditorSheet": 171,
+  "features/todos/components/todosStyles.ts::makeTodosStyles": 167,
   "features/todos/hooks/useTodosList.ts::useTodosList": 103,
-  "features/todos/screens/TodosScreen.tsx::TodosContent": 319,
+  "features/todos/screens/TodosScreen.tsx::TodosContent": 291,
   "hooks/useBootstrapSync.ts::useBootstrapSync": 150,
   "hooks/useNetworkStatus.ts::useNetworkStatus": 160,
   "ui/controls/Button.tsx::Button": 102,
@@ -103,6 +101,6 @@
   "ui/overlay/Menu.tsx::MenuCard": 154,
   "ui/overlay/Sheet.tsx::Sheet": 171,
   "ui/pickers/ClockDial.tsx::ClockDial": 175,
-  "ui/pickers/DatePickerDialog.tsx::DatePickerDialog": 194,
-  "ui/pickers/TimePickerDialog.tsx::TimePickerDialog": 223
+  "ui/pickers/DatePickerDialog.tsx::DatePickerDialog": 173,
+  "ui/pickers/TimePickerDialog.tsx::TimePickerDialog": 187
 }

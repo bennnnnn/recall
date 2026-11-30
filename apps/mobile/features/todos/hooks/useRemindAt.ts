@@ -15,7 +15,7 @@ export type RemindAt =
   /** Not known yet: the server is being asked, or could not be. */
   | { status: "unknown" };
 
-type Preview = { key: string; result: RemindAt };
+type Preview = { key: string; dueIso: string; result: RemindAt };
 
 const NONE: RemindAt = { status: "none" };
 const UNKNOWN: RemindAt = { status: "unknown" };
@@ -30,7 +30,8 @@ function remindAtOf(notifyAt: string | null | undefined): RemindAt {
  * the due time and repeat are the saved ones, the saved to-do's `notify_at` (no request);
  * for ones the editor has not saved, the server's preview of the save, asked once they have
  * stayed for PREVIEW_DELAY_MS, and again when the profile's lead time, quiet hours or zone
- * changes. The phone works out nothing.
+ * changes. While a new answer for the same time is on its way (a repeat changed), the last
+ * one known stays on screen. The phone works out nothing.
  */
 export function useRemindAt({
   dueDate,
@@ -67,10 +68,10 @@ export function useRemindAt({
       if (!token) return;
       api.previewReminder(token, dueIso, repeat, controller.signal)
         .then(({ notify_at }) => {
-          if (!controller.signal.aborted) setPreview({ key, result: remindAtOf(notify_at) });
+          if (!controller.signal.aborted) setPreview({ key, dueIso, result: remindAtOf(notify_at) });
         })
         .catch(() => {
-          if (!controller.signal.aborted) setPreview({ key, result: UNKNOWN });
+          if (!controller.signal.aborted) setPreview({ key, dueIso, result: UNKNOWN });
         });
     }, PREVIEW_DELAY_MS);
     return () => {
@@ -81,5 +82,16 @@ export function useRemindAt({
 
   if (!dueIso) return NONE;
   if (asSaved) return remindAtOf(saved?.notify_at);
-  return preview && preview.key === key ? preview.result : UNKNOWN;
+  if (preview && preview.key === key) return preview.result;
+  // Asking the server again for the same time (only the repeat changed): the last time known
+  // for it stays on screen meanwhile, so Remind at does not blink to "—" and back. A new time
+  // waits for the server ("—"): the old reminder time would be wrong for it.
+  return sameTimeFallback(dueIso, preview, saved);
+}
+
+function sameTimeFallback(dueIso: string, preview: Preview | null, saved: Todo | null | undefined): RemindAt {
+  if (preview?.dueIso === dueIso && preview.result.status === "at") return preview.result;
+  if (saved?.notify_at && saved.due_at && saved.due_has_time !== false
+    && Date.parse(saved.due_at) === Date.parse(dueIso)) return remindAtOf(saved.notify_at);
+  return UNKNOWN;
 }

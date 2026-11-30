@@ -12,26 +12,35 @@ let mockScheme: "light" | "dark" = "light";
 
 jest.mock("@/lib/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme }));
 
+const mockDismiss = jest.fn();
+const mockSetTodos = jest.fn();
+const mockRefresh = jest.fn();
+const mockMarkDone = jest.fn();
+const mockToast = { success: jest.fn(), info: jest.fn(), error: jest.fn() };
+jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockToast }));
+
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "user-1", reminder_lead_minutes: 15 } }),
+  useAuth: () => ({ user: { id: "user-1", reminder_lead_minutes: 15 }, token: "token-1" }),
+}));
+jest.mock("@/features/todos/hooks/useTodosActions", () => ({
+  useTodosActions: () => ({ handleMarkDone: (...args: unknown[]) => mockMarkDone(...args) }),
 }));
 jest.mock("@/features/todos/context/TodosContext", () => ({
   useTodos: () => ({
     todos: [],
+    setTodos: mockSetTodos,
+    refresh: mockRefresh,
     loading: false,
     remindersReady: true,
     homeNudgeDismissed: new Set<string>(),
-    dismissReminderNudge: jest.fn(),
+    dismissReminderNudge: mockDismiss,
   }),
 }));
 jest.mock("@/features/home/model/homeWelcome", () => ({
   homeGreeting: () => ({ hello: "Hi, Bini", question: "What are you working on?" }),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
-jest.mock("@/features/todos/model/dueDate", () => ({
-  ...jest.requireActual("@/features/todos/model/dueDate"),
-  describeDueAt: () => ({ label: "2d overdue", tone: "overdue" }),
-}));
+jest.mock("@/features/home/model/overdueLabel", () => ({ overdueLabel: () => "Was due Tuesday" }));
 jest.mock("@/features/todos/model/homeUrgentTodos", () => ({
   firstOverdueHomeTodo: () => mockOverdue,
 }));
@@ -40,6 +49,7 @@ jest.mock("expo-router", () => ({ useRouter: () => ({ push: jest.fn() }) }));
 beforeEach(() => {
   mockOverdue = undefined;
   jest.clearAllMocks();
+  mockMarkDone.mockResolvedValue(true);
 });
 
 afterEach(async () => {
@@ -102,7 +112,7 @@ it("hides the greeting while the composer is in use", async () => {
   expect(view.queryByText("Hi, Bini")).toBeNull();
 });
 
-it("keeps one overdue reminder", async () => {
+it("keeps one overdue reminder, said as when it was due, with no alarm heading", async () => {
   mockOverdue = {
     id: "todo-1",
     content: "Pay rent",
@@ -110,19 +120,78 @@ it("keeps one overdue reminder", async () => {
   };
   const view = await render(<HomeContent composerActive={false} />);
   expect(await view.findByText("Pay rent")).toBeTruthy();
-  expect(view.getByText("chat.home.overdue")).toBeTruthy();
-  await act(async () => {
-    fireEvent.press(view.getByLabelText("chat.home.dismiss_reminder"));
-  });
+  expect(view.getByText("Was due Tuesday")).toBeTruthy();
+  expect(view.queryByText("chat.home.overdue")).toBeNull();
 });
 
-/** WCAG 1.4.11: an icon that carries meaning needs 3:1 on its plane. */
+/** Moves the clock past the moment a new card ignores presses. */
+function afterCardSettles(): void {
+  const later = Date.now() + 1_000;
+  jest.spyOn(Date, "now").mockReturnValue(later);
+}
+
+afterEach(() => jest.restoreAllMocks());
+
+it("Later takes the reminder off the home and leaves the to-do as it is", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_later"));
+  });
+  expect(mockDismiss).toHaveBeenCalledWith("todo-1");
+  expect(mockMarkDone).not.toHaveBeenCalled();
+  expect(mockToast.info).toHaveBeenCalledWith("chat.home.reminder_later_toast", { icon: "clock" });
+});
+
+it("Done is Schedule's own tick: tracked, put back with an error when the save fails", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
+  });
+  expect(mockMarkDone).toHaveBeenCalledWith(["todo-1"]);
+  expect(mockDismiss).not.toHaveBeenCalled();
+  // Its toast is the action's own, the same words as To-do's tick: the home adds none.
+  expect(mockToast.success).not.toHaveBeenCalled();
+});
+
+it("the second tap of a double tap does not tick off the reminder that took the card's place", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  const view = await render(<HomeContent composerActive={false} />);
+  afterCardSettles();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
+  });
+  mockOverdue = { id: "todo-2", content: "Call Sam", due_at: "2026-07-02T12:00:00.000Z" };
+  await view.rerender(<HomeContent composerActive={false} />);
+  expect(view.getByText("Call Sam")).toBeTruthy();
+  await act(async () => {
+    fireEvent.press(view.getByLabelText("chat.home.reminder_done"));
+    fireEvent.press(view.getByLabelText("chat.home.reminder_later"));
+  });
+  expect(mockMarkDone.mock.calls).toEqual([[["todo-1"]]]);
+  expect(mockDismiss).not.toHaveBeenCalled();
+});
+
+it("a screen reader reaches the card, Later and Done one by one", async () => {
+  mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
+  const view = await render(<HomeContent composerActive={false} />);
+  const open = view.getByLabelText("Pay rent. Was due Tuesday");
+  for (const label of ["chat.home.reminder_later", "chat.home.reminder_done"]) {
+    const button = view.getByLabelText(label);
+    for (let node = button.parent; node; node = node.parent) expect(node).not.toBe(open);
+  }
+});
+
+/** WCAG 1.4.11: a mark that carries meaning needs 3:1 on its plane. */
 const NON_TEXT = 3;
 
-// Red like the to-do row's overdue time and mark. Its heading sits on the chat page (bg);
-// the rest on the card's own fill, laid over that page.
+// A calm card, not an alarm: the page's own surface with a hairline, a small warning dot,
+// and the due line in secondary ink. Every word reads AA on the plane it sits on.
 it.each(SCHEME_ACCENTS)(
-  "%s %s: the overdue card is danger, AA for its text and 3:1 for its icons",
+  "%s %s: the overdue card is calm, AA for its words and 3:1 for its dot",
   async (scheme, accent) => {
     mockScheme = scheme;
     mockOverdue = { id: "todo-1", content: "Pay rent", due_at: "2026-07-01T12:00:00.000Z" };
@@ -130,20 +199,21 @@ it.each(SCHEME_ACCENTS)(
     const failures: string[] = [];
     const C = themeFor(scheme, accent);
     const ui = await render(<HomeContent composerActive={false} />);
-    const card = ui.getByLabelText("Pay rent");
+    const card = ui.getByTestId("home-overdue-card");
     const cardStyle = StyleSheet.flatten(card.props.style);
+    expect({ fill: cardStyle.backgroundColor, border: cardStyle.borderColor }).toEqual({ fill: C.surface, border: C.border });
     const plane = compositeOver(String(cardStyle.backgroundColor), C.bg);
-    const ink = (node: ReturnType<typeof ui.getByText>) => String(StyleSheet.flatten(node.props.style).color);
-    const heading = ink(ui.getByText("chat.home.overdue"));
-    const due = ink(ui.getByText("2d overdue"));
-    const icons = card.queryAll((node) => typeof node.props.name === "string");
-    expect({ heading, due, border: cardStyle.borderColor, icons: icons.map((icon) => icon.props.color) })
-      .toEqual({ heading: C.danger, due: C.danger, border: C.danger, icons: [C.danger, C.danger] });
+    const ink = (words: string) => String(StyleSheet.flatten(ui.getByText(words).props.style).color);
+    const done = ui.getByLabelText("chat.home.reminder_done");
+    const donePlane = compositeOver(String(StyleSheet.flatten(done.props.style).backgroundColor), plane);
+    const [dot] = card.queryAll((node) => StyleSheet.flatten(node.props.style ?? {}).backgroundColor === C.warning);
+    if (!dot) throw new Error("no warning dot on the card");
     const pairs: [string, string, string, number][] = [
-      ["heading", heading, C.bg, AA],
-      ["title", ink(ui.getByText("Pay rent")), plane, AA],
-      ["due", due, plane, AA],
-      ...icons.map((icon): [string, string, string, number] => [icon.props.name, icon.props.color, plane, NON_TEXT]),
+      ["title", ink("Pay rent"), plane, AA],
+      ["due", ink("Was due Tuesday"), plane, AA],
+      ["later", ink("chat.home.reminder_later"), plane, AA],
+      ["done", ink("chat.home.reminder_done"), donePlane, AA],
+      ["dot", String(StyleSheet.flatten(dot.props.style).backgroundColor), plane, NON_TEXT],
     ];
     for (const [what, fg, bg, floor] of pairs) {
       const ratio = contrastRatio(fg, bg);

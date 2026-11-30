@@ -2,7 +2,8 @@
 
 A channel reads a page of due to-dos, lets the read transaction go before the provider
 call, and afterwards changes only the occurrence it sent. A to-do edited, completed or
-moved in between no longer matches its copy and is left alone.
+moved in between no longer matches its copy and is left alone. Its checklist is no part of
+the copy: an occurrence moved on starts over the lines it then has (``schedule_repository``).
 """
 
 from __future__ import annotations

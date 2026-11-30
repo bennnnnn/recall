@@ -224,14 +224,12 @@ export function makeMdStyles(t: Theme) {
       marginTop: 0,
       marginBottom: PARAGRAPH_GAP,
     },
-    // Every link a reply shows, a name to look up or a page, looks one way (the owner,
-    // 2026-11-27): the text's own colour, dotted underline. Underlined, so a link never
-    // depends on color alone (WCAG 1.4.1).
+    // Every link a reply shows, a name to look up or a page, is blue (the owner, 2026-11-28):
+    // the app's accent, no underline. The dotted underline before was thin, packed and ran
+    // through g, p and y.
     link: {
-      color: t.text,
-      textDecorationLine: "underline",
-      textDecorationStyle: "dotted",
-      textDecorationColor: t.textSecondary,
+      color: t.primary,
+      textDecorationLine: "none",
     },
   });
 }

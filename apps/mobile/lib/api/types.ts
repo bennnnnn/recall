@@ -172,7 +172,15 @@ export type Todo = {
   /** When its reminder goes out, worked out by the server (the lead time, after quiet hours);
    * push sends then, and the phone's own alert is scheduled at it as is. Null: none. */
   notify_at: string | null;
+  /** Its checklist, in order. Absent on a row an older server or cache wrote: none. */
+  subtasks?: Subtask[];
 };
+
+/** One line of a to-do's checklist. */
+export type Subtask = { id: string; content: string; checked: boolean };
+
+/** A checklist line as the phone sends it: a new line has no id yet (the server gives it one). */
+export type SubtaskInput = { id?: string; content: string; checked: boolean };
 
 export type SearchResult = {
   /** A chat's title, the name of a file sent in it, or a message's own words. */

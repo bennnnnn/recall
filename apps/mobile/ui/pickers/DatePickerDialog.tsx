@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
   FlatList,
   PanResponder,
@@ -26,6 +26,7 @@ import {
   yearRange,
   type YearMonth,
 } from "@/lib/datetime/calendarGrid";
+import type { Weekday } from "@/lib/datetime/phoneClock";
 import { formatDate, userWeekStart } from "@/lib/datetime/format";
 import { selection } from "@/lib/haptics";
 import { Motion, useReduceMotion } from "@/lib/motion";
@@ -34,6 +35,7 @@ import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
 import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/type";
 
+import { NoValueChoice } from "./NoValueChoice";
 import { IconButton } from "../controls/IconButton";
 import { Icon } from "../icons/Icon";
 import { IconSize } from "../icons/sizes";
@@ -54,9 +56,19 @@ type Props = {
   visible: boolean;
   /** The day to start from. Its time of day is kept in the result. */
   value: Date;
+  /**
+   * A "none" switch under the month ("No date"): a grey chip at first; tapped, a lit chip, no day
+   * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, grey again.
+   */
+  none?: { label: string; onConfirm: () => void };
   onConfirm: (date: Date) => void;
   /** Cancel, scrim tap, or Android back. */
   onCancel: () => void;
+  /**
+   * More under the days (a to-do's time and repeat), given the day picked so far: a row that
+   * opens something else keeps it. Drawn after the month, before Cancel and OK.
+   */
+  footer?: (draft: Date, none: boolean) => ReactNode;
   testID?: string;
 };
 
@@ -67,8 +79,10 @@ type Props = {
 export function DatePickerDialog({
   visible,
   value,
+  none,
   onConfirm,
   onCancel,
+  footer,
   testID = "date-picker",
 }: Props) {
   const { t } = useTranslation();
@@ -79,6 +93,7 @@ export function DatePickerDialog({
 
   const [draft, setDraft] = useState(() => new Date(value.getTime()));
   const [shown, setShown] = useState<YearMonth>({ year: draft.getFullYear(), month: draft.getMonth() });
+  const [noneOn, setNoneOn] = useState(false);
   const [years, setYears] = useState(false);
   const confirmed = useRef(false);
   const slide = useSharedValue(0);
@@ -89,6 +104,7 @@ export function DatePickerDialog({
     confirmed.current = false;
     const start = new Date(value.getTime());
     setDraft(start);
+    setNoneOn(false);
     setShown({ year: start.getFullYear(), month: start.getMonth() });
     setYears(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
@@ -100,10 +116,21 @@ export function DatePickerDialog({
   // worked out once from the locale's region when the phone cannot say.
   const phoneWeekStart = userWeekStart();
   const weekStart = useMemo(() => phoneWeekStart ?? firstDayOfWeek(), [phoneWeekStart]);
-  // Cached formatters: the 14 labels cost microseconds, and a change of language or
-  // clock (a re-render) redraws them.
-  const weekdays = weekdayLabels(weekStart);
   const weeks = useMemo(() => monthGrid(shown.year, shown.month, weekStart), [shown, weekStart]);
+  // The grid pads a month to six weeks. With rows or No date under the days, only the weeks that
+  // hold a day are drawn, so what follows sits after the month's last day.
+  const compact = Boolean(footer || none) && !years;
+  const shownWeeks = compact ? weeks.filter((week) => week.some((day) => day != null)) : weeks;
+  // No date goes in the free cells after the last day when three or more are free; else a row.
+  const noneSpot: NoneSpot = !none || years ? null : 6 - lastColumnOf(shownWeeks) >= 3 ? "inline" : "row";
+  const noneChoice = none ? (
+    <NoValueChoice
+      label={none.label}
+      selected={noneOn}
+      onPress={() => setNoneOn((on) => !on)}
+      testID={`${testID}-none`}
+    />
+  ) : null;
   const today = new Date();
 
   const go = (delta: number) => {
@@ -148,8 +175,6 @@ export function DatePickerDialog({
     if (!confirmed.current) onCancel();
   };
 
-  const monthLabel = monthYearLabel(shown);
-
   return (
     <Dialog
       visible={visible}
@@ -166,52 +191,29 @@ export function DatePickerDialog({
           testID: `${testID}-ok`,
           onPress: () => {
             confirmed.current = true;
-            onConfirm(draft);
+            if (none && noneOn) none.onConfirm();
+            else onConfirm(draft);
           },
         },
       ]}
     >
       <Text style={s.headline} accessibilityLiveRegion="polite" testID={`${testID}-headline`}>
-        {formatDate(draft, "weekdayDate")}
+        {none && noneOn ? none.label : formatDate(draft, "weekdayDate")}
       </Text>
       <View style={s.divider} />
 
-      <View style={s.monthRow}>
-        <Pressable
-          onPress={() => {
-            selection();
-            setYears((open) => !open);
-          }}
-          style={({ pressed }) => [s.monthButton, pressed && s.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel={`${monthLabel}, ${t("picker.choose_year")}`}
-          accessibilityState={{ expanded: years }}
-          testID={`${testID}-years-toggle`}
-        >
-          <Text style={s.monthText}>{monthLabel}</Text>
-          <Icon name={years ? "chevron-up" : "chevron-down"} size={IconSize.xs} color={theme.textSecondary} />
-        </Pressable>
-        {years ? null : (
-          <View style={s.arrows}>
-            <IconButton
-              name="chevron-left"
-              onPress={() => go(-1)}
-              color={theme.textSecondary}
-              accessibilityLabel={t("picker.previous_month")}
-              testID={`${testID}-previous`}
-            />
-            <IconButton
-              name="chevron-right"
-              onPress={() => go(1)}
-              color={theme.textSecondary}
-              accessibilityLabel={t("picker.next_month")}
-              testID={`${testID}-next`}
-            />
-          </View>
-        )}
-      </View>
+      <MonthHeader
+        label={monthYearLabel(shown)}
+        years={years}
+        onToggleYears={() => setYears((open) => !open)}
+        onMonth={go}
+        styles={s}
+        testID={testID}
+      />
 
-      <View style={{ height: cell + DAY_ROW * 6 }}>
+      {/* Six weeks' room keeps the card still from month to month; with rows under it, they
+          follow the month's last day instead. The years keep the full room. */}
+      <View style={{ height: cell + DAY_ROW * (compact ? shownWeeks.length + (noneSpot === "row" ? 1 : 0) : 6) }}>
         {years ? (
           <YearGrid
             selected={shown.year}
@@ -223,39 +225,151 @@ export function DatePickerDialog({
           />
         ) : (
           <Animated.View style={monthStyle} {...swipe.panHandlers} testID={`${testID}-month`}>
-            <View style={s.week}>
-              {weekdays.map((day, index) => (
-                <View key={index} style={[s.cellBox, { width: cell, height: cell }]}>
-                  <Text style={s.weekday} accessibilityLabel={day.long}>
-                    {day.narrow}
-                  </Text>
-                </View>
-              ))}
-            </View>
-            {weeks.map((week, row) => (
-              <View key={row} style={s.week}>
-                {week.map((day, column) => {
-                  if (day == null) return <View key={column} style={{ width: cell, height: DAY_ROW }} />;
-                  const date = withDay(draft, shown, day);
-                  return (
-                    <DayCell
-                      key={column}
-                      date={date}
-                      cell={cell}
-                      selected={isSameDay(date, draft)}
-                      isToday={isSameDay(date, today)}
-                      onPick={setDraft}
-                      styles={s}
-                      testID={`${testID}-day-${day}`}
-                    />
-                  );
-                })}
-              </View>
-            ))}
+            <MonthDays
+              weeks={shownWeeks}
+              weekStart={weekStart}
+              cell={cell}
+              draft={draft}
+              shown={shown}
+              today={today}
+              noneOn={noneOn}
+              noneSpot={noneSpot}
+              noneChoice={noneChoice}
+              onPick={(picked) => {
+                setDraft(picked);
+                setNoneOn(false);
+              }}
+              styles={s}
+              testID={testID}
+            />
           </Animated.View>
         )}
       </View>
+      {footer && !years ? <View style={s.footer}>{footer(draft, noneOn)}</View> : null}
     </Dialog>
+  );
+}
+
+/** Where "No date" sits: in the last week's free cells, on a row of its own, or nowhere. */
+type NoneSpot = "inline" | "row" | null;
+
+/** The column of the month's last day in its last week. */
+function lastColumnOf(weeks: (number | null)[][]): number {
+  return (weeks[weeks.length - 1] ?? []).reduce<number>((last, day, column) => (day != null ? column : last), -1);
+}
+
+/** "September 2026", which opens the years, and the arrows to the months either side. */
+function MonthHeader({ label, years, onToggleYears, onMonth, styles: s, testID }: {
+  label: string;
+  years: boolean;
+  onToggleYears: () => void;
+  onMonth: (delta: number) => void;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  return (
+    <View style={s.monthRow}>
+      <Pressable
+        onPress={() => {
+          selection();
+          onToggleYears();
+        }}
+        style={({ pressed }) => [s.monthButton, pressed && s.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`${label}, ${t("picker.choose_year")}`}
+        accessibilityState={{ expanded: years }}
+        testID={`${testID}-years-toggle`}
+      >
+        <Text style={s.monthText}>{label}</Text>
+        <Icon name={years ? "chevron-up" : "chevron-down"} size={IconSize.xs} color={theme.textSecondary} />
+      </Pressable>
+      {years ? null : (
+        <View style={s.arrows}>
+          <IconButton
+            name="chevron-left"
+            onPress={() => onMonth(-1)}
+            color={theme.textSecondary}
+            accessibilityLabel={t("picker.previous_month")}
+            testID={`${testID}-previous`}
+          />
+          <IconButton
+            name="chevron-right"
+            onPress={() => onMonth(1)}
+            color={theme.textSecondary}
+            accessibilityLabel={t("picker.next_month")}
+            testID={`${testID}-next`}
+          />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** The weekday letters and the month's weeks, with "No date" after its last day. */
+function MonthDays({
+  weeks, weekStart, cell, draft, shown, today, noneOn, noneSpot, noneChoice, onPick, styles: s, testID,
+}: {
+  weeks: (number | null)[][];
+  weekStart: Weekday;
+  cell: number;
+  draft: Date;
+  shown: YearMonth;
+  today: Date;
+  noneOn: boolean;
+  noneSpot: NoneSpot;
+  noneChoice: ReactNode;
+  onPick: (date: Date) => void;
+  styles: ReturnType<typeof makeStyles>;
+  testID: string;
+}) {
+  // Cached formatters: the 14 labels cost microseconds, and a change of language or
+  // clock (a re-render) redraws them.
+  const weekdays = weekdayLabels(weekStart);
+  const lastWeek = weeks.length - 1;
+  const lastColumn = lastColumnOf(weeks);
+  return (
+    <>
+      <View style={s.week}>
+        {weekdays.map((day, index) => (
+          <View key={index} style={[s.cellBox, { width: cell, height: cell }]}>
+            <Text style={s.weekday} accessibilityLabel={day.long}>
+              {day.narrow}
+            </Text>
+          </View>
+        ))}
+      </View>
+      {weeks.map((week, row) => (
+        <View key={row} style={s.week}>
+          {week.map((day, column) => {
+            // No date in the free cells after the month's last day, when they hold it.
+            if (noneSpot === "inline" && row === lastWeek && column > lastColumn) {
+              return column === lastColumn + 1 ? (
+                <View key="none" style={[s.noneCell, { width: cell * (6 - lastColumn), height: DAY_ROW }]}>
+                  {noneChoice}
+                </View>
+              ) : null;
+            }
+            if (day == null) return <View key={column} style={{ width: cell, height: DAY_ROW }} />;
+            const date = withDay(draft, shown, day);
+            return (
+              <DayCell
+                key={column}
+                date={date}
+                cell={cell}
+                selected={!noneOn && isSameDay(date, draft)}
+                isToday={isSameDay(date, today)}
+                onPick={onPick}
+                styles={s}
+                testID={`${testID}-day-${day}`}
+              />
+            );
+          })}
+        </View>
+      ))}
+      {noneSpot === "row" ? <View style={[s.noneCell, { height: DAY_ROW }]}>{noneChoice}</View> : null}
+    </>
   );
 }
 
@@ -377,6 +491,12 @@ function YearGrid({
 function makeStyles(t: Theme) {
   return StyleSheet.create({
     headline: { ...Type.display, ...Weight.regular, color: t.text, marginTop: Space.xs },
+    noneCell: { alignItems: "center", justifyContent: "center" },
+    footer: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: t.separator,
+      paddingTop: Space.xs,
+    },
     divider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: t.separator,

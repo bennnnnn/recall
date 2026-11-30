@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, type ReactElement, type RefObject } from "react";
-import { RefreshControl, Text, View } from "react-native";
+import { LayoutAnimation, RefreshControl, Text, View } from "react-native";
 import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
@@ -12,10 +12,13 @@ import { formatDate } from "@/lib/datetime/format";
 import { clashClusters, groupBySameTime, type ClashCluster } from "@/features/todos/model/reminderOverlap";
 import { overdueAt } from "@/features/todos/model/dueDate";
 import {
+  doneDay,
   todoListRowKey,
+  type DoneDay,
   type TodoListRow,
   type TodoSection,
 } from "@/features/todos/model/todoListRows";
+import { useReduceMotion } from "@/lib/reduceMotion";
 import { useTheme } from "@/lib/theme";
 import { addFabClearance } from "@/ui/controls/addFabLayout";
 import { Button } from "@/ui/controls/Button";
@@ -33,6 +36,8 @@ type Props = {
   highlight?: string;
   busyTodoIds: ReadonlySet<string>;
   onToggle: (todo: Todo) => void;
+  /** Ticks one sub-task of an open to-do, shown under it. */
+  onToggleSubtask?: (todo: Todo, subtaskId: string) => void;
   onOpen: (todo: Todo) => void;
   onDeleteItem: (todo: Todo) => void;
   selecting?: boolean;
@@ -44,13 +49,16 @@ type Props = {
   /** Completed is open: its to-dos under its heading. It starts folded. */
   completedOpen: boolean;
   onToggleCompleted: () => void;
+  /** Filled with what readies the next change of rows to slide (a ticked to-do going down to
+   * Completed): FlashList stops recycling for it, and LayoutAnimation eases the rows. */
+  slideRowsRef?: RefObject<(() => void) | null>;
   /** A to-do to scroll on screen once its row is in the list (a new one, or one opened from
    * Home or a push); `onRevealed` once it has. */
   revealId?: string | null;
   onRevealed?: () => void;
 };
 
-type CardProps = Pick<Props, "now" | "highlight" | "busyTodoIds" | "onToggle" | "onOpen" | "onDeleteItem"
+type CardProps = Pick<Props, "now" | "highlight" | "busyTodoIds" | "onToggle" | "onToggleSubtask" | "onOpen" | "onDeleteItem"
   | "selecting" | "selectedIds" | "onSelect"> & { section: TodoSection; todos: Todo[] };
 
 /**
@@ -62,10 +70,36 @@ type TodoListItem =
   | { kind: "heading"; key: string; section: TodoSection; dayKey?: string; count: number }
   | { kind: "card"; key: string; section: TodoSection; todos: Todo[] };
 
+/** How long a row takes to slide into its new place. */
+const SLIDE_MS = 280;
+
 const COMPLETED_KEY = todoListRowKey({ kind: "heading", section: "completed", key: "completed", count: 0 });
 
+const DONE_DAYS: DoneDay[] = ["done_today", "done_yesterday", "done_earlier"];
+
+/** Completed's open cards, under the day each was done: Today, Yesterday, Earlier. */
+function doneItems(todos: Todo[], now: Date): TodoListItem[] {
+  const byDay = new Map<DoneDay, Todo[]>();
+  for (const todo of todos) {
+    const day = doneDay(todo.updated_at, now);
+    const group = byDay.get(day);
+    if (group) group.push(todo);
+    else byDay.set(day, [todo]);
+  }
+  const items: TodoListItem[] = [];
+  for (const day of DONE_DAYS) {
+    const group = byDay.get(day);
+    if (!group) continue;
+    items.push({ kind: "heading", key: `heading-${day}`, section: day, count: group.length });
+    for (const todo of group) {
+      items.push({ kind: "card", key: todoListRowKey({ kind: "todo", todo }), section: day, todos: [todo] });
+    }
+  }
+  return items;
+}
+
 /** The cells, Completed's cards only while it is open; `olderHidden` heads Completed even with none recent. */
-function itemsFromRows(rows: TodoListRow[], completedOpen: boolean, olderHidden: boolean): TodoListItem[] {
+function itemsFromRows(rows: TodoListRow[], completedOpen: boolean, olderHidden: boolean, now: Date): TodoListItem[] {
   const items: TodoListItem[] = [];
   let heading: Extract<TodoListRow, { kind: "heading" }> | null = null;
   let todos: Todo[] = [];
@@ -73,7 +107,9 @@ function itemsFromRows(rows: TodoListRow[], completedOpen: boolean, olderHidden:
     if (heading && todos.length) {
       const { section, dayKey } = heading;
       items.push({ kind: "heading", key: todoListRowKey(heading), section, dayKey, count: todos.length });
-      if (section !== "completed" || completedOpen) {
+      if (section === "completed") {
+        if (completedOpen) items.push(...doneItems(todos, now));
+      } else {
         for (const group of groupBySameTime(todos)) {
           items.push({ kind: "card", key: todoListRowKey({ kind: "todo", todo: group[0]! }), section, todos: group });
         }
@@ -139,7 +175,7 @@ function clashLines(clusters: ClashCluster[], locale: string, t: Translate): str
 }
 
 /** One card of to-dos due at the same time, under the line that names any clash. */
-function TodoCard({ section, todos, now, highlight, busyTodoIds, onToggle, onOpen, onDeleteItem, selecting = false,
+function TodoCard({ section, todos, now, highlight, busyTodoIds, onToggle, onToggleSubtask, onOpen, onDeleteItem, selecting = false,
   selectedIds, onSelect }: CardProps) {
   const { t, i18n } = useTranslation();
   const C = useTheme();
@@ -167,6 +203,7 @@ function TodoCard({ section, todos, now, highlight, busyTodoIds, onToggle, onOpe
               highlighted={highlight === todo.id}
               busy={busyTodoIds.has(todo.id)}
               onToggle={onToggle}
+              onToggleSubtask={onToggleSubtask}
               onOpen={onOpen}
               onDelete={onDeleteItem}
               selecting={selecting}
@@ -195,6 +232,7 @@ export function TodosScrollList({
   highlight,
   busyTodoIds,
   onToggle,
+  onToggleSubtask,
   onOpen,
   onDeleteItem,
   selecting = false,
@@ -205,17 +243,31 @@ export function TodosScrollList({
   onToggleCompleted,
   revealId,
   onRevealed,
+  slideRowsRef,
 }: Props) {
   const { t } = useTranslation();
   const C = useTheme();
   const s = useMemo(() => makeTodosStyles(C), [C]);
   const olderHidden = Boolean(onShowOlder);
-  const items = useMemo(() => itemsFromRows(rows, completedOpen, olderHidden), [rows, completedOpen, olderHidden]);
+  const items = useMemo(
+    () => itemsFromRows(rows, completedOpen, olderHidden, now),
+    [rows, completedOpen, olderHidden, now],
+  );
   const listRef = useRef<FlashListRef<TodoListItem>>(null);
   useRevealTodo(listRef, items, revealId, onRevealed);
+  const reduceMotion = useReduceMotion();
+  useEffect(() => {
+    if (!slideRowsRef) return;
+    slideRowsRef.current = () => {
+      if (reduceMotion) return;
+      listRef.current?.prepareForLayoutAnimationRender();
+      LayoutAnimation.configureNext(LayoutAnimation.create(SLIDE_MS, "easeInEaseOut", "opacity"));
+    };
+    return () => { slideRowsRef.current = null; };
+  }, [slideRowsRef, reduceMotion]);
   // The last row scrolls clear of the bottom-right add FAB.
   const insets = useSafeAreaInsets();
-  const card = { now, highlight, busyTodoIds, onToggle, onOpen, onDeleteItem, selecting, selectedIds, onSelect };
+  const card = { now, highlight, busyTodoIds, onToggle, onToggleSubtask, onOpen, onDeleteItem, selecting, selectedIds, onSelect };
 
   return (
     <FlashList

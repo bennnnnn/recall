@@ -240,3 +240,15 @@ it("applies a change that worked as returned, without reading the list again (NE
   expect(rows).toEqual([{ ...A, checked: true }, B]);
   expect(refresh).not.toHaveBeenCalled();
 });
+
+it("Mark done ticks each off, and puts a failed one back", async () => {
+  mockApi.updateTodo.mockResolvedValueOnce({ ...A, checked: true });
+  await render(<Probe />);
+  await act(async () => { await actions.handleMarkDone([A.id]); });
+  expect(rows.find((row) => row.id === A.id)?.checked).toBe(true);
+
+  mockApi.updateTodo.mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { await actions.handleMarkDone([B.id]); });
+  expect(rows.find((row) => row.id === B.id)?.checked).toBe(false);
+  expect(refresh).toHaveBeenCalledWith({ silent: true, force: true, afterPending: true });
+});

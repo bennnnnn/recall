@@ -1,6 +1,6 @@
 import { memo, useId } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Circle, Ellipse, Line, Path, Polygon, Polyline, Rect } from "react-native-svg";
+import Svg, { Circle, Ellipse, Path, Polygon, Polyline, Rect } from "react-native-svg";
 
 import { useTheme } from "@/lib/theme";
 
@@ -12,7 +12,7 @@ import { IconSize, iconStroke } from "./sizes";
 const ELEMENTS = {
   path: Path,
   circle: Circle,
-  line: Line,
+  line: Path,
   rect: Rect,
   polyline: Polyline,
   polygon: Polygon,
@@ -33,6 +33,11 @@ type Props = {
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
+
+/** A glyph's straight line as a path, end to end. */
+export function lineAsPathData(attrs: Readonly<Record<string, string>>): string {
+  return `M${attrs.x1 ?? 0} ${attrs.y1 ?? 0}L${attrs.x2 ?? 0} ${attrs.y2 ?? 0}`;
+}
 
 function isClosed(tag: GlyphNode[0], attrs: Readonly<Record<string, string>>): boolean {
   if (tag === "path") return /z\s*$/i.test(attrs.d ?? "");
@@ -80,6 +85,9 @@ export const Icon = memo(function Icon({
         {custom
           ? custom({ color: ink, strokeWidth: unitStroke, maskId })
           : nodes?.map(([tag, attrs], index) => {
+              // A straight line is drawn as a path: react-native-svg's <Line> left share's two
+              // connecting strokes (decimal ends, 8.59 13.51) undrawn, three loose dots.
+              if (tag === "line") return <Path key={index} d={lineAsPathData(attrs)} fill="none" />;
               const Element = ELEMENTS[tag];
               return (
                 <Element
