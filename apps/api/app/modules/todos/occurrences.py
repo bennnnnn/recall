@@ -47,8 +47,9 @@ class TodoScheduleSnapshot:
     recurrence_rule: str | None
     checked: bool
     notification_sent_at: datetime | None
-    # Its checklist as read: moving it to the next occurrence unticks every line. Not part of
-    # the row's identity (``_matches``), nor of the snapshot's equality.
+    # Its checklist as read: whether moving it to the next occurrence must untick a line. Not
+    # part of the row's identity (``_matches``), nor of the snapshot's equality: the lines the
+    # move writes are the column's own as they then are (``schedule_repository``).
     subtasks: tuple[dict[str, Any], ...] = field(default=(), compare=False)
 
     @classmethod

@@ -393,6 +393,16 @@ describe("markdown render rules", () => {
     expect(run?.queryAll((node) => node === detail)).toHaveLength(0);
   });
 
+  it.each([
+    ["a bare link", "1. [Zuni Café](https://zunicafe.com) — Californian classic."],
+    ["bold inside the link", "1. [**OPA!**](https://opa.example) — Greek fare."],
+    ["a paragraph", "[Zuni Café](https://zunicafe.com) — Californian classic."],
+  ])("a name on its own site stays a name, never a preview card: %s", async (_what, content) => {
+    const { queryByTestId, getByText } = await render(<MarkdownContent content={content} />);
+    expect(queryByTestId("link-preview-card")).toBeNull();
+    expect(getByText(/Zuni Café|OPA!/)).toBeOnTheScreen();
+  });
+
   // docs/fixtures/name_links.json: a mark still in the text (the reply is streaming) is its
   // words, never a link; the server's placed link appears when the reply settles, so the
   // phone never opens an address the saved reply does not have.

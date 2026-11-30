@@ -37,3 +37,28 @@ function looksLikeUrl(s: string): boolean {
   if (!t) return false;
   return /:\/\//.test(t) || /^www\./i.test(t) || /^\.{0,2}\//.test(t);
 }
+
+// The API's `name_links.is_a_name`, read the same way (docs/fixtures/name_links.json `names`).
+const NAME_WORDS_MAX = 8;
+const NAME_CHARS_MAX = 80;
+
+/** A link's words as the name they say: no emphasis marks, curly quotes straight, one space
+ * between words (the API's `name_text`). */
+export function nameText(words: string): string {
+  return words.replace(/[*_`]+/g, "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+    .split(/\s+/).filter(Boolean).join(" ");
+}
+
+/** Whether a mark's words name a thing the server links when the reply is saved: a letter, and
+ * a capital or a digit in a script with case ("Zuni Café", "CS50"); not "a taqueria", "1" or a
+ * sentence, and not a web address as its own words. The server decides; this only lets a
+ * streaming reply lay a mark out as the saved one will be (`nameLines`). */
+export function isLinkableName(words: string): boolean {
+  if (/^\s*<?https?:\/\//i.test(words)) return false;
+  const text = nameText(words);
+  const chars = Array.from(text);
+  if (!text || chars.length > NAME_CHARS_MAX || text.split(" ").length > NAME_WORDS_MAX) return false;
+  if (!chars.some((char) => /\p{L}/u.test(char))) return false;
+  const cased = chars.filter((char) => char.toLowerCase() !== char.toUpperCase());
+  return cased.length === 0 || chars.some((char) => /\p{Nd}/u.test(char) || (char !== char.toLowerCase() && char === char.toUpperCase()));
+}

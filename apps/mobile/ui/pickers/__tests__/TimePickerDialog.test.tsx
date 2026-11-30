@@ -74,6 +74,18 @@ describe("TimePickerDialog", () => {
     expect(onConfirm).toHaveBeenCalledWith({ hour: 9, minute: 11 });
   });
 
+  it("stays off once the time changed, even when it is changed back", async () => {
+    const onNone = jest.fn();
+    const { view, onConfirm } = await open({ none: { label: "No time", onConfirm: onNone } });
+    await fireEvent.press(view.getByTestId("time-picker-clear", hidden));
+    await fireEvent.press(view.getByTestId("time-picker-am", hidden));
+    await fireEvent.press(view.getByTestId("time-picker-pm", hidden));
+    expect(mockChoice?.selected).toBe(false);
+    await fireEvent.press(view.getByTestId("time-picker-ok", hidden));
+    expect(onNone).not.toHaveBeenCalled();
+    expect(onConfirm).toHaveBeenCalledWith({ hour: 21, minute: 11 });
+  });
+
   it("has no switch unless given one", async () => {
     const { view } = await open();
     expect(view.queryByTestId("time-picker-clear", hidden)).toBeNull();

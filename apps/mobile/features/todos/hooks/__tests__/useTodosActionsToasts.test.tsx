@@ -156,6 +156,57 @@ describe("ticking a sub-task on the list", () => {
     await act(async () => { answers[1]!({ ...rows[0]!, checked: true }); await ticking; });
   });
 
+  it("a line ticked while the to-do's tick waits is saved before it, never lost", async () => {
+    rows = [withLines()];
+    const answers: ((value: Todo) => void)[] = [];
+    mockApi.updateTodo.mockImplementation(() => new Promise<Todo>((resolve) => { answers.push(resolve); }));
+    await render(<Probe />);
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s1"); });
+    let ticking!: Promise<void>;
+    await act(async () => { ticking = actions.handleToggle(rows[0]!); });
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s2"); });
+    const firstSaved: Todo = { ...withLines(), subtasks: [
+      { id: "s1", content: "Sunscreen", checked: true },
+      { id: "s2", content: "Hat", checked: false },
+    ] };
+    await act(async () => { answers[0]!(firstSaved); });
+    // The second line's save goes next, with both ticked; the to-do's tick still waits.
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(2);
+    expect(mockApi.updateTodo.mock.calls[1]![2]).toEqual({ subtasks: [
+      { id: "s1", content: "Sunscreen", checked: true },
+      { id: "s2", content: "Hat", checked: true },
+    ] });
+    const bothSaved: Todo = { ...withLines(), subtasks: [
+      { id: "s1", content: "Sunscreen", checked: true },
+      { id: "s2", content: "Hat", checked: true },
+    ] };
+    await act(async () => { answers[1]!(bothSaved); });
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(3);
+    expect(mockApi.updateTodo.mock.calls[2]![2]).toEqual({ checked: true });
+    await act(async () => { answers[2]!({ ...bothSaved, checked: true }); await ticking; });
+  });
+
+  it("another visit's change to the to-do (Home's card) waits for these sub-task saves too", async () => {
+    rows = [withLines()];
+    const answers: ((value: Todo) => void)[] = [];
+    mockApi.updateTodo.mockImplementation(() => new Promise<Todo>((resolve) => { answers.push(resolve); }));
+    let home!: ReturnType<typeof useTodosActions>;
+    function HomeProbe() {
+      const result = useTodosActions({ token: "token", userId: "user", todos: rows, setTodos, refresh, getTodos: () => rows });
+      React.useLayoutEffect(() => { home = result; });
+      return null;
+    }
+    await render(<><Probe /><HomeProbe /></>);
+    await act(async () => { actions.handleToggleSubtask(rows[0]!, "s1"); });
+    let ticking!: Promise<void>;
+    await act(async () => { ticking = home.handleToggle(rows[0]!); });
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(1);
+    await act(async () => { answers[0]!({ ...rows[0]! }); });
+    expect(mockApi.updateTodo).toHaveBeenCalledTimes(2);
+    expect(mockApi.updateTodo.mock.calls[1]![2]).toEqual({ checked: true });
+    await act(async () => { answers[1]!({ ...rows[0]!, checked: true }); await ticking; });
+  });
+
   it("a sub-task save queued during an edit waits for it, then sends the saved lines' real ids", async () => {
     rows = [withLines()];
     const answers: ((value: Todo) => void)[] = [];

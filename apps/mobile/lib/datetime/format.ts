@@ -10,7 +10,7 @@
  *   foreground) and no screen sets another. It is "UTC" on a new account until that
  *   sync, "" on a cold start until `/auth/me` answers (`mergeCachedUser`), and the old
  *   zone after a flight until that report lands. Every day the phone works out (the to-do
- *   day groups, `describeDueAt`, the reminder clock's midnight, the drawer's own
+ *   day groups, the reminder clock's midnight, the drawer's own
  *   inserts, the date and time pickers) reads local `Date` fields, the device zone,
  *   so a time drawn in the profile's zone could sit under another day's heading and
  *   the picker would edit a time other than the one shown. When the engine cannot

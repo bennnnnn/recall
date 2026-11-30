@@ -133,3 +133,30 @@ async def test_a_rolled_over_occurrence_starts_its_checklist_over(db_session):
     await db_session.refresh(plain)
     assert ticked.subtasks == [{**line, "checked": False} for line in lines]
     assert plain.subtasks == [{"id": "d4", "content": "Read", "checked": False}]
+
+
+@pytest.mark.asyncio
+async def test_a_checklist_edited_while_a_push_is_out_is_kept_on_roll_over(db_session):
+    """The phone saves the lines after the worker read the row: the occurrence still moves,
+    and it moves the lines as they are now (the added one kept, the rename kept), unticked,
+    never the copy the worker read."""
+    todo = await _new_todo(db_session)
+    todo.subtasks = [{"id": "a1", "content": "Warm up", "checked": True}]
+    await db_session.flush()
+    snapshot = TodoScheduleSnapshot.from_todo(todo)
+    todo.subtasks = [
+        {"id": "a1", "content": "Warm up well", "checked": True},
+        {"id": "b2", "content": "Stretch", "checked": True},
+    ]
+    await db_session.flush()
+
+    moved = await advance_schedules_if_current(
+        db_session, [(snapshot, snapshot.due_at + timedelta(days=1))]
+    )
+
+    assert moved == 1
+    await db_session.refresh(todo)
+    assert todo.subtasks == [
+        {"id": "a1", "content": "Warm up well", "checked": False},
+        {"id": "b2", "content": "Stretch", "checked": False},
+    ]

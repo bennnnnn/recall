@@ -6,6 +6,9 @@ export type TodoMutationState = {
   /** To-dos whose checklist is saving: a list read waits for them, but the row stays usable
    * (no spinner), so its other sub-tasks can be ticked meanwhile. */
   quietIds: Set<string>;
+  /** Each to-do's sub-task saves, in order (`useTodoRowSaves`); shared, so every visit (the
+   * To-do screen, Home's card) waits for the same chain. */
+  checklistSaves: Map<string, { queued: number; last: Promise<void> }>;
   createId: string | null;
   listeners: Set<() => void>;
 };
@@ -13,7 +16,7 @@ let current: TodoMutationState | undefined;
 
 export function getTodoMutationState(key: string): TodoMutationState {
   if (current?.key !== key) current = {
-    key, pendingIds: new Set(), togglingIds: new Set(), quietIds: new Set(), createId: null, listeners: new Set(),
+    key, pendingIds: new Set(), togglingIds: new Set(), quietIds: new Set(), checklistSaves: new Map(), createId: null, listeners: new Set(),
   };
   return current;
 }
@@ -57,4 +60,11 @@ export function untilRowSettles(state: TodoMutationState, id: string): Promise<v
     };
     state.listeners.add(changed);
   });
+}
+
+/** Settles once `id`'s sub-task saves have all landed, including any queued while it waited. */
+export async function untilChecklistSaved(state: TodoMutationState, id: string): Promise<void> {
+  for (let entry = state.checklistSaves.get(id); entry; entry = state.checklistSaves.get(id)) {
+    await entry.last;
+  }
 }

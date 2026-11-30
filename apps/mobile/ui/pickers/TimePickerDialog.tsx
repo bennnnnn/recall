@@ -92,8 +92,8 @@ export function TimePickerDialog({
   const periods = dayPeriodLabels();
 
   const [draft, setDraft] = useState<TimeOfDay>(value);
-  // "No time" is on for the time it was turned on at: a time changed after it turns it off.
-  const [noneAt, setNoneAt] = useState<TimeOfDay | null>(null);
+  // "No time": on only by a tap, off once the time is touched (`edit`), even if put back.
+  const [noneOn, setNoneOn] = useState(false);
   const [mode, setMode] = useState<ClockMode>("hour");
   const [typing, setTyping] = useState(false);
   const [hourText, setHourText] = useState("");
@@ -105,7 +105,7 @@ export function TimePickerDialog({
     if (!visible) return;
     confirmed.current = false;
     setDraft(value);
-    setNoneAt(null);
+    setNoneOn(false);
     setMode("hour");
     setTyping(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- open on the caller's value each time, not on the last draft
@@ -127,7 +127,7 @@ export function TimePickerDialog({
     ? { hour: is24Hour ? typedHour : from12Hour(typedHour, pm), minute: typedMinute }
     : null;
   const result = typing ? typed : draft;
-  const noneOn = noneAt != null && result != null && result.hour === noneAt.hour && result.minute === noneAt.minute;
+  const edit = <A,>(change: (value: A) => void) => (value: A) => { setNoneOn(false); change(value); };
 
   const startTyping = () => {
     setHourText(hourLabel(draft.hour, is24Hour));
@@ -140,11 +140,11 @@ export function TimePickerDialog({
     setMode("hour");
   };
 
-  const setPeriod = (nextPm: boolean) => {
+  const setPeriod = edit((nextPm: boolean) => {
     if (nextPm === pm) return;
     selection();
     setDraft((current) => ({ ...current, hour: withDayHalf(current.hour, nextPm) }));
-  };
+  });
 
   const spokenTime = formatMinuteOfDay(minutesFromTime(draft), is24Hour ? "h23" : "h12");
 
@@ -160,7 +160,7 @@ export function TimePickerDialog({
       text={part === "hour" ? hourLabel(draft.hour, is24Hour) : pad2(draft.minute)}
       typed={part === "hour" ? hourText : minuteText}
       invalid={part === "hour" ? typedHour == null : typedMinute == null}
-      onChangeTyped={part === "hour" ? setHourText : setMinuteText}
+      onChangeTyped={edit(part === "hour" ? setHourText : setMinuteText)}
       setFocused={setFocused}
       onSelect={setMode}
       width={boxWidth}
@@ -241,10 +241,10 @@ export function TimePickerDialog({
             accessibilityValueText={spokenTime}
             testID={`${testID}-dial`}
             onHourChange={(hour, final) => {
-              setDraft((current) => ({ ...current, hour }));
+              edit(setDraft)((current) => ({ ...current, hour }));
               if (final) setMode("minute");
             }}
-            onMinuteChange={(minute) => setDraft((current) => ({ ...current, minute }))}
+            onMinuteChange={(minute) => edit(setDraft)((current) => ({ ...current, minute }))}
           />
         </View>
       )}
@@ -253,7 +253,7 @@ export function TimePickerDialog({
           <NoValueChoice
             label={none.label}
             selected={noneOn}
-            onPress={() => setNoneAt(noneOn ? null : result)}
+            onPress={() => setNoneOn((on) => !on)}
             testID={`${testID}-clear`}
           />
         </View>

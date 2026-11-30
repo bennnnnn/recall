@@ -306,7 +306,7 @@ const OPEN_TASK_LISTS = new WeakMap<AstNode, boolean>();
 
 /**
  * A Google search or Maps link the server placed for a name (apps/api `name_links.py`): it
- * stays the name's dotted link, never a preview card of google.com.
+ * stays the name's blue link, never a preview card of google.com.
  */
 function isPlacedSearch(href: string): boolean {
   try {

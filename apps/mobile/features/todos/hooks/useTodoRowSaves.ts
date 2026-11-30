@@ -1,7 +1,9 @@
-import { useCallback, useRef } from "react";
+import { useCallback } from "react";
 import { api, type Todo } from "@/lib/api";
 import { removeTodoById, replaceTodoById } from "@/features/todos/model/optimisticTodo";
-import { beginTodoMutation, setQuietTodoMutation, untilRowSettles } from "@/features/todos/model/todoMutationState";
+import {
+  beginTodoMutation, setQuietTodoMutation, untilChecklistSaved, untilRowSettles,
+} from "@/features/todos/model/todoMutationState";
 import { todoErrorKey } from "@/features/todos/model/todoLimit";
 import type { TodosOwner } from "@/features/todos/hooks/useTodosOwner";
 
@@ -13,20 +15,19 @@ export function useTodoRowSaves(
   token: string | null,
   { canAct, latestTodo, owner, applyTodos, reportError, reconcile }: TodosOwner,
 ) {
-  // Each to-do's sub-task saves, in order. A change to the to-do itself (an edit, a tick, a
-  // delete) waits for them first; one queued after such a change waits for it in turn. Out of
-  // order, a repeating to-do ticked right after its lines got them written back onto its next
-  // occurrence, and an edit's not-yet-saved line ids reached the server.
-  const checklistSaves = useRef(new Map<string, { queued: number; last: Promise<void> }>());
+  // Each to-do's sub-task saves, in order (`owner.mutations.checklistSaves`, shared by every
+  // visit). A change to the to-do itself (an edit, a tick, a delete) waits for all of them
+  // first, a line ticked while it waits included; one queued after such a change waits for it
+  // in turn. Out of order, a repeating to-do ticked right after its lines got them written back
+  // onto its next occurrence, and an edit's not-yet-saved line ids reached the server.
   const mutateRow = useCallback(async (
     id: string, change: (snapshot: Todo) => Todo | null,
     request: (snapshot: Todo) => Promise<Todo | null>, errorKey: string,
     kind: "row" | "toggle" = "row",
   ): Promise<boolean> => {
     if (!canAct()) return false;
-    const checklist = checklistSaves.current.get(id)?.last;
-    if (checklist) {
-      await checklist;
+    if (owner.mutations.checklistSaves.has(id)) {
+      await untilChecklistSaved(owner.mutations, id);
       if (!canAct()) return false;
     }
     const snapshot = latestTodo(id);
@@ -59,9 +60,9 @@ export function useTodoRowSaves(
     });
     applyTodos((rows) => rows.map((row) => (row.id === todo.id ? flip(row) : row)));
     const mutations = owner.mutations;
-    const entry = checklistSaves.current.get(todo.id) ?? { queued: 0, last: Promise.resolve() };
+    const entry = mutations.checklistSaves.get(todo.id) ?? { queued: 0, last: Promise.resolve() };
     entry.queued += 1;
-    checklistSaves.current.set(todo.id, entry);
+    mutations.checklistSaves.set(todo.id, entry);
     setQuietTodoMutation(mutations, todo.id, true);
     entry.last = entry.last.then(async () => {
       await untilRowSettles(mutations, todo.id);
@@ -81,7 +82,7 @@ export function useTodoRowSaves(
       } finally {
         entry.queued -= 1;
         if (entry.queued === 0) {
-          checklistSaves.current.delete(todo.id);
+          mutations.checklistSaves.delete(todo.id);
           setQuietTodoMutation(mutations, todo.id, false);
         }
       }

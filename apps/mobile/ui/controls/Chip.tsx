@@ -21,9 +21,10 @@ type Props = {
   /**
    * `radio` when the choices exclude each other; `tab` for a row that switches what is shown
    * under it (in a `tablist`), read as a button on iOS (`tabRole`); `button` for a chip that
-   * opens a choice (a new to-do's date), `selected` meaning a value is set.
+   * opens a choice (a new to-do's date), `selected` meaning a value is set; `switch` for a chip
+   * that turns one thing on and off (a picker's No time), read as on or off.
    */
-  accessibilityRole: "radio" | "tab" | "button";
+  accessibilityRole: "radio" | "tab" | "button" | "switch";
   /** A line icon before the words, in the words' ink. */
   icon?: IconName;
   /** Read in place of the words (a chip that shows only its value, "Today"). */
@@ -42,9 +43,9 @@ export function Chip({
   const ink = selected ? theme.primary : theme.text;
 
   // A filter is a selection, like a segment: one tick when the choice changes. A button
-  // opens something, so every press ticks.
+  // opens something and a switch flips, so every press ticks.
   const press = () => {
-    if (!selected || accessibilityRole === "button") selection();
+    if (!selected || accessibilityRole === "button" || accessibilityRole === "switch") selection();
     onPress();
   };
 
@@ -55,7 +56,7 @@ export function Chip({
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
-        accessibilityRole === "tab" ? { selected } : accessibilityRole === "radio" ? { checked: selected } : undefined
+        accessibilityRole === "tab" ? { selected } : accessibilityRole === "button" ? undefined : { checked: selected }
       }
       testID={testID}
     >
