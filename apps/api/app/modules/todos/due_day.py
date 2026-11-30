@@ -3,7 +3,7 @@
 Picking a date on the phone used to write a time with it (9:00, or the next hour), so a
 date alone came with a time and a reminder. A date-only to-do keeps ``due_at`` at the
 start of its day on the user's clock, so it sorts and groups by ``due_at`` with the timed
-ones, first on its day. Nothing reminds of it: push, email and the phone's own alert read
+ones, first on its day. Nothing reminds of it: push and the phone's own alert read
 only a to-do with a time. It is overdue once its day has ended there, not at its start.
 """
 

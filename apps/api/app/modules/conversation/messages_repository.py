@@ -398,6 +398,10 @@ async def get_by_id(
     return result.scalar_one_or_none()
 
 
+async def get(session: AsyncSession, message_id: UUID) -> Message | None:
+    return await session.get(Message, message_id)
+
+
 async def get_for_user(
     session: AsyncSession, message_id: UUID, user_id: UUID, *, for_update: bool = False
 ) -> Message | None:

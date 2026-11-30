@@ -1,4 +1,4 @@
-"""Transactional email content + dispatch (welcome, purchase receipts, to-do reminders).
+"""Transactional email content + dispatch (welcome and purchase receipts).
 
 Every email is in the user's language (``user.locale``): each app language has its own copy
 (``email_copy``), English only for a locale the app does not offer. No word of an email is
@@ -59,22 +59,13 @@ def _render(template: str, **kwargs: Any) -> str:
 def _esc(value: object) -> str:
     """HTML-escape a value bound for an `html` template variant.
 
-    Every value going into the HTML template is escaped: name, title, content and body
-    are user-entered (a to-do's text, a display name) and the receipt's store and date come
-    from RevenueCat webhooks, so a to-do titled ``<img src=x onerror=...>`` would otherwise
-    be live markup in the recipient's mail client. Not for the ``text`` variant: plain text
-    needs no escaping, and ``&amp;`` would only be noise.
+    Every value going into the HTML template is escaped: the name is user-entered and the
+    receipt's store and date come from RevenueCat webhooks, so a name like
+    ``<img src=x onerror=...>`` would otherwise be live markup in the recipient's mail
+    client. Not for the ``text`` variant: plain text needs no escaping, and ``&amp;``
+    would only be noise.
     """
     return html_lib.escape(str(value))
-
-
-def _strip_header_chars(value: str) -> str:
-    """Defense-in-depth: user content must never reach a Subject line with
-    embedded CR/LF. Resend's API takes `subject` as a JSON field rather than
-    raw SMTP header text, so classic header injection isn't known-exploitable
-    through this specific provider, but this is cheap and provider-independent.
-    """
-    return value.replace("\r", " ").replace("\n", " ")
 
 
 def build_welcome(user: User) -> tuple[str, str, str]:
@@ -156,26 +147,6 @@ def build_receipt(
     )
 
 
-def build_todo_reminder(user: User, *, title: str, content: str) -> tuple[str, str, str]:
-    locale = _locale_for(user)
-    tpl = _template("todo_reminder", locale)
-    return (
-        _render(tpl["subject"], title=title, content=_strip_header_chars(content)),
-        _render(
-            tpl["html"],
-            greeting=_greeting(user, locale, html=True),
-            title=_esc(title),
-            content=_esc(content),
-        ),
-        _render(
-            tpl["text"],
-            greeting=_greeting(user, locale, html=False),
-            title=title,
-            content=content,
-        ),
-    )
-
-
 # ── dispatch ────────────────────────────────────────────────────────────────
 
 
@@ -224,19 +195,4 @@ async def send_purchase_receipt(
         html=html,
         text=text,
         idempotency_key=f"receipt:{user.id}:{event_type}:{product_id or ''}:{expiration or ''}",
-    )
-
-
-async def send_todo_reminder(
-    settings: Settings, user: User, *, title: str, content: str, idempotency_key: str
-) -> email_gateway.EmailResult:
-    """One reminder email; what became of it, so the cycle can wait or give up."""
-    subject, html, text = build_todo_reminder(user, title=title, content=content)
-    return await email_gateway.deliver_email(
-        settings,
-        to=user.email,
-        subject=subject,
-        html=html,
-        text=text,
-        idempotency_key=idempotency_key,
     )

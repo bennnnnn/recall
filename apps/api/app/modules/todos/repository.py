@@ -274,7 +274,6 @@ async def update(
 ) -> TodoItem:
     if "due_at" in fields and fields["due_at"] != todo.due_at:
         fields["notification_sent_at"] = None
-        fields["email_sent_at"] = None
         # Its reminder instant reads when the time was set; no other edit moves it.
         fields["due_set_at"] = datetime.now(UTC)
         # A new due_at is a time unless the write says otherwise: a cleared date leaves

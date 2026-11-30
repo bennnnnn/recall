@@ -278,6 +278,16 @@ export class ChatWsTransport {
   }
 
   /**
+   * Tell the server whether the app is in the background while a turn streams: a reply that
+   * finishes while the user is away is one they have not seen, though its `done` reached the
+   * phone, and it owes the "Your answer is ready" push. Nothing is sent between turns.
+   */
+  appState(state: "background" | "active"): void {
+    if (!this.socket || !this.isOpen() || !this.turnActive) return;
+    this.sendFrame({ type: "app_state", state });
+  }
+
+  /**
    * Ask the server to answer at once while a turn waits on this socket. No
    * frame within WS_PROBE_TIMEOUT_MS means the socket is dead: it is dropped
    * with `unresponsive`. Only a socket whose server answered the connect ping

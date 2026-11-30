@@ -362,6 +362,21 @@ describe("ChatWsTransport", () => {
       expect(onFallback).not.toHaveBeenCalled();
     });
 
+    // A reply that finishes while the app is away is unseen though its done reached the phone.
+    it("tells the server the app went to the background and came back, only during a turn", async () => {
+      const { socket, transport } = await sentTurn();
+      transport.appState("background");
+      transport.appState("active");
+      const states = sentFrames(socket).filter((frame) => (frame as { type?: string }).type === "app_state");
+      expect(states).toEqual([
+        { type: "app_state", state: "background" },
+        { type: "app_state", state: "active" },
+      ]);
+      socket.emit({ type: "done" });
+      transport.appState("background");
+      expect(sentFrames(socket).filter((frame) => (frame as { type?: string }).type === "app_state")).toHaveLength(2);
+    });
+
     it("is let go at once when the user leaves the chat with nothing due", async () => {
       const { socket, transport } = await sentTurn();
       socket.emit({ type: "done" });

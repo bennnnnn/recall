@@ -146,6 +146,16 @@ def peek_recent_chat(chat_id: UUID, user_id: UUID) -> Chat | None:
     return _chats.peek_recent_chat(chat_id, user_id)
 
 
+async def latest_chat(session: AsyncSession, user_id: UUID) -> Chat | None:
+    """The user's unarchived chat that saw a turn last (list columns only)."""
+    return await _chats.get_latest_active(session, user_id)
+
+
+async def message_by_id(session: AsyncSession, message_id: UUID) -> Message | None:
+    """The message, whoever's chat it is in: for a caller that holds only its id."""
+    return await _messages.get(session, message_id)
+
+
 async def pinned_chats(session: AsyncSession, user_id: UUID) -> list[Chat]:
     """The user's pinned chats (the drawer's top)."""
     return await _chats.list_pinned(session, user_id, limit=MAX_PINNED_CHATS)

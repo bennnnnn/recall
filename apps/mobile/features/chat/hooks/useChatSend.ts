@@ -24,6 +24,7 @@ import { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useMathScanSend } from "@/features/chat/hooks/useMathScanSend";
 import { useRestoreFailedSend, type SendTurn } from "@/features/chat/hooks/useRestoreFailedSend";
 import { useSendAttachment } from "@/features/chat/hooks/useSendAttachment";
+import { useQueuedComposerInput } from "@/features/chat/hooks/useQueuedComposerInput";
 import type { SendTurnStart } from "@/features/chat/hooks/useTurnStart";
 import { composerThreadKey } from "@/features/chat/model/composerThreadDraft";
 import type { ImageGenSubmit } from "@/features/images/hooks/useImageGeneration";
@@ -32,10 +33,6 @@ import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import { discardDraftAttachment } from "@/features/attachments/model/attachments";
-import {
-  subscribeComposerAttachmentQueue,
-  takeQueuedComposerAttachment,
-} from "@/features/attachments/model/pendingComposerAttachment";
 import type { Translate } from "@/lib/i18n/translate";
 
 type Router = ReturnType<typeof useRouter>;
@@ -206,16 +203,7 @@ export function useChatSend({
     composerThread, session, switchThread, getThreadKey, switchAttachmentThread, resetForNewSession,
     resetAttachmentDrafts, setAttachSheetOpen, setMathScannerOpen,
   ]);
-  const signedIn = Boolean(token);
-  useEffect(() => {
-    const applyQueued = () => {
-      if (!signedIn || session !== getSessionGeneration()) return;
-      const next = takeQueuedComposerAttachment(composerThread);
-      if (next) replacePendingAttachment(next);
-    };
-    applyQueued();
-    return subscribeComposerAttachmentQueue(applyQueued);
-  }, [composerThread, signedIn, session, replacePendingAttachment]);
+  useQueuedComposerInput({ composerThread, signedIn: Boolean(token), session, replacePendingAttachment });
   const restoreFailedSend = useRestoreFailedSend({
     token, editThread, newMessageCountRef, pendingAttachmentRef, setPendingAttachment,
     stashAttachmentForThread, setPendingOutboundId, sendInFlightRef, setSendPhase, t,

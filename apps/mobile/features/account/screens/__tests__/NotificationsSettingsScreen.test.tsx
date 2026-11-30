@@ -22,7 +22,7 @@ let mockUser: {
   quiet_hours_enabled?: boolean;
   quiet_hours_start_minute?: number;
   quiet_hours_end_minute?: number;
-  email_reminders_available?: boolean;
+  push_engagement_enabled?: boolean;
 } = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: false };
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token", user: mockUser, updateUser: mockUpdate }) }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodos: () => ({ todos: [{ id: "stale-row" }] }) }));
@@ -80,15 +80,9 @@ it("never resyncs a captured todo list after a delayed settings save", async () 
   expect(cancelAllTodoReminders).not.toHaveBeenCalled();
 });
 
-it("offers email reminders only when the server can send email", async () => {
-  delete mockSwitches["settings.email_reminders"];
+it("offers no email reminders: push took their place", async () => {
   await render(<NotificationsSettingsScreen />);
-  expect(mockSwitches["settings.email_reminders"]).toBeDefined();
-
-  delete mockSwitches["settings.email_reminders"];
-  mockUser = { ...mockUser, email_reminders_available: false };
-  await render(<NotificationsSettingsScreen />);
-  expect(mockSwitches["settings.email_reminders"]).toBeUndefined();
+  expect(Object.keys(mockSwitches).some((title) => title.includes("email"))).toBe(false);
 });
 
 it("saves one quiet-hours selection for the current account", async () => {
@@ -314,6 +308,29 @@ it("shows each push kind under the master switch and saves it alone", async () =
   expect(mockUpdate).toHaveBeenCalledWith({ push_reminders_enabled: false });
 });
 
+it("shows the suggestions and updates switch on for a new account, and saves it alone", async () => {
+  mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: true };
+  await render(<NotificationsSettingsScreen />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+
+  expect(mockSwitches["settings.push_engagement"].value).toBe(true);
+  await act(async () => {
+    await mockSwitches["settings.push_engagement"].onValueChange(false);
+  });
+  expect(mockUpdate.mock.calls).toEqual([[{ push_engagement_enabled: false }]]);
+});
+
+it("shows the suggestions and updates switch off when the account turned it off", async () => {
+  mockUser = { id: "user", reminder_lead_minutes: 10, push_notifications_enabled: true, push_engagement_enabled: false };
+  await render(<NotificationsSettingsScreen />);
+  await act(async () => {
+    await Promise.resolve();
+  });
+  expect(mockSwitches["settings.push_engagement"].value).toBe(false);
+});
+
 it("hides the push kinds while push is off", async () => {
   for (const key of Object.keys(mockSwitches)) delete mockSwitches[key];
   await render(<NotificationsSettingsScreen />);
@@ -322,30 +339,33 @@ it("hides the push kinds while push is off", async () => {
   });
   expect(mockSwitches["settings.push_notifications"].value).toBe(false);
   expect(mockSwitches["settings.push_reminders"]).toBeUndefined();
+  expect(mockSwitches["settings.push_engagement"]).toBeUndefined();
 });
 
-it("starts a new account with email reminders and quiet hours, 10 pm to 7 am, on", async () => {
+it("starts a new account with quiet hours, 10 pm to 7 am, on", async () => {
   // The owner's defaults (2026-11-11): an account the server has not said otherwise for.
   await render(<NotificationsSettingsScreen />);
-  expect(mockSwitches["settings.email_reminders"].value).toBe(true);
   expect(mockSwitches["settings.quiet_hours"].value).toBe(true);
   expect(mockLinks["settings.quiet_hours_start"].value).toContain("10");
   expect(mockLinks["settings.quiet_hours_end"].value).toContain("7");
 });
 
 it("saves quick taps on two switches at once, without locking either", async () => {
-  mockUser = { ...mockUser, quiet_hours_enabled: true };
-  mockUpdate.mockReturnValue(new Promise(() => {}));
+  mockUser = { ...mockUser, push_notifications_enabled: true, quiet_hours_enabled: true };
   await render(<NotificationsSettingsScreen />);
   await act(async () => {
-    void mockSwitches["settings.email_reminders"].onValueChange(false);
+    await Promise.resolve();
+  });
+  mockUpdate.mockReturnValue(new Promise(() => {}));
+  await act(async () => {
+    void mockSwitches["settings.push_engagement"].onValueChange(false);
     void mockSwitches["settings.quiet_hours"].onValueChange(false);
   });
   expect(mockUpdate.mock.calls).toEqual([
-    [{ email_reminders_enabled: false }],
+    [{ push_engagement_enabled: false }],
     [{ quiet_hours_enabled: false }],
   ]);
-  expect(mockSwitches["settings.email_reminders"].disabled).toBeFalsy();
+  expect(mockSwitches["settings.push_engagement"].disabled).toBeFalsy();
 });
 
 describe("back from the phone's Settings", () => {

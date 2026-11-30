@@ -32,9 +32,6 @@ if TYPE_CHECKING:
         query_implies_todos as query_implies_todos,
     )
     from app.modules.todos.due_reminders import (
-        EMAIL_REMINDERS as EMAIL_REMINDERS,
-    )
-    from app.modules.todos.due_reminders import (
         PUSH_REMINDERS as PUSH_REMINDERS,
     )
     from app.modules.todos.due_reminders import (
@@ -50,9 +47,6 @@ if TYPE_CHECKING:
         is_due_now as is_due_now,
     )
     from app.modules.todos.due_reminders import (
-        mark_reminder_emailed as mark_reminder_emailed,
-    )
-    from app.modules.todos.due_reminders import (
         mark_reminders_pushed as mark_reminders_pushed,
     )
     from app.modules.todos.due_reminders import (
@@ -63,9 +57,6 @@ if TYPE_CHECKING:
     )
     from app.modules.todos.limits import (
         TodoLimitError as TodoLimitError,
-    )
-    from app.modules.todos.occurrences import (
-        TodoEmailSnapshot as TodoEmailSnapshot,
     )
     from app.modules.todos.prompt_context import (
         build_todos_system_section as build_todos_system_section,
@@ -124,16 +115,13 @@ _EXPORTS = {
     "todo_screen_reply": ("write_asks", "todo_screen_reply"),
     "without_reminder_offers": ("reply_offers", "without_reminder_offers"),
     "without_false_claims": ("reply_claims", "without_false_claims"),
-    "TodoEmailSnapshot": ("occurrences", "TodoEmailSnapshot"),
     "AccountShare": ("limits", "AccountShare"),
     "TodoLimitError": ("limits", "TodoLimitError"),
-    "EMAIL_REMINDERS": ("due_reminders", "EMAIL_REMINDERS"),
     "PUSH_REMINDERS": ("due_reminders", "PUSH_REMINDERS"),
     "advance_recurring_without_device": ("due_reminders", "advance_recurring_without_device"),
     "aged_out_unsent": ("due_reminders", "aged_out_unsent"),
     "due_reminder_page": ("due_reminders", "due_reminder_page"),
     "is_due_now": ("due_reminders", "is_due_now"),
-    "mark_reminder_emailed": ("due_reminders", "mark_reminder_emailed"),
     "mark_reminders_pushed": ("due_reminders", "mark_reminders_pushed"),
     "reminder_page_key": ("due_reminders", "reminder_page_key"),
 }

@@ -29,7 +29,7 @@ Everything a turn or a request must agree on across machines lives in Redis or P
 | Memory, home, link-preview, web-search, query-embedding and follow-up caches; model health | Redis, keyed by user or query, with TTLs | Where a write must invalidate one, it bumps a Redis generation key (`core/cache_generation.py`), so every machine sees it. Memory blocks are tied to the generation read before their facts (query blocks in the key, the question-free `memblock:` blocks in the value, read with it in one MGET), so a write that commits mid-turn never leaves a stale block. Query vectors are cached packed (float32, base64, about 8 KB) for `MEMORY_QUERY_EMBED_CACHE_TTL` 300 s |
 | Memory writes | Redis lock per user (`modules/memory/locks.py`) plus Postgres row locks (user row first) | A busy lock re-enqueues the job with a backoff |
 | Background jobs | One Redis Stream `recall:jobs`, consumer group `workers` (`core/jobs/`) | Each worker has its own consumer name; entries are leased and reclaimed after 60 s idle; `jobdone:<key>` dedupe keeps a job from running twice; a failure retries later from `recall:jobs:delayed` (six attempts over about 50 minutes) before the DLQ; poison entries and timeouts go to the DLQ; the worker trims only delivered, acked entries, and `JOBS_STREAM_MAX_LEN` drops the oldest only when no worker reads for long (the queue metrics warn first) |
-| Periodic schedulers (push, reminder email, orphan reaper, billing reconcile, retention) | Every worker runs every loop; a Redis lock per cycle keeps two runs from overlapping, and a finished cycle leaves `<lock>:ran` for nine tenths of its interval (`background/periodic.py`) | A cycle runs about once per interval however many workers there are: a peer whose tick comes later in the same interval reads the marker and skips. The marker is written only when a cycle ends, so a worker that dies mid-cycle blocks the next run no longer than its lock TTL. Adding workers adds a GET per tick, not runs. Push and email throughput therefore does not grow with workers (change 11 below) |
+| Periodic schedulers (push, engagement pushes, orphan reaper, billing reconcile, retention) | Every worker runs every loop; a Redis lock per cycle keeps two runs from overlapping, and a finished cycle leaves `<lock>:ran` for nine tenths of its interval (`background/periodic.py`) | A cycle runs about once per interval however many workers there are: a peer whose tick comes later in the same interval reads the marker and skips. The marker is written only when a cycle ends, so a worker that dies mid-cycle blocks the next run no longer than its lock TTL. Adding workers adds a GET per tick, not runs. Push throughput therefore does not grow with workers (change 11 below) |
 | Files | R2 presigned URLs | Production refuses local storage (`validate_production_settings`) |
 | Deploys | Blue-green, then SIGINT: in-flight turns stop and save, locks release | Two workers overlap for a moment; leases, dedupe and scheduler locks cover it |
 
@@ -127,14 +127,13 @@ plugs in.
     batches of `ATTACHMENT_ORPHAN_REAP_LIMIT` (100) while they come back full, up to
     `ATTACHMENT_ORPHAN_REAP_BATCHES_PER_CYCLE` (20), so 2,000 rows an hour. Seam:
     `core/settings/attachments.py`.
-11. **Shard the push and email scans** once a minute's due reminders pass one cycle's pages
-    (push about 10,000 a minute; email about 100, the sending rate
-    `EMAIL_REMINDER_SENDS_PER_SECOND`, 2, times the 50 s `REMINDER_CYCLE_BUDGET_SECONDS`).
-    Email's ceiling is the provider's rate limit, not the scan: raise Resend's account
-    limit and that setting together. A cycle now runs once per interval
-    however many workers there are, so adding workers no longer adds throughput by
-    accident: split the scan by user-id hash across workers, or page on while a backlog
-    remains. Seams: `modules/notifications/push.py`, `modules/notifications/reminder_email.py`.
+11. **Shard the push scans** once a minute's due reminders pass one cycle's pages (about
+    10,000 a minute), or once the half-hourly nudge scan (`engagement_repository.nudge_candidates`:
+    one indexed max per quiet user with a device, 500 a page for up to 120 s) no longer covers
+    every quiet user in a cycle. A cycle runs once per interval however many workers there
+    are, so adding workers no longer adds throughput by accident: split the scan by user-id
+    hash across workers, or page on while a backlog remains. Seams:
+    `modules/notifications/push.py`, `modules/notifications/engagement.py`.
 12. **Index chat-history and document vectors per user** when exact ranking costs too much:
     a search reads the newest 2,000 chunks' vectors (about 12 MB of TOASTed `vector(1536)`
     at full size). A `halfvec` column halves that, and an HNSW index read with

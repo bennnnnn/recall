@@ -68,7 +68,7 @@ def test_me_patch_refuses_an_emoji_level_that_does_not_exist():
         ("response_tone", "professional", "professional"),
         ("emoji_use", "more", "more"),
         ("memory_include_sensitive", True, "true"),
-        ("email_reminders_enabled", True, "true"),
+        ("push_engagement_enabled", True, "true"),
         ("quiet_hours_enabled", True, "true"),
     ],
 )

@@ -114,7 +114,7 @@ def test_worker_main_exits_with_the_run_status(status):
         (True, [], []),
         (False, [], ["jobs"]),
         (True, ["push"], ["push"]),
-        (False, ["email_reminders"], ["jobs", "email_reminders"]),
+        (False, ["engagement_nudges"], ["jobs", "engagement_nudges"]),
     ],
 )
 def test_dead_loops_names_the_jobs_consumer_and_ended_schedulers(jobs_alive, stopped, expected):

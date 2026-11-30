@@ -309,7 +309,6 @@ def _stores(outcome: Outcome, user: User) -> Iterator[None]:
             chat_id=None,
             sort_order=index,
             notification_sent_at=None,
-            email_sent_at=None,
             source="chat",
             created_at=datetime(2026, 10, 1, tzinfo=UTC),
             updated_at=datetime(2026, 10, 1, tzinfo=UTC),

@@ -9,7 +9,7 @@ from app.background import (
     analytics_retention_scheduler,
     billing_reconcile_scheduler,
     data_retention_scheduler,
-    email_reminder_scheduler,
+    engagement_push_scheduler,
     push_scheduler,
 )
 from app.background import handlers as job_handlers
@@ -89,8 +89,8 @@ def _schedulers() -> tuple[tuple[_Start, _Stop], ...]:
     return (
         (push_scheduler.start_push_scheduler, push_scheduler.stop_push_scheduler),
         (
-            email_reminder_scheduler.start_email_reminder_scheduler,
-            email_reminder_scheduler.stop_email_reminder_scheduler,
+            engagement_push_scheduler.start_engagement_push_scheduler,
+            engagement_push_scheduler.stop_engagement_push_scheduler,
         ),
         (attachment_orphan_reaper.start_orphan_reaper, attachment_orphan_reaper.stop_orphan_reaper),
         (

@@ -28,6 +28,7 @@ const KEPT_APART: Record<string, string> = {
   "common.you memory.group.you share.role_user": "the profile, a memory group named by its id, a transcript speaker",
   "drawer.reminders notifications.todo_reminder_title": "the drawer's row, and a reminder notification's title",
   "drawer.today picker.today settings.usage_today": "the drawer's day heading, the date picker's button, a usage row",
+  "notifications.updates_channel settings.push_engagement": "the Android channel's name, and its switch in Settings",
   "memory.doc.profile.title settings.profile": "a memory page named by its id, and a Settings page",
   "memory.title settings.memory": "the Memory screen, and Settings → Memory",
   "money.term_months money.term_years": "a loan's term in months, and in years",

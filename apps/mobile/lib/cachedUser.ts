@@ -19,7 +19,7 @@ type CachedDisplay = Pick<User, "id" | "name" | "avatar_url" | "ai_data_consent_
  * or the chosen model), the plan (a Pro reply read aloud in the cloud voice, not the phone's),
  * memory, voices, emoji and tone. With placeholders in their place a send named Auto instead
  * of the user's model and a Pro user heard the phone's voice. None is personal: no email,
- * age, country, job, place or custom instructions, and no push, email or reminder switches
+ * age, country, job, place or custom instructions, and no push or reminder switches
  * (the bootstrap sync acts on those only once the server has said, `profileValidated`). The
  * cache directory can be read by a backup tool, so anything personal stays out.
  */
@@ -62,7 +62,6 @@ function cachedConsentAt(value: unknown): string | null | undefined {
 const DEFAULT_USER_FIELDS: Omit<User, keyof CachedUser> = {
   email: "",
   push_notifications_enabled: false,
-  email_reminders_enabled: false,
   reminder_lead_minutes: 0,
   timezone: "",
   location: null,
