@@ -127,11 +127,11 @@ async def test_the_marked_message_is_the_same_on_every_kind_of_turn_for_one_user
         "\n\n".join(
             (
                 _IDENTITY,
+                TONE_HINTS["casual"],
+                EMOJI_HINTS["some"],
                 TONE_FORMAT_GUARD,
                 OPTION_LETTERS_RULE,
                 PERSONAL_HELP_RULE,
-                TONE_HINTS["casual"],
-                EMOJI_HINTS["some"],
                 UNCLEAR_MESSAGE_HINT,
                 SETTINGS_IN_APP_HINT,
                 TODO_IN_APP_HINT,
@@ -173,10 +173,9 @@ async def test_their_own_instructions_and_language_are_part_of_the_same_text(
     user = {"custom_instructions": "Keep it upbeat.", "locale": "es", "job": "Designer"}
     messages = await _prompt_at(_NINE, user=user, **case)
     stable = messages[0]["content"]
-    # The rules every user shares come before the user's own tone and emoji lines.
-    shared = f"{TONE_FORMAT_GUARD}\n\n{OPTION_LETTERS_RULE}\n\n{PERSONAL_HELP_RULE}"
+    # The guard follows the user's own tone and emoji lines, so "funny" cannot override it.
     tone = f"{TONE_HINTS['casual']}\n\n{EMOJI_HINTS['some']}"
-    assert stable.startswith(f"{_IDENTITY}\n\n{shared}\n\n{tone}")
+    assert stable.startswith(f"{_IDENTITY}\n\n{tone}\n\n{TONE_FORMAT_GUARD}")
     assert "Keep it upbeat." in stable
     assert stable.endswith(locale_system_hint("es"))
     reference = await _prompt_at(_SEVEN_PAST, user=user, memory_block="other memory")

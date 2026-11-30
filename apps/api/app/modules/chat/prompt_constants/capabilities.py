@@ -27,8 +27,8 @@ SETTINGS_IN_APP_HINT = (
 TODO_IN_APP_HINT = (
     "To-dos: chat only reads them. "
     + TODO_CHANGE_RULE
-    + " Answer questions about them from the to-dos in this prompt. A fact to remember is "
-    "memory's, not a to-do."
+    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
+    "to remember is memory's, not a to-do."
 )
 
 # Beside a message that names a setting: "use the pro model by default" got "Got it, I'll

@@ -334,18 +334,20 @@ def _format_pack(turn: StyleTurn) -> list[str]:
     viz = [VISUALIZATION_HINTS] if turn.viz_intent else []
     layout = None if turn.multi else _layout_format_hint(turn.query, picks=turn.picks)
     layout = with_chart_followup(layout, turn.chart_data)
-    return [*_format_contract(turn.subject), *viz, *_present(layout)]
+    # Several requests may need a draft or code beside the problem: the whole contract.
+    return [*_format_contract(None if turn.multi else turn.subject), *viz, *_present(layout)]
 
 
-# Subjects whose reply policy states the worked layout itself; chemistry's does only beside
-# its solve, so it keeps the calculation layout.
-_WORKED_POLICY_SUBJECTS = frozenset({"math", "physics"})
+# Subjects whose reply policy states the worked layout itself, one expression per line
+# included. Physics' short policy and chemistry's (only beside its solve) do not, so they
+# keep the calculation layout.
+_WORKED_POLICY_SUBJECTS = frozenset({"math"})
 _SCHOOL_SUBJECTS = frozenset({"math", "physics", "chemistry"})
 
 
 def _format_contract(subject: str | None) -> list[str]:
-    """The baseline and contract: a school subject's without drafting, code or compare
-    rules, and without the calculation layout its reply policy already states."""
+    """The baseline and contract: a school subject's without drafting or compare rules,
+    and without the calculation layout its reply policy already states."""
     if subject in _WORKED_POLICY_SUBJECTS:
         return [WORKED_SUBJECT_BASELINE, SUBJECT_FORMAT_CONTRACT]
     if subject in _SCHOOL_SUBJECTS:

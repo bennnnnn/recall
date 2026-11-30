@@ -171,10 +171,12 @@ QUOTE_FORMAT_HINT = (
 # One layout contract. The model writes Markdown; Recall upgrades presentation.
 # Do NOT teach steps / comparison / details / answer / tip fences as layout.
 # A quote card is only a citation. A callout is only Warning or Note.
-_FORMAT_SHARED = (
+_FORMAT_OPEN = (
     "Write normal Markdown; never invent fence names for layout. Explicit format requests "
     "win: one paragraph stays one paragraph; requested outline markers, tables, code, poems "
     "and draft versions keep that shape.\n"
+)
+_FORMAT_LAYOUT = (
     "  - Layout: the layout note beside the message (a short answer first, a `##` title, "
     "numbered items with bold names, their members nested under them). Main items are "
     "numbered, each a **bold "
@@ -184,6 +186,14 @@ _FORMAT_SHARED = (
     "for answer choices or when requested, roman numerals only when requested, as plain "
     "labels such as `A.` or `I.`. A multi-phase roadmap: ## headings per phase, numbered "
     "steps under each.\n"
+)
+# A school subject's turn: its working is laid out by its own rules, never the scan list.
+_FORMAT_SUBJECT_LAYOUT = (
+    "  - Layout: a maths, physics or chemistry working keeps its worked layout and answer "
+    "card, as its subject's rules say; an explanation with no working follows the layout "
+    "note beside the message when there is one.\n"
+)
+_FORMAT_REST = (
     "  - Don't restate what the message says (next weekend, their city); say once, plainly, "
     "when unsure: no stacked disclaimers.\n"
     "  - A `>` quote card is only a cited quotation whose last line is `— Name`, the person "
@@ -224,11 +234,14 @@ _FORMAT_TABLES = (
     "coffee): a short paragraph. Do not choose one for tips, how-tos, roadmaps, guides, or "
     "single-topic advice unless they asked for a table."
 )
-FORMAT_CONTRACT = f"{_FORMAT_SHARED}{_FORMAT_WRITING}{_FORMAT_CODE}{_FORMAT_TABLES}"
-# A maths, physics or chemistry question's contract: no drafting, code or product-compare
-# rules, which its reply never needs (its subject's pack says how it is laid out).
+FORMAT_CONTRACT = (
+    f"{_FORMAT_OPEN}{_FORMAT_LAYOUT}{_FORMAT_REST}{_FORMAT_WRITING}{_FORMAT_CODE}{_FORMAT_TABLES}"
+)
+# A maths, physics or chemistry question's contract: its working's own layout, not the scan
+# list, and no drafting or product-compare rules. The code rules stay: a spreadsheet or code
+# step in a subject question keeps its values in backticks, never `$...$` maths.
 SUBJECT_FORMAT_CONTRACT = (
-    f"{_FORMAT_SHARED}"
+    f"{_FORMAT_OPEN}{_FORMAT_SUBJECT_LAYOUT}{_FORMAT_REST}{_FORMAT_CODE}"
     "  - Tables: a pipe table only where rows and columns help (measurements, quantities "
     "side by side): 2-3 columns, one short phrase per cell, every row starting and ending "
     "with |, never in a code fence."

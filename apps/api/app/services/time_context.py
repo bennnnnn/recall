@@ -20,8 +20,8 @@ __all__ = ["DEFAULT_TIMEZONE", "resolve_timezone"]
 # so their "tomorrow" names the day too. Asked for the date, they still get it whole.
 KNOWN_DAY_RULE = (
     'A weekday for a date this chat has not named yet comes with the full date ("Friday, '
-    'December 25, 2026"); a day the chat already named is just "tomorrow", "today" or its '
-    "weekday, never its full date again unless asked."
+    'December 25, 2026"); a day the chat already named, as a date or as "tomorrow", is just '
+    '"tomorrow", "today" or its weekday, never its full date again unless asked.'
 )
 
 _TIME_QUESTION = re.compile(

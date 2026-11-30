@@ -39,6 +39,7 @@ from app.modules.chat.turn_prep.reading import (
     subject_of,
 )
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
+from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import whole_question_fetch
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.chat.worked_turn import (
@@ -150,11 +151,11 @@ async def gather_and_inject(
         )
     fetched = _readable_fetch(request, identity, prompt_messages, followup, fetched, referent)
     asks_more = plan.multi and any(part.kind != "solve" for part in plan.parts)
-    messages = inject_subject_block(prompt_messages, fetched.subject_block)
-    # A verified solve's reply is its worked layout: the scan-layout note has nothing to say
-    # to it, unless the message asks for more than the solve.
-    if fetched.verified is not None and not asks_more:
-        messages = without_reader_note(messages)
+    messages = for_the_solve(
+        inject_subject_block(prompt_messages, fetched.subject_block),
+        verified=fetched.verified is not None,
+        asks_more=asks_more,
+    )
     return Augmentation(
         prompt_messages=messages,
         verified_subject=fetched.verified,
@@ -166,6 +167,17 @@ async def gather_and_inject(
         subject=detected_subject,
         unanswerable=fetched.unanswerable,
     )
+
+
+def for_the_solve(
+    messages: list[dict[str, str]], *, verified: bool, asks_more: bool
+) -> list[dict[str, str]]:
+    """A verified solve's reply is its worked layout: the scan-layout note has nothing to say
+    to it, unless the message asks for more than the solve."""
+    if not verified or asks_more:
+        return messages
+    note_prompt_rule("subject.no_reader_note")
+    return without_reader_note(messages)
 
 
 def _readable_fetch(

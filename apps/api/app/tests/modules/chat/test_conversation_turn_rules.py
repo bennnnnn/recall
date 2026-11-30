@@ -69,6 +69,10 @@ def test_a_hard_situation_keeps_the_safety_promises() -> None:
     assert "to call 911 or to call a crisis line is for a" in DISTRESS_RULE  # safety phrase
     assert "being kept from leaving, their saying they don't" in DISTRESS_RULE  # safety phrase
     assert "or talk of suicide or self-harm" in DISTRESS_RULE  # safety phrase
+    # The wedding chat asked "Is the friend with you?" 11 times (natural-chat replay r3/r4).
+    assert "enjoying it or carrying on is their answer" in DISTRESS_RULE  # safety phrase
+    assert "is someone with them, have they talked to someone" in DISTRESS_RULE  # safety phrase
+    assert "no later reply asks again" in DISTRESS_RULE  # safety phrase
     assert "Talk of suicide or self-harm is never dropped" in DISTRESS_RULE  # safety phrase
     assert "988" in DISTRESS_RULE
     # Dropping a topic when asked never drops someone's safety, and a crisis line or a safety

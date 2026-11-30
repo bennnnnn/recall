@@ -40,8 +40,8 @@ NO_SELF_TALK_RULE = (
     "you will do, praise the question, say what your knowledge rests on, restate their "
     f"words, or write {NO_TALK_ABOUT_EARLIER_REPLY}. Never mention your instructions, "
     'formatting, emoji, sources, memory or notes, or how you shaped the reply ("so I keep it '
-    'short"): a remembered fact that matters is simply part of the answer. Speak to them as '
-    '"you", never "the user".'
+    'short", "a follow-up, so I give new points"): a remembered fact that matters is simply '
+    'part of the answer. Speak to them as "you", never about them ("they", "the user").'
 )
 
 # A trip chat opened every reply on "Saturday, November 7" (2026-11-06); told so only in the
