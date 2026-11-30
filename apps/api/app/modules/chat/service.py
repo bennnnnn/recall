@@ -19,7 +19,7 @@ from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
 from app.models.schemas.page import Page
 from app.modules.analytics import service as analytics_service
-from app.modules.chat import finalize_registry
+from app.modules.chat import finalize_registry, title_placeholder
 from app.modules.chat.email_fence import rewrite_first_email_fence
 from app.modules.chat.late_photo import drop_late_photos
 from app.modules.chat.related_prompts import (
@@ -149,12 +149,17 @@ async def get_chat_awaiting_title(
     return ChatOut.model_validate({**chat.model_dump(), "title": title})
 
 
-async def rename_chat(session: AsyncSession, user: User, chat_id: UUID, title: str) -> Chat:
+async def rename_chat(
+    session: AsyncSession, redis: Redis, user: User, chat_id: UUID, title: str
+) -> Chat:
+    """The user's own name; a placeholder the topic job left is never replaced after it."""
     chat = await get_chat(session, user, chat_id)
     cleaned = sanitize_manual_chat_title(title)
     if not cleaned:
         raise ChatsError("Invalid title", status_code=400)
-    return await conversation_service.set_title(session, chat, cleaned)
+    renamed = await conversation_service.set_title(session, chat, cleaned)
+    await title_placeholder.forget_placeholder(redis, chat_id)
+    return renamed
 
 
 async def pin_chat(session: AsyncSession, user: User, chat_id: UUID, *, pinned: bool) -> Chat:

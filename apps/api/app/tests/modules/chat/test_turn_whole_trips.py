@@ -111,10 +111,12 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # Every model call adds its own cost to global spend as it runs (one INCRBY each,
 # ``gateways/llm_spend``); finalize adds none. A reply written in two calls (the search's,
 # then the answer's) counts two where finalize counted one (security review, 2026-11-25).
+# A chat titled from a greeting leaves the title job's note (one pipeline): a later turn
+# with a subject names the chat again (``title_placeholder``, 2026-11-28).
 CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=20, models=1),
-        Counts(sql=11, checkouts=4, transactions=4, redis=19, embeds=1),
+        Counts(sql=11, checkouts=4, transactions=4, redis=20, embeds=1),
         _FIRST,
     ),
     "question": Ceiling(

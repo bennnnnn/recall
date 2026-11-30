@@ -85,6 +85,8 @@ class StreamContext:
     search_location: str | None = None
     # The user's message as its row keeps it, photo markers too: what the chat title reads.
     stored_user_message: str | None = None
+    # The chat's title as the turn loaded it: a later turn may replace a placeholder.
+    chat_title: str | None = None
     user: User | None = None
     # Auto chose ``model`` (no pick named one): its lane may follow the read's ``think``.
     auto_routed: bool = False

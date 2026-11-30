@@ -55,7 +55,9 @@ async def test_topic_preserves_manual_rename_after_stale_read(metadata_session):
     session.__aenter__.return_value = session
     with (
         patch.object(topic, "SessionLocal", return_value=session),
-        patch.object(topic, "generate_title", AsyncMock(return_value="Generated title")),
+        patch.object(
+            topic, "generate_title", AsyncMock(return_value=topic.ChatTitle("Generated title"))
+        ),
     ):
         applied = await topic.generate_chat_title(
             Settings(), chat_id, "User question", "Assistant answer", user_id=owner_id

@@ -3,6 +3,7 @@
 import asyncio
 import logging
 import re
+from dataclasses import dataclass
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -22,6 +23,7 @@ from app.modules.attachments.markers import (
     image_attachment_ids_from_text,
     without_attachment_refs,
 )
+from app.modules.chat import title_placeholder
 from app.modules.chat.title_event import announce_title
 from app.modules.conversation import service as conversation_service
 from app.modules.turn_reading.readable import (
@@ -35,6 +37,16 @@ from app.services.symbolic_text import fold_braced_powers, fold_latex_marks
 from app.services.text_normalize import collapse_ws
 
 GREETING_CHAT_TITLE = "Greeting"
+
+
+@dataclass(frozen=True)
+class ChatTitle:
+    """A generated name, and whether the turn it was made from had nothing to name (a
+    greeting, thanks, small talk): then a later turn with a subject names the chat again
+    (``title_placeholder``)."""
+
+    text: str
+    nothing_to_name: bool = False
 
 
 def title_job_key(chat_id: UUID) -> str:
@@ -162,8 +174,8 @@ _TITLE_RULES = (
     "Plain text, no quotes, no end punctuation. Maths in symbols (2x + 5 = 17), never in "
     "words. Times, dates and numbers as written (4:14 AM, 3.5%, 300k). No generic label "
     "(New chat, Untitled, Chat).\n"
-    "A message that is only a greeting or small talk (hi, how are you) is named Greeting, "
-    "in English whatever its language."
+    "A message that is only a greeting or small talk (hi, how are you) is named "
+    f"{GREETING_CHAT_TITLE}, in English whatever its language."
 )
 # Room for six words in any script: a four-word Amharic title is 24 tokens; an unused
 # budget costs nothing.
@@ -287,18 +299,34 @@ def _speaks_of_the_user(title: str, user_message: str) -> bool:
     return bool(_USER_FIRST.match(title)) and not _USER_WORD.search(_own_words(user_message))
 
 
-def finalize_generated_title(raw: str | None, user_message: str) -> str | None:
+_SMALL_TALK = ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
+
+
+def may_be_placeholder(title: str | None) -> bool:
+    """Whether a chat's title could be the one a turn with nothing to name gets: only then
+    is the job's note (``title_placeholder``) worth a read. The note decides, not the
+    title: a chat the user named "Greeting" has none."""
+    return title == _SMALL_TALK.text
+
+
+def finalize_generated_title(raw: str | None, user_message: str) -> ChatTitle | None:
     """Greetings get a topic label; otherwise keep a normalized model title in the message's
-    language (another is rejected: the user's own words name the chat instead)."""
+    language (another is rejected: the user's own words name the chat instead).
+
+    The rules have the model answer a message with nothing to name with one fixed name
+    (``_TITLE_RULES``): that answer is its verdict, so the title is a placeholder."""
     if is_casual_opener(user_message):
-        return GREETING_CHAT_TITLE
+        return _SMALL_TALK
     title = normalize_chat_title(raw)
     title = normalize_chat_title(_without_open_mark(title)) if title else None
-    if title and (
-        _speaks_of_the_user(title, user_message) or not _in_message_script(title, user_message)
-    ):
+    if title is None:
         return None
-    return _superscript_powers(title) if title else None
+    # In English whatever the message's language, as the rules say.
+    if title.casefold() == GREETING_CHAT_TITLE.casefold():
+        return _SMALL_TALK
+    if _speaks_of_the_user(title, user_message) or not _in_message_script(title, user_message):
+        return None
+    return ChatTitle(_superscript_powers(title))
 
 
 # A fallback name is the user's first words, as many as a title holds.
@@ -306,7 +334,7 @@ _FALLBACK_WORDS = 6
 _FALLBACK_CHARS = 60
 
 
-def fallback_title(user_message: str) -> str:
+def fallback_title(user_message: str) -> ChatTitle:
     """The name a chat gets when the model's is rejected (empty, a label like "Title", too
     short or too long): the user's own first words. Left unnamed, the chat was read again
     and titled again every 5 minutes (the message-page backfill), paying a call each time.
@@ -316,7 +344,7 @@ def fallback_title(user_message: str) -> str:
     """
     words = _own_words(user_message).split()
     if not words:
-        return "Photo" if image_attachment_ids_from_text(user_message) else "File"
+        return ChatTitle("Photo" if image_attachment_ids_from_text(user_message) else "File")
     head = words[0]
     for word in words[1:_FALLBACK_WORDS]:
         if len(head) + 1 + len(word) > _FALLBACK_CHARS:
@@ -325,7 +353,8 @@ def fallback_title(user_message: str) -> str:
     head = head[:_FALLBACK_CHARS]
     if words[0].isalpha() and words[0].islower():
         head = head[0].upper() + head[1:]
-    return normalize_chat_title(head) or GREETING_CHAT_TITLE
+    named = normalize_chat_title(head)
+    return ChatTitle(named) if named else _SMALL_TALK
 
 
 async def generate_title(
@@ -334,9 +363,9 @@ async def generate_title(
     assistant_message: str,
     *,
     locale: str | None = None,
-) -> str | None:
+) -> ChatTitle | None:
     if is_casual_opener(user_message):
-        return GREETING_CHAT_TITLE
+        return _SMALL_TALK
 
     if mock_llm.should_mock_llm(settings):
         return finalize_generated_title(
@@ -353,7 +382,7 @@ async def generate_title(
     if raw is None:
         # The provider failed: a later request may ask again.
         return None
-    # One call per chat: a rejected name falls back to the user's words, never another call.
+    # One call per ask: a rejected name falls back to the user's words, never another call.
     return finalize_generated_title(raw, user_message) or fallback_title(user_message)
 
 
@@ -366,12 +395,16 @@ async def generate_chat_title(
     user_id: UUID,
     locale: str | None = None,
     redis: Redis | None = None,
+    replaces: str | None = None,
 ) -> bool:
-    """Title the chat from its first exchange (the ``topic`` job); True when one applied.
+    """Title the chat from an exchange (the ``topic`` job); True when one applied.
 
-    False (nothing usable, or the chat already has a title) leaves the job not done,
-    so a later request may try again; the caller says so to the queue. An applied title
-    is announced on ``redis`` for the phone waiting on it (``title_event``).
+    The chat's first exchange titles an untitled chat. With ``replaces``, a later one
+    replaces that placeholder, made from a turn with nothing to name
+    (``title_placeholder``), and only a title that names something does. False (nothing
+    usable, or the chat already has a title) leaves the job not done, so a later request
+    may try again; the caller says so to the queue. An applied title is announced on
+    ``redis`` for the phone waiting on it (``title_event``).
     """
     if not user_message.strip() or not assistant_message.strip():
         return False
@@ -380,17 +413,49 @@ async def generate_chat_title(
             generate_title(settings, user_message, assistant_message, locale=locale),
             timeout=15.0,
         )
-        title = normalize_chat_title(title)
-        if not title:
+        text = normalize_chat_title(title.text) if title is not None else None
+        if title is None or not text:
             return False
-        async with SessionLocal() as session:
-            applied = await conversation_service.set_title_if_empty(
-                session, chat_id, title, user_id=user_id, commit=False
-            )
-            await session.commit()
+        named = ChatTitle(text, title.nothing_to_name)
+        if replaces is not None:
+            applied = await _replace_placeholder(chat_id, replaces, named, user_id, redis)
+        else:
+            applied = await _title_untitled(chat_id, named, user_id, redis)
         if applied and redis is not None:
-            await announce_title(redis, chat_id, title)
+            await announce_title(redis, chat_id, text)
         return applied
     except Exception:
         _logger.exception("Topic generation failed for chat_id=%s", chat_id)
         raise
+
+
+async def _title_untitled(
+    chat_id: UUID, title: ChatTitle, user_id: UUID, redis: Redis | None
+) -> bool:
+    async with SessionLocal() as session:
+        applied = await conversation_service.set_title_if_empty(
+            session, chat_id, title.text, user_id=user_id, commit=False
+        )
+        await session.commit()
+    if applied and title.nothing_to_name and redis is not None:
+        await title_placeholder.remember_placeholder(redis, chat_id, title.text)
+    return applied
+
+
+async def _replace_placeholder(
+    chat_id: UUID, placeholder: str, title: ChatTitle, user_id: UUID, redis: Redis | None
+) -> bool:
+    """A later turn's name over the placeholder; one that names nothing again is a try."""
+    if title.nothing_to_name:
+        if redis is not None:
+            await title_placeholder.count_try(redis, chat_id)
+        return False
+    async with SessionLocal() as session:
+        applied = await conversation_service.replace_title(
+            session, chat_id, placeholder, title.text, user_id=user_id, commit=False
+        )
+        await session.commit()
+    # Named now, or renamed by the user in between: either way nothing is left to replace.
+    if redis is not None:
+        await title_placeholder.forget_placeholder(redis, chat_id)
+    return applied

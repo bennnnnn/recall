@@ -70,7 +70,9 @@ async def test_the_topic_job_announces_only_a_title_it_applied(applied: bool) ->
     redis, chat_id = _redis(), uuid4()
     with (
         patch.object(titles, "SessionLocal", side_effect=[FakeSessionCM(AsyncMock())]),
-        patch.object(titles, "generate_title", AsyncMock(return_value="Bike chain fix")),
+        patch.object(
+            titles, "generate_title", AsyncMock(return_value=titles.ChatTitle("Bike chain fix"))
+        ),
         patch(
             "app.modules.conversation.chats_repository.set_title_if_empty",
             AsyncMock(return_value=applied),
