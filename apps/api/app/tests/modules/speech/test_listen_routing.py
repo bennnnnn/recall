@@ -1,10 +1,12 @@
 """Listen (a reply played aloud) by the text's language: Kokoro on OpenRouter for English,
 Spanish, French, Hindi and Portuguese, tts-1 for the rest and for a text whose language is
-unclear, tts-1 again when Kokoro fails; and the reply voice the user picked is the one heard.
+unclear, tts-1 again when Kokoro fails twice; one reading keeps its lead's voice to the end;
+and the reply voice the user picked is the one heard.
 """
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from pathlib import Path
@@ -19,8 +21,9 @@ from app.core.config import Settings
 from app.models import model_catalog
 from app.models.schemas.auth import UserOut, UserUpdate
 from app.models.voice_catalog import picker_voices, voice_for
-from app.modules.speech.service import ListenClip, synthesize_speech
-from app.modules.speech.text_language import _WORDS, UNSURE, clip_language, text_language
+from app.modules.speech.schemas import ListenReading, SpeechTtsIn
+from app.modules.speech.service import ListenClip, listen_plan, synthesize_speech
+from app.modules.speech.text_language import _WORDS, lead_language, text_language
 from app.tests.api_support import api_user, app_with_user
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "reply_voices.json"
@@ -90,30 +93,65 @@ def test_a_language_kokoro_reads_but_the_app_has_not_is_never_read_as_one_it_has
     assert text_language(text) not in {"en", "es", "fr", "pt", "hi"}
 
 
+KOKORO, TTS1 = "speech-tts-kokoro-model", "speech-tts-model"
+
+
 @pytest.mark.parametrize(
-    "clip, lead, language",
+    "clip, reading",
     [
-        # A clip of numbers or a name follows its reply's language.
-        ("1, 2, 3 y 4.", "es", "es"),
-        ("Paris, 2.1 million (2023).", "en", "en"),
-        # Letters written as symbols are no other script (review, 2026-11-24).
-        ("R = 10 Ω, so I = 1.2 A.", "en", "en"),
-        ("θ = 30°", "en", "en"),
-        ("A cell is about 10 µm across.", "en", "en"),
-        ("el 1º de mayo", "es", "es"),
-        # A clip that reads as another language, or holds another script, goes to tts-1.
-        (ENGLISH, "es", None),
-        ("Moscú se escribe Москва.", "es", None),
-        # A lead no language was read for keeps the whole reply on tts-1.
-        (ENGLISH, UNSURE, None),
-        # No record of the lead: the clip decides alone.
-        (SPANISH, None, "es"),
+        # A clip of numbers or a name, a clip in another language or script, and one whose
+        # language is unclear: each plays in the voice its reading's lead chose.
+        ("1, 2, 3 y 4.", ListenReading(alias=KOKORO, language="es")),
+        ("Paris, 2.1 million (2023).", ListenReading(alias=KOKORO, language="en")),
+        (SPANISH, ListenReading(alias=KOKORO, language="en")),
+        ("Moscú se escribe Москва.", ListenReading(alias=KOKORO, language="es")),
+        ("Hello", ListenReading(alias=KOKORO, language="en")),
+        (ENGLISH, ListenReading(alias=TTS1, language=None)),
+        (ENGLISH, ListenReading(alias=TTS1, language="en")),
+        (RUSSIAN, ListenReading(alias=TTS1, language="ru")),
     ],
 )
-def test_clip_language_follows_the_reply_unless_the_clip_says_otherwise(
-    clip: str, lead: str | None, language: str | None
+def test_a_rest_clip_keeps_its_readings_voice_whatever_its_words_read_as(
+    clip: str, reading: ListenReading
 ) -> None:
-    assert clip_language(clip, lead) == language
+    spoken, aliases = listen_plan(_keys(), clip, "en-US", reading)
+    assert (spoken, aliases[0]) == (reading.language, reading.alias)
+    # Its backup is the any-language model, never a voice of the clip's own language.
+    assert aliases[-1] == TTS1
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        None,
+        # This server cannot honour these: no such model, or one that does not read it.
+        ListenReading(alias="speech-tts-gone-model", language="es"),
+        ListenReading(alias=KOKORO, language="ru"),
+    ],
+)
+def test_a_clip_with_no_reading_it_can_keep_decides_by_its_text(
+    reading: ListenReading | None,
+) -> None:
+    assert listen_plan(_keys(), SPANISH, "en-US", reading) == ("es", [KOKORO, TTS1])
+
+
+def test_a_kokoro_reading_without_an_openrouter_key_goes_to_tts1() -> None:
+    reading = ListenReading(alias=KOKORO, language="en")
+    assert listen_plan(_keys(openrouter_api_key=""), ENGLISH, "en", reading) == ("en", [TTS1])
+
+
+@pytest.mark.parametrize(
+    "reading",
+    [
+        {"alias": "", "language": "en"},
+        {"alias": KOKORO, "language": "english"},
+        {"alias": KOKORO, "language": "EN"},
+        {"alias": "x" * 65, "language": None},
+    ],
+)
+def test_a_reading_the_phone_sends_is_validated(reading: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        SpeechTtsIn.model_validate({"text": "hi", "part": "rest", "reading": reading})
 
 
 # Plain English a homework reply is made of, too short or too plain to name English by its
@@ -156,14 +194,12 @@ ENGLISH_LEADS = [
 @pytest.mark.parametrize("lead", ENGLISH_LEADS)
 def test_an_english_lead_plays_in_english(lead: str) -> None:
     assert text_language(lead) in (None, "en")
-    assert clip_language(lead, None, "en-US") == "en"
+    assert lead_language(lead, "en-US") == "en"
 
 
 @pytest.mark.parametrize("clip", PLAIN_ENGLISH)
-def test_plain_english_plays_in_the_app_language_or_its_reply(clip: str) -> None:
-    assert clip_language(clip, None, "en-US") == "en"  # a lead: the app's language
-    assert clip_language(clip, "en", "en-US") == "en"  # a rest clip: its reply's
-    assert clip_language(clip, UNSURE, "en-US") is None  # a reply tts-1 started stays there
+def test_plain_english_plays_in_the_app_language(clip: str) -> None:
+    assert lead_language(clip, "en-US") == "en"
 
 
 @pytest.mark.parametrize(
@@ -197,7 +233,7 @@ def test_plain_english_plays_in_the_app_language_or_its_reply(clip: str) -> None
 def test_an_unclear_clip_takes_the_app_language_only_when_nothing_contests_it(
     clip: str, app: str | None, language: str | None
 ) -> None:
-    assert clip_language(clip, None, app) == language
+    assert lead_language(clip, app) == language
 
 
 def test_kokoro_reads_its_five_app_languages_and_tts1_the_rest() -> None:
@@ -293,7 +329,7 @@ async def test_a_kokoro_language_plays_through_openrouter_as_mp3(text: str, voic
     (clip,) = played
     assert clip.alias == "speech-tts-kokoro-model"
     assert clip.usd == pytest.approx(len(" ".join(text.split())) * 4.0 / 1_000_000)
-    assert clip.reply_language == text_language(text)
+    assert clip.reading == ListenReading(alias=KOKORO, language=text_language(text))
 
 
 @pytest.mark.asyncio
@@ -310,7 +346,7 @@ async def test_other_languages_and_unclear_text_play_through_tts1(text: str) -> 
     assert (body["model"], body["voice"]) == ("tts-1", "coral")  # never picked: the first voice
     (clip,) = played
     assert clip.usd == pytest.approx(len(text) * 15.0 / 1_000_000)
-    assert clip.reply_language == UNSURE  # the rest of the reply stays on tts-1
+    assert clip.reading.alias == TTS1  # the rest of the reply stays on tts-1
 
 
 @pytest.mark.asyncio
@@ -326,7 +362,7 @@ async def test_a_plain_english_lead_plays_on_kokoro_in_the_voice_picked(clip: st
     assert result == (b"ID3kokoro", "audio/mpeg")
     openai.post.assert_not_called()
     assert openrouter.post.call_args.kwargs["json"]["voice"] == "am_puck"
-    assert played[0].reply_language == "en"
+    assert played[0].reading == ListenReading(alias=KOKORO, language="en")
 
 
 @pytest.mark.asyncio
@@ -335,7 +371,10 @@ async def test_a_rest_clip_of_numbers_plays_in_its_replys_kokoro_voice() -> None
     openai = _client(_response(b"ID3tts1", "audio/mpeg"))
     with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
         result = await synthesize_speech(
-            _keys(), "1, 2, 3 y 4.", reply_voice="af_heart", reply_language="es"
+            _keys(),
+            "1, 2, 3 y 4.",
+            reply_voice="af_heart",
+            reading=ListenReading(alias=KOKORO, language="es"),
         )
     assert result == (b"ID3kokoro", "audio/mpeg")
     openai.post.assert_not_called()
@@ -351,7 +390,7 @@ async def test_a_rest_clip_of_numbers_plays_in_its_replys_kokoro_voice() -> None
         _response(b'{"error":1}', "application/json"),
     ],
 )
-async def test_a_kokoro_failure_falls_back_to_tts1(kokoro: MagicMock) -> None:
+async def test_a_kokoro_failure_twice_falls_back_to_tts1(kokoro: MagicMock) -> None:
     openrouter = _client(kokoro)
     openai = _client(_response(b"ID3tts1", "audio/mpeg"))
     calls: list[str] = []
@@ -367,8 +406,52 @@ async def test_a_kokoro_failure_falls_back_to_tts1(kokoro: MagicMock) -> None:
     assert result == (b"ID3tts1", "audio/mpeg")
     assert openai.post.call_args.kwargs["json"]["voice"] == "ash"
     assert calls == ["call"]
-    # tts-1 played it: the reply's rest clips stay on tts-1, in the same voice.
-    assert [(clip.alias, clip.reply_language) for clip in played] == [("speech-tts-model", UNSURE)]
+    # Kokoro had its second try first: one failure does not change the voice.
+    assert openrouter.post.await_count == 2
+    # tts-1 played it, and says so: the reading's rest clips stay on tts-1, in the same voice.
+    assert [clip.reading for clip in played] == [ListenReading(alias=TTS1, language="en")]
+
+
+@pytest.mark.asyncio
+async def test_a_kokoro_failure_once_is_retried_on_kokoro() -> None:
+    openrouter = AsyncMock()
+    openrouter.post = AsyncMock(
+        side_effect=[
+            _response(b"", "application/json", status=502),
+            _response(b"ID3k", "audio/mpeg"),
+        ]
+    )
+    openai = _client(_response(b"ID3tts1", "audio/mpeg"))
+    played: list[ListenClip] = []
+    reading = ListenReading(alias=KOKORO, language="en")
+    with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
+        result = await synthesize_speech(
+            _keys(), "And that is all.", reading=reading, on_played=played.append
+        )
+    assert result == (b"ID3k", "audio/mpeg")
+    openai.post.assert_not_called()
+    assert [clip.reading for clip in played] == [reading]
+
+
+@pytest.mark.asyncio
+async def test_a_reading_that_fell_back_stays_on_tts1_and_fails_only_when_tts1_fails() -> None:
+    openrouter = _client(_response(b"ID3kokoro", "audio/mpeg"))
+    openai = AsyncMock()
+    openai.post = AsyncMock(
+        side_effect=[
+            _response(b"", "application/json", status=500),
+            _response(b"ID3t", "audio/mpeg"),
+        ]
+    )
+    backup = ListenReading(alias=TTS1, language="en")
+    with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
+        # Kokoro is never asked again in this reading, though the clip is plain English.
+        assert await synthesize_speech(_keys(), ENGLISH, reading=backup) == (b"ID3t", "audio/mpeg")
+        openai.post.side_effect = None
+        openai.post.return_value = _response(b"", "application/json", status=500)
+        assert await synthesize_speech(_keys(), ENGLISH, reading=backup) is None
+    openrouter.post.assert_not_called()
+    assert openai.post.await_count == 4
 
 
 @pytest.mark.asyncio
@@ -378,6 +461,26 @@ async def test_a_kokoro_timeout_falls_back_to_tts1() -> None:
     openai = _client(_response(b"ID3tts1", "audio/mpeg"))
     with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
         assert await synthesize_speech(_keys(), ENGLISH) == (b"ID3tts1", "audio/mpeg")
+
+
+@pytest.mark.asyncio
+async def test_a_hanging_provider_gets_no_try_past_the_clips_deadline() -> None:
+    async def hang(*_args: Any, **_kwargs: Any) -> MagicMock:
+        await asyncio.sleep(5)
+        return _response(b"ID3late", "audio/mpeg")
+
+    openrouter = _client(_response(b"ID3kokoro", "audio/mpeg"))
+    openai = AsyncMock()
+    openai.post = AsyncMock(side_effect=hang)
+    backup = ListenReading(alias=TTS1, language="en")
+    with (
+        patch(_OPENROUTER, return_value=openrouter),
+        patch(_OPENAI, return_value=openai),
+        patch("app.modules.speech.service.LISTEN_CLIP_DEADLINE_SECONDS", 0.05),
+    ):
+        # The phone would have given up: no second try, no answer it will not hear.
+        assert await synthesize_speech(_keys(), ENGLISH, reading=backup) is None
+    assert openai.post.await_count == 1
 
 
 @pytest.mark.asyncio
@@ -399,13 +502,13 @@ async def test_without_any_key_kokoro_languages_get_no_audio() -> None:
     openai.assert_not_called()
 
 
-def _post_tts(client: TestClient, text: str, **extra: str) -> Any:
+def _post_tts(client: TestClient, text: str, **extra: Any) -> Any:
     return client.post(
         "/speech/tts", headers={"Authorization": "Bearer tok"}, json={"text": text, **extra}
     )
 
 
-def test_a_reply_keeps_its_leads_language_and_every_clip_is_paid_for() -> None:
+def test_a_reply_keeps_its_leads_voice_and_every_clip_is_paid_for() -> None:
     user = api_user(plan="pro", reply_voice="em_alex")
     client = TestClient(app_with_user(user))
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -413,7 +516,7 @@ def test_a_reply_keeps_its_leads_language_and_every_clip_is_paid_for() -> None:
 
     async def synth(_settings: Any, text: str, **kwargs: Any) -> tuple[bytes, str]:
         calls.append(kwargs)
-        kwargs["on_played"](ListenClip("speech-tts-kokoro-model", "es", len(text) * 4e-6))
+        kwargs["on_played"](ListenClip(KOKORO, "es", len(text) * 4e-6))
         return b"mp3", "audio/mpeg"
 
     spend = AsyncMock()
@@ -423,13 +526,16 @@ def test_a_reply_keeps_its_leads_language_and_every_clip_is_paid_for() -> None:
         patch("app.modules.speech.api.quota_service.record_voice_spend", spend),
     ):
         lead = _post_tts(client, SPANISH, part="lead")
-        lead_hash = lead.json()["lead_hash"]
-        rest = _post_tts(client, "1, 2, 3 y 4.", part="rest", lead_hash=lead_hash)
+        reading = lead.json()["reading"]
+        rest = _post_tts(
+            client, "1, 2, 3 y 4.", part="rest", lead_hash=lead.json()["lead_hash"], reading=reading
+        )
     assert lead.status_code == rest.status_code == 200
+    assert reading == {"alias": KOKORO, "language": "es"}
     assert base64.b64decode(rest.json()["audio_base64"]) == b"mp3"
     first, second = calls
-    assert first["reply_language"] is None
-    assert second["reply_language"] == "es"
+    assert first["reading"] is None
+    assert second["reading"] == ListenReading(alias=KOKORO, language="es")
     assert second["reply_voice"] == "em_alex"
     # The rest clip took no daily slot, and its characters are still paid for.
     assert [call.args[1] for call in spend.await_args_list] == [
@@ -438,15 +544,44 @@ def test_a_reply_keeps_its_leads_language_and_every_clip_is_paid_for() -> None:
     ]
 
 
-def test_a_lead_tts1_played_keeps_the_rest_of_the_reply_on_tts1() -> None:
+def test_a_reading_is_honoured_without_any_record_on_the_server() -> None:
+    """The reading travels with the clip: a rest clip whose lead was read on another API
+    machine, or whose lead hash expired, still plays in the lead's voice."""
     client = TestClient(app_with_user(api_user(plan="pro")))
-    fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     calls: list[dict[str, Any]] = []
 
     async def synth(_settings: Any, _text: str, **kwargs: Any) -> tuple[bytes, str]:
         calls.append(kwargs)
-        # Kokoro failed on the English lead: tts-1 played it.
-        kwargs["on_played"](ListenClip("speech-tts-model", "en", 0.001))
+        kwargs["on_played"](ListenClip(TTS1, None, 0.001))
+        return b"mp3", "audio/mpeg"
+
+    with (
+        patch(
+            "app.modules.speech.api.get_redis_client",
+            return_value=fakeredis.aioredis.FakeRedis(decode_responses=True),
+        ),
+        patch("app.modules.speech.api.speech_service.synthesize_speech", synth),
+        patch("app.modules.speech.api.quota_service.record_voice_spend", AsyncMock()),
+    ):
+        reading = {"alias": TTS1, "language": None}
+        rest = _post_tts(client, ENGLISH, part="rest", lead_hash="expired", reading=reading)
+        # A lead never takes a reading: it decides one.
+        _post_tts(client, ENGLISH, part="lead", reading=reading)
+    assert rest.status_code == 200
+    assert rest.json()["reading"] == reading
+    assert [call["reading"] for call in calls] == [ListenReading(alias=TTS1, language=None), None]
+
+
+def test_a_rest_clip_kokoro_failed_on_hands_the_rest_of_the_reading_to_tts1() -> None:
+    client = TestClient(app_with_user(api_user(plan="pro")))
+    fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    calls: list[dict[str, Any]] = []
+    # The lead plays on Kokoro; Kokoro fails twice on rest clip 1, which tts-1 plays.
+    played = iter([KOKORO, TTS1, TTS1])
+
+    async def synth(_settings: Any, _text: str, **kwargs: Any) -> tuple[bytes, str]:
+        calls.append(kwargs)
+        kwargs["on_played"](ListenClip(next(played), "en", 0.001))
         return b"mp3", "audio/mpeg"
 
     with (
@@ -454,9 +589,20 @@ def test_a_lead_tts1_played_keeps_the_rest_of_the_reply_on_tts1() -> None:
         patch("app.modules.speech.api.speech_service.synthesize_speech", synth),
         patch("app.modules.speech.api.quota_service.record_voice_spend", AsyncMock()),
     ):
-        lead_hash = _post_tts(client, ENGLISH, part="lead").json()["lead_hash"]
-        _post_tts(client, "And that is all.", part="rest", lead_hash=lead_hash)
-    assert calls[1]["reply_language"] == UNSURE
+        lead = _post_tts(client, ENGLISH, part="lead").json()
+        lead_hash = lead["lead_hash"]
+        rest = _post_tts(
+            client, "And the next part.", part="rest", lead_hash=lead_hash, reading=lead["reading"]
+        ).json()
+        _post_tts(
+            client, "The last part.", part="rest", lead_hash=lead_hash, reading=rest["reading"]
+        )
+    assert rest["reading"] == {"alias": TTS1, "language": "en"}
+    assert [call["reading"] for call in calls] == [
+        None,
+        ListenReading(alias=KOKORO, language="en"),
+        ListenReading(alias=TTS1, language="en"),
+    ]
 
 
 def test_the_spend_recorded_is_what_the_service_reports() -> None:
@@ -503,33 +649,3 @@ def test_only_a_voice_a_reply_model_has_can_be_saved() -> None:
     for wrong in ("marin", "af_alloy", "Kore", ""):
         with pytest.raises(ValueError):
             UserUpdate(reply_voice=wrong)
-
-
-def test_a_rest_clip_kokoro_failed_on_keeps_the_rest_of_the_reply_on_tts1() -> None:
-    client = TestClient(app_with_user(api_user(plan="pro")))
-    fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
-    calls: list[dict[str, Any]] = []
-    # The lead plays on Kokoro; Kokoro fails on rest clip 1, which tts-1 plays.
-    played = iter(["speech-tts-kokoro-model", "speech-tts-model", "speech-tts-model"])
-
-    async def synth(_settings: Any, _text: str, **kwargs: Any) -> tuple[bytes, str]:
-        calls.append(kwargs)
-        kwargs["on_played"](ListenClip(next(played), "en", 0.001))
-        return b"mp3", "audio/mpeg"
-
-    with (
-        patch("app.modules.speech.api.get_redis_client", return_value=fake_redis),
-        patch("app.modules.speech.api.speech_service.synthesize_speech", synth),
-        patch("app.modules.speech.api.quota_service.record_voice_spend", AsyncMock()),
-    ):
-        lead_hash = _post_tts(client, ENGLISH, part="lead").json()["lead_hash"]
-        _post_tts(client, "And here is the next part.", part="rest", lead_hash=lead_hash)
-        _post_tts(client, "And the last part.", part="rest", lead_hash=lead_hash)
-    assert [call["reply_language"] for call in calls] == [None, "en", UNSURE]
-
-
-def test_a_clip_tts1_played_in_a_kokoro_language_fell_back() -> None:
-    assert ListenClip("speech-tts-model", "en", 0.0).fell_back
-    assert not ListenClip("speech-tts-kokoro-model", "en", 0.0).fell_back
-    assert not ListenClip("speech-tts-model", "ru", 0.0).fell_back
-    assert not ListenClip("speech-tts-model", None, 0.0).fell_back

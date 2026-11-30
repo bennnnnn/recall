@@ -19,8 +19,9 @@ logger = logging.getLogger(__name__)
 
 _OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
 # A clip is about 150 characters (the phone's ``ttsLead.ts``): Kokoro answered one in about
-# half a second (2026-11-24). A clip waits at most this long for it, then tts-1 plays it and
-# the rest of the reply (``ListenClip.fell_back``), so a hang delays one clip, not every one.
+# half a second (2026-11-24). A clip waits at most this long a try; after a second failed try
+# tts-1 plays it and the rest of the reading (``ListenReading``), so a hang delays one clip,
+# not every one.
 _TTS_TIMEOUT = 6.0
 # DeepInfra serves Kokoro at $0.99 per 1M characters, Together at $4: ask DeepInfra first,
 # and let OpenRouter fall back to Together when DeepInfra is down.

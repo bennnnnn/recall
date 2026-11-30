@@ -21,17 +21,19 @@ type Props = {
   recording: boolean;
   transcribing: boolean;
   disabled?: boolean;
+  /** Looks off but still takes the tap (offline: the tap says why). */
+  dimmed?: boolean;
   onPress: () => void;
 };
 
-export function VoiceMicButton({ size, recording, transcribing, disabled, onPress }: Props) {
+export function VoiceMicButton({ size, recording, transcribing, disabled, dimmed, onPress }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const box = { width: size, height: size };
 
   return (
     <Pressable
-      style={[styles.hit, box, disabled && styles.dim]}
+      style={[styles.hit, box, (disabled || dimmed) && styles.dim]}
       onPress={onPress}
       disabled={disabled || transcribing}
       hitSlop={8}

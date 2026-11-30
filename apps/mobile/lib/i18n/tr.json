@@ -218,6 +218,8 @@
   "chat.rate_limited": "Şu anda çok fazla istek var. Bir dakika bekleyip tekrar deneyin.",
   "chat.read_aloud_a11y": "Dinle",
   "chat.read_aloud_failed_body": "Bu yanıt oynatılamadı. Sohbet çalışmaya devam ediyor — tekrar deneyin.",
+  "chat.read_aloud_rest_failed": "Devamı okunamadı",
+  "chat.read_aloud_limit": "Yanıtları sesli dinleme için bugünkü sınıra ulaştınız. Yarın yenilenir.",
   "chat.read_aloud_cut": "Bu yanıt uzun, bu yüzden Dinle ilk bölümden sonra durur.",
   "chat.read_aloud_unavailable_body": "Metin okuma bu cihazda kullanılamıyor.",
   "chat.read_aloud_preparing": "Ses hazırlanıyor…",

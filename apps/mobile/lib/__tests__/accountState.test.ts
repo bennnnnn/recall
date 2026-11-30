@@ -199,6 +199,7 @@ const NO_ACCOUNT_DATA = [
   "features/speech/model/pronunciation.ts#speechModule",
   "features/speech/model/readAloudSession.ts#chunk",
   "features/speech/model/readAloudSession.ts#clipMs",
+  "features/speech/model/readAloudSession.ts#fromClip",
   "features/speech/model/readAloudSession.ts#heardClipsMs",
   "features/speech/model/readAloudSession.ts#lastId",
   "features/speech/model/speechRate.ts#ratePref",

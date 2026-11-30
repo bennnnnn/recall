@@ -218,6 +218,8 @@
   "chat.rate_limited": "Too many requests right now. Wait a minute, then try again.",
   "chat.read_aloud_a11y": "Listen",
   "chat.read_aloud_failed_body": "Couldn't play that reply. Chat still works — try again.",
+  "chat.read_aloud_rest_failed": "Couldn't read the rest",
+  "chat.read_aloud_limit": "You've reached today's limit for replies read aloud. It renews tomorrow.",
   "chat.read_aloud_cut": "This reply is long, so Listen stops after the first part.",
   "chat.read_aloud_unavailable_body": "Text-to-speech is not available on this device.",
   "chat.read_aloud_preparing": "Preparing voice…",

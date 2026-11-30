@@ -38,6 +38,7 @@ import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
+import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
 import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
@@ -75,7 +76,7 @@ function ChatScreen() {
   const s = useMemo(() => makeChatScreenStyles(C), [C]);
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight(); // Below the offline banner.
+  const { fontScale } = useWindowDimensions(), windowHeight = useScreenHeight();
   const { routeChatId, routeHighlightMessage } = useChatRouteParams();
 
   const [chatId, setChatId] = useState<string | null>(null);
@@ -108,9 +109,7 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork();
   const upgrade = useUpgradeSheet();
-  const notifyOfflineBlocked = useCallback(() => {
-    showActionBanner(t("chat.offline_body"), "cloud-off");
-  }, [showActionBanner, t]);
+  const { notifyOfflineBlocked } = useOfflineRetry(showActionBanner, chatActions.dismissActionBanner, t, chatId);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
@@ -203,7 +202,7 @@ function ChatScreen() {
     styles: s, theme: C, routeChatId, insetsTop: insets.top, router, layout, keyboard, scroll, scrollToLatest,
     messages, chatTitle: metadata.chatTitle, routeLoader, messageList, chatActions, menuOverlayOpen, menuAnchorRef,
     handleSend: send.handleSend, wiring: composerWiring, quotaNudge, errors, retryChatError, upgrade, isPaid,
-    isOffline, quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
+    isOffline, onOfflineBlocked: () => notifyOfflineBlocked(), quotaBlocked: quotaNudge.outOfMessages, streaming: streamActive, replySaving: finalizing, sendBusy: historyPending || sendPhase !== "idle",
     sendStatus: sendStatusLine(sendPhase, upload, t), stopGeneration: stopTurn,
     liveTalkActive: liveTalk.visible,
   });

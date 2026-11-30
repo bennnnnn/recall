@@ -3,7 +3,14 @@ import { createContext, useContext, type ReactNode } from "react";
 import { useNetworkStatus } from "@/hooks/useNetworkStatus";
 import type { ConnectivityStatus } from "@/lib/networkProbe";
 
-type NetworkContextValue = { isOffline: boolean; status: ConnectivityStatus };
+type NetworkContextValue = {
+  isOffline: boolean;
+  status: ConnectivityStatus;
+  /** Check the connection now (a Retry); the status follows the answer. */
+  recheck: () => Promise<ConnectivityStatus>;
+};
+
+const ONLINE: NetworkContextValue = { isOffline: false, status: "online", recheck: () => Promise.resolve("online") };
 
 const NetworkContext = createContext<NetworkContextValue | null>(null);
 
@@ -15,5 +22,5 @@ export function NetworkProvider({ children }: { children: ReactNode }) {
 export function useNetwork(): NetworkContextValue {
   const ctx = useContext(NetworkContext);
   // Fall back to "online" if used outside the provider rather than crashing screens.
-  return ctx ?? { isOffline: false, status: "online" };
+  return ctx ?? ONLINE;
 }

@@ -88,7 +88,8 @@ type Options = {
   t: Translate;
   onStreamBusy?: () => void;
   /** Soft offline cue (toast) — prefer over a blocking Alert; draft stays in the composer. */
-  onOfflineBlocked?: () => void;
+  /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
+  onOfflineBlocked?: (retry?: () => void) => void;
   isOffline: boolean;
   /** A free plan's messages are used up for today: no send leaves (the banner says why). */
   quotaBlocked?: boolean;
@@ -316,7 +317,7 @@ export function useChatSend({
     pendingAttachmentRef, setPendingAttachment, setPendingOutboundId, sendInFlightRef, setSendPhase,
     restoreFailedSend, sendToNewChat,
   });
-
+  const retrySend = useRef<(text?: string, options?: SendLineOptions) => Promise<boolean>>(async () => false);
   /** False when the send was refused before its bubble painted (offline, another send preparing). */
   const handleSend = useCallback(
     async (overrideText?: string, options?: SendLineOptions): Promise<boolean> => {
@@ -339,9 +340,8 @@ export function useChatSend({
         creating: creatingRef.current,
         attachPicking: attachPickInFlightRef.current,
       });
-      // Offline keeps the draft; banner + dimmed send already signal it. A modal
-      // Alert feels unfinished without a send queue — use a soft toast instead.
-      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: onOfflineBlocked });
+      // Offline keeps the draft; Retry sends a tapped line again, else what the composer holds.
+      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(() => void retrySend.current(options?.leaveComposer ? overrideText : undefined, options)) });
       if (verdict === "streaming") onStreamBusy?.();
       if (verdict !== "send") return false;
       tap();
@@ -394,6 +394,7 @@ export function useChatSend({
     ],
   );
 
+  useLayoutEffect(() => { retrySend.current = handleSend; });
   // A tapped line (a follow-up, a clarify card's picks) leaves the half-typed draft and file.
   const sendTappedLine = useCallback((line: string) => handleSend(line, { leaveComposer: true }), [handleSend]);
 

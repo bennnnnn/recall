@@ -348,14 +348,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   asked first; $4 at Together, its fallback) for English, Spanish, French, Hindi and
   Portuguese, and OpenAI **tts-1** ($15 per 1M characters) for Russian, Turkish, Amharic and
   any text that is mixed: a letter of another script (symbols such as θ, Ω or º aside), or
-  words of another listed language contesting it. A clip too plain to name its language by
-  its words ("Divide both sides by 3.") plays in its reply's language, or the app's (the
-  phone's `language`), when nothing contests it. Both answer MP3. When Kokoro fails (or takes
-  over 6 s), tts-1 plays the clip and the rest of that reply. The phone sends a reply
-  in ~150-character clips (`POST /speech/tts` lead then rest, rest bound to the lead hash so
-  it cannot steal another utterance's unbilled quota) and starts playback on the first; the
-  lead's language holds for the reply's rest clips (`listen_reply.py`), so a clip of numbers
-  never switches voice, and a rest clip that reads as another language goes to tts-1. On the
+  words of another listed language contesting it. A lead too plain to name its language by
+  its words ("Divide both sides by 3.") plays in the app's language (the phone's `language`)
+  when nothing contests it. Both answer MP3. The phone sends a reply in clips (`POST
+  /speech/tts` lead then rest, rest bound to the lead hash so it cannot steal another
+  utterance's unbilled quota): the lead is the first sentence (60-140 characters), so playback
+  starts sooner, and each later clip ~120-160 characters, fetched while the one before plays.
+  **One reading, one voice:** the lead decides the model, language and voice once; every
+  response names them (`reading`, `ListenReading`) and the phone sends that back with each
+  rest clip, which plays in it whatever its own words read as. A model that fails gets a
+  second try (Kokoro waits at most 6 s a try); failed twice, tts-1 plays the clip and, named
+  in the response, the rest of that reading. On the phone a later clip that fails is asked
+  once more; failed again, the reading stops there with a "Couldn't read the rest" toast whose
+  Retry goes on from that clip, never from the start, and never in the phone's own voice
+  (which reads only when no cloud clip could play, or by the user's "Phone's voice"). On the
   corpus replies (sweep, STEM, replays; 2026-11-24) 98.1% of English clips play on Kokoro, and
   every Spanish, French, Portuguese and Hindi one. Each
   clip records its spend by its characters at its model's catalog rate (Kokoro priced at
@@ -366,7 +372,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   to the day's tokens by its text's length); Free plays replies with the
   phone's own voice and never calls the server (which refuses Free with 403).
   Settings disclose AI-generated audio. Mic permission is not required.
-  Cloud 502 falls back to on-device `expo-speech` (a speech 502 is not an API outage).
+  A lead that fails falls back to on-device `expo-speech` for the whole text (a speech 502 is
+  not an API outage).
   Cloud clip playback needs a **dev build** (`expo-audio`); Expo Go still reads aloud via
   device TTS. JSON `POST /speech/tts` remains for non-streaming clients.
 - 🔎 Physical-device barge-in and live provider verification remain release gates;
@@ -1085,7 +1092,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   talk" (removed 2026-11-27: Listen's models lack the live voices, so it played another voice); `/auth/me` sends the pick (`reply_voice`) and the voice that plays
   (`reply_voice_heard`). Two swaps remain, each to the voice of the same gender: a reply in
   another language than the app's plays in that language's voice, and a clip Kokoro fails to
-  play is played by tts-1 (the rest of that reply stays on tts-1). **Live talk**
+  play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
   (`users.tts_voice`, the realtime model's voices; Default keeps the server's). **Speed**
   (0.75×–1.5×, on the device, pitch kept) and **Phone's voice** ("Plays replies offline with your
   phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
