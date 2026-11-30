@@ -110,6 +110,9 @@ async def delete_topic(
         CursorResult[Any],
         await session.execute(delete(Memory).where(Memory.user_id == user_id, shown)),
     )
+    if topic == FALLBACK_TOPIC:
+        # Every area fact went with Other: the old pages' own titles and summaries go too.
+        await session.execute(delete(MemoryArea).where(MemoryArea.user_id == user_id))
     if commit:
         await session.commit()
     else:

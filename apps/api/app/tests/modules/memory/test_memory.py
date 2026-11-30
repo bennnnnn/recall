@@ -1355,6 +1355,23 @@ def test_work_scope_reads_the_stack_and_what_the_user_builds():
         assert not any(unrelated in text for text in texts)
 
 
+def test_work_scope_reads_a_project_an_old_area_page_still_holds():
+    """Until the re-file runs, a fact under ``area:recall`` reads under Other: it is still
+    what the user builds."""
+    from app.modules.memory.selection import select_work_memories
+
+    store = [
+        *_store(),
+        _fact("project", "Bini builds Ledger with Expo and FastAPI", topic="area:ledger"),
+        _fact("fact", "Bini's Lake Tana trip is in June", topic="area:lake-tana"),
+    ]
+    texts = [
+        memory.text for memory in select_work_memories(store, Settings(memory_min_confidence=0.0))
+    ]
+    assert "Bini builds Ledger with Expo and FastAPI" in texts
+    assert not any("Lake Tana" in text for text in texts)
+
+
 def test_profile_scope_keeps_the_profile_document():
     settings = Settings(memory_min_confidence=0.0, memory_min_similarity=0.35)
     selected = select_memories_semantic(

@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.core.config import Settings
 from app.gateways import litellm_gateway
 from app.models.routing_lanes import ROUTING
-from app.modules.memory.schemas import fact_about
+from app.modules.memory.schemas import ABOUT_USER, ABOUT_WORLD, fact_about
 from app.services.prompt_safety import wrap_untrusted
 
 READS = 2
@@ -41,12 +41,9 @@ class _Abouts(BaseModel):
 
 _RULES = (
     "Each line is a fact saved about the user. Say what each fact's sentence is about.\n"
-    "- user: the user or something of theirs: their life, body, likes and views, how they "
-    "want replies, languages, plans, work, history, things they own, their family and "
-    "pets, the place they live or grew up. 'User speaks Amharic', 'User's car rattles' and "
+    f"- user: {ABOUT_USER}. 'User speaks Amharic', 'User's car rattles' and "
     "'User aims to start a fishing company on Lake Tana' are about the user.\n"
-    "- world: a place, thing, animal, people or truth in general, with no part of the user "
-    "in it: 'Lake Tana becomes muddy in winter', 'Paris is expensive'.\n"
+    f"- world: {ABOUT_WORLD}: 'Lake Tana becomes muddy in winter', 'Paris is expensive'.\n"
     "When unsure, it is about the user.\n"
     'Return ONLY JSON (no markdown): {"facts": [{"fact": 1, "about": "user|world"}]} .'
 )

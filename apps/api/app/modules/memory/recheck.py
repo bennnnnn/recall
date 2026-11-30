@@ -55,7 +55,7 @@ from app.modules.memory.extract_backlog import answering_lines, format_context, 
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.grounding import SourceLine, ground_fact, quoted_line
 from app.modules.memory.llm import STATED_RULES
-from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS
+from app.modules.memory.ops import ACTIVE_STATUS, EXPLICIT_IMPORTANCE, MUTED_STATUS
 from app.modules.memory.schemas import fact_about, memory_slot
 from app.modules.memory.slots import answered_slot
 from app.services.prompt_safety import wrap_untrusted
@@ -81,6 +81,8 @@ class SavedFact:
     confirmed_at: datetime
     source_chat_id: UUID | None
     slot: str | None = None
+    # ``EXPLICIT_IMPORTANCE``: the user said "remember"; never muted on a reading.
+    importance: float | None = None
 
 
 @dataclass(frozen=True)
@@ -253,6 +255,7 @@ async def _load_facts(session: AsyncSession, user_id: UUID) -> list[SavedFact]:
             Memory.last_confirmed_at,
             Memory.source_chat_id,
             Memory.slot,
+            Memory.importance,
         )
         .where(Memory.user_id == user_id, Memory.status == ACTIVE_STATUS)
         .order_by(Memory.created_at)
@@ -401,6 +404,9 @@ async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = Fals
                 verdicts.append(Verdict(fact, keep=True, reason="lesson line (the lesson job's)"))
             elif edited_by_hand(fact, user.memory_edited_at):
                 verdicts.append(Verdict(fact, keep=True, reason="written by the user's own edit"))
+            elif (fact.importance or 0.0) >= EXPLICIT_IMPORTANCE:
+                # "Remember that Lake Tana gets muddy in winter": the user's own ask to keep it.
+                verdicts.append(Verdict(fact, keep=True, reason="the user asked to remember it"))
             elif fact.source_chat_id is None:
                 verdicts.append(Verdict(fact, keep=True, reason="no source chat to read"))
             else:

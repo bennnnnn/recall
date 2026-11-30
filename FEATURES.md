@@ -928,11 +928,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Semantic recall** — when `semantic_memory_enabled` (default on), the user's latest message
   is embedded and the top matching memories are selected (cosine similarity on stored embeddings;
   falls back to scored packing when embeddings are missing).
-- ✅ **Memory screen** — `GET /memories/documents`: You / Topics rows with a summary
-  and the last-updated date. A page shows its title, last updated, summary and each fact as a
-  bullet with the chat it came from; tap a fact to edit, mute / unmute or delete it (a muted
-  fact reads "Muted · not used in chats"), **Delete** removes the page
-  (`DELETE /memories/documents/{topic}`). `PATCH /memories/{id}` updates text or status;
+- ✅ **Memory screen** — `GET /memories/documents`: each page its own card, its name only
+  (You pages, then Topics), no composer. A page is its title, last updated and its facts; its
+  ⋯ menu has **Edit** (every fact a field with a remove button, Cancel and Save, which writes
+  only what changed) and **Clear <page>** (`DELETE /memories/documents/{topic}`). No per-fact
+  menu, Mute or "From" line. `PATCH /memories/{id}` updates text or status;
   `DELETE /memories/{id}` deletes one fact with the versions it superseded; `DELETE /memories`
   clears all. A delete, clear or mute also purges the past-chat snippets that repeat it, so
   chat-history recall cannot bring a deleted fact back.

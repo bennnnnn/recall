@@ -90,6 +90,14 @@ def _stated_as(raw: object) -> str | None:
 
 # What a fact is about: the user (or something of theirs), or the world (``grounding``).
 _ABOUT = frozenset(("user", "world"))
+# What each ``about`` label means: one definition, read by the extraction (``llm``) and the
+# gentle recheck (``world_facts``), so both judge a fact by the same rule.
+ABOUT_USER = (
+    "the user or something of theirs: their life, body, likes and views, how they want "
+    "replies, languages, plans, work, history, things they own, their family and pets, the "
+    "place they live or grew up"
+)
+ABOUT_WORLD = "a place, thing, animal, people or truth in general, with no part of the user in it"
 
 
 def fact_about(raw: object) -> str | None:

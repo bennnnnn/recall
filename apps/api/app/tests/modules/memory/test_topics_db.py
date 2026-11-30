@@ -177,6 +177,53 @@ async def test_deleting_other_deletes_the_old_area_facts_it_shows(db_session):
 
 
 @pytest.mark.asyncio
+async def test_clearing_other_removes_the_old_area_titles_with_their_facts(db_session):
+    user = await _make_user(db_session)
+    other = await _make_user(db_session)
+    for owner in (user, other):
+        db_session.add(_old_area_fact(owner.id, "User builds Recall"))
+        db_session.add(MemoryArea(user_id=owner.id, key="area:recall", title="Recall"))
+    await db_session.flush()
+
+    await memories_repo.delete_topic(db_session, user.id, "notes")
+
+    def areas(owner):
+        return select(MemoryArea).where(MemoryArea.user_id == owner.id)
+
+    assert (await db_session.execute(areas(user))).scalars().all() == []
+    assert len((await db_session.execute(areas(other))).scalars().all()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_superseded_area_fact_is_filed_by_its_type(db_session):
+    user = await _make_user(db_session)
+    db_session.add(_old_area_fact(user.id, "User builds Recall with Expo"))
+    await db_session.flush()
+
+    await apply_fact_ops(
+        db_session,
+        user.id,
+        [
+            MemoryFactWrite(
+                op="supersede",
+                type="project",
+                text="User builds Recall with Expo and FastAPI",
+                confidence=0.9,
+                match_text="User builds Recall with Expo",
+            )
+        ],
+        None,
+        active_cap=150,
+    )
+    await db_session.flush()
+
+    facts = await memories_repo.list_for_user(db_session, user.id)
+    assert [(fact.text, fact.topic, fact.type) for fact in facts] == [
+        ("User builds Recall with Expo and FastAPI", "side-projects", "project")
+    ]
+
+
+@pytest.mark.asyncio
 async def test_clearing_all_memory_removes_old_area_titles(db_session):
     user = await _make_user(db_session)
     db_session.add(_old_area_fact(user.id, "User builds Recall"))

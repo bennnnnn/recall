@@ -8,7 +8,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { MemoryHeaderMenu } from "@/features/memory/components/MemoryHeaderMenu";
 import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
 import { usePageEdit } from "@/features/memory/hooks/usePageEdit";
-import { documentTitle, isStandardDocument, parseMemoryDate } from "@/features/memory/model/memoryDocuments";
+import { documentTitle, parseMemoryDate } from "@/features/memory/model/memoryDocuments";
 import { factDisplayText, MEMORY_TEXT_MAX_LENGTH } from "@/features/memory/model/memoryFacts";
 import { memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
@@ -151,12 +151,10 @@ function MissingPage({ loading, error, load, isCurrentView, s }: {
   );
 }
 
-/** The page's name, when it last changed and an area's own summary; Edit, or Cancel and Save. */
+/** The page's name and when it last changed; Edit, or Cancel and Save. */
 function PageHeading({ document, title, edit, s }: { document: MemoryDocument; title: string; edit: PageEdit; s: Styles }) {
   const { t } = useTranslation();
   const updated = parseMemoryDate(document.updated_at);
-  // A named page's summary is the app's own line about it; only an area's says something of its own.
-  const summary = isStandardDocument(document.key) ? "" : document.summary;
   return (
     <View style={s.heading}>
       <View style={s.titleRow}>
@@ -171,7 +169,6 @@ function PageHeading({ document, title, edit, s }: { document: MemoryDocument; t
       {updated ? (
         <Text style={s.updated}>{t("memory.updated", { date: formatDate(updated, "monthDayYear") })}</Text>
       ) : null}
-      {summary ? <Text style={s.summary}>{summary}</Text> : null}
     </View>
   );
 }
@@ -270,7 +267,6 @@ function makeStyles(theme: Theme) {
     actionStrong: { ...Weight.semibold },
     actionDisabled: { opacity: 0.4 },
     updated: { ...Type.caption, color: theme.textTertiary },
-    summary: { ...Type.secondary, color: theme.textSecondary, marginTop: Space.xs },
     facts: { gap: Space.sm },
     fact: { flexDirection: "row", gap: Space.xs },
     bullet: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },

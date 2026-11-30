@@ -221,6 +221,9 @@ def _turn(*, run_title: bool, chat_title: str | None) -> StreamContext:
         (False, "Fishing on Lake Tana", "Greeting", False, None),
         # While spending is paused: no title job.
         (False, "Greeting", "Greeting", True, None),
+        # A turn saved without its chat's title (live talk, a picture, a send before the
+        # first title landed) reads the note too.
+        (False, None, "Greeting", False, (f"topic:{_CHAT}:retitle:{_ASSISTANT}", "Greeting")),
     ],
 )
 async def test_a_later_turn_asks_for_a_title_only_while_a_placeholder_stands(
@@ -273,3 +276,65 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
         await handlers._handle_topic(Settings(), payload)
     assert generate.await_args is not None
     assert generate.await_args.kwargs["replaces"] == "Greeting"
+
+
+# ── the title a socket sends after the reply ────────────────────────────────
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("chat_title", "noted", "waits"),
+    [
+        ("Greeting", "Greeting", True),
+        # The user named it "Greeting": no note, no wait.
+        ("Greeting", None, False),
+        ("Fishing on Lake Tana", "Greeting", False),
+    ],
+)
+async def test_a_retitle_sends_the_new_title_not_the_first_turns(
+    chat_title: str, noted: str | None, waits: bool
+) -> None:
+    from app.modules.chat import stream_pipeline
+    from app.modules.chat.title_event import announce_title
+
+    redis = _redis()
+    await announce_title(redis, _CHAT, "Greeting")
+    if noted is not None:
+        await title_placeholder.remember_placeholder(redis, _CHAT, noted)
+    wait = await stream_pipeline._title_wait(
+        redis, _turn(run_title=False, chat_title=chat_title), "Here is a plan."
+    )
+    assert (wait is not None) is waits
+    if waits:
+        # The first turn's placeholder is not taken for the new title.
+        assert await redis.get(f"chat_title_ready:{_CHAT}") is None
+
+
+def test_a_turn_carries_its_chats_title_as_loaded() -> None:
+    from unittest.mock import MagicMock
+
+    from app.modules.chat.turn_prep import prepare
+    from app.modules.chat.turn_prep.persist import UserTurn
+    from app.tests.modules.chat.chat_test_support import prompt_bundle
+
+    turn = UserTurn(
+        user_id=_USER,
+        chat_id=_CHAT,
+        message_id=UUID(int=8),
+        content="What is the capital of Peru?",
+        stored_content="What is the capital of Peru?",
+        attachment_ids=[],
+        has_image_attachment=False,
+        model_alias=None,
+        recent_messages=[],
+        lesson_active=False,
+        user=MagicMock(id=_USER, memory_enabled=True),
+        chat=MagicMock(id=_CHAT, title="Greeting"),
+        model="free-chat",
+        prior_count=2,
+    )
+    bundle = prompt_bundle(lightweight=True, rich_context=False)
+    ctx = prepare._stream_context(
+        bundle, turn, Settings(), reserved_tokens=10, timing=None, persist=None
+    )
+    assert ctx.chat_title == "Greeting"

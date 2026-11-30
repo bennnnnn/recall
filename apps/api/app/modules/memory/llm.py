@@ -12,7 +12,12 @@ from app.core.config import Settings
 from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.offline import offline_memory_facts, offline_section_merge
-from app.modules.memory.schemas import MemoryFactUpdateResult, MemorySectionItem
+from app.modules.memory.schemas import (
+    ABOUT_USER,
+    ABOUT_WORLD,
+    MemoryFactUpdateResult,
+    MemorySectionItem,
+)
 from app.modules.memory.topics import STANDARD_TOPICS
 from app.services.prompt_safety import wrap_untrusted
 
@@ -118,14 +123,12 @@ STATED_RULES = (
     "character.\n"
     "  someone_else: it is about another person ('he identifies as them').\n"
     "  Only own_life facts are kept. When unsure, it is not own_life.\n"
-    "- about: what the quote is about, apart from how it was said. user: the user or "
-    "something of theirs: their life, body, likes and views, how they want replies, plans, "
-    "work, history, things they own, their family and pets, the place they live ('my city "
-    "floods every spring'). "
-    "world: a place, thing, animal, people or truth in general, with no part of the user "
-    "in it ('Lake Tana gets muddy in winter', 'Paris is expensive', 'ox bone is full of "
-    "calcium'), even when it bears on a plan of theirs: 'I want a fishing company on Lake "
-    "Tana, the lake gets muddy in winter' is the plan (user) and the lake (world). Only "
+    "- about: what the quote is about, apart from how it was said. "
+    f"user: {ABOUT_USER} ('my city floods every spring'). "
+    f"world: {ABOUT_WORLD} ('Lake Tana gets muddy in winter', 'Paris is expensive', 'ox "
+    "bone is full of calcium'), even when it bears on a plan of theirs: 'I want a fishing "
+    "company on Lake Tana, the lake gets muddy in winter' is the plan (user) and the lake "
+    "(world). Only "
     "facts about the user are kept.\n"
     "- The fact says only what the quote says, in the user's own key words where they are "
     "in English ('keep it brief' is 'User wants brief replies', 'I'm vegan' is 'User is "

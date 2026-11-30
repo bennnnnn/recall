@@ -20,6 +20,13 @@ describe("memoryFacts", () => {
       'Learning X: reached Lesson 2, Limits (chat "Calculus"). Covered: limits, continuity',
       "Learning X: reached Lesson 2, Limits",
     ],
+    // An untitled chat's lesson line has no chat note: it is cut at its covered list.
+    ["Learning Python: reached Lesson 1, Variables. Covered: Variables", "Learning Python: reached Lesson 1, Variables"],
+    // "User" as one of two subjects reads as "You".
+    ["User and Sam are dating", "You and Sam are dating"],
+    ["User or their partner picks the films", "You or their partner picks the films"],
+    ["User with two friends runs a book club", "You with two friends runs a book club"],
+    ["User & Sam share a flat", "You & Sam share a flat"],
   ])("shows %j as %j", (text, shown) => {
     expect(factDisplayText(text)).toBe(shown);
   });

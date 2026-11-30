@@ -67,8 +67,36 @@ async def test_applying_moves_the_facts_topic_and_type_together():
         patch.object(refile, "invalidate_memory_block", AsyncMock()) as invalidate,
     ):
         await refile.apply_refilings(uuid4(), [Refiling(fact, "goals")])
-    statement = session.execute.await_args.args[0]
+    statement = session.execute.await_args_list[0].args[0]
     values = {column.key: value.value for column, value in statement._values.items()}
     assert values == {"topic": "goals", "type": "focus"}
     session.commit.assert_awaited_once()
     invalidate.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("area_fact_left", "areas_dropped"), [(None, True), (uuid4(), False)])
+async def test_the_old_pages_titles_go_once_no_fact_is_filed_under_an_area(
+    area_fact_left, areas_dropped
+):
+    session = fake_session()
+    session.scalar.return_value = area_fact_left
+    fact = _facts("User plans a fishing company on Lake Tana")[0]
+    with (
+        patch.object(refile, "SessionLocal", side_effect=[FakeSessionCM(session)]),
+        patch.object(refile, "invalidate_memory_block", AsyncMock()),
+    ):
+        await refile.apply_refilings(uuid4(), [Refiling(fact, "goals")])
+    tables = [call.args[0].table.name for call in session.execute.await_args_list]
+    assert ("memory_areas" in tables) is areas_dropped
+
+
+@pytest.mark.asyncio
+async def test_a_batch_the_model_gave_no_answer_for_keeps_its_areas():
+    facts = _facts("User plans a fishing company on Lake Tana", "User likes fishing")
+    with (
+        patch.object(refile, "area_facts", AsyncMock(return_value=facts)),
+        patch.object(refile.litellm_gateway, "complete_structured", AsyncMock(return_value=None)),
+    ):
+        # Nothing is moved, so a later run reads them again.
+        assert await refile.refilings(Settings(), uuid4()) == []

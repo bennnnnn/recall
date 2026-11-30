@@ -19,7 +19,7 @@ from app.modules.memory.facts import (
 )
 from app.modules.memory.lexical import overlap, terms
 from app.modules.memory.text import is_food_or_diet_memory_text, is_food_or_diet_query
-from app.modules.memory.topics import fact_topic
+from app.modules.memory.topics import LEGACY_AREA_PREFIX, fact_topic
 
 # Topics that hold what the user builds.
 _WORK_TOPICS = frozenset({"side-projects", "recent-work"})
@@ -190,9 +190,12 @@ def select_work_memories(
         if id(memory) in always_ids:
             continue
         topic = fact_topic(memory)
+        # A fact an old area page still holds (not re-filed yet) was a project's: it may be
+        # what the user builds, as a side project's fact is.
+        legacy_area = str(getattr(memory, "topic", "") or "").startswith(LEGACY_AREA_PREFIX)
         if topic == "tech-stack":
             stack.append(memory)
-        elif topic in _WORK_TOPICS and _WORK_CUE.search(memory.text):
+        elif (topic in _WORK_TOPICS or legacy_area) and _WORK_CUE.search(memory.text):
             built.append(memory)
     stack.sort(key=fallback_score, reverse=True)
     built.sort(key=fallback_score, reverse=True)

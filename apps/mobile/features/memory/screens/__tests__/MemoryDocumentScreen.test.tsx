@@ -3,7 +3,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import MemoryDocumentScreen from "@/features/memory/screens/MemoryDocumentScreen";
 import type { MemoryDocument } from "@/features/memory/types";
 
-let mockKey = "area:recall";
+let mockKey = "side-projects";
 const mockLoad = jest.fn(async () => {});
 const mockDeleteDocument = jest.fn();
 const mockDeleteFact = jest.fn();
@@ -84,7 +84,7 @@ jest.mock("@/features/memory/hooks/useMemoryDocuments", () => ({
 const fact = (id: string, text: string) => ({
   id,
   type: "project",
-  topic: "area:recall",
+  topic: "side-projects",
   text,
   created_at: "2026-08-01T00:00:00Z",
   updated_at: "2026-08-21T00:00:00Z",
@@ -96,15 +96,15 @@ async function flush() {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockKey = "area:recall";
+  mockKey = "side-projects";
   mockLoading = false;
   mockError = false;
   mockConfirm.mockResolvedValue(true);
   mockDocuments = [
     {
-      key: "area:recall",
+      key: "side-projects",
       group: "topics",
-      title: "Recall",
+      title: "Side projects",
       summary: "Personal AI chat app",
       updated_at: "2026-08-21T00:00:00Z",
       facts: [
@@ -120,7 +120,7 @@ describe("MemoryDocumentScreen", () => {
     const ui = await render(<MemoryDocumentScreen />);
     expect(ui.getByTestId("memory-edit")).toBeTruthy();
     expect(ui.getByText("memory.edit_fact")).toBeTruthy();
-    expect(ui.getByText("memory.clear_page:Recall")).toBeTruthy();
+    expect(ui.getByText("memory.clear_page:memory.doc.side-projects.title")).toBeTruthy();
     // Clear all memories lives on the list, not on a page.
     expect(ui.queryByTestId("menu-clear-all")).toBeNull();
     expect(ui.queryByText("settings.memory_clear_all")).toBeNull();
@@ -129,11 +129,11 @@ describe("MemoryDocumentScreen", () => {
     expect(ui.queryByTestId("memory-edit-cancel")).toBeNull();
   });
 
-  it("shows the page: title, when it changed, an area's summary and its facts", async () => {
+  it("shows the page: its name, when it changed and its facts, no summary", async () => {
     const ui = await render(<MemoryDocumentScreen />);
-    expect(ui.getByText("Recall")).toBeTruthy();
+    expect(ui.getByText("memory.doc.side-projects.title")).toBeTruthy();
     expect(ui.getByText("memory.updated")).toBeTruthy();
-    expect(ui.getByText("Personal AI chat app")).toBeTruthy();
+    expect(ui.queryByText("Personal AI chat app")).toBeNull();
     // The freshness stamp is the server's, not part of the fact; "User" reads as a note.
     expect(ui.getByText("Is building Recall with Expo")).toBeTruthy();
     expect(ui.getByText("Recall uses FastAPI")).toBeTruthy();
@@ -146,7 +146,7 @@ describe("MemoryDocumentScreen", () => {
     await flush();
 
     expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ destructive: true }));
-    expect(mockDeleteDocument).toHaveBeenCalledWith("area:recall");
+    expect(mockDeleteDocument).toHaveBeenCalledWith("side-projects");
     expect(mockRouter.back).toHaveBeenCalled();
     // One destructive haptic once it is gone, as every delete plays.
     expect(mockDestructive).toHaveBeenCalledTimes(1);

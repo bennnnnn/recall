@@ -7,12 +7,13 @@ export function stripMemoryAsOf(text: string): string {
 
 /**
  * A lesson's progress line carries notes for the model after its first part
- * ('Learning X: reached Lesson 2, Limits (chat "…"). Covered: …'); the page shows that part.
+ * ('Learning X: reached Lesson 2, Limits (chat "…"). Covered: …', the chat's name only when it
+ * has one); the page shows that part, cut at whichever note comes first.
  */
 function withoutLessonBookkeeping(text: string): string {
   if (!/^Learning .+: reached Lesson \d+/.test(text)) return text;
-  const cut = text.indexOf(' (chat "');
-  return cut > 0 ? text.slice(0, cut) : text;
+  const cuts = [text.indexOf(' (chat "'), text.indexOf(". Covered: ")].filter((at) => at > 0);
+  return cuts.length ? text.slice(0, Math.min(...cuts)) : text;
 }
 
 /**
@@ -25,5 +26,7 @@ export function factDisplayText(text: string): string {
   if (possessive) return `Your ${possessive[1]}`;
   const subject = /^(?:the )?user\s+(.+)$/i.exec(plain);
   if (!subject) return plain;
+  // "User and Sam are dating": the user is one of two subjects, so "You", not a bare "And".
+  if (/^(?:and|or|with|&)\s/i.test(subject[1])) return `You ${subject[1]}`;
   return subject[1].charAt(0).toUpperCase() + subject[1].slice(1);
 }

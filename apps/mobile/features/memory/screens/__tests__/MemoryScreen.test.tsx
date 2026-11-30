@@ -105,14 +105,14 @@ describe("MemoryScreen", () => {
     const ui = await render(<MemoryScreen />);
 
     expect(mockLoad).toHaveBeenCalled();
-    // You, then Topics; within a group by the shown title (standard pages use the app's words).
-    // No page per subject: the server sends no areas (2026-11-28).
+    // You, then Topics; within a group by the shown title (standard pages use the app's
+    // words), Other last. No page per subject: the server sends no areas (2026-11-28).
     const order = ui.getAllByTestId(/^memory-page-/).map((node) => node.props.testID);
     expect(order).toEqual([
       "memory-page-preferences",
       "memory-page-profile",
-      "memory-page-notes",
       "memory-page-tech-stack",
+      "memory-page-notes",
     ]);
     expect(within(ui.getByTestId("memory-page-profile")).getByText("memory.doc.profile.title")).toBeTruthy();
     const notes = within(ui.getByTestId("memory-page-notes"));

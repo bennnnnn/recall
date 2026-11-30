@@ -323,10 +323,12 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
     spend_capped = await _spend_capped(redis, settings, saved)
     # Only a chat past its first title whose title may be the job's placeholder, while
     # spending runs: one read, no model call. The note decides; the title only spares
-    # every other chat the read.
+    # every other chat the read. A turn saved without its chat's title (live talk, a
+    # picture, a send before the first title landed) reads the note too.
+    unknown_or_placeholder = saved.chat_title is None or may_be_placeholder(saved.chat_title)
     placeholder = (
         await title_placeholder.placeholder_title(redis, saved.chat_id)
-        if not (saved.run_title or spend_capped) and may_be_placeholder(saved.chat_title)
+        if not (saved.run_title or spend_capped) and unknown_or_placeholder
         else None
     )
     turn = FinishedTurn(

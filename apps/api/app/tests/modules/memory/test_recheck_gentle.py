@@ -8,9 +8,10 @@ model reads the fact's own sentence (``world_facts``), never the line it came fr
 
 from __future__ import annotations
 
+from dataclasses import astuple
 from datetime import UTC, datetime
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
@@ -89,3 +90,37 @@ async def test_the_owners_true_facts_are_kept_and_the_lake_is_muted() -> None:
     assert "User:" not in read
     # Gentle never writes a source or slot back.
     assert all((verdict.read, verdict.slot) == (False, None) for verdict in verdicts)
+
+
+@pytest.mark.asyncio
+async def test_a_fact_the_user_asked_to_remember_is_never_muted_as_the_worlds() -> None:
+    from types import SimpleNamespace
+
+    from app.modules.memory import recheck
+    from app.modules.memory.ops import EXPLICIT_IMPORTANCE
+    from app.tests.fakes import FakeSessionCM, fake_session
+
+    asked = SavedFact(
+        id=uuid4(),
+        text="Lake Tana becomes muddy in winter",
+        created_at=_NOW,
+        confirmed_at=_NOW,
+        source_chat_id=uuid4(),
+        importance=EXPLICIT_IMPORTANCE,
+    )
+    session = fake_session()
+    session.get.return_value = SimpleNamespace(locale="en", memory_edited_at=None)
+    # The fact's row as the loader reads it.
+    session.execute.return_value = MagicMock(all=MagicMock(return_value=[astuple(asked)]))
+    world = AsyncMock(side_effect=lambda _settings, texts: [True for _ in texts])
+    with (
+        patch.object(recheck, "SessionLocal", side_effect=lambda: FakeSessionCM(session)),
+        patch.object(world_facts, "about_the_world", world),
+    ):
+        verdicts = await recheck.recheck_user(Settings(), uuid4())
+    assert [(verdict.keep, verdict.reason) for verdict in verdicts] == [
+        (True, "the user asked to remember it")
+    ]
+    # Not even read: the user's ask decides.
+    assert world.await_args is not None
+    assert world.await_args.args[1] == []

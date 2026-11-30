@@ -266,7 +266,7 @@ Use a real model (not `MOCK_LLM_ENABLED`). Memory must be on in Settings.
 
 | # | Test | iOS | Android | Notes |
 |---|------|-----|---------|-------|
-| 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and an Area named after the project, each with a summary and today's date. |
+| 18.1 | In a new chat say your job, city, a project you are building by name, and "keep answers short" | ☐ | ☐ | Within a minute Memory shows Profile, Preferences and Side projects (or Recent work) as cards, names only; opening one shows today's date and the facts. No page is named after the project. |
 | 18.2 | Open Memory for the first time on an account with older chats | ☐ | ☐ | "Reading your recent chats…" shows, then pages from those chats appear without leaving the screen. |
 | 18.3 | Type "You can disagree with me more" in the box and send | ☐ | ☐ | A toast repeats what changed; Preferences shows the new line; the box clears. |
 | 18.4 | Open a page, tap a fact | ☐ | ☐ | Edit and Delete appear at the finger; Edit saves new text; Delete asks first. |

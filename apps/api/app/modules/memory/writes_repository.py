@@ -23,7 +23,7 @@ from app.modules.memory.ops import (
     normalize_memory_text,
 )
 from app.modules.memory.slots import answered_slot
-from app.modules.memory.topics import TYPE_DEFAULT_TOPIC, fact_topic
+from app.modules.memory.topics import LEGACY_AREA_PREFIX, TYPE_DEFAULT_TOPIC, fact_topic
 
 
 @dataclass(frozen=True)
@@ -138,11 +138,11 @@ async def apply_fact_ops(
         if op == "supersede":
             if not clean:
                 continue
-            # Keep the old fact's document unless the type changed with it.
-            # An old area's fact is filed under its fixed topic as it is replaced.
-            topic = write.topic or (
-                fact_topic(matched) if matched.type == write.type else _write_topic(write)
-            )
+            # Keep the old fact's document unless the type changed with it. An old area's
+            # fact is filed by its type as it is replaced (a project's under side projects),
+            # so its type still follows its topic.
+            keeps_page = matched.type == write.type and not _legacy_area(matched)
+            topic = write.topic or (fact_topic(matched) if keeps_page else _write_topic(write))
             replacement = _new_fact(user_id, write, clean, topic)
             session.add(replacement)
             await session.flush()
@@ -221,6 +221,10 @@ def _retire_same_slot(facts: list[Memory], fact: Memory) -> None:
 def _note(applied: list[str] | None, op: str) -> None:
     if applied is not None:
         applied.append(op)
+
+
+def _legacy_area(fact: Memory) -> bool:
+    return str(fact.topic or "").startswith(LEGACY_AREA_PREFIX)
 
 
 def _write_topic(write: MemoryFactWrite) -> str:

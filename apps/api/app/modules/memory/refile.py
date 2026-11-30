@@ -11,17 +11,18 @@ deleted here.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.gateways import litellm_gateway
-from app.models.orm import Memory
+from app.models.orm import Memory, MemoryArea
 from app.models.routing_lanes import ROUTING
 from app.modules.memory.cache import invalidate_memory_block
 from app.modules.memory.llm import documents_guide
@@ -32,6 +33,8 @@ from app.modules.memory.topics import (
     topic_memory_type,
 )
 from app.services.prompt_safety import wrap_untrusted
+
+logger = logging.getLogger(__name__)
 
 # Facts read in one call: a topic each fits the model's output room many times over.
 _BATCH = 40
@@ -117,6 +120,11 @@ async def refilings(settings: Settings, user_id: UUID) -> list[Refiling]:
             max_tokens=1024,
             fallback_on_invalid=True,
         )
+        if filings is None:
+            # No answer (the provider failed, its JSON did not hold, or mock chat): the batch
+            # keeps its area topics for a later run, never all filed under Other unread.
+            logger.warning("Refile read gave no answer user_id=%s facts=%s", user_id, len(batch))
+            continue
         chosen.extend(chosen_topics(batch, filings))
     return chosen
 
@@ -133,6 +141,14 @@ async def apply_refilings(user_id: UUID, chosen: Sequence[Refiling]) -> None:
                     .where(Memory.id == refiling.fact.id, Memory.user_id == user_id)
                     .values(topic=refiling.topic, type=topic_memory_type(refiling.topic))
                 )
+            left = await session.scalar(
+                select(Memory.id)
+                .where(Memory.user_id == user_id, Memory.topic.startswith(LEGACY_AREA_PREFIX))
+                .limit(1)
+            )
+            if left is None:
+                # No fact is filed under an area now: the old pages' titles and summaries go.
+                await session.execute(delete(MemoryArea).where(MemoryArea.user_id == user_id))
             await session.commit()
         except Exception:
             await session.rollback()
