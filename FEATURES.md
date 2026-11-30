@@ -874,9 +874,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   a small-talk-only batch moves the cursor so it cannot hide later lines; failures log
   `memory_extract_model_failed`.
 - ✅ **Memory documents (Claude-style)** — each fact has a `topic` that files it into a page:
-  **You** (Profile, Preferences), **Topics** (Interests, Tech stack, Schedule, Recent work,
-  Goals, Side projects, Other) and **Areas** — one page per major project or part of life
-  (`area:<slug>`, title and one-line summary in `memory_areas`, named by the model). Facts
+  **You** (Profile, Preferences) and **Topics** (Interests, Tech stack, Schedule, Recent work,
+  Goals, Side projects, Other), a fixed list. There is no page per subject (owner,
+  2026-11-28: a "Lake Tana" page, one fact each); a named project is a fact in Side projects
+  or Recent work. A fact filed under an old area (`area:<slug>`) shows under Other until
+  `python -m app.modules.memory.recheck --apply` files it (`modules/memory/refile.py`). Facts
   stay atomic rows; `type` follows the topic and still drives prompt priority.
 - ✅ **Reads your recent chats once** — the first time the Memory screen opens, a
   `memory_history_scan` job reads the user lines of the 20 most recent non-quiz chats and
@@ -925,7 +927,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Semantic recall** — when `semantic_memory_enabled` (default on), the user's latest message
   is embedded and the top matching memories are selected (cosine similarity on stored embeddings;
   falls back to scored packing when embeddings are missing).
-- ✅ **Memory screen** — `GET /memories/documents`: You / Topics / Areas rows with a summary
+- ✅ **Memory screen** — `GET /memories/documents`: You / Topics rows with a summary
   and the last-updated date. A page shows its title, last updated, summary and each fact as a
   bullet with the chat it came from; tap a fact to edit, mute / unmute or delete it (a muted
   fact reads "Muted · not used in chats"), **Delete** removes the page
@@ -996,6 +998,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 8. Titles / topics
 - ✅ **Auto title** — a concise title is generated after the first exchange (cheap model).
+  A chat that opened with small talk ("hi") is titled Greeting and named again by its first
+  later turn with a subject (up to three later turns ask; one Redis note, no extra model call
+  for a named chat); a rename always wins (`modules/chat/title_placeholder.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 

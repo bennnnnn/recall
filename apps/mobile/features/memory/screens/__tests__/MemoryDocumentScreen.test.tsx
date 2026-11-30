@@ -167,7 +167,7 @@ beforeEach(() => {
   mockDocuments = [
     {
       key: "area:recall",
-      group: "areas",
+      group: "topics",
       title: "Recall",
       summary: "Personal AI chat app",
       updated_at: "2026-08-21T00:00:00Z",

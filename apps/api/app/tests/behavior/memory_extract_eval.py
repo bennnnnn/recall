@@ -186,14 +186,12 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         include_sensitive=True,
         existing_facts={uuid.uuid4(): fact["text"] for fact in case.existing},
         prompt_facts=prompt_facts,
-        prompt_areas=[],
     )
     earlier = extract_backlog.format_context(case.context)
     result = await memory_llm.revise_memory_facts(
         settings,
         lines,
         existing_facts=prompt_facts,
-        existing_areas=[],
         earlier=earlier,
         today="Thursday, Nov 19, 2026",
     )

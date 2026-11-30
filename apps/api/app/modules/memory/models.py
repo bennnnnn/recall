@@ -144,7 +144,9 @@ class Memory(Base):
 
 
 class MemoryArea(Base):
-    """Title and summary of one area document (``area:<slug>`` facts)."""
+    """Title and summary of one old area page (``area:<slug>`` facts). Areas are gone
+    (2026-11-28): nothing writes or shows these rows; the data export and a memory reset
+    still read and delete what is left, until a migration drops the table."""
 
     __tablename__ = "memory_areas"
     __table_args__ = (UniqueConstraint("user_id", "key", name="uq_memory_areas_user_key"),)

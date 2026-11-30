@@ -40,7 +40,6 @@ def _saved(line: str, ops: list[MemoryFactOp]) -> list[str]:
         include_sensitive=True,
         existing_facts={},
         prompt_facts=[],
-        prompt_areas=[],
     )
     writes, _ = compose_writes(
         snapshot,

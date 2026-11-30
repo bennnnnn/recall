@@ -3,13 +3,14 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, MemoryArea, User
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
+from app.modules.memory.topics import FALLBACK_TOPIC, STANDARD_BY_KEY
 from app.modules.memory.writes_repository import MemoryFactWrite as MemoryFactWrite
 from app.modules.memory.writes_repository import apply_fact_ops as apply_fact_ops
 from app.modules.memory.writes_repository import lock_memory_enabled as lock_memory_enabled
@@ -83,6 +84,7 @@ async def list_embed_state(
 
 
 async def list_areas(session: AsyncSession, user_id: UUID) -> list[MemoryArea]:
+    """The old area pages' title rows, read only for the data export until the table goes."""
     result = await session.execute(
         select(MemoryArea).where(MemoryArea.user_id == user_id).order_by(MemoryArea.title.asc())
     )
@@ -96,16 +98,17 @@ async def delete_topic(
     *,
     commit: bool = True,
 ) -> int:
-    """Delete one memory document: every fact with this topic, and its area row."""
-    await _purge_where(session, user_id, Memory.topic == topic)
+    """Delete one memory document: every fact it shows (``topics.fact_topic``). Other
+    also shows the facts an old area page held, so it deletes them too."""
+    shown = (
+        or_(Memory.topic == topic, Memory.topic.not_in(STANDARD_BY_KEY))
+        if topic == FALLBACK_TOPIC
+        else Memory.topic == topic
+    )
+    await _purge_where(session, user_id, shown)
     result = cast(
         CursorResult[Any],
-        await session.execute(
-            delete(Memory).where(Memory.user_id == user_id, Memory.topic == topic)
-        ),
-    )
-    await session.execute(
-        delete(MemoryArea).where(MemoryArea.user_id == user_id, MemoryArea.key == topic)
+        await session.execute(delete(Memory).where(Memory.user_id == user_id, shown)),
     )
     if commit:
         await session.commit()
@@ -181,6 +184,7 @@ async def delete_all_for_user(
         CursorResult[Any],
         await session.execute(delete(Memory).where(Memory.user_id == user_id)),
     )
+    # The old area pages' title rows, until the table goes.
     await session.execute(delete(MemoryArea).where(MemoryArea.user_id == user_id))
     # With every fact gone, past-chat recall must not repeat any of them. Here, not at
     # the top: chat's history index loads modules that read memory.

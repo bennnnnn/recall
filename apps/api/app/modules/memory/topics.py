@@ -1,18 +1,19 @@
 """Memory documents: which document ("topic") each fact belongs to.
 
-Facts stay atomic rows; a document is every active fact with the same topic.
-"You" holds who the user is and how they like replies. "Topics" are standard
-themes. An "area" is one major project or part of the user's life, named by
-the model (``area:garden-planner``), with its own title and one-line summary.
+Facts stay atomic rows; a document is every active fact with the same topic, one of a
+fixed list. "You" holds who the user is and how they like replies; "Topics" are the
+standard themes. There are no pages per subject: a page the model named for each thing
+("Lake Tana", "Lunch", "My car") split memory into pages of one fact (owner, 2026-11-28).
+A fact once filed under such an area (``area:<slug>``, the old scheme) reads as ``notes``
+until ``recheck`` files it under a fixed topic (``refile``).
 """
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-TopicGroup = Literal["you", "topics", "areas"]
+TopicGroup = Literal["you", "topics"]
 
 
 @dataclass(frozen=True)
@@ -46,12 +47,13 @@ STANDARD_TOPICS: tuple[TopicSpec, ...] = (
 )
 STANDARD_BY_KEY = {spec.key: spec for spec in STANDARD_TOPICS}
 
-AREA_PREFIX = "area:"
-AREA_SLUG_MAX = 40
-TOPIC_KEY_MAX = len(AREA_PREFIX) + AREA_SLUG_MAX
+# The old per-subject pages' keys, still on facts saved before they went.
+LEGACY_AREA_PREFIX = "area:"
+# Column widths of the stored rows (``models``): the topic, and the old area title rows.
+TOPIC_KEY_MAX = len(LEGACY_AREA_PREFIX) + 40
 AREA_TITLE_MAX = 80
 AREA_SUMMARY_MAX = 240
-_AREA_SLUG_RE = re.compile(r"[^a-z0-9]+")
+FALLBACK_TOPIC = "notes"
 
 # Where a fact saved before documents existed belongs, by its type.
 TYPE_DEFAULT_TOPIC = {
@@ -63,41 +65,22 @@ TYPE_DEFAULT_TOPIC = {
 }
 
 
-def area_key(name: str) -> str | None:
-    """``area:<slug>`` for an area name, or None when nothing usable is left."""
-    slug = _AREA_SLUG_RE.sub("-", (name or "").casefold()).strip("-")
-    slug = slug[:AREA_SLUG_MAX].strip("-")
-    return f"{AREA_PREFIX}{slug}" if slug else None
-
-
-def is_area(topic: str) -> bool:
-    return topic.startswith(AREA_PREFIX)
-
-
 def parse_topic(raw: str | None) -> str | None:
-    """A standard key or ``area:<slug>``, or None when the model named no valid topic."""
+    """A fixed topic's key, or None when the model named none (an area included): the
+    fact then keeps its document, or gets its type's."""
     key = (raw or "").strip().casefold()
-    if key in STANDARD_BY_KEY:
-        return key
-    if key.startswith(AREA_PREFIX):
-        return area_key(key[len(AREA_PREFIX) :])
-    return None
+    return key if key in STANDARD_BY_KEY else None
 
 
 def topic_memory_type(topic: str) -> str:
-    if is_area(topic):
-        return "project"
     spec = STANDARD_BY_KEY.get(topic)
     return spec.memory_type if spec else "fact"
 
 
 def fact_topic(memory: Any) -> str:
-    """The stored topic, or the default for its type on a row not saved yet."""
+    """The document a fact reads under: its stored topic, ``notes`` for an old area's
+    (or any key no longer offered), the type's default on a row not saved yet."""
     topic = getattr(memory, "topic", None)
     if topic:
-        return str(topic)
-    return TYPE_DEFAULT_TOPIC.get(str(getattr(memory, "type", "")), "notes")
-
-
-def clean_area_text(text: str | None, *, limit: int) -> str:
-    return " ".join((text or "").split())[:limit].strip()
+        return str(topic) if str(topic) in STANDARD_BY_KEY else FALLBACK_TOPIC
+    return TYPE_DEFAULT_TOPIC.get(str(getattr(memory, "type", "")), FALLBACK_TOPIC)

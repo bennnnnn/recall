@@ -1234,8 +1234,8 @@ def _store() -> list:
         _fact("fact", "Bini has a cat named Mimi", topic="interests"),
         _fact("fact", "Bini is training for a marathon", topic="goals"),
         _fact("fact", "Bini uses React Native and FastAPI", topic="tech-stack"),
-        _fact("project", "Bini builds Recall with React Native and FastAPI", topic="area:recall"),
-        _fact("project", "Bini's wedding is planned for June", topic="area:wedding"),
+        _fact("project", "Bini builds Recall with React Native and FastAPI", topic="side-projects"),
+        _fact("project", "Bini's wedding is planned for June", topic="side-projects"),
         _fact("fact", "Bini wants auth tokens kept off the device logs", topic="notes"),
     ]
 
@@ -1342,7 +1342,7 @@ async def test_a_failed_read_is_reported_and_never_cached(fake_redis, semantic):
 
 
 def test_work_scope_reads_the_stack_and_what_the_user_builds():
-    """M2/M5: a programming turn gets the stack and the software areas, nothing else."""
+    """M2/M5: a programming turn gets the stack and the software it builds, nothing else."""
     from app.modules.memory.selection import select_work_memories
 
     settings = Settings(memory_min_confidence=0.0)

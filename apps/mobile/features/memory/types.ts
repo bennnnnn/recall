@@ -2,13 +2,14 @@ import type { Memory } from "@/lib/api/types";
 
 export type { Memory } from "@/lib/api/types";
 
-export type MemoryDocumentGroup = "you" | "topics" | "areas";
+/** The server files every fact under a fixed topic: no page per subject (2026-11-28). */
+export type MemoryDocumentGroup = "you" | "topics";
 
 /** Every fact with the same topic, read as one page (Claude-style memory). */
 export type MemoryDocument = {
   key: string;
   group: MemoryDocumentGroup;
-  /** English for standard topics (the app shows its own words); the model's for an area. */
+  /** English (the app shows its own words for each standard topic). */
   title: string;
   summary: string;
   updated_at: string | null;

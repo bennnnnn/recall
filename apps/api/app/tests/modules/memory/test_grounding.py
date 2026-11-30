@@ -243,7 +243,6 @@ def _snapshot(*facts: dict[str, str]) -> MemorySnapshot:
         include_sensitive=True,
         existing_facts={uuid4(): fact["text"] for fact in facts},
         prompt_facts=list(facts),
-        prompt_areas=[],
     )
 
 

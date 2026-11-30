@@ -16,7 +16,7 @@ export const STANDARD_DOCUMENT_KEYS = [
 ] as const;
 
 const STANDARD = new Set<string>(STANDARD_DOCUMENT_KEYS);
-const DOCUMENT_GROUPS: readonly MemoryDocumentGroup[] = ["you", "topics", "areas"];
+const DOCUMENT_GROUPS: readonly MemoryDocumentGroup[] = ["you", "topics"];
 
 export function isStandardDocument(key: string): boolean {
   return STANDARD.has(key);

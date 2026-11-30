@@ -179,7 +179,6 @@ def test_a_stale_fact_is_dropped_as_housekeeping_not_as_the_users_removal():
         include_sensitive=False,
         existing_facts={},
         prompt_facts=[],
-        prompt_areas=[],
         active_facts=(
             FactView("User is in Avon", _NOW - timedelta(days=2)),
             FactView("User is in Russia", _NOW),
@@ -215,7 +214,6 @@ def _snapshot(*texts):
         include_sensitive=False,
         existing_facts={uuid4(): text for text in texts},
         prompt_facts=[{"type": "focus", "topic": "goals", "text": text} for text in texts],
-        prompt_areas=[],
     )
 
 

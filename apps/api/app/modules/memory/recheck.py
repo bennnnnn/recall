@@ -14,6 +14,9 @@ Settings → Memory can undo. Nothing is deleted.
 Both read each fact's saved slot, so the database needs migration 0131_memory_slot
 (``alembic upgrade head``) first, the dry run included.
 
+Facts an old area page held (``area:<slug>``; areas are gone) are filed under a fixed
+topic too (``refile``), whatever their verdict.
+
 A lesson line (the lesson job's) and a fact with no source chat (written by hand, or its
 chat deleted) are kept as they are: there is nothing to read them against. Among the facts
 kept, an older answer in the same slot and an older fact a newer one says again in other
@@ -40,6 +43,7 @@ from app.core.db import SessionLocal
 from app.gateways import litellm_gateway
 from app.models.orm import Chat, Memory, Message, User
 from app.models.routing_lanes import ROUTING
+from app.modules.memory import refile
 from app.modules.memory.cache import invalidate_memory_block
 from app.modules.memory.commands import is_explicit_memory_command
 from app.modules.memory.extract_backlog import answering_lines, format_context, source_lines
@@ -457,14 +461,22 @@ async def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--apply", action="store_true", help="mute what fails (default: dry run)")
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)
-    verdicts = await recheck_user(Settings(), user_id)
+    settings = Settings()
+    verdicts = await recheck_user(settings, user_id)
     for verdict in sorted(verdicts, key=lambda item: (not item.keep, item.fact.created_at)):
         mark = "KEEP" if verdict.keep else "MUTE"
         print(f"{mark}  {verdict.fact.text}\n      {verdict.reason}")
+    moves = await refile.refilings(settings, user_id)
+    for move in moves:
+        print(f"FILE  {move.fact.text}\n      {move.fact.area} -> {move.topic}")
     kept = sum(verdict.keep for verdict in verdicts)
-    print(f"\n{kept} kept, {len(verdicts) - kept} to mute{'' if args.apply else ' (dry run)'}")
+    print(
+        f"\n{kept} kept, {len(verdicts) - kept} to mute, {len(moves)} to file under a topic"
+        f"{'' if args.apply else ' (dry run)'}"
+    )
     if args.apply:
         await apply_verdicts(user_id, verdicts)
+        await refile.apply_refilings(user_id, moves)
 
 
 if __name__ == "__main__":

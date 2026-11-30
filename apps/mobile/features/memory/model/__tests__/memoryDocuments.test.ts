@@ -20,20 +20,16 @@ function doc(key: string, group: MemoryDocument["group"], title = key): MemoryDo
 }
 
 describe("memory documents", () => {
-  it("shows the app's words for standard pages and the model's for areas", () => {
-    const profile = doc("profile", "you", "Profile");
-    const area = doc("area:africana", "areas", "Africana");
-    expect(documentTitle(profile, t)).toBe("Profil");
-    expect(documentTitle(area, t)).toBe("Africana");
+  it("shows the app's words for standard pages", () => {
+    expect(documentTitle(doc("profile", "you", "Profile"), t)).toBe("Profil");
   });
 
-  it("groups You, Topics, Areas and sorts each by the shown title", () => {
+  it("groups You and Topics and sorts each by the shown title, Other last", () => {
     const sections = groupDocuments(
       [
-        doc("area:zeta", "areas", "Zeta"),
+        doc("notes", "topics"),
         doc("tech-stack", "topics"),
         doc("profile", "you"),
-        doc("area:africana", "areas", "Africana"),
         doc("interests", "topics"),
         doc("preferences", "you"),
       ],
@@ -42,8 +38,7 @@ describe("memory documents", () => {
     );
     expect(sections.map((section) => [section.group, section.documents.map((d) => d.key)])).toEqual([
       ["you", ["profile", "preferences"]],
-      ["topics", ["interests", "tech-stack"]],
-      ["areas", ["area:africana", "area:zeta"]],
+      ["topics", ["interests", "tech-stack", "notes"]],
     ]);
   });
 

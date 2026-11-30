@@ -19,9 +19,9 @@ from app.modules.memory.facts import (
 )
 from app.modules.memory.lexical import overlap, terms
 from app.modules.memory.text import is_food_or_diet_memory_text, is_food_or_diet_query
-from app.modules.memory.topics import fact_topic, is_area
+from app.modules.memory.topics import fact_topic
 
-# Topics that hold what the user builds, besides areas.
+# Topics that hold what the user builds.
 _WORK_TOPICS = frozenset({"side-projects", "recent-work"})
 # A fact about software the user builds or runs: its words, or a technology it names.
 _WORK_CUE = re.compile(
@@ -178,18 +178,12 @@ def select_work_memories(
     """Memory for a programming or "my app" turn: the stack and what the user builds.
 
     Identity core, then the tech-stack document, then facts about what they build:
-    side projects and recent work that read as software, and every fact of an area
-    that does ("User builds Recall with React Native and FastAPI"). A wedding area,
-    the user's job or their city stay out.
+    side projects and recent work that read as software ("User builds Garden Planner with
+    React Native and FastAPI"). A wedding, the user's job or their city stay out.
     """
     eligible = [memory for memory in memories if _eligible_memory(memory, settings)]
     always = identity_core(eligible, profile_name=profile_name)
     always_ids = {id(memory) for memory in always}
-    work_areas = {
-        fact_topic(memory)
-        for memory in eligible
-        if is_area(fact_topic(memory)) and _WORK_CUE.search(memory.text)
-    }
     stack: list[Memory] = []
     built: list[Memory] = []
     for memory in eligible:
@@ -198,7 +192,7 @@ def select_work_memories(
         topic = fact_topic(memory)
         if topic == "tech-stack":
             stack.append(memory)
-        elif topic in work_areas or (topic in _WORK_TOPICS and _WORK_CUE.search(memory.text)):
+        elif topic in _WORK_TOPICS and _WORK_CUE.search(memory.text):
             built.append(memory)
     stack.sort(key=fallback_score, reverse=True)
     built.sort(key=fallback_score, reverse=True)

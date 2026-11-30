@@ -51,7 +51,7 @@ async def test_the_memory_page_points_a_settings_preference_to_settings(
     system = await _system_prompt(
         monkeypatch,
         lambda: memory_llm.instruct_memory(
-            Settings(), "Always reply to me in Spanish", existing_facts=[], existing_areas=[]
+            Settings(), "Always reply to me in Spanish", existing_facts=[]
         ),
     )
     assert INSTRUCT_SETTING_RULE in system

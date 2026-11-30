@@ -84,7 +84,7 @@ beforeEach(() => {
   mockLoading = false;
   mockError = false;
   mockDocuments = [
-    doc("area:recall", "areas", "Recall", "2026-08-30T12:00:00Z"),
+    doc("notes", "topics", "Other", "2026-08-30T12:00:00Z"),
     doc("profile", "you", "Profile"),
     doc("tech-stack", "topics", "Tech stack"),
     doc("preferences", "you", "Preferences"),
@@ -103,7 +103,7 @@ describe("MemoryScreen", () => {
     expect(mockLoad).toHaveBeenCalled();
   });
 
-  it("lists the pages in three unlabelled groups and loads on open", async () => {
+  it("lists the pages in two unlabelled groups and loads on open", async () => {
     const ui = await render(<MemoryScreen />);
 
     expect(mockLoad).toHaveBeenCalled();
@@ -111,20 +111,22 @@ describe("MemoryScreen", () => {
     // Standard pages use the app's words; sorted by the shown title.
     const youTitles = you.getAllByText(/memory\.doc\..*\.title/).map((node) => node.props.children);
     expect(youTitles).toEqual(["memory.doc.preferences.title", "memory.doc.profile.title"]);
-    expect(within(ui.getByTestId("memory-group-topics")).getByText("memory.doc.tech-stack.title")).toBeTruthy();
-    const areas = within(ui.getByTestId("memory-group-areas"));
-    expect(areas.getByText("Recall")).toBeTruthy();
+    const topics = within(ui.getByTestId("memory-group-topics"));
+    expect(topics.getByText("memory.doc.tech-stack.title")).toBeTruthy();
+    expect(topics.getByText("memory.doc.notes.title")).toBeTruthy();
+    // No page per subject: the server sends no areas group (2026-11-28).
+    expect(ui.queryByTestId("memory-group-areas")).toBeNull();
     // A row is its page's name alone: no summary, no date.
-    expect(areas.queryByText("Recall summary")).toBeNull();
+    expect(topics.queryByText("Other summary")).toBeNull();
     expect(ui.queryByText(/^memory\.group\./)).toBeNull();
   });
 
   it("opens a page", async () => {
     const ui = await render(<MemoryScreen />);
-    await fireEvent.press(ui.getByTestId("memory-document-area:recall"));
+    await fireEvent.press(ui.getByTestId("memory-document-notes"));
     expect(mockRouter.push).toHaveBeenCalledWith({
       pathname: "/memory/[key]",
-      params: { key: "area:recall" },
+      params: { key: "notes" },
     });
   });
 

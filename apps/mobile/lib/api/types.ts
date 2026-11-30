@@ -135,7 +135,7 @@ export type Message = {
 export type Memory = {
   id: string;
   type: string;
-  /** The memory document this fact belongs to (profile, tech-stack, area:recall, …). */
+  /** The memory document this fact belongs to: one of the fixed topics (profile, tech-stack, notes, …). */
   topic?: string;
   text: string;
   status?: "active" | "muted" | "superseded";

@@ -139,11 +139,10 @@ class MemoryFactOp(BaseModel):
     sensitivity: MemorySensitivity = "normal"
     importance: float = Field(default=0.5, ge=0.0, le=1.0)
     match_text: str | None = Field(default=None, max_length=MEMORY_TEXT_MAX_LENGTH)
-    # The memory document (topics.py). Unknown keys fall back to the type's
-    # default, and long titles are trimmed, so neither fails the whole op.
+    # The memory document: one of the fixed topics (topics.py). Anything else, an old
+    # area's ``area:<slug>`` included, is none: the fact keeps its document or gets its
+    # type's, so it never fails the whole op.
     topic: str | None = None
-    topic_title: str | None = None
-    topic_summary: str | None = None
     # The user's own words that state the fact, how they said them, and whether they are
     # about the user or the world (``grounding``).
     quote: str | None = Field(default=None, max_length=MEMORY_QUOTE_MAX_LENGTH)
@@ -159,6 +158,7 @@ class MemoryFactOp(BaseModel):
             return {
                 **data,
                 "type": _op_type(data.get("type"), data.get("topic")),
+                "topic": parse_topic(raw) if isinstance(raw := data.get("topic"), str) else None,
                 "stated_as": _stated_as(data.get("stated_as")),
                 "about": fact_about(data.get("about")),
                 "slot": memory_slot(data.get("slot")),
@@ -219,7 +219,7 @@ class MemoryDocumentOut(BaseModel):
     """One memory document: every fact with the same topic."""
 
     key: str
-    group: Literal["you", "topics", "areas"]
+    group: Literal["you", "topics"]
     title: str
     summary: str
     updated_at: datetime | None

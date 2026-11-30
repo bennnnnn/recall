@@ -28,28 +28,25 @@ _TOPIC_HINTS = {
     "tech-stack": "languages, frameworks, tools, and services they use in their own work",
     "schedule": "standing routines and working hours only. A todo, reminder, "
     "appointment, flight, or one-off errand is not memory",
-    "recent-work": "what they are working on lately that is not its own area",
+    "recent-work": "what they are working on lately",
     "goals": "what they are working toward: career, learning, health, life",
     "side-projects": "ideas and smaller things they build",
     "notes": "anything else durable",
 }
 
 
-def _documents_guide() -> str:
+def documents_guide() -> str:
     lines = ["Each fact belongs to one memory document, its topic:"]
     lines.extend(f"- {spec.key}: {_TOPIC_HINTS[spec.key]}" for spec in STANDARD_TOPICS)
-    # The example once named this app ("area:recall for Recall, an app they are building"),
-    # and a user who only chatted with Recall got "User collaborates on a project called
-    # Recall" (2026-11-02). Recall is the assistant, never a project of theirs.
+    # Only these: a page the model named per subject ("Lake Tana", "Lunch", "My car") split
+    # memory into pages of one fact (owner, 2026-11-28). A user who only chatted with
+    # Recall got "User collaborates on a project called Recall" (2026-11-02).
     lines.append(
-        "- area:<slug>: one major named project, job, or part of the user's life, e.g. "
-        "area:garden-planner for Garden Planner, an app they are building. Put a fact about "
-        "a named project in its area, not in side-projects. Reuse an existing area's topic "
-        "when the fact belongs to it. For a new area also give topic_title (its name, e.g. "
-        "'Garden Planner') and topic_summary (one short line, e.g. 'Vegetable garden "
-        "planning app built with Expo'). Recall is you, the assistant they are talking to: "
-        "using, testing or talking to Recall is not a project of theirs unless they say "
-        "they build it."
+        "No other topic: a named project, a place or a part of their life is a fact in one "
+        "of these, with its name in the fact ('User is building Garden Planner, a "
+        "vegetable garden app, with Expo' in side-projects). Recall is you, the assistant "
+        "they are talking to: using, testing or talking to Recall is not a project of "
+        "theirs unless they say they build it."
     )
     return "\n".join(lines)
 
@@ -57,8 +54,7 @@ def _documents_guide() -> str:
 _OP_FIELDS = (
     '"op": "add|update|supersede|delete|mute", '
     '"topic": "profile|preferences|interests|tech-stack|schedule|recent-work|goals|'
-    'side-projects|notes|area:<slug>", '
-    '"topic_title": "new area name, else omit", "topic_summary": "new area line, else omit", '
+    'side-projects|notes", '
     '"type": "profile|preference|project|fact|focus", '
     '"text": "one fact, one sentence in third person", '
 )
@@ -243,13 +239,13 @@ def _dates_rule(today: str | None) -> str:
 
 
 def _compact_json(value: Any) -> str:
-    """The saved facts or areas for the prompt, without the spaces after , and : (about
+    """The saved facts for the prompt, without the spaces after , and : (about
     six tokens a fact)."""
     return json.dumps(value, ensure_ascii=False, default=str, separators=(",", ":"))
 
 
 def _extract_input(
-    existing_block: str, areas_block: str, transcript: str, *, from_history: bool, earlier: str
+    existing_block: str, transcript: str, *, from_history: bool, earlier: str
 ) -> str:
     """The saved facts, then the lines to read; ``earlier`` is the exchange before them."""
     before = (
@@ -261,7 +257,6 @@ def _extract_input(
     )
     return (
         f"Existing facts JSON:\n{existing_block}\n\n"
-        f"Existing areas JSON:\n{areas_block}\n\n"
         f"{before}"
         f"{'Earlier conversation' if from_history else 'New conversation'}:\n"
         f"{wrap_untrusted('conversation transcript', transcript)}"
@@ -273,7 +268,6 @@ async def revise_memory_facts(
     transcript: str,
     *,
     existing_facts: list[dict[str, Any]] | None = None,
-    existing_areas: list[dict[str, Any]] | None = None,
     from_history: bool = False,
     earlier: str = "",
     today: str | None = None,
@@ -284,7 +278,6 @@ async def revise_memory_facts(
     existing = existing_facts or []
     history_rule = _history_rule(from_history)
     existing_block = _compact_json(existing)
-    areas_block = _compact_json(existing_areas or [])
 
     messages = [
         {
@@ -293,7 +286,7 @@ async def revise_memory_facts(
                 "You maintain long-term memory about the user as individual facts, "
                 "grouped into documents the user can read. "
                 f"Return ONLY JSON (no markdown): {_EXTRACT_OP_SHAPE} .\n"
-                f"{_documents_guide()}\n\n"
+                f"{documents_guide()}\n\n"
                 f"{STATED_RULES}\n\n"
                 "Type meanings (the topic usually decides it):\n"
                 "- profile: who the user is. "
@@ -332,7 +325,7 @@ async def revise_memory_facts(
                 "supersedes the old fact with the new one.\n"
                 "- Record a decision the user states about their own project or life, "
                 "with what it was chosen over: 'For Garden Planner I chose Neon over Supabase' "
-                "is 'Garden Planner uses Neon (chosen over Supabase)' in that area.\n"
+                "is 'Garden Planner uses Neon (chosen over Supabase)'.\n"
                 f"{_NOT_MEMORY_RULES}\n"
                 "- Distinguish current facts from aspirations and hypotheticals. For example, "
                 "'I work at Uber but want to move to Google' keeps Uber as the current employer "
@@ -365,7 +358,7 @@ async def revise_memory_facts(
         {
             "role": "user",
             "content": _extract_input(
-                existing_block, areas_block, transcript, from_history=from_history, earlier=earlier
+                existing_block, transcript, from_history=from_history, earlier=earlier
             ),
         },
     ]
@@ -386,7 +379,6 @@ async def instruct_memory(
     instruction: str,
     *,
     existing_facts: list[dict[str, Any]],
-    existing_areas: list[dict[str, Any]],
     focus_topic: str | None = None,
 ) -> MemoryFactUpdateResult | None:
     """Turn the user's own edit ("keep lists under five things") into memory ops."""
@@ -407,7 +399,7 @@ async def instruct_memory(
                 "instruction into ops over the existing facts. Return ONLY JSON (no "
                 f"markdown): {_OP_SHAPE[:-2]}], "
                 '"reply": "one short sentence to the user"} .\n'
-                f"{_documents_guide()}\n\n"
+                f"{documents_guide()}\n\n"
                 "Rules:\n"
                 "- The instruction is the user speaking about themselves, so it counts as "
                 "stated. Follow it exactly and do not invent anything beyond it.\n"
@@ -430,8 +422,6 @@ async def instruct_memory(
             "content": (
                 "Existing facts JSON:\n"
                 f"{_compact_json(existing_facts)}\n\n"
-                "Existing areas JSON:\n"
-                f"{_compact_json(existing_areas)}\n\n"
                 f"{wrap_untrusted('memory instruction', instruction)}"
             ),
         },
