@@ -326,7 +326,7 @@ describe("useNetworkStatus launch probe", () => {
       await flush();
     });
     expect(values[values.length - 1]).toBe(before);
-    expect(before).toEqual({ isOffline: false, status: "online" });
+    expect(before).toEqual({ isOffline: false, status: "online", recheck: expect.any(Function) });
   });
 });
 

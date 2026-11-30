@@ -38,6 +38,7 @@ import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
+import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
 import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
@@ -108,9 +109,7 @@ function ChatScreen() {
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
   const { isOffline } = useNetwork();
   const upgrade = useUpgradeSheet();
-  const notifyOfflineBlocked = useCallback(() => {
-    showActionBanner(t("chat.offline_body"), "cloud-off");
-  }, [showActionBanner, t]);
+  const { notifyOfflineBlocked, sendRef: offlineRetrySend } = useOfflineRetry(showActionBanner, t);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
@@ -155,6 +154,7 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
+  useLayoutEffect(() => { offlineRetrySend.current = () => void send.handleSend(); });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

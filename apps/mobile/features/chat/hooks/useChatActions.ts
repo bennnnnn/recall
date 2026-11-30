@@ -33,7 +33,8 @@ type Options = {
 };
 
 /** The chat's banner over the composer; `tone` colours its icon (a refusal "error", else "success"). */
-type ChatActionBanner = { message: string; icon?: IconName; tone?: ActionFeedbackTone };
+type NoticeAction = { label: string; onPress: () => void };
+type ChatActionBanner = { message: string; icon?: IconName; tone?: ActionFeedbackTone; action?: NoticeAction };
 
 export function useChatActions({
   token,
@@ -55,8 +56,8 @@ export function useChatActions({
   const [actionBanner, setActionBanner] = useState<ChatActionBanner | null>(null);
 
   const showActionBanner = useCallback(
-    (message: string, icon?: IconName, tone?: ActionFeedbackTone) => {
-      setActionBanner({ message, icon, tone });
+    (message: string, icon?: IconName, tone?: ActionFeedbackTone, action?: NoticeAction) => {
+      setActionBanner({ message, icon, tone, action });
     },
     [],
   );

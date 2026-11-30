@@ -1,7 +1,6 @@
 /**
- * The offline banner lay over the screen (position absolute, top 0) and covered its
- * header: the drawer button, New chat, Back. It now takes its own room above the screens,
- * whose safe area is their own frame's, while a layer over the window keeps the window's.
+ * The screens' frame: their safe area is their own frame's, while a layer over the window
+ * keeps the window's. A lost connection draws nothing over them (no banner).
  */
 import { useEffect } from "react";
 import { Dimensions, StyleSheet, Text } from "react-native";
@@ -10,10 +9,9 @@ import { SafeAreaFrameContext, SafeAreaInsetsContext, useSafeAreaInsets } from "
 
 import * as ts from "typescript";
 
-import { OfflineFrame } from "@/components/OfflineBanner";
+import { ScreenFrame } from "@/components/ScreenFrame";
 import { useScreenHeight } from "@/hooks/useScreenHeight";
 import { MoleculeRotateModal } from "@/components/rich/MoleculeRotateModal";
-import type { ConnectivityStatus } from "@/lib/networkProbe";
 import { useWindowInsets, WindowInsetsScope } from "@/ui/hooks/useWindowInsets";
 
 declare const __dirname: string;
@@ -36,14 +34,14 @@ function Layer() {
   return null;
 }
 
-const app = (status: ConnectivityStatus) => (
+const app = () => (
   <SafeAreaInsetsContext.Provider value={WINDOW}>
-    <OfflineFrame status={status}>
+    <ScreenFrame>
       <Screen />
       <WindowInsetsScope>
         <Layer />
       </WindowInsetsScope>
-    </OfflineFrame>
+    </ScreenFrame>
   </SafeAreaInsetsContext.Provider>
 );
 
@@ -51,36 +49,24 @@ beforeEach(() => {
   seen.mounts = 0;
 });
 
-it("puts the banner above the screens, never over their header", async () => {
-  const view = await render(app("no_internet"));
-  const banner = StyleSheet.flatten(view.getByTestId("offline-banner").props.style);
-  expect(banner.position).not.toBe("absolute");
-  // The banner covers the status bar itself.
-  expect(banner.paddingTop).toBeGreaterThanOrEqual(WINDOW.top);
-  // The screens read their own frame's safe area; a layer over the window, the window's.
-  expect(seen.screenTop).toBe(0);
+it("draws no connection banner; the screens and a layer over the window read their own insets", async () => {
+  const view = await render(app());
+  expect(view.queryByTestId("offline-banner")).toBeNull();
+  expect(view.queryByText(/reach|internet/i)).toBeNull();
   expect(seen.windowTop).toBe(WINDOW.top);
   expect(seen.layerTop).toBe(WINDOW.top);
-});
-
-it("keeps the screens mounted as the connection comes and goes", async () => {
-  const view = await render(app("online"));
-  expect(view.queryByTestId("offline-banner")).toBeNull();
-  await act(async () => view.rerender(app("no_internet")));
-  expect(view.getByTestId("offline-banner")).toBeTruthy();
-  await act(async () => view.rerender(app("online")));
   expect(seen.mounts).toBe(1);
 });
 
-it("keeps a full-screen page's close button clear of the notch while the banner shows", async () => {
+it("keeps a full-screen page's close button clear of the notch", async () => {
   // The molecule viewer reads its insets outside its modal, under the screens' frame.
   const view = await render(
     <SafeAreaInsetsContext.Provider value={WINDOW}>
-      <OfflineFrame status="no_internet">
+      <ScreenFrame>
         <MoleculeRotateModal visible onClose={jest.fn()} onGrant={jest.fn()} onMove={jest.fn()}>
           {() => null}
         </MoleculeRotateModal>
-      </OfflineFrame>
+      </ScreenFrame>
     </SafeAreaInsetsContext.Provider>,
   );
   expect(view.getByTestId("molecule-rotate-close")).toBeTruthy();
@@ -97,8 +83,8 @@ it("keeps a full-screen page's close button clear of the notch while the banner 
   expect(tops).toContain(WINDOW.top);
 });
 
-it("sizes the chat from the screens' frame, which the banner shortens, not the window", async () => {
-  // What the screens' own provider measures below a 75 pt banner on an 844 pt window.
+it("sizes the chat from the screens' frame, not the window", async () => {
+  // What the screens' own provider measures when its frame is shorter than an 844 pt window.
   const frame = { x: 0, y: 75, width: 390, height: 769 };
   const heights: number[] = [];
   function Probe() {

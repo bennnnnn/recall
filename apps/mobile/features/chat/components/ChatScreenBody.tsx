@@ -102,6 +102,8 @@ export interface ChatScreenChromeProps {
     message: string;
     icon?: IconName;
     tone?: ActionFeedbackTone;
+    /** One button on the notice (Retry). */
+    action?: { label: string; onPress: () => void };
   } | null;
   onDismissActionBanner: () => void;
   showScrollToBottom: boolean;
@@ -323,6 +325,7 @@ const ChatSheets = memo(function ChatSheets({ layout, drawerOpen, chrome, sheets
         message={chrome.actionBanner?.message ?? null}
         icon={chrome.actionBanner?.icon}
         tone={chrome.actionBanner?.tone}
+        action={chrome.actionBanner?.action}
         bottomOffset={composerClearance + 12}
         lift={layout.keyboardLift}
         onDismiss={chrome.onDismissActionBanner}

@@ -42,6 +42,7 @@ function linkAddress(state: NetInfoState): string {
 export function useNetworkStatus(): {
   isOffline: boolean;
   status: ConnectivityStatus;
+  recheck: () => Promise<ConnectivityStatus>;
 } {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
   // The degraded-state loop is for the banner on screen; it pauses in the
@@ -196,6 +197,15 @@ export function useNetworkStatus(): {
     }
   }, [degraded, inBackground]);
 
+  // A Retry the user tapped checks at once, past the loop's wait.
+  const recheck = useCallback((): Promise<ConnectivityStatus> => {
+    const gen = ++probeGen.current;
+    return probe(true).then((next) => {
+      if (gen === probeGen.current) setStatus(next);
+      return next;
+    });
+  }, [probe]);
+
   // Going to the background and back changes nothing a reader sees.
-  return useMemo(() => ({ isOffline: status !== "online", status }), [status]);
+  return useMemo(() => ({ isOffline: status !== "online", status, recheck }), [status, recheck]);
 }
