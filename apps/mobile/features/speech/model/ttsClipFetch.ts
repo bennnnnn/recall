@@ -17,7 +17,7 @@ import { splitTtsChunks } from "@/features/speech/model/ttsLead";
 const TTS_JSON_TIMEOUT_MS = 60_000;
 
 /** The voice a reading plays in, as the server named it (`ListenReading`). */
-export type ListenReading = { alias: string; language: string | null };
+type ListenReading = { alias: string; language: string | null };
 
 type TtsClip = {
   audio_base64: string;

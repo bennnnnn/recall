@@ -85,7 +85,7 @@ type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
  * How a reading ended. `cut`: the cloud voice read part of the reply, then a later clip could
  * not be had or played; the reading stopped there, and `resume` goes on from that clip.
  */
-export type SpeakResult = PlayResult | { ok: false; reason: "cut"; resume: ReadAloudResume };
+type SpeakResult = PlayResult | { ok: false; reason: "cut"; resume: ReadAloudResume };
 /** A cloud reading that stopped short names its first unread clip. */
 type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error"; at: number };
 
