@@ -78,10 +78,23 @@ _STATED_AS = frozenset(("own_life", "story", "question", "request", "someone_els
 _SLOT_CHARS = re.compile(r"[^a-z0-9]+")
 
 
-def _stated_as(raw: object) -> str | None:
+def _label(raw: object, labels: frozenset[str]) -> str | None:
     """A label the model wrote, or None for an unknown one (the fact is then not kept)."""
     word = raw.strip().casefold().replace(" ", "_") if isinstance(raw, str) else ""
-    return word if word in _STATED_AS else None
+    return word if word in labels else None
+
+
+def _stated_as(raw: object) -> str | None:
+    return _label(raw, _STATED_AS)
+
+
+# What a fact is about: the user (or something of theirs), or the world (``grounding``).
+_ABOUT = frozenset(("user", "world"))
+
+
+def fact_about(raw: object) -> str | None:
+    """The model's ``about`` label as stored, or None (the fact is then not kept)."""
+    return _label(raw, _ABOUT)
 
 
 # The questions about the user that have one answer at a time; a "favorite_<thing>"
@@ -131,9 +144,11 @@ class MemoryFactOp(BaseModel):
     topic: str | None = None
     topic_title: str | None = None
     topic_summary: str | None = None
-    # The user's own words that state the fact, and how they said them (``grounding``).
+    # The user's own words that state the fact, how they said them, and whether they are
+    # about the user or the world (``grounding``).
     quote: str | None = Field(default=None, max_length=MEMORY_QUOTE_MAX_LENGTH)
     stated_as: str | None = None
+    about: str | None = None
     # The one thing a single-valued fact sets ("home", "job"): a newer one replaces it.
     slot: str | None = None
 
@@ -145,6 +160,7 @@ class MemoryFactOp(BaseModel):
                 **data,
                 "type": _op_type(data.get("type"), data.get("topic")),
                 "stated_as": _stated_as(data.get("stated_as")),
+                "about": fact_about(data.get("about")),
                 "slot": memory_slot(data.get("slot")),
                 "quote": _quote(data.get("quote")),
             }

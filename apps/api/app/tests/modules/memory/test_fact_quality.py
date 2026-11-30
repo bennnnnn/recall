@@ -226,7 +226,7 @@ def _compose(lines, ops, *texts):
     from app.modules.memory.pass_writes import Asks, compose_writes
 
     said = [line.removeprefix("User:").strip() for line in lines.splitlines()]
-    grounded = [{"quote": said[0], "stated_as": "own_life", **op} for op in ops]
+    grounded = [{"quote": said[0], "stated_as": "own_life", "about": "user", **op} for op in ops]
     return compose_writes(
         _snapshot(*texts),
         lines,

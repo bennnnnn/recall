@@ -26,6 +26,7 @@ def _op(text: str, quote: str, **extra: object) -> MemoryFactOp:
         "text": text,
         "quote": quote,
         "stated_as": "own_life",
+        "about": "user",
         "confidence": 1.0,
         "importance": 0.5,
     }

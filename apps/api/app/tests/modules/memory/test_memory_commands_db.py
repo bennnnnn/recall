@@ -46,7 +46,10 @@ class _MemoryModel:
         ops, self.ops = self.ops, []
         # As the model does: each fact quotes the line it read, as the user's own life.
         said = transcript.splitlines()[-1].removeprefix("User:").strip()
-        quoted = [op.model_copy(update={"quote": said, "stated_as": "own_life"}) for op in ops]
+        quoted = [
+            op.model_copy(update={"quote": said, "stated_as": "own_life", "about": "user"})
+            for op in ops
+        ]
         return MemoryFactUpdateResult(ops=quoted)
 
 

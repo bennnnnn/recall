@@ -12,12 +12,21 @@ server's, no IO:
   "User's name is Binne" and states no name (``slots.frame_words``);
 - a gender, age, religion or relationship is said by the user about themselves, in a line
   that speaks in the first person: "With female", picking a voice, is no gender;
-- only what the user stated about their own life is kept, unless they asked to remember it.
+- only what the user stated about their own life is kept, unless they asked to remember it;
+- and only a fact about the user or something of theirs (the model's ``about``): a place,
+  a thing or the world in their words, with no part of them in it, is not theirs to keep.
+
+The rule for ``about``: the user is in the fact when it is about them, their body, views,
+plans, work, history or belongings, their family or pets, or the place they live ("my
+city floods every spring" is about their home). A statement about a place, a thing, an
+animal or the world in general is not, even when it bears on a plan of theirs: "Lake Tana
+becomes muddy in winter", said beside their plan to fish there, is about the lake.
 
 The owner's memory held "User is a lawyer", a 97-year-old wife, a job at Uber and a salary
 from one provocative story, and "User is male (7M)" (2026-11-20); then "User's name is
 Binne" from "Why did you write my name in lower case" and "User identifies as female" from
-"With female" (2026-11-21).
+"With female" (2026-11-21); then "Lake Tana becomes muddy in winter" beside the plans for
+a fishing company on it (2026-11-28).
 """
 
 from __future__ import annotations
@@ -35,6 +44,8 @@ from app.services.text_normalize import straighten_apostrophes
 
 # How a fact was said (``schemas.MemoryFactOp.stated_as``): only this one is kept.
 OWN_LIFE = "own_life"
+# What a fact is about (``schemas.MemoryFactOp.about``): only this one is kept.
+ABOUT_USER = "user"
 
 _WORD = re.compile(r"\w+", re.UNICODE)
 _ELLIPSIS = re.compile(r"\s*(?:\.\.\.|…)\s*")
@@ -219,6 +230,7 @@ def ground_fact(
     quote: str | None,
     fact: str,
     stated_as: str | None,
+    about: str | None,
     lines: Sequence[SourceLine],
     explicit_remember: bool,
     english: bool = True,
@@ -227,11 +239,14 @@ def ground_fact(
 ) -> Grounding:
     """Whether ``fact`` is the user's own word about their life, and on which line.
 
-    ``slot`` is the question the fact answers (``slots.answered_slot``), if any; ``named``
-    is the slot the model gave it, kept or not, whose question's words answer nothing.
+    ``about`` is what the model read the quote to be about; ``slot`` is the question the
+    fact answers (``slots.answered_slot``), if any; ``named`` is the slot the model gave
+    it, kept or not, whose question's words answer nothing.
     """
     if stated_as != OWN_LIFE and not explicit_remember:
         return Grounding(None, f"said as {stated_as or 'nothing the model named'}")
+    if about != ABOUT_USER and not explicit_remember:
+        return Grounding(None, f"about {about or 'nothing the model named'}, not the user")
     line = quoted_line(quote, lines)
     if line is None:
         return Grounding(None, "its quote is in none of the user's lines")
@@ -268,6 +283,7 @@ def grounded_source(
     quote: str | None,
     fact: str,
     stated_as: str | None,
+    about: str | None,
     lines: Sequence[SourceLine],
     explicit_remember: bool,
     english: bool = True,
@@ -279,6 +295,7 @@ def grounded_source(
         quote=quote,
         fact=fact,
         stated_as=stated_as,
+        about=about,
         lines=lines,
         explicit_remember=explicit_remember,
         english=english,

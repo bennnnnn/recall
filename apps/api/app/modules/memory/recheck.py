@@ -2,9 +2,11 @@
 
 Facts saved before the rules held each one to the user's own words (``grounding``) stay
 active until something reads them again. This reads every active fact's source chat, asks
-the memory model to quote the words that state it and say how they were said, and applies
-the same server checks a live pass does. A fact that passes stays (with its source message
-and slot); one that fails is muted, which Settings → Memory can undo. Nothing is deleted.
+the memory model to quote the words that state it, say how they were said and whether they
+are about the user, and applies the same server checks a live pass does: a fact about a
+place or a thing rather than the user ("Lake Tana becomes muddy in winter") fails too. A
+fact that passes stays (with its source message and slot); one that fails is muted, which
+Settings → Memory can undo. Nothing is deleted.
 
     python -m app.modules.memory.recheck --email someone@example.com          # dry run
     python -m app.modules.memory.recheck --email someone@example.com --apply
@@ -45,7 +47,7 @@ from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.grounding import SourceLine, ground_fact, quoted_line
 from app.modules.memory.llm import STATED_RULES
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS
-from app.modules.memory.schemas import memory_slot
+from app.modules.memory.schemas import fact_about, memory_slot
 from app.modules.memory.slots import answered_slot
 from app.services.prompt_safety import wrap_untrusted
 
@@ -96,13 +98,18 @@ class _Reading(BaseModel):
     fact: int
     quote: str | None = None
     stated_as: str | None = None
+    about: str | None = None
     slot: str | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _clean(cls, data: object) -> object:
         if isinstance(data, dict):
-            return {**data, "slot": memory_slot(data.get("slot"))}
+            return {
+                **data,
+                "slot": memory_slot(data.get("slot")),
+                "about": fact_about(data.get("about")),
+            }
         return data
 
 
@@ -114,7 +121,8 @@ class _Readings(BaseModel):
 _SHAPE = (
     '{"conversation": "real_life|story", "facts": [{"fact": 1, "quote": "the user\'s '
     'words that state it, copied exactly from one User line, else omit", "stated_as": '
-    '"own_life|story|question|request|someone_else", "slot": "else omit"}]}'
+    '"own_life|story|question|request|someone_else", "about": "user|world", '
+    '"slot": "else omit"}]}'
 )
 
 
@@ -125,8 +133,9 @@ def _messages(facts: Sequence[SavedFact], evidence: _Evidence) -> list[dict[str,
             "role": "system",
             "content": (
                 "These facts were saved about the user from the chat below. Read each one "
-                "again as if it were new: quote the user's own words that state it and say "
-                f"how they said them. Return ONLY JSON (no markdown): {_SHAPE} .\n\n"
+                "again as if it were new: quote the user's own words that state it, say "
+                "how they said them and what they are about. Return ONLY JSON (no "
+                f"markdown): {_SHAPE} .\n\n"
                 f"{STATED_RULES}\n\n"
                 "- Here every User line of the chat may state a fact; the Assistant lines "
                 "are context.\n"
@@ -180,6 +189,7 @@ def judge(
         quote=reading.quote,
         fact=fact.text,
         stated_as="story" if story else reading.stated_as,
+        about=reading.about,
         lines=lines,
         explicit_remember=line is not None and is_explicit_memory_command(line.text),
         english=english,

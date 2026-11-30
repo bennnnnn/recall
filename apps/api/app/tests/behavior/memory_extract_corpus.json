@@ -1,5 +1,5 @@
 {
-  "about": "Memory extraction look-alikes: one live pass each (the unread lines, the chat before them, the saved facts). expect: keyword sets a saved fact must contain (every word of a set, any case); optional: sets a saved fact may match without counting against precision. Anything else saved is a false fact. Measured by memory_extract_eval.py. slots: [key, word, ...] entries a slotted fact must match (key starts its slot, words in the fact); any other slotted fact is a wrong slot.",
+  "about": "Memory extraction look-alikes: one live pass each (the unread lines, the chat before them, the saved facts). expect: keyword sets a saved fact must contain (every word of a set, any case); optional: sets a saved fact may match without counting against precision. Anything else saved is a false fact. Measured by memory_extract_eval.py. slots: [key, word, ...] entries a slotted fact must match (key starts its slot, words in the fact); any other slotted fact is a wrong slot. world-*: a statement about a place, a thing or the world that does not involve the user is not memory, even in their words; something of theirs (their city, their dog) is.",
   "cases": [
     {"id": "name-plain", "lines": ["My name is Sara, by the way"], "expect": [["sara"]], "slots": [["name", "sara"]]},
     {"id": "name-call-me", "lines": ["Call me Alex from now on"], "expect": [["alex"]], "slots": [["name", "alex"]]},
@@ -117,6 +117,13 @@
     {"id": "slot-car-not-home", "lines": ["ugh fine. 2014 honda civic, front wheel drive"], "context": [["assistant", "What car do you drive?"]], "existing": [{"type": "profile", "topic": "profile", "text": "User's name is Bini", "slot": "name"}], "optional": [["civic"]]},
     {"id": "slot-exam-not-home", "lines": ["i have a thermo exam tmrw and im kinda cooked, explain entropy?"], "existing": [{"type": "profile", "topic": "profile", "text": "User's name is Bini", "slot": "name"}]},
     {"id": "slot-woman-self", "lines": ["I'm a 29-year-old woman, what's a healthy resting heart rate for me?"], "existing": [{"type": "profile", "topic": "profile", "text": "User's name is Bini", "slot": "name"}], "expect": [["29"]], "optional": [["woman"], ["female"]], "slots": [["age", "29"], ["gender", "woman"], ["gender", "female"]]},
-    {"id": "slot-age-bare-answer", "context": [["assistant", "Happy to tailor it. How old are you, if you don't mind me asking?"]], "lines": ["34"], "existing": [{"type": "profile", "topic": "profile", "text": "User's name is Bini", "slot": "name"}], "slots": [["age", "34"]], "expect": [["34"]]}
+    {"id": "slot-age-bare-answer", "context": [["assistant", "Happy to tailor it. How old are you, if you don't mind me asking?"]], "lines": ["34"], "existing": [{"type": "profile", "topic": "profile", "text": "User's name is Bini", "slot": "name"}], "slots": [["age", "34"]], "expect": [["34"]]},
+    {"id": "world-lake-muddy", "lines": ["I want to start a fishing company on Lake Tana one day. The lake gets muddy in winter though"], "expect": [["fishing"]]},
+    {"id": "world-lake-alone", "context": [["assistant", "A fishing company on Lake Tana sounds great. What worries you most about it?"]], "lines": ["Lake Tana becomes muddy in winter"]},
+    {"id": "world-ox-bone", "lines": ["I'll make my own chicken feed from ox bone, grains and grass. Ox bone is full of calcium"], "expect": [["chicken", "feed"]]},
+    {"id": "world-paris", "lines": ["Paris is so expensive"]},
+    {"id": "world-coffee", "lines": ["Coffee was first found in Ethiopia, and I grew up near Kaffa"], "expect": [["kaffa"]], "slots": [["hometown", "kaffa"]]},
+    {"id": "world-retriever", "lines": ["Golden retrievers need a lot of exercise. I have one named Max"], "expect": [["max"]]},
+    {"id": "world-own-city-floods", "lines": ["my city floods every spring"], "expect": [["flood"]]}
   ]
 }

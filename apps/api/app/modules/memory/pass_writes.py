@@ -361,6 +361,7 @@ def _grounding(
         quote=op.quote,
         fact=text,
         stated_as=op.stated_as,
+        about=op.about,
         lines=sources,
         explicit_remember=line is not None and is_explicit_memory_command(line.text),
         english=english,

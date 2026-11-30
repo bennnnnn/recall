@@ -77,13 +77,15 @@ _EXTRACT_OP_SHAPE = (
     + _OP_FIELDS
     + '"quote": "the user\'s words that state this one fact and nothing else, copied exactly '
     'from one User line", '
-    '"stated_as": "own_life|story|question|request|someone_else", ' + _OP_TAIL + "}]}"
+    '"stated_as": "own_life|story|question|request|someone_else", "about": "user|world", '
+    + _OP_TAIL
+    + "}]}"
 )
 
-# What a fact is, and how the user said it. The server keeps only own_life facts whose
-# quote is in a line it read (``grounding``): the owner's memory held a lawyer from
-# "Lawer", a 97-year-old wife from a provocative story and a study of Kerr black holes
-# from one pasted problem (2026-11-20).
+# What a fact is, and how the user said it. The server keeps only own_life facts about the
+# user whose quote is in a line it read (``grounding``): the owner's memory held a lawyer
+# from "Lawer", a 97-year-old wife from a provocative story and a study of Kerr black holes
+# from one pasted problem (2026-11-20), and "Lake Tana becomes muddy in winter" (2026-11-28).
 STATED_RULES = (
     "What a fact is:\n"
     "- conversation: first judge the whole chat, the earlier part included. story when the "
@@ -120,6 +122,15 @@ STATED_RULES = (
     "character.\n"
     "  someone_else: it is about another person ('he identifies as them').\n"
     "  Only own_life facts are kept. When unsure, it is not own_life.\n"
+    "- about: what the quote is about, apart from how it was said. user: the user or "
+    "something of theirs: their life, body, likes and views, how they want replies, plans, "
+    "work, history, things they own, their family and pets, the place they live ('my city "
+    "floods every spring'). "
+    "world: a place, thing, animal, people or truth in general, with no part of the user "
+    "in it ('Lake Tana gets muddy in winter', 'Paris is expensive', 'ox bone is full of "
+    "calcium'), even when it bears on a plan of theirs: 'I want a fishing company on Lake "
+    "Tana, the lake gets muddy in winter' is the plan (user) and the lake (world). Only "
+    "facts about the user are kept.\n"
     "- The fact says only what the quote says, in the user's own key words where they are "
     "in English ('keep it brief' is 'User wants brief replies', 'I'm vegan' is 'User is "
     "vegan'): the server checks the fact against the quote. Never guess a gender, age, "
