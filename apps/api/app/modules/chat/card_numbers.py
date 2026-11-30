@@ -10,8 +10,7 @@ unrounded (the working's last line, the card's value a rounding of it, in the sa
 shows the working's value rounded once: the model's own "3 significant figures" made
 109324.04 Pa a card of 1.09 × 10⁵ (the owner's chat, 2026-11-18). An expression, a fraction,
 a sum of money and a pH are left as written: a pH keeps the decimals its concentration's
-figures give it, and a sum of money only has its cents written out ("$4" is "$4.00",
-``card_money``).
+figures give it.
 
 A chemistry solver's checked cards keep the significant figures of the question's data, the
 rule chemistry textbooks teach (``chemistry.sig_figs``; owner, 2026-11-23); only a precision
@@ -27,7 +26,6 @@ from fractions import Fraction
 from typing import TYPE_CHECKING
 
 from app.modules.chat.card_lists import known_value, listed_values
-from app.modules.chat.card_money import money_to_cent
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.written_numbers import (
@@ -117,9 +115,7 @@ def card_numbers(
             if precision == RULE or not _known_to(body, above, precision):
                 continue
         shown = _shown(body, above, precision, model=model_cards and not server_valued(above))
-        # A sum of money, which the rule leaves as written, to the cent (``card_money``).
-        shown = money_to_cent(body if shown is None else shown)
-        if shown != body:
+        if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]

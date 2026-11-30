@@ -18,7 +18,6 @@ from app.modules.math.match.asked_operations import asked_operations
 from app.modules.math.match.derivative_order import derivative_orders
 from app.modules.math.match.spoken import _OVER, _fraction, _tight_carets, spoken_math_to_plain
 from app.modules.math.solve.extract_eq import _equation_spans
-from app.modules.math.tools.school.price_changes import extract_price_changes_intent
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.physics import force_rigs
 from app.modules.physics.binding import bind_physics_intent, drop_unit_request
@@ -218,18 +217,6 @@ def test_a_unit_that_goes_on_is_read_after_its_spaces_once(text):
     """CodeQL py/polynomial-redos (physics/numbers.py): "per", "/", "squared" or an apostrophe
     after a unit still keeps it a word, as on main."""
     assert unit_names_as_symbols(text) == text
-
-
-@pytest.mark.parametrize(
-    "price, money",
-    [("2400" + SPACES + "shillings", "shillings"), ("$2400", "$"), ("2400 bucks", "$")],
-)
-def test_a_prices_currency_word_is_read_after_its_spaces_once(price, money):
-    """CodeQL py/polynomial-redos (school/price_changes.py)."""
-    intent = extract_price_changes_intent(
-        f"It costs {price}, 15% off, then 16% VAT. How much do I pay?"
-    )
-    assert intent is not None and intent.arithmetic_operands == ["2400", money, "-15", "+16"]
 
 
 @pytest.mark.parametrize(

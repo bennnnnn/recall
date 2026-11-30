@@ -169,9 +169,7 @@ def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> boo
     # only after every extractor has passed on it.
     if has_image_attachment:
         return False
-    from app.modules.math.tools.word_templates import word_template_setup
-
-    return word_problem_candidate(text) or word_template_setup(text) is not None
+    return word_problem_candidate(text)
 
 
 @dataclass(frozen=True)
@@ -328,6 +326,10 @@ async def build_math_augmentation(
     if reading.answered:
         return reading.note, None
     user_content, intent = reading.content, reading.intent
+    if intent is None and _formal_word_problem(user_content, settings, image_math_extract):
+        # A word problem is read beside the reply (``math.formal_read``): no model is asked
+        # before its first word.
+        return _NO_VERIFIED_RESULT, None
     if intent is None:
         intent = await _model_math_intent(
             user_content, settings, word_problem=image_math_extract is None
@@ -335,7 +337,7 @@ async def build_math_augmentation(
 
     if intent is None:
         return _NO_VERIFIED_RESULT, None
-    if intent.word_problem is not None and not intent.word_problem.read_from_text:
+    if intent.word_problem is not None:
         # A translation is never a verified card (``tools/model_readings.py``).
         note = await unchecked_setup(intent.word_problem, settings)
         unverified = _unverified_math_note("word_problem")
@@ -370,6 +372,18 @@ async def build_math_augmentation(
     return (
         f"{verified.text}\n\n{response_intent_prompt(response_intent)}\n{VERIFIED_MATH_REPLY_HINT}",
         verified,
+    )
+
+
+def _formal_word_problem(text: str, settings: Settings, photo: object) -> bool:
+    """A typed word problem the formal reader writes down beside the reply."""
+    from app.modules.math.tools.word_problem import word_problem_candidate
+
+    return (
+        photo is None
+        and settings.formal_reader_enabled
+        and settings.math_formal_reader_enabled
+        and word_problem_candidate(text)
     )
 
 

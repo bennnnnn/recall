@@ -13,7 +13,6 @@ server's own templates read keeps its card.
 
 from __future__ import annotations
 
-import pickle
 from concurrent.futures.process import BrokenProcessPool
 from typing import Any
 
@@ -31,7 +30,6 @@ from app.modules.math.tools.block.word import UNCHECKED_SETUP_RULE
 from app.modules.math.tools.llm_extract import LLMMathExtract
 from app.modules.math.tools.model_readings import unchecked_setup
 from app.modules.math.tools.word_problem import _ENDLESS, word_problem_intent
-from app.modules.math.tools.word_templates import word_template_setup
 
 REMAINDERS = (
     "The polynomial f(x) = A(x - 1)^2 + B(x + 2)^2 is divided by x + 1 and x - 2. The "
@@ -63,7 +61,10 @@ CONSECUTIVE = "Three consecutive integers add up to 72. Find the integers."
 
 
 def _settings() -> Settings:
-    return Settings(math_tools_enabled=True, math_llm_extract_enabled=True)
+    # The translator before the reply, as it runs with the formal reader off.
+    return Settings(
+        math_tools_enabled=True, math_llm_extract_enabled=True, math_formal_reader_enabled=False
+    )
 
 
 def _models(*, setup: dict[str, Any] | None = None, extract: LLMMathExtract | None = None) -> Any:
@@ -92,15 +93,19 @@ async def test_a_translated_word_problem_is_an_unchecked_setup(
 
 
 @pytest.mark.asyncio
-async def test_a_setup_the_templates_read_keeps_its_card(
+async def test_a_word_problem_is_left_to_the_formal_reader_with_no_model_before_the_reply(
     monkeypatch: pytest.MonkeyPatch, thread_sympy_executor: None
 ) -> None:
+    """No rule on its words reads it, and no model is asked before the reply's first word:
+    a model writes it down beside the reply (``math.formal_read``, 2026-11-30)."""
+
     async def no_call(**_kwargs: Any) -> Any:
-        raise AssertionError("a template reads this problem without a model")
+        raise AssertionError("no model is asked before the reply")
 
     monkeypatch.setattr(litellm_gateway, "complete_structured", no_call)
-    _note, verified = await math_prompt.build_math_augmentation(CONSECUTIVE, _settings())
-    assert verified is not None and verified.canonical_answer is not None
+    settings = Settings(math_tools_enabled=True, math_formal_reader_enabled=True)
+    _note, verified = await math_prompt.build_math_augmentation(CONSECUTIVE, settings)
+    assert verified is None
 
 
 @pytest.mark.asyncio
@@ -204,15 +209,6 @@ async def test_the_models_reading_is_certified_only_for_the_operation_asked(
     monkeypatch.setattr(litellm_gateway, "complete_structured", _models(extract=read))
     _note, verified = await math_prompt.build_math_augmentation(text, _settings())
     assert (verified is not None) is certified
-
-
-def test_a_models_json_cannot_mark_its_setup_read_from_the_text() -> None:
-    forged = WordProblemSetup.model_validate({**AGES_SETUP, "_read_from_text": True})
-    assert not forged.read_from_text
-    template = word_template_setup(CONSECUTIVE)
-    assert template is not None and template.read_from_text
-    # The SymPy pool gets the setup pickled: the mark goes with it.
-    assert pickle.loads(pickle.dumps(template)).read_from_text  # noqa: S301 - our own object
 
 
 @pytest.mark.asyncio

@@ -282,18 +282,21 @@ async def test_no_answer_without_a_model_reply_to_check(
     assert formal_turn.start_formal(_settings(), _ctx(**({"live_read": _read()} | fields))) is None
 
 
-@pytest.mark.parametrize(
-    "settings",
-    [_settings(formal_reader_enabled=False), _settings(physics_enabled=False)],
-    ids=["formal-off", "physics-off"],
-)
-async def test_the_switches_turn_it_off(answer: list[str], settings: Settings) -> None:
+async def test_the_switch_turns_it_off(answer: list[str]) -> None:
+    settings = _settings(formal_reader_enabled=False)
     assert formal_turn.start_formal(settings, _ctx(live_read=_read())) is None
 
 
-async def test_a_turn_the_read_calls_no_physics_is_left_alone(answer: list[str]) -> None:
+async def test_physics_off_reads_no_physics(answer: list[str]) -> None:
     reply = "18 and 35\n\n**Answer**\n\n" + _card("32.4")
-    assert await _finalized(_ctx(live_read=_read("maths")), reply) == reply
+    settings = _settings(physics_enabled=False)
+    assert await _finalized(_ctx(live_read=_read()), reply, settings) == reply
+    assert answer == []
+
+
+async def test_a_turn_the_read_calls_no_subject_is_left_alone(answer: list[str]) -> None:
+    reply = "18 and 35\n\n**Answer**\n\n" + _card("32.4")
+    assert await _finalized(_ctx(live_read=_read("everyday")), reply) == reply
     assert answer == []
 
 

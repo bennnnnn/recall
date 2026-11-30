@@ -1,0 +1,122 @@
+[
+ {
+  "id": "wp-pencil-count",
+  "prompt": "3 pencils cost $1.20. How many pencils can I buy for $4?",
+  "answer": 10,
+  "unit": ""
+ },
+ {
+  "id": "wp-pencil-cost",
+  "prompt": "3 pencils cost $1.20, how much do 10 cost?",
+  "answer": 4,
+  "unit": "$"
+ },
+ {
+  "id": "wp-notebooks",
+  "prompt": "If 5 notebooks cost $12.50, what do 8 notebooks cost?",
+  "answer": 20,
+  "unit": "$"
+ },
+ {
+  "id": "wp-shirt-off",
+  "prompt": "A shirt is $40 and it's 15% off. What do I pay?",
+  "answer": 34,
+  "unit": "$"
+ },
+ {
+  "id": "wp-rice-inr",
+  "prompt": "I paid ₹250 for 5 kg of rice. How much for 12 kg?",
+  "answer": 600,
+  "unit": "₹"
+ },
+ {
+  "id": "wp-bus-etb",
+  "prompt": "A bus ticket costs 18 ETB. How much do 7 tickets cost?",
+  "answer": 126,
+  "unit": "ETB"
+ },
+ {
+  "id": "wp-es-libros",
+  "prompt": "Un libro cuesta 12 €. ¿Cuánto cuestan 3 libros?",
+  "answer": 36,
+  "unit": "€"
+ },
+ {
+  "id": "wp-es-manzanas",
+  "prompt": "Si 4 manzanas cuestan 2,40 €, ¿cuántas manzanas puedo comprar con 6 €?",
+  "answer": 10,
+  "unit": ""
+ },
+ {
+  "id": "wp-am-pens",
+  "prompt": "3 እስክሪብቶዎች 45 ብር ያስከፍላሉ። 7 እስክሪብቶዎች ስንት ብር ያስከፍላሉ?",
+  "answer": 105,
+  "unit": "ብር"
+ },
+ {
+  "id": "wp-fuel",
+  "prompt": "A car travels 150 km on 12 litres of fuel. How far can it go on 20 litres?",
+  "answer": 250,
+  "unit": "km"
+ },
+ {
+  "id": "wp-ages",
+  "prompt": "Tom is 3 times as old as his sister. Together they are 32. How old is Tom?",
+  "answer": 24,
+  "unit": ""
+ },
+ {
+  "id": "wp-consecutive",
+  "prompt": "Three consecutive integers add up to 72. What is the largest?",
+  "answer": 25,
+  "unit": ""
+ },
+ {
+  "id": "wp-tickets",
+  "prompt": "Tickets cost $8 for adults and $5 for kids. 40 tickets were sold for $260. How many adult tickets were sold?",
+  "answer": 20,
+  "unit": ""
+ },
+ {
+  "id": "wp-cookies",
+  "prompt": "A recipe uses 3 cups of flour for 12 cookies. How many cups for 30 cookies?",
+  "answer": 7.5,
+  "unit": ""
+ },
+ {
+  "id": "wp-change",
+  "prompt": "I bought 3 notebooks at $2.40 each and a pen for $1.85. I paid with a $20 bill. How much change do I get?",
+  "answer": 10.95,
+  "unit": "$"
+ },
+ {
+  "id": "wp-vat",
+  "prompt": "A jacket costs 2400 shillings, it's on sale for 15% off and then there's 16% VAT on the sale price. How much do I pay?",
+  "answer": 2366.4,
+  "unit": "shillings"
+ },
+ {
+  "id": "wp-painters",
+  "prompt": "One painter can paint a fence in 6 hours and another in 3 hours. Working together, how many hours does it take?",
+  "answer": 2,
+  "unit": "h"
+ },
+ {
+  "id": "wp-original",
+  "prompt": "After a 20% discount a phone costs $240. What was the original price?",
+  "answer": 300,
+  "unit": "$"
+ },
+ {
+  "id": "wp-split",
+  "prompt": "Split $120 between Ana and Ben in the ratio 2:3. How much does Ben get?",
+  "answer": 72,
+  "unit": "$"
+ },
+ {
+  "id": "wp-es-velocidad",
+  "prompt": "Un tren recorre 180 km en 2 horas. ¿Cuántos km recorre en 5 horas a la misma velocidad?",
+  "answer": 450,
+  "unit": "km"
+ }
+]

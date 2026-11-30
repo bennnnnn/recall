@@ -17,7 +17,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.services.formal.answer import FormalAnswer, FormalValue, StatedConflict
+from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
 
 logger = logging.getLogger(__name__)
@@ -144,22 +144,3 @@ async def formal_answer(question: str, settings: Settings) -> FormalAnswer | Non
     setup answer is not the server's is left out: that reading is not to be trusted."""
     reading = await formal_reading(question, settings)
     return None if reading is None else answer_of(reading.result)
-
-
-def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
-    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to."""
-    if not result.get("solved"):
-        return None
-    values = tuple(
-        FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})
-        for value in result.get("answers") or []
-        if value.get("agrees") is True
-    )
-    # A broken check is said only of a setup whose own answers all agree with the server's:
-    # a misread setup (the wrong arms) would open a right reply with a false contradiction.
-    agreed = [value.get("agrees") for value in result.get("answers") or []]
-    trusted = bool(agreed) and all(agree is True for agree in agreed)
-    conflicts = tuple(
-        StatedConflict(**conflict) for conflict in (result.get("conflicts") or []) if trusted
-    )
-    return FormalAnswer(values=values, conflicts=conflicts) if values or conflicts else None

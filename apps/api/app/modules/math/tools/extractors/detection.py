@@ -27,7 +27,6 @@ from app.modules.math.tools.school.geometry_facts import extract_geometry_fact_i
 from app.modules.math.tools.school.geometry_measures import extract_geometry_measure_intent
 from app.modules.math.tools.school.number_facts import extract_number_fact_intent
 from app.modules.math.tools.school.probability import extract_at_least_one_intent
-from app.modules.math.tools.school.shopping import extract_change_intent
 from app.modules.math.tools.school.single_draw import extract_single_draw_intent
 from app.modules.math.tools.school.units import extract_how_many_in_intent
 from app.modules.math.tools.school.worded_units import (
@@ -62,8 +61,6 @@ _ALWAYS_ASKED: tuple[Reader, ...] = (
     extract_worded_conversion,
     # "2 hr + 20 min + 60 sec are equal to how many minutes?"
     extract_quantity_sum,
-    # "I bought 3 notebooks at $2.40 each ... I paid with a $20 bill. how much change".
-    extract_change_intent,
 )
 # Domain, range, inverse and composition are not ordinary calculus command words,
 # so they route only when the dedicated extractor consumes the whole ask.
@@ -89,7 +86,7 @@ def an_extractor_reads(cleaned: str, lower: str) -> bool:
         critical = read(_extract_critical_points_intent, cleaned)
         if critical is not None and critical.expr:
             return True
-    # Percent change from 40 to 50, the price before a 20% discount, ...
+    # Percent change from 40 to 50, a number rounded to two places.
     return (
         any(ch.isdigit() for ch in cleaned)
         and read(extract_arithmetic_formulas, cleaned) is not None

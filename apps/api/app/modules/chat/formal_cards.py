@@ -30,7 +30,11 @@ from typing import Any
 
 from app.modules.chat.card_walk import answer_cards, is_card
 from app.services.answer_check import read_verified_value
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER
+from app.services.answer_fence import (
+    UNCHECKED_ANSWER_MARKER,
+    VERIFIED_ANSWER_MARKER,
+    answer_fence_value,
+)
 from app.services.formal.answer import FormalValue
 from app.services.md_fence_scan import iter_fences
 from app.services.part.answer_cards import PART_ANSWER_HEADING
@@ -69,15 +73,16 @@ class ReplyCard:
     worked: bool = False
 
 
-def reply_cards(text: str) -> list[ReplyCard]:
+def reply_cards(text: str, marks: Sequence[str] = ()) -> list[ReplyCard]:
     """Each card holding one plain value, with the part its heading names. A card is
     ``card_walk``'s: closed, or the last left open to the reply's end, which the closer
-    closes after this pass (a reply cut off at the length limit)."""
+    closes after this pass (a reply cut off at the length limit). ``marks``: the currencies
+    the server's values are in ("$", "ETB"), read off a card as a sum of money's unit."""
     cards: list[ReplyCard] = []
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
-        read = read_verified_value(_plain_value(_one_form(body)))
+        read = read_verified_value(_plain_value(_one_form(_without_marks(body, marks))))
         if read is None or len(read.numbers) != 1:
             continue
         number = read.numbers[0]
@@ -92,6 +97,18 @@ def reply_cards(text: str) -> list[ReplyCard]:
         )
         cards.append(replace(card_read, worked=_worked_to(card_read, above, text)))
     return cards
+
+
+def _without_marks(body: str, marks: Sequence[str]) -> str:
+    """``body`` with each currency in ``marks`` taken off its amount: "\\$4.00", "€36",
+    "650\\ \\text{ETB}" read as 4.00, 36 and 650, the money's kind the server's value says."""
+    for mark in marks:
+        escaped = re.escape(mark)
+        body = re.sub(rf"\\(?:text|mathrm)\s*\{{\s*\\?{escaped}\s*\}}", " ", body)
+        body = re.sub(r"\\\$" if mark == "$" else escaped, " ", body)
+        if mark == "$":
+            body = re.sub(r"\$(?=\s*\d)", " ", body)
+    return body
 
 
 # The sides of a line of working: "a = \\frac{8.04}{0.2} \\approx 40.2 m/s^2" has three.
@@ -122,7 +139,8 @@ def _worked_to(card: ReplyCard, above: str, text: str) -> bool:
     arithmetic, the numbers put into a formula ("2 × 20 × 0.1", "\\frac{10 - 0.2 × 9.8}{0.2}
     ≈ 40.2"), inline or in display maths, comes to the card's value within the card's
     rounding, on numbers the reply holds (``_held``), and still does with every earlier value
-    it rounded put back unrounded. A formula in symbols, a value stated alone and a power of
+    it rounded put back unrounded, and every side of that line comes to the same value. A
+    formula in symbols, a value stated alone and a power of
     ten work nothing out ("R = \\frac{v^2 \\sin 2θ}{g}" over "R = 32.4 m"); "I = 60/220 ≈
     0.27", then "R = 220/0.27 = 814.8" is a slip, 806.67 unrounded (review of #2604). The
     owner's rule keeps a right working; it never keeps a slip."""
@@ -136,6 +154,10 @@ def _worked_to(card: ReplyCard, above: str, text: str) -> bool:
         plain, reached = sides[-1]
         slack = max(_rounding(card), _ROUNDING * abs(reached))
         if abs(abs(reached) - abs(card.value)) > slack:
+            return False
+        # A chain whose sides differ is a slip, not a working: "4 / 0.40 = 10 \times 2 = 20"
+        # reaches no 20 (live, 2026-11-30).
+        if any(abs(value - reached) > _ROUNDING * max(abs(reached), 1.0) for _, value in sides):
             return False
         if not _held(plain, written_numbers(text.replace(lines[index], " ", 1))):
             return False
@@ -426,8 +448,10 @@ def _by_kind(
     for kind in kinds:
         own = [value for value in values if str(_kind(value.unit)) == kind]
         of_kind = [card for card in cards if card.unit and str(_kind(card.unit)) == kind]
-        if not of_kind and len(own) == 1 and len(cards) == 1 and not cards[0].unit:
-            of_kind = cards  # the card left its unit off
+        alone = len(own) == 1 and len(cards) == 1
+        if not of_kind and alone and (not cards[0].unit or _kind(cards[0].unit) is None):
+            # The card left its unit off, or names what it counts ("10 pencils").
+            of_kind = cards
         if len(of_kind) == len(own) == 1:
             pairs.append((of_kind[0], own[0]))
         elif len(of_kind) == len(own):
@@ -482,28 +506,54 @@ def _by_letter(
 
 
 def held_to_server(
-    text: str, values: Sequence[FormalValue], line: str, asked: Precision = RULE
+    text: str,
+    values: Sequence[FormalValue],
+    line: str,
+    asked: Precision = RULE,
+    *,
+    check: bool = False,
 ) -> str:
     """``text`` with each card that disagrees with the server's value replaced by it, as
     the module docstring says; ``line`` goes directly above each replaced card. A card the
     question asked rounded (``asked``) is held to that rounding: "to 1 d.p." makes 0.3 A
-    the server's 0.2727 A, not a slip."""
+    the server's 0.2727 A, not a slip. ``check``: a card that agrees with the server's
+    value is marked checked, a sum of money written to the cent in its currency (maths'
+    word problems, 2026-11-30)."""
+    from app.services.formal.money import currency_mark
+
     numbers = written_numbers(text)
-    changes: list[tuple[ReplyCard, FormalValue]] = []
-    for card, value in _pairs(reply_cards(text), values):
+    marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
+    changes: list[tuple[ReplyCard, FormalValue, bool]] = []
+    for card, value in _pairs(reply_cards(text, marks), values):
         if not _read_it_so(value, numbers):
             logger.info("formal answer: the reply read a part another way")
             continue
-        if card.worked:
-            logger.info("formal answer: the reply's working reaches its card, which stands")
-            continue
         verdict = agrees(card, value, asked)
         logger.info("formal answer: a card agrees=%s", verdict is True)
-        if verdict is False:
-            changes.append((card, value))
-    for card, value in sorted(changes, key=lambda change: -change[0].body_start):
+        if verdict is True and check:
+            changes.append((card, value, True))
+        elif card.worked:
+            logger.info("formal answer: the reply's working reaches its card, which stands")
+        elif verdict is False:
+            changes.append((card, value, False))
+    for card, value, agreed in sorted(changes, key=lambda change: -change[0].body_start):
+        written = text[card.body_start : card.body_end]
+        if agreed:
+            body = f"{VERIFIED_ANSWER_MARKER}\n{_checked_value(written, value)}\n"
+            text = f"{text[: card.body_start]}{body}{text[card.body_end :]}"
+            continue
         opener = text.rfind("\n", 0, card.body_start - 1) + 1
-        named = f"{_card_label(text[card.body_start : card.body_end])}{value.card_value}"
+        named = f"{_card_label(written)}{value.card_value}"
         body = f"{UNCHECKED_ANSWER_MARKER}\n{named}\n"
         text = f"{text[:opener]}{line}\n\n{text[opener : card.body_start]}{body}{text[card.body_end :]}"
     return text
+
+
+def _checked_value(written: str, value: FormalValue) -> str:
+    """The card's own value, checked: as the reply wrote it, but a sum of money, which is
+    written in its currency to the cent (``formal.money``) under the card's own label."""
+    from app.services.formal.money import currency_mark
+
+    if currency_mark(value.unit) is not None:
+        return f"{_card_label(written)}{value.card_value}"
+    return answer_fence_value(written)

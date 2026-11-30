@@ -40,28 +40,10 @@ from app.modules.math.solve.calculus import _parse_infinity_aware_point
 from app.services.school_rounding import format_places, round_figures, round_places, trim_zeros
 
 
-def sale_price(base: float, rate: float) -> str:
-    if not math.isfinite(base) or not math.isfinite(rate) or rate < 0 or rate > 100:
-        raise SolveServiceError("discount needs a finite base and a rate in [0, 100]")
-    return _format_school_number(base * (1.0 - rate / 100.0))
-
-
 def percent_change_from(start: float, end: float) -> str:
     if not math.isfinite(start) or not math.isfinite(end) or start == 0:
         raise SolveServiceError("percent change needs a nonzero start")
     return _format_school_number((end - start) / start * 100.0)
-
-
-def direct_proportion(a: float, b: float, c: float) -> str:
-    if a == 0 or not all(math.isfinite(v) for v in (a, b, c)):
-        raise SolveServiceError("direct proportion needs a nonzero first quantity")
-    return _format_school_number(b / a * c)
-
-
-def inverse_proportion(a: float, b: float, c: float) -> str:
-    if c == 0 or not all(math.isfinite(v) for v in (a, b, c)):
-        raise SolveServiceError("inverse proportion needs a nonzero third quantity")
-    return _format_school_number(a * b / c)
 
 
 def round_decimal_places(value: float, places: int) -> str:
@@ -85,12 +67,6 @@ def infinite_geometric_sum(terms: list[float]) -> str:
     if abs(float(ratio)) >= 1:
         raise SolveServiceError("infinite geometric sum needs |r| < 1")
     return _format_school_number(float(first / (1 - ratio)))
-
-
-def present_value(amount: float, rate: float, years: int) -> str:
-    if not math.isfinite(amount) or not math.isfinite(rate) or years < 1:
-        raise SolveServiceError("present value needs a finite amount, rate, and positive years")
-    return _format_school_number(amount / ((1.0 + rate / 100.0) ** years))
 
 
 def line_through(x1: float, y1: float, x2: float, y2: float) -> str:
