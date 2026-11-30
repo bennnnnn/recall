@@ -4,7 +4,7 @@ import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
 import {
   getCachedMemoryDocuments,
   invalidateMemoryDocuments,
-  setMemoryDocuments,
+  setMemoryDocumentsForTest,
 } from "@/features/memory/model/memoryDocumentsCache";
 import type { MemoryChange } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
@@ -70,7 +70,7 @@ function shown() {
 beforeEach(() => {
   jest.clearAllMocks();
   invalidateMemoryDocuments();
-  setMemoryDocuments({ scanning: false, documents: [page("interests", "a", "b"), page("notes", "c")] }, 1);
+  setMemoryDocumentsForTest({ scanning: false, documents: [page("interests", "a", "b"), page("notes", "c")] }, 1);
 });
 
 describe("useMemoryDocuments deletes", () => {
@@ -196,7 +196,7 @@ describe("useMemoryDocuments deletes", () => {
       done = result.current.deleteFact("a");
     });
     // A poll answered before the server deleted the fact.
-    setMemoryDocuments({ scanning: true, documents: [page("interests", "a", "b"), page("notes", "c")] }, 1);
+    setMemoryDocumentsForTest({ scanning: true, documents: [page("interests", "a", "b"), page("notes", "c")] }, 1);
     await act(async () => {
       factDelete.resolve();
       await done;

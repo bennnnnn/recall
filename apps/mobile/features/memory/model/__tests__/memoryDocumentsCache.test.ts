@@ -2,7 +2,7 @@ import {
   fetchMemoryDocuments,
   getCachedMemoryDocuments,
   invalidateMemoryDocuments,
-  setMemoryDocuments,
+  setMemoryDocumentsForTest,
   subscribeMemoryDocuments,
   updateMemoryDocuments,
 } from "@/features/memory/model/memoryDocumentsCache";
@@ -35,7 +35,7 @@ beforeEach(() => {
 
 describe("memory documents cache", () => {
   it("drops the pages when memory changes from a chat's settings card (ARCH-10)", () => {
-    setMemoryDocuments(pages, 1);
+    setMemoryDocumentsForTest(pages, 1);
     expect(getCachedMemoryDocuments()).toEqual(pages);
     emitAppEvent("memoryChanged", {});
     expect(getCachedMemoryDocuments()).toBeUndefined();
@@ -71,15 +71,15 @@ describe("memory documents cache", () => {
   });
 
   it("ignores writes meant for another account", () => {
-    setMemoryDocuments(pages, 1);
+    setMemoryDocumentsForTest(pages, 1);
     mockSession = 2;
-    setMemoryDocuments(pages, 1);
+    setMemoryDocumentsForTest(pages, 1);
     updateMemoryDocuments(() => [], 1);
     expect(getCachedMemoryDocuments()).toBeUndefined();
   });
 
   it("applies a page update for the same account", () => {
-    setMemoryDocuments(pages, 1);
+    setMemoryDocumentsForTest(pages, 1);
     updateMemoryDocuments((documents) => documents.filter((doc) => doc.key !== "profile"), 1);
     expect(getCachedMemoryDocuments()?.documents).toEqual([]);
   });

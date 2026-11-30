@@ -50,6 +50,15 @@ async def announce_title(redis: Redis, chat_id: UUID, title: str) -> None:
         logger.warning("Chat title announce failed chat_id=%s", chat_id, exc_info=True)
 
 
+async def forget_announced(redis: Redis, chat_id: UUID) -> None:
+    """Drop the title last announced: a retitle's wait must not take the placeholder the
+    chat's first turn left here (``title_placeholder``)."""
+    try:
+        await redis.delete(_key(chat_id))
+    except Exception:
+        logger.warning("Chat title forget failed chat_id=%s", log_safe(chat_id), exc_info=True)
+
+
 async def _announced(redis: Redis, chat_id: UUID) -> str | None:
     try:
         title = await redis.get(_key(chat_id))

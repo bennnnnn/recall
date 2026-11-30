@@ -52,6 +52,7 @@ _LIGHTWEIGHT_CALLERS: dict[str, tuple[int, str]] = {
     "modules/chat/follow_up_thread.py::_continues_thread": (1, "any line"),
     "modules/chat/prompt_constants/writing.py::is_bare_writing_line": (1, "a pasted fragment"),
     "modules/chat/related_questions.py::general_question": (1, "a suggested question"),
+    "modules/chat/titles.py::names_nothing": (1, "the title job's saved line, later"),
     "modules/chat/related_questions.py::_asks": (1, "a suggested question"),
     "modules/math/followup.py::open_math_problem": (1, "a fragment against its equation"),
     "modules/speech/live_talk_tools.py::execute_tool": (1, "live talk's spoken query"),

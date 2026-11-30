@@ -822,11 +822,10 @@ async def test_extract_files_facts_into_documents():
         MemoryFactOp(
             op="add",
             type="fact",
-            text="User is building Recall, a personal AI chat app.",
+            text="User is building Garden Planner, a vegetable garden app.",
             confidence=0.9,
-            topic="area:recall",
-            topic_title="Recall",
-            topic_summary="Personal AI chat app built with Expo",
+            # An area the model still names is no topic: the type's fixed one files it.
+            topic="area:garden-planner",
         ),
         MemoryFactOp(
             op="add",
@@ -841,13 +840,12 @@ async def test_extract_files_facts_into_documents():
             text="User uses FastAPI for backends.",
             confidence=0.9,
             topic="not-a-topic",
-            topic_title="ignored",
         ),
     )
     apply = AsyncMock()
     _, session_locals = _extraction_sessions()
     said = (
-        "User: I'm building Recall, a personal AI chat app, with FastAPI for backends. "
+        "User: I'm building Garden Planner, a vegetable garden app, with FastAPI for backends. "
         "I prefer short answers."
     )
     with _extract_patches(session_locals=session_locals, extraction=extraction, apply=apply):
@@ -857,17 +855,16 @@ async def test_extract_files_facts_into_documents():
 
     writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
     area, preference, unknown = writes[:3]
-    assert (area.topic, area.type) == ("area:recall", "project")
-    assert area.area_title == "Recall"
-    assert area.area_summary == "Personal AI chat app built with Expo"
+    # No page per subject (2026-11-28): the writer files it under its type's fixed topic.
+    assert (area.topic, area.type) == (None, "fact")
     # The document decides the type.
     assert (preference.topic, preference.type) == ("preferences", "preference")
     # No valid topic: keep the model's type and let the writer pick the default.
-    assert (unknown.topic, unknown.type, unknown.area_title) == (None, "fact", None)
+    assert (unknown.topic, unknown.type) == (None, "fact")
 
 
 @pytest.mark.asyncio
-async def test_extract_shows_the_model_existing_topics_and_areas():
+async def test_extract_shows_the_model_existing_topics_and_no_areas():
     existing = [
         Memory(
             id=uuid4(),
@@ -878,7 +875,6 @@ async def test_extract_shows_the_model_existing_topics_and_areas():
             status="active",
         )
     ]
-    area = SimpleNamespace(key="area:recall", title="Recall", summary="AI chat app")
     revise = AsyncMock(return_value=None)
     _, session_locals = _extraction_sessions()
     with (
@@ -886,20 +882,15 @@ async def test_extract_shows_the_model_existing_topics_and_areas():
             session_locals=session_locals, extraction=None, apply=AsyncMock(), listed=existing
         ),
         patch("app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts", revise),
-        patch(
-            "app.modules.memory.extraction_workflow.memories_repo.list_areas",
-            AsyncMock(return_value=[area]),
-        ),
     ):
         await extract_and_store_memories(
             Settings(), user_id=uuid4(), chat_id=uuid4(), transcript=_CANDIDATE
         )
 
     kwargs = revise.await_args.kwargs
-    assert kwargs["existing_facts"][0]["topic"] == "area:recall"
-    assert kwargs["existing_areas"] == [
-        {"topic": "area:recall", "title": "Recall", "summary": "AI chat app"}
-    ]
+    # An old area's fact shows as the Other it reads under; the model is offered no area.
+    assert kwargs["existing_facts"][0]["topic"] == "notes"
+    assert "existing_areas" not in kwargs
 
 
 def _history_patches(stack: ExitStack, *, lines: list[str], revise: AsyncMock, apply: AsyncMock):

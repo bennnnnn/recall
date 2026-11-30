@@ -116,8 +116,9 @@ async def rename_chat(
     body: ChatRename,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    redis: Redis = Depends(get_redis),
 ) -> ChatOut:
-    chat = await chats_service.rename_chat(session, user, chat_id, body.title)
+    chat = await chats_service.rename_chat(session, redis, user, chat_id, body.title)
     return ChatOut.model_validate(chat)
 
 

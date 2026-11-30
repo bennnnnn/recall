@@ -115,22 +115,21 @@ def test_documents_endpoint_lists_documents_and_starts_the_history_scan():
     assert request_scan.await_args.args[1] is user
 
 
-def test_document_facts_say_where_they_were_learned_and_if_muted():
-    """M11/M12: each fact carries its status and the chat it came from."""
+def test_document_facts_say_if_muted_and_read_no_chat_titles():
+    """Each fact carries its status and its source chat's id; the pages show no "From" line,
+    so the chats' titles are not read for them."""
     client, _user = _client()
     document = _document()
     chat_id = uuid4()
     document.facts[0].source_chat_id = chat_id
     document.facts[0].status = "muted"
+    titles = AsyncMock(return_value={chat_id: "Planning the Lalibela trip"})
     with (
         patch(
             "app.modules.memory.api.documents_service.list_documents",
             AsyncMock(return_value=[document]),
         ),
-        patch(
-            "app.modules.memory.api.enqueue_policy.source_chat_titles",
-            AsyncMock(return_value={chat_id: "Planning the Lalibela trip"}),
-        ),
+        patch("app.modules.memory.api.enqueue_policy.source_chat_titles", titles),
         patch(
             "app.modules.memory.api.history_scan.request_history_scan",
             AsyncMock(return_value=False),
@@ -141,14 +140,18 @@ def test_document_facts_say_where_they_were_learned_and_if_muted():
 
     [fact] = response.json()["documents"][0]["facts"]
     assert fact["status"] == "muted"
-    assert fact["source_chat_title"] == "Planning the Lalibela trip"
+    assert fact["source_chat_id"] == str(chat_id)
+    assert fact.get("source_chat_title") is None
+    titles.assert_not_awaited()
 
 
 @pytest.mark.parametrize(
     "topic,result,status",
     [
-        ("area:recall", True, 204),
+        ("notes", True, 204),
         ("tech-stack", False, 404),
+        # Areas are gone: an old area's facts are deleted with Other.
+        ("area:recall", None, 404),
         ("not-a-topic", None, 404),
     ],
 )

@@ -19,7 +19,9 @@ from app.tests.modules.memory.test_instruct import _patches
         ({"topic": "goals"}, "focus"),  # no type: the topic's
         ({"type": "goal"}, "focus"),  # a word for a type
         ({"type": "goal", "topic": "preferences"}, "preference"),  # the topic wins
-        ({"type": "hobby", "topic": "area:recall"}, "project"),  # an area stores projects
+        # An area is no topic (2026-11-28): the op keeps its own type.
+        ({"type": "hobby", "topic": "area:recall"}, "fact"),
+        ({"type": "project", "topic": "area:recall"}, "project"),
         ({"type": "Preference"}, "preference"),
         ({"type": "hobby"}, "fact"),
         ({}, "fact"),
@@ -30,6 +32,18 @@ def test_a_loosely_typed_op_is_kept(op: dict[str, str], kind: str) -> None:
         {"op": "add", "text": "User is training for a marathon", "confidence": 0.9, **op}
     )
     assert parsed.type == kind
+
+
+@pytest.mark.parametrize(
+    ("raw", "topic"),
+    [("area:lake-tana", None), ("Area:Lunch", None), (" Goals ", "goals"), ("hobbies", None)],
+)
+def test_an_op_names_only_a_fixed_topic(raw: str, topic: str | None) -> None:
+    """A page per subject ("Lake Tana", "Lunch") is gone (owner, 2026-11-28)."""
+    parsed = MemoryFactOp.model_validate(
+        {"op": "add", "text": "User plans a fishing company", "confidence": 0.9, "topic": raw}
+    )
+    assert parsed.topic == topic
 
 
 def test_salvage_counts_every_op_it_could_not_keep() -> None:

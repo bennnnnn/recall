@@ -25,7 +25,7 @@ import {
   fetchMemoryDocuments,
   getCachedMemoryDocuments,
   invalidateMemoryDocuments,
-  setMemoryDocuments,
+  setMemoryDocumentsForTest,
   subscribeMemoryDocuments,
   updateMemoryDocuments,
 } from "@/features/memory/model/memoryDocumentsCache";
@@ -150,7 +150,7 @@ const caches: CacheUnderTest[] = [
     name: "memory pages",
     read: api.listMemoryDocuments as jest.Mock,
     response: (ids) => ({ scanning: false, documents: ids.map(page) }),
-    seed: (ids) => setMemoryDocuments({ scanning: false, documents: ids.map(page) }, mockSession),
+    seed: (ids) => setMemoryDocumentsForTest({ scanning: false, documents: ids.map(page) }, mockSession),
     fetch: () => fetchMemoryDocuments("token"),
     ids: (data) => (data as { documents: MemoryDocument[] }).documents.map((row) => row.key),
     cachedIds: () => getCachedMemoryDocuments()?.documents.map((row) => row.key),

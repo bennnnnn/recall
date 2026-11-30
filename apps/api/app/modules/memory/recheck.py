@@ -1,22 +1,32 @@
-"""Read one user's saved facts again under today's extraction rules; mute what fails.
+"""Read one user's saved facts again; mute a fact about the world, file old area facts.
 
-Facts saved before the rules held each one to the user's own words (``grounding``) stay
-active until something reads them again. This reads every active fact's source chat, asks
-the memory model to quote the words that state it and say how they were said, and applies
-the same server checks a live pass does. A fact that passes stays (with its source message
-and slot); one that fails is muted, which Settings → Memory can undo. Nothing is deleted.
+By default it is gentle: the memory model reads each saved fact's own sentence twice
+(``world_facts``), and only a fact both reads call about the world, not the user ("Lake
+Tana becomes muddy in winter"), is muted; a read that disagrees keeps the fact. The facts
+an old area page held are filed under a fixed topic (``refile``).
+
+The quote's shape (short, a question or a story, not found) is never held against a saved
+fact by default: on the owner's dev account those checks would have muted 14 of 21 facts,
+many plainly true ("User speaks Amharic", "User grew up on the Zege peninsula"), and two
+runs disagreed (2026-11-30). They hold every new extraction (``grounding``). ``--strict``
+applies them here too: it reads each fact's source chat twice, asks the model to quote the
+words that state it and say how they were said, keeps a fact only when both reads do, and
+writes its source message and slot back. A muted fact can be unmuted on its Memory page.
+Nothing is deleted.
 
     python -m app.modules.memory.recheck --email someone@example.com          # dry run
     python -m app.modules.memory.recheck --email someone@example.com --apply
+    python -m app.modules.memory.recheck --email someone@example.com --strict  # every check
 
 Both read each fact's saved slot, so the database needs migration 0131_memory_slot
 (``alembic upgrade head``) first, the dry run included.
 
 A lesson line (the lesson job's) and a fact with no source chat (written by hand, or its
-chat deleted) are kept as they are: there is nothing to read them against. Among the facts
-kept, an older answer in the same slot and an older fact a newer one says again in other
-words are muted too. A fact read again keeps a slot only when it answers it
-(``slots.answered_slot``): "User earns 200k", filed under name, stays, in no slot.
+chat deleted) are kept as they are: there is nothing to read them against. With
+``--strict``, among the facts kept, an older answer in the same slot and an older fact a
+newer one says again in other words are muted too, and a fact read again keeps a slot only
+when it answers it (``slots.answered_slot``): "User earns 200k", filed under name, stays,
+in no slot.
 """
 
 from __future__ import annotations
@@ -38,14 +48,15 @@ from app.core.db import SessionLocal
 from app.gateways import litellm_gateway
 from app.models.orm import Chat, Memory, Message, User
 from app.models.routing_lanes import ROUTING
+from app.modules.memory import refile, world_facts
 from app.modules.memory.cache import invalidate_memory_block
 from app.modules.memory.commands import is_explicit_memory_command
 from app.modules.memory.extract_backlog import answering_lines, format_context, source_lines
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.grounding import SourceLine, ground_fact, quoted_line
 from app.modules.memory.llm import STATED_RULES
-from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS
-from app.modules.memory.schemas import memory_slot
+from app.modules.memory.ops import ACTIVE_STATUS, EXPLICIT_IMPORTANCE, MUTED_STATUS
+from app.modules.memory.schemas import fact_about, memory_slot
 from app.modules.memory.slots import answered_slot
 from app.services.prompt_safety import wrap_untrusted
 
@@ -70,6 +81,8 @@ class SavedFact:
     confirmed_at: datetime
     source_chat_id: UUID | None
     slot: str | None = None
+    # ``EXPLICIT_IMPORTANCE``: the user said "remember"; never muted on a reading.
+    importance: float | None = None
 
 
 @dataclass(frozen=True)
@@ -96,13 +109,18 @@ class _Reading(BaseModel):
     fact: int
     quote: str | None = None
     stated_as: str | None = None
+    about: str | None = None
     slot: str | None = None
 
     @model_validator(mode="before")
     @classmethod
     def _clean(cls, data: object) -> object:
         if isinstance(data, dict):
-            return {**data, "slot": memory_slot(data.get("slot"))}
+            return {
+                **data,
+                "slot": memory_slot(data.get("slot")),
+                "about": fact_about(data.get("about")),
+            }
         return data
 
 
@@ -114,7 +132,8 @@ class _Readings(BaseModel):
 _SHAPE = (
     '{"conversation": "real_life|story", "facts": [{"fact": 1, "quote": "the user\'s '
     'words that state it, copied exactly from one User line, else omit", "stated_as": '
-    '"own_life|story|question|request|someone_else", "slot": "else omit"}]}'
+    '"own_life|story|question|request|someone_else", "about": "user|world", '
+    '"slot": "else omit"}]}'
 )
 
 
@@ -125,8 +144,9 @@ def _messages(facts: Sequence[SavedFact], evidence: _Evidence) -> list[dict[str,
             "role": "system",
             "content": (
                 "These facts were saved about the user from the chat below. Read each one "
-                "again as if it were new: quote the user's own words that state it and say "
-                f"how they said them. Return ONLY JSON (no markdown): {_SHAPE} .\n\n"
+                "again as if it were new: quote the user's own words that state it, say "
+                "how they said them and what they are about. Return ONLY JSON (no "
+                f"markdown): {_SHAPE} .\n\n"
                 f"{STATED_RULES}\n\n"
                 "- Here every User line of the chat may state a fact; the Assistant lines "
                 "are context.\n"
@@ -180,6 +200,7 @@ def judge(
         quote=reading.quote,
         fact=fact.text,
         stated_as="story" if story else reading.stated_as,
+        about=reading.about,
         lines=lines,
         explicit_remember=line is not None and is_explicit_memory_command(line.text),
         english=english,
@@ -234,6 +255,7 @@ async def _load_facts(session: AsyncSession, user_id: UUID) -> list[SavedFact]:
             Memory.last_confirmed_at,
             Memory.source_chat_id,
             Memory.slot,
+            Memory.importance,
         )
         .where(Memory.user_id == user_id, Memory.status == ACTIVE_STATUS)
         .order_by(Memory.created_at)
@@ -368,7 +390,7 @@ def both_keep(verdicts: list[Verdict]) -> Verdict:
     return next((verdict for verdict in verdicts if not verdict.keep), verdicts[0])
 
 
-async def recheck_user(settings: Settings, user_id: UUID) -> list[Verdict]:
+async def recheck_user(settings: Settings, user_id: UUID, *, strict: bool = False) -> list[Verdict]:
     """Every active fact of the user with its verdict; nothing is written."""
     async with SessionLocal() as session:
         user = await session.get(User, user_id)
@@ -376,16 +398,24 @@ async def recheck_user(settings: Settings, user_id: UUID) -> list[Verdict]:
             return []
         facts = await _load_facts(session, user_id)
         verdicts: list[Verdict] = []
-        by_chat: dict[UUID, list[SavedFact]] = {}
+        read: list[SavedFact] = []
         for fact in facts:
             if is_learning_line(fact.text):
                 verdicts.append(Verdict(fact, keep=True, reason="lesson line (the lesson job's)"))
             elif edited_by_hand(fact, user.memory_edited_at):
                 verdicts.append(Verdict(fact, keep=True, reason="written by the user's own edit"))
+            elif (fact.importance or 0.0) >= EXPLICIT_IMPORTANCE:
+                # "Remember that Lake Tana gets muddy in winter": the user's own ask to keep it.
+                verdicts.append(Verdict(fact, keep=True, reason="the user asked to remember it"))
             elif fact.source_chat_id is None:
                 verdicts.append(Verdict(fact, keep=True, reason="no source chat to read"))
             else:
-                by_chat.setdefault(fact.source_chat_id, []).append(fact)
+                read.append(fact)
+        if not strict:
+            return verdicts + await _world_verdicts(settings, read)
+        by_chat: dict[UUID, list[SavedFact]] = {}
+        for fact in read:
+            by_chat.setdefault(fact.source_chat_id or fact.id, []).append(fact)
         for chat_id, chat_facts in by_chat.items():
             # A batch's answer fits the model's output room (a quote and labels each).
             for start in range(0, len(chat_facts), _BATCH):
@@ -393,6 +423,18 @@ async def recheck_user(settings: Settings, user_id: UUID) -> list[Verdict]:
                 verdicts.extend(await _verdicts_for_chat(settings, session, user, chat_id, batch))
         verdicts = without_older_answers(verdicts)
         return await _said_again(session, verdicts, settings.memory_near_duplicate_similarity)
+
+
+async def _world_verdicts(settings: Settings, facts: Sequence[SavedFact]) -> list[Verdict]:
+    """The gentle pass: a fact is muted only when every read of its own sentence calls it
+    about the world (``world_facts``)."""
+    worldly = await world_facts.about_the_world(settings, [fact.text for fact in facts])
+    return [
+        Verdict(fact, keep=False, reason="about the world, not the user, in every read")
+        if world
+        else Verdict(fact, keep=True, reason="not read as about the world in every read")
+        for fact, world in zip(facts, worldly, strict=True)
+    ]
 
 
 async def apply_verdicts(user_id: UUID, verdicts: Sequence[Verdict]) -> None:
@@ -445,16 +487,29 @@ async def main(argv: Sequence[str] | None = None) -> None:
     who.add_argument("--email")
     who.add_argument("--user-id")
     parser.add_argument("--apply", action="store_true", help="mute what fails (default: dry run)")
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="hold saved facts to every check a new extraction gets (default: world facts only)",
+    )
     args = parser.parse_args(argv)
     user_id = await _user_id(args.email, args.user_id)
-    verdicts = await recheck_user(Settings(), user_id)
+    settings = Settings()
+    verdicts = await recheck_user(settings, user_id, strict=args.strict)
     for verdict in sorted(verdicts, key=lambda item: (not item.keep, item.fact.created_at)):
         mark = "KEEP" if verdict.keep else "MUTE"
         print(f"{mark}  {verdict.fact.text}\n      {verdict.reason}")
+    moves = await refile.refilings(settings, user_id)
+    for move in moves:
+        print(f"FILE  {move.fact.text}\n      {move.fact.area} -> {move.topic}")
     kept = sum(verdict.keep for verdict in verdicts)
-    print(f"\n{kept} kept, {len(verdicts) - kept} to mute{'' if args.apply else ' (dry run)'}")
+    print(
+        f"\n{kept} kept, {len(verdicts) - kept} to mute, {len(moves)} to file under a topic"
+        f"{'' if args.apply else ' (dry run)'}"
+    )
     if args.apply:
         await apply_verdicts(user_id, verdicts)
+        await refile.apply_refilings(user_id, moves)
 
 
 if __name__ == "__main__":

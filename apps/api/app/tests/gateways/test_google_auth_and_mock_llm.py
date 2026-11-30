@@ -408,7 +408,8 @@ async def test_generate_title_retries_fallback_on_outage():
 
     with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         title = await chat_titles.generate_title(settings, "I love building AI apps", "hi there")
-    assert title == "My Cool Chat"
+    assert title is not None
+    assert title.text == "My Cool Chat"
     assert len(calls) == 2
     result = await offline_memory_facts(
         "I am working on a Python FastAPI project for my startup",

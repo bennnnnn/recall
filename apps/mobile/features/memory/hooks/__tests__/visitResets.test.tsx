@@ -1,10 +1,8 @@
 // Review of #2621: Memory stays mounted across a blur and return now, so state a visit sets
-// must end however the visit ended. A line saved while away still clears the composer (sent
-// again, it saved twice), and Clear all's busy ends; only the toasts belong to the visit.
+// must end however the visit ended: Clear all's busy ends; only the toasts belong to the visit.
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories";
-import { useSubmitInstruction } from "@/features/memory/hooks/useSubmitInstruction";
 import { api } from "@/lib/api";
 
 const mockFeedback = { success: jest.fn(), warning: jest.fn(), error: jest.fn() };
@@ -23,21 +21,6 @@ const isCurrentView = () => current;
 beforeEach(() => {
   jest.clearAllMocks();
   current = true;
-});
-
-it("tells the composer a line saved while the page was away landed, and toasts nothing", async () => {
-  let answer!: (value: unknown) => void;
-  const instruct = jest.fn(() => new Promise((resolve) => { answer = resolve; }));
-  const { result } = await renderHook(() => useSubmitInstruction(instruct as never, isCurrentView));
-  let landed: boolean | undefined;
-  await act(async () => {
-    const pending = result.current("remember I'm vegetarian").then((value) => { landed = value; });
-    current = false;
-    answer({ ok: true, applied: 1, dropped: 0, reply: "Saved" });
-    await pending;
-  });
-  expect(landed).toBe(true);
-  expect(mockFeedback.success).not.toHaveBeenCalled();
 });
 
 it("ends Clear all's busy that finished while the page was away", async () => {

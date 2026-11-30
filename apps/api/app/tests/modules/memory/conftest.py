@@ -32,6 +32,7 @@ def quoting_model():
                     quote=line.text,
                     fact=op.text,
                     stated_as="own_life",
+                    about="user",
                     lines=sources,
                     explicit_remember=False,
                 ):
@@ -41,7 +42,9 @@ def quoting_model():
         ops = [
             op
             if op.quote or op.op in {"delete", "mute"}
-            else op.model_copy(update={"quote": line_for(op), "stated_as": "own_life"})
+            else op.model_copy(
+                update={"quote": line_for(op), "stated_as": "own_life", "about": "user"}
+            )
             for op in ops
         ]
         return compose(snapshot, lines, asks, ops, **kwargs)

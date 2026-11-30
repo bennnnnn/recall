@@ -882,9 +882,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   a small-talk-only batch moves the cursor so it cannot hide later lines; failures log
   `memory_extract_model_failed`.
 - ✅ **Memory documents (Claude-style)** — each fact has a `topic` that files it into a page:
-  **You** (Profile, Preferences), **Topics** (Interests, Tech stack, Schedule, Recent work,
-  Goals, Side projects, Other) and **Areas** — one page per major project or part of life
-  (`area:<slug>`, title and one-line summary in `memory_areas`, named by the model). Facts
+  **You** (Profile, Preferences) and **Topics** (Interests, Tech stack, Schedule, Recent work,
+  Goals, Side projects, Other), a fixed list. There is no page per subject (owner,
+  2026-11-28: a "Lake Tana" page, one fact each); a named project is a fact in Side projects
+  or Recent work. A fact filed under an old area (`area:<slug>`) shows under Other until
+  `python -m app.modules.memory.recheck --apply` files it (`modules/memory/refile.py`). Facts
   stay atomic rows; `type` follows the topic and still drives prompt priority.
 - ✅ **Reads your recent chats once** — the first time the Memory screen opens, a
   `memory_history_scan` job reads the user lines of the 20 most recent non-quiz chats and
@@ -895,9 +897,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
-- ✅ **Plain-words edits** — a box under the pages ("You can disagree with me more", "Keep
-  lists under five things") calls `POST /memories/instruct`; the model turns it into fact
-  edits (saved like "remember this") and replies in a sentence. 30 edits per hour per user.
+- ✅ **Plain-words edits (API only)** — `POST /memories/instruct` ("You can disagree with me
+  more") turns words into fact edits (saved like "remember this") and replies in a sentence,
+  30 an hour per user. The phone has no box for it any more: a page is edited whole (its ⋯
+  menu's Edit).
 - ✅ **Typed memories** — `profile` · `preference` · `project` · `fact` · `focus` (grouping
   categories, not a 20-type taxonomy). Each row is one atomic fact (the old one-paragraph-per-type
   unique constraint is gone). Cap **150 active** facts per user.
@@ -933,11 +936,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Semantic recall** — when `semantic_memory_enabled` (default on), the user's latest message
   is embedded and the top matching memories are selected (cosine similarity on stored embeddings;
   falls back to scored packing when embeddings are missing).
-- ✅ **Memory screen** — `GET /memories/documents`: You / Topics / Areas rows with a summary
-  and the last-updated date. A page shows its title, last updated, summary and each fact as a
-  bullet with the chat it came from; tap a fact to edit, mute / unmute or delete it (a muted
-  fact reads "Muted · not used in chats"), **Delete** removes the page
-  (`DELETE /memories/documents/{topic}`). `PATCH /memories/{id}` updates text or status;
+- ✅ **Memory screen** — `GET /memories/documents`: each page its own card, its name only
+  (You pages, then Topics), no composer. A page is its title, last updated and its facts; its
+  ⋯ menu has **Edit** (every fact a field with a remove button, Cancel and Save, which writes
+  only what changed) and **Clear <page>** (`DELETE /memories/documents/{topic}`). No per-fact
+  menu, Mute or "From" line. `PATCH /memories/{id}` updates text or status;
   `DELETE /memories/{id}` deletes one fact with the versions it superseded; `DELETE /memories`
   clears all. A delete, clear or mute also purges the past-chat snippets that repeat it, so
   chat-history recall cannot bring a deleted fact back.
@@ -1004,6 +1007,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 ## 8. Titles / topics
 - ✅ **Auto title** — a concise title is generated after the first exchange (cheap model).
+  A chat that opened with small talk ("hi") is titled Greeting and named again by its first
+  later turn with a subject (up to three later turns ask; one Redis note, no extra model call
+  for a named chat); a rename always wins (`modules/chat/title_placeholder.py`).
 - ✅ **Backfill** — missing titles are generated when a chat is opened.
 - ✅ **Manual rename** — overrides the generated title.
 
@@ -1677,8 +1683,8 @@ Still open (non-blocking):
 - ⚠️ **Android keyboard** — the app is edge to edge (enforced from Android 15), so nothing
   resizes for the keyboard. The chat composer follows Reanimated's `useAnimatedKeyboard`, put
   right from React Native's keyboard events when Reanimated loses the keyboard
-  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and the
-  memory composer lift by the keyboard's height from the screen's edge, navigation bar included
+  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
+  memory page in edit lift by the keyboard's height from the screen's edge, navigation bar included
   (`ui/hooks/useKeyboardHeight.ts`); the maths pad holds no field focus on Android, so the phone's
   keyboard never stacks under it (`features/chat/hooks/useMathPadField.ts`). Needs an on-device
   smoke test (Galaxy S23, Nov 2026).

@@ -28,12 +28,6 @@ def _memory_persistence_gate_enabled():
         yield
 
 
-@pytest.fixture(autouse=True)
-def _no_memory_areas():
-    with patch("app.modules.memory.repository.list_areas", AsyncMock(return_value=[])):
-        yield
-
-
 @pytest.fixture
 def embedding_write():
     with patch("app.modules.memory.repository.update_embedding_if_current", AsyncMock()) as write:
@@ -143,7 +137,6 @@ async def test_the_extraction_prompt_lists_each_saved_fact_without_its_id(
         Settings(),
         "User: I moved to Paris",
         existing_facts=snapshot.prompt_facts,
-        existing_areas=snapshot.prompt_areas,
     )
     prompt = captured["messages"][1]["content"]
     facts = prompt.split("Existing facts JSON:\n", 1)[1].split("\n\n", 1)[0]
@@ -594,12 +587,11 @@ async def test_extract_and_store_releases_db_before_provider_io_without_write_co
 async def test_a_pass_reads_the_saved_facts_only_for_lines_the_model_sees(
     line: str, reads_facts: bool
 ) -> None:
-    """A "thanks" read the user's every fact and area (two statements, up to 150 rows)
+    """A "thanks" read the user's every fact (up to 150 rows)
     before the pass found nothing to learn and moved on."""
     from app.modules.memory.extraction_workflow import extract_and_store_memories
 
     facts = AsyncMock(return_value=[])
-    areas = AsyncMock(return_value=[])
     revise = AsyncMock(return_value=None)
     _, session_locals = _memory_extraction_sessions()
     with (
@@ -609,12 +601,9 @@ async def test_a_pass_reads_the_saved_facts_only_for_lines_the_model_sees(
             AsyncMock(return_value=MagicMock(memory_enabled=True, memory_edited_at=None)),
         ),
         patch("app.modules.memory.extraction_workflow.memories_repo.list_for_user", facts),
-        patch("app.modules.memory.extraction_workflow.memories_repo.list_areas", areas),
         patch("app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts", revise),
     ):
         await extract_and_store_memories(
             Settings(), user_id=uuid4(), chat_id=uuid4(), transcript=f"User: {line}"
         )
-    assert (facts.await_count, areas.await_count, revise.await_count) == (
-        (1, 1, 1) if reads_facts else (0, 0, 0)
-    )
+    assert (facts.await_count, revise.await_count) == ((1, 1) if reads_facts else (0, 0))

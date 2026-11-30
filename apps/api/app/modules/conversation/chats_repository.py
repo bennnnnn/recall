@@ -312,6 +312,29 @@ async def set_title_if_empty(
     return result.rowcount > 0
 
 
+async def replace_title(
+    session: AsyncSession,
+    chat_id: UUID,
+    placeholder: str,
+    title: str,
+    *,
+    user_id: UUID,
+    commit: bool = True,
+) -> bool:
+    """Replace the generated ``placeholder`` with ``title``, only while the chat still has it:
+    a rename in between always wins."""
+    stmt = (
+        update(Chat)
+        .where(Chat.id == chat_id, Chat.user_id == user_id, Chat.title == placeholder)
+        .values(title=title)
+        .execution_options(synchronize_session=False)
+    )
+    result = cast(CursorResult[Any], await session.execute(stmt))
+    if commit:
+        await session.commit()
+    return result.rowcount > 0
+
+
 async def set_pinned(session: AsyncSession, chat: Chat, pinned: bool) -> Chat:
     stmt = update(Chat).where(Chat.id == chat.id, Chat.user_id == chat.user_id)
     if pinned:

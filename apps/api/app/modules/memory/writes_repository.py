@@ -7,12 +7,11 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import select, update
-from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 import app.modules.memory.erase as erase
-from app.models.orm import Memory, MemoryArea, Message, User
+from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
@@ -24,13 +23,7 @@ from app.modules.memory.ops import (
     normalize_memory_text,
 )
 from app.modules.memory.slots import answered_slot
-from app.modules.memory.topics import (
-    AREA_SUMMARY_MAX,
-    AREA_TITLE_MAX,
-    TYPE_DEFAULT_TOPIC,
-    clean_area_text,
-    is_area,
-)
+from app.modules.memory.topics import LEGACY_AREA_PREFIX, TYPE_DEFAULT_TOPIC, fact_topic
 
 
 @dataclass(frozen=True)
@@ -48,9 +41,6 @@ class MemoryFactWrite:
     topic: str | None = None
     # The one thing a single-valued fact sets; other active facts in it are retired.
     slot: str | None = None
-    # Title and summary for a new area document (``area:<slug>`` topic).
-    area_title: str | None = None
-    area_summary: str | None = None
     # A delete for a fact gone stale (``texts_to_drop``): housekeeping, never the
     # user's removal, so its chat snippets stay even in a pass the user edited.
     stale: bool = False
@@ -148,10 +138,11 @@ async def apply_fact_ops(
         if op == "supersede":
             if not clean:
                 continue
-            # Keep the old fact's document unless the type changed with it.
-            topic = write.topic or (
-                matched.topic if matched.type == write.type else _write_topic(write)
-            )
+            # Keep the old fact's document unless the type changed with it. An old area's
+            # fact is filed by its type as it is replaced (a project's under side projects),
+            # so its type still follows its topic.
+            keeps_page = matched.type == write.type and not _legacy_area(matched)
+            topic = write.topic or (fact_topic(matched) if keeps_page else _write_topic(write))
             replacement = _new_fact(user_id, write, clean, topic)
             session.add(replacement)
             await session.flush()
@@ -164,7 +155,6 @@ async def apply_fact_ops(
     # A fact the cap pushes out is deleted, history and all, not kept out of sight.
     for stale in evict_for_cap(facts, active_cap):
         await erase.delete_fact_rows(session, user_id, stale.id, purge=False)
-    await _ensure_areas(session, user_id, writes)
     return list(dict.fromkeys(touched))
 
 
@@ -233,28 +223,12 @@ def _note(applied: list[str] | None, op: str) -> None:
         applied.append(op)
 
 
+def _legacy_area(fact: Memory) -> bool:
+    return str(fact.topic or "").startswith(LEGACY_AREA_PREFIX)
+
+
 def _write_topic(write: MemoryFactWrite) -> str:
     return write.topic or TYPE_DEFAULT_TOPIC.get(write.type, "notes")
-
-
-async def _ensure_areas(
-    session: AsyncSession, user_id: UUID, writes: list[MemoryFactWrite]
-) -> None:
-    """Create the title row for each new area a write names. Existing rows stay."""
-    wanted: dict[str, tuple[str, str]] = {}
-    for write in writes:
-        if write.op == "delete" or not write.topic or not is_area(write.topic):
-            continue
-        title = clean_area_text(write.area_title, limit=AREA_TITLE_MAX)
-        if not title or write.topic in wanted:
-            continue
-        wanted[write.topic] = (title, clean_area_text(write.area_summary, limit=AREA_SUMMARY_MAX))
-    for key, (title, summary) in wanted.items():
-        await session.execute(
-            pg_insert(MemoryArea)
-            .values(user_id=user_id, key=key, title=title, summary=summary)
-            .on_conflict_do_nothing(index_elements=["user_id", "key"])
-        )
 
 
 def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:

@@ -6,7 +6,7 @@ The text comes from ``stream_paths`` (instant reply, tool loop, model stream);
 
 import asyncio
 import logging
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable, Coroutine
 from functools import partial
 from typing import Any
 from uuid import UUID
@@ -18,6 +18,7 @@ from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.ids import uuid7
 from app.gateways.litellm_gateway import ModelUnavailableError
+from app.modules.chat import title_placeholder
 from app.modules.chat.asks_turn import write_the_rest
 from app.modules.chat.decided_turn import decide_from_the_read
 from app.modules.chat.drawing_turn import write_for_a_picture
@@ -38,7 +39,8 @@ from app.modules.chat.stream_paths import (
     run_tool_loop_path,
 )
 from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
-from app.modules.chat.title_event import title_event
+from app.modules.chat.title_event import forget_announced, title_event
+from app.modules.chat.titles import may_be_placeholder
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
@@ -74,6 +76,24 @@ def _prior_window(prompt_messages: Any) -> list[Any]:
     return []
 
 
+async def _title_wait(
+    redis: Redis, ctx: StreamContext, assistant_text: str
+) -> Callable[[Callable[[], bool]], Coroutine[Any, Any, dict[str, Any]]] | None:
+    """The title a socket sends after ``done``: the chat's first reply's (the topic job,
+    ``post_turn._topic_job``, titles the chat), or a retitle's, when the chat still has the
+    placeholder its first turn got (``title_placeholder``; post-turn asks again)."""
+    if ctx.run_title:
+        has_words = (ctx.user_message_content or "").strip() or assistant_text.strip()
+        return partial(title_event, redis, ctx.chat_id) if has_words else None
+    if not may_be_placeholder(ctx.chat_title):
+        return None
+    if await title_placeholder.placeholder_title(redis, ctx.chat_id) is None:
+        return None
+    # The first turn's "Greeting" stays announced for minutes: the wait is for the new one.
+    await forget_announced(redis, ctx.chat_id)
+    return partial(title_event, redis, ctx.chat_id)
+
+
 async def register_and_enqueue_finalize(
     deps: ChatTurnDeps,
     redis: Redis,
@@ -92,10 +112,7 @@ async def register_and_enqueue_finalize(
         outcome.recalled = ctx.recalled_count
         outcome.memory_hints = list(ctx.memory_hints)
         outcome.context_summarized = ctx.context_summarized
-        # The chat's first reply: the topic job (post_turn._topic_job) titles the chat, and
-        # a socket sends the title after ``done``.
-        if ctx.run_title and ((ctx.user_message_content or "").strip() or assistant_text.strip()):
-            outcome.title_wait = partial(title_event, redis, ctx.chat_id)
+        outcome.title_wait = await _title_wait(redis, ctx, assistant_text)
         # Settings → Personalization can turn the suggestions, and their model call, off.
         wants_follow_ups = ctx.user is None or ctx.user.follow_up_suggestions_enabled is not False
         outcome.related_task = (

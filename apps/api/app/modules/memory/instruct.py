@@ -96,7 +96,6 @@ async def apply_memory_instruction(
             settings,
             instruction,
             existing_facts=snapshot.prompt_facts,
-            existing_areas=snapshot.prompt_areas,
             focus_topic=parse_topic(focus_topic),
         )
         if result is None:

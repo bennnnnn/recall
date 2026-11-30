@@ -36,7 +36,7 @@ from app.modules.memory.self_facts import stated_fact_writes
 from app.modules.memory.slots import answered_slot
 from app.modules.memory.task_lines import drop_task_facts
 from app.modules.memory.text import classify_memory_sensitivity
-from app.modules.memory.topics import is_area, parse_topic, topic_memory_type
+from app.modules.memory.topics import parse_topic, topic_memory_type
 from app.modules.memory.user_name import as_chosen_name
 from app.modules.memory.writes_repository import MemoryFactWrite
 
@@ -51,7 +51,6 @@ class MemorySnapshot:
     include_sensitive: bool
     existing_facts: dict[UUID, str]
     prompt_facts: list[dict[str, str]]
-    prompt_areas: list[dict[str, str]]
     # When the user last removed or changed memory by hand.
     edited_at: datetime | None = None
     active_facts: tuple[FactView, ...] = ()
@@ -324,8 +323,6 @@ def writes_from_ops(
                 source_message_id=source.message_id if source else None,
                 slot=slot,
                 topic=topic,
-                area_title=op.topic_title if topic and is_area(topic) else None,
-                area_summary=op.topic_summary if topic and is_area(topic) else None,
             )
         )
     return writes, skipped
@@ -361,6 +358,7 @@ def _grounding(
         quote=op.quote,
         fact=text,
         stated_as=op.stated_as,
+        about=op.about,
         lines=sources,
         explicit_remember=line is not None and is_explicit_memory_command(line.text),
         english=english,

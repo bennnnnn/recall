@@ -25,7 +25,7 @@ const KEPT_APART: Record<string, string> = {
   "chat.status.answer_photo chat.status.finding_photo": "a status line per step, named by its id",
   "chat.status.chemistry_1 chat.status.physics_1": "each subject's own steps",
   "chat.status.chemistry_2 chat.status.physics_2": "each subject's own steps",
-  "common.you memory.group.you share.role_user": "the profile, a memory group named by its id, a transcript speaker",
+  "common.you share.role_user": "the profile, a transcript speaker",
   "drawer.reminders notifications.todo_reminder_title": "the drawer's row, and a reminder notification's title",
   "drawer.today picker.today settings.usage_today": "the drawer's day heading, the date picker's button, a usage row",
   "notifications.updates_channel settings.push_engagement": "the Android channel's name, and its switch in Settings",

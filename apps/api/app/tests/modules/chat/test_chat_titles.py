@@ -11,6 +11,7 @@ from app.models.schemas import ChatOut
 from app.modules.chat import titles
 from app.modules.chat.titles import (
     GREETING_CHAT_TITLE,
+    ChatTitle,
     finalize_generated_title,
     generate_title,
     is_casual_opener,
@@ -23,6 +24,10 @@ from app.services.subject_scan import SCAN_CONFIRMED_PREFIX, SCANNER_CAMERA_PROM
 
 _PHOTO = "[Image: /attachments/039ccfd7-28a8-4fae-a739-cf8210779b1a/file]"
 _FILE = "[File: /attachments/039ccfd7-28a8-4fae-a739-cf8210779b1a/file]"
+
+
+def _text(title: ChatTitle | None) -> str | None:
+    return title.text if title is not None else None
 
 
 def _chat_turn(messages: list[dict[str, str]]) -> str:
@@ -116,7 +121,7 @@ def test_a_label_for_the_title_is_never_saved_as_one(raw: str):
     assert normalize_chat_title(raw) is None
     assert finalize_generated_title(raw, "Sí.") is None
     # The chat is named from the user's words instead: "Sí" names nothing, so Greeting.
-    assert titles.fallback_title("Sí.") == GREETING_CHAT_TITLE
+    assert titles.fallback_title("Sí.") == ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
 
 
 @pytest.mark.parametrize(
@@ -145,7 +150,7 @@ def test_a_title_about_titles_is_kept(raw: str):
     ],
 )
 def test_fallback_title_is_the_users_first_words(message: str, title: str):
-    assert titles.fallback_title(message) == title
+    assert titles.fallback_title(message).text == title
 
 
 @pytest.mark.asyncio
@@ -297,7 +302,27 @@ def test_is_casual_opener(raw: str, expected: bool):
     ],
 )
 def test_finalize_generated_title(raw: str, user: str, expected: str | None):
-    assert finalize_generated_title(raw, user) == expected
+    assert _text(finalize_generated_title(raw, user)) == expected
+
+
+# What a later turn reads to name the chat again (``title_placeholder``): the model's
+# answer for a message with nothing to name, in English whatever the message's language.
+@pytest.mark.parametrize(
+    ("raw", "user", "nothing_to_name"),
+    [
+        ("Anything", "hi", True),
+        ("Greeting", "hey, how is your day going so far?", True),
+        ("Greeting", "ሰላም እንዴት ነህ", True),
+        ("Tonight leftovers", "What's still open?", False),
+        ("Fishing company on Lake Tana", "I want to start a fishing company", False),
+    ],
+)
+def test_a_title_says_whether_its_turn_had_nothing_to_name(
+    raw: str, user: str, nothing_to_name: bool
+):
+    title = finalize_generated_title(raw, user)
+    assert title is not None
+    assert title.nothing_to_name is nothing_to_name
 
 
 @pytest.mark.asyncio
@@ -308,7 +333,7 @@ async def test_generate_title_greeting_skips_model():
         new_callable=AsyncMock,
     ) as complete:
         title = await generate_title(settings, "good morning", "Hello!")
-    assert title == GREETING_CHAT_TITLE
+    assert title == ChatTitle(GREETING_CHAT_TITLE, nothing_to_name=True)
     complete.assert_not_called()
 
 
@@ -341,7 +366,7 @@ async def test_generate_title_reads_keypad_maths_as_plain_powers(message: str, m
     ) as complete:
         title = await generate_title(settings, message, "Worked answer.")
     assert _words_read(complete.call_args.kwargs["messages"]) == model_reads
-    assert title == "Quadratic Equation 3x²-2x=8"
+    assert _text(title) == "Quadratic Equation 3x²-2x=8"
 
 
 @pytest.mark.asyncio
@@ -383,7 +408,7 @@ async def test_generate_title_never_sends_an_empty_turn_for_a_photo_alone():
     sent = _words_read(complete.call_args.kwargs["messages"])
     assert sent.strip()
     assert "/attachments/" not in sent
-    assert title == "Golden Retriever Photo"
+    assert _text(title) == "Golden Retriever Photo"
 
 
 @pytest.mark.asyncio
@@ -403,7 +428,7 @@ async def test_generate_title_reads_the_reply_as_context_not_as_the_chats_last_t
     assert all("bini" not in m["content"] for m in messages if m["role"] == "assistant")
     # Six words in any script fit: a four-word Amharic title is 24 tokens.
     assert complete.call_args.kwargs["max_tokens"] >= 64
-    assert title == "Asking my name"
+    assert _text(title) == "Asking my name"
 
 
 @pytest.mark.parametrize("caption", list(SCANNER_CAMERA_PROMPTS.values()))
@@ -487,7 +512,7 @@ def test_title_prompt_stays_near_500_tokens():
 )
 async def test_mock_titles_read_the_users_own_words(message: str, reply: str, title: str):
     settings = Settings(mock_llm_enabled=True, openrouter_api_key="")
-    assert await generate_title(settings, message, reply) == title
+    assert _text(await generate_title(settings, message, reply)) == title
 
 
 def test_title_worked_examples_are_titles_the_rules_allow():
@@ -544,7 +569,7 @@ def test_title_worked_examples_are_titles_the_rules_allow():
 def test_finalize_generated_title_keeps_the_message_script(
     raw: str, message: str, expected: str | None
 ):
-    assert finalize_generated_title(raw, message) == expected
+    assert _text(finalize_generated_title(raw, message)) == expected
 
 
 @pytest.mark.asyncio
@@ -554,7 +579,7 @@ async def test_a_title_about_the_user_names_the_chat_in_the_users_words():
         litellm_gateway, "complete_text", new_callable=AsyncMock, return_value="User is vegetarian"
     ):
         title = await generate_title(settings, "Remember that I am vegetarian.", "Got it.")
-    assert title == "Remember that I am vegetarian"
+    assert _text(title) == "Remember that I am vegetarian"
 
 
 @pytest.mark.parametrize(

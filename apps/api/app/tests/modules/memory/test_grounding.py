@@ -26,7 +26,14 @@ from app.modules.memory.pass_writes import (
     compose_writes,
     told_as_story,
 )
-from app.modules.memory.recheck import SavedFact, Verdict, _Reading, judge, without_older_answers
+from app.modules.memory.recheck import (
+    SavedFact,
+    Verdict,
+    _Reading,
+    _Readings,
+    judge,
+    without_older_answers,
+)
 from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult, memory_slot
 from app.modules.memory.writes_repository import _retire_same_slot
 
@@ -93,6 +100,7 @@ def test_only_their_own_life_is_kept(said_as):
         quote="We got married",
         fact="User is married",
         stated_as=said_as,
+        about="user",
         lines=lines,
         explicit_remember=False,
     )
@@ -106,6 +114,75 @@ def test_asking_to_remember_keeps_it_however_it_was_labelled():
         quote="my favorite color is green",
         fact="User's favorite color is green",
         stated_as="request",
+        about=None,
+        lines=lines,
+        explicit_remember=True,
+    )
+    assert source is lines[0]
+
+
+# What the fact is about, as the model read it: a place, a thing or the world in the user's
+# own words is not theirs to keep; something of theirs is (2026-11-28, "Lake Tana becomes
+# muddy in winter" beside a plan for a fishing company on it).
+@pytest.mark.parametrize(
+    ("line", "quote", "fact", "about", "kept"),
+    [
+        (
+            "Lake Tana becomes muddy in winter",
+            None,
+            "Lake Tana becomes muddy in winter",
+            "world",
+            False,
+        ),
+        ("Paris is so expensive", None, "User finds Paris expensive", "world", False),
+        ("Ox bone is full of calcium", None, "Ox bone is full of calcium", "world", False),
+        # A label the model left out or wrote wrong keeps nothing: when unsure, it is not theirs.
+        (
+            "I want a fishing company on Lake Tana",
+            None,
+            "User wants a fishing company on Lake Tana",
+            None,
+            False,
+        ),
+        ("my city floods every spring", None, "User's city floods every spring", "user", True),
+        (
+            "I want a fishing company on Lake Tana",
+            None,
+            "User wants a fishing company on Lake Tana",
+            "user",
+            True,
+        ),
+        (
+            "I'll make chicken feed from ox bone, grains and grass",
+            None,
+            "User plans to make chicken feed from ox bone, grains and grass",
+            "user",
+            True,
+        ),
+    ],
+)
+def test_only_a_fact_about_the_user_is_kept(line, quote, fact, about, kept):
+    lines = _lines(line)
+    grounding = ground_fact(
+        quote=quote or line,
+        fact=fact,
+        stated_as="own_life",
+        about=about,
+        lines=lines,
+        explicit_remember=False,
+    )
+    assert (grounding.line is lines[0]) is kept
+    if not kept:
+        assert grounding.reason.endswith("not the user")
+
+
+def test_asking_to_remember_keeps_a_fact_about_the_world():
+    lines = _lines("Remember that Lake Tana gets muddy in winter")
+    source = grounded_source(
+        quote="Lake Tana gets muddy in winter",
+        fact="Lake Tana gets muddy in winter",
+        stated_as="own_life",
+        about="world",
         lines=lines,
         explicit_remember=True,
     )
@@ -120,14 +197,27 @@ def test_op_fields_are_read_leniently():
             "confidence": 0.9,
             "quote": "  I moved to Lyon ",
             "stated_as": "Own Life",
+            "about": " User ",
             "slot": "Home",
         }
     )
-    assert (op.quote, op.stated_as, op.slot) == ("I moved to Lyon", "own_life", "home")
-    odd = MemoryFactOp.model_validate(
-        {"op": "add", "text": "x", "confidence": 0.9, "stated_as": "maybe", "slot": "project"}
+    assert (op.quote, op.stated_as, op.about, op.slot) == (
+        "I moved to Lyon",
+        "own_life",
+        "user",
+        "home",
     )
-    assert (odd.stated_as, odd.slot) == (None, None)
+    odd = MemoryFactOp.model_validate(
+        {
+            "op": "add",
+            "text": "x",
+            "confidence": 0.9,
+            "stated_as": "maybe",
+            "about": "the lake",
+            "slot": "project",
+        }
+    )
+    assert (odd.stated_as, odd.about, odd.slot) == (None, None, None)
 
 
 @pytest.mark.parametrize(
@@ -153,7 +243,6 @@ def _snapshot(*facts: dict[str, str]) -> MemorySnapshot:
         include_sensitive=True,
         existing_facts={uuid4(): fact["text"] for fact in facts},
         prompt_facts=list(facts),
-        prompt_areas=[],
     )
 
 
@@ -184,6 +273,7 @@ def test_a_grounded_fact_points_at_its_message_and_keeps_its_slot():
                 "text": "User lives in Lyon",
                 "quote": "I moved to Lyon",
                 "stated_as": "own_life",
+                "about": "user",
                 "slot": "home",
             }
         ],
@@ -197,13 +287,18 @@ def test_a_grounded_fact_points_at_its_message_and_keeps_its_slot():
     "op",
     [
         # Made up: no line says it.
-        {"text": "User is a lawyer", "quote": "I'm a lawyer", "stated_as": "own_life"},
+        {
+            "text": "User is a lawyer",
+            "quote": "I'm a lawyer",
+            "stated_as": "own_life",
+            "about": "user",
+        },
         # A typo read as a job.
-        {"text": "User is a lawyer", "quote": "Lawer", "stated_as": "own_life"},
+        {"text": "User is a lawyer", "quote": "Lawer", "stated_as": "own_life", "about": "user"},
         # A question's topic.
         {"text": "User is studying relativity", "quote": "Lawer", "stated_as": "request"},
         # No quote at all.
-        {"text": "User is a lawyer", "stated_as": "own_life"},
+        {"text": "User is a lawyer", "stated_as": "own_life", "about": "user"},
     ],
 )
 def test_an_ungrounded_fact_is_not_written(op):
@@ -221,6 +316,7 @@ def test_a_name_the_user_gave_in_answer_is_kept_without_my_name_is():
                 "text": "User's name is Biniam",
                 "quote": "Biniam",
                 "stated_as": "own_life",
+                "about": "user",
                 "slot": "name",
             }
         ],
@@ -238,6 +334,7 @@ def test_a_chat_judged_a_story_keeps_none_of_its_facts():
                     "text": "User got married",
                     "quote": "We got married",
                     "stated_as": "own_life",
+                    "about": "user",
                     "confidence": 1.0,
                 },
                 {"op": "delete", "match_text": "User is single", "confidence": 1.0},
@@ -257,6 +354,7 @@ def test_an_earlier_chat_does_not_answer_a_question_a_saved_fact_answers():
         "text": "User lives in Paris",
         "quote": "I live in Paris",
         "stated_as": "own_life",
+        "about": "user",
         "slot": "home",
     }
     held = {"type": "profile", "topic": "profile", "text": "User lives in Lyon", "slot": "home"}
@@ -334,14 +432,16 @@ def test_recheck_keeps_a_fact_the_users_words_state_and_mutes_one_they_do_not():
     lines = _lines("What layer?", "Lawer", "I live in Addis Ababa")
     lawyer = judge(
         _saved("User is a lawyer"),
-        _Reading(fact=1, quote="Lawer", stated_as="own_life"),
+        _Reading(fact=1, quote="Lawer", stated_as="own_life", about="user"),
         story=False,
         lines=lines,
         english=True,
     )
     home = judge(
         _saved("User lives in Addis Ababa"),
-        _Reading(fact=2, quote="I live in Addis Ababa", stated_as="own_life", slot="home"),
+        _Reading(
+            fact=2, quote="I live in Addis Ababa", stated_as="own_life", about="user", slot="home"
+        ),
         story=False,
         lines=lines,
         english=True,
@@ -357,12 +457,72 @@ def test_recheck_mutes_a_fact_from_a_chat_read_as_a_story():
     lines = _lines("We have four boys now and a house")
     verdict = judge(
         _saved("User has four boys"),
-        _Reading(fact=1, quote="We have four boys now", stated_as="own_life"),
+        _Reading(fact=1, quote="We have four boys now", stated_as="own_life", about="user"),
         story=True,
         lines=lines,
         english=True,
     )
     assert not verdict.keep
+
+
+def test_recheck_mutes_a_saved_fact_about_the_world_and_keeps_the_plan_beside_it():
+    """The owner's Lake Tana area (2026-11-28): the lake's winter is the lake's, not theirs."""
+    said = "I want a fishing company on Lake Tana. The lake gets muddy in winter though"
+    lines = _lines(said)
+    readings = _Readings.model_validate(
+        {
+            "conversation": "real_life",
+            "facts": [
+                {
+                    "fact": 1,
+                    "quote": "The lake gets muddy in winter",
+                    "stated_as": "own_life",
+                    "about": "world",
+                },
+                {
+                    "fact": 2,
+                    "quote": "I want a fishing company on Lake Tana",
+                    "stated_as": "own_life",
+                    "about": "user",
+                },
+            ],
+        }
+    )
+    lake, plan = (
+        judge(_saved(text), reading, story=False, lines=lines, english=True)
+        for text, reading in zip(
+            ["Lake Tana becomes muddy in winter", "User wants a fishing company on Lake Tana"],
+            readings.facts,
+            strict=True,
+        )
+    )
+    assert (lake.keep, plan.keep) == (False, True)
+    assert "not the user" in lake.reason
+
+
+def test_an_extraction_pass_drops_a_fact_about_the_world_in_the_users_words():
+    said = "I'll make chicken feed from ox bone, grains and grass. Ox bone is full of calcium"
+    op = {"op": "add", "type": "fact", "topic": "notes", "stated_as": "own_life"}
+    writes, _ = _compose(
+        [said],
+        [
+            {
+                **op,
+                "text": "Ox bone is full of calcium",
+                "quote": "Ox bone is full of calcium",
+                "about": "world",
+            },
+            {
+                **op,
+                "text": "User plans to make chicken feed from ox bone, grains and grass",
+                "quote": "I'll make chicken feed from ox bone, grains and grass",
+                "about": "user",
+            },
+        ],
+    )
+    assert [write.text for write in writes] == [
+        "User plans to make chicken feed from ox bone, grains and grass"
+    ]
 
 
 def test_recheck_keeps_only_the_newest_answer_in_a_slot():
@@ -434,6 +594,7 @@ def test_a_name_from_a_pasted_word_problem_is_not_the_users():
         "text": "User's name is Abel",
         "quote": "Abel",
         "stated_as": "own_life",
+        "about": "user",
         "slot": "name",
     }
     writes, _ = _compose([problem], [op])

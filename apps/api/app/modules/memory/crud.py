@@ -146,7 +146,7 @@ async def delete_memory(session: AsyncSession, user_id: UUID, memory_id: UUID) -
 
 
 async def delete_memory_document(session: AsyncSession, user_id: UUID, topic: str) -> bool:
-    """Delete every fact in one document (and an area's title row)."""
+    """Delete every fact in one document."""
     async with _write_locked(user_id):
         removed = await _commit_hand_delete(
             session,
@@ -182,7 +182,7 @@ async def facts_for_export(
 
 
 async def areas_for_export(session: AsyncSession, user_id: UUID) -> list[MemoryArea]:
-    """The user's areas, by title (the data export)."""
+    """The user's old area pages' title rows, by title (the data export)."""
     return await memories_repo.list_areas(session, user_id)
 
 

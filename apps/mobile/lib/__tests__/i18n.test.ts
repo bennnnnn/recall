@@ -1,5 +1,4 @@
 import {
-  DOCUMENT_GROUPS,
   STANDARD_DOCUMENT_KEYS,
 } from "@/features/memory/model/memoryDocuments";
 import i18n, { ensureLocale, startLocale } from "@/lib/i18n";
@@ -91,11 +90,7 @@ describe("i18n runtime", () => {
   it("resolves the memory page words the app builds from server keys", async () => {
     await ensureLocale("en");
     const keys = [
-      ...STANDARD_DOCUMENT_KEYS.flatMap((key) => [
-        `memory.doc.${key}.title`,
-        `memory.doc.${key}.summary`,
-      ]),
-      ...DOCUMENT_GROUPS.map((group) => `memory.group.${group}`),
+      ...STANDARD_DOCUMENT_KEYS.map((key) => `memory.doc.${key}.title`),
     ];
     // A key that falls through comes back unchanged.
     expect(keys.filter((key) => i18n.t(key) === key)).toEqual([]);

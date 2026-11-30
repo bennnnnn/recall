@@ -30,6 +30,7 @@ async def offline_memory_facts(
                 importance=0.4,
                 quote=said,
                 stated_as="own_life",
+                about="user",
             )
         ]
     )
