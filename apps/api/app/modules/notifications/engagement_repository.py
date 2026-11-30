@@ -75,6 +75,7 @@ async def record_push(session: AsyncSession, user_id: UUID, history: PushHistory
             nudge_pushed_at=history.nudge_pushed_at,
             nudge_prev_pushed_at=history.nudge_prev_pushed_at,
             nudge_chat_id=history.nudge_chat_id,
+            nudge_kind=history.nudge_kind,
             # Not the user's own change: updated_at stays.
             updated_at=User.updated_at,
         )

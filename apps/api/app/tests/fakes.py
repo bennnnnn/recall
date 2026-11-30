@@ -164,6 +164,7 @@ def make_user(**columns: Any) -> MagicMock:
         "nudge_pushed_at": None,
         "nudge_prev_pushed_at": None,
         "nudge_chat_id": None,
+        "nudge_kind": None,
         "quiet_hours_enabled": False,
         "quiet_hours_start_minute": 1320,
         "quiet_hours_end_minute": 420,

@@ -107,7 +107,7 @@ class User(Base):
     )
     # The engagement pushes sent (notifications.engagement_rules): when the last one of any
     # kind went out (one a day), how many in a row no turn followed (three stop them until
-    # the next turn), the last two nudges back (two a week), and the chat the last one opened.
+    # the next turn), the last two nudges back (two a week), and the chat and kind of the last.
     engagement_pushed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -117,6 +117,7 @@ class User(Base):
         DateTime(timezone=True), nullable=True
     )
     nudge_chat_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+    nudge_kind: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # Live talk's voice; None keeps the server default.
     tts_voice: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # The voice a reply plays in (Listen), from ``models/voice_catalog.py``; None follows

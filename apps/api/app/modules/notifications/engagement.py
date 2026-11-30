@@ -197,7 +197,7 @@ async def _nudge_for(
     if not may_nudge(user, history, last_turn_at=last_turn_at, now=now):
         return None
     options = await _nudge_options(session, redis, user, now=now)
-    nudge = pick_nudge(options, idle=now - last_turn_at, last_nudged_chat=history.nudge_chat_id)
+    nudge = pick_nudge(options, idle=now - last_turn_at, history=history)
     if nudge is None:
         return None
     return _push(

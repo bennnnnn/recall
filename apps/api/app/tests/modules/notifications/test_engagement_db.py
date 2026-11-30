@@ -235,3 +235,27 @@ async def _keep_follow_up(redis, *, user_id, chat_id, message_id, question) -> N
     )
     assert entry is not None
     await redis.set(*entry)
+
+
+async def test_a_follow_up_goes_after_a_pick_up_of_the_same_chat(db_session, fake_redis):
+    user = await _user(
+        db_session,
+        engagement_pushed_at=NOW - timedelta(days=2),
+        engagement_unanswered=1,
+        nudge_pushed_at=NOW - timedelta(days=2),
+    )
+    chat, reply = await _chat(db_session, user, "Trip to Lisbon", idle=timedelta(days=4))
+    user.nudge_chat_id, user.nudge_kind = chat.id, "pick_up"
+    await db_session.flush()
+    await _keep_follow_up(
+        fake_redis, user_id=user.id, chat_id=chat.id, message_id=reply.id, question="Trains?"
+    )
+    push = (await _nudges(db_session, fake_redis, [user]))[user.id]
+    assert push.data["kind"] == "follow_up"
+    assert await engagement.record_sent(db_session, [push]) == 1
+    await db_session.refresh(user)
+    assert (user.nudge_chat_id, user.nudge_kind, user.engagement_unanswered) == (
+        chat.id,
+        "follow_up",
+        2,
+    )

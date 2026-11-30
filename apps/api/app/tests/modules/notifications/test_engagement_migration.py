@@ -20,6 +20,7 @@ ENGAGEMENT_COLUMNS = {
     "nudge_pushed_at",
     "nudge_prev_pushed_at",
     "nudge_chat_id",
+    "nudge_kind",
 }
 
 

@@ -124,20 +124,37 @@ _OPTIONS = [
 
 
 @pytest.mark.parametrize(
-    "idle_days, last_nudged, kind, chat",
+    "idle_days, last_chat, last_kind, kind, chat",
     [
-        (2, None, "pick_up", CHAT_A),  # only the last chat applies after two days
-        (3, None, "lesson", CHAT_B),  # a lesson beats the rest
-        (4, None, "lesson", CHAT_B),
-        (4, CHAT_B, "follow_up", CHAT_A),  # never the chat the last nudge opened
-        (3, CHAT_B, "pick_up", CHAT_A),  # follow-up waits four days
-        (5, CHAT_A, "lesson", CHAT_B),
-        (2, CHAT_A, None, None),
+        (2, None, None, "pick_up", CHAT_A),  # only the last chat applies after two days
+        (3, None, None, "lesson", CHAT_B),  # a lesson beats the rest
+        (4, None, None, "lesson", CHAT_B),
+        (4, CHAT_B, "lesson", "follow_up", CHAT_A),  # D after D never: the next one goes
+        (3, CHAT_B, "lesson", "pick_up", CHAT_A),  # follow-up waits four days
+        (5, CHAT_A, "pick_up", "lesson", CHAT_B),
+        (2, CHAT_A, "pick_up", None, None),  # B after B in the same chat: none
+        (2, CHAT_A, "follow_up", None, None),  # B after C in the same chat: none
     ],
 )
-def test_the_most_relevant_nudge_goes(idle_days, last_nudged, kind, chat):
-    nudge = pick_nudge(_OPTIONS, idle=timedelta(days=idle_days), last_nudged_chat=last_nudged)
+def test_the_most_relevant_nudge_goes(idle_days, last_chat, last_kind, kind, chat):
+    history = PushHistory(nudge_chat_id=last_chat, nudge_kind=last_kind)
+    nudge = pick_nudge(_OPTIONS, idle=timedelta(days=idle_days), history=history)
     assert (nudge.kind if nudge else None, nudge.chat_id if nudge else None) == (kind, chat)
+
+
+@pytest.mark.parametrize(
+    "last_kind, expected",
+    [
+        ("pick_up", "follow_up"),  # C after B in its chat is another message (owner, 2026-11-30)
+        ("follow_up", None),  # C after C, and B after C, in the same chat: neither
+        (None, None),
+    ],
+)
+def test_only_a_follow_up_may_follow_a_pick_up_in_its_chat(last_kind, expected):
+    history = PushHistory(nudge_chat_id=CHAT_A, nudge_kind=last_kind)
+    options = [Nudge("pick_up", CHAT_A, "Trip plan"), Nudge("follow_up", CHAT_A, "Trains?")]
+    nudge = pick_nudge(options, idle=timedelta(days=4), history=history)
+    assert (nudge.kind if nudge else None) == expected
 
 
 def test_a_push_after_a_turn_counts_one_and_a_nudge_moves_the_week():
@@ -151,7 +168,7 @@ def test_a_push_after_a_turn_counts_one_and_a_nudge_moves_the_week():
     answered = history_after_push(
         before, kind="pick_up", chat_id=CHAT_C, last_turn_at=NOW - timedelta(days=3), now=NOW
     )
-    assert answered == PushHistory(NOW, 1, NOW, NOW - timedelta(days=5), CHAT_C)
+    assert answered == PushHistory(NOW, 1, NOW, NOW - timedelta(days=5), CHAT_C, "pick_up")
     unanswered = history_after_push(
         before, kind="lesson", chat_id=CHAT_B, last_turn_at=NOW - timedelta(days=6), now=NOW
     )

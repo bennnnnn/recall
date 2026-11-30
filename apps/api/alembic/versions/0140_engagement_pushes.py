@@ -14,7 +14,7 @@ them either.
 Added: ``users.push_engagement_enabled`` (on by default, under the master push switch),
 and what the engagement pushes sent, which the nudge cycle reads: when the last one of
 any kind went out, how many in a row no turn followed, the last two nudges' times and
-the chat the last nudge opened. The nudge cycle's scan reads only users with push and
+the chat and kind of the last nudge (a follow-up question may follow a pick-up there). The nudge cycle's scan reads only users with push and
 engagement pushes on (``ix_users_engagement_scan``). The downgrade restores the dropped
 columns empty, as their old defaults left them for a new row.
 """
@@ -63,6 +63,7 @@ def upgrade() -> None:
         "users", sa.Column("nudge_prev_pushed_at", sa.DateTime(timezone=True), nullable=True)
     )
     op.add_column("users", sa.Column("nudge_chat_id", UUID(as_uuid=True), nullable=True))
+    op.add_column("users", sa.Column("nudge_kind", sa.String(16), nullable=True))
     op.create_index(
         "ix_users_engagement_scan", "users", ["id"], postgresql_where=sa.text(_SCAN_PREDICATE)
     )
@@ -71,6 +72,7 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_index("ix_users_engagement_scan", table_name="users")
     for column in (
+        "nudge_kind",
         "nudge_chat_id",
         "nudge_prev_pushed_at",
         "nudge_pushed_at",

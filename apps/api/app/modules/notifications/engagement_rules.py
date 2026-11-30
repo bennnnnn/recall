@@ -8,7 +8,8 @@ follow-up question (``follow_up``, 4 days), the last chat (``pick_up``, 2 days).
 Every push goes out only between 10:00 and 20:00 on the user's clock, never in their
 quiet hours, and at most one a day; three in a row that no turn followed stop them until
 the user's next turn. A nudge also keeps to two a week and never opens the chat the last
-nudge opened. The owner's design, 2026-11-28.
+nudge opened, but for the follow-up question after a "pick up where you left off": that is
+another message (owner, 2026-11-30). The owner's design, 2026-11-28.
 """
 
 from __future__ import annotations
@@ -54,6 +55,8 @@ class PushHistory:
     nudge_pushed_at: datetime | None = None
     nudge_prev_pushed_at: datetime | None = None
     nudge_chat_id: UUID | None = None
+    # The last nudge's kind (``NudgeKind``): a follow-up may follow a pick-up in its chat.
+    nudge_kind: str | None = None
 
     @classmethod
     def of(cls, user: User) -> PushHistory:
@@ -63,6 +66,7 @@ class PushHistory:
             user.nudge_pushed_at,
             user.nudge_prev_pushed_at,
             user.nudge_chat_id,
+            user.nudge_kind,
         )
 
 
@@ -124,16 +128,27 @@ def may_nudge(
     return may_push(user, history, last_turn_at=last_turn_at, now=now)
 
 
-def pick_nudge(
-    options: Sequence[Nudge], *, idle: timedelta, last_nudged_chat: UUID | None
-) -> Nudge | None:
+# Nudge kinds that may open the chat the last nudge opened, after the kind named: the
+# follow-up question says something new after "pick up where you left off".
+_AGAIN_IN_THE_CHAT: frozenset[tuple[str, str]] = frozenset({("pick_up", "follow_up")})
+
+
+def _repeats_the_last(option: Nudge, history: PushHistory) -> bool:
+    """The option opens the chat the last nudge opened, and says nothing new there."""
+    if option.chat_id != history.nudge_chat_id:
+        return False
+    return (history.nudge_kind or "", option.kind) not in _AGAIN_IN_THE_CHAT
+
+
+def pick_nudge(options: Sequence[Nudge], *, idle: timedelta, history: PushHistory) -> Nudge | None:
     """The one nudge to send: the first kind in ``NUDGE_PRIORITY`` that applies after
-    ``idle`` without a turn, never for the chat the last nudge opened."""
+    ``idle`` without a turn, never one that repeats the last nudge's chat
+    (``_repeats_the_last``)."""
     for kind in NUDGE_PRIORITY:
         if idle < NUDGE_IDLE[kind]:
             continue
         for option in options:
-            if option.kind == kind and option.chat_id != last_nudged_chat:
+            if option.kind == kind and not _repeats_the_last(option, history):
                 return option
     return None
 
@@ -157,5 +172,6 @@ def history_after_push(
             history.nudge_pushed_at,
             history.nudge_prev_pushed_at,
             history.nudge_chat_id,
+            history.nudge_kind,
         )
-    return PushHistory(now, unanswered, now, history.nudge_pushed_at, chat_id)
+    return PushHistory(now, unanswered, now, history.nudge_pushed_at, chat_id, kind)
