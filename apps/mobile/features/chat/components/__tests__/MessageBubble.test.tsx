@@ -91,7 +91,7 @@ let mockAuthUser: {
   features: string[];
   locale: string;
   tts_voice?: string;
-  reply_voice?: string;
+  reply_voice?: string | null;
 } | null = null;
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({ user: mockAuthUser }),
