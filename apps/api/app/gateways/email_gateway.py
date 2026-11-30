@@ -4,14 +4,11 @@ Provider is Resend (https://resend.com) when ``resend_api_key`` is configured.
 With no key in development or test, :func:`deliver_email` logs the message instead
 so the rest of the pipeline (job enqueue, templates, locale selection) is
 exercised without any external account. Anywhere else a missing key means the
-email is not sent: ``deliver_email`` says SKIPPED, the reminder scheduler does not
-start, and the API tells the app email reminders are unavailable. (The mock
-used to report success in production too, so reminders were marked sent and
-never delivered.) Sending is best-effort: a failure is logged and never raised
-into the caller (transactional email must not break auth or the chat path).
-``deliver_email`` says why a send failed, so the reminder cycle can wait out a
-temporary failure and give up on a refused message instead of retrying it every
-minute for two days.
+email is not sent: ``deliver_email`` says SKIPPED. (The mock used to report
+success in production too.) Sending is best-effort: a failure is logged and never
+raised into the caller (transactional email must not break auth or the chat path).
+``deliver_email`` says why a send failed, so a job can retry a temporary failure
+and give up on a refused message.
 """
 
 from __future__ import annotations
@@ -54,7 +51,7 @@ def warn_if_unavailable(settings: Settings) -> None:
     if settings.email_enabled and not can_send(settings):
         logger.warning(
             "EMAIL_ENABLED=true but RESEND_API_KEY is not set (ENVIRONMENT=%s): welcome, "
-            "receipt and reminder emails are not sent and the app hides email reminders. "
+            "receipt emails are not sent. "
             "Set RESEND_API_KEY, or EMAIL_ENABLED=false to silence this.",
             settings.environment,
         )
@@ -123,8 +120,7 @@ async def deliver_email(
             )
             return EmailResult(EmailOutcome.SKIPPED)
         # Dev / no-provider path: log that the flow ran, but not the subject or
-        # body. A reminder email's subject is the reminder itself, and
-        # transactional emails carry PII that shouldn't sit in INFO logs.
+        # body: transactional emails carry PII that shouldn't sit in INFO logs.
         logger.info(
             "MOCK transactional email to=%s subject_chars=%d chars=%d",
             to_label,

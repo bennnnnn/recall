@@ -104,6 +104,7 @@ const SCOPED_TO_SESSION = [
   "features/attachments/model/attachmentIndexStatus.ts#pollers",
   "features/attachments/model/attachmentIndexStatus.ts#settledLoad",
   "features/attachments/model/pendingComposerAttachment.ts#queued",
+  "features/notifications/model/pushedQuestion.ts#held",
   // The sign-in the chat saw confirmed, read only while it is the session (cleared at sign-out too).
   "features/attachments/model/openedDocument.ts#confirmedSession",
   "features/chat/drawer/drawer.ts#chatMutationRevisions",

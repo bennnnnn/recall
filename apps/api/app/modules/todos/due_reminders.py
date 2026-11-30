@@ -1,14 +1,11 @@
-"""Which dated to-dos a reminder channel owes now: one query for push and email.
+"""Which dated to-dos the push reminder cycle owes now.
 
-Both channels used to write their own copy of the same window, join and checks,
-with email's recurring-row filter the one deliberate difference, so a change to
-what "due" means had to be made twice. The candidates come in pages ordered by
-``(due_at, id)`` over a partial index per channel (migration 0117), so a minute's
-cycle reads only rows in the reminder window and stops at its bound; the rest
-come next cycle.
+The candidates come in pages ordered by ``(due_at, id)`` over a partial index
+(migration 0117), so a minute's cycle reads only rows in the reminder window and
+stops at its bound; the rest come next cycle.
 
-What a send changes is here too (``mark_reminders_pushed``, ``mark_reminder_emailed``):
-notifications delivers and never writes a to-do row itself (code-health audit ARCH-05).
+What a send changes is here too (``mark_reminders_pushed``): notifications delivers
+and never writes a to-do row itself (code-health audit ARCH-05).
 """
 
 from __future__ import annotations
@@ -26,8 +23,7 @@ from sqlalchemy.orm import InstrumentedAttribute
 from app.models.orm import PushToken, TodoItem, User
 from app.modules.todos.crud import advance_past_recurring
 from app.modules.todos.due_day import has_time
-from app.modules.todos.email_repository import mark_email_sent_if_current
-from app.modules.todos.occurrences import TodoEmailSnapshot, TodoScheduleSnapshot
+from app.modules.todos.occurrences import TodoScheduleSnapshot
 from app.modules.todos.recurrence import is_recurrence_rule, next_recurring_due, snap_first_due
 from app.modules.todos.schedule_repository import (
     advance_schedules_if_current,
@@ -50,7 +46,6 @@ class ReminderChannel:
     name: str
     sent_at: InstrumentedAttribute[datetime | None]
     opted_in: tuple[ColumnElement[bool], ...]
-    include_recurring: bool
 
 
 PUSH_REMINDERS = ReminderChannel(
@@ -63,14 +58,6 @@ PUSH_REMINDERS = ReminderChannel(
         # permission sat in every minute's scan for 48 hours.
         select(PushToken.id).where(PushToken.user_id == TodoItem.user_id).exists(),
     ),
-    include_recurring=True,
-)
-# A recurring to-do moves to its next occurrence when pushed; email does not send them.
-EMAIL_REMINDERS = ReminderChannel(
-    name="email",
-    sent_at=TodoItem.email_sent_at,
-    opted_in=(User.email_reminders_enabled.is_(True), User.email != ""),
-    include_recurring=False,
 )
 
 PageKey = tuple[datetime, UUID]
@@ -106,8 +93,6 @@ async def due_reminder_page(
         .order_by(TodoItem.due_at, TodoItem.id)
         .limit(limit)
     )
-    if not channel.include_recurring:
-        stmt = stmt.where(TodoItem.recurrence_rule.is_(None))
     if after is not None:
         stmt = stmt.where(tuple_(TodoItem.due_at, TodoItem.id) > tuple_(*after))
     return [(todo, user) for todo, user in (await session.execute(stmt)).all()]
@@ -125,7 +110,7 @@ def reminder_page_key(rows: list[tuple[TodoItem, User]]) -> PageKey | None:
 
 def reminder_instant(todo: TodoItem, user: User) -> datetime | None:
     """When ``todo``'s reminder goes out for ``user``: the to-do list's ``notify_at``, which
-    the phone schedules its own alert at, and the moment push and email send. None: never,
+    the phone schedules its own alert at, and the moment push sends. None: never,
     as for a date alone.
     """
     if todo.checked or todo.due_at is None or not has_time(todo):
@@ -268,16 +253,6 @@ async def _next_occurrences(
         nxt = next_recurring_due(due, rule, now=max(now, due), timezone=zones.get(snapshot.user_id))
         advances.append((snapshot, nxt))
     return advances
-
-
-async def mark_reminder_emailed(
-    session: AsyncSession, occurrence: TodoEmailSnapshot, *, sent_at: datetime
-) -> bool:
-    """After the reminder email for ``occurrence`` went out; no commit. Whether it was stamped.
-
-    Push keeps its own marker; a to-do changed since it was read is left alone.
-    """
-    return await mark_email_sent_if_current(session, occurrence, sent_at)
 
 
 async def advance_recurring_without_device(session: AsyncSession, *, now: datetime) -> int:

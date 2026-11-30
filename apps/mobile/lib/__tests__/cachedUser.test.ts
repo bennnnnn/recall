@@ -51,7 +51,7 @@ const user: User = {
   response_tone: "neutral",
   memory_enabled: true,
   push_notifications_enabled: true,
-  email_reminders_enabled: false,
+  push_engagement_enabled: true,
   reminder_lead_minutes: 10,
   locale: "en",
   timezone: "UTC",
@@ -164,7 +164,7 @@ describe("cachedUser", () => {
     // PII and the switches the bootstrap sync acts on must be absent from the cached blob.
     expect(parsed).not.toHaveProperty("email");
     expect(parsed).not.toHaveProperty("push_notifications_enabled");
-    expect(parsed).not.toHaveProperty("email_reminders_enabled");
+    expect(parsed).not.toHaveProperty("push_engagement_enabled");
     expect(parsed).not.toHaveProperty("reminder_lead_minutes");
     expect(parsed).not.toHaveProperty("location");
     expect(parsed).not.toHaveProperty("location_enabled");

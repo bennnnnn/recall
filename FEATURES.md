@@ -1096,9 +1096,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Default (the server's live talk voice) says nothing.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it, today to-do reminders
+  kind under it: to-do reminders, and Suggestions and updates (the engagement pushes below)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
-  off also stops the on-device ones). Reminder lead, email reminders, quiet hours.
+  off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
+  took their place (2026-11-28).
 - ✅ **Models** — Auto and model toggles. Developer diagnostics are omitted from this screen.
 - ✅ **Data controls** — archived chats, archive all, delete all chats (Library stays),
   export, delete account.
@@ -1132,15 +1133,24 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   works out when a reminder goes out (`services/reminder_timing.reminder_at`: the user's lead time,
   when due if its due time was set inside that window (`todo_items.due_set_at`, which no other
   edit moves), moved to the end of quiet hours on the user's clock) and sends it on every to-do it
-  returns as `notify_at`; push and email send at it, and a late cycle still waits out quiet hours.
+  returns as `notify_at`; push sends at it, and a late cycle still waits out quiet hours.
   The clock is the phone's: it reports its zone the moment it changes (the OS's clock event, each
   return to the foreground). The badge, Home and the editor's Remind at show `notify_at`; for a
   due time the editor has not saved, it asks `GET /todos/reminder-preview`. The phone works out none.
-- ✅ **Email reminders** — todo-due emails (Resend), on for a new account since 2026-11-11,
-  as quiet hours (22:00-07:00) and sensitive memory are; Settings toggle; worker scheduler only (welcome + Pro receipt unchanged). Each send of one reminder
-  carries the same `Idempotency-Key`, so a resend after a timeout is not mailed twice; an
-  address Resend refuses (a 4xx but 429) is not tried again, and a timeout, 429 or 5xx waits
-  out a doubling hold (`notifications/send_backoff.py`, Redis) instead of retrying every minute.
+- ✅ **Engagement pushes** (owner, 2026-11-28; replaced the to-do reminder email) — four kinds,
+  built from what the server already keeps, no model call (`modules/notifications/engagement*.py`,
+  `background/engagement_push_scheduler.py`). **Your answer is ready**: a reply (or a picture)
+  that saved after the phone's stream had gone and that nobody read since, a minute later, titled
+  by its chat. **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
+  to know more?** (4 days, the last reply's first follow-up question; tapping opens the chat with
+  it in the composer, unsent) and **Keep learning** (3 days, a lesson in progress: "Ready for
+  lesson N+1 of X?", memory on only). One a day, two nudges a week, only 10:00–20:00 on the
+  user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
+  last chat) and never the chat the last one opened; three in a row with no turn stop them until
+  the next turn. A sensitive title, question or subject gets the kind's plain line. Every app
+  language; Settings → Notifications → Suggestions and updates (`push_engagement_enabled`); its
+  own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;

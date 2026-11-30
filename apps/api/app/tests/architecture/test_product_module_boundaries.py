@@ -58,7 +58,7 @@ def test_billing_runtime_code_has_one_owner() -> None:
 
 def test_notifications_runtime_code_has_one_owner() -> None:
     module_root = APP_ROOT / "modules" / "notifications"
-    expected = {"push.py", "reminder_email.py", "transactional_email.py"}
+    expected = {"engagement.py", "push.py", "transactional_email.py"}
     assert expected <= {path.name for path in module_root.glob("*.py")}
     assert (APP_ROOT / "tests" / "services" / "test_push_notifications.py").is_file()
 

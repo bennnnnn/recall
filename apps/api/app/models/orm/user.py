@@ -9,10 +9,12 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Index,
     Integer,
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -37,6 +39,14 @@ class User(Base):
             "age IS NULL OR (age >= 13 AND age <= 120)",
             name="ck_users_age_range",
         ),
+        # The nudge cycle's scan reads only users the engagement pushes reach (0140).
+        Index(
+            "ix_users_engagement_scan",
+            "id",
+            postgresql_where=text(
+                "push_notifications_enabled IS true AND push_engagement_enabled IS true"
+            ),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -53,7 +63,7 @@ class User(Base):
     rc_last_event_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enabled_models: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     # A new account's defaults are the owner's (2026-11-11): professional, lots of emoji
-    # ("more"), sensitive memory, email reminders and quiet hours (22:00-07:00) on.
+    # ("more"), sensitive memory and quiet hours (22:00-07:00) on.
     response_tone: Mapped[str] = mapped_column(
         String, default="professional", server_default="professional"
     )
@@ -91,14 +101,27 @@ class User(Base):
     push_reminders_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
+    # Engagement pushes (notifications.engagement), under the master switch too.
+    push_engagement_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
+    # The engagement pushes sent (notifications.engagement_rules): when the last one of any
+    # kind went out (one a day), how many in a row no turn followed (three stop them until
+    # the next turn), the last two nudges back (two a week), and the chat the last one opened.
+    engagement_pushed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    engagement_unanswered: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    nudge_pushed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    nudge_prev_pushed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    nudge_chat_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     # Live talk's voice; None keeps the server default.
     tts_voice: Mapped[str | None] = mapped_column(String(16), nullable=True)
     # The voice a reply plays in (Listen), from ``models/voice_catalog.py``; None follows
     # the live talk voice.
     reply_voice: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    email_reminders_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default="true"
-    )
     reminder_lead_minutes: Mapped[int] = mapped_column(Integer, default=10, server_default="10")
     quiet_hours_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     quiet_hours_start_minute: Mapped[int] = mapped_column(

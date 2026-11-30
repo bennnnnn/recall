@@ -24,12 +24,10 @@ from app.modules.notifications import push as push_service
 from app.modules.todos import api as todos_router
 from app.modules.todos.due_reminders import (
     is_due_now,
-    mark_reminder_emailed,
     mark_reminders_pushed,
     preview_instant,
     reminder_instant,
 )
-from app.modules.todos.occurrences import TodoEmailSnapshot
 from app.repositories import users as users_repo
 from app.services.reminder_timing import OVERDUE_MAX_HOURS
 from app.tests.fakes import make_user
@@ -211,25 +209,18 @@ async def test_a_delivery_leaves_the_instant_where_it_was(db_session) -> None:
     now = datetime.now(UTC)
     set_at = now - timedelta(days=1)
     pushed = TodoItem(user_id=user.id, content="Pushed", due_at=now + timedelta(minutes=5))
-    emailed = TodoItem(user_id=user.id, content="Emailed", due_at=now + timedelta(minutes=6))
-    db_session.add_all([pushed, emailed])
+    db_session.add(pushed)
     await db_session.flush()
-    for todo in (pushed, emailed):
-        todo.updated_at = set_at
-        todo.due_set_at = set_at
+    pushed.updated_at = set_at
+    pushed.due_set_at = set_at
     await db_session.flush()
-    before = {todo.content: reminder_instant(todo, user) for todo in (pushed, emailed)}
+    before = reminder_instant(pushed, user)
 
     assert await mark_reminders_pushed(db_session, [pushed], now=now) == 1
-    assert await mark_reminder_emailed(
-        db_session, TodoEmailSnapshot.from_todo(emailed), sent_at=now
-    )
-    for todo in (pushed, emailed):
-        await db_session.refresh(todo)
-        assert todo.updated_at == set_at
-        assert reminder_instant(todo, user) == before[todo.content]
+    await db_session.refresh(pushed)
+    assert pushed.updated_at == set_at
+    assert reminder_instant(pushed, user) == before
     assert pushed.notification_sent_at == now
-    assert emailed.email_sent_at == now
 
 
 async def _patch(session, user, todo_id, body: dict[str, object]) -> dict[str, object]:

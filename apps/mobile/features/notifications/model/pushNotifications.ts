@@ -12,8 +12,9 @@ import { getInstallationId } from "@/lib/installationId";
 import { trackProductEvent } from "@/lib/productAnalytics";
 import {
   ensureAndroidNotificationChannels,
-  TONE_ANDROID_CHANNELS,
+  UPDATES_ANDROID_CHANNELS,
 } from "@/features/notifications/model/notificationChannels";
+import { openEngagementPush } from "@/features/notifications/model/engagementPush";
 import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { reportFailure } from "@/lib/sentry";
@@ -92,11 +93,13 @@ export async function ensureNotificationPermission(): Promise<boolean> {
   return (await askNotificationPermission()) === "granted";
 }
 
-/** The reminders channel push and local reminders share, created once per run. */
+/** The reminders channel push and local reminders share, and the engagement pushes' own,
+ * created once per run. */
 export async function ensureReminderChannel(): Promise<void> {
   if (Platform.OS !== "android" || androidChannelReady) return;
   await ensureAndroidNotificationChannels({
     reminders: i18n.t("notifications.reminders_channel"),
+    updates: i18n.t("notifications.updates_channel"),
   });
   androidChannelReady = true;
 }
@@ -202,7 +205,7 @@ export async function registerRemotePushToken(
     expo_push_token: expoPushToken,
     platform: Platform.OS,
     device_id: deviceId ?? undefined,
-    ...(Platform.OS === "android" ? { android_channels: TONE_ANDROID_CHANNELS } : {}),
+    ...(Platform.OS === "android" ? { android_channels: UPDATES_ANDROID_CHANNELS } : {}),
   });
   setRemotePushRegistered(true);
   void rememberRegisteredPushToken(expoPushToken);
@@ -355,6 +358,10 @@ type PushData = {
   todo_id?: string;
   profile_id?: string;
   topic?: string;
+  // An engagement push (`engagementPush.ts`).
+  kind?: string;
+  chat_id?: string;
+  question?: string;
 };
 
 /** Push when the target is a different screen; replace when already on it so
@@ -380,6 +387,12 @@ export async function handlePushNotificationResponse(
 ): Promise<void> {
   if (!data) return;
   const current = currentPathname ?? null;
+
+  const chatId = openEngagementPush(data);
+  if (chatId) {
+    navigateToTarget(router, current, { pathname: "/", params: { chatId } });
+    return;
+  }
 
   if (data.type === "todo_due" || data.type === "todo_reminder" || data.screen === "todos") {
     navigateToTarget(router, current, {

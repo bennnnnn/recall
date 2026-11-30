@@ -1,4 +1,4 @@
-"""Push notifications and transactional email."""
+"""Push notifications and transactional email (welcome and receipts)."""
 
 from pydantic import BaseModel
 
@@ -15,6 +15,10 @@ class NotificationSettings(BaseModel):
     # answer was unreadable) waits this long: resent next minute, it would show twice.
     push_ambiguous_hold_seconds: int = 15 * 60
 
+    # The kill switch of the engagement pushes (``notifications.engagement``): an answer
+    # that finished after its phone left, and the nudges back after a few quiet days.
+    engagement_push_enabled: bool = True
+
     # A reminder send that failed for now (a timeout, a 429, a 5xx) waits this long
     # before its next try, doubling up to the max; one the provider refused for good
     # waits the max. Per reminder, in Redis (``notifications.send_backoff``).
@@ -23,9 +27,6 @@ class NotificationSettings(BaseModel):
     # How long one reminder cycle (every minute) keeps sending while due reminders
     # remain, refreshing its lock; the rest go next cycle.
     reminder_cycle_budget_seconds: int = 50
-    # Reminder emails sent at once, and at most this many a second: Resend's default
-    # account limit is 2 requests a second (a 429 holds that reminder for a later try).
-    email_reminder_sends_per_second: int = 2
     # How long one receipts pass (every five minutes) keeps polling ready tickets.
     push_receipt_poll_budget_seconds: int = 120
 
@@ -34,8 +35,6 @@ class NotificationSettings(BaseModel):
     # works with zero external setup. Sending is always best-effort via the
     # background jobs stream — it never blocks auth or the chat path.
     email_enabled: bool = True
-    # Opt-in todo-due emails (separate from welcome/receipt).
-    email_reminders_scheduler_enabled: bool = True
     resend_api_key: str = ""
     resend_api_url: str = "https://api.resend.com/emails"
     email_from: str = "Recall <noreply@recall.app>"

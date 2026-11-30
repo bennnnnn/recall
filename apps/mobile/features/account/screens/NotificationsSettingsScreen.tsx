@@ -32,6 +32,8 @@ const DEFAULT_QUIET_END = 420;
 /** Each push kind's switch, shown under the master switch while it is on. */
 const PUSH_KINDS = [
   { field: "push_reminders_enabled", title: "settings.push_reminders" },
+  // An answer that finished after the phone left, and a nudge back after a few quiet days.
+  { field: "push_engagement_enabled", title: "settings.push_engagement" },
 ] as const satisfies readonly { field: keyof User; title: string }[];
 
 let pending: { session: number; action: string } | null = null;
@@ -111,7 +113,7 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
     }
   }, [isCurrent, user?.reminder_lead_minutes]);
 
-  // Quiet hours and email reminders start on for a new account (the owner's call, 2026-11-11).
+  // Quiet hours start on for a new account (the owner's call, 2026-11-11).
   const quietEnabled = user?.quiet_hours_enabled !== false;
   const quietStart = user?.quiet_hours_start_minute ?? DEFAULT_QUIET_START;
   const quietEnd = user?.quiet_hours_end_minute ?? DEFAULT_QUIET_END;
@@ -197,13 +199,6 @@ function NotificationsSettingsContent({ isCurrentView }: { isCurrentView: () => 
             busy={busyAction === "lead"}
             onSelect={(key) => void saveReminderLead(Number(key))}
           />
-          {user?.email_reminders_available === false ? null : (
-            <SettingsSwitchRow
-              title={t("settings.email_reminders")}
-              value={user?.email_reminders_enabled !== false}
-              onValueChange={(v) => saveIfCurrent({ email_reminders_enabled: v })}
-            />
-          )}
         </SettingsGroup>
 
         <SettingsGroup>

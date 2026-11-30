@@ -43,9 +43,9 @@ from app.modules.chat.stream_events import (
     build_token_event,
     clear_task_cancellation,
     finish_open_stream,
-    persist_finalize_if_pending,
     pop_finalize_tasks,
     restarting_payload,
+    settle_after_transport,
     settled_turn_event,
     turn_error_payload,
 )
@@ -317,7 +317,7 @@ async def _turn_sse_lines(
         yield _sse(StreamEndEvent.from_outcome(outcome).model_dump())
         commit = await await_finalize_commit(pop_finalize_tasks(outcome))
         yield _sse(settled_turn_event(outcome, commit))
-        if commit != "committed":
+        if not outcome.done_reached_client(commit):
             return
         async for event in after_done_events(outcome):
             yield _sse(event)
@@ -344,7 +344,7 @@ async def _turn_sse_lines(
         # the background DB commit that persists the assistant message
         # would be orphaned. Await it here too (bounded). The shield inside
         # await_finalize_commit means this never cancels the commit task.
-        await persist_finalize_if_pending(outcome)
+        await settle_after_transport(outcome)
         if producer.done() and not disconnect_watcher.done():
             disconnect_watcher.cancel()
             with suppress(asyncio.CancelledError):

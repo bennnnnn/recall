@@ -37,7 +37,6 @@ async def advance_schedules_if_current(
         "due_at": case({snapshot.id: due for snapshot, due in advances}, value=TodoItem.id),
         "due_set_at": func.now(),
         "notification_sent_at": None,
-        "email_sent_at": None,
     }
     # The next occurrence starts its checklist over, as ticking it does
     # (``recurrence.completed_fields``): every line unticked, ids and order kept.

@@ -66,9 +66,19 @@ class TurnOutcome:
     # The reply went out with its photo still on its way (``late_photo``): this puts the
     # photo on the saved reply and ends with the ``answer_photo`` event sent after ``done``.
     photo_task: asyncio.Task[dict[str, Any]] | None = None
+    # The client was handed the turn's settled event (``done``, or the error that stands
+    # for it). A reply saved without it was never shown: it owes the answer-ready push
+    # (``stream_events.settle_after_transport``).
+    client_got_done: bool = False
     # While a new message's row is unsaved, a Stop's hard cancel waits here
     # (``hold_stops``); None when it runs at once.
     _held_stops: list[Callable[[], object]] | None = None
+
+    def done_reached_client(self, commit: str) -> bool:
+        """The settled event went out to the client. Whether the reply committed, so
+        what follows ``done`` (its follow-up questions) may go after it."""
+        self.client_got_done = True
+        return commit == "committed"
 
     def mark_user_message_saved(self) -> None:
         self.user_message_saved = True

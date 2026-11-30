@@ -1,9 +1,9 @@
-"""When a to-do's reminder goes out: one instant for push, email and the phone's own alert.
+"""When a to-do's reminder goes out: one instant for push and the phone's own alert.
 
 The phone scheduled its local alerts from its own copy of the lead rule and knew nothing of
 quiet hours: with quiet hours 22:00–07:00, a to-do due at 23:30 alerted on the device at 23:20
 while push waited until 07:00. The server now works out the instant (``reminder_at``) and
-sends it with each to-do as ``notify_at``; the push and email schedulers send at it.
+sends it with each to-do as ``notify_at``; the push scheduler sends at it.
 """
 
 from __future__ import annotations
@@ -142,8 +142,8 @@ def in_quiet_hours(user: User, now: datetime | None = None) -> bool:
     return quiet is not None and quiet.contains(now or datetime.now(UTC))
 
 
-# Push and email title a reminder from this one table (modules/notifications/push.py
-# and reminder_email.py), in the user's language, so the two channels cannot drift.
+# Push titles a reminder from this table (modules/notifications/push.py), in the user's
+# language.
 _REMINDER_TITLES: dict[str, dict[str, str]] = {
     "en": {"reminder": "Reminder", "overdue": "Overdue reminder"},
     "es": {"reminder": "Recordatorio", "overdue": "Recordatorio atrasado"},

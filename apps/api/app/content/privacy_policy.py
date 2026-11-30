@@ -39,7 +39,7 @@ This policy explains what Recall collects, who receives it, how long it is kept,
 - To write chat titles, save memory, suggest follow-up questions and keep your reminders.
 - To improve response quality via thumbs-up/thumbs-down feedback.
 - To enforce daily usage limits and prevent abuse.
-- To send your reminders (push or email; each can be turned off in Settings), a welcome email and purchase receipts.
+- To send your reminders and, now and then, a notification that an answer is ready or a suggestion to pick up a chat or a lesson (push notifications; each kind can be turned off in Settings), a welcome email and purchase receipts.
 - To understand product reliability, feature adoption, and subscription conversion, and to fix crashes and errors.
 
 We do not sell your personal data and do not use it for advertising.
@@ -97,7 +97,7 @@ Crash and error reports hold technical details (device type, operating system, a
 - **Delete account**: Permanently delete your account and all associated data from Settings → Data controls → Delete your account. This is irreversible. You can also [request deletion without the app](/legal/delete-account).
 - **Delete memories**: Remove individual learned facts from the Memory screen, or turn memory off.
 - **Delete chats**: Delete one chat or clear all of them.
-- **Turn things off**: Web search, location, notifications and email reminders each have a switch in Settings.
+- **Turn things off**: Web search, location and notifications each have a switch in Settings.
 - **AI processing**: Recall cannot answer without the AI services above. You agree once: in the phone app by signing in; in the web app, or with an older account, on the screen that asks after sign-in. To stop it, delete your account (Settings → Data controls → Delete your account): nothing more goes to these services, and your data is deleted as described above.
 
 Depending on where you live, you may also have the right to access, correct or delete your data, or to object to how it is used. Contact us to make a request.

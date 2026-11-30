@@ -63,7 +63,6 @@ def _todo(sync_session, *, recurring=False, due=None):
         due_at=due or datetime(2026, 9, 5, 8, tzinfo=UTC),
         recurrence_rule="daily" if recurring else None,
         notification_sent_at=datetime(2026, 9, 4, tzinfo=UTC),
-        email_sent_at=datetime(2026, 9, 4, tzinfo=UTC),
     )
     sync_session.add(row)
     sync_session.commit()
@@ -84,7 +83,6 @@ async def test_equivalent_weekday_due_keeps_sent_markers(schedule_sql):
     )
     sync_session.refresh(row)
     assert row.notification_sent_at is not None
-    assert row.email_sent_at is not None
 
 
 @pytest.mark.asyncio

@@ -1,9 +1,8 @@
 """How many open to-dos one account may keep, and how many reminders it gets in one cycle.
 
 Nothing capped either (security review, 2026-11-25): one account could keep 10,000
-reminders due the same minute, and the push and email cycles, which drain one queue in
-due order, sent every one of them before anyone else's, burning the email quota on the
-way. The cap is far past any real list; the share keeps one account from filling a cycle.
+reminders due the same minute, and the push cycle, which drains one queue in due order,
+sent every one of them before anyone else's. The cap is far past any real list; the share keeps one account from filling a cycle.
 """
 
 from __future__ import annotations

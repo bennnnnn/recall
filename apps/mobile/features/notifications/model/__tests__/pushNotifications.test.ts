@@ -133,12 +133,12 @@ describe("push gating on user.push_notifications_enabled", () => {
     expect(updateMeMock).not.toHaveBeenCalled();
   });
 
-  it("registerRemotePushToken tells the API this Android install created the tone channels", async () => {
+  it("registerRemotePushToken tells the API this Android install created the updates channel", async () => {
     Platform.OS = "android";
     await expect(registerRemotePushToken("tok", true)).resolves.toBe("registered");
     expect(registerMock).toHaveBeenCalledWith(
       "tok",
-      expect.objectContaining({ android_channels: "tone", platform: "android" }),
+      expect.objectContaining({ android_channels: "updates", platform: "android" }),
     );
   });
 

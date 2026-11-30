@@ -15,12 +15,16 @@ describe("notification channels", () => {
     mockExpoGo = false;
   });
 
-  it("creates only the reminders channel", async () => {
-    await ensureAndroidNotificationChannels({ reminders: "Reminders" });
-    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
+  it("creates the reminders channel and the quieter updates channel", async () => {
+    await ensureAndroidNotificationChannels({ reminders: "Reminders", updates: "Suggestions and updates" });
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(2);
     expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
       "recall-reminders-v2",
       expect.objectContaining({ name: "Reminders", importance: 4, sound: "recall_notify.wav" }),
+    );
+    expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+      "recall-updates",
+      expect.objectContaining({ name: "Suggestions and updates", importance: 3 }),
     );
   });
 
@@ -30,7 +34,7 @@ describe("notification channels", () => {
   ])("Expo Go %s plays %s, since Expo Go has none of the app's sounds", async (expoGo, sound) => {
     mockExpoGo = expoGo;
     expect(notificationSound()).toBe(sound);
-    await ensureAndroidNotificationChannels({ reminders: "Reminders" });
+    await ensureAndroidNotificationChannels({ reminders: "Reminders", updates: "Updates" });
     expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
       "recall-reminders-v2",
       expect.objectContaining({ sound }),
