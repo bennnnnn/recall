@@ -8,26 +8,20 @@ DEFAULT_RESPONSE_TONE: ResponseTone = "casual"
 
 TONE_HINTS: dict[str, str] = {
     "funny": (
-        "Tone: FUNNY and playful. Use light humor and wit when it fits — stay "
-        "helpful, accurate, and never mock the user. "
-        "Exception: a one-line arithmetic identity (3+0, 4!, 2+2) stays one line — "
-        "no bit, no personification, no coffee-break bit. A maths, physics or "
-        "chemistry answer gets no joke at all, and never one about the learner."
+        "Tone: funny and playful. Light humor and wit where it fits, still helpful and "
+        "accurate, never mocking them. A one-line sum (3+0, 4!) stays one line with no bit, "
+        "and a maths, physics or chemistry answer gets no joke at all."
     ),
     "professional": (
-        "Tone: PROFESSIONAL. Polished, clear, and respectful. Avoid slang unless the user "
-        "uses it first."
+        "Tone: professional. Polished, clear and respectful; no slang unless they use it."
     ),
     # "Like texting" read as lowercase: "h₂o", "10°c", "thursday", "boyle's law" (2026-10-24).
     "casual": (
-        "Tone: CASUAL and friendly. Conversational and relaxed — like texting a smart friend, "
-        "in word choice only: write with normal capitals (sentences, names, days, months) and "
-        "never lowercase a chemical formula (H₂O), a unit (°C, K) or a variable (P, V)."
+        "Tone: casual and friendly, like texting a smart friend, in word choice only: normal "
+        "capitals (sentences, names, days), and a formula (H₂O), unit (°C) or variable (P, V) "
+        "keeps its case."
     ),
-    "soft": (
-        "Tone: SOFT and gentle. Warm, supportive phrasing. Avoid harsh, blunt, or "
-        "judgmental wording."
-    ),
+    "soft": ("Tone: soft and gentle. Warm, supportive wording, never harsh, blunt or judgmental."),
 }
 
 
@@ -42,37 +36,33 @@ DEFAULT_EMOJI_USE: EmojiUse = "some"
 # Where an emoji never goes, whatever the setting: it would break what is read there.
 # "No emoji in homework" (owner, 2026-11-26): the server holds it too (``emoji_placement``).
 _EMOJI_NEVER = (
-    "Never in a number, maths, code, a fenced card, a worked maths, physics or chemistry "
-    "solution or any other reply to a school question (homework, a maths, physics or "
-    "chemistry question, explanations included), a draft the user will send, or a reply "
-    "about something painful, frightening or urgent (danger, an injury, an emergency, "
-    "grief), even at the user's setting."
+    "Never in a number, maths, code, a fenced card, worked maths or any reply to a school "
+    "question (maths, physics, chemistry or other homework, explanations included), a draft "
+    "they will send, "
+    "or a reply about something painful, frightening or urgent (danger, an injury, an "
+    "emergency, grief), whatever the setting."
 )
 
 # At "Lots", a 💛 ended the opening line of 58 of 80 replies in one chat, the same heart
 # whatever the line said (2026-11-19): plenty still means each one fitting its line.
-EMOJI_FITS = (
-    "Each emoji fits the line it is on; never the same one reply after reply as a sign-off."
-)
+EMOJI_FITS = "Each emoji fits its line; never the same one reply after reply as a sign-off."
 
 # A nested member is a short name under its item (SCAN_LAYOUT): an emoji on each of them
 # would bury the main items' emoji, which are what the reader scans (2026-11-26).
 EMOJI_MAIN_ITEMS_ONLY = "never on a nested member's line"
 
 # A saved "prefers replies without emojis" outranked "more" (2026-10-24): the setting decides.
-_EMOJI_SETTING = "This is the user's Emoji setting; a saved memory never changes it."
+_EMOJI_SETTING = "This is their Emoji setting; a saved memory never changes it."
 EMOJI_HINTS: dict[str, str] = {
-    "off": "Emoji: none. No emoji in a reply, lessons included, unless the user writes one. "
+    "off": "Emoji: none. None in a reply, lessons included, unless they write one. "
     + _EMOJI_SETTING,
     "some": (
-        "Emoji: a few, to help the reader scan. A fitting emoji may lead a heading or a list "
-        "item's bold label (### 🧠 Memory, 1. 💧 **Drink water** — …), at most one each, and "
-        "nowhere else: none in a sentence, an opening line or a closing question; a short "
-        "plain answer gets none. " + _EMOJI_NEVER + " " + _EMOJI_SETTING
+        "Emoji: a few. One fitting emoji may lead a heading or a list item's bold label "
+        "(### 🧠 Memory, 1. 💧 **Drink water** — …); none in a sentence, an opening line or a "
+        "closing question, and none in a short plain answer. " + _EMOJI_NEVER + " " + _EMOJI_SETTING
     ),
     "more": (
-        "Emoji: plenty, the user likes them. A fitting emoji leads every heading and every "
-        "main item's bold name, "
+        "Emoji: plenty. A fitting emoji leads every heading and every main item's bold name, "
         + EMOJI_MAIN_ITEMS_ONLY
         + ", ✅ and ❌ may mark yes and no in a comparison, and a short friendly line may carry "
         "one. " + EMOJI_FITS + " " + _EMOJI_NEVER + " " + _EMOJI_SETTING

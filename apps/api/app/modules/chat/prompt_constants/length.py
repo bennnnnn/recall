@@ -43,20 +43,17 @@ def many_parts_hint(parts: int, max_output_tokens: int) -> str:
 # path), DETAILED when the message asked for depth, otherwise fit to the question.
 STYLE_HINTS = {
     "short": (
-        "Response length: SHORT. Answer in one to three sentences. No preamble, no recap of "
-        "the question, no closing offer to help further. No sections, headings, tables, "
-        "diagrams, or HTML unless the user asked for them."
+        "Response length: SHORT, one to three sentences. No preamble, recap of the question "
+        "or closing offer, and no sections, headings, tables, diagrams or HTML unless asked."
     ),
     "balanced": (
         "Response length: fit the question. A simple question gets a short, direct answer; a "
-        "hard, technical or multi-part one gets the depth it needs, without padding. Lead "
-        "with the answer (a calculation leads with its working), then lay out the rest as the "
-        "layout note beside the message says."
+        "hard, technical or multi-part one gets the depth it needs, without padding, laid out "
+        "as the layout note beside the message says."
     ),
     "detailed": (
-        "Response length: DETAILED. Explain fully, with the "
-        "mechanism, reasoning, examples, edge cases and trade-offs that matter. Stay "
-        "scannable, with headings and lists where they fit; a requested essay, story, letter "
-        "or paragraph keeps its prose form."
+        "Response length: DETAILED. Explain fully, with the mechanism, reasoning, examples, "
+        "edge cases and trade-offs that matter. Stay scannable, with headings and lists where "
+        "they fit; a requested essay, story, letter or paragraph keeps its prose form."
     ),
 }

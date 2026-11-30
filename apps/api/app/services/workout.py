@@ -344,19 +344,19 @@ def split_equality_chain(tex: str) -> list[str]:
 
 def _sections(formula: str) -> str:
     return (
-        "**Given** (the problem exactly as written, or the stated values), **Required** (what "
-        f"is asked), **Solution** (a heading alone, over the working), {formula}, "
+        "**Given** (the problem as written, or the stated values), **Required** (what is "
+        f"asked), **Solution** (a heading alone over the working), {formula}, "
         "**Substitution** (values put into that formula)"
     )
 
 
 # Every subject heads a formula with its name and "formula" (``formula_heading``).
 _WORKOUT_SECTIONS = _sections(
-    'the governing law or rule under a bold heading of its name followed by "formula" '
-    "(`**Average speed formula**`; a name that already ends in law, theorem, rule, "
-    "principle or equation stays as it is: `**Ohm's law**`); a formula with no name goes "
-    "under **Solution** with no heading of its own, never a bare **Formula**; never the "
-    "name after the formula on its line"
+    'the governing law or rule under a bold heading of its name and "formula" '
+    "(`**Average speed formula**`; a name ending in law, theorem, rule, principle or "
+    "equation stays as it is: `**Ohm's law**`), a nameless formula under **Solution** with "
+    "no heading of its own (never a bare **Formula**), never the name after the formula on "
+    "its line"
 )
 _WORKOUT_SECTION_LINES = (
     "Put each heading on its own line with its lines directly under it: one state per "
@@ -371,16 +371,15 @@ _WORKOUT_REARRANGED = (
 # is data, so it carries no part's letter: a pie chart's angles lettered by the parts that
 # used them read as parts (2026-11-13). Only two values of one symbol are told apart so.
 _GIVEN_ONCE = (
-    "one **Given** for the whole question holding every given once, with no part's letter "
-    "on a given (a given is data, not a part) except to tell apart two values of one symbol "
+    "one **Given** for the whole question with every given once and no part's letter on a "
+    "given (a given is data, not a part) unless it tells apart two values of one symbol "
     "(`(a) $d = 100\\ \\text{m}$`, `(b) $d = 300\\ \\text{m}$`), never a **Given** under a part"
 )
 _WORKOUT_PARTS = (
-    f"A question in parts: {_GIVEN_ONCE}, then **Solution**, then for "
-    "each part a bold label alone on its line naming its letter and what it finds "
-    "(`**(a) Acceleration**`), "
-    "followed by that part's formula heading, **Substitution** and **Answer**, with no "
-    "**Required** under a part; a later part may use an earlier part's answer as a given."
+    f"A question in parts: {_GIVEN_ONCE}, then **Solution**, then per part a bold label "
+    "alone on its line with its letter and what it finds (`**(a) Acceleration**`), then "
+    "that part's formula heading, **Substitution** and **Answer**, no **Required** under a "
+    "part; a later part may use an earlier part's answer as a given."
 )
 # Physics answers each part in its own card ("Answer (a)"), a hairline between parts.
 _PHYSICS_PARTS = (
@@ -437,17 +436,15 @@ PHYSICS_WORKOUT_PROMPT_RULE = _workout_rule(
 MATH_WORKOUT_PROMPT_RULE = (
     "Worked-solution layout for maths: bold headings in this order, each only when it has "
     f"something to show: {_WORKOUT_SECTIONS} or numbered moves, then **Answer**. "
-    f"{_WORKOUT_SECTION_LINES} {_WORKOUT_REARRANGED} Number every move in place of a "
-    "**Steps** heading: a bold "
-    "line naming the move, then an em dash and the rule it uses "
+    f"{_WORKOUT_SECTION_LINES} {_WORKOUT_REARRANGED} Number every move instead of a "
+    "**Steps** heading: a bold line naming the move, an em dash and the rule it uses "
     "(`**1. Subtract 4 from both sides** — Subtraction property of equality`; never a "
-    "**Steps** heading or a plain `1.` list), then its working, each "
-    "`$...$` alone on its own line with no note after it. For an equation that working is "
-    "the move written on both sides, then the simplified equation: `$4x + 4 - 4 = 0 - 4$`, "
-    "then `$4x = -4$`; next `**2. Divide both sides by 4**`, "
-    "`$\\frac{4x}{4} = \\frac{-4}{4}$`, then `$x = -1$`. A simplification is the last line "
-    "of its move, never a number of its own. One blank line between numbered moves, no "
-    f"prose between lines. {_WORKOUT_PARTS} {_WORKOUT_ONE_EXPRESSION}"
+    "**Steps** heading or a plain `1.` list), then its working, each `$...$` alone on its "
+    "line with no note after it. For an equation, the move written on both sides, then the "
+    "simplified equation: `$4x + 4 - 4 = 0 - 4$`, then `$4x = -4$`; next `**2. Divide "
+    "both sides by 4**`, `$\\frac{4x}{4} = \\frac{-4}{4}$`, then `$x = -1$`. A simplification ends "
+    "its move, never a number of its own. One blank line between numbered moves, no prose "
+    f"between lines. {_WORKOUT_PARTS} {_WORKOUT_ONE_EXPRESSION}"
 )
 
 # Physics' rule in one sentence, for hints with a tight character budget.

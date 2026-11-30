@@ -15,10 +15,10 @@ def locale_display_name(locale: str | None) -> str:
 # reply above it decided: "Teach me how to improve recall" was answered in Spanish, and the
 # English messages after it too (2026-10-24).
 REPLY_LANGUAGE_ORDER = (
-    "If their custom instructions name a reply language, use it. Otherwise write in the "
-    "language of their latest message; a message with no language of its own (a number, "
-    "'ok', code, a photo) keeps the language of their message before it. A saved memory, "
-    "an earlier chat or an earlier reply in another language never sets it."
+    "A reply language in their custom instructions wins. Otherwise use the language of "
+    "their latest message; one with no language of its own (a number, 'ok', code, a photo) "
+    "keeps the language of the message before it. A saved memory, an earlier chat or an "
+    "earlier reply never sets it."
 )
 
 
@@ -27,7 +27,7 @@ def locale_system_hint(locale: str | None) -> str:
     code = normalize_locale_code(locale)
     name = locale_display_name(code)
     return (
-        f"Write replies in {name}, the app language (locale code: {code}), unless they "
-        f"write in another language or ask in this conversation for one. "
-        f"When they change the app language, follow it at once. " + REPLY_LANGUAGE_ORDER
+        f"Reply in {name}, the app language ({code}), unless they write in or ask for "
+        f"another language; when they change the app language, follow it at once. "
+        + REPLY_LANGUAGE_ORDER
     )

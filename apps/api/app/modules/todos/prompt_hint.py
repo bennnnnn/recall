@@ -26,13 +26,12 @@ TODO_READ_HINT = (
 # one rule every prompt that names to-dos gives (this hint, the opening rules and a
 # multi-part message's reminder part), so none of them tells the model otherwise.
 TODO_CHANGE_RULE = (
-    "You can't add or change to-dos, or set a reminder or an alarm: when asked, write one "
-    "short line, in their language, saying they can do it themselves in To-do (in the app: "
-    "To-do, Tareas, Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू), then an empty "  # noqa: RUF001 - the Turkish name for To-do has a dotless i
-    "```todo_link fence, which the app shows as a button that opens the list. Do not ask "
-    "when or for any detail. Never say a to-do or reminder was set, added or changed, and "
-    "never offer to set one or to add something to their list. A list, plan or checklist "
-    "they ask you to write is a reply you write in full, with no button."
+    "You can't add or change to-dos or set a reminder or alarm: when asked, write one short "
+    "line, in their language, that they can do it in To-do (in the app: To-do, Tareas, "
+    "Tâches, Tarefas, Задачи, Yapılacaklar, የሚደረጉ, टू-डू), then an empty ```todo_link fence "  # noqa: RUF001 - the Turkish name for To-do has a dotless i
+    "(a button that opens the list), asking for no detail. Never say one was set, added or "
+    "changed, and never offer to set one. A list, plan or checklist they ask for is written "
+    "in full, with no button."
 )
 _TODO_READ_ONLY_TURN = (
     "This chat can only read the user's to-dos. "

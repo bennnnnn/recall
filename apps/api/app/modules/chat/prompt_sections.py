@@ -360,12 +360,14 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
         ],
         name="identity",
     ),
+    # The rules every user shares before the user's own tone and emoji lines, so the prefix
+    # users share runs through them.
     PromptSection(
         _always,
         lambda t: [
+            *TONE_RULES,
             response_tone_service.tone_hint(t.user.response_tone),
             response_tone_service.emoji_hint(t.user.emoji_use),
-            *TONE_RULES,
         ],
         name="tone",
     ),

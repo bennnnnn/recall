@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
+from app.modules.math.reply_policy import MATH_REPLY_POLICY
 from app.modules.math.response_intent import response_intent_prompt
 from app.modules.math.schemas import MathImageExtract
 from app.modules.math.tools.prompt import (
@@ -40,8 +41,8 @@ async def test_live_inequality_injects_concise_guidance_nearest_result_and_user(
     assert verified.text.endswith("[END VERIFIED MATH]")
     assert VERIFIED_MATH_REPLY_HINT not in verified.text
     assert "Worked-solution layout" in updated[-2]["content"]
-    assert "do not wrap the calculation in prose paragraphs" in updated[-2]["content"]
-    assert "repeat the result in equivalent forms" in updated[-2]["content"]
+    assert MATH_REPLY_POLICY in updated[-2]["content"]
+    assert "the result repeated in other forms" in updated[-2]["content"]
 
 
 @pytest.mark.parametrize(
@@ -59,10 +60,10 @@ async def test_reply_guidance_preserves_explicit_teaching_or_brevity_requests(qu
     note, verified = await build_math_augmentation(query, Settings(math_tools_enabled=True))
     assert verified is not None and note is not None
     assert note.endswith(VERIFIED_MATH_REPLY_HINT)
-    assert "If the user requests a derivation, explanation, proof, or examples" in note
-    assert "For hints or practice, give a focused hint without revealing the full solution" in note
-    assert "Honor explicit requests for just the answer or no steps" in note
-    assert "all solution branches, units, constants of integration" in note
+    assert "Give a derivation, explanation, proof or examples when asked" in note
+    assert "for hints or practice, a focused hint without the full solution" in note
+    assert "honor a request for just the answer" in note
+    assert "every solution branch, units, constants of integration" in note
 
 
 @pytest.mark.asyncio

@@ -46,13 +46,14 @@ from app.modules.chat.context_window import (
 
 _HERE = Path(__file__).parent
 
-# Measured on 2026-11-27 (characters / 4) for an ordinary question, the battery's "what is
-# the capital of France" on the real turn path: the rules every turn shares, this kind of
-# turn's rules, and the context after the history (the clock, to-dos, the notes beside the
-# message). The prompt review cut the turn's rules from 5,297 (the same measure the day before).
-STABLE_TOKENS = 1_791
-TURN_RULES_TOKENS = 4_477
-CONTEXT_TOKENS = 1_600
+# Measured on 2026-11-30 (characters / 4) for an ordinary question, the battery's "what is
+# the capital of France" on the real turn path, before the turn's read swaps in ordinary chat's
+# rules: the rules every turn shares, this kind of turn's rules, and the context after the
+# history (the clock, to-dos, the notes beside the message). The prompt trim of 2026-11-30 cut
+# them from 1,996 / 4,679 / 1,637 the same morning.
+STABLE_TOKENS = 1_416
+TURN_RULES_TOKENS = 3_512
+CONTEXT_TOKENS = 1_249
 # Each fold adds its facts and topic lines; ``SUMMARY_MAX_CHARS`` (6000) holds it to ~1.5k.
 SUMMARY_FOLD_TOKENS = 120
 SUMMARY_MAX_TOKENS = 1_500

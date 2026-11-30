@@ -89,7 +89,7 @@ def test_the_summary_keeps_the_users_facts_not_the_assistants_warnings() -> None
 def test_a_day_the_chat_named_is_not_dated_again_unless_asked() -> None:
     # "tomorrow, Friday, November 20, 2026" in 50 of 80 replies; asked for the date, still whole.
     assert KNOWN_DAY_RULE in format_now_awareness("Africa/Nairobi", "en")
-    assert KNOWN_DAY_RULE.endswith("unless they ask for it.")
+    assert KNOWN_DAY_RULE.endswith("unless asked.")
 
 
 def test_lots_of_emoji_still_fit_their_line() -> None:

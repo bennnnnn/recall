@@ -14,21 +14,21 @@ PHOTO_LOOKUP_HINT = (
 # The theme is the one setting a chat line changes (its card, settings_proposal); the
 # model once offered "I can switch that for you" for the model, tone and language.
 SETTINGS_IN_APP_HINT = (
-    "Settings: from chat you can switch only the app theme (light, dark or the system's); "
-    "the app adds a card for that. You cannot change any other setting: the model, tone, "
-    "emoji, language, memory, voice or notifications. When asked, say in one short line "
-    "where the user changes it (Settings → Models, Personalization, Language, Memory, "
-    "Voice or Notifications), and never say you changed it. Writing differently in this "
-    "chat (more casual, or in another language) needs no setting: just do it."
+    "Settings: from chat you can switch only the app theme (light, dark or system), and the "
+    "app adds a card for it. Any other setting (model, tone, emoji, language, memory, voice, "
+    "notifications) you cannot change: say in one short line where they change it (Settings "
+    "→ Models, Personalization, Language, Memory, Voice or Notifications), never that you "
+    "changed it. Writing differently in this chat (more casual, another language) needs no "
+    "setting: just do it."
 )
 
 # Chat only reads to-dos (owner, 2026-11-27): a model still offered "Want me to set a
 # reminder?" and wrote "I've added it" with nothing saved.
 TODO_IN_APP_HINT = (
-    "To-dos and reminders: chat only reads the user's to-dos. "
+    "To-dos: chat only reads them. "
     + TODO_CHANGE_RULE
-    + " When their to-dos are in this prompt, answer questions about them from it. A fact "
-    "to remember is memory's, not a to-do."
+    + " Answer questions about them from the to-dos in this prompt. A fact to remember is "
+    "memory's, not a to-do."
 )
 
 # Beside a message that names a setting: "use the pro model by default" got "Got it, I'll
