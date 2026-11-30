@@ -61,12 +61,14 @@ describe("nextReminderChange", () => {
     expect(nextReminderChange(todos, pastDue)).toBe(Math.min(midnight, Date.parse("2026-10-25T07:00:00.000Z")));
   });
 
-  it("is null when no open reminder has a due time", () => {
-    const todos = [
-      todo("done", "2026-10-25T09:00:00.000Z", true),
-      todo("someday", null),
-    ];
-    expect(nextReminderChange(todos, START)).toBeNull();
+  it("is null when no to-do is dated or done", () => {
+    expect(nextReminderChange([todo("someday", null)], START)).toBeNull();
+  });
+
+  it("is the next local midnight when a to-do is done: its day group changes then", () => {
+    const todos = [todo("done", "2026-10-25T09:00:00.000Z", true), todo("someday", null)];
+    const midnight = new Date(START.getFullYear(), START.getMonth(), START.getDate() + 1);
+    expect(nextReminderChange(todos, START)).toBe(midnight.getTime());
   });
 
   it("is the next local midnight once every due time has passed", () => {

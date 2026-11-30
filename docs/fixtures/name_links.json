@@ -1,5 +1,5 @@
 {
-  "about": "Where a name the reply marks to look up, [Name](check \"City\"), opens when no search result is its own site: a Google Maps search for the name and its city when it gives one, else a Google search for the name, each encoded as encodeURIComponent encodes it with its brackets escaped too, so the saved link's own brackets stay balanced. The server alone places it (apps/api/app/modules/chat/name_links.py, reply_links.py, test_reply_links.py); while the reply streams the phone draws a mark as its words (apps/mobile/lib/markdown/replyLinks.ts). `markdown` holds whole marked links as the reply writes them and the address the server writes for each. `untouched` holds text the server leaves exactly as written and the phone draws with no link: maths whose brackets look like a link ($\\\\mathcal{L}[t^2](s)$, a concentration $[A](t)$, an interval), code, and a target that is no web address.",
+  "about": "Where a name the reply marks to look up, [Name](check \"City\"), opens when no search result is its own site: a Google Maps search for the name and its city when it gives one, else a Google search for the name, each encoded as encodeURIComponent encodes it with its brackets escaped too, so the saved link's own brackets stay balanced. The server alone places it (apps/api/app/modules/chat/name_links.py, reply_links.py, test_reply_links.py); while the reply streams the phone draws a mark as its words (apps/mobile/lib/markdown/replyLinks.ts). `markdown` holds whole marked links as the reply writes them and the address the server writes for each. `untouched` holds text the server leaves exactly as written and the phone draws with no link: maths whose brackets look like a link ($\\\\mathcal{L}[t^2](s)$, a concentration $[A](t)$, an interval), code, and a target that is no web address. `names` holds link words and whether they name a thing the server links (name_links.is_a_name); the phone reads the same answer to lay a streaming mark out as the saved reply will be (lib/markdown/replyLinks.ts `isLinkableName`).",
   "cases": [
     {
       "id": "restaurant-with-city",
@@ -92,6 +92,52 @@
     {
       "id": "no-web-target",
       "text": "Use [a](b) notation, or see [the intro](#intro) and [Nopa](nopasf.com)."
+    }
+  ],
+  "names": [
+    {
+      "words": "Zuni Café",
+      "name": true
+    },
+    {
+      "words": "**Burma Superstar**",
+      "name": true
+    },
+    {
+      "words": "iPhone 16",
+      "name": true
+    },
+    {
+      "words": "CS50",
+      "name": true
+    },
+    {
+      "words": "ቶሞካ ቡና",
+      "name": true
+    },
+    {
+      "words": "Ben & Jerry’s",
+      "name": true
+    },
+    {
+      "words": "a taqueria",
+      "name": false
+    },
+    {
+      "words": "1",
+      "name": false
+    },
+    {
+      "words": "the city's page",
+      "name": false
+    },
+    {
+      "words": "—",
+      "name": false
+    },
+    {
+      "words": "Read the full guide to every one of the city's best places here",
+      "name": false
     }
   ]
 }

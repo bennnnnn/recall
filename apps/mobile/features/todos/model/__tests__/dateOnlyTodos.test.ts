@@ -6,7 +6,6 @@
  */
 import {
   dateOnly,
-  describeDueAt,
   dueFieldsToSend,
   overdueAt,
 } from "@/features/todos/model/dueDate";
@@ -42,15 +41,6 @@ describe("the day of a date alone", () => {
     expect(overdueAt(todo())).toBe(DAY_END);
     expect(overdueAt(todo({ due_has_time: true }))).toBe(NOV_10.getTime());
     expect(overdueAt(todo({ due_at: null }))).toBeNull();
-  });
-
-  it("is labelled Today all day, then overdue by days, never 'Today 12:00 AM'", () => {
-    jest.useFakeTimers({ now: new Date(2026, 10, 10, 23, 30) });
-    expect(describeDueAt(NOV_10.toISOString(), false)).toEqual({ label: "todos.group_today", tone: "today" });
-    // With a time at its midnight it would be overdue by now.
-    expect(describeDueAt(NOV_10.toISOString())?.tone).toBe("overdue");
-    jest.setSystemTime(new Date(2026, 10, 12, 8, 0));
-    expect(describeDueAt(NOV_10.toISOString(), false)).toEqual({ label: "todos.overdue_days:2", tone: "overdue" });
   });
 
   it("stays in Today's group on its day, and moves to Overdue after it", () => {

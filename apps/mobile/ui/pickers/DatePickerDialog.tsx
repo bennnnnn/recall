@@ -57,8 +57,8 @@ type Props = {
   /** The day to start from. Its time of day is kept in the result. */
   value: Date;
   /**
-   * A "none" switch under the month ("No date"): words at first; tapped, a lit chip, no day
-   * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, words again.
+   * A "none" switch under the month ("No date"): a grey chip at first; tapped, a lit chip, no day
+   * selected, and OK answers `onConfirmNone`; tapped again, or a day tapped, grey again.
    */
   none?: { label: string; onConfirm: () => void };
   onConfirm: (date: Date) => void;

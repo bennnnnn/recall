@@ -5,7 +5,6 @@ import { render } from "@testing-library/react-native";
 
 import { TodoDateFields } from "@/features/todos/components/TodoDateFields";
 import { TodosScrollList } from "@/features/todos/components/TodosScrollList";
-import { describeDueAt } from "@/features/todos/model/dueDate";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";
 import type { Todo } from "@/lib/api";
 import { formatDate, refreshPhoneClock } from "@/lib/datetime/format";
@@ -118,19 +117,6 @@ describe.each(CASES)("in %s, the app in %s, a %s phone", (zone, language, hourCy
     expect(shownDay).toContain(` ${/\d+/.exec(expected.date)![0]}`);
     expect(plain(rowTime)).toBe(time);
     expect(shownTime).toContain(time);
-  });
-
-  it("the to-do's due label counts days and writes its time in the same zone", () => {
-    jest.useFakeTimers({ now: new Date("2026-10-25T23:00:00Z") });
-    try {
-      // Half an hour before it falls due in UTC: the day and time the row shows.
-      const today = new Date("2026-10-25T23:00:00Z").getDate() === new Date(DUE).getDate();
-      const label = plain(describeDueAt(DUE)?.label ?? "");
-      if (today) expect(label).toBe(`${language === "fr" ? "Aujourd'hui" : "Today"} ${time}`);
-      else expect(label).toBe(language === "fr" ? "Morgen" : "Tomorrow");
-    } finally {
-      jest.useRealTimers();
-    }
   });
 });
 

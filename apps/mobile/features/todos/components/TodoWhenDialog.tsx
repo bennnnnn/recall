@@ -48,7 +48,9 @@ function startOfToday(): Date {
  * A new to-do's when, in one calendar: the days, then Time and Repeat under them. Time opens
  * the clock and Repeat the repeat choices; each comes back to the calendar with the day kept.
  * OK sets all three; Cancel leaves the to-do as it was. "No date" and "No time" are switches in
- * the windows: on, OK takes the date (or the time) off.
+ * the windows: on, OK takes the date (or the time) off. With No date on, the Time and Repeat
+ * rows are off (OK drops them too), so the calendar is never left with it on: coming back
+ * would start the calendar over, No date off.
  */
 export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Props) {
   const { t } = useTranslation();
@@ -101,19 +103,21 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
         })}
         onCancel={onClose}
         testID="todo-when"
-        footer={(draft) => (
+        footer={(draft, noDate) => (
           <View>
             <WhenRow
               icon="clock"
               label={t("todos.time_label")}
-              value={pending.hasTime ? formatDate(pending.date, "time") : t("todos.no_time")}
+              value={pending.hasTime && !noDate ? formatDate(pending.date, "time") : t("todos.no_time")}
+              disabled={noDate}
               onPress={() => { keepDay(draft); setStep("time"); }}
               testID="todo-when-time"
             />
             <WhenRow
               icon="repeat"
               label={t("todos.repeat_label")}
-              value={t(repeatMessageKey(pending.repeat))}
+              value={t(repeatMessageKey(noDate ? null : pending.repeat))}
+              disabled={noDate}
               onPress={() => { keepDay(draft); setStep("repeat"); }}
               testID="todo-when-repeat"
             />
@@ -150,10 +154,11 @@ export function TodoWhenDialog({ visible, due, repeat, onConfirm, onClose }: Pro
 }
 
 /** A row under the days: what it sets, its value, and a chevron to the window that sets it. */
-function WhenRow({ icon, label, value, onPress, testID }: {
+function WhenRow({ icon, label, value, disabled = false, onPress, testID }: {
   icon: IconName;
   label: string;
   value: string;
+  disabled?: boolean;
   onPress: () => void;
   testID: string;
 }) {
@@ -161,13 +166,15 @@ function WhenRow({ icon, label, value, onPress, testID }: {
   const s = useMemo(() => makeStyles(C), [C]);
   return (
     <Pressable
-      style={({ pressed }) => [s.row, pressed && s.pressed]}
+      style={({ pressed }) => [s.row, pressed && s.pressed, disabled && s.disabled]}
+      disabled={disabled}
       onPress={() => {
         selection();
         onPress();
       }}
       accessibilityRole="button"
       accessibilityLabel={`${label}, ${value}`}
+      accessibilityState={{ disabled }}
       testID={testID}
     >
       <Icon name={icon} size={IconSize.sm} color={C.textSecondary} />
@@ -182,6 +189,7 @@ function makeStyles(C: Theme) {
   return StyleSheet.create({
     row: { flexDirection: "row", alignItems: "center", gap: Space.sm, minHeight: Space.minTouch },
     pressed: { opacity: 0.7 },
+    disabled: { opacity: 0.4 },
     label: { ...Type.body, color: C.text, flex: 1 },
     value: { ...Type.secondary, ...Weight.medium, color: C.primary, flexShrink: 1 },
   });
