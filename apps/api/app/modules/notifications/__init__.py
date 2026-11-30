@@ -24,8 +24,9 @@ _EXPORTS = {
     "enqueue_welcome_email": ("jobs", "enqueue_welcome_email"),
     "enqueue_purchase_receipt": ("jobs", "enqueue_purchase_receipt"),
 }
-# The schedulers in background/ run these: due reminders by push, and by email.
-_MODULE_EXPORTS = ("push", "reminder_email")
+# The schedulers in background/ run these: due reminders and engagement pushes.
+# Chat notes what they need as a turn ends and a chat is read (``engagement_state``).
+_MODULE_EXPORTS = ("push", "engagement", "engagement_state")
 __all__ = [*_EXPORTS, *_MODULE_EXPORTS]
 
 

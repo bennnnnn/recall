@@ -74,8 +74,8 @@ async def test_detected_but_unextractable_problem_has_final_local_clarification_
     assert prepared[-2]["role"] == "system"
     assert prepared[-2]["content"].endswith(MATH_REPLY_POLICY)
     assert "No verified solver result is available" in prepared[-2]["content"]
-    assert "ask at most one necessary clarification question" in prepared[-2]["content"]
-    assert "Do not assume missing dimensions" in prepared[-2]["content"]
+    assert "at most one clarifying question" in prepared[-2]["content"]
+    assert "never assumed dimensions" in prepared[-2]["content"]
 
 
 @pytest.mark.asyncio
@@ -96,10 +96,8 @@ async def test_verified_result_keeps_request_aware_policy_after_the_solver_work(
     assert content.startswith(verified.text)
     assert content.endswith(MATH_REPLY_POLICY)
     assert MATH_REPLY_POLICY not in verified.text
-    assert "If the user requests a derivation, explanation, proof, or examples" in content
-    assert (
-        "For hints or practice, give a focused hint without revealing the full solution" in content
-    )
+    assert "Give a derivation, explanation, proof or examples when asked" in content
+    assert "for hints or practice, a focused hint without the full solution" in content
     assert prepared[-1]["content"] == query
 
 

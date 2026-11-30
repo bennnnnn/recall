@@ -11,11 +11,13 @@ import json
 import logging
 from collections.abc import AsyncIterator, Callable, Coroutine
 from contextlib import suppress
+from datetime import UTC, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, model_serializer
 
 from app.core.background_tasks import create_background_task
+from app.core.redis import get_redis_client
 from app.exceptions import (
     RATE_LIMITED_CODE,
     AttachmentValidationError,
@@ -33,6 +35,7 @@ from app.gateways.litellm_gateway import ModelUnavailableError
 from app.modules.chat.late_photo import answer_photo_event
 from app.modules.chat.stream_accum import Completion
 from app.modules.chat.turn_outcome import TurnOutcome, TurnUsage
+from app.modules.notifications.engagement_state import note_unseen_reply
 from app.modules.web_search import SearchSource
 
 logger = logging.getLogger(__name__)
@@ -354,18 +357,38 @@ def settled_turn_event(
     ).model_dump()
 
 
-async def persist_finalize_if_pending(outcome: TurnOutcome) -> None:
-    """Await a still-pending DB finalize after the transport drops.
+async def settle_after_transport(outcome: TurnOutcome, *, note: bool = True) -> None:
+    """Await a still-pending DB finalize after the transport drops, and note a reply
+    its client never got.
 
     SSE and WS success paths pop and wait for ``done``. If the client closes
     first, that wait never runs — call this from a ``finally`` so a partial
     assistant row is still committed (quota refund + title job included).
+    A complete reply (a picture's too) that saved after its client left is read
+    by nobody yet: the answer-ready push owes it (``notifications.engagement``).
     """
     finalize_db_task = pop_finalize_tasks(outcome)
-    if finalize_db_task is None:
+    if finalize_db_task is not None:
+        with suppress(Exception):
+            await await_finalize_commit(finalize_db_task)
+    stopped = outcome.completion not in (None, "complete")
+    # Seen: its done reached a phone in the foreground (``client_away``: in the background).
+    seen = outcome.client_got_done and not outcome.client_away
+    if not note or outcome.message_id is None or seen or stopped:
         return
-    with suppress(Exception):
-        await await_finalize_commit(finalize_db_task)
+    await note_unseen_reply(get_redis_client(), outcome.message_id, now=datetime.now(UTC))
+
+
+def settle_when_done(producer: asyncio.Future[Any], outcome: TurnOutcome) -> None:
+    """``settle_after_transport`` on a task of its own once the turn's producer is done, for
+    a transport whose own cleanup is cancelled at every await (a disconnected SSE response):
+    the reply that saves after its client left is still noted for the answer-ready push."""
+
+    async def settle() -> None:
+        await asyncio.wait({producer})
+        await settle_after_transport(outcome)
+
+    create_background_task(settle(), name="settle_after_transport")
 
 
 def build_related_prompts_event(message_id: str, prompts: list[str]) -> dict[str, Any]:

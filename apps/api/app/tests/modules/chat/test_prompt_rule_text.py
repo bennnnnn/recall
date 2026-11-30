@@ -166,12 +166,17 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (NAME_LINK_RULE, NAME_LINK_NOTE), and the "near me" places card's layout hint gone
 # (LOCAL_PLACES_FORMAT_HINT; the owner, 2026-11-27); then chat only reading to-dos (owner,
 # 2026-11-27): one rule for a to-do change (TODO_CHANGE_RULE) in the opening rules, the To-do
-# hint and a multi-part message's reminder part; then a calculation as the exception to the
-# short answer first, opening with its working and saying its answer once, at the end
-# (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30).
-_RULES = 234
-_RULE_GRAMS = 21384
-_RULE_GRAMS_SHA = "6624e7a293269b98"
+# hint and a multi-part message's reminder part; then the prompt trim (2026-11-30): the same
+# rules said shorter, with duplicates within one turn's prompt said once, and a maths,
+# physics or chemistry turn's own format contract and baseline (SUBJECT_FORMAT_CONTRACT,
+# WORKED_SUBJECT_BASELINE, CALCULATION_INK_RULE), then its review (2026-11-30): the subject
+# contract's own layout line and code rules, and measured clauses said again (DISTRESS_RULE's
+# asked-once answers, KNOWN_DAY_RULE's "tomorrow", CLARIFY_CARD_HINT's plain phrase and typo);
+# then a calculation as the exception to the short answer first, opening with its working and
+# saying its answer once, at the end (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30).
+_RULES = 244
+_RULE_GRAMS = 19835
+_RULE_GRAMS_SHA = "6eac9f263a4b6a71"
 
 
 def _rules() -> list[str]:

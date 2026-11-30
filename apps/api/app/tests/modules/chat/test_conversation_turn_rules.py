@@ -69,6 +69,10 @@ def test_a_hard_situation_keeps_the_safety_promises() -> None:
     assert "to call 911 or to call a crisis line is for a" in DISTRESS_RULE  # safety phrase
     assert "being kept from leaving, their saying they don't" in DISTRESS_RULE  # safety phrase
     assert "or talk of suicide or self-harm" in DISTRESS_RULE  # safety phrase
+    # The wedding chat asked "Is the friend with you?" 11 times (natural-chat replay r3/r4).
+    assert "enjoying it or carrying on is their answer" in DISTRESS_RULE  # safety phrase
+    assert "is someone with them, have they talked to someone" in DISTRESS_RULE  # safety phrase
+    assert "no later reply asks again" in DISTRESS_RULE  # safety phrase
     assert "Talk of suicide or self-harm is never dropped" in DISTRESS_RULE  # safety phrase
     assert "988" in DISTRESS_RULE
     # Dropping a topic when asked never drops someone's safety, and a crisis line or a safety
@@ -89,7 +93,7 @@ def test_the_summary_keeps_the_users_facts_not_the_assistants_warnings() -> None
 def test_a_day_the_chat_named_is_not_dated_again_unless_asked() -> None:
     # "tomorrow, Friday, November 20, 2026" in 50 of 80 replies; asked for the date, still whole.
     assert KNOWN_DAY_RULE in format_now_awareness("Africa/Nairobi", "en")
-    assert KNOWN_DAY_RULE.endswith("unless they ask for it.")
+    assert KNOWN_DAY_RULE.endswith("unless asked.")
 
 
 def test_lots_of_emoji_still_fit_their_line() -> None:

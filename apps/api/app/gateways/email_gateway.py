@@ -4,14 +4,11 @@ Provider is Resend (https://resend.com) when ``resend_api_key`` is configured.
 With no key in development or test, :func:`deliver_email` logs the message instead
 so the rest of the pipeline (job enqueue, templates, locale selection) is
 exercised without any external account. Anywhere else a missing key means the
-email is not sent: ``deliver_email`` says SKIPPED, the reminder scheduler does not
-start, and the API tells the app email reminders are unavailable. (The mock
-used to report success in production too, so reminders were marked sent and
-never delivered.) Sending is best-effort: a failure is logged and never raised
-into the caller (transactional email must not break auth or the chat path).
-``deliver_email`` says why a send failed, so the reminder cycle can wait out a
-temporary failure and give up on a refused message instead of retrying it every
-minute for two days.
+email is not sent: ``deliver_email`` says SKIPPED. (The mock used to report
+success in production too.) Sending is best-effort: a failure is logged and never
+raised into the caller (transactional email must not break auth or the chat path).
+``deliver_email`` says why a send failed, so a job can retry a temporary failure
+and give up on a refused message.
 """
 
 from __future__ import annotations
@@ -54,7 +51,7 @@ def warn_if_unavailable(settings: Settings) -> None:
     if settings.email_enabled and not can_send(settings):
         logger.warning(
             "EMAIL_ENABLED=true but RESEND_API_KEY is not set (ENVIRONMENT=%s): welcome, "
-            "receipt and reminder emails are not sent and the app hides email reminders. "
+            "receipt emails are not sent. "
             "Set RESEND_API_KEY, or EMAIL_ENABLED=false to silence this.",
             settings.environment,
         )
@@ -85,8 +82,6 @@ class EmailOutcome(StrEnum):
 @dataclass(frozen=True)
 class EmailResult:
     outcome: EmailOutcome
-    # The provider's Retry-After on a 429, in seconds.
-    retry_after: float | None = None
 
     @property
     def sent(self) -> bool:
@@ -123,8 +118,7 @@ async def deliver_email(
             )
             return EmailResult(EmailOutcome.SKIPPED)
         # Dev / no-provider path: log that the flow ran, but not the subject or
-        # body. A reminder email's subject is the reminder itself, and
-        # transactional emails carry PII that shouldn't sit in INFO logs.
+        # body: transactional emails carry PII that shouldn't sit in INFO logs.
         logger.info(
             "MOCK transactional email to=%s subject_chars=%d chars=%d",
             to_label,
@@ -168,7 +162,7 @@ def _result(response: httpx.Response, to_label: str) -> EmailResult:
         return EmailResult(EmailOutcome.SENT)
     if status == 429:
         logger.warning("Transactional email throttled to=%s", to_label)
-        return EmailResult(EmailOutcome.RETRY, retry_after=_retry_after(response))
+        return EmailResult(EmailOutcome.RETRY)
     if 400 <= status < 500:
         error_name, message = _error_body(response)
         if _account_or_sender_error(status, error_name, message):
@@ -224,11 +218,3 @@ def _account_or_sender_error(status: int, error_name: str, message: str) -> bool
     if status in _ACCOUNT_STATUSES or error_name in _SENDER_ERROR_NAMES:
         return True
     return status == 422 and bool(_SENDER_FIELD.search(message))
-
-
-def _retry_after(response: httpx.Response) -> float | None:
-    try:
-        seconds = float(response.headers.get("Retry-After", ""))
-    except ValueError:
-        return None
-    return seconds if seconds > 0 else None

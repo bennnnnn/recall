@@ -3,7 +3,7 @@
 The worker (`app/worker_main.py`) has no HTTP surface. This exposes a single
 `/health/ready` endpoint (on `settings.worker_health_port`) that reports ready
 only when Redis is reachable, the job-loop task is alive, AND any started
-periodic schedulers (push / email / reaper / billing) have not died or gone
+periodic schedulers (push / engagement / reaper / billing) have not died or gone
 stale. Fly uses it to gate deploys and shows it in `fly checks list` and its
 metrics, where an alert can watch it. A failing check does NOT restart the
 Machine (Fly restarts only on process exit), so `worker_main` itself exits when

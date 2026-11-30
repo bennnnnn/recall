@@ -225,6 +225,54 @@ describe("useChatSend", () => {
     expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
   });
 
+  // Retry over the composer sends the line that was stopped, not whatever the composer holds.
+  it("hands the offline notice a retry that sends the stopped line, by the newest send", async () => {
+    const sendMessage = sent();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      await current.handleSend("Tell me more", { leaveComposer: true });
+    });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    expect(typeof retry).toBe("function");
+    inputRef.current = "an unrelated draft";
+    await act(async () => {
+      await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      retry();
+      await Promise.resolve();
+    });
+    expect(onOfflineBlocked).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalled();
+    expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Tell me more");
+    expect(JSON.stringify(sendMessage.mock.calls[0])).not.toContain("an unrelated draft");
+  });
+
+  // A scan's caption stays in the composer: Retry sends the composer as the user left it.
+  it("hands a retry that sends what the composer holds for a send that stayed in it", async () => {
+    const sendMessage = sent();
+    let view: Awaited<ReturnType<typeof render>> | undefined;
+    await act(async () => {
+      view = await render(<Probe offline chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      await current.handleSend("Solve this");
+    });
+    const retry = onOfflineBlocked.mock.calls[0][0] as () => void;
+    inputRef.current = "Solve this using substitution";
+    await act(async () => {
+      await view?.rerender(<Probe chatId="chat-1" sendMessage={sendMessage} />);
+    });
+    await act(async () => {
+      retry();
+      await Promise.resolve();
+    });
+    expect(JSON.stringify(sendMessage.mock.calls[0])).toContain("Solve this using substitution");
+  });
+
   // A clarify card's button stays live when its picks did not go out.
   it("says whether the send went out: not offline, yes once its bubble painted", async () => {
     await act(async () => {

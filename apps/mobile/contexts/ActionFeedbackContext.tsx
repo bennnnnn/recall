@@ -12,6 +12,7 @@ import { StyleSheet, View } from "react-native";
 import { ActionBanner, type ActionBannerAppearance } from "@/ui/feedback/ActionBanner";
 import {
   ActionFeedbackContext,
+  type ActionFeedbackAction,
   type ActionFeedbackApi,
   type ActionFeedbackOptions,
   type ActionFeedbackTone,
@@ -24,6 +25,7 @@ type FeedbackItem = {
   message: string;
   tone: ActionFeedbackTone;
   icon: IconName;
+  action?: ActionFeedbackAction;
 };
 
 const DEFAULT_ICONS: Record<ActionFeedbackTone, IconName> = {
@@ -56,6 +58,7 @@ export function ActionFeedbackProvider({
       message,
       tone,
       icon: options.icon ?? DEFAULT_ICONS[tone],
+      action: options.action,
     });
     if (options.haptic === false || tone === "info") return;
     if (tone === "success") notifySuccess();
@@ -109,6 +112,7 @@ export function ActionFeedbackProvider({
             message={item.message}
             icon={item.icon}
             tone={item.tone}
+            action={item.action}
             appearance={appearance}
             onDismiss={dismissHere}
           />

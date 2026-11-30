@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { useAccountSession } from "@/contexts/accountSession";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
@@ -34,7 +34,8 @@ type FileState = {
  * file is read, so a run that has not read it never writes over the drafts it holds.
  * Returns `saveSoon`: after typing settles, or at once when `now` (an emptied field is a
  * sent draft, which must not come back if the app is closed next); and `noteEdited`, for
- * each thread this run writes: its text is newer than the file's, even emptied.
+ * each thread this run writes: its text is newer than the file's, even emptied; and `loaded`,
+ * once this account's file has been read (what is handed to a composer waits for it).
  */
 export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft }: Options) {
   const { account, getToken } = useAccountSession();
@@ -42,6 +43,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   const file = useRef<FileState>({ owner: null, account: null, loaded: false, timer: null });
   const edited = useRef(new Set<string>());
   const noteEdited = useCallback((key: string) => { edited.current.add(key); }, []);
+  const [loaded, setLoaded] = useState(false);
 
   const saveNow = useCallback(() => {
     const state = file.current;
@@ -70,6 +72,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
     const state = file.current;
     Object.assign(state, { owner, account, loaded: false });
     edited.current.clear();
+    setLoaded(false);
     if (!owner) return;
     let cancelled = false;
     void draftFile().then((stored) => stored.readComposerDrafts(owner)).then((saved) => {
@@ -90,6 +93,7 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
       const open = saved.get(openKey);
       if (open && !edited.current.has(openKey) && !inputRef.current) restoreOpenDraft(open);
       state.loaded = true;
+      setLoaded(true);
     });
     return () => { cancelled = true; };
   }, [account, getToken, draftsRef, threadKeyRef, inputRef, restoreOpenDraft]);
@@ -101,5 +105,5 @@ export function useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, rest
   // So does leaving the chat screen.
   useEffect(() => saveNow, [saveNow]);
 
-  return { saveSoon, noteEdited };
+  return { saveSoon, noteEdited, loaded };
 }

@@ -55,6 +55,7 @@ const retryChatError = jest.fn();
 const dismissChatError = jest.fn();
 const stopGeneration = jest.fn();
 const toggleVoiceInput = jest.fn(async () => undefined);
+const onOfflineBlocked = jest.fn();
 const cancelVoiceInput = jest.fn();
 const openLiveTalk = jest.fn();
 const openMathScanner = jest.fn();
@@ -74,7 +75,7 @@ const router = {
   push: jest.fn(),
 } as never;
 
-function useHarness(streaming: boolean, messages: Message[], replySaving = false) {
+function useHarness(streaming: boolean, messages: Message[], replySaving = false, isOffline = false) {
   const bodyProps = useChatScreenBodyProps({
     styles,
     theme: lightTheme,
@@ -153,7 +154,8 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
     retryChatError,
     upgrade: { visible: false, source: "other", open: openUpgrade, close: closeUpgrade },
     isPaid: false,
-    isOffline: false,
+    isOffline,
+    onOfflineBlocked,
     streaming,
     replySaving,
     sendBusy: false,
@@ -205,6 +207,16 @@ describe("useChatScreenBodyProps", () => {
     const { result } = await renderHook(() => useHarness(false, [message]));
     expect(result.current.bodyProps.composer.onPasteAsFile).toBe(attachPastedText);
     expect(result.current.bodyProps.composer.onNotice).toBe(showActionBanner);
+  });
+
+  // Offline, the mic and live talk say why (the notice with Retry) instead of doing nothing.
+  it("routes the mic and live talk to the offline notice while offline", async () => {
+    const online = await renderHook(() => useHarness(false, [message]));
+    expect(online.result.current.bodyProps.composer.onVoicePress).toBe(toggleVoiceInput);
+    expect(online.result.current.bodyProps.composer.onLiveTalkPress).toBe(openLiveTalk);
+    const offline = await renderHook(() => useHarness(false, [message], false, true));
+    expect(offline.result.current.bodyProps.composer.onVoicePress).toBe(onOfflineBlocked);
+    expect(offline.result.current.bodyProps.composer.onLiveTalkPress).toBe(onOfflineBlocked);
   });
 
   it("tells the composer when the reply is only saving, so Send is offered then", async () => {

@@ -39,8 +39,10 @@ export type User = {
   memory_enabled: boolean;
   memory_include_sensitive?: boolean;
   push_notifications_enabled: boolean;
-  /** Each push kind's own switch, under the master one. */
+  /** Each push kind's own switch, under the master one: to-do reminders, and the engagement
+   * pushes (an answer that finished after the phone left, a nudge back after a quiet spell). */
   push_reminders_enabled?: boolean;
+  push_engagement_enabled?: boolean;
   /** Live talk's voice; null is the server default. */
   tts_voice?: UserVoice | null;
   /**
@@ -51,9 +53,6 @@ export type User = {
   reply_voice?: string | null;
   /** The voice a reply in the app's language really plays in, picked or not (server-made). */
   reply_voice_heard?: string | null;
-  email_reminders_enabled?: boolean;
-  /** False when the server cannot send email (no provider set up): hide the switch. */
-  email_reminders_available?: boolean;
   reminder_lead_minutes: number;
   locale: string;
   timezone: string;

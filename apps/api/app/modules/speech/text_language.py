@@ -3,9 +3,9 @@
 
 Listen picks its voice model by the language of the text it plays, not the app's: a reply can
 be in another language than the app (a Spanish answer in an English app). The phone sends a
-reply in clips of about 150 characters, the first a "lead"; the lead's language is kept for
-the reply (``clip_language``), so one reply is never read in two voices because a later clip
-holds only numbers or a name.
+reply in clips, the first a "lead"; the lead's language (``lead_language``) decides the voice
+of the whole reading, and every later clip is read in it (``ListenReading``), so one reply is
+never read in two voices.
 
 A language is named only on plain evidence, else None and the any-language model reads it:
 
@@ -13,8 +13,8 @@ A language is named only on plain evidence, else None and the any-language model
 * a Latin-script language when every letter is Latin and its own common words make up a
   real share of the text, far ahead of every other language's.
 
-A clip too short or too plain to tell ("Divide both sides by 3.") plays in its reply's
-language, or the app's, when nothing in it says otherwise (``clip_language``).
+A lead too short or too plain to tell ("Divide both sides by 3.") plays in the app's
+language when nothing in it says otherwise (``lead_language``).
 
 Each word is in one list only, and a word another listed language writes in everyday text,
 English above all, is in none: "de", "que", "a", "no", "mais", "das", "dos" and "les" are in
@@ -37,9 +37,6 @@ import unicodedata
 from collections import Counter
 
 from app.services.text_normalize import straighten_apostrophes
-
-# A reply whose lead could not be told: every clip of it goes to the any-language model.
-UNSURE = ""
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 # A dot inside a token makes it a web address or a file name ("example.com", "main.py"): no
@@ -190,28 +187,18 @@ def _uncontested(text: str, language: str) -> bool:
     return not set(hits) - {language}
 
 
-def clip_language(
-    text: str, reply_language: str | None, app_language: str | None = None
-) -> str | None:
-    """The language one clip of a reply is read in.
+def lead_language(text: str, app_language: str | None = None) -> str | None:
+    """The language a reading is read in, from its lead clip (or a reply in one clip).
 
-    ``reply_language`` is what the reply's lead clip played in: None when there is no record
-    of it (the lead itself, a reply in one clip, or the record expired), ``UNSURE`` when the
-    any-language model played the lead, which keeps the whole reply on it. ``app_language``
-    is the app's locale, the phone's ``language``.
-
-    A clip that plainly reads as a language is read in it (a rest clip only when that is its
-    reply's language). One whose words are too few to tell follows its reply's language, or
-    with no record the app's, when nothing in it says otherwise (``_uncontested``): no word
-    of another listed language, no letter of another script. Else it goes, alone, to the
-    any-language model.
+    ``app_language`` is the app's locale, the phone's ``language``. A lead that plainly reads
+    as a language is read in it. One whose words are too few to tell takes the app's language
+    when nothing in it says otherwise (``_uncontested``): no word of another listed language,
+    no letter of another script. Else None, and the any-language model reads the reading.
     """
-    if reply_language == UNSURE:
-        return None
     own = text_language(text)
     if own is not None:
-        return own if reply_language in (None, own) else None
-    expected = reply_language or _app_code(app_language)
+        return own
+    expected = _app_code(app_language)
     if expected and _uncontested(text, expected):
         return expected
     return None

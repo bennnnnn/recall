@@ -24,6 +24,7 @@ import { useEnsureChatId } from "@/features/chat/hooks/useEnsureChatId";
 import { useMathScanSend } from "@/features/chat/hooks/useMathScanSend";
 import { useRestoreFailedSend, type SendTurn } from "@/features/chat/hooks/useRestoreFailedSend";
 import { useSendAttachment } from "@/features/chat/hooks/useSendAttachment";
+import { useQueuedComposerInput } from "@/features/chat/hooks/useQueuedComposerInput";
 import type { SendTurnStart } from "@/features/chat/hooks/useTurnStart";
 import { composerThreadKey } from "@/features/chat/model/composerThreadDraft";
 import type { ImageGenSubmit } from "@/features/images/hooks/useImageGeneration";
@@ -32,10 +33,6 @@ import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { hideSendUpload } from "@/features/chat/model/sendUpload";
 import { discardDraftAttachment } from "@/features/attachments/model/attachments";
-import {
-  subscribeComposerAttachmentQueue,
-  takeQueuedComposerAttachment,
-} from "@/features/attachments/model/pendingComposerAttachment";
 import type { Translate } from "@/lib/i18n/translate";
 
 type Router = ReturnType<typeof useRouter>;
@@ -88,7 +85,8 @@ type Options = {
   t: Translate;
   onStreamBusy?: () => void;
   /** Soft offline cue (toast) — prefer over a blocking Alert; draft stays in the composer. */
-  onOfflineBlocked?: () => void;
+  /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
+  onOfflineBlocked?: (retry?: () => void) => void;
   isOffline: boolean;
   /** A free plan's messages are used up for today: no send leaves (the banner says why). */
   quotaBlocked?: boolean;
@@ -205,16 +203,7 @@ export function useChatSend({
     composerThread, session, switchThread, getThreadKey, switchAttachmentThread, resetForNewSession,
     resetAttachmentDrafts, setAttachSheetOpen, setMathScannerOpen,
   ]);
-  const signedIn = Boolean(token);
-  useEffect(() => {
-    const applyQueued = () => {
-      if (!signedIn || session !== getSessionGeneration()) return;
-      const next = takeQueuedComposerAttachment(composerThread);
-      if (next) replacePendingAttachment(next);
-    };
-    applyQueued();
-    return subscribeComposerAttachmentQueue(applyQueued);
-  }, [composerThread, signedIn, session, replacePendingAttachment]);
+  useQueuedComposerInput({ composerThread, signedIn: Boolean(token), session, replacePendingAttachment });
   const restoreFailedSend = useRestoreFailedSend({
     token, editThread, newMessageCountRef, pendingAttachmentRef, setPendingAttachment,
     stashAttachmentForThread, setPendingOutboundId, sendInFlightRef, setSendPhase, t,
@@ -316,7 +305,7 @@ export function useChatSend({
     pendingAttachmentRef, setPendingAttachment, setPendingOutboundId, sendInFlightRef, setSendPhase,
     restoreFailedSend, sendToNewChat,
   });
-
+  const retrySend = useRef<(text?: string, options?: SendLineOptions) => Promise<boolean>>(async () => false);
   /** False when the send was refused before its bubble painted (offline, another send preparing). */
   const handleSend = useCallback(
     async (overrideText?: string, options?: SendLineOptions): Promise<boolean> => {
@@ -339,9 +328,8 @@ export function useChatSend({
         creating: creatingRef.current,
         attachPicking: attachPickInFlightRef.current,
       });
-      // Offline keeps the draft; banner + dimmed send already signal it. A modal
-      // Alert feels unfinished without a send queue — use a soft toast instead.
-      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: onOfflineBlocked });
+      // Offline keeps the draft; Retry sends a tapped line again, else what the composer holds.
+      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(() => void retrySend.current(options?.leaveComposer ? overrideText : undefined, options)) });
       if (verdict === "streaming") onStreamBusy?.();
       if (verdict !== "send") return false;
       tap();
@@ -394,6 +382,7 @@ export function useChatSend({
     ],
   );
 
+  useLayoutEffect(() => { retrySend.current = handleSend; });
   // A tapped line (a follow-up, a clarify card's picks) leaves the half-typed draft and file.
   const sendTappedLine = useCallback((line: string) => handleSend(line, { leaveComposer: true }), [handleSend]);
 

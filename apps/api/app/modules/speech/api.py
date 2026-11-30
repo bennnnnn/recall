@@ -24,7 +24,6 @@ from app.modules.speech.gates import (
     require_voice_spend_ok,
     reserve_day_or_raise,
 )
-from app.modules.speech.listen_reply import remember_reply_language, reply_language
 from app.modules.speech.schemas import (
     SPEECH_MAX_AUDIO_BYTES,
     SPEECH_MAX_REQUEST_BYTES,
@@ -36,7 +35,6 @@ from app.modules.speech.schemas import (
     VoicePreviewIn,
     VoicePreviewOut,
 )
-from app.modules.speech.text_language import UNSURE
 from app.modules.speech.tts_followup import (
     normalize_tts_part,
     store_tts_followup,
@@ -110,8 +108,6 @@ async def synthesize_speech(
     # No daily count: every part is charged to the day's token budget by its length.
     charged = await charge_tts_tokens(redis, user, settings, body.text)
 
-    # A rest clip plays in its reply's language unless it says otherwise (``listen_reply``).
-    lead_language = await reply_language(redis, user.id, lead_hash) if part == "rest" else None
     played: list[speech_service.ListenClip] = []
     async with charged as refund:
         alias = speech_service.normalize_tts_alias(body.model)
@@ -121,7 +117,8 @@ async def synthesize_speech(
             language=body.language,
             model_alias=alias,
             reply_voice=user.reply_voice,
-            reply_language=lead_language,
+            # A rest clip plays in the voice its reading's lead chose (``ListenReading``).
+            reading=body.reading if part == "rest" else None,
             on_call=refund.spend,
             on_played=played.append,
         )
@@ -135,20 +132,14 @@ async def synthesize_speech(
             await store_tts_followup(redis, followup_key, body.text)
         # Every clip is paid for by its characters, a rest clip that took no daily slot too.
         for clip in played:
-            # What played, not what was read: a lead tts-1 played keeps the reply on it, and
-            # so does a rest clip Kokoro failed on, so the reply's voice does not come back.
-            if part == "lead":
-                await remember_reply_language(
-                    redis, user.id, tts_lead_hash(body.text), clip.reply_language
-                )
-            elif part == "rest" and clip.fell_back:
-                await remember_reply_language(redis, user.id, lead_hash, UNSURE)
             await quota_service.record_voice_spend(redis, clip.usd)
         return SpeechTtsOut(
             audio_base64=base64.b64encode(audio_bytes).decode("ascii"),
             content_type=content_type,
             model=alias,
             lead_hash=tts_lead_hash(body.text) if part == "lead" else None,
+            # What played, not what was asked: a backup that took over keeps the reading.
+            reading=played[-1].reading if played else None,
         )
 
 

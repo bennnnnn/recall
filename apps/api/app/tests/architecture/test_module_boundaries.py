@@ -17,7 +17,6 @@ def test_todos_runtime_code_has_one_owner() -> None:
         "api.py",
         "classification.py",
         "crud.py",
-        "email_repository.py",
         "models.py",
         "prompt_context.py",
         "prompt_hint.py",
@@ -30,7 +29,6 @@ def test_todos_runtime_code_has_one_owner() -> None:
     assert expected <= {path.name for path in module_root.glob("*.py")}
     assert {
         "test_api.py",
-        "test_email_repository.py",
         "test_recurrence.py",
         "test_repository.py",
         "test_schedule_repository.py",

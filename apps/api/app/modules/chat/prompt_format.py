@@ -66,7 +66,11 @@ from app.modules.chat.prompt_constants import (
 from app.modules.chat.prompt_constants.chart import with_chart_followup
 from app.modules.chat.prompt_constants.clarify import ranking_layout
 from app.modules.chat.prompt_constants.conversation import CONFIRMED_HINT
-from app.modules.chat.prompt_constants.format import ORDINARY_FORMAT_GUIDE
+from app.modules.chat.prompt_constants.format import (
+    ORDINARY_FORMAT_GUIDE,
+    SUBJECT_FORMAT_CONTRACT,
+    WORKED_SUBJECT_BASELINE,
+)
 from app.modules.chat.prompt_constants.lesson_flow import lesson_turn_hint
 from app.modules.chat.prompt_constants.privacy import (
     NO_INVENTED_FACTS_RULE,
@@ -330,7 +334,25 @@ def _format_pack(turn: StyleTurn) -> list[str]:
     viz = [VISUALIZATION_HINTS] if turn.viz_intent else []
     layout = None if turn.multi else _layout_format_hint(turn.query, picks=turn.picks)
     layout = with_chart_followup(layout, turn.chart_data)
-    return [UNIVERSAL_FORMAT_BASELINE, FORMAT_CONTRACT, *viz, *_present(layout)]
+    # Several requests may need a draft or code beside the problem: the whole contract.
+    return [*_format_contract(None if turn.multi else turn.subject), *viz, *_present(layout)]
+
+
+# Subjects whose reply policy states the worked layout itself, one expression per line
+# included. Physics' short policy and chemistry's (only beside its solve) do not, so they
+# keep the calculation layout.
+_WORKED_POLICY_SUBJECTS = frozenset({"math"})
+_SCHOOL_SUBJECTS = frozenset({"math", "physics", "chemistry"})
+
+
+def _format_contract(subject: str | None) -> list[str]:
+    """The baseline and contract: a school subject's without drafting or compare rules,
+    and without the calculation layout its reply policy already states."""
+    if subject in _WORKED_POLICY_SUBJECTS:
+        return [WORKED_SUBJECT_BASELINE, SUBJECT_FORMAT_CONTRACT]
+    if subject in _SCHOOL_SUBJECTS:
+        return [UNIVERSAL_FORMAT_BASELINE, SUBJECT_FORMAT_CONTRACT]
+    return [UNIVERSAL_FORMAT_BASELINE, FORMAT_CONTRACT]
 
 
 def _may_ask_with_card(turn: StyleTurn) -> bool:

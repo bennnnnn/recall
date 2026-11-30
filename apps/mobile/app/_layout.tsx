@@ -23,10 +23,10 @@ import { ChatGoneNotice } from "@/features/chat/components/ChatGoneNotice";
 import { ActionFeedbackProvider } from "@/contexts/ActionFeedbackContext";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
 import { ModelsProvider } from "@/contexts/ModelsContext";
-import { NetworkProvider, useNetwork } from "@/contexts/NetworkContext";
+import { NetworkProvider } from "@/contexts/NetworkContext";
 import { TodosProvider } from "@/features/todos/context/TodosContext";
 import { PushNotificationBootstrap } from "@/features/todos/components/PushNotificationBootstrap";
-import { OfflineFrame } from "@/components/OfflineBanner";
+import { ScreenFrame } from "@/components/ScreenFrame";
 import { DialogHost } from "@/ui/overlay/DialogHost";
 import { preloadFigures } from "@/components/rich/LazyHeavyRich";
 import { useLaunchFonts } from "@/hooks/useLaunchFonts";
@@ -56,16 +56,14 @@ const markSessionRestored = () => markLaunchReady("session");
 
 function RootNavigator() {
   const theme = useTheme();
-  const { status } = useNetwork();
   const { token } = useAuth();
 
   return (
     <>
       <StatusBar style={theme.isDark ? "light" : "dark"} />
-      {/* The banner takes its own room at the top; the screens sit below it, headers and all. */}
-      <OfflineFrame status={status}>
+      <ScreenFrame>
         <AppStack signedIn={Boolean(token)} />
-      </OfflineFrame>
+      </ScreenFrame>
     </>
   );
 }

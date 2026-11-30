@@ -3,8 +3,9 @@ import { AndroidImportance } from "expo-notifications";
 
 import { isExpoGo } from "@/lib/expoRuntime";
 
-/** Installs that send this created the v2 channels, which carry the custom cue. */
-export const TONE_ANDROID_CHANNELS = "tone";
+/** Installs that send this created the v2 channels, which carry the custom cue, and the
+ * updates channel the engagement pushes use (the server's `UPDATES_ANDROID_CHANNELS`). */
+export const UPDATES_ANDROID_CHANNELS = "updates";
 
 /** Bundled in app.json. Android resource name is the basename. */
 const BUNDLED_SOUND = "recall_notify.wav";
@@ -19,6 +20,8 @@ export function notificationSound(): string {
 
 export const AndroidNotificationChannel = {
   reminders: "recall-reminders-v2",
+  // An answer ready, a nudge back: its own channel, so the phone's settings can quiet it alone.
+  updates: "recall-updates",
 } as const;
 
 /** One short pulse. The old pattern was three long buzzes. */
@@ -26,6 +29,7 @@ const REMINDER_VIBRATION_MS = [0, 80] as const;
 
 export async function ensureAndroidNotificationChannels(names: {
   reminders: string;
+  updates: string;
 }): Promise<void> {
   // Android locks a channel's sound at creation, so this id is new.
   // Older reminder and inbox channels stay on the device.
@@ -33,6 +37,13 @@ export async function ensureAndroidNotificationChannels(names: {
   await Notifications.setNotificationChannelAsync(AndroidNotificationChannel.reminders, {
     name: names.reminders,
     importance: AndroidImportance.HIGH,
+    vibrationPattern: [...REMINDER_VIBRATION_MS],
+    enableVibrate: true,
+    sound,
+  });
+  await Notifications.setNotificationChannelAsync(AndroidNotificationChannel.updates, {
+    name: names.updates,
+    importance: AndroidImportance.DEFAULT,
     vibrationPattern: [...REMINDER_VIBRATION_MS],
     enableVibrate: true,
     sound,

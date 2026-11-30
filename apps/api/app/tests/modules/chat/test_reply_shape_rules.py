@@ -66,6 +66,4 @@ def test_no_hint_asks_for_a_generic_offer_line() -> None:
     assert "offering to adjust tone or length" not in EMAIL_DRAFT_HINT
     assert "No offer to adjust tone or length" in EMAIL_DRAFT_HINT
     # The "may be out of date" line is for facts that change, never for settled ones.
-    assert "a settled one (a capital, a formula, history) gets no disclaimer" in (
-        FACT_GROUNDING_HINT
-    )
+    assert "Settled facts (a capital, a formula, history), ideas, plans" in (FACT_GROUNDING_HINT)

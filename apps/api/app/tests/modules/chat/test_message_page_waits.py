@@ -69,3 +69,44 @@ async def test_list_messages_page_waits_only_when_it_reaches_the_newest_row(
         assert events == ["wait", "read"]
     if waits and anchor != "newest":
         assert events == ["read", "wait", "read"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "anchor, reaches_end, noted",
+    [
+        ("newest", True, True),
+        ("before", False, False),  # an older page: the newest reply may still be unread
+        ("after", False, False),
+        ("after", True, True),
+        ("around", True, True),
+    ],
+)
+async def test_a_page_that_reaches_the_newest_row_marks_the_chat_read(anchor, reaches_end, noted):
+    """A reply saved before the phone read the chat's newest rows owes no answer-ready push."""
+
+    async def page_after(*_args, **_kwargs):
+        return [], not reaches_end
+
+    async def page_around(*_args, **_kwargs):
+        return [], False, not reaches_end
+
+    anchors = {"newest": {}, "before": {"before": uuid4()}}
+    anchors |= {"after": {"after": uuid4()}, "around": {"around": uuid4()}}
+    note = AsyncMock()
+    with (
+        patch.object(chats, "get_chat", AsyncMock(return_value=SimpleNamespace(title="T"))),
+        patch.object(finalize_registry, "wait_for_inflight_stream", AsyncMock()),
+        patch.object(finalize_registry, "wait_for_pending_finalize", AsyncMock()),
+        patch.object(
+            conversation_history, "messages_page_before", AsyncMock(return_value=([], False))
+        ),
+        patch.object(conversation_history, "messages_after", side_effect=page_after),
+        patch.object(conversation_history, "messages_around", side_effect=page_around),
+        patch.object(chats, "load_related_prompts", AsyncMock(return_value={})),
+        patch.object(chats, "note_chat_read", note),
+    ):
+        await chats.list_messages_page(
+            AsyncMock(), redis_mock(), SimpleNamespace(id=uuid4()), uuid4(), **anchors[anchor]
+        )
+    assert note.await_count == (1 if noted else 0)

@@ -38,6 +38,9 @@ let controls: PlaybackControls | null = null;
 /** How the reading stops (pronunciation's stopSpeaking): the player's Stop calls it. */
 let stopper: (() => void) | null = null;
 let chunk = { index: 0, count: 1 };
+/** The clip this reading started at: a Retry goes on from a later one, and the bar and the
+ * time both count from there. -1 until the first clip is named. */
+let fromClip = -1;
 let lastId = 0;
 /** The finished clips' length, and the one playing (from its status), in ms. */
 let heardClipsMs = 0;
@@ -48,6 +51,7 @@ export function startReadAloud(messageId: string, stop?: () => void): number {
   controls = null;
   stopper = stop ?? null;
   chunk = { index: 0, count: 1 };
+  fromClip = -1;
   heardClipsMs = 0;
   clipMs = 0;
   lastId += 1;
@@ -99,7 +103,14 @@ export function readAloudClipEnded(): void {
 
 /** Which clip of how many plays next; progress counts the clips before it as heard. */
 export function readAloudChunk(index: number, count: number): void {
+  if (fromClip < 0) fromClip = index;
   chunk = { index, count: Math.max(1, count) };
+}
+
+/** How far through the clips this reading reads, from the clip it started at. */
+function clipProgress(within: number): number {
+  const from = Math.max(0, Math.min(fromClip, chunk.count - 1));
+  return (chunk.index - from + within) / (chunk.count - from);
 }
 
 /** Sound started: the player can pause it now. The phone's voice reports no time. */
@@ -109,7 +120,7 @@ export function readAloudPlaying(next: PlaybackControls, timed: boolean): void {
   update({
     phase: "playing",
     canPause: next.canPause,
-    progress: timed ? chunk.index / chunk.count : null,
+    progress: timed ? clipProgress(0) : null,
     // The phone's voice has no clock: it is timed from when it sounds (across its sentences).
     playingSince: timed ? null : (current?.playingSince ?? Date.now()),
   });
@@ -120,7 +131,7 @@ export function readAloudClipTime(currentTime: number | undefined, duration: num
   if (!duration || duration <= 0 || currentTime === undefined) return;
   clipMs = duration * 1000;
   const within = Math.min(1, Math.max(0, currentTime / duration));
-  const progress = (chunk.index + within) / chunk.count;
+  const progress = clipProgress(within);
   const elapsedMs = heardClipsMs + Math.min(currentTime, duration) * 1000;
   const last = chunk.index >= chunk.count - 1;
   const current = readAloudSession.get();

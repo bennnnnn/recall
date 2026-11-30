@@ -173,6 +173,7 @@ async def test_their_own_instructions_and_language_are_part_of_the_same_text(
     user = {"custom_instructions": "Keep it upbeat.", "locale": "es", "job": "Designer"}
     messages = await _prompt_at(_NINE, user=user, **case)
     stable = messages[0]["content"]
+    # The guard follows the user's own tone and emoji lines, so "funny" cannot override it.
     tone = f"{TONE_HINTS['casual']}\n\n{EMOJI_HINTS['some']}"
     assert stable.startswith(f"{_IDENTITY}\n\n{tone}\n\n{TONE_FORMAT_GUARD}")
     assert "Keep it upbeat." in stable
@@ -218,7 +219,7 @@ async def test_the_users_own_text_first_then_the_turns_steadiest_parts_first() -
         kwargs={**_RICH["kwargs"], "summary": "They planned a trip to Lalibela."},
     )
     stable, rules = messages[0]["content"], messages[1]["content"]
-    users_own = (_IDENTITY, TONE_FORMAT_GUARD, UNCLEAR_MESSAGE_HINT, "Keep it upbeat.", "code: es")
+    users_own = (_IDENTITY, TONE_FORMAT_GUARD, UNCLEAR_MESSAGE_HINT, "Keep it upbeat.", "(es)")
     assert [stable.index(t) for t in users_own] == sorted(stable.index(t) for t in users_own)
     # The rules: style pack, the length line ("in detail" changes it alone, so it follows the
     # rules every turn of a kind shares), lookups, profile, summary.

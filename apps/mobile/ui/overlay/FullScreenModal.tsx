@@ -25,7 +25,7 @@ export function FullScreenModal({ animationType = "slide", children, ...props }:
         onAccessibilityEscape={props.onRequestClose}
         testID="full-screen-modal-page"
       >
-        {/* The page covers the window, the status bar included, offline banner or not. */}
+        {/* The page covers the window, the status bar included. */}
         <WindowInsetsScope>{children}</WindowInsetsScope>
       </View>
     </Modal>

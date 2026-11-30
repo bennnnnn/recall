@@ -41,8 +41,8 @@ from app.modules.chat.stream_events import (
     build_token_event,
     clear_task_cancellation,
     finish_open_stream,
-    persist_finalize_if_pending,
     pop_finalize_tasks,
+    settle_after_transport,
     settled_turn_event,
     turn_error_payload,
 )
@@ -139,7 +139,8 @@ async def _run_stream(
     # the client keeps the local bubble and refetches instead of trusting
     # a row that may never persist if the shielded task later fails.
     commit = await await_finalize_commit(pop_finalize_tasks(outcome))
-    await safe_send_json(websocket, settled_turn_event(outcome, commit, title_follows=True))
+    if await safe_send_json(websocket, settled_turn_event(outcome, commit, title_follows=True)):
+        outcome.done_reached_client(commit)
     if commit == "committed":
         schedule_after_done(websocket, outcome)
 
@@ -224,8 +225,8 @@ async def stream_over_ws(
                 if msg.get("type") == "cancel":
                     outcome.client_shown_chars = client_shown_chars(msg)
                     stop()
-                elif msg.get("type") == "ping":
-                    await safe_send_json(websocket, build_pong_event())
+                elif await _control_frame(websocket, msg, outcome):
+                    continue
                 elif msg.get("type") in TURN_FRAME_TYPES and (
                     text_complete.is_set() or producer.done()
                 ):
@@ -269,6 +270,18 @@ async def stream_over_ws(
     return next_turn if next_turn is not None else left
 
 
+async def _control_frame(websocket: WebSocket, msg: dict[str, Any], outcome: TurnOutcome) -> bool:
+    """A frame about the socket, not a turn: a ``ping``, answered at once, or the phone's
+    ``app_state`` (``background`` or ``active``), kept for the answer-ready push."""
+    if msg.get("type") == "ping":
+        await safe_send_json(websocket, build_pong_event())
+        return True
+    if msg.get("type") == "app_state":
+        outcome.client_away = msg.get("state") == "background"
+        return True
+    return False
+
+
 async def _settle_turn(
     producer: asyncio.Task[None], claim: ClientMessageClaim, outcome: TurnOutcome
 ) -> None:
@@ -281,7 +294,7 @@ async def _settle_turn(
         claim.settle_after(producer, outcome)
     # Same as SSE M10: client close must not orphan the DB commit that
     # persists the (partial) assistant row and enqueues the title job.
-    await persist_finalize_if_pending(outcome)
+    await settle_after_transport(outcome)
 
 
 async def run_chat_stream(

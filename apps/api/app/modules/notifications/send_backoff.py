@@ -1,6 +1,6 @@
 """Hold back a reminder whose send failed in a way worth waiting out.
 
-The reminder cycles run every minute and resend whatever is still unmarked. That is
+The reminder cycle runs every minute and resend whatever is still unmarked. That is
 right after a send that never reached the provider, and wrong after one that may have
 been delivered (a timeout once the request went out: resent at once, it shows twice),
 was throttled (a 429 asks for a wait), or failed on the provider's side (a 5xx outage
@@ -38,7 +38,7 @@ def occurrence_key(todo_id: UUID, due_at: datetime | None) -> str:
 
 @dataclass(frozen=True)
 class SendBackoff:
-    """The holds of one channel (``push`` or ``email``)."""
+    """The holds of one channel (``push``)."""
 
     redis: Redis
     channel: str

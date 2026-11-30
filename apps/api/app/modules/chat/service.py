@@ -31,6 +31,7 @@ from app.modules.chat.title_event import await_title
 from app.modules.chat.titles import sanitize_manual_chat_title, title_job_key, title_job_payload
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import service as conversation_service
+from app.modules.notifications.engagement_state import note_chat_read
 from app.repositories import usage as usage_repo
 from app.services import quota as quota_service
 from app.services import time_context as time_context_service
@@ -351,6 +352,9 @@ async def list_messages_page(
                 session, chat_id, limit=limit, after=after, around=around
             )
     newest = before is None and after is None and around is None
+    if before is None and not has_more_after:
+        # The phone holds the chat's newest messages: a reply saved before now was seen.
+        await note_chat_read(redis, user.id, chat_id, now=datetime.now(UTC))
 
     if not chat.title and newest and msgs:
         user_msg = next((m for m in msgs if m.role == "user"), None)

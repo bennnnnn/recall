@@ -7,3 +7,6 @@ export const ACTION_BANNER_MS: Record<ActionFeedbackTone, number> = {
   warning: 4000,
   error: 5000,
 };
+
+/** A toast with a button (Retry) stays this long, so there is time to reach the button. */
+export const ACTION_BANNER_WITH_ACTION_MS = 8000;

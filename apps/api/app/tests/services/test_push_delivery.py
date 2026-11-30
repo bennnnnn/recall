@@ -480,7 +480,7 @@ def test_append_outbound_dedupes_duplicate_tokens():
     token_b = MagicMock()
     token_b.expo_push_token = "ExponentPushToken[abc]"
 
-    push_service._append_outbound(
+    push_service.append_outbound(
         out,
         [token_a, token_b],
         title="Reminder",
@@ -525,7 +525,7 @@ def test_reminder_pushes_are_high_priority_and_expire(ttl):
     token.expo_push_token = "ExponentPushToken[abc]"
     token.platform = "ios"
     out: list[push_service.OutboundPush] = []
-    push_service._append_outbound(
+    push_service.append_outbound(
         out, [token], title="Reminder", body="Call dentist", data={}, ttl_seconds=ttl
     )
     assert out[0].message["priority"] == "high"

@@ -25,8 +25,9 @@ class PushTokenIn(BaseModel):
     platform: UserText = Field(min_length=2, max_length=20)
     device_id: UserText | None = Field(default=None, max_length=128)
     # "split" created the first three channels. "tone" created the v2 channels
-    # that play the bundled cue. Older installs omit this.
-    android_channels: Literal["split", "tone"] | None = None
+    # that play the bundled cue; "updates" also the engagement pushes' channel.
+    # Older installs omit this.
+    android_channels: Literal["split", "tone", "updates"] | None = None
 
 
 class PushTokenDeleteIn(BaseModel):

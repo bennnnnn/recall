@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform } from "react-native";
 
 import { ActionBanner } from "../ActionBanner";
@@ -129,5 +129,38 @@ describe("ActionBanner", () => {
     );
     expect(getByLabelText("Saved")).toHaveStyle({ backgroundColor: lightTheme.onMedia });
     expect(getByText("Saved")).toHaveStyle({ color: lightTheme.mediaScrim });
+  });
+
+  it("offers its one button beside the message, runs it once and closes", async () => {
+    const onDismiss = jest.fn();
+    const onPress = jest.fn();
+    const { getByRole, getByLabelText } = await render(
+      <ActionBanner
+        message="Couldn't read the rest"
+        tone="error"
+        action={{ label: "Retry", onPress }}
+        onDismiss={onDismiss}
+      />,
+    );
+    // Its own element: a screen reader reaches it apart from the message.
+    expect(getByLabelText("Couldn't read the rest").props.accessibilityRole).toBe("alert");
+    fireEvent.press(getByRole("button", { name: "Retry" }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays up longer with a button, for the time to reach it", async () => {
+    const onDismiss = jest.fn();
+    await render(
+      <ActionBanner message="Couldn't read the rest" tone="error" action={{ label: "Retry", onPress: jest.fn() }} onDismiss={onDismiss} />,
+    );
+    await act(async () => {
+      jest.advanceTimersByTime(7999);
+    });
+    expect(onDismiss).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

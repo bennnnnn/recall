@@ -56,7 +56,7 @@ async def test_await_finalize_commit_returns_committed_when_no_task():
 
 
 @pytest.mark.asyncio
-async def test_persist_finalize_if_pending_awaits_task():
+async def test_settle_after_transport_awaits_task():
     ran = False
 
     async def finalize() -> None:
@@ -67,15 +67,15 @@ async def test_persist_finalize_if_pending_awaits_task():
         finalize_db_task=asyncio.create_task(finalize()),
         finalize_task=asyncio.create_task(asyncio.sleep(0)),
     )
-    await stream_events.persist_finalize_if_pending(outcome)
+    await stream_events.settle_after_transport(outcome)
     assert ran is True
     assert outcome.finalize_db_task is None
     assert outcome.finalize_task is None
 
 
 @pytest.mark.asyncio
-async def test_persist_finalize_if_pending_is_noop_without_task():
-    await stream_events.persist_finalize_if_pending(TurnOutcome())
+async def test_settle_after_transport_is_noop_without_task():
+    await stream_events.settle_after_transport(TurnOutcome())
 
 
 def test_spend_cap_refusal_has_its_own_code():
@@ -192,3 +192,36 @@ def test_settled_turn_event_follows_the_commit(
 ) -> None:
     outcome = TurnOutcome(message_id="m1", final_content="hi", user_message_saved=True)
     assert stream_events.settled_turn_event(outcome, commit) == expected
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "got_done, completion, has_reply, noted",
+    [
+        (False, None, True, True),  # saved after the client left: an answer nobody saw
+        (False, "complete", True, True),
+        (True, None, True, False),  # the client got ``done``: it showed the reply
+        (False, "user_stop", True, False),  # the user's Stop is no answer to announce
+        (False, "interrupted", True, False),
+        (False, None, False, False),  # no reply was saved
+    ],
+)
+async def test_a_reply_its_client_never_got_is_noted_for_the_answer_ready_push(
+    fake_redis, got_done, completion, has_reply, noted
+):
+    from uuid import uuid4
+
+    from app.modules.notifications.engagement_state import UNSEEN_REPLIES_KEY
+
+    reply_id = str(uuid4())
+    outcome = TurnOutcome(message_id=reply_id if has_reply else None, completion=completion)
+    outcome.client_got_done = got_done
+    await stream_events.settle_after_transport(outcome)
+    assert (await fake_redis.zscore(UNSEEN_REPLIES_KEY, reply_id) is not None) is noted
+
+
+def test_done_reaching_the_client_marks_the_reply_seen():
+    outcome = TurnOutcome()
+    assert outcome.done_reached_client("committed") is True
+    assert outcome.client_got_done is True
+    assert TurnOutcome().done_reached_client("timeout") is False

@@ -172,7 +172,7 @@ def test_format_now_awareness_never_checks_their_news_against_the_date():
     # "We got married and it was lit" got "but today is Thursday, November 19, so the wedding
     # was supposed to be tomorrow" (2026-11-19).
     text = format_now_awareness("Africa/Nairobi", "en")
-    assert "Something they say has happened has happened" in text
+    assert "What they say has happened has happened" in text
 
 
 def test_format_now_awareness_lists_the_coming_week():

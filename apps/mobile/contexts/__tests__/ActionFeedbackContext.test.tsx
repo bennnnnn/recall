@@ -7,11 +7,19 @@ import {
 } from "@/contexts/ActionFeedbackContext";
 import { notifyError, notifySuccess, notifyWarning } from "@/lib/haptics";
 
+type MockBannerProps = { message: string; tone: string; action?: { label: string; onPress: () => void } };
 jest.mock("@/ui/feedback/ActionBanner", () => {
-  const { Text: RNText } = jest.requireActual("react-native") as typeof import("react-native");
+  const RN = jest.requireActual("react-native") as typeof import("react-native");
   return {
-    ActionBanner: ({ message, tone }: { message: string; tone: string }) => (
-      <RNText>{`${tone}:${message}`}</RNText>
+    ActionBanner: ({ message, tone, action }: MockBannerProps) => (
+      <>
+        <RN.Text>{`${tone}:${message}`}</RN.Text>
+        {action ? (
+          <RN.Pressable accessibilityLabel={action.label} onPress={action.onPress}>
+            <RN.Text>{action.label}</RN.Text>
+          </RN.Pressable>
+        ) : null}
+      </>
     ),
   };
 });
@@ -31,6 +39,32 @@ function Harness() {
 }
 
 describe("ActionFeedbackProvider", () => {
+  // Read aloud's "Couldn't read the rest" toast carries Retry through the provider.
+  it("passes a toast's button through to the banner", async () => {
+    const onPress = jest.fn();
+    function Toast() {
+      const feedback = useActionFeedback();
+      return (
+        <Pressable accessibilityRole="button" onPress={() => feedback.error("Couldn't read the rest", { action: { label: "Retry", onPress } })}>
+          <Text>Trigger</Text>
+        </Pressable>
+      );
+    }
+    const view = await render(
+      <ActionFeedbackProvider>
+        <Toast />
+      </ActionFeedbackProvider>,
+    );
+    await act(async () => {
+      fireEvent.press(view.getByRole("button"));
+    });
+    expect(view.getByText("error:Couldn't read the rest")).toBeOnTheScreen();
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("Retry"));
+    });
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+
   // The photo viewer keys its content by its session (1 at first), as the first toast's id is.
   it("keeps a toast apart from a child that has the same key as its id", async () => {
     const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});

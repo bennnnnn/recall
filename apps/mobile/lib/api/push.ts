@@ -7,7 +7,7 @@ export const pushApi = {
       expo_push_token: string;
       platform: string;
       device_id?: string;
-      android_channels?: "split" | "tone";
+      android_channels?: "split" | "tone" | "updates";
     },
   ) =>
     request<void>("/users/push-token", token, {

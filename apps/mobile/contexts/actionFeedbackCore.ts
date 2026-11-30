@@ -4,10 +4,15 @@ import type { IconName } from "@/ui/icons/names";
 
 export type ActionFeedbackTone = "success" | "info" | "warning" | "error";
 
+/** A button on the toast, for the one next step it offers (Retry). */
+export type ActionFeedbackAction = { label: string; onPress: () => void };
+
 export type ActionFeedbackOptions = {
   tone?: ActionFeedbackTone;
   icon?: IconName;
   haptic?: boolean;
+  /** Pressing it runs `onPress` and closes the toast, which then stays a little longer. */
+  action?: ActionFeedbackAction;
 };
 
 export type ActionFeedbackApi = {

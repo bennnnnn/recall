@@ -42,7 +42,7 @@ def api_user(**kw: Any) -> MagicMock:
     u.push_reminders_enabled = kw.get("push_reminders_enabled", True)
     u.tts_voice = kw.get("tts_voice", None)
     u.reply_voice = kw.get("reply_voice", None)
-    u.email_reminders_enabled = kw.get("email_reminders_enabled", False)
+    u.push_engagement_enabled = kw.get("push_engagement_enabled", True)
     u.reminder_lead_minutes = kw.get("reminder_lead_minutes", 10)
     u.quiet_hours_enabled = kw.get("quiet_hours_enabled", False)
     u.quiet_hours_start_minute = kw.get("quiet_hours_start_minute", 1320)

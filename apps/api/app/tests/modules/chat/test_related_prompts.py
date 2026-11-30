@@ -196,6 +196,33 @@ async def test_schedule_caches_questions_for_reopen(fake_redis) -> None:
     assert await load_related_prompts(fake_redis, "missing") == []
 
 
+async def test_a_chats_reply_keeps_its_first_question_for_the_follow_up_nudge(fake_redis) -> None:
+    from app.modules.notifications.engagement_state import latest_follow_up
+
+    user_id, chat_id, message_id = uuid4(), uuid4(), uuid4()
+    with patch.object(
+        related_prompts,
+        "complete_structured",
+        AsyncMock(return_value=RelatedQuestions(questions=PHYSICS_FOLLOWUPS)),
+    ):
+        event = await related_prompts._related_prompts_event(
+            fake_redis,
+            Settings(),
+            message_id=str(message_id),
+            question=PHYSICS,
+            answer="The force is 30 newtons.",
+            chat=(str(user_id), str(chat_id)),
+        )
+    assert event is not None
+    kept = await latest_follow_up(fake_redis, user_id)
+    assert kept is not None
+    assert (kept.chat_id, kept.message_id, kept.question) == (
+        chat_id,
+        message_id,
+        event["prompts"][0],
+    )
+
+
 @pytest.mark.parametrize(
     ("question", "asked_on_the_loop"),
     [(PHYSICS, 1), (PHYSICS.replace(" accelerating", "\naccelerating"), 0)],
