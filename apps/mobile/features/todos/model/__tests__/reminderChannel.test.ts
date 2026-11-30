@@ -30,7 +30,7 @@ jest.mock("expo-notifications", () => ({
   getAllScheduledNotificationsAsync: jest.fn(async () => []),
   cancelScheduledNotificationAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(async () => "id"),
-  AndroidImportance: { HIGH: 4 },
+  AndroidImportance: { HIGH: 4, DEFAULT: 3 },
   SchedulableTriggerInputTypes: { DATE: "date" },
 }));
 
@@ -40,10 +40,11 @@ const todo: Todo = {
   notify_at: "2099-01-01T11:50:00Z",
 };
 
-it("creates the reminders channel once for launch and a local reminder sync", async () => {
+it("creates the channels once for launch and a local reminder sync", async () => {
   configurePushNotificationHandler();
   await syncTodoReminders([todo], { remotePush: false });
 
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
-  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
+  // The reminders channel and the engagement pushes' own, once each.
+  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledTimes(2);
 });

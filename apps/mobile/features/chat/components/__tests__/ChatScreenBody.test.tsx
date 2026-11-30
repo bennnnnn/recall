@@ -267,6 +267,23 @@ describe("ChatScreenBody", () => {
     );
   });
 
+  // The offline notice over the composer carries its Retry through to the toast.
+  it("hands the notice's Retry button to the toast", async () => {
+    const retry = { label: "common.retry", onPress: jest.fn() };
+    await render(
+      <ChatScreenBody
+        {...baseProps}
+        chrome={{
+          ...baseProps.chrome,
+          actionBanner: { message: "common.no_internet", icon: "cloud-off", tone: "warning", action: retry },
+        }}
+      />,
+    );
+    expect(mockActionBanner).toHaveBeenLastCalledWith(
+      expect.objectContaining({ message: "common.no_internet", tone: "warning", action: retry }),
+    );
+  });
+
   it("steps the composer and the chrome aside while the drawer is open, without new props", async () => {
     const props = {
       ...baseProps,

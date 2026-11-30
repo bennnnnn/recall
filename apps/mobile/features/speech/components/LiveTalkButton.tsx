@@ -9,6 +9,8 @@ type Props = {
   /** The composer's control size: the button sits in its row. */
   size: number;
   disabled?: boolean;
+  /** Looks off but still takes the tap (offline: the tap says why). */
+  dimmed?: boolean;
   onPress: () => void;
 };
 
@@ -36,14 +38,14 @@ function LiveTalkWaveformIcon({ size = 18, color }: { size?: number; color: stri
   );
 }
 
-export function LiveTalkButton({ size, disabled, onPress }: Props) {
+export function LiveTalkButton({ size, disabled, dimmed, onPress }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const box = { width: size, height: size };
 
   return (
     <Pressable
-      style={[styles.hit, box, disabled && styles.dim]}
+      style={[styles.hit, box, (disabled || dimmed) && styles.dim]}
       onPress={onPress}
       disabled={disabled}
       hitSlop={8}

@@ -30,6 +30,7 @@ from app.modules.chat.prompt_profile import (
     format_user_profile_block,
     should_include_profile_email,
 )
+from app.modules.chat.response_tone import TONE_HINTS
 from app.modules.chat.turn_prep import resolve_client_geo
 from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 from app.modules.conversation import chats_repository, messages_repository
@@ -623,13 +624,14 @@ def test_math_formula_shape_rule_is_unified():
     assert "Do NOT emit ```answer" in MATH_INTENT_HINT
     assert "both sides" in MATH_INTENT_HINT.lower()
     assert "Every equality must remain valid" in MATH_INTENT_HINT
-    assert "Honor Short mode" in MATH_INTENT_HINT
-    assert "full derivation when the user asks" in MATH_INTENT_HINT
-    assert "name a standard law or identity once" in MATH_INTENT_HINT
+    # Short mode and asked-for derivations are the reply policy's, said once there.
+    assert "honor a request for just the answer" in MATH_REPLY_POLICY
+    assert "Give a derivation, explanation, proof or examples when asked" in MATH_REPLY_POLICY
+    assert "Name a standard law or identity once" in MATH_INTENT_HINT
     assert "zero-exponent law" in MATH_INTENT_HINT
-    assert "one equals-sign transformation per formula line" in MATH_INTENT_HINT
-    assert "empty bullet" in MATH_INTENT_HINT
-    assert "SAME line as the `-`" in MATH_INTENT_HINT
+    assert "one equals-sign transformation per line" in MATH_INTENT_HINT
+    assert "which hides the root" in MATH_INTENT_HINT
+    assert "on the bullet's line" in MATH_INTENT_HINT
     assert "never omit the colon" not in MATH_INTENT_HINT
     assert "You can check" not in MATH_INTENT_HINT
     assert r"\pm" in MATH_INTENT_HINT
@@ -999,7 +1001,7 @@ async def test_build_prompt_includes_response_tone():
         messages = await build_prompt_messages(user, uuid4(), Settings())
 
     system = system_prompt(messages)
-    assert "Tone: PROFESSIONAL" in system
+    assert TONE_HINTS["professional"] in system
     assert "Privacy:" in system
     assert PRIVACY_HINT in system
 
@@ -1039,7 +1041,6 @@ async def test_build_prompt_includes_locale_hint_for_amharic():
 
     system = system_prompt(messages)
     assert "Amharic" in system
-    assert "locale code: am" in system
     assert locale_system_hint("am") in system
 
 

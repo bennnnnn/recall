@@ -84,14 +84,14 @@ migration.
 
 Rolling back past `0127` (to-dos with a date and no time): an earlier image runs on
 the schema, but it does not know `todo_items.due_has_time`. It reads each date-only
-to-do as due at 00:00 on its day, so its push and email schedulers would send every
+to-do as due at 00:00 on its day, so its push scheduler would send every
 open one the night before, at midnight minus the user's lead time, and the phone lists
 them at 12:00 AM. Before redeploying such an image, mark their reminders sent, so that
 image never sends them (the release with `0127` sends none either way):
 
 ```sql
 UPDATE todo_items
-SET notification_sent_at = now(), email_sent_at = now()
+SET notification_sent_at = now()
 WHERE due_has_time = false AND checked = false AND due_at IS NOT NULL;
 ```
 
@@ -134,7 +134,7 @@ loop; nothing searches), `live_read_enabled` (the fast read of each message; wor
 decide instead), `reply_search_tool_enabled`, `formal_reader_enabled`,
 `physics_cross_check_enabled`, `money_enabled`, `image_generation_enabled`,
 `image_search_enabled` and `chat_history_rag_enabled`. The worker's schedulers have their
-own: `server_todo_push_enabled`, `email_reminders_scheduler_enabled`,
+own: `server_todo_push_enabled`, `engagement_push_enabled`,
 `billing_reconcile_enabled`; `email_enabled` stops every email.
 
 ## Database migration failure

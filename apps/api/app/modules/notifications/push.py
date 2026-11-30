@@ -1,4 +1,5 @@
-"""Build and dispatch Expo push notifications for reminders.
+"""Build and dispatch Expo push notifications: to-do reminders, and the engagement pushes'
+messages (``engagement``).
 
 Delivery semantics (do not conflate ticket accept with receipt polling):
 
@@ -27,6 +28,7 @@ from app.core.config import Settings
 from app.gateways import expo_push_gateway
 from app.gateways.expo_push_gateway import HoldReason, PushSendResult
 from app.models.orm import PushToken, TodoItem
+from app.modules.notifications.engagement_rules import ENGAGEMENT_KINDS
 from app.modules.notifications.send_backoff import SendBackoff, occurrence_key
 from app.modules.todos import (
     PUSH_REMINDERS,
@@ -167,16 +169,23 @@ async def _poll_receipt_batch(session: AsyncSession, redis: Redis, ticket_ids: l
 
 
 # "split" installs created recall-reminders. "tone" installs created the v2
-# channels that play the bundled cue. Older builds only have
+# channels that play the bundled cue; "updates" installs also created
+# recall-updates, where the engagement pushes go. Older builds only have
 # recall-notifications; Expo drops a channelId the device never created.
 SPLIT_ANDROID_CHANNELS = "split"
 TONE_ANDROID_CHANNELS = "tone"
+UPDATES_ANDROID_CHANNELS = "updates"
+_V2_ANDROID_CHANNELS = frozenset({TONE_ANDROID_CHANNELS, UPDATES_ANDROID_CHANNELS})
+UPDATES_CHANNEL_ID = "recall-updates"
 PUSH_SOUND = "recall_notify.wav"
 
 
 def android_channel_id(data: dict[str, Any], channels: str = SPLIT_ANDROID_CHANNELS) -> str:
-    """Match the Android channels created in the mobile app."""
-    suffix = "-v2" if channels == TONE_ANDROID_CHANNELS else ""
+    """Match the Android channels created in the mobile app: an engagement push (its data
+    names a ``kind``) on the updates channel where the device has it, else a reminder's."""
+    if channels == UPDATES_ANDROID_CHANNELS and data.get("kind") in ENGAGEMENT_KINDS:
+        return UPDATES_CHANNEL_ID
+    suffix = "-v2" if channels in _V2_ANDROID_CHANNELS else ""
     return f"recall-reminders{suffix}"
 
 
@@ -184,13 +193,13 @@ def channel_id_for_token(token: PushToken, data: dict[str, Any]) -> str | None:
     """Channel for this device, or None so Expo keeps the default channel."""
     if token.platform != "android" or token.android_channels not in {
         SPLIT_ANDROID_CHANNELS,
-        TONE_ANDROID_CHANNELS,
+        *_V2_ANDROID_CHANNELS,
     }:
         return None
     return android_channel_id(data, token.android_channels)
 
 
-def _append_outbound(
+def append_outbound(
     out: list[OutboundPush],
     tokens: list[PushToken],
     *,
@@ -199,7 +208,9 @@ def _append_outbound(
     data: dict[str, Any],
     todos: list[TodoItem] | None = None,
     ttl_seconds: int | None = None,
+    priority: str = PUSH_PRIORITY,
 ) -> None:
+    """One message per device of the user's (a token once), onto ``out``."""
     seen_tokens: set[str] = set()
     for token in tokens:
         if token.expo_push_token in seen_tokens:
@@ -211,7 +222,7 @@ def _append_outbound(
             "body": body[:240],
             "data": data,
             "sound": PUSH_SOUND,
-            "priority": PUSH_PRIORITY,
+            "priority": priority,
         }
         if ttl_seconds is not None:
             # Not delivered by then (the phone was off): dropped, not shown hours late.
@@ -294,7 +305,7 @@ async def collect_push_page(
             if not user_tokens:
                 continue
             title = reminder_title(is_overdue=todo.due_at < now, locale=user.locale)
-            _append_outbound(
+            append_outbound(
                 messages,
                 user_tokens,
                 title=title,

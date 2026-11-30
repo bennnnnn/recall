@@ -22,6 +22,7 @@ from app.modules.chat.prompt_constants.list_reference import list_reference_hint
 from app.modules.chat.prompt_constants.reply_missed import reply_how_hint, reply_missed_hint
 from app.modules.chat.prompt_constants.school_question import question_hint
 from app.modules.chat.prompt_constants.shared_numbers import shared_numbers_hint
+from app.modules.chat.prompt_repeats import without_part as _without
 from app.modules.chat.reply_language import reply_language_hint
 from app.modules.chat.response_tone import emoji_note
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
@@ -72,3 +73,18 @@ def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str 
         language,
     )
     return [note for note in notes if note]
+
+
+def without_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``messages`` without the scan-layout note: the turn carries a verified solve, whose
+    reply is the worked layout its subject's policy states, never the scanned list."""
+    out: list[dict[str, Any]] = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, str) and READER_NOTE in content:
+            content = _without(content, READER_NOTE)
+            if not content:
+                continue
+            message = {**message, "content": content}
+        out.append(message)
+    return out

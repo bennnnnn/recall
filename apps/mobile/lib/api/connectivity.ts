@@ -18,7 +18,7 @@ export function chatWebSocketUrl(chatId: string) {
 export async function checkHealth(timeoutMs = 4000): Promise<boolean> {
   // AbortController + timeout so a hung network (e.g. a captive portal that
   // holds the connection open without responding) doesn't pile up overlapping
-  // fetches when this is polled while the offline banner is visible. The timer
+  // fetches when this is polled while the connection is down. The timer
   // is cleared in `finally` so a rejected/aborted fetch never leaks it.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);

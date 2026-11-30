@@ -38,6 +38,7 @@ from app.modules.chat.related_questions import (
 from app.modules.chat.stream_accum import Completion
 from app.modules.chat.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
+from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.problem_followup import message_role_content
 from app.services.quota import global_spend_exceeded
 from app.services.text_normalize import collapse_ws
@@ -276,7 +277,8 @@ async def _related_prompts_event(
     if not prompts:
         return None
     try:
-        # One round trip: the reply's questions, and the chat's record of what it showed.
+        # One round trip: the reply's questions, the chat's record of what it showed, and
+        # the latest reply's first question, which a nudge offers back days later.
         async with redis.pipeline(transaction=False) as pipe:
             pipe.set(_cache_key(message_id), json.dumps(prompts), ex=RELATED_PROMPTS_TTL_SECONDS)
             if chat is not None:
@@ -286,6 +288,11 @@ async def _related_prompts_event(
                     json.dumps([*prompts, *shown][:_SHOWN_KEPT]),
                     ex=RELATED_PROMPTS_TTL_SECONDS,
                 )
+                entry = follow_up_entry(
+                    user_id=user_id, chat_id=chat_id, message_id=message_id, question=prompts[0]
+                )
+                if entry is not None:
+                    pipe.set(*entry, ex=FOLLOW_UP_TTL_SECONDS)
             await pipe.execute()
     except Exception:
         logger.warning("Related questions cache write failed", exc_info=True)

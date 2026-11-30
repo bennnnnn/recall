@@ -34,6 +34,7 @@ if TYPE_CHECKING:
         exclude_sensitive_for_query as exclude_sensitive_for_query,
     )
     from app.modules.memory.text import is_food_or_diet_query as is_food_or_diet_query
+    from app.modules.memory.text import is_sensitive_memory_text as is_sensitive_memory_text
     from app.modules.memory.text import memory_extract_user_text as memory_extract_user_text
     from app.modules.memory.text import memory_extraction_due as memory_extraction_due
 
@@ -54,6 +55,7 @@ _EXPORTS = {
     "invalidate_memory_block": "cache",
     "is_explicit_memory_command": "commands",
     "is_food_or_diet_query": "text",
+    "is_sensitive_memory_text": "text",
     "memory_extract_user_text": "text",
     "memory_extraction_due": "text",
     "memory_command": "fact_quality",
@@ -62,7 +64,8 @@ _EXPORTS = {
 # The chat turn answers "what do you know about me" from ``profile_reply``; every
 # reader of the Settings → Memory switch asks ``switch``; the reply's tool that searches
 # earlier chats is ``recall_tool``.
-_MODULE_EXPORTS = ("profile_reply", "recall_tool", "switch")
+# The course a lesson chat reached (its learning line) is ``courses``.
+_MODULE_EXPORTS = ("courses", "profile_reply", "recall_tool", "switch")
 __all__ = [*_EXPORTS, *_MODULE_EXPORTS]
 
 

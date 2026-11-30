@@ -546,23 +546,23 @@ it("shows the account a sync returns without asking /auth/me again (NET-19)", as
 });
 
 it("announces a save a later save overtook, so quiet hours still move the reminders", async () => {
-  // Review, 2026-11-11: quiet hours on, then email off before the first answer; only the
+  // Review, 2026-11-11: quiet hours on, then another switch off before the first answer; only the
   // last save's fields were announced, and the to-dos kept their old alert times.
-  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, quiet_hours_enabled: false, email_reminders_enabled: true });
+  (api.me as jest.Mock).mockResolvedValueOnce({ ...userA, quiet_hours_enabled: false, push_engagement_enabled: true });
   (api.updateMe as jest.Mock)
-    .mockResolvedValueOnce({ ...userA, quiet_hours_enabled: true, email_reminders_enabled: true })
-    .mockResolvedValueOnce({ ...userA, quiet_hours_enabled: true, email_reminders_enabled: false });
+    .mockResolvedValueOnce({ ...userA, quiet_hours_enabled: true, push_engagement_enabled: true })
+    .mockResolvedValueOnce({ ...userA, quiet_hours_enabled: true, push_engagement_enabled: false });
   await mount();
   const announced = jest.fn();
   const stop = onAppEvent("userUpdated", announced);
   await act(async () => {
     await Promise.all([
       current.updateUser({ quiet_hours_enabled: true }),
-      current.updateUser({ email_reminders_enabled: false }),
+      current.updateUser({ push_engagement_enabled: false }),
     ]);
   });
   expect(announced).toHaveBeenCalledWith({ fields: ["quiet_hours_enabled"] });
-  expect(announced).toHaveBeenCalledWith({ fields: ["email_reminders_enabled"] });
+  expect(announced).toHaveBeenCalledWith({ fields: ["push_engagement_enabled"] });
   stop();
 });
 

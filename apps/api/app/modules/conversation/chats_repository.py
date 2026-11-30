@@ -116,6 +116,19 @@ async def list_for_user(
     return list(result.scalars().all())
 
 
+async def get_latest_active(session: AsyncSession, user_id: UUID) -> Chat | None:
+    """The user's unarchived chat with messages that saw a turn last, pinned or not."""
+    has_messages = exists().where(Message.chat_id == Chat.id)
+    result = await session.execute(
+        select(Chat)
+        .options(_LIST_COLUMNS)
+        .where(Chat.user_id == user_id, Chat.archived.is_(False), has_messages)
+        .order_by(Chat.updated_at.desc(), Chat.id.desc())
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
 async def list_pinned(session: AsyncSession, user_id: UUID, *, limit: int) -> list[Chat]:
     """The user's pinned, unarchived chats with messages, newest first, at most ``limit``;
     list columns only."""

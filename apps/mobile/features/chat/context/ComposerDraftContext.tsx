@@ -34,6 +34,8 @@ type ComposerDraftApi = {
   stashFailedDraftForThread: (key: string, failedText: string) => void;
   resetForNewSession: () => void;
   getThreadKey: () => string;
+  /** This account's saved drafts are read: a draft from the last run is in its thread. */
+  draftsLoaded: boolean;
 };
 
 type ComposerDraftValue = {
@@ -67,7 +69,7 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
     setRevision((value) => value + 1);
   }, [setInput]);
   // On disk too: the phone closing the app in the background took every draft with it.
-  const { saveSoon: saveDraftsSoon, noteEdited } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
+  const { saveSoon: saveDraftsSoon, noteEdited, loaded: draftsLoaded } = useSavedComposerDrafts({ draftsRef, threadKeyRef, inputRef, restoreOpenDraft });
   useEffect(() => saveDraftsSoon(input === ""), [input, revision, saveDraftsSoon]);
   const typeInput = useCallback(
     (text: string) => {
@@ -128,8 +130,9 @@ export function ComposerDraftProvider({ children }: { children: ReactNode }) {
       },
       resetForNewSession,
       getThreadKey: () => threadKeyRef.current,
+      draftsLoaded,
     }),
-    [resetForNewSession, inputRef, setInput, setOpenInput, typeInput, saveDraftsSoon, noteEdited],
+    [resetForNewSession, inputRef, setInput, setOpenInput, typeInput, saveDraftsSoon, noteEdited, draftsLoaded],
   );
   const value = useMemo<ComposerDraftValue>(() => ({ input, revision }), [input, revision]);
   const hasContent = input.length > 0;

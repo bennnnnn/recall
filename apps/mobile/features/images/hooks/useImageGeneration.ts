@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useLayoutEffect,
   useRef,
   useState,
   type MutableRefObject,
@@ -54,7 +55,8 @@ type Options = {
   streaming: boolean;
   isOffline: boolean;
   onOpenUpgrade: () => void;
-  onOfflineBlocked?: () => void;
+  /** Says why a picture stopped offline; `retry` asks for it again once the connection is back. */
+  onOfflineBlocked?: (retry?: () => void) => void;
   onScrollToLatest: () => void;
   newMessageCountRef: MutableRefObject<number>;
   t: (key: string) => string;
@@ -105,6 +107,7 @@ export function useImageGeneration({
   const userCancelRef = useRef(false);
   const lastSubmitRef = useRef<ImageGenSubmit | null>(null);
   const optimisticUserIdRef = useRef<string | null>(null);
+  const submitRef = useRef<(input: ImageGenSubmit) => Promise<void>>(async () => {});
 
   const submitPrompt = useCallback(
     async (input: ImageGenSubmit) => {
@@ -125,10 +128,9 @@ export function useImageGeneration({
       }
       // Don't trust client isPaid alone — try the API; HTTP 403 opens upgrade.
       if (isOffline) {
-        notifyOfflineSendBlocked({
-          warn: notifyWarning,
-          showToast: onOfflineBlocked,
-        });
+        // Retry asks again by the newest submit; a composer turn's draft went back to the composer.
+        const retry = adoptedId ? undefined : () => void submitRef.current(input);
+        notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(retry) });
         return giveBack();
       }
       const prompt = input.prompt.trim();
@@ -302,7 +304,7 @@ export function useImageGeneration({
 
   // Every message row takes `retry`: it keeps one identity, or each chat screen render
   // (submitPrompt is rebuilt with its callers' callbacks) redrew every visible row.
-  const submitRef = useLatestRef(submitPrompt);
+  useLayoutEffect(() => { submitRef.current = submitPrompt; });
   const retry = useCallback(() => {
     const last = lastSubmitRef.current;
     if (!last || generatingRef.current) return;

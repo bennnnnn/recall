@@ -1,22 +1,19 @@
 """One account can neither keep an endless list nor fill a reminder cycle (security
-review, 2026-11-25): open to-dos stop at ``OPEN_TODOS_MAX``, and each channel's cycle
+review, 2026-11-25): open to-dos stop at ``OPEN_TODOS_MAX``, and the push cycle
 sends one account at most ``REMINDERS_PER_ACCOUNT_PER_CYCLE`` before the rest wait.
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 from uuid import uuid4
 
 import pytest
 from sqlalchemy import insert
 
-from app.core.config import Settings
-from app.gateways.email_gateway import EmailOutcome, EmailResult
 from app.models.orm import PushToken, TodoItem
 from app.modules.notifications import push as push_service
-from app.modules.notifications import reminder_email
 from app.modules.todos import repository as todos_repo
 from app.modules.todos.limits import (
     OPEN_TODOS_MAX,
@@ -38,7 +35,6 @@ async def _user(session):
         avatar_url=None,
         google_sub=str(uuid4()),
     )
-    user.email_reminders_enabled = True
     session.add(
         PushToken(user_id=user.id, expo_push_token=f"ExponentPushToken[{uuid4()}]", platform="ios")
     )
@@ -130,48 +126,3 @@ def test_a_reminder_on_two_devices_counts_once() -> None:
         phone,
         tablet,
     ]
-
-
-async def test_one_accounts_backlog_never_holds_back_anothers_email(db_session):
-    flood, other = await _user(db_session), await _user(db_session)
-    await _open_todos(db_session, flood.id, REMINDERS_PER_ACCOUNT_PER_CYCLE + 30, due_at=NOW)
-    await _open_todos(db_session, other.id, 1, due_at=NOW + timedelta(seconds=1))
-    await db_session.flush()
-    flood_email, other_email = flood.email, other.email  # the cycle's rollback expires rows
-
-    sent_to: list[str] = []
-
-    async def send(_settings: object, recipient: MagicMock, **_kwargs: object) -> EmailResult:
-        sent_to.append(recipient.email)
-        return EmailResult(EmailOutcome.SENT)
-
-    with (
-        patch.object(reminder_email.tx_email, "send_todo_reminder", send),
-        patch.object(reminder_email, "mark_reminder_emailed", AsyncMock(return_value=True)),
-    ):
-        await reminder_email.process_todo_reminder_emails(db_session, Settings(), now=NOW)
-    assert sent_to.count(flood_email) == REMINDERS_PER_ACCOUNT_PER_CYCLE
-    assert sent_to.count(other_email) == 1
-
-
-async def test_a_held_email_never_takes_a_sendable_ones_share(db_session):
-    flood = await _user(db_session)
-    await _open_todos(db_session, flood.id, REMINDERS_PER_ACCOUNT_PER_CYCLE * 2, due_at=NOW)
-    await db_session.flush()
-    sent: list[str] = []
-
-    async def held(keys: list[str]) -> set[str]:
-        return set(keys[:REMINDERS_PER_ACCOUNT_PER_CYCLE])  # the first 20 wait out a hold
-
-    async def send(_settings: object, _recipient: MagicMock, **kwargs: object) -> EmailResult:
-        sent.append(str(kwargs["idempotency_key"]))
-        return EmailResult(EmailOutcome.SENT)
-
-    with (
-        patch.object(reminder_email.tx_email, "send_todo_reminder", send),
-        patch.object(reminder_email, "mark_reminder_emailed", AsyncMock(return_value=True)),
-    ):
-        await reminder_email.process_todo_reminder_emails(
-            db_session, Settings(), now=NOW, backoff=MagicMock(held=held)
-        )
-    assert len(sent) == REMINDERS_PER_ACCOUNT_PER_CYCLE

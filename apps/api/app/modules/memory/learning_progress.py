@@ -18,6 +18,7 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
+from app.modules.memory.courses import LEARNING_TOPIC
 from app.modules.memory.locks import (
     acquire_memory_write_lock,
     keep_memory_write_lock,
@@ -31,8 +32,6 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 from app.repositories import users as users_repo
 
 logger = logging.getLogger(__name__)
-
-LEARNING_TOPIC = "goals"
 
 
 def _heading(text: str) -> str:

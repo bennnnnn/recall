@@ -87,7 +87,7 @@ async def test_start_worker_runtime_registers_before_consumer_and_schedulers():
             AsyncMock(),
         ),
         patch(
-            "app.process_bootstrap.email_reminder_scheduler.start_email_reminder_scheduler",
+            "app.process_bootstrap.engagement_push_scheduler.start_engagement_push_scheduler",
             AsyncMock(),
         ),
         patch(
@@ -113,10 +113,10 @@ async def test_worker_runtime_starts_and_stops_every_scheduler_in_order():
 
     schedulers = {
         "push": ("push_scheduler", "start_push_scheduler", "stop_push_scheduler"),
-        "email": (
-            "email_reminder_scheduler",
-            "start_email_reminder_scheduler",
-            "stop_email_reminder_scheduler",
+        "engagement": (
+            "engagement_push_scheduler",
+            "start_engagement_push_scheduler",
+            "stop_engagement_push_scheduler",
         ),
         "reaper": ("attachment_orphan_reaper", "start_orphan_reaper", "stop_orphan_reaper"),
         "billing": (
@@ -144,12 +144,12 @@ async def test_worker_runtime_starts_and_stops_every_scheduler_in_order():
     assert calls == [
         "start jobs",
         "start push",
-        "start email",
+        "start engagement",
         "start reaper",
         "start billing",
         "stop jobs",
         "stop push",
-        "stop email",
+        "stop engagement",
         "stop reaper",
         "stop billing",
     ]

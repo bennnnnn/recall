@@ -8,7 +8,6 @@ job after a lesson reply; memory owns the write
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -19,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.orm import Chat
 from app.modules.conversation import history as conversation_history
+from app.modules.memory.courses import PROGRESS_LINE
 from app.modules.turn_reading.lesson_flow import lesson_step, lesson_titles, teach_subject
 from app.modules.turn_reading.teaching import is_teaching_request
 
@@ -26,8 +26,6 @@ from app.modules.turn_reading.teaching import is_teaching_request
 LESSON_HISTORY_LIMIT = 300
 _COVERED_MAX = 8
 _TOPIC_MAX_CHARS = 60
-# The line ``lesson_progress`` writes, as the prompt's memory shows it.
-PROGRESS_LINE = re.compile(r"\bLearning (?P<subject>[^\n:]{1,120}): reached Lesson \d")
 
 
 def resumes_course(query: str, memory: str) -> bool:

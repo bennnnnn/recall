@@ -546,10 +546,10 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 
 | App Store Connect data type | Linked | Tracking | Purposes | What the app collects |
 |---|---|---|---|---|
-| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; reminder, welcome and receipt emails |
+| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; welcome and receipt emails |
 | Contact Info → Name | Yes | No | App Functionality, Product Personalization | Sign-in and profile name; the greeting and the model's answers use it |
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
-| Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use current location is on |
+| Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use location is on |
 | User Content → Photos or Videos | Yes | No | App Functionality | Attached photos, maths scans, the profile photo |
 | User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk (sent to OpenAI; Recall keeps the text, not the audio) |
 | User Content → Other User Content | Yes | No | App Functionality, Product Personalization | Messages, chats, memory, to-dos, attached files, custom instructions, thumbs-up/down feedback |
@@ -662,8 +662,8 @@ background, and runs the new code from the next launch.
       policy, terms and account-deletion pages show it as the contact; production boot logs a
       warning while it is empty
 - [ ] `EXPO_PUBLIC_SUPPORT_EMAIL` (EAS environment variable) set to `support@recall.com` too.
-      Settings → Help's Contact support, Report a problem and Send feedback email it; a build
-      without it hides those rows and says support is not set up
+      Settings → Help's Contact support emails it; a build
+      without it hides that row and says support is not set up
 - [ ] `EXPO_PUBLIC_SHARE_URL` (EAS environment variable) set to the app's get link on our own
       domain (for example `https://recall.com/get`), and that path redirecting an iPhone to the
       App Store listing and anything else to Google Play. Every shared chat and PDF ends with
@@ -704,14 +704,15 @@ background, and runs the new code from the next launch.
 - [ ] Alert on the worker's `worker-health` check (Fly metrics / Grafana). A
       failing check never restarts a Machine; the worker exits by itself (and
       `[[restart]]` brings it back) only when its jobs loop or a scheduler dies.
-- [ ] Email (Resend). `EMAIL_ENABLED` and `EMAIL_REMINDERS_SCHEDULER_ENABLED`
-      default to on. Set `RESEND_API_KEY` and `EMAIL_FROM` (an address on a
-      domain verified in Resend) for welcome, receipt and to-do reminder emails.
-      Without a key outside development and test nothing is sent: each send
-      reports "not sent", the reminder scheduler does not start, both processes
-      log `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot, and
-      `/auth/me` returns `email_reminders_available: false` so the app hides the
-      email-reminder switch. To launch without email, set `EMAIL_ENABLED=false`.
+- [ ] Email (Resend). `EMAIL_ENABLED` defaults to on. Set `RESEND_API_KEY` and
+      `EMAIL_FROM` (an address on a domain verified in Resend) for the welcome and
+      receipt emails (reminders are push only). Without a key outside development
+      and test nothing is sent: each send reports "not sent" and both processes log
+      `EMAIL_ENABLED=true but RESEND_API_KEY is not set` at boot. To launch without
+      email, set `EMAIL_ENABLED=false`.
+- [ ] Engagement pushes. `ENGAGEMENT_PUSH_ENABLED` defaults to on (it needs
+      `PUSH_ENABLED`): the worker sends answer-ready pushes every minute and nudges
+      every half hour. Set it to `false` to stop both at once.
 
 ---
 

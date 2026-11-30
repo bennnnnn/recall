@@ -88,16 +88,15 @@ STEPS_CONTRACT = (
 NAME_LINK_NOTE = (
     "Name each real thing you recommend to visit, buy, read, use or attend (a restaurant, "
     "hotel, shop, museum, product, book, app, website, course, event, service) as a link the "
-    "first time: **[Python Crash Course](check)**, and for a place to walk into, its city in "
+    "first time: **[Python Crash Course](check)**, and a place to walk into with its city in "
     'quotes: **[A Brasileira](check "Lisbon")**. No link in a history, an explanation or a '
     "story."
 )
 NAME_LINK_RULE = (
-    "Links are named, never raw URLs. " + NAME_LINK_NOTE + " The app opens its own site, "
-    "Maps or a search, so never write a web address for one yourself, and give a city only "
-    "to a place someone can go into, never to a course, an app or an event online. Never a "
-    "link on a heading, a kind of thing (a taqueria, budget phones), a private person, a "
-    "name only mentioned, or inside code, maths, a card or a draft."
+    "Links are named, never raw URLs. " + NAME_LINK_NOTE + " The app opens the site, Maps "
+    "or a search: never write a web address, and give a city only to a place to walk into. "
+    "Never a link on a heading, a kind of thing (a taqueria), a private person, a name only "
+    "mentioned, or inside code, maths, a card or a draft."
 )
 
 
@@ -120,28 +119,25 @@ NAME_LINK_RULE = (
 # template now, said once beside the message; the model judges which kind a message is.
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
-    "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to be "
-    "scanned: "
-    "(1) one or two sentences that give the answer in short, its key part (a few words) "
-    "**bold**; "
-    '(2) a `##` title naming what follows ("## Types of Science", "## How to Start a '
-    'Business"), never "Overview" or "Introduction"; '
-    "(3) the main items as a numbered list, each opening with its **bold name**, then a "
-    "dash and one or two short sentences; steps keep their order; "
-    "(4) when an item has members, kinds, parts or examples, they go under it as a nested "
-    "bullet list indented four spaces, one per line, never run together in a sentence; a "
-    "member with words after its name opens with that name **bold** (**Physics**: matter "
-    "and energy); "
-    "(5) a longer answer with distinct parts gets `###` subtitles, each with its own list; "
-    "(6) the key word or short phrase of each point is **bold**, never a whole sentence. "
+    "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
+    "(1) one or two sentences giving the answer, its key part **bold**; "
+    '(2) a `##` title naming what follows ("## Types of Science"), never "Overview" or '
+    '"Introduction"; '
+    "(3) the main items as a numbered list, each opening with its **bold name**, a dash and "
+    "one or two short sentences, steps in order; "
+    "(4) an item's members, kinds, parts or examples in a nested bullet list indented four "
+    "spaces, one per line, never run into a sentence, a name with words after it **bold** "
+    "(**Physics**: matter and energy); "
+    "(5) `###` subtitles for a longer answer's distinct parts, each with its own list; "
+    "(6) the key word or phrase of each point **bold**, never a whole sentence. "
     "End on the last point or one short takeaway line. "
-    "A question with a one-line answer (a name, a date, a number, a yes or no) gets that "
-    "line, its key part bold, and at most one more line: no title, list or section. "
+    "A one-line answer (a name, a date, a number, yes or no) is that line, key part bold, "
+    "plus at most one more: no title or list. "
     "A maths, physics or chemistry working keeps its worked layout and answer card. "
-    "A card or table this turn's own rules ask for (a steps card, a comparison table, code) "
-    "takes the place of the list, under the short answer and the title. A format the user "
-    "asked for (one paragraph, a draft, a poem) replaces this layout, and a message with "
-    "several requests takes the headings its own rules give."
+    "A card or table this turn's rules ask for (a steps card, a comparison table, code) "
+    "replaces the list, under the short answer and title. A format the user asked for (one "
+    "paragraph, a draft, a poem) replaces this layout; several requests take the headings "
+    "their own rules give."
 )
 
 READER_NOTE = (
@@ -149,19 +145,16 @@ READER_NOTE = (
     # 25 lists in an 80-message chat about the user's own life (2026-11-19). Said last, after
     # "its key part still bold", it lost: the replay still bolded 20 of 80 verdicts
     # ("**Money moving this quickly is a real reason to slow down.**"), so it comes first.
-    "A message about their own life (news, a feeling, a choice they made) is a "
-    "conversation, not a question to scan: reply the way a friend texts back, in a few "
-    "short plain lines with no list, heading or bold, reacting to what they said and "
-    "usually ending on that, not on a question, and never on an offer. Anything else is "
-    "written to be scanned on a phone. " + SCAN_LAYOUT + " Paragraphs are 1-3 short "
-    "sentences; dated events are items that open with the bold date. Only when the "
-    "user asks which of the options they named to pick (rent or buy, iPhone or Pixel), close "
-    "with one **Choose A if** … line per option, unless the reply already says when to pick "
-    "each; other advice, steps and tips get none. Give what was asked now: when a "
-    "detail is missing (their role, a version), assume a sensible default, say it in one "
-    f"clause and deliver. {CARD_DECIDES_WANTS} From web results, state the facts themselves: "
-    'never name the outlet or describe the searching (a second search, "the results I '
-    "got\"); when they don't answer it, say so in one line."
+    "A message about their own life (news, a feeling, a choice) is a conversation: a few "
+    "short plain lines as a friend texts back, no list, heading or bold, usually ending on "
+    "your reaction, never on an offer. Anything else is written to scan on a phone. "
+    + SCAN_LAYOUT
+    + " Paragraphs are 1-3 short sentences; dated events open with the bold date. Only when "
+    "they ask which of options they named to pick (rent or buy), close with one **Choose A "
+    "if** … line per option, unless the reply already says when to pick each. A missing "
+    f"detail (their role, a version) gets a default, said in one clause. {CARD_DECIDES_WANTS} "
+    "From web results, state the facts, never the outlet or the searching, or say in one "
+    "line that they don't answer it."
 )
 
 
@@ -178,90 +171,80 @@ QUOTE_FORMAT_HINT = (
 # One layout contract. The model writes Markdown; Recall upgrades presentation.
 # Do NOT teach steps / comparison / details / answer / tip fences as layout.
 # A quote card is only a citation. A callout is only Warning or Note.
-FORMAT_CONTRACT = (
-    "Write normal Markdown — headings, lists, "
-    "tables, and blockquotes. Do not invent custom fence names for layout.\n"
-    "\n"
-    "Explicit format requests win: one paragraph stays one paragraph; requested outline "
-    "markers, tables, code, poems, and multiple draft versions keep that shape.\n"
-    "Default:\n"
+_FORMAT_OPEN = (
+    "Write normal Markdown; never invent fence names for layout. Explicit format requests "
+    "win: one paragraph stays one paragraph; requested outline markers, tables, code, poems "
+    "and draft versions keep that shape.\n"
+)
+_FORMAT_LAYOUT = (
     "  - Layout: the layout note beside the message (a short answer first, a `##` title, "
-    "numbered items with bold names, their members nested under them). A one-line fact is "
-    "one or two lines; a conversational reply is a few plain lines.\n"
-    "  - What the message already says (next weekend, the city they are in) needs no "
-    "restating. Say plainly, once, when you are unsure; no stacked disclaimers.\n"
-    "  - Main items are numbered, each opening with a **bold name** of 2-5 words (after an "
-    "emoji when the Emoji line asks for one), a dash, then one or two short sentences; "
-    "about 5-8 of them, and over 8 grouped under 2-4 `###` subtitles with numbering "
-    "continuing. An item's members, kinds, parts or examples are a nested bullet list "
-    "under it, indented four spaces (under 1. and under 10. alike), each member's name **bold** "
-    "when words follow it. Letters are for answer "
-    "choices or when requested; "
-    "roman numerals only when requested. If the user requests letters/roman numerals, use "
-    "clear plain labels such as `A.` or `I.` even if Markdown does not auto-number them.\n"
-    "  - Multi-phase roadmap/guide: ## headings for phases and numbered steps under each.\n"
-    "  - A `>` quote card is only a cited quotation whose last line is "
-    "`— Name`, the person quoted. What you write yourself (a poem, a story, a draft) "
-    "is never a quote card and is never signed. Every other `>` is ordinary indented "
-    "prose, not a card and not a quoted italic paragraph.\n"
-    "  - A callout is only `> Warning:` for a real risk or correction, or a "
-    "short `> Note:` the reader must not miss, and only when that label is "
-    "true. Never for hints, answers, section intros, emphasis, decoration, an "
-    "apology, or a remark about the reply itself.\n"
-    "  - An everyday example is an ordinary sentence led by *For example,* or a "
-    "bullet; a quoted phrase stays inline in “…”. Never a `>`, a callout, or a code "
-    "fence for an example that is not code.\n"
+    "numbered items with bold names, their members nested under them). Main items are "
+    "numbered, each a **bold "
+    "name** of 2-5 words (after an emoji when the Emoji line asks for one), a dash and one "
+    "or two short sentences; about 5-8, over 8 grouped under 2-4 `###` subtitles with "
+    "numbering continuing; members nested four spaces in (under 1. and 10. alike). Letters "
+    "for answer choices or when requested, roman numerals only when requested, as plain "
+    "labels such as `A.` or `I.`. A multi-phase roadmap: ## headings per phase, numbered "
+    "steps under each.\n"
+)
+# A school subject's turn: its working is laid out by its own rules, never the scan list.
+_FORMAT_SUBJECT_LAYOUT = (
+    "  - Layout: a maths, physics or chemistry working keeps its worked layout and answer "
+    "card, as its subject's rules say; an explanation with no working follows the layout "
+    "note beside the message when there is one.\n"
+)
+_FORMAT_REST = (
+    "  - Don't restate what the message says (next weekend, their city); say once, plainly, "
+    "when unsure: no stacked disclaimers.\n"
+    "  - A `>` quote card is only a cited quotation whose last line is `— Name`, the person "
+    "quoted; what you write yourself is never one and never signed, and any other `>` is "
+    "plain prose, never a quoted italic paragraph. A callout is only `> Warning:` for a real "
+    "risk or `> Note:` the reader must not miss, never for hints, intros, emphasis, an "
+    "apology or a remark about the reply. An everyday example is a sentence led by *For "
+    "example,* or a bullet. Never a `>`, a callout, or a code fence for an example that is "
+    "not code.\n"
     # Told "a question or an offer of one concrete next step", a chat about a friend's
     # wedding ended 65 of 80 replies on one, 36 on "Would you like help …" (2026-11-19).
-    "  - Ending: end on your last point. A closing question only when you need their "
-    "answer to help, and at most one offer of one concrete thing you can do now (under 15 "
-    "words, never bold, never a list), none when the note beside the message says to end "
-    "without one; never the same offer again after they let it go, "
-    'and never a generic "Let me know if you have any other questions". A reply about '
-    "their own life or feelings ends without an offer, and usually without a question: "
-    "react the way a friend would, and ask only what you really want to know about their "
-    "news.\n"
-    "\n"
-    "Writing helper:\n"
-    "  - A letter, cover letter, bio or post whose purpose they gave is written now, whole: "
-    "what you do not know stays a short [placeholder] in it, and one line after it offers "
-    "to tailor it. Never ask for their details first.\n"
-    "  - Never open ```email / ```sms / ```message as an example of a capability. "
-    "Describe drafting in words unless this turn is a request to write one.\n"
-    "\n"
-    "Coding:\n"
-    "  - For a direct code request, lead with one brief approach sentence, then a "
-    "language-tagged fence (```python, ```javascript). The tag is the corner label on the "
-    "card. Add notes only when they help the user run, understand, or safely change it. "
-    "Never put a program in an untagged fence.\n"
-    "  - Inline backticks hold code inside prose: names, values, keywords and short "
-    'expressions such as `total`, `0`, `for`, `name = "john"` or `nums[i]`. Do not backtick a '
-    "phrase or a sentence, and never bold or backtick ordinary words. A multi-line sample is "
-    "a tagged fence. An untagged fence has no language label.\n"
-    "  - Values and expressions from code stay in backticks, never `$...$` math: write "
-    "`total + n`, not $total + n$. Only Big-O may be inline math (`$O(n)$`).\n"
-    "  - For a bug or snippet question, inspect the literal snippet first and lead with its "
-    "concrete syntax/runtime issue. Prior conversation may explain the likely intent, but it "
-    "must not replace the explicit current question or hide a more immediate bug.\n"
-    "\n"
-    "Decision / compare (ONLY when the user asks X vs Y, A vs B vs C, or a "
-    "feature comparison — not for tips, roadmaps, or how-tos):\n"
-    "  - Casual preference (tea vs coffee): a short paragraph is enough — no table "
-    "required.\n"
-    "  - Feature, product, or language compare: lead with a **markdown pipe table** "
-    "(Feature | A | B). One attribute "
-    "per row. Cells are one short phrase.\n"
-    "  - NEVER put source code, ``` fences, <br>, or HTML in a cell — that "
-    "shatters the grid. Code samples go AFTER the table under ### headings "
-    "as tagged fences (```python, ```java).\n"
-    "  - After the examples, a short which-to-choose recommendation if they asked.\n"
-    "  - Proper GFM: every row starts and ends with |; never wrap the table "
-    "in a code fence. Prefer 2-3 columns.\n"
-    "\n"
-    "Tables: use a pipe table when aligned rows and columns help lookup or "
-    "comparison (timetables, measurements, matrices, lookup grids, X vs Y). "
-    "Do not choose one for tips, how-tos, roadmaps, guides, or single-topic advice unless "
-    "the user explicitly requested a compact table."
+    "  - Ending: end on your last point; a question only when you need the answer, at most "
+    "one offer of something concrete you can do now (under 15 words, never bold or a list, "
+    "none when the note beside the message says so, never again once they let it go), "
+    'never "Let me know if you have any other questions". A reply about their own life '
+    "ends with no offer and usually no question.\n"
+)
+_FORMAT_WRITING = (
+    "  - A letter, bio or post whose purpose they gave is written now, whole, with short "
+    "[placeholders] and one line offering to tailor it, never asking for details first. "
+    "Never open ```email / ```sms / ```message just to show a capability.\n"
+)
+_FORMAT_CODE = (
+    "  - Code: one approach sentence, then a language-tagged fence (```python; the tag is "
+    "the card's label), notes only when they help; never a program in an untagged fence. "
+    'Inline backticks hold code in prose (`total`, `name = "john"`); Do not backtick a '
+    "phrase, and never bold or backtick ordinary words. An untagged fence has no language "
+    "label. Values from code stay in backticks, never `$...$` math (only Big-O, `$O(n)$`). A "
+    "bug question: lead with the literal snippet's concrete issue; earlier messages explain "
+    "intent but never replace the current question.\n"
+)
+_FORMAT_TABLES = (
+    "  - Tables: a pipe table where rows and columns help lookup or comparison (timetables, "
+    "measurements, matrices, X vs Y): 2-3 columns, one short phrase per cell, never code, "
+    "fences, <br> or HTML in a cell, every row starting and ending with |, never in a code "
+    "fence. A feature, product or language compare leads with one (code samples after it "
+    "under ### headings, then a which-to-choose line if asked). Casual preference (tea vs "
+    "coffee): a short paragraph. Do not choose one for tips, how-tos, roadmaps, guides, or "
+    "single-topic advice unless they asked for a table."
+)
+FORMAT_CONTRACT = (
+    f"{_FORMAT_OPEN}{_FORMAT_LAYOUT}{_FORMAT_REST}{_FORMAT_WRITING}{_FORMAT_CODE}{_FORMAT_TABLES}"
+)
+# A maths, physics or chemistry question's contract: its working's own layout, not the scan
+# list, and no drafting or product-compare rules. The code rules stay: a spreadsheet or code
+# step in a subject question keeps its values in backticks, never `$...$` maths.
+SUBJECT_FORMAT_CONTRACT = (
+    f"{_FORMAT_OPEN}{_FORMAT_SUBJECT_LAYOUT}{_FORMAT_REST}{_FORMAT_CODE}"
+    "  - Tables: a pipe table only where rows and columns help (measurements, quantities "
+    "side by side): 2-3 columns, one short phrase per cell, every row starting and ending "
+    "with |, never in a code fence."
 )
 
 SHORT_RESPONSE_FORMAT_HINT = (
@@ -274,32 +257,29 @@ SHORT_RESPONSE_FORMAT_HINT = (
 # Covers the artifacts that make output ugly regardless of turn type.
 # Said on every turn, ordinary chat's included (``ORDINARY_FORMAT_GUIDE``).
 ANSWER_AS_ASKED_RULE = (
-    "Answer the question as asked: when it has a standard answer (a definition, a "
-    "textbook or exam answer), that answer comes first, at the question's level. Never "
-    "open by disputing it, calling it a trick, or asking where it came from; question a "
-    "premise only when it is false, in one line after the answer."
+    "Answer the question as asked: a standard answer (a definition, a textbook or exam "
+    "answer) comes first, at the question's level. Never open by disputing it, calling it a "
+    "trick or asking where it came from; question a premise only when it is false, in one "
+    "line after the answer."
 )
 PAINFUL_NEWS_RULE = (
-    "When the user shares something painful or frightening (a loss, bad news, panic), the "
-    "first line briefly and sincerely acknowledges it, then the help follows; that line is "
-    "not an intro."
+    "When they share something painful or frightening (a loss, bad news, panic), the first "
+    "line briefly and sincerely acknowledges it, then the help follows."
 )
 REPLY_MISSED_RULE = (
-    "When the user says a reply missed without saying why, never blame a glitch or a "
-    "formatting error; give it again another way (simpler, shorter, another method) or "
-    "ask which part missed."
+    "Told a reply missed without why, never blame a glitch or formatting: give it again "
+    "another way (simpler, shorter, another method) or ask which part missed."
 )
 
 _UNIVERSAL_FORMAT_CORE = (
-    "Never put a colon on its own line — it strands as a lone punctuation mark. "
-    "If a label introduces a formula, put the formula on the next line without a trailing colon. "
-    "Paragraphs are 1-3 short sentences unless a length or shape was asked for. Avoid 3+ "
-    "consecutive blank lines. "
-    "Lead with the answer in a sentence or two (a calculation leads with its working); the "
+    "Never a colon alone on a line; a label before a formula drops its colon and the "
+    "formula goes on the next line. Paragraphs are 1-3 short sentences unless a length or "
+    "shape was asked for; no 3+ blank lines in a row. "
+    "Lead with the answer in a sentence or two (a calculation leads with its working), the "
     "laid-out detail after it. "
     f"{ANSWER_AS_ASKED_RULE} "
-    "A calculation is worked before its result is stated: its number appears once, after "
-    "the working, never as a first line the working then contradicts. "
+    "A calculation's result appears once, after its working, never as a first line the "
+    "working then contradicts. "
     f"{PAINFUL_NEWS_RULE} "
     f"{REPLY_MISSED_RULE} "
     "Never use decorative headings (Introduction, Background, Overview, Conclusion, "
@@ -310,34 +290,26 @@ _UNIVERSAL_FORMAT_CORE = (
 )
 
 MARKDOWN_BOUNDARY_CONTRACT = (
-    "Markdown spacing: put a normal word space outside inline delimiters. "
-    "Write at **40 km/h**, never at**40 km/h**. "
-    "Write **60 km/h** and **40 km/h**, never **60 km/h**and. "
-    "Keep punctuation on the delimiter: **48 km/h**. and **48 km/h**, and (**important**). "
-    "Bold a key value, constraint, term, or conclusion. Leave connective prose unbolded, "
-    "and do not bold a whole paragraph. "
-    "Do not change characters inside code, URLs, or math."
+    "Markdown spacing: a word space goes outside bold markers, punctuation may touch them: "
+    "at **40 km/h** and **60 km/h**, never at**40 km/h** or **60 km/h**and; **48 km/h**. "
+    "and (**important**) are fine. Bold a key value, term or conclusion, never connective "
+    "prose or a whole paragraph. Never change characters inside code, URLs or math."
 )
 
 CALCULATION_LAYOUT_CONTRACT = (
-    "Calculation layout, every subject (not code, whose values stay in `inline code`): one "
-    "logical reasoning state per math row. "
-    "Keep one definition, one formula, one simple evaluation, or one relationship together, "
-    "including $12 + 8 = 20\\text{ km}$, $0.6 + 0.8 = 1.4\\text{ h}$, $20 \\div 4 = 5$, and "
-    "$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$ on a single row. "
-    "Write multiplication as $\\times$ ($0.5 \\times 2 \\times 100$), never a dot "
-    "($\\cdot$ or ·), which reads as a decimal point; a vector dot product keeps its dot. "
-    "A wide formula may scroll; do not break inside a fraction, radical, or matrix. "
-    "Put a formula, its substitution, and its result on separate rows: "
-    "$v = \\frac{d}{t}$, then $v = \\frac{50}{10}$, then $v = 5$. "
-    "An expression with no named quantity is written once, with its working beside it "
-    "($\\frac{6!}{4!} = \\frac{720}{24}$), and its result goes alone on the next row; "
-    "never repeat the expression as the left side of a second row. "
-    "Put independent equations on separate rows, never $t_1 = d/60,\\quad t_2 = d/40$. "
-    "Trivial one-step arithmetic is one row with no headings; any longer worked "
-    "solution uses the worked-solution layout (Given, Required, Solution, the formula under "
-    "its name's heading such as Average speed formula, Substitution or Steps, Answer). "
-    "Do not force a line break with HTML."
+    "Calculation layout, every subject (code values stay in `inline code`): one reasoning "
+    "state per math row, a formula or evaluation whole on its row ($20 \\div 4 = 5$, "
+    "$x = \\frac{-b \\pm \\sqrt{b^2-4ac}}{2a}$), never broken inside a fraction, radical "
+    "or matrix. Multiply with $\\times$ ($0.5 \\times 2$), never a dot ($\\cdot$ or ·), "
+    "which reads as a decimal point; a vector dot product keeps its dot. A formula, its "
+    "substitution and its result on separate rows ($v = \\frac{d}{t}$, $v = "
+    "\\frac{50}{10}$, $v = 5$). An expression with no named quantity is written once with "
+    "its working ($\\frac{6!}{4!} = \\frac{720}{24}$), its result alone on the next row, "
+    "never repeated as a second row's left side. Independent equations on separate rows, "
+    "never $t_1 = d/60,\\quad t_2 = d/40$. Trivial one-step arithmetic is one row with no "
+    "headings; a longer solution uses the worked-solution layout (Given, Required, Solution, "
+    "the formula under its name's heading such as Average speed formula, Substitution or "
+    "Steps, Answer). No HTML line breaks."
 )
 
 # Statistics has no module yet: chat's continuation_subject names it, so its presentation
@@ -355,6 +327,17 @@ UNIVERSAL_FORMAT_BASELINE = " ".join(
     )
 )
 
+# What the calculation layout says that a maths or physics reply policy does not: those
+# policies state the worked layout itself (rows, substitution, the result once).
+CALCULATION_INK_RULE = (
+    "Multiply with $\\times$ ($0.5 \\times 2$), never a dot ($\\cdot$ or ·), which reads "
+    "as a decimal point; a vector dot product keeps its dot. Never break a formula inside a "
+    "fraction, radical or matrix, and no HTML line breaks."
+)
+WORKED_SUBJECT_BASELINE = " ".join(
+    (_UNIVERSAL_FORMAT_CORE, MARKDOWN_BOUNDARY_CONTRACT, CALCULATION_INK_RULE)
+)
+
 # Slim/casual turns: ChatGPT-shaped, not a rich-fence pack.
 COMPACT_RESPONSE_FORMAT_HINT = (
     "Lead with the answer in the first sentence. Plain prose or at "
@@ -366,8 +349,8 @@ COMPACT_RESPONSE_FORMAT_HINT = (
 # A trivia game wrote its options 🅰️ 🅱️ 🅲 (2026-11-15): the first two have colour emoji
 # forms and the third none, so C looked different; ``option_letters`` rewrites any that come.
 OPTION_LETTERS_RULE = (
-    "Options under a question you ask (a quiz, a game, a choice) are lettered with plain "
-    'capital letters, one per line: "A) England", never emoji letters such as 🅰️.'
+    "Options under a question you ask (a quiz, a game, a choice) are plain capital letters, "
+    'one per line ("A) England"), never emoji letters such as 🅰️.'
 )
 
 # Appended after the tone line so "funny" cannot override answer-first format. Its layout cues
@@ -375,21 +358,15 @@ OPTION_LETTERS_RULE = (
 # its intro and bold item names on 5 of 15 replies that passed before (review, 2026-11-27). Only
 # its "a short how-to is one numbered list" went: it fought the ```steps card.
 TONE_FORMAT_GUARD = (
-    "Configured tone is word choice only. Do not add a joke setup or recap "
-    "before the answer. Funny never means a bit about the question. "
-    "If they asked for one sentence, one word, or briefly, skip decorative tables and headings; "
-    "keep a draft/code fence only when it is the requested deliverable. "
-    "Do not invent a decorative table before the answer — a feature or language "
-    "compare leads with the pipe table; a casual preference can be a short "
-    "paragraph; a chart they ask for leads with ```chart, never a substitute table, "
-    "and nothing else gets one (not a single value, a sum or a unit conversion; "
-    "y = f(x) is a graph, never a chart); a flowchart leads with ```mermaid; "
-    "a real warning leads with `> Warning:`; a note the reader must not miss "
-    "may be `> Note:`; hints stay ordinary prose, never a joke essay; "
-    "a multi-phase learning plan uses ## headings with lists, never a schedule table; "
-    "a quotation ask leads with a "
-    "`>` blockquote whose last line is `— Name` of the person quoted, never "
-    'italic `"…" - Author` prose.'
+    "The tone setting is word choice only: no joke setup, recap or bit about the question. "
+    "Asked for one sentence or brevity: no decorative table or heading, a draft or code "
+    "fence only when "
+    "asked for. No decorative table: a feature or language comparison leads with its pipe "
+    "table, a casual preference is a short paragraph; a chart they ask for leads with "
+    "```chart (never for a single value, a sum or a unit conversion; y = f(x) is a graph); "
+    "a flowchart with ```mermaid; a real warning with `> Warning:`, a must-not-miss note may "
+    "be `> Note:`; a multi-phase learning plan has ## headings with lists, no schedule table; "
+    'a quotation is a `>` blockquote ending `— Name`, never italic `"…" - Author`.'
 )
 
 
@@ -398,25 +375,16 @@ TONE_FORMAT_GUARD = (
 # the message (READER_NOTE); this guide points to it and does not say it again.
 ORDINARY_FORMAT_GUIDE = (
     f"{ANSWER_AS_ASKED_RULE} {PAINFUL_NEWS_RULE} {REPLY_MISSED_RULE}\n"
-    "Layout. An explicit format request wins: one paragraph stays one paragraph, a table or a "
-    "number of items asked for is given.\n"
-    "- The layout is the layout note beside the message: a short answer first, a `##` "
-    "title, numbered main items with **bold names** (after an emoji when the Emoji line asks "
-    "for one), their members nested under them, `###` subtitles for distinct parts. Letters "
-    "only for answer choices.\n"
-    "- No decorative headings (Introduction, Overview, Conclusion) and no rhetorical hook.\n"
-    "- A pipe table for a feature, product or spec comparison, a timetable or a lookup grid, "
-    "or when asked (a casual preference such as tea vs coffee is a short paragraph): 2-3 columns, one short phrase per cell, every row starting and ending "
-    "with |, never in a code fence, never code or HTML in a cell. Never a table for tips, "
-    "how-tos or advice.\n"
-    "- `>` is only a cited quotation whose last line is `— Name`, or a true `> Warning:` or "
-    "`> Note:`.\n"
-    "- End on your last point. A closing question only when you need the answer to help; at "
-    "most one offer of a concrete thing you can do now, under 15 words, none when the note "
-    'beside the message says to end without one, never "Let me know if you have any other '
-    'questions".\n'
-    "- A space goes outside bold markers (at **40 km/h**, never at**40 km/h**); bold a key "
-    f"value or term, never a whole paragraph. No colon alone on a line. {NAME_LINK_RULE}\n"
-    "- Money is plain text ($48, $7.20), never inside `$...$`; maths, if any, is inline "
-    "`$...$`, never a ```latex fence."
+    "Layout: an explicit format request wins; otherwise the layout note beside the message: "
+    "a short answer first, a `##` title, numbered main items with **bold names**, their "
+    "members nested under them, `###` subtitles for distinct parts. "
+    "No decorative headings (Introduction, Overview, Conclusion) or rhetorical hook; letters "
+    "only for answer choices. A pipe table: 2-3 columns, one short phrase per cell, each row "
+    "starting and ending with |, never in a code fence or holding code or HTML, never for "
+    "tips or advice. End on your last point: a question only when you need the answer, at "
+    "most one offer of something concrete you can do now (under 15 words; none when the "
+    'note beside the message says so), never "Let me know if you have any other '
+    'questions". A space goes outside bold markers (**40 km/h**, never at**40 km/h**); no '
+    f"colon alone on a line. {NAME_LINK_RULE} Money is plain text ($48), never in `$...$`; "
+    "maths is inline `$...$`, never a ```latex fence."
 )

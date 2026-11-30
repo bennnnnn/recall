@@ -64,6 +64,7 @@ from app.modules.chat.prompt_constants.writing import (
 )
 from app.modules.chat.prompt_context import _PromptContextBlocks
 from app.modules.chat.referent_read import ContinuationPick, ReferentPick, read_referent
+from app.modules.chat.response_tone import EMOJI_HINTS
 from app.modules.chat.steps_turn import gives_the_steps_card
 from app.modules.chat.stream_paths import run_tool_loop_path
 from app.modules.chat.tool_loop.reply_calls import offers_search
@@ -105,7 +106,7 @@ from app.tests.behavior.cases import Case, Expect
 from app.tests.fakes import fake_session
 
 # The user's emoji setting; the battery's user has the default, a few.
-EMOJI_RULE = "Emoji: a few, to help the reader scan."
+EMOJI_RULE = EMOJI_HINTS["some"]
 
 # Name → text that marks the hint in the system prompt.
 HINTS: dict[str, str] = {

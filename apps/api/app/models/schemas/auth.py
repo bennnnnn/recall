@@ -65,8 +65,9 @@ class UserOut(BaseModel):
     ai_data_consent_at: datetime | None = None
     push_notifications_enabled: bool = True
     push_reminders_enabled: bool = True
+    # Engagement pushes (an answer ready, a nudge back), under the master switch above.
+    push_engagement_enabled: bool = True
     tts_voice: str | None = None
-    email_reminders_enabled: bool = True
     reminder_lead_minutes: int = 10
     quiet_hours_enabled: bool = True
     quiet_hours_start_minute: int = 1320
@@ -158,18 +159,6 @@ class UserOut(BaseModel):
 
         return list(features_for(self.plan, get_settings()))
 
-    # mypy rejects a decorator over @property; pydantic documents this ignore.
-    @computed_field  # type: ignore[prop-decorator]
-    @property
-    def email_reminders_available(self) -> bool:
-        """False when this server cannot send reminder emails (no provider key in
-        production, or turned off), so the app can hide the email-reminder switch."""
-        from app.core.config import get_settings
-        from app.gateways import email_gateway
-
-        settings = get_settings()
-        return settings.email_reminders_scheduler_enabled and email_gateway.can_send(settings)
-
 
 class UserUpdate(BaseModel):
     name: UserText | None = Field(default=None, min_length=1, max_length=80)
@@ -187,11 +176,11 @@ class UserUpdate(BaseModel):
     ai_data_consent: bool | None = None
     push_notifications_enabled: bool | None = None
     push_reminders_enabled: bool | None = None
+    push_engagement_enabled: bool | None = None
     # Live talk's voice; null puts the server default back.
     tts_voice: UserVoice | None = None
     # A reply's voice (``voice_catalog``); null follows the live talk voice again.
     reply_voice: ReplyVoice | None = None
-    email_reminders_enabled: bool | None = None
     reminder_lead_minutes: int | None = Field(default=None, ge=5, le=60)
     quiet_hours_enabled: bool | None = None
     quiet_hours_start_minute: int | None = Field(default=None, ge=0, le=1439)
@@ -219,7 +208,7 @@ class UserUpdate(BaseModel):
         "web_search_enabled",
         "push_notifications_enabled",
         "push_reminders_enabled",
-        "email_reminders_enabled",
+        "push_engagement_enabled",
         "reminder_lead_minutes",
         "quiet_hours_enabled",
         "quiet_hours_start_minute",

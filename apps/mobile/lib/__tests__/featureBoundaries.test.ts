@@ -83,6 +83,7 @@ const PUBLIC: Record<string, readonly string[]> = {
     "model/notificationChannels.ts",
     "model/pushNotifications.ts",
     "model/pushRegistration.ts",
+    "model/pushedQuestion.ts",
   ],
   scanner: ["components/LazyMathEquationScanner.tsx"],
   search: ["components/DrawerSearchResults.tsx", "hooks/useDrawerSearch.ts"],

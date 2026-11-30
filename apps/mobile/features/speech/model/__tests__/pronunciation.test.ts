@@ -93,7 +93,17 @@ jest.mock("@/features/speech/model/speechRate", () => ({
 }));
 
 async function flush(): Promise<void> {
-  for (let i = 0; i < 30; i += 1) await Promise.resolve();
+  for (let i = 0; i < 60; i += 1) await Promise.resolve();
+}
+
+/** A clip the server answers, with what else its response names (`lead_hash`, `reading`). */
+function ok(audio: string, extra: Record<string, unknown> = {}) {
+  return { ok: true, json: async () => ({ audio_base64: audio, content_type: "audio/mpeg", ...extra }) };
+}
+
+/** The bodies of every /speech/tts request made. */
+function bodies(requestRaw: jest.Mock): Record<string, unknown>[] {
+  return requestRaw.mock.calls.map((call) => JSON.parse((call[2] as RequestInit).body as string) as Record<string, unknown>);
 }
 
 describe("cloud read-aloud lifetime", () => {
@@ -201,6 +211,9 @@ describe("the read-aloud player", () => {
     stopReadingAloud();
     jest.clearAllTimers();
     jest.useRealTimers();
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    requestRaw.mockReset();
+    requestRaw.mockImplementation(async () => ok("QUJD"));
   });
 
   it("holds a paused clip, rather than taking it for finished, and plays on after resume", async () => {
@@ -266,70 +279,169 @@ describe("the read-aloud player", () => {
     await expect(reading).resolves.toEqual({ ok: true });
   });
 
-  it("reads on with the phone's voice when a later clip's download runs out of time", async () => {
+  it("stops, never in the phone's voice, when a later clip's download runs out of time", async () => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
     const info = jest.spyOn(console, "info").mockImplementation(() => {});
     // The lead downloads; every later request reaches its own deadline (an AbortError, the
     // reading's signal untouched). Taken for a Stop, the reading ended silently mid-reply.
     requestRaw
-      .mockImplementationOnce(async () => ({
-        ok: true,
-        json: async () => ({ audio_base64: "QUJD", content_type: "audio/mpeg" }),
-      }))
+      .mockImplementationOnce(async () => ok("QUJD"))
       .mockImplementation(async () => {
         throw Object.assign(new Error("Request canceled"), { name: "AbortError" });
       });
-    void readReplyAloud("m1", "lead|timed out", "en-US", { token: "tok", preferCloud: true });
+    const reading = readReplyAloud("m1", "lead|timed out", "en-US", { token: "tok", preferCloud: true });
     await flush();
     mockPlayers[0].emit({ didJustFinish: true });
     await flush();
 
-    // The phone's voice reads on from the clip that did not come, not from the start again.
-    expect(speak).toHaveBeenCalledWith("timed out", expect.anything());
-    requestRaw.mockReset();
-    requestRaw.mockImplementation(async () => ({
-      ok: true,
-      json: async () => ({ audio_base64: "QUJD", content_type: "audio/mpeg" }),
-    }));
+    // The phone's voice read the rest in another voice and speed: now the reading stops there.
+    await expect(reading).resolves.toEqual({ ok: false, reason: "cut", resume: expect.objectContaining({ chunk: 1 }) });
+    expect(speak).not.toHaveBeenCalled();
+    expect(readAloudSession.get()).toBeNull();
     info.mockRestore();
   });
 
-  // A later clip refused (the day's limit, a 502) ended the reading as done after its first sentence.
-  it.each([[true, "the phone's voice reads the rest"], [false, "it fails"]])(
-    "a later clip refused: with the phone's voice to fall back on (%s), %s",
-    async (preferCloud) => {
-      const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
-      const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
-      if (preferCloud) speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
-      // The lead plays; the clip after it is refused when fetched ahead and again when reached.
-      requestRaw
-        .mockImplementationOnce(async () => ({
-          ok: true,
-          json: async () => ({ audio_base64: "QUJD", content_type: "audio/mpeg" }),
-        }))
-        .mockImplementation(async () => ({ ok: false, status: 429, json: async () => ({}) }));
-      const rest = `refused rest ${preferCloud}`;
-      const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud });
-      await flush();
-      mockPlayers[0].emit({ didJustFinish: true });
-      await flush();
+  // A later clip refused (the day's limit, a 502) ended the reading as done after its first
+  // sentence, then the phone's voice read the rest: another voice and speed mid-reply.
+  it.each([true, false])("a later clip refused twice stops the reading there (preferCloud %s)", async (preferCloud) => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    // The lead plays; the clip after it is refused when fetched ahead, when reached and again.
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD"))
+      .mockImplementation(async () => ({ ok: false, status: 502, json: async () => ({}) }));
+    const rest = `refused rest ${preferCloud}`;
+    const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await flush();
 
-      if (preferCloud) {
-        await expect(reading).resolves.toEqual({ ok: true });
-        expect(speak).toHaveBeenCalledWith(rest, expect.anything());
-      } else {
-        await expect(reading).resolves.toEqual({ ok: false, reason: "error" });
-        expect(speak).not.toHaveBeenCalled();
-      }
-      expect(mockPlayers).toHaveLength(1);
-      requestRaw.mockReset();
-      requestRaw.mockImplementation(async () => ({
-        ok: true,
-        json: async () => ({ audio_base64: "QUJD", content_type: "audio/mpeg" }),
-      }));
-    },
-  );
+    const result = await reading;
+    expect(result).toMatchObject({ ok: false, reason: "cut", resume: { chunk: 1 } });
+    expect(speak).not.toHaveBeenCalled();
+    expect(mockPlayers).toHaveLength(1);
+    // Fetched ahead, asked on reaching it, and asked once more: then the reading stops.
+    expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(3);
+  });
+
+  it("plays a later clip asked for once more after it failed", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const refused = async () => ({ ok: false, status: 502, json: async () => ({}) });
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD"))
+      .mockImplementationOnce(refused)
+      .mockImplementationOnce(refused)
+      .mockImplementationOnce(async () => ok("UkVTVA"));
+    const reading = readReplyAloud("m1", "lead|asked again", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await flush();
+    expect(mockPlayers).toHaveLength(2);
+    mockPlayers[1].emit({ didJustFinish: true });
+    await expect(reading).resolves.toEqual({ ok: true });
+  });
+
+  // The day's read-aloud budget ran out mid-reply: asking again gets the same 429.
+  it.each([
+    [429, "limit"],
+    [403, "refused"],
+  ])("stops at a later clip the server refused (%i), asked once, with no Retry", async (status, reason) => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD"))
+      .mockImplementation(async () => ({ ok: false, status, json: async () => ({}) }));
+    const rest = `refused rest ${status}`;
+    const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await expect(reading).resolves.toEqual({ ok: false, reason });
+    expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(1);
+  });
+
+  it("reads the whole reply once in the phone's voice when no cloud clip could play", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    requestRaw.mockImplementation(async () => {
+      throw new TypeError("Network request failed");
+    });
+    const reading = readReplyAloud("m1", "lead never came|rest", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith("lead never came|rest", expect.anything());
+    expect(mockPlayers).toHaveLength(0);
+  });
+
+  it("sends the lead's voice with every later clip, and a backup the server names", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const kokoro = { alias: "speech-tts-kokoro-model", language: "en" };
+    const backup = { alias: "speech-tts-model", language: "en" };
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD", { lead_hash: "h1", reading: kokoro }))
+      .mockImplementationOnce(async () => ok("QUJD", { reading: backup }))
+      .mockImplementationOnce(async () => ok("QUJD", { reading: backup }));
+    const reading = readReplyAloud("m1", "voice lead|voice two|voice three", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await flush();
+    mockPlayers[1].emit({ didJustFinish: true });
+    await flush();
+    mockPlayers[2].emit({ didJustFinish: true });
+    await expect(reading).resolves.toEqual({ ok: true });
+    const [lead, two, three] = bodies(requestRaw);
+    expect(lead).toMatchObject({ part: "lead" });
+    expect(lead.reading).toBeUndefined();
+    expect(two).toMatchObject({ part: "rest", lead_hash: "h1", reading: kokoro });
+    // Kokoro failed twice on clip two and tts-1 played it: the rest of the reading stays there.
+    expect(three).toMatchObject({ part: "rest", lead_hash: "h1", reading: backup });
+  });
+
+  it("goes on from the first unread clip on Retry, in the reading's voice, never from the start", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const kokoro = { alias: "speech-tts-kokoro-model", language: "en" };
+    const refused = async () => ({ ok: false, status: 502, json: async () => ({}) });
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD", { lead_hash: "h2", reading: kokoro }))
+      .mockImplementationOnce(async () => ok("QUJD", { reading: kokoro }))
+      .mockImplementationOnce(refused)
+      .mockImplementationOnce(refused)
+      .mockImplementationOnce(refused);
+    const text = "retry lead|retry two|retry three|retry four";
+    const first = readReplyAloud("m1", text, "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await flush();
+    mockPlayers[1].emit({ didJustFinish: true });
+    await flush();
+    const result = await first;
+    expect(result).toMatchObject({ ok: false, reason: "cut", resume: { chunk: 2, leadHash: "h2", reading: kokoro } });
+    if (result.ok || result.reason !== "cut") throw new Error("not cut");
+
+    // Another reply is read in between: its clips replace this reply's kept ones.
+    requestRaw.mockImplementationOnce(async () => ok("QUJD"));
+    const other = readReplyAloud("m2", "another reply", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[2].emit({ didJustFinish: true });
+    await expect(other).resolves.toEqual({ ok: true });
+
+    requestRaw.mockClear();
+    requestRaw.mockImplementation(async () => ok("QUJD", { reading: kokoro }));
+    const again = readReplyAloud("m1", text, "en-US", { token: "tok", preferCloud: true, resume: result.resume });
+    await flush();
+    // The bar counts from the clip it went on from, as the time does (from 0:00).
+    expect(readAloudSession.get()).toMatchObject({ messageId: "m1", progress: 0, elapsedMs: 0 });
+    mockPlayers[3].emit({ didJustFinish: true });
+    await flush();
+    mockPlayers[4].emit({ didJustFinish: true });
+    await expect(again).resolves.toEqual({ ok: true });
+    // Only the clips not heard, as rest clips of the same reading, in its voice.
+    expect(bodies(requestRaw).map((body) => [body.text, body.part, body.lead_hash, body.reading])).toEqual([
+      ["retry three", "rest", "h2", kokoro],
+      ["retry four", "rest", "h2", kokoro],
+    ]);
+  });
 
   it("closes the player and ends the reading on Stop", async () => {
     const reading = readReplyAloud("m1", "first|second", "en-US", { token: "tok", preferCloud: true });

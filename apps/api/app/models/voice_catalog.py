@@ -14,8 +14,8 @@ the best rated), or to the picked voice itself when that model has it too:
 * a reply in another language than the app's (a Spanish answer in an English app), or in no
   clear language, plays in a voice of that language's model, since a voice reads only its
   own language;
-* a clip Kokoro fails to play is played by tts-1 (bm_george is heard as ash), and the rest
-  of that reply stays on tts-1 (``ListenClip.reply_language``).
+* a clip Kokoro fails to play twice is played by tts-1 (bm_george is heard as ash), and the
+  rest of that reading stays on tts-1 (``ListenReading``, which the phone sends back).
 
 
 Kokoro's voices are OpenRouter's list for hexgrad/kokoro-82m (``supported_voices`` of GET

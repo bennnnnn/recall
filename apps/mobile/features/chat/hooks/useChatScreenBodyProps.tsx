@@ -70,6 +70,8 @@ type Params = {
   upgrade: ReturnType<typeof useUpgradeSheet>;
   isPaid: boolean;
   isOffline: boolean;
+  /** Offline, the mic and live talk say why (the composer's notice) instead of starting. */
+  onOfflineBlocked?: () => void;
   /** A free plan's messages are used up for today: Send is off. */
   quotaBlocked?: boolean;
   streaming: boolean;
@@ -140,9 +142,10 @@ function useComposerProps(p: Params): ChatScreenComposerProps {
     attachPicking, pendingAttachment, removePendingAttachment, attachPastedText, handlePickAttachment, onOpenMathScanner,
     onMathChromeHeightChange, onInputFrameExtraChange,
   } = p.wiring.attachments;
-  const {
-    voiceAvailable, voiceRecording, voiceTranscribing, voiceMeterLevel, toggleVoiceInput, cancelVoiceInput, onLiveTalkPress,
-  } = p.wiring.voice;
+  const { voiceAvailable, voiceRecording, voiceTranscribing, voiceMeterLevel, cancelVoiceInput } = p.wiring.voice;
+  const offlineTap = isOffline ? p.onOfflineBlocked : undefined;
+  const toggleVoiceInput = offlineTap ?? p.wiring.voice.toggleVoiceInput;
+  const onLiveTalkPress = p.wiring.voice.onLiveTalkPress && (offlineTap ?? p.wiring.voice.onLiveTalkPress);
   return useMemo(
     () => ({
       keyboard, streaming, replySaving, attachPicking, sendBusy, sendStatus, pendingAttachment,

@@ -45,6 +45,8 @@ it("pauses and resumes what is playing, and shows how far it has got", async () 
   const view = await render(<ReadAloudPlayer visible bottomOffset={80} />);
   await act(async () => {
     startReadAloud("m1");
+    readAloudChunk(0, 2);
+    readAloudClipEnded();
     readAloudChunk(1, 2);
     readAloudPlaying(controls, true);
     readAloudClipTime(1, 2);
@@ -151,4 +153,15 @@ it("times the phone's own voice by the clock, and stops the clock on pause", asy
   await act(async () => {});
   expect(view.getByTestId("read-aloud-player-time")).toHaveTextContent("0:07");
   now.mockRestore();
+});
+
+// A Retry goes on from the clip not heard: the bar and the time both count from there.
+it("counts a resumed reading from the clip it went on from", () => {
+  startReadAloud("m1");
+  readAloudChunk(5, 10);
+  readAloudPlaying(controls, true);
+  expect(readAloudSession.get()?.progress).toBe(0);
+  readAloudClipTime(1, 2);
+  expect(readAloudSession.get()?.progress).toBe(0.1);
+  expect(readAloudSession.get()?.elapsedMs).toBe(1000);
 });

@@ -360,6 +360,8 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
         ],
         name="identity",
     ),
+    # The guard after the user's own tone and emoji lines, so "funny" cannot override
+    # answer-first format (``TONE_FORMAT_GUARD``): the order is measured, not the cache's.
     PromptSection(
         _always,
         lambda t: [

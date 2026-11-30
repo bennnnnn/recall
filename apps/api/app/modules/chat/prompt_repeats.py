@@ -51,7 +51,7 @@ def policies_once(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for policy in REPLY_POLICIES:
         holders = [index for index, message in enumerate(out) if policy in _system_text(message)]
         for index in reversed(holders[:-1]):
-            content = _without(_system_text(out[index]), policy)
+            content = without_part(_system_text(out[index]), policy)
             if content:
                 out[index] = {**out[index], "content": content}
             else:
@@ -64,7 +64,7 @@ def _system_text(message: dict[str, Any]) -> str:
     return content if message.get("role") == "system" and isinstance(content, str) else ""
 
 
-def _without(text: str, part: str) -> str:
+def without_part(text: str, part: str) -> str:
     """``text`` without every copy of ``part``, each with the space that joined it on."""
     while part in text:
         start = text.index(part)

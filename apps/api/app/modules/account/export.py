@@ -84,7 +84,7 @@ _PROFILE_FIELDS = (
     "ai_data_consent_at",
     "push_notifications_enabled",
     "push_reminders_enabled",
-    "email_reminders_enabled",
+    "push_engagement_enabled",
     "reminder_lead_minutes",
     "quiet_hours_enabled",
     "quiet_hours_start_minute",

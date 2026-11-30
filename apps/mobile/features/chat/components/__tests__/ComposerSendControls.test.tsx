@@ -5,7 +5,7 @@ import { makeChatComposerStyles } from "@/features/chat/components/chatComposerS
 import { startSendUpload } from "@/features/chat/model/sendUpload";
 import { lightTheme } from "@/lib/theme";
 
-function renderSend(quotaBlocked: boolean) {
+function renderSend(quotaBlocked: boolean, isOffline = false) {
   const onSend = jest.fn();
   const screen = render(
     <ComposerSendControls
@@ -15,7 +15,7 @@ function renderSend(quotaBlocked: boolean) {
       onSend={onSend}
       showSend
       sendBusy={false}
-      isOffline={false}
+      isOffline={isOffline}
       quotaBlocked={quotaBlocked}
       attachBusy={false}
       showMic={false}
@@ -63,5 +63,15 @@ it("turns Send into Cancel while the send's file uploads", async () => {
 it("sends while messages are left", async () => {
   const { screen, onSend } = renderSend(false);
   fireEvent.press((await screen).getByLabelText("chat.send_a11y"));
+  expect(onSend).toHaveBeenCalledTimes(1);
+});
+
+// Offline, the tap still reaches the send, which says why it stopped and offers Retry.
+it("keeps Send pressable offline, dimmed, and says why", async () => {
+  const { screen, onSend } = renderSend(false, true);
+  const button = (await screen).getByLabelText("chat.send_a11y");
+  expect(button.props.accessibilityState.disabled).toBe(false);
+  expect(button.props.accessibilityHint).toBe("chat.offline_body");
+  fireEvent.press(button);
   expect(onSend).toHaveBeenCalledTimes(1);
 });

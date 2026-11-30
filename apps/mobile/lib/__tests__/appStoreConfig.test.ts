@@ -186,7 +186,7 @@ const COLLECTED_DATA: Record<string, { linked: boolean; purposes: readonly strin
   // A nearby or "where am I" message carries the fix's coordinates (features/chat/model/clientGeo.ts), and its
   // place label is the coordinates to four decimals when the phone finds no place name.
   PreciseLocation: { linked: true, purposes: ["AppFunctionality"] },
-  // The city, region and country saved while Use current location is on.
+  // The city, region and country saved while Use location is on.
   CoarseLocation: { linked: true, purposes: ["AppFunctionality"] },
   // Attached photos, maths scans and the profile photo.
   PhotosorVideos: { linked: true, purposes: ["AppFunctionality"] },

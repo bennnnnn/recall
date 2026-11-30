@@ -348,14 +348,20 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   asked first; $4 at Together, its fallback) for English, Spanish, French, Hindi and
   Portuguese, and OpenAI **tts-1** ($15 per 1M characters) for Russian, Turkish, Amharic and
   any text that is mixed: a letter of another script (symbols such as θ, Ω or º aside), or
-  words of another listed language contesting it. A clip too plain to name its language by
-  its words ("Divide both sides by 3.") plays in its reply's language, or the app's (the
-  phone's `language`), when nothing contests it. Both answer MP3. When Kokoro fails (or takes
-  over 6 s), tts-1 plays the clip and the rest of that reply. The phone sends a reply
-  in ~150-character clips (`POST /speech/tts` lead then rest, rest bound to the lead hash so
-  it cannot steal another utterance's unbilled quota) and starts playback on the first; the
-  lead's language holds for the reply's rest clips (`listen_reply.py`), so a clip of numbers
-  never switches voice, and a rest clip that reads as another language goes to tts-1. On the
+  words of another listed language contesting it. A lead too plain to name its language by
+  its words ("Divide both sides by 3.") plays in the app's language (the phone's `language`)
+  when nothing contests it. Both answer MP3. The phone sends a reply in clips (`POST
+  /speech/tts` lead then rest, rest bound to the lead hash so it cannot steal another
+  utterance's unbilled quota): the lead is the first sentence (60-140 characters), so playback
+  starts sooner, and each later clip ~120-160 characters, fetched while the one before plays.
+  **One reading, one voice:** the lead decides the model, language and voice once; every
+  response names them (`reading`, `ListenReading`) and the phone sends that back with each
+  rest clip, which plays in it whatever its own words read as. A model that fails gets a
+  second try (Kokoro waits at most 6 s a try); failed twice, tts-1 plays the clip and, named
+  in the response, the rest of that reading. On the phone a later clip that fails is asked
+  once more; failed again, the reading stops there with a "Couldn't read the rest" toast whose
+  Retry goes on from that clip, never from the start, and never in the phone's own voice
+  (which reads only when no cloud clip could play, or by the user's "Phone's voice"). On the
   corpus replies (sweep, STEM, replays; 2026-11-24) 98.1% of English clips play on Kokoro, and
   every Spanish, French, Portuguese and Hindi one. Each
   clip records its spend by its characters at its model's catalog rate (Kokoro priced at
@@ -366,7 +372,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   to the day's tokens by its text's length); Free plays replies with the
   phone's own voice and never calls the server (which refuses Free with 403).
   Settings disclose AI-generated audio. Mic permission is not required.
-  Cloud 502 falls back to on-device `expo-speech` (a speech 502 is not an API outage).
+  A lead that fails falls back to on-device `expo-speech` for the whole text (a speech 502 is
+  not an API outage).
   Cloud clip playback needs a **dev build** (`expo-audio`); Expo Go still reads aloud via
   device TTS. JSON `POST /speech/tts` remains for non-streaming clients.
 - 🔎 Physical-device barge-in and live provider verification remain release gates;
@@ -796,8 +803,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`decision.decided_by`). Measured on the 100-chat check-up of 2026-11-10.
 - ✅ **Manual switching** — model selection lives in Settings → Models (settings-only by
   design; the composer picker was removed to keep the composer single-purpose). Respected
-  per chat turn. With Auto off, every message goes to one model: the screen names it
-  ("Messages use") and lets the user pick it among the models switched on.
+  per chat turn. With Auto off, every message goes to one model: the one switched on most
+  recently (the switches alone show it; no "Messages use" row).
 - ✅ **Chat settings from natural language** — small allowlist, confirm-then-write
   (a card the user taps): model (Flash / Pro / Auto, nicknames like “GPT” → GPT-6 Luna),
   tone (funny / professional / casual / soft), app language, and appearance
@@ -1091,7 +1098,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   talk" (removed 2026-11-27: Listen's models lack the live voices, so it played another voice); `/auth/me` sends the pick (`reply_voice`) and the voice that plays
   (`reply_voice_heard`). Two swaps remain, each to the voice of the same gender: a reply in
   another language than the app's plays in that language's voice, and a clip Kokoro fails to
-  play is played by tts-1 (the rest of that reply stays on tts-1). **Live talk**
+  play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
   (`users.tts_voice`, the realtime model's voices; Default keeps the server's). **Speed**
   (0.75×–1.5×, on the device, pitch kept) and **Phone's voice** ("Plays replies offline with your
   phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
@@ -1103,16 +1110,17 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Default (the server's live talk voice) says nothing.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it, today to-do reminders
+  kind under it: to-do reminders, and Suggestions and updates (the engagement pushes below)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
-  off also stops the on-device ones). Reminder lead, email reminders, quiet hours.
+  off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
+  took their place (2026-11-28).
 - ✅ **Models** — Auto and model toggles. Developer diagnostics are omitted from this screen.
 - ✅ **Data controls** — archived chats, archive all, delete all chats (Library stays),
   export, delete account.
 - ✅ **Security** — session list + revoke + sign out of all devices. Removing a device stops its
   access token at once (the session id is revoked), not when the token expires. No MFA.
-- ✅ **Help & about** — Contact support (only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set),
-  Report a problem / Send feedback via the OS share sheet (version, plan, locale),
+- ✅ **Help & about** — Contact support, the one way to reach help (an email with version,
+  plan and locale; only when `EXPO_PUBLIC_SUPPORT_EMAIL` is set),
   Privacy, Terms, Open-source licenses (`lib/licenses.generated.json`, rebuilt by
   `pnpm oss-licenses`; a test fails when it is stale) and the version. No fake Help Center URL.
 - ✅ **Sidebar controls** — search uses a translucent white surface and border; the
@@ -1139,22 +1147,33 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   works out when a reminder goes out (`services/reminder_timing.reminder_at`: the user's lead time,
   when due if its due time was set inside that window (`todo_items.due_set_at`, which no other
   edit moves), moved to the end of quiet hours on the user's clock) and sends it on every to-do it
-  returns as `notify_at`; push and email send at it, and a late cycle still waits out quiet hours.
+  returns as `notify_at`; push sends at it, and a late cycle still waits out quiet hours.
   The clock is the phone's: it reports its zone the moment it changes (the OS's clock event, each
   return to the foreground). The badge, Home and the editor's Remind at show `notify_at`; for a
   due time the editor has not saved, it asks `GET /todos/reminder-preview`. The phone works out none.
-- ✅ **Email reminders** — todo-due emails (Resend), on for a new account since 2026-11-11,
-  as quiet hours (22:00-07:00) and sensitive memory are; Settings toggle; worker scheduler only (welcome + Pro receipt unchanged). Each send of one reminder
-  carries the same `Idempotency-Key`, so a resend after a timeout is not mailed twice; an
-  address Resend refuses (a 4xx but 429) is not tried again, and a timeout, 429 or 5xx waits
-  out a doubling hold (`notifications/send_backoff.py`, Redis) instead of retrying every minute.
+- ✅ **Engagement pushes** (owner, 2026-11-28; replaced the to-do reminder email) — four kinds,
+  built from what the server already keeps, no model call (`modules/notifications/engagement*.py`,
+  `background/engagement_push_scheduler.py`). **Your answer is ready**: a reply (or a picture)
+  that saved after the phone's stream had gone and that nobody read since, a minute later, titled
+  by its chat. **Pick up where you left off** (no turn for 2 days, the last chat's title), **Want
+  to know more?** (4 days, the last reply's first follow-up question; tapping opens the chat with
+  it in the composer, unsent) and **Keep learning** (3 days, a lesson in progress: "Ready for
+  lesson N+1 of X?", memory on only). One a day, two nudges a week, only 10:00–20:00 on the
+  user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
+  last chat) and never the chat the last one opened, but for a follow-up question after a pick-up
+  there (owner, 2026-11-30); three in a row with no turn stop them until
+  the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
+  any outside English (the check reads English words only). Every app
+  language; Settings → Notifications → Suggestions and updates (`push_engagement_enabled`); its
+  own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
+  are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`
   (`push_reminder_ttl_seconds`, 4 h: a phone off longer never shows it late). A push Expo may
   have accepted (a read timeout, an unreadable answer) is held 15 min, not resent next minute;
   a 429 waits its Retry-After and a 5xx backs off; a request Expo refuses as a whole (a 400) is
-  split in halves so one bad token holds back only itself. Push and email cycles send while due
+  split in halves so one bad token holds back only itself. The push cycle sends while due
   reminders remain for `reminder_cycle_budget_seconds` (no fixed page cap), but each account
-  gets at most `REMINDERS_PER_ACCOUNT_PER_CYCLE` (20) per channel per cycle, counted only for
+  gets at most `REMINDERS_PER_ACCOUNT_PER_CYCLE` (20) per cycle, counted only for
   sends tried (a held reminder takes no share); the rest go next cycle, so one account's
   backlog never delays everyone else's (`modules/todos/limits.py`). An account keeps at most
   `OPEN_TODOS_MAX` (1,000) open to-dos: one more, or reopening a done one, is refused 409
@@ -1304,8 +1323,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   every done to-do (below).
   A new to-do, or one Home or a push opens, is scrolled to in its section.
   Schedule loads through immutable-ID cursor pages so edits between pages cannot hide
-  existing reminders. Recurring reminders are excluded from email; one-shot email
-  finalization cannot mark a concurrently edited occurrence as delivered.
+  existing reminders.
 - ✅ **Adding a to-do** — a bar on the keyboard (`features/todos/components/TodoQuickAdd.tsx`):
   the words, an optional checklist under them (a short window that scrolls; Return starts the
   next line, a blank line starts none), and one row of Category, a calendar icon holding

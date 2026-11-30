@@ -186,7 +186,8 @@ CEILINGS: dict[str, Ceiling] = {
 # the user has (no read per row).
 LIST_CEILINGS: dict[str, Counts] = {
     "/chats": Counts(sql=3, checkouts=2, transactions=2, redis=2),
-    "/chats/{chat}/messages": Counts(sql=2, checkouts=2, transactions=2, redis=4),
+    # One SET of them marks the chat read (no answer-ready push for a reply it holds).
+    "/chats/{chat}/messages": Counts(sql=2, checkouts=2, transactions=2, redis=5),
     "/memories": Counts(sql=2, checkouts=1, transactions=1, redis=5),
     "/memories/documents": Counts(sql=3, checkouts=1, transactions=1, redis=4),
     "/todos/page": Counts(sql=1, checkouts=1, transactions=1, redis=2),

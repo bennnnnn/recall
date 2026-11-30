@@ -55,8 +55,7 @@ def test_build_welcome_uses_locale_template():
 @pytest.mark.parametrize("locale", sorted(LOCALE_NAMES))
 def test_every_app_language_has_its_own_email(kind: str, locale: str) -> None:
     """Each app language writes its own copy of every email, with English's placeholders
-    (Hindi and Amharic fell back to English, 2026-11-20; every language's to-do reminder,
-    2026-11-25)."""
+    (Hindi and Amharic fell back to English, 2026-11-20)."""
     copy = TEMPLATES[kind][locale]
     english = TEMPLATES[kind]["en"]
     for part in ("subject", "text", "html"):
@@ -89,7 +88,6 @@ def test_no_email_speaks_english_in_another_language(locale: str) -> None:
             store="app_store",
             expiration="2026-08-01T00:00:00+00:00",
         ),
-        tx_email.build_todo_reminder(user, title="T", content="C"),
     ]
     for subject, html, text in emails:
         for part in (subject, html, text):
@@ -123,44 +121,13 @@ def test_build_receipt_uses_locale_template():
     assert "Bonjour" in text
 
 
-def test_build_todo_reminder_includes_content():
-    user = _user(name="Ada", locale="en")
-    subject, html, text = tx_email.build_todo_reminder(user, title="Reminder", content="Call mom")
-    assert "Call mom" in subject
-    assert "Call mom" in text
-    assert "Ada" in html
-    assert "snooze" not in text.lower()
-    assert "snooze" not in html.lower()
-    assert "mark it done" in text
-
-
-def test_build_todo_reminder_escapes_html_but_not_text():
-    """BUG FIX (was silent): content/title/name used to be interpolated into
-    the html template completely unescaped — a todo titled with an HTML tag
-    would render as live markup in the recipient's email client. The text
-    variant must stay unescaped (plain text doesn't need it)."""
-    user = _user(name="<b>Ada</b>", locale="en")
-    _, html, text = tx_email.build_todo_reminder(
-        user, title="Reminder", content="<script>alert(1)</script>"
-    )
-    assert "<script>" not in html
-    assert "&lt;script&gt;" in html
+def test_build_welcome_escapes_the_name_in_html_only():
+    """A name with a tag would be live markup in the recipient's mail client; the text
+    variant is plain text and stays as written."""
+    _, html, text = tx_email.build_welcome(_user(name="<b>Ada</b>", locale="en"))
     assert "<b>Ada</b>" not in html
     assert "&lt;b&gt;Ada&lt;/b&gt;" in html
-    # Text variant is unescaped — plain text rendering, not HTML.
-    assert "<script>alert(1)</script>" in text
-
-
-def test_build_todo_reminder_strips_newlines_from_subject():
-    """Defense-in-depth: user content must never reach the Subject line with
-    embedded CR/LF, regardless of whether this specific provider is known to
-    be exploitable via header injection."""
-    user = _user(name="Ada", locale="en")
-    subject, _, _ = tx_email.build_todo_reminder(
-        user, title="Reminder", content="Call mom\r\nBcc: evil@example.com"
-    )
-    assert "\r" not in subject
-    assert "\n" not in subject
+    assert "<b>Ada</b>" in text
 
 
 def test_build_receipt_includes_event_and_optional_fields():
@@ -354,20 +321,17 @@ async def test_gateway_real_path_swallows_errors(monkeypatch):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "status, headers, outcome, retry_after",
+    "status, headers, outcome",
     [
-        (200, {}, email_gateway.EmailOutcome.SENT, None),
-        (409, {}, email_gateway.EmailOutcome.SENT, None),  # already sent under its key
-        (429, {"Retry-After": "30"}, email_gateway.EmailOutcome.RETRY, 30.0),
-        (429, {"Retry-After": "soon"}, email_gateway.EmailOutcome.RETRY, None),
-        (500, {}, email_gateway.EmailOutcome.RETRY, None),
-        (503, {}, email_gateway.EmailOutcome.RETRY, None),
-        (422, {}, email_gateway.EmailOutcome.REJECTED, None),  # a bad address
+        (200, {}, email_gateway.EmailOutcome.SENT),
+        (409, {}, email_gateway.EmailOutcome.SENT),  # already sent under its key
+        (429, {"Retry-After": "30"}, email_gateway.EmailOutcome.RETRY),
+        (500, {}, email_gateway.EmailOutcome.RETRY),
+        (503, {}, email_gateway.EmailOutcome.RETRY),
+        (422, {}, email_gateway.EmailOutcome.REJECTED),  # a bad address
     ],
 )
-async def test_deliver_email_says_what_became_of_the_send(
-    monkeypatch, status, headers, outcome, retry_after
-):
+async def test_deliver_email_says_what_became_of_the_send(monkeypatch, status, headers, outcome):
     import httpx
 
     settings = Settings(resend_api_key="rk_test")
@@ -390,7 +354,7 @@ async def test_deliver_email_says_what_became_of_the_send(
         text="t",
         idempotency_key="todo-reminder/abc:123",
     )
-    assert (result.outcome, result.retry_after) == (outcome, retry_after)
+    assert result.outcome == outcome
     assert sent_headers["Idempotency-Key"] == "todo-reminder/abc:123"
 
 
