@@ -372,7 +372,9 @@ async def settle_after_transport(outcome: TurnOutcome, *, note: bool = True) -> 
         with suppress(Exception):
             await await_finalize_commit(finalize_db_task)
     stopped = outcome.completion not in (None, "complete")
-    if not note or outcome.message_id is None or outcome.client_got_done or stopped:
+    # Seen: its done reached a phone in the foreground (``client_away``: in the background).
+    seen = outcome.client_got_done and not outcome.client_away
+    if not note or outcome.message_id is None or seen or stopped:
         return
     await note_unseen_reply(get_redis_client(), outcome.message_id, now=datetime.now(UTC))
 

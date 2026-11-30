@@ -187,6 +187,38 @@ async def test_no_nudge(db_session, fake_redis, columns):
     assert user.id not in await _nudges(db_session, fake_redis, [user])
 
 
+@pytest.mark.parametrize(
+    "idle_days, columns, read",
+    [
+        # Quiet past any nudge: not read every half hour for good.
+        (31, {}, False),
+        (29, {}, True),
+        # A follow-up question went since the last turn: nothing new until the next turn.
+        (6, {"nudge_kind": "follow_up", "nudge_pushed_at": NOW - timedelta(days=1)}, False),
+        # One before the last turn says nothing.
+        (6, {"nudge_kind": "follow_up", "nudge_pushed_at": NOW - timedelta(days=8)}, True),
+        # After a pick-up its chat's follow-up question may still go.
+        (6, {"nudge_kind": "pick_up", "nudge_pushed_at": NOW - timedelta(days=1)}, True),
+    ],
+)
+async def test_the_scan_leaves_out_users_no_nudge_can_reach(
+    db_session, fake_redis, idle_days, columns, read
+):
+    from app.modules.notifications.engagement_repository import nudge_candidates
+
+    user = await _user(db_session, **columns)
+    await _chat(db_session, user, "Trip", idle=timedelta(days=idle_days))
+    found: set = set()
+    after = None
+    while True:
+        rows = await nudge_candidates(db_session, now=NOW, after=after, limit=500)
+        found.update(row[0].id for row in rows)
+        if len(rows) < 500:
+            break
+        after = rows[-1][0].id
+    assert (user.id in found) is read
+
+
 async def test_a_delivered_nudge_is_recorded_and_the_next_waits(db_session, fake_redis):
     user = await _user(db_session, engagement_unanswered=1)
     chat, _ = await _chat(db_session, user, "Trip to Lisbon", idle=timedelta(days=2))

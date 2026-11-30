@@ -81,14 +81,21 @@ def downgrade() -> None:
         "push_engagement_enabled",
     ):
         op.drop_column("users", column)
+    # Back on an old image the email cycle runs again: every existing account starts with
+    # the email off (a new one gets the old default, on), and every open dated to-do counts
+    # as emailed, so none push already reminded about is emailed all at once.
     op.add_column(
         "users",
         sa.Column(
-            "email_reminders_enabled", sa.Boolean(), nullable=False, server_default=sa.true()
+            "email_reminders_enabled", sa.Boolean(), nullable=False, server_default=sa.false()
         ),
     )
+    op.alter_column("users", "email_reminders_enabled", server_default=sa.true())
     op.add_column(
         "todo_items", sa.Column("email_sent_at", sa.DateTime(timezone=True), nullable=True)
+    )
+    op.execute(
+        "UPDATE todo_items SET email_sent_at = now() WHERE checked = false AND due_at IS NOT NULL"
     )
     op.create_index(
         "ix_todo_email_due",

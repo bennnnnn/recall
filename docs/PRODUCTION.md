@@ -546,7 +546,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 
 | App Store Connect data type | Linked | Tracking | Purposes | What the app collects |
 |---|---|---|---|---|
-| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; reminder, welcome and receipt emails |
+| Contact Info → Email Address | Yes | No | App Functionality | Google or Apple sign-in; welcome and receipt emails |
 | Contact Info → Name | Yes | No | App Functionality, Product Personalization | Sign-in and profile name; the greeting and the model's answers use it |
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
 | Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use location is on |

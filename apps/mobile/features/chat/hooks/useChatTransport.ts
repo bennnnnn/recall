@@ -69,6 +69,7 @@ function useSocketLeaves({ wsTransportRef, backoffRef }: SocketRefs) {
     const sub = AppState.addEventListener("change", (state) => {
       if (state === "background") {
         backgroundedRef.current = true;
+        wsTransportRef.current?.appState("background");
         wsTransportRef.current?.leftView();
         return;
       }
@@ -76,6 +77,7 @@ function useSocketLeaves({ wsTransportRef, backoffRef }: SocketRefs) {
       backgroundedRef.current = false;
       // A turn kept its socket in the background, where the radio may have dropped it.
       const kept = wsTransportRef.current;
+      kept?.appState("active");
       if (kept?.isTurnActive()) kept.probe();
     });
     return () => sub.remove();

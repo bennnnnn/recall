@@ -38,9 +38,15 @@ FOLLOW_UP_MAX_CHARS = 500
 
 
 async def note_unseen_reply(redis: Redis, message_id: str, *, now: datetime) -> None:
-    """A reply saved that its phone never got; the answer-ready cycle looks at it later."""
+    """A reply saved that its phone never got; the answer-ready cycle looks at it later.
+    Entries a day old go in the same call: with the cycle off (``engagement_push_enabled``
+    or ``push_enabled`` false) nothing else trims the set."""
+    stamp = now.timestamp()
     try:
-        await redis.zadd(UNSEEN_REPLIES_KEY, {message_id: now.timestamp()})
+        async with redis.pipeline(transaction=False) as pipe:
+            pipe.zadd(UNSEEN_REPLIES_KEY, {message_id: stamp})
+            pipe.zremrangebyscore(UNSEEN_REPLIES_KEY, 0, stamp - UNSEEN_MAX_AGE_SECONDS)
+            await pipe.execute()
     except Exception:
         logger.warning("Unseen reply not noted", exc_info=True)
 

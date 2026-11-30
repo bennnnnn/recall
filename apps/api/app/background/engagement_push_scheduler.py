@@ -50,6 +50,9 @@ NUDGES_INTERVAL_SECONDS = 30 * 60
 NUDGES_LOCK_TTL_SECONDS = lock_ttl_yield_next_tick(NUDGES_INTERVAL_SECONDS)
 # How long one nudge cycle keeps reading pages of quiet users; the rest go next cycle.
 NUDGE_CYCLE_BUDGET_SECONDS = 120
+# Where a cycle out of time stopped (the last user id read); the next cycle goes on there.
+NUDGES_CURSOR_KEY = "recall:engagement:nudges:after"
+NUDGES_CURSOR_TTL_SECONDS = 24 * 60 * 60
 
 
 def _enabled(settings: Settings) -> bool:
@@ -139,22 +142,50 @@ async def _answers_cycle(settings: Settings, lock: CycleLock) -> None:
         logger.info("Answer-ready pushes sent count=%s", sent)
 
 
+async def _nudge_cursor(redis: Redis) -> UUID | None:
+    """Where the last cycle that ran out of time stopped; None to start from the first user."""
+    try:
+        raw = await redis.get(NUDGES_CURSOR_KEY)
+        return UUID(raw.decode() if isinstance(raw, bytes) else raw) if raw else None
+    except Exception:
+        logger.warning("Nudge cursor unreadable; starting from the first user", exc_info=True)
+        return None
+
+
+async def _keep_nudge_cursor(redis: Redis, after: UUID | None) -> None:
+    try:
+        if after is None:
+            await redis.delete(NUDGES_CURSOR_KEY)
+        else:
+            await redis.set(NUDGES_CURSOR_KEY, str(after), ex=NUDGES_CURSOR_TTL_SECONDS)
+    except Exception:
+        logger.warning("Nudge cursor not kept", exc_info=True)
+
+
 async def _nudges_cycle(settings: Settings, lock: CycleLock) -> None:
     redis = get_redis_client()
     now = datetime.now(UTC)
     stop_at = time.monotonic() + NUDGE_CYCLE_BUDGET_SECONDS
-    after = None
+    # A cycle out of time goes on next cycle from where it stopped, not from the first user:
+    # restarted each time, the users past the budget were never read.
+    after = await _nudge_cursor(redis)
     sent = 0
     while True:
+        start = after
         async with SessionLocal() as session:
-            pushes, after = await engagement.nudge_page(session, redis, now=now, after=after)
+            pushes, after = await engagement.nudge_page(session, redis, now=now, after=start)
         reached, stopped = await send_engagement_pushes(settings, redis, pushes, lock.refresh)
         sent += reached
-        if stopped or after is None:
+        # A page read with nothing to send is progress too: the worker's heartbeat moves.
+        if stopped or not await lock.refresh():
+            after = start  # this page's unsent users are read again next cycle
+            break
+        if after is None:
             break
         if time.monotonic() >= stop_at:
             logger.info("Nudge cycle used its time budget; the rest go next cycle")
             break
+    await _keep_nudge_cursor(redis, after)
     if sent:
         logger.info("Nudge pushes sent count=%s", sent)
 

@@ -86,13 +86,17 @@ async def test_sse_client_gone_mid_reply_notes_the_reply(fake_redis) -> None:
 
 
 class _Socket:
-    """A socket that takes frames until ``gone_after`` of them, then is closed."""
+    """A socket that takes frames until ``gone_after`` of them, then is closed; the phone
+    sends ``frames`` during the turn."""
 
-    def __init__(self, gone_after: int | None = None) -> None:
+    def __init__(self, gone_after: int | None = None, frames: list[dict[str, Any]] | None = None):
         self.sent: list[dict[str, Any]] = []
         self.gone_after = gone_after
+        self.frames = list(frames or [])
 
     async def receive_json(self) -> Any:
+        if self.frames:
+            return self.frames.pop(0)
         await asyncio.Event().wait()
 
     async def send_json(self, payload: dict[str, Any]) -> None:
@@ -107,6 +111,7 @@ async def _ws_turn(socket: _Socket, message_id: str) -> None:
     async def reply() -> AsyncIterator[str]:
         outcome.mark_user_message_saved()
         yield "Hello"
+        await asyncio.sleep(0.05)  # the phone's frames are read meanwhile
         outcome.message_id = message_id
         outcome.completion = "complete"
 
@@ -129,4 +134,26 @@ async def test_ws_notes_a_reply_only_when_done_never_reached_the_client(
         await _ws_turn(socket, message_id)
         await drain_background_tasks()
     assert ("done" in [frame["type"] for frame in socket.sent]) is not noted
+    assert await _noted(fake_redis) == ([message_id] if noted else [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("states", "noted"),
+    [
+        # Backgrounded while the reply streamed: its done reached a phone nobody looked at.
+        (["background"], True),
+        # Back before it finished: seen.
+        (["background", "active"], False),
+    ],
+)
+async def test_ws_notes_a_reply_that_finished_while_the_app_was_away(
+    fake_redis, states: list[str], noted: bool
+) -> None:
+    message_id = str(uuid4())
+    socket = _Socket(frames=[{"type": "app_state", "state": state} for state in states])
+    with patch.object(stream_events, "get_redis_client", return_value=fake_redis):
+        await _ws_turn(socket, message_id)
+        await drain_background_tasks()
+    assert "done" in [frame["type"] for frame in socket.sent]
     assert await _noted(fake_redis) == ([message_id] if noted else [])

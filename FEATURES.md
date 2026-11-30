@@ -1149,7 +1149,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   user's clock and never in quiet hours; the most relevant nudge (lesson, then follow-up, then
   last chat) and never the chat the last one opened, but for a follow-up question after a pick-up
   there (owner, 2026-11-30); three in a row with no turn stop them until
-  the next turn. A sensitive title, question or subject gets the kind's plain line. Every app
+  the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
+  any outside English (the check reads English words only). Every app
   language; Settings → Notifications → Suggestions and updates (`push_engagement_enabled`); its
   own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.

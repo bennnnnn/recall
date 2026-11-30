@@ -55,7 +55,7 @@ import {
 import { takePushedQuestion } from "@/features/notifications/model/pushedQuestion";
 
 function fakeRouter() {
-  return { push: jest.fn(), replace: jest.fn() };
+  return { push: jest.fn(), replace: jest.fn(), dismissTo: jest.fn(), setParams: jest.fn() };
 }
 
 describe("handlePushNotificationResponse: retired kinds", () => {
@@ -92,14 +92,17 @@ describe("handlePushNotificationResponse: engagement pushes", () => {
   it.each(["answer_ready", "pick_up", "lesson", "follow_up"])("a %s push opens its chat", async (kind) => {
     const router = fakeRouter();
     await handlePushNotificationResponse(router, { kind, chat_id: CHAT }, "/todos");
-    expect(router.push).toHaveBeenCalledWith({ pathname: "/", params: { chatId: CHAT } });
+    // Back down to the one chat screen, never a second one pushed over To-do.
+    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: "/", params: { chatId: CHAT } });
+    expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("replaces the chat screen when it is already showing", async () => {
+  it("switches the chat screen in place when it is already showing", async () => {
     const router = fakeRouter();
     await handlePushNotificationResponse(router, { kind: "pick_up", chat_id: CHAT }, "/");
-    expect(router.replace).toHaveBeenCalledWith({ pathname: "/", params: { chatId: CHAT } });
+    expect(router.setParams).toHaveBeenCalledWith({ chatId: CHAT, highlightMessage: undefined });
     expect(router.push).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
   it("holds a follow-up's question for that chat's composer, once", async () => {

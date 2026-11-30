@@ -143,9 +143,15 @@ def _clipped(detail: str) -> str:
     return f"{cut}…"
 
 
-def shows_on_lock_screen(detail: str | None) -> bool:
-    """The detail may be written on the push: there is one, and it is not sensitive."""
-    return bool(detail and detail.strip()) and not is_sensitive_memory_text(detail or "")
+def shows_on_lock_screen(detail: str | None, locale: str | None = "en") -> bool:
+    """The detail may be written on the push: there is one, the sensitivity check can read
+    it, and it is not sensitive. That check knows English words only, so a detail is named
+    only to an English-language user and only when it is written in plain ASCII: "Mi
+    depresión" or "Терапия и тревога" get the kind's plain line."""
+    text = (detail or "").strip()
+    if not text or normalize_locale_code(locale) != "en" or not text.isascii():
+        return False
+    return not is_sensitive_memory_text(text)
 
 
 def engagement_text(
@@ -155,6 +161,6 @@ def engagement_text(
     other); the body names ``detail`` only when ``shows_on_lock_screen`` allows it."""
     bundle = _COPY.get(normalize_locale_code(locale), _COPY["en"])
     copy = bundle[kind]
-    if not shows_on_lock_screen(detail) or (kind == "lesson" and lesson is None):
+    if not shows_on_lock_screen(detail, locale) or (kind == "lesson" and lesson is None):
         return copy.title, copy.plain
     return copy.title, copy.named.format(detail=_clipped(detail or ""), lesson=lesson)

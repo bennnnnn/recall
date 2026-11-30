@@ -70,6 +70,10 @@ class TurnOutcome:
     # for it). A reply saved without it was never shown: it owes the answer-ready push
     # (``stream_events.settle_after_transport``).
     client_got_done: bool = False
+    # The phone said the app went to the background while the turn streamed (an
+    # ``app_state`` frame), and has not said it came back: its ``done`` landed on a phone
+    # nobody was looking at, so the reply still owes the answer-ready push.
+    client_away: bool = False
     # While a new message's row is unsaved, a Stop's hard cancel waits here
     # (``hold_stops``); None when it runs at once.
     _held_stops: list[Callable[[], object]] | None = None

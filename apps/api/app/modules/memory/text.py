@@ -54,6 +54,10 @@ _HEALTH_NEEDLES = (
     "prescription",
     "pregnant",
     "hiv",
+    "std",
+    "stds",
+    "sti",
+    "stis",
     "diabetes",
 )
 _LEGAL_NEEDLES = ("lawsuit", "attorney", "lawyer", "divorce", "divorcing")

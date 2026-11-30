@@ -19,6 +19,7 @@ from app.modules.notifications import push as push_service
 from app.modules.notifications.engagement_rules import PushHistory
 from app.modules.notifications.engagement_state import (
     UNSEEN_MAX_AGE_SECONDS,
+    UNSEEN_REPLIES_KEY,
     follow_up_entry,
     forget_unseen_replies,
     latest_follow_up,
@@ -242,3 +243,40 @@ async def _keep_follow_up(redis, *, user_id, chat_id, message_id, question) -> N
     )
     assert entry is not None
     await redis.set(*entry)
+
+
+async def test_a_nudge_cycle_out_of_time_goes_on_where_it_stopped(fake_redis):
+    first, second = uuid4(), uuid4()
+    pages = {None: ([], first), first: ([], second), second: ([], None)}
+    seen: list = []
+
+    async def page(_session, _redis, *, now, after):
+        seen.append(after)
+        return pages[after]
+
+    lock = cast(Any, SimpleNamespace(refresh=AsyncMock(return_value=True)))
+    with (
+        patch.object(scheduler, "get_redis_client", return_value=fake_redis),
+        patch.object(scheduler, "SessionLocal", FakeSessionCM()),
+        patch.object(scheduler.engagement, "nudge_page", AsyncMock(side_effect=page)),
+        # Every cycle is out of time after its first page.
+        patch.object(scheduler, "NUDGE_CYCLE_BUDGET_SECONDS", 0),
+    ):
+        await scheduler._nudges_cycle(Settings(), lock)  # out of time after one page
+        assert await fake_redis.get(scheduler.NUDGES_CURSOR_KEY) == str(first)
+        await scheduler._nudges_cycle(Settings(), lock)
+        await scheduler._nudges_cycle(Settings(), lock)
+    assert seen == [None, first, second]
+    # Every page read was progress: the worker's heartbeat moved.
+    assert lock.refresh.await_count == 3
+    assert await fake_redis.get(scheduler.NUDGES_CURSOR_KEY) is None
+
+
+async def test_noting_a_reply_trims_day_old_entries_with_the_cycle_off(fake_redis):
+    stale = str(uuid4())
+    await note_unseen_reply(
+        fake_redis, stale, now=NOW - timedelta(seconds=UNSEEN_MAX_AGE_SECONDS + 60)
+    )
+    fresh = str(uuid4())
+    await note_unseen_reply(fake_redis, fresh, now=NOW)
+    assert await fake_redis.zrange(UNSEEN_REPLIES_KEY, 0, -1) == [fresh]

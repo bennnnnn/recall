@@ -42,6 +42,8 @@ def _recording(monkeypatch: pytest.MonkeyPatch, migration: ModuleType) -> list[t
             drop_column=lambda table, column: calls.append(("drop", table, column)),
             create_index=lambda name, table, *_a, **_k: calls.append(("index", table, name)),
             drop_index=lambda name, table_name, **_k: calls.append(("unindex", table_name, name)),
+            alter_column=lambda table, column, **_k: calls.append(("alter", table, column)),
+            execute=lambda sql: calls.append(("execute", "", str(sql))),
         ),
     )
     return calls
@@ -72,6 +74,33 @@ def test_downgrade_restores_the_email_columns_and_drops_the_engagement_ones(monk
     assert ("add", "users", "email_reminders_enabled") in calls
     assert ("add", "todo_items", "email_sent_at") in calls
     assert calls[-1] == ("index", "todo_items", "ix_todo_email_due")
+    # An old image's email cycle must not email every existing account's open to-dos at once.
+    added = calls.index(("add", "users", "email_reminders_enabled"))
+    assert calls[added + 1] == ("alter", "users", "email_reminders_enabled")
+    [marked] = [call[2] for call in calls if call[0] == "execute"]
+    assert "SET email_sent_at = now()" in marked and "checked = false" in marked
+
+
+def test_downgrade_adds_the_email_switch_off_for_existing_accounts():
+    import sqlalchemy as sa
+
+    migration = _migration()
+    seen: dict[str, object] = {}
+
+    def add_column(table: str, column: sa.Column) -> None:
+        if column.name == "email_reminders_enabled":
+            seen["default"] = getattr(column.server_default, "arg", None)
+
+    migration.op = SimpleNamespace(
+        add_column=add_column,
+        drop_column=lambda *_a, **_k: None,
+        create_index=lambda *_a, **_k: None,
+        drop_index=lambda *_a, **_k: None,
+        alter_column=lambda *_a, **_k: None,
+        execute=lambda *_a, **_k: None,
+    )
+    migration.downgrade()
+    assert str(seen["default"]) == "false"
 
 
 def test_the_orm_maps_the_engagement_columns_and_not_the_email_ones():

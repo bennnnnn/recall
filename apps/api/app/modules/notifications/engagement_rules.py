@@ -37,6 +37,9 @@ NUDGE_IDLE: dict[NudgeKind, timedelta] = {
     "pick_up": timedelta(days=2),
 }
 SHORTEST_NUDGE_IDLE = min(NUDGE_IDLE.values())
+# Quiet longer than this, no nudge: the follow-up question (7 days) and the course (30 days)
+# are gone, and a churned user is not read every half hour for good.
+NUDGE_MAX_IDLE = timedelta(days=30)
 # The hours of the user's day a push may arrive in: from 10:00 until 20:00.
 FIRST_PUSH_HOUR = 10
 LAST_PUSH_HOUR = 20

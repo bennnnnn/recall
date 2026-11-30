@@ -15,6 +15,7 @@ from sqlalchemy.sql import func
 
 from app.models.orm import Chat, PushToken, User
 from app.modules.notifications.engagement_rules import (
+    NUDGE_MAX_IDLE,
     NUDGE_WEEK,
     SHORTEST_NUDGE_IDLE,
     UNANSWERED_STOP,
@@ -28,8 +29,9 @@ async def nudge_candidates(
     """Users a nudge might reach now, each with their last turn, by id after ``after``.
 
     The cheap rules are read here: push and engagement pushes on, a device, quiet long
-    enough for the shortest nudge, under two nudges this week, and not stopped by three
-    unanswered pushes. The hour, the day and the nudge itself are the caller's.
+    enough for the shortest nudge but not past ``NUDGE_MAX_IDLE``, under two nudges this
+    week, not stopped by three unanswered pushes, and not done by a follow-up question
+    since the last turn. The hour, the day and the nudge itself are the caller's.
     """
     last_turn = (
         select(func.max(Chat.updated_at))
@@ -53,6 +55,16 @@ async def nudge_candidates(
                 User.engagement_unanswered < UNANSWERED_STOP,
                 User.engagement_pushed_at.is_(None),
                 last_turn > User.engagement_pushed_at,
+            ),
+            # Quiet longer than any nudge has something to say about: no follow-up question
+            # or course is kept that long, and the last chat was offered already.
+            last_turn > now - NUDGE_MAX_IDLE,
+            # A follow-up question since the last turn leaves nothing new to send until the
+            # next one: no chat is nudged twice, and a lesson would have gone first.
+            or_(
+                User.nudge_kind.is_distinct_from("follow_up"),
+                User.nudge_pushed_at.is_(None),
+                last_turn > User.nudge_pushed_at,
             ),
         )
         .order_by(User.id)

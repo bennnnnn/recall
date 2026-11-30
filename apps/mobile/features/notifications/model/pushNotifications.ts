@@ -26,6 +26,8 @@ import { readRegisteredPushToken, rememberRegisteredPushToken } from "@/features
 type AppRouter = {
   push: (href: unknown) => void;
   replace: (href: unknown) => void;
+  dismissTo: (href: unknown) => void;
+  setParams: (params: Record<string, string | undefined>) => void;
 };
 
 let androidChannelReady = false;
@@ -390,7 +392,11 @@ export async function handlePushNotificationResponse(
 
   const chatId = openEngagementPush(data);
   if (chatId) {
-    navigateToTarget(router, current, { pathname: "/", params: { chatId } });
+    // The one chat screen: switched in place, or the stack back down to it. A second one
+    // pushed over Settings or Library shared the first one's streaming slot, title listener
+    // and drafts file (as `libraryOpenChatHref`).
+    if (current === "/") router.setParams({ chatId, highlightMessage: undefined });
+    else router.dismissTo({ pathname: "/", params: { chatId } });
     return;
   }
 

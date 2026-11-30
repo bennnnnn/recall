@@ -225,8 +225,8 @@ async def stream_over_ws(
                 if msg.get("type") == "cancel":
                     outcome.client_shown_chars = client_shown_chars(msg)
                     stop()
-                elif msg.get("type") == "ping":
-                    await safe_send_json(websocket, build_pong_event())
+                elif await _control_frame(websocket, msg, outcome):
+                    continue
                 elif msg.get("type") in TURN_FRAME_TYPES and (
                     text_complete.is_set() or producer.done()
                 ):
@@ -268,6 +268,18 @@ async def stream_over_ws(
                 left.cancel()
             raise
     return next_turn if next_turn is not None else left
+
+
+async def _control_frame(websocket: WebSocket, msg: dict[str, Any], outcome: TurnOutcome) -> bool:
+    """A frame about the socket, not a turn: a ``ping``, answered at once, or the phone's
+    ``app_state`` (``background`` or ``active``), kept for the answer-ready push."""
+    if msg.get("type") == "ping":
+        await safe_send_json(websocket, build_pong_event())
+        return True
+    if msg.get("type") == "app_state":
+        outcome.client_away = msg.get("state") == "background"
+        return True
+    return False
 
 
 async def _settle_turn(
