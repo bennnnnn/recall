@@ -13,7 +13,6 @@ type Props = {
   cancelLabel: string;
   saveLabel: string;
   saving?: boolean;
-  saveDisabled?: boolean;
 };
 
 /** Cancel / title / Save row for form Sheets (rename, settings, reminder, due). */
@@ -24,11 +23,9 @@ export function SheetFormHeader({
   cancelLabel,
   saveLabel,
   saving = false,
-  saveDisabled = false,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const saveBlocked = saving || saveDisabled;
 
   return (
     <View style={s.header}>
@@ -59,18 +56,18 @@ export function SheetFormHeader({
           onSave();
         }}
         hitSlop={8}
-        disabled={saveBlocked}
+        disabled={saving}
         accessible
         accessibilityRole="button"
         accessibilityLabel={saveLabel}
-        accessibilityState={{ disabled: saveBlocked, busy: saving }}
+        accessibilityState={{ disabled: saving, busy: saving }}
         testID="sheet-form-header-save"
         style={s.side}
       >
         {saving ? (
           <ActivityIndicator size="small" color={theme.primary} />
         ) : (
-          <Text style={[s.saveText, saveDisabled && s.saveDisabled]} numberOfLines={1}>
+          <Text style={s.saveText} numberOfLines={1}>
             {saveLabel}
           </Text>
         )}
@@ -107,6 +104,5 @@ function makeStyles(C: Theme) {
     },
     cancelText: { ...Type.body, color: C.textSecondary },
     saveText: { ...Type.body, ...Weight.bold, color: C.primary, textAlign: "right" },
-    saveDisabled: { opacity: 0.4 },
   });
 }

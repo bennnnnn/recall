@@ -1,3 +1,4 @@
+import { LayoutAnimation } from "react-native";
 import type { ComponentProps } from "react";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
@@ -8,6 +9,9 @@ import type { Todo } from "@/lib/api";
 type Cell = { kind: string; section?: string; todos?: Todo[] };
 const mockCells: Cell[][] = [];
 const mockScroll = jest.fn();
+const mockPrepare = jest.fn();
+let mockReduceMotion = false;
+jest.mock("@/lib/reduceMotion", () => ({ useReduceMotion: () => mockReduceMotion }));
 
 // The shared stand-in, which draws every cell, keeping the cells it was given and
 // answering scrollToIndex through its ref.
@@ -22,7 +26,7 @@ jest.mock("@shopify/flash-list", () => {
       ListHeaderComponent?: React.ReactNode;
       ListFooterComponent?: React.ReactNode;
     }) => {
-      React.useImperativeHandle(ref, () => ({ scrollToIndex: mockScroll }));
+      React.useImperativeHandle(ref, () => ({ scrollToIndex: mockScroll, prepareForLayoutAnimationRender: mockPrepare }));
       mockCells.push(data);
       return React.createElement(React.Fragment, null, ListHeaderComponent ?? null, ...data.map((item, index) =>
         React.createElement(React.Fragment, { key: keyExtractor(item) }, renderItem({ item, index }))),
@@ -136,7 +140,8 @@ it("folds Completed under its count, and opens it in place", async () => {
   expect(onToggleCompleted).toHaveBeenCalledTimes(1);
 
   await ui.rerender(element(EVERY_SECTION, { onToggleCompleted, completedOpen: true }));
-  expect(cells().slice(-3)).toEqual(["# completed", "done2", "done"]);
+  // Opened, Completed groups its to-dos by the day each was done.
+  expect(cells().slice(-5)).toEqual(["# completed", "# done_today", "done2", "# done_yesterday", "done"]);
   expect(ui.getByText("Pay rent")).toBeTruthy();
   expect(ui.getByText("Water plants")).toBeTruthy();
   const open = ui.getByRole("button", { name: "todos.group_completed, 2" });
@@ -194,7 +199,8 @@ describe("revealing a to-do", () => {
     expect(mockScroll).not.toHaveBeenCalled();
     await ui.rerender(element(EVERY_SECTION, { revealId: "done", onRevealed, completedOpen: true }));
     await runFrames();
-    expect(mockScroll).toHaveBeenCalledWith({ index: 12, animated: true, viewPosition: 0.5 });
+    // Past Completed's Today group (its heading and done2) and Yesterday's heading.
+    expect(mockScroll).toHaveBeenCalledWith({ index: 14, animated: true, viewPosition: 0.5 });
     expect(onRevealed).toHaveBeenCalledTimes(1);
   });
 
@@ -240,4 +246,56 @@ it("builds a handful of date formatters for a long list, and none to draw it aga
   } finally {
     jest.restoreAllMocks();
   }
+});
+
+describe("sub-tasks on the list", () => {
+  const lines = [{ id: "s1", content: "Sunscreen", checked: true }, { id: "s2", content: "Hat", checked: false }];
+
+  it("shows an open to-do's checklist under it, each line ticked on its own", async () => {
+    const onToggle = jest.fn();
+    const onToggleSubtask = jest.fn();
+    const pack = { ...todo("pack", null, "Pack"), subtasks: lines };
+    const ui = await list([pack], { onToggle, onToggleSubtask });
+    const hat = ui.getByRole("checkbox", { name: "Hat" });
+    expect(hat.props.accessibilityState).toMatchObject({ checked: false });
+    expect(ui.getByRole("checkbox", { name: "Sunscreen" }).props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(hat);
+    expect(onToggleSubtask).toHaveBeenCalledWith(pack, "s2");
+    expect(onToggle).not.toHaveBeenCalled();
+    // Open, it shows the lines themselves, not their count.
+    expect(ui.queryByTestId("todo-subtask-progress")).toBeNull();
+  });
+
+  it("a done to-do keeps only its count", async () => {
+    const packed = { ...done("packed", null, "Packed", "2026-10-25T07:00:00Z"), subtasks: lines };
+    const ui = await list([packed], { completedOpen: true });
+    expect(ui.queryByRole("checkbox", { name: "Hat" })).toBeNull();
+    expect(ui.getByTestId("todo-subtask-progress")).toBeTruthy();
+  });
+});
+
+describe("a ticked to-do going down to Completed", () => {
+  afterEach(() => { mockReduceMotion = false; });
+
+  it("slides: the list stops recycling for the change, and the rows ease into place", async () => {
+    const ease = jest.spyOn(LayoutAnimation, "configureNext").mockImplementation(() => {});
+    const slide: { current: (() => void) | null } = { current: null };
+    await list([todo("a", null)], { slideRowsRef: slide });
+    slide.current?.();
+    expect(mockPrepare).toHaveBeenCalledTimes(1);
+    expect(ease).toHaveBeenCalledTimes(1);
+    ease.mockRestore();
+  });
+
+  it("jumps with Reduce Motion on", async () => {
+    mockReduceMotion = true;
+    mockPrepare.mockClear();
+    const ease = jest.spyOn(LayoutAnimation, "configureNext").mockImplementation(() => {});
+    const slide: { current: (() => void) | null } = { current: null };
+    await list([todo("a", null)], { slideRowsRef: slide });
+    slide.current?.();
+    expect(mockPrepare).not.toHaveBeenCalled();
+    expect(ease).not.toHaveBeenCalled();
+    ease.mockRestore();
+  });
 });

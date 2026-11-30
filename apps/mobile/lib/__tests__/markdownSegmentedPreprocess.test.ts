@@ -110,7 +110,7 @@ function wholePrefix(content: string, presented: boolean): string {
   const stable = findStableMarkdownPrefixLen(content);
   const closed = content.slice(0, stable);
   const head = stable > 0
-    ? preprocessMarkdown(closed, formatAssistantMathExpr, { presented })
+    ? preprocessMarkdown(closed, formatAssistantMathExpr, { presented, streaming: !presented })
     : "";
   const above = stable > 0 ? (content.slice(0, stable - 1).split("\n").pop() ?? "") : "";
   return head + presentStreamTail(content.slice(stable), presented, isWorkedReply(closed), above);
@@ -237,6 +237,15 @@ describe("preprocessing a stream in parts", () => {
     // Both members stay under item 1: neither is lifted to the margin.
     expect(whole).toContain("    - **Physics**");
     expect(whole).toContain("    - **Chemistry**");
+  });
+
+  it("splits a name's first mark only, streamed a line at a time as settled", () => {
+    const reply = ["1. **[OPA!](check)** - Greek fare.", "", "Text.", "", "## More", "", "Some words.", "",
+      "- **[OPA!](check)** - again.", ""].join("\n");
+    expect(firstDifference(reply)).toBeNull();
+    const whole = preprocessMarkdown(reply, formatAssistantMathExpr);
+    expect(preprocessSettledMarkdown(reply, streamedCache(reply), formatAssistantMathExpr)).toBe(whole);
+    expect(whole).toContain("- **[OPA!](check)** - again.");
   });
 
   it("cuts long replies into many parts", () => {

@@ -7,6 +7,10 @@ import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
 import { Type, Weight } from "@/lib/type";
 
+import { Icon } from "@/ui/icons/Icon";
+import type { IconName } from "@/ui/icons/names";
+import { IconSize } from "@/ui/icons/sizes";
+
 import { tabRole } from "./a11yRoles";
 
 type Props = {
@@ -16,33 +20,48 @@ type Props = {
   onPress: () => void;
   /**
    * `radio` when the choices exclude each other; `tab` for a row that switches what is shown
-   * under it (in a `tablist`), read as a button on iOS (`tabRole`).
+   * under it (in a `tablist`), read as a button on iOS (`tabRole`); `button` for a chip that
+   * opens a choice (a new to-do's category), `selected` meaning a value is set; `switch` for a chip
+   * that turns one thing on and off (a picker's No time), read as on or off.
    */
-  accessibilityRole: "radio" | "tab";
+  accessibilityRole: "radio" | "tab" | "button" | "switch";
+  /** A line icon before the words, in the words' ink. */
+  icon?: IconName;
+  /** Read in place of the words (a chip that shows only its value, "Today"). */
+  accessibilityLabel?: string;
+  /** Off, a grey fill with no outline: a switch not on yet (a calendar's No date). */
+  muted?: boolean;
   testID?: string;
 };
 
 /** One filter chip for the whole app: one choice among several, as Library's and the math keyboard's. */
-export function Chip({ label, selected = false, onPress, accessibilityRole, testID }: Props) {
+export function Chip({
+  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, testID,
+}: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const ink = selected ? theme.primary : theme.text;
 
-  // A filter is a selection, like a segment: one tick when the choice changes.
+  // A filter is a selection, like a segment: one tick when the choice changes. A button
+  // opens something and a switch flips, so every press ticks.
   const press = () => {
-    if (!selected) selection();
+    if (!selected || accessibilityRole === "button" || accessibilityRole === "switch") selection();
     onPress();
   };
 
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
-      accessibilityLabel={label}
-      accessibilityState={accessibilityRole === "tab" ? { selected } : { checked: selected }}
+      accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={
+        accessibilityRole === "tab" ? { selected } : accessibilityRole === "button" ? undefined : { checked: selected }
+      }
       testID={testID}
     >
-      <Text style={[s.text, { color: selected ? theme.primary : theme.text }, selected && s.textOn]} numberOfLines={1}>
+      {icon ? <Icon name={icon} size={IconSize.xs} color={ink} /> : null}
+      <Text style={[s.text, { color: ink }, selected && s.textOn]} numberOfLines={1}>
         {label}
       </Text>
     </Pressable>
@@ -55,6 +74,8 @@ function makeStyles(t: Theme) {
       flexDirection: "row",
       alignItems: "center",
       maxWidth: "100%",
+      // In a row with no room to spare, a chip gives way and its words end in "…".
+      flexShrink: 1,
       borderRadius: Radius.full,
       minHeight: Space.minTouch,
       paddingHorizontal: Space.md,
@@ -63,6 +84,8 @@ function makeStyles(t: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
     },
+    withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
+    muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },
     pressed: { opacity: 0.72 },
     text: { ...Type.secondary, ...Weight.medium, flexShrink: 1 },

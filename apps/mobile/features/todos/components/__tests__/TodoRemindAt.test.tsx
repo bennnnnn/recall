@@ -14,7 +14,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { TodoDateFields } from "@/features/todos/components/TodoDateFields";
 import { TodoEditorSheet, type TodoEditorHandle } from "@/features/todos/components/TodoEditorSheet";
 import { useRemindAt } from "@/features/todos/hooks/useRemindAt";
-import { api, type Todo, type User } from "@/lib/api";
+import { api, type RecurrenceRule, type Todo, type User } from "@/lib/api";
 import { formatDate, refreshPhoneClock } from "@/lib/datetime/format";
 
 declare const setTestTimeZone: (zone: string) => void;
@@ -43,11 +43,11 @@ function savedTodo(due: Date, notifyAt: Date | null): Todo {
 }
 
 /** The detail page's date fields with the date on screen, as TodoEditorSheet wires them. */
-function Fields({ due, saved }: { due: Date | null; saved?: Todo | null }) {
-  const remindAt = useRemindAt({ dueDate: due, repeat: null, saved, enabled: true });
+function Fields({ due, saved, repeat = null }: { due: Date | null; saved?: Todo | null; repeat?: RecurrenceRule | null }) {
+  const remindAt = useRemindAt({ dueDate: due, repeat, saved, enabled: true });
   return (
-    <TodoDateFields review due={due && { date: due, hasTime: true }} onDueChange={noop} repeat={null} onRepeatChange={noop}
-      todos={[]} remindAt={remindAt} leadMinutes={mockAuth.user.reminder_lead_minutes} onOpen={noop} />
+    <TodoDateFields due={due && { date: due, hasTime: true }} onDueChange={noop} repeat={repeat} onRepeatChange={noop}
+      todos={[]} remindAt={remindAt} leadMinutes={mockAuth.user.reminder_lead_minutes} />
   );
 }
 
@@ -92,6 +92,24 @@ describe.each(ZONES)("in %s, quiet hours 22:00-07:00", (zone) => {
     await view.rerender(<Fields due={noon} saved={savedTodo(noon, before)} />);
     expect(view.getByText(time(before))).toBeTruthy();
     expect(view.queryByText(dayTime(before))).toBeNull();
+  });
+
+  it("a repeat changed on the same time keeps the reminder time on screen while the server is asked", async () => {
+    const due = new Date(2026, 10, 2, 9, 0);
+    const notifyAt = new Date(2026, 10, 2, 8, 50);
+    jest.mocked(api.previewReminder).mockResolvedValue({ notify_at: notifyAt.toISOString() });
+    const repeating = (repeat: "daily" | null) => (
+      <Fields due={due} saved={savedTodo(due, notifyAt)} repeat={repeat} />
+    );
+    const view = await render(repeating(null));
+    expect(view.getByText(time(notifyAt))).toBeTruthy();
+    await view.rerender(repeating("daily"));
+    // No "—" between: the same time's reminder stays while the server is asked.
+    expect(view.queryByText("—")).toBeNull();
+    expect(view.getByText(time(notifyAt))).toBeTruthy();
+    await advance(300);
+    expect(previews()).toHaveLength(1);
+    expect(view.getByText(time(notifyAt))).toBeTruthy();
   });
 
   it("a due time not yet saved: one request once it settles, then the server's answer", async () => {
@@ -168,7 +186,7 @@ it("the detail page shows the list's notify_at for the to-do, and follows it whe
   const due = new Date(2026, 10, 2, 23, 30);
   const edited = savedTodo(due, new Date(2026, 10, 2, 23, 20));
   const page = (live: Todo) => (
-    <TodoEditorSheet page visible saving={false} todos={[live]} editTodo={edited} savedTodo={live}
+    <TodoEditorSheet visible saving={false} todos={[live]} editTodo={edited} savedTodo={live}
       leadMinutes={10} onClose={noop} onSave={noop} />
   );
   const view = await render(page(edited));
@@ -181,9 +199,12 @@ it("the detail page shows the list's notify_at for the to-do, and follows it whe
   expect(previews()).toEqual([]);
 });
 
+/** The calendar and the clock are dialogs: their parts are reached as hidden elements. */
+const HIDDEN = { includeHiddenElements: true };
+
 describe("a date alone on the detail page", () => {
   const page = (shown: Todo) => (
-    <TodoEditorSheet page visible saving={false} todos={[shown]} editTodo={shown} savedTodo={shown}
+    <TodoEditorSheet visible saving={false} todos={[shown]} editTodo={shown} savedTodo={shown}
       leadMinutes={10} onClose={noop} onSave={noop} />
   );
 
@@ -191,9 +212,9 @@ describe("a date alone on the detail page", () => {
     const day = new Date(2026, 10, 2);
     const rent = { ...savedTodo(day, null), due_has_time: false };
     const view = await render(page(rent));
-    expect(view.getByText("—")).toBeTruthy();
+    // Its Time row says it has no time.
+    expect(view.getByTestId("todo-page-time").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
     expect(remindAtLabel(view)).toBeUndefined();
-    expect(view.queryByLabelText("todos.remove_time")).toBeNull();
     await advance(1000);
     expect(previews()).toEqual([]);
   });
@@ -202,9 +223,14 @@ describe("a date alone on the detail page", () => {
     const due = new Date(2026, 10, 2, 9, 0);
     const view = await render(page(savedTodo(due, new Date(2026, 10, 2, 8, 50))));
     expect(remindAtLabel(view)).toBeDefined();
-    await fireEvent.press(view.getByLabelText("todos.remove_time"));
+    // The calendar's Time, the clock's No time, OK, then the calendar's OK.
+    await fireEvent.press(view.getByTestId("todo-page-when"));
+    await fireEvent.press(view.getByTestId("todo-when-time", HIDDEN));
+    await fireEvent.press(view.getByTestId("time-picker-clear", HIDDEN));
+    await fireEvent.press(view.getByTestId("time-picker-ok", HIDDEN));
+    await fireEvent.press(view.getByTestId("todo-when-ok", HIDDEN));
     expect(remindAtLabel(view)).toBeUndefined();
-    expect(view.getByText("—")).toBeTruthy();
+    expect(view.getByTestId("todo-page-time").props.accessibilityLabel).not.toMatch(/\d:\d\d/);
     await advance(1000);
     expect(previews()).toEqual([]);
   });
@@ -217,26 +243,28 @@ describe("taking the date off on the detail page", () => {
     const onSave = jest.fn();
     const ref = createRef<TodoEditorHandle>();
     const view = await render(
-      <TodoEditorSheet ref={ref} page visible saving={false} todos={[shown]} editTodo={shown} savedTodo={shown}
+      <TodoEditorSheet ref={ref} visible saving={false} todos={[shown]} editTodo={shown} savedTodo={shown}
         leadMinutes={10} onClose={noop} onSave={onSave} />,
     );
     expect(remindAtLabel(view)).toBeDefined();
-    await fireEvent.press(view.getByLabelText("todos.remove_date"));
+    // The calendar's No date, then OK.
+    await fireEvent.press(view.getByTestId("todo-page-when"));
+    await fireEvent.press(view.getByTestId("todo-when-none", HIDDEN));
+    await fireEvent.press(view.getByTestId("todo-when-ok", HIDDEN));
     expect(view.getByLabelText("todos.add_date")).toBeTruthy();
-    expect(view.queryByLabelText("todos.remove_date")).toBeNull();
-    expect(view.queryByLabelText("todos.remove_time")).toBeNull();
     expect(remindAtLabel(view)).toBeUndefined();
     await act(async () => ref.current?.leave());
-    expect(onSave).toHaveBeenCalledWith("Call Sam", null, null, "Reminders");
+    expect(onSave).toHaveBeenCalledWith("Call Sam", null, null, "Reminders", []);
   });
 
-  it("offers no remove button on an undated to-do", async () => {
+  it("an undated to-do's page offers its date, and no remove button", async () => {
     const undated: Todo = { ...savedTodo(new Date(2026, 10, 2), null), due_at: null };
     const view = await render(
-      <TodoEditorSheet page visible saving={false} todos={[undated]} editTodo={undated} savedTodo={undated}
+      <TodoEditorSheet visible saving={false} todos={[undated]} editTodo={undated} savedTodo={undated}
         leadMinutes={10} onClose={noop} onSave={noop} />,
     );
     expect(view.getByLabelText("todos.add_date")).toBeTruthy();
-    expect(view.queryByLabelText("todos.remove_date")).toBeNull();
+    // No remove buttons on the page: No date lives in the calendar.
+    expect(view.queryByLabelText("todos.no_date")).toBeNull();
   });
 });

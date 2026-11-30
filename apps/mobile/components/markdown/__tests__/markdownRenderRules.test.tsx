@@ -367,7 +367,7 @@ describe("markdown render rules", () => {
     expect(getByRole("link", { name: /the docs/ })).toBeOnTheScreen();
   });
 
-  it("draws every link one way: the text's colour, dotted underline (2026-11-27)", async () => {
+  it("draws every link one way: blue, the app's accent, no underline (2026-11-28)", async () => {
     const placed = "https://www.google.com/maps/search/?api=1&query=Zuni%20Caf%C3%A9%2C%20San%20Francisco";
     const { getByText } = await render(
       <MarkdownContent
@@ -376,13 +376,31 @@ describe("markdown render rules", () => {
     );
     for (const words of ["Zuni Café", "the docs"]) {
       const style = StyleSheet.flatten(getByText(words).props.style);
-      expect(style).toMatchObject({
-        color: lightTheme.text,
-        textDecorationLine: "underline",
-        textDecorationStyle: "dotted",
-        textDecorationColor: lightTheme.textSecondary,
-      });
+      expect(style).toMatchObject({ color: lightTheme.primary, textDecorationLine: "none" });
     }
+  });
+
+  it("puts a list item's linked name on its own line, what it says of it under it", async () => {
+    const placed = "https://www.google.com/maps/search/?api=1&query=OPA%21%2C%20Avon";
+    const { getByText } = await render(
+      <MarkdownContent content={`1. **[OPA!](${placed})** - Greek fare with a lively vibe.`} />,
+    );
+    const name = getByText("OPA!");
+    const detail = getByText("Greek fare with a lively vibe.");
+    // Two runs, not one: the description is no longer in the name's line.
+    let run: typeof name | null = name;
+    while (run && run.parent && run.parent.type === "Text") run = run.parent;
+    expect(run?.queryAll((node) => node === detail)).toHaveLength(0);
+  });
+
+  it.each([
+    ["a bare link", "1. [Zuni Café](https://zunicafe.com) — Californian classic."],
+    ["bold inside the link", "1. [**OPA!**](https://opa.example) — Greek fare."],
+    ["a paragraph", "[Zuni Café](https://zunicafe.com) — Californian classic."],
+  ])("a name on its own site stays a name, never a preview card: %s", async (_what, content) => {
+    const { queryByTestId, getByText } = await render(<MarkdownContent content={content} />);
+    expect(queryByTestId("link-preview-card")).toBeNull();
+    expect(getByText(/Zuni Café|OPA!/)).toBeOnTheScreen();
   });
 
   // docs/fixtures/name_links.json: a mark still in the text (the reply is streaming) is its
@@ -1519,8 +1537,8 @@ describe("reply rhythm", () => {
     expect(StyleSheet.flatten(getByText("code").props.style).color).toBe(
       lightTheme.textSecondary,
     );
-    // A link keeps its own look inside the quote.
-    expect(StyleSheet.flatten(getByText("a link").props.style).textDecorationStyle).toBe("dotted");
+    // A link keeps its own look inside the quote: blue.
+    expect(StyleSheet.flatten(getByText("a link").props.style).color).toBe(lightTheme.primary);
   });
 
   it("outlines a quote card with a visible border and keeps its quote in body ink", async () => {

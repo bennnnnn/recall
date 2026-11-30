@@ -1,5 +1,5 @@
 import type { Todo } from "@/lib/api";
-import { buildTodoListRows } from "@/features/todos/model/todoListRows";
+import { buildTodoListRows, doneDay } from "@/features/todos/model/todoListRows";
 
 function todo(id: string, dueAt: string | null, checked = false): Todo {
   return {
@@ -105,4 +105,28 @@ it("grows linearly with a busy day", () => {
     oneLarge = Math.min(oneLarge, timed(() => buildTodoListRows(large, NOW)));
   }
   expect(oneLarge).toBeLessThan(4 * tenSmall);
+});
+
+it("keeps a just-ticked to-do in its own section until its moment ends", () => {
+  const now = new Date(2026, 8, 22, 12, 0, 0);
+  const ticked = todo("today", new Date(2026, 8, 22, 17).toISOString(), true);
+  const sections = (lingering: ReadonlySet<string>) => buildTodoListRows([ticked], now, lingering)
+    .flatMap((row) => (row.kind === "heading" ? [row.section] : []));
+  expect(sections(new Set(["today"]))).toEqual(["today"]);
+  expect(sections(new Set())).toEqual(["completed"]);
+});
+
+describe("doneDay", () => {
+  const now = new Date(2026, 8, 22, 12, 0, 0);
+  it.each([
+    [new Date(2026, 8, 22, 0, 5), "done_today"],
+    [new Date(2026, 8, 21, 23, 55), "done_yesterday"],
+    [new Date(2026, 8, 20, 12), "done_earlier"],
+  ] as const)("%s is %s", (at, day) => {
+    expect(doneDay(at.toISOString(), now)).toBe(day);
+  });
+  it("a missing or broken time is Earlier", () => {
+    expect(doneDay(null, now)).toBe("done_earlier");
+    expect(doneDay("not a date", now)).toBe("done_earlier");
+  });
 });

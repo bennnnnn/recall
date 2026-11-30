@@ -1,6 +1,6 @@
 import { request, requestRevalidated } from "@/lib/api/client";
 import { apiPath, withQuery } from "@/lib/api/path";
-import type { Page, RecurrenceRule, Todo } from "@/lib/api/types";
+import type { Page, RecurrenceRule, SubtaskInput, Todo } from "@/lib/api/types";
 
 /** Completed to-dos older than this stay on the server until the list asks for them. */
 const RECENT_COMPLETED_DAYS = 30;
@@ -60,6 +60,8 @@ export const todosApi = {
       recurrenceRule?: Todo["recurrence_rule"];
       /** This create's own id, the same on a retry: the server makes it once. */
       clientId?: string;
+      /** Its checklist; blank lines already dropped. */
+      subtasks?: SubtaskInput[];
     },
   ) =>
     request<Todo>("/todos", token, {
@@ -72,6 +74,7 @@ export const todosApi = {
         due_has_time: options?.dueHasTime ?? undefined,
         recurrence_rule: options?.recurrenceRule ?? undefined,
         client_id: options?.clientId ?? undefined,
+        subtasks: options?.subtasks?.length ? options.subtasks : undefined,
       }),
     }),
   updateTodo: (
@@ -88,7 +91,10 @@ export const todosApi = {
         | "recurrence_rule"
         | "sort_order"
       >
-    >,
+    > & {
+      /** The whole checklist, replacing the saved one; left out, it stays as it is. */
+      subtasks?: SubtaskInput[];
+    },
   ) =>
     request<Todo>(apiPath`/todos/${id}`, token, {
       method: "PATCH",
@@ -96,6 +102,9 @@ export const todosApi = {
     }),
   deleteTodo: (token: string, id: string) =>
     request<void>(apiPath`/todos/${id}`, token, { method: "DELETE" }),
+  /** Every done to-do, older ones this phone has not read included: how many went. */
+  clearDoneTodos: (token: string) =>
+    request<{ deleted: number }>("/todos/done", token, { method: "DELETE" }),
   /**
    * The notify_at a to-do due at `dueAt` would get if it were saved now: the editor's
    * "Remind at" for a due time it has not saved. The server's lead time and quiet hours.

@@ -203,9 +203,12 @@ const NO_ACCOUNT_DATA = [
   "features/speech/model/readAloudSession.ts#lastId",
   "features/speech/model/speechRate.ts#ratePref",
   "features/speech/model/ttsPreference.ts#ttsModelPref",
+  "features/todos/hooks/useLingeringTicks.ts#NONE",
   "features/todos/model/optimisticTodo.ts#optimisticTodoSeq",
   "features/todos/model/reminderAlerts.ts#saidNotNow",
   "features/todos/model/reminderAlerts.ts#toldAlertsOff",
+  // A counter naming checklist lines made on this phone before the server ids them.
+  "features/todos/model/subtasks.ts#nextKey",
   // The offset between the server's clock and the phone's: the phone's, not an account's.
   "lib/api/serverClock.ts#offsetMs",
   "lib/accentPrefs.ts#accentPref",

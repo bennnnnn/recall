@@ -14,8 +14,10 @@ export type CreateAttempts = {
 };
 
 /** A create as it is sent: the same to-do saved again has the same key. */
-export function createAttemptKey(content: string, topic: string, dueAt: unknown, dueHasTime: unknown, repeat: unknown): string {
-  return JSON.stringify([content, topic, dueAt, dueHasTime, repeat]);
+export function createAttemptKey(
+  content: string, topic: string, dueAt: unknown, dueHasTime: unknown, repeat: unknown, subtasks: unknown = [],
+): string {
+  return JSON.stringify([content, topic, dueAt, dueHasTime, repeat, subtasks]);
 }
 
 export function createAttempts(newId: () => string = randomUUID): CreateAttempts {

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -23,6 +24,8 @@ from app.modules.todos.recurrence import (
     snap_first_due,
 )
 from app.modules.todos.schedule_repository import advance_schedules_if_current
+from app.modules.todos.schemas import SubtaskIn
+from app.modules.todos.subtasks import stored_subtasks
 from app.services.time_context import normalize_due_at
 
 
@@ -37,6 +40,15 @@ def _duplicate(*, has_time: bool = True) -> TodosError:
     return TodosError(
         f"You already have this to-do {when}.", status_code=409, code="todo_duplicate"
     )
+
+
+def _same_lines(sent: Sequence[SubtaskIn], stored: Sequence[Mapping[str, Any]] | None) -> bool:
+    """Whether a create's checklist is the open to-do's: no lines sent, or the same words and
+    ticks in the same order (a line sent again has no id yet)."""
+    if not sent:
+        return True
+    kept = [(str(line.get("content")), bool(line.get("checked"))) for line in stored or ()]
+    return [(line.content, line.checked) for line in sent] == kept
 
 
 def _reminder_pushes_on(user: User) -> bool:
@@ -85,6 +97,7 @@ async def create_todo(
     recurrence_rule: RecurrenceRule | None = None,
     due_has_time: bool = True,
     client_id: UUID | None = None,
+    subtasks: Sequence[SubtaskIn] = (),
 ) -> TodoItem:
     # A create sent again under the phone's id (its answer was lost): the row it made.
     if client_id is not None:
@@ -115,6 +128,7 @@ async def create_todo(
                 recurrence_rule=recurrence_rule,
                 due_has_time=due_has_time,
                 client_id=client_id,
+                subtasks=stored_subtasks(line.model_dump() for line in subtasks),
                 commit=False,
             )
     except IntegrityError as exc:
@@ -129,7 +143,9 @@ async def create_todo(
         existing = await todos_repo.get_open_dated_duplicate(
             session, user_id, content=content, due_at=normalized_due, due_has_time=due_has_time
         )
-        if existing is None:
+        if existing is None or not _same_lines(subtasks, existing.subtasks):
+            # Another to-do, or this one with another checklist: returned as the open one, the
+            # lines sent would be lost without a word.
             raise _duplicate(has_time=due_has_time) from exc
         return existing
     await session.commit()
@@ -147,6 +163,11 @@ async def update_todo(
     if not item:
         raise TodosError("Todo not found", status_code=404)
     patch = dict(fields)
+    if "subtasks" in patch:
+        # Null leaves the checklist as it is; a list, even an empty one, replaces it.
+        lines = patch.pop("subtasks")
+        if lines is not None:
+            patch["subtasks"] = stored_subtasks(lines)
     if "due_at" in patch and patch["due_at"] is None:
         if is_recurrence_rule(patch.get("recurrence_rule")):
             raise TodosError("recurrence_rule requires due_at", status_code=422)
@@ -167,6 +188,7 @@ async def update_todo(
         rule=rule,
         timezone=user.timezone,
         now=datetime.now(UTC),
+        subtasks=item.subtasks,
     )
     if "due_at" in patch:
         # Ticking a repeating date alone moves it to its next day, still without a time.
@@ -238,6 +260,11 @@ async def advance_past_recurring(
         await session.rollback()
         raise
     return True
+
+
+async def clear_done(session: AsyncSession, user: User) -> int:
+    """To-do's "Clear all done to-dos": every done one goes; how many."""
+    return await todos_repo.delete_done_for_user(session, user.id)
 
 
 async def delete_todo(session: AsyncSession, user: User, todo_id: UUID) -> None:

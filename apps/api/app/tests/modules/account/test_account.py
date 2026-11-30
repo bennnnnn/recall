@@ -310,6 +310,9 @@ async def test_build_export_structure(_empty_product_events_for_exports):
     todo.due_has_time = True
     todo.chat_id = None
     todo.sort_order = 1
+    todo.subtasks = [
+        {"id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b", "content": "2%", "checked": True}
+    ]
     todo.created_at = datetime(2024, 1, 1)
     todo.updated_at = datetime(2024, 1, 1)
 
@@ -356,6 +359,10 @@ async def test_build_export_structure(_empty_product_events_for_exports):
     assert data["todos"][0]["content"] == "buy milk"
     # Whether the date has a time travels with it: a date alone exports as one.
     assert data["todos"][0]["due_has_time"] is True
+    # Its checklist travels with it, in order.
+    assert data["todos"][0]["subtasks"] == [
+        {"id": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b", "content": "2%", "checked": True}
+    ]
     assert "project_id" not in data["todos"][0]
     assert "projects" not in data
     # Nothing hit a cap; the notes say how long attachment links work.

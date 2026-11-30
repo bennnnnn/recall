@@ -239,21 +239,10 @@ def test_what_never_gets_a_link_keeps_its_words(reply: str, kept: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("words", "name"),
-    [
-        ("Zuni Café", True),
-        ("**Burma Superstar**", True),
-        ("iPhone 16", True),
-        ("CS50", True),
-        ("ቶሞካ ቡና", True),
-        ("a taqueria", False),
-        ("1", False),
-        ("the city's page", False),
-        ("—", False),
-        ("Read the full guide to every one of the city's best places here", False),
-    ],
+    ("words", "name"), [(case["words"], case["name"]) for case in _FIXTURE["names"]]
 )
 def test_is_a_name(words: str, name: bool) -> None:
+    """The phone reads the same cases (``nameLines.test.ts``)."""
     assert is_a_name(words) is name
 
 

@@ -38,6 +38,7 @@
 import { isAnswerLang, isExplicitCodeLang } from "@/lib/copyBlock";
 import { isMathFenceLang, isStructuredFenceLang } from "@/lib/fence/registry";
 import { escapedAt } from "@/lib/markdown/inlineCode";
+import { isNameLine } from "@/lib/markdown/nameLines";
 import { ANSWER_WORDS_SOURCE } from "@/lib/markdown/workedWords";
 import { ENGLISH_OPENING_HEADINGS, isWorkedReply } from "@/lib/markdown/workoutSection";
 import { isMathFenceInterruptLine } from "@/lib/math/fenceRetag";
@@ -94,8 +95,15 @@ export type SegmentScanState = {
 
 /** An Answer heading looks up to 6 lines ahead for its card; keep a margin. */
 const ANSWER_LOOKAHEAD_LINES = 12;
-/** Molecule pairs are read across the whole reply wherever they are. */
-const POISON_RE = /molecule3d/i;
+/** Molecule pairs are read across the whole reply wherever they are, and so are names marked
+ * to look up: a name goes on its own line only at its first mark (`nameLines`). */
+const POISON_RE = /molecule3d|\]\(\s*check\b/i;
+
+/** A line no cut may follow: one read across the whole reply, or a linked name a streaming
+ * reply lays out by its own rule (`nameLines`), which the settled reply reads again. */
+function poisons(line: string): boolean {
+  return POISON_RE.test(line) || isNameLine(line);
+}
 /** Bare Vega JSON is wrapped by a scan that reads the whole reply; inside a ``` fence it is
  * the fence's text (`retagVegaFences` reads that fence alone). */
 const VEGA_SCHEMA_RE = /"\$schema"/;
@@ -294,7 +302,7 @@ function schemaReadsWholeReply(state: SegmentScanState, line: string): boolean {
 }
 
 function foldLine(state: SegmentScanState, line: string, next: number, hooks: SegmentHooks): void {
-  if (POISON_RE.test(line) || schemaReadsWholeReply(state, line)) state.poisoned = true;
+  if (poisons(line) || schemaReadsWholeReply(state, line)) state.poisoned = true;
   if (!state.fence) foldDetailsTags(state, line);
   // A step line inside a maths fence (or one the passes may make maths): they close it there
   // (closeInterruptedMathFences), so its closer below would read as an opener to them.
@@ -333,7 +341,7 @@ export function readsBackAcrossCuts(text: string): boolean {
     .some(
       (line) =>
         WORKED_RE.test(line) ||
-        POISON_RE.test(line) ||
+        poisons(line) ||
         VEGA_SCHEMA_RE.test(line) ||
         /<\/?details\b/i.test(line),
     );

@@ -1,9 +1,5 @@
-import i18n from "@/lib/i18n";
 import type { Todo } from "@/lib/api/types";
-import { formatDate } from "@/lib/datetime/format";
 import { localDayKey } from "@/lib/datetime/dayKey";
-
-type DueTone = "overdue" | "today" | "soon" | "later";
 
 /**
  * A to-do's due date, and whether it has a time. A date alone (`due_has_time` false) has
@@ -17,48 +13,6 @@ type DueFields = Pick<Todo, "due_at" | "due_has_time" | "due_date">;
 type SentDue = Required<Pick<Todo, "due_at" | "due_has_time">>;
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-export function describeDueAt(iso: string | null | undefined, hasTime = true): {
-  label: string;
-  tone: DueTone;
-} | null {
-  if (!iso) return null;
-  const due = new Date(iso);
-  if (Number.isNaN(due.getTime())) return null;
-
-  const now = new Date();
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const startOfDue = new Date(due.getFullYear(), due.getMonth(), due.getDate());
-  const dayDiff = Math.round(
-    (startOfDue.getTime() - startOfToday.getTime()) / (24 * 60 * 60 * 1000),
-  );
-
-  // A date alone is overdue only once its day has ended, and has no time to name.
-  if (hasTime ? due.getTime() < now.getTime() : dayDiff < 0) {
-    if (dayDiff === 0) return { label: i18n.t("todos.overdue_today"), tone: "overdue" };
-    const days = Math.max(1, Math.abs(dayDiff));
-    return { label: i18n.t("todos.overdue_days", { count: days }), tone: "overdue" };
-  }
-  if (dayDiff === 0) {
-    return {
-      label: hasTime
-        ? i18n.t("todos.due_today_time", { time: formatDate(due, "time") })
-        : i18n.t("todos.group_today"),
-      tone: "today",
-    };
-  }
-  if (dayDiff === 1) return { label: i18n.t("todos.group_tomorrow"), tone: "soon" };
-  if (dayDiff <= 7) {
-    return {
-      label: formatDate(due, "weekdayDate"),
-      tone: "soon",
-    };
-  }
-  return {
-    label: formatDate(due, "monthDayYear"),
-    tone: "later",
-  };
-}
 
 /** Keep the clock time and take the calendar day, including the year. */
 export function withCalendarDate(current: Date, picked: Date): Date {

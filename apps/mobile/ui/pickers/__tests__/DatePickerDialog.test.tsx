@@ -1,5 +1,5 @@
 import { fireEvent, render, within, type RenderResult } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { StyleSheet, Text } from "react-native";
 
 import { touchTargetHeight } from "@/lib/__tests__/support/touchTarget";
 import { refreshPhoneClock } from "@/lib/datetime/format";
@@ -84,6 +84,79 @@ describe("DatePickerDialog", () => {
     expect(StyleSheet.flatten(circle.props.style)).toEqual(
       expect.objectContaining({ width: 40, height: 40, borderRadius: 20 }),
     );
+  });
+
+  it("draws its footer under the days, given the day picked so far", async () => {
+    const footer = jest.fn((draft: Date) => <Text testID="footer-day">{String(draft.getDate())}</Text>);
+    const { view } = await open({ footer });
+    expect(view.getByTestId("footer-day", hidden)).toHaveTextContent("26");
+    await fireEvent.press(view.getByTestId("date-picker-day-3", hidden));
+    expect(view.getByTestId("footer-day", hidden)).toHaveTextContent("3");
+  });
+
+  it("with a footer, ends the month at its last week, so the footer follows the last day", async () => {
+    const heightOf = (view: RenderResult) =>
+      StyleSheet.flatten(view.getByTestId("date-picker-month", hidden).parent?.props.style).height as number;
+    // September 2026 fills five weeks (Sunday first).
+    setPhoneWeekStart(0);
+    const plain = await open();
+    const sixWeeks = heightOf(plain.view);
+    await plain.view.unmount();
+    const withFooter = await open({ footer: () => <Text>rows</Text> });
+    expect(heightOf(withFooter.view)).toBeLessThan(sixWeeks);
+  });
+
+  it("has a No date switch: words at first; on, no day selected and OK answers none; the window stays open", async () => {
+    const onNone = jest.fn();
+    const { view, onConfirm, onCancel } = await open({ none: { label: "No date", onConfirm: onNone } });
+    const sw = () => view.getByTestId("date-picker-none", hidden);
+    expect(sw()).toHaveTextContent("No date");
+    await fireEvent.press(sw());
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(view.getByTestId("date-picker-headline", hidden)).toHaveTextContent("No date");
+    expect(view.getByTestId("date-picker-day-26", hidden).props.accessibilityState).toMatchObject({ selected: false });
+    await fireEvent.press(view.getByTestId("date-picker-ok", hidden));
+    expect(onNone).toHaveBeenCalledTimes(1);
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("puts No date in the free cells right after the month's last day", async () => {
+    // September 2026 ends on a Wednesday (Sunday first): three cells free after the 30th.
+    setPhoneWeekStart(0);
+    const { view } = await open({ none: { label: "No date", onConfirm: jest.fn() } });
+    const lastDay = view.getByTestId("date-picker-day-30", hidden);
+    const chip = view.getByTestId("date-picker-none", hidden);
+    const rowOf = (node: typeof chip) => {
+      let at: typeof chip | null = node;
+      while (at && StyleSheet.flatten(at.props.style ?? {}).flexDirection !== "row") at = at.parent;
+      return at;
+    };
+    expect(rowOf(chip.parent!)).toBe(rowOf(lastDay));
+  });
+
+  it("gives No date its own row when the last week has too little room", async () => {
+    // October 2026 ends on a Saturday (Sunday first): no cell free after the 31st.
+    setPhoneWeekStart(0);
+    const { view } = await open({ value: new Date(2026, 9, 10), none: { label: "No date", onConfirm: jest.fn() } });
+    const lastDay = view.getByTestId("date-picker-day-31", hidden);
+    const chip = view.getByTestId("date-picker-none", hidden);
+    let row: typeof chip | null = lastDay;
+    while (row && StyleSheet.flatten(row.props.style ?? {}).flexDirection !== "row") row = row.parent;
+    expect(row?.queryAll((node) => node === chip)).toHaveLength(0);
+    expect(chip).toBeTruthy();
+  });
+
+  it("turns No date off again when it is tapped twice, or a day is tapped", async () => {
+    const onNone = jest.fn();
+    const { view, onConfirm } = await open({ none: { label: "No date", onConfirm: onNone } });
+    await fireEvent.press(view.getByTestId("date-picker-none", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-none", hidden));
+    expect(view.getByTestId("date-picker-headline", hidden)).toHaveTextContent("Sat, Sep 26");
+    await fireEvent.press(view.getByTestId("date-picker-none", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-day-3", hidden));
+    await fireEvent.press(view.getByTestId("date-picker-ok", hidden));
+    expect(onNone).not.toHaveBeenCalled();
+    expect(parts(onConfirm.mock.calls[0][0])).toEqual([2026, 8, 3, 8, 30]);
   });
 
   it("returns the picked day with the original time of day", async () => {

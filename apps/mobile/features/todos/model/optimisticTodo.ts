@@ -1,4 +1,4 @@
-import type { RecurrenceRule, Todo } from "@/lib/api";
+import type { RecurrenceRule, Subtask, Todo } from "@/lib/api";
 
 export const OPTIMISTIC_TODO_ID_PREFIX = "local-todo-";
 
@@ -18,6 +18,7 @@ export function buildOptimisticTodo(fields: {
   dueDate?: string | null;
   recurrenceRule?: RecurrenceRule | null;
   sortOrder?: number | null;
+  subtasks?: Subtask[];
 }): Todo {
   const now = new Date().toISOString();
   return {
@@ -35,6 +36,7 @@ export function buildOptimisticTodo(fields: {
     updated_at: now,
     // The server works out when its reminder goes out; none until it has saved it.
     notify_at: null,
+    subtasks: fields.subtasks ?? [],
   };
 }
 
