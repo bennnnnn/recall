@@ -174,7 +174,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # asked-once answers, KNOWN_DAY_RULE's "tomorrow", CLARIFY_CARD_HINT's plain phrase and typo).
 _RULES = 244
 _RULE_GRAMS = 19810
-_RULE_GRAMS_SHA = "3e642ef0938ad0cf"
+_RULE_GRAMS_SHA = "8dc7afe944a2d02f"
 
 
 def _rules() -> list[str]:

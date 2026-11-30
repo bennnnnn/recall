@@ -72,6 +72,26 @@ def test_compact_math_query_gets_step_hints_not_just_safety():
     assert "give a focused hint" in MATH_SHORT_RESPONSE_HINT
 
 
+def test_a_message_with_a_maths_part_and_another_request_keeps_the_whole_contract():
+    """A turn read as maths whose plan holds another request too (a short email to the
+    teacher): that request needs the writing and table rules the subject contract leaves
+    out, so a multi-part turn takes the whole contract."""
+    from app.modules.chat.prompt_constants import FORMAT_CONTRACT
+    from app.modules.chat.prompt_constants.format import SUBJECT_FORMAT_CONTRACT
+
+    def parts(multi: bool) -> list[str]:
+        return _style_format_hints(
+            query_text="Solve 2x + 3 = 7",
+            is_day_plan=False,
+            minimal_personal_context=False,
+            multi=multi,
+        )
+
+    assert SUBJECT_FORMAT_CONTRACT in parts(False)
+    assert FORMAT_CONTRACT in parts(True)
+    assert SUBJECT_FORMAT_CONTRACT not in parts(True)
+
+
 def test_rich_turn_injects_universal_format_baseline():
     from app.modules.chat.prompt_constants import UNIVERSAL_FORMAT_BASELINE
 

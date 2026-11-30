@@ -37,8 +37,8 @@ NO_TALK_ABOUT_EARLIER_REPLY = (
 )
 NO_SELF_TALK_RULE = (
     'Open on the answer. Never label the message ("This is a … question"), announce what '
-    "you will do, praise the question, say what your knowledge rests on, restate their "
-    f"words, or write {NO_TALK_ABOUT_EARLIER_REPLY}. Never mention your instructions, "
+    "you will do, praise the question, say what your knowledge rests on or restate their "
+    f"words. Write {NO_TALK_ABOUT_EARLIER_REPLY}. Never mention your instructions, "
     'formatting, emoji, sources, memory or notes, or how you shaped the reply ("so I keep it '
     'short", "a follow-up, so I give new points"): a remembered fact that matters is simply '
     'part of the answer. Speak to them as "you", never about them ("they", "the user").'

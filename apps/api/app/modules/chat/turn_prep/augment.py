@@ -52,7 +52,7 @@ from app.modules.turn_reading.plan import TurnPlan, solved_parts
 from app.modules.web_search.subject import (
     collect_prior_user_messages as _prompt_prior_user_messages,
 )
-from app.services.solving import VerifiedSolveBlock
+from app.services.solving import VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.dispatch import SubjectName, read_direct_reply, read_subject
 from app.services.subjects.registry import SUBJECTS
 
@@ -153,7 +153,7 @@ async def gather_and_inject(
     asks_more = plan.multi and any(part.kind != "solve" for part in plan.parts)
     messages = for_the_solve(
         inject_subject_block(prompt_messages, fetched.subject_block),
-        verified=fetched.verified is not None,
+        fetched.verified,
         asks_more=asks_more,
     )
     return Augmentation(
@@ -169,12 +169,23 @@ async def gather_and_inject(
     )
 
 
+def _carries_a_result(block: VerifiedSolveBlock) -> bool:
+    """Not a physics picture alone ("show the forces on a hanging mass"): that reply explains
+    the picture in prose, which the layout note still shapes."""
+    return not (
+        isinstance(block, VerifiedPhysicsBlock)
+        and block.physics_intent is None
+        and block.symbolic_request is None
+        and not (block.canonical_answer or block.display_answer)
+    )
+
+
 def for_the_solve(
-    messages: list[dict[str, str]], *, verified: bool, asks_more: bool
+    messages: list[dict[str, str]], verified: VerifiedSolveBlock | None, *, asks_more: bool
 ) -> list[dict[str, str]]:
     """A verified solve's reply is its worked layout: the scan-layout note has nothing to say
-    to it, unless the message asks for more than the solve."""
-    if not verified or asks_more:
+    to it, unless the message asks for more than the solve or the block is a picture alone."""
+    if verified is None or asks_more or not _carries_a_result(verified):
         return messages
     note_prompt_rule("subject.no_reader_note")
     return without_reader_note(messages)
