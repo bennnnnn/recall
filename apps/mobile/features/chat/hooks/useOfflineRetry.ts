@@ -7,6 +7,10 @@ import type { ConnectivityStatus } from "@/lib/networkProbe";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import type { IconName } from "@/ui/icons/names";
 
+/** A check that found the connection back hands its retry to the screen within this; past
+ * it (a newer probe found it down again), the retry goes: it never runs unseen, minutes later. */
+const RETRY_WINDOW_MS = 10_000;
+
 type ShowNotice = (
   message: string,
   icon?: IconName,
@@ -38,7 +42,7 @@ export function useOfflineRetry(
     ranFor.current = retryAt;
     const retry = pending.current?.retry;
     pending.current = null;
-    retry?.();
+    if (Date.now() - retryAt <= RETRY_WINDOW_MS) retry?.();
   }, [retryAt, isOffline]);
 
   useEffect(() => () => {

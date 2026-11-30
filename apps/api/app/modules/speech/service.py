@@ -59,7 +59,7 @@ _TRIES_PER_MODEL = 2
 # Every try of a clip ends within this, from the clip's first ask: the phone gives up on a clip
 # at 60 s (``TTS_JSON_TIMEOUT_MS``) and asks again, so work past it is paid for and unheard.
 # A provider that hangs (tts-1's own timeout is 60 s) gets no second try past it either.
-_CLIP_DEADLINE_SECONDS = 50.0
+LISTEN_CLIP_DEADLINE_SECONDS = 50.0
 
 
 def normalize_tts_alias(raw: str | None) -> str:
@@ -260,7 +260,7 @@ async def synthesize_speech(
     A lead clip's own language picks the model (``text_language``): Kokoro for the languages
     it reads, tts-1 for the rest and for a text whose language is unclear. ``reading`` is the
     voice the reading's earlier clips played in, and a rest clip keeps it (``listen_plan``).
-    Each model gets two tries, all within ``_CLIP_DEADLINE_SECONDS``; when both fail, its
+    Each model gets two tries, all within ``LISTEN_CLIP_DEADLINE_SECONDS``; when both fail, its
     backup (tts-1) reads the clip, and the ``ListenClip`` says so, so the rest of the
     reading stays on the backup. ``language`` is
     the app's locale and ``reply_voice`` the reply voice the user picked (``voice_catalog``).
@@ -284,7 +284,7 @@ async def synthesize_speech(
         return None
     if on_call is not None:
         on_call()
-    deadline = time.monotonic() + _CLIP_DEADLINE_SECONDS
+    deadline = time.monotonic() + LISTEN_CLIP_DEADLINE_SECONDS
     for alias in aliases:
         speaker = voice_for(alias, spoken, reply_voice)
         audio: tuple[bytes, str] | None = None

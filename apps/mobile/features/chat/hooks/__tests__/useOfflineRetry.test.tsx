@@ -79,3 +79,21 @@ it("opening another chat drops the notice and its retry", async () => {
   await hook.rerender({ chatId: "chat-2" });
   expect(retry).not.toHaveBeenCalled();
 });
+
+// A newer probe found it down again: the retry does not wait for minutes and run unseen.
+it("drops a retry the screen did not see the connection back for in time", async () => {
+  const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+  try {
+    const { showNotice, retry, hook } = await setup();
+    mockNetwork.recheck.mockResolvedValue("online");
+    await act(async () => hook.result.current.notifyOfflineBlocked(retry));
+    await act(async () => pressRetry(showNotice));
+    now.mockReturnValue(1_000_000 + 60_000);
+    mockNetwork.isOffline = false;
+    mockNetwork.status = "online";
+    await hook.rerender({ chatId: "chat-1" });
+    expect(retry).not.toHaveBeenCalled();
+  } finally {
+    now.mockRestore();
+  }
+});

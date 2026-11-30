@@ -161,7 +161,7 @@ function useExplorerPlot(
 }
 
 export function useFunctionPlotState(spec: GraphSpec, chartWidth: number, theme: Theme) {
-  const insets = useWindowInsets(); // The explorer covers the window, offline banner or not.
+  const insets = useWindowInsets(); // The explorer covers the window.
   const [open, setOpen] = useState(false);
   const closeExplorer = useCallback(() => setOpen(false), []);
   const cardClipId = useId().replace(/:/g, "");

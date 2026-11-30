@@ -139,6 +139,42 @@ describe("useNetworkStatus degraded backoff", () => {
     expect(probe).toHaveBeenCalledTimes(1);
   });
 
+  // Retry over the composer: a check now, past the loop's wait, whose answer the screen sees.
+  it("rechecks at once with a fresh probe and sets what it finds", async () => {
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    expect(status).not.toBe("online");
+    probe.mockResolvedValue("online");
+    let found: string | undefined;
+    await act(async () => {
+      found = await values[values.length - 1].recheck();
+    });
+    expect(found).toBe("online");
+    expect(probe).toHaveBeenCalledTimes(2);
+    expect(status).toBe("online");
+  });
+
+  it("lets a newer check's answer stand over an older recheck's", async () => {
+    await render(<Probe />);
+    await act(async () => { await flush(); });
+    let answerOlder: (value: "online") => void = () => {};
+    probe
+      .mockImplementationOnce(() => new Promise((resolve) => { answerOlder = resolve; }))
+      .mockImplementationOnce(async () => "api_unreachable");
+    let older: Promise<string> | undefined;
+    await act(async () => {
+      older = values[values.length - 1].recheck();
+      await values[values.length - 1].recheck();
+    });
+    await act(async () => {
+      answerOlder("online");
+      await older;
+    });
+    // The older check still answers its caller, but the screen keeps the newer finding.
+    await expect(older).resolves.toBe("online");
+    expect(status).toBe("api_unreachable");
+  });
+
   it("backs off to a minute: ten minutes of an unreachable API cost at most 15 probes", async () => {
     await render(<Probe />);
     await act(async () => { await flush(); });

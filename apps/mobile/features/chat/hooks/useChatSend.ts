@@ -340,8 +340,8 @@ export function useChatSend({
         creating: creatingRef.current,
         attachPicking: attachPickInFlightRef.current,
       });
-      // Offline keeps the draft; the notice's Retry sends this same send, by the newest handleSend.
-      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(() => void retrySend.current(overrideText, options)) });
+      // Offline keeps the draft; Retry sends a tapped line again, else what the composer holds.
+      if (verdict === "offline") notifyOfflineSendBlocked({ warn: notifyWarning, showToast: () => onOfflineBlocked?.(() => void retrySend.current(options?.leaveComposer ? overrideText : undefined, options)) });
       if (verdict === "streaming") onStreamBusy?.();
       if (verdict !== "send") return false;
       tap();

@@ -44,8 +44,8 @@ function linkAddress(state: NetInfoState): string {
 // list on screen was not read again when it ended. A burst of failures waits for one check,
 // the loop's first wait later. A check that finds the API answering (its database and Redis
 // too: a route failing on its own) holds the next off for a minute; one that finds an outage
-// (a dependency's too, lib/api/connectivity.ts) hands over to the loop, and once the banner
-// clears the next failure is a new outage. In the background nothing checks.
+// (a dependency's too, lib/api/connectivity.ts) hands over to the loop, and once it is back
+// online the next failure is a new outage. In the background nothing checks.
 function useFailureChecks(
   degraded: boolean,
   inBackground: boolean,
@@ -77,8 +77,8 @@ export function useNetworkStatus(): {
   recheck: () => Promise<ConnectivityStatus>;
 } {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
-  // The degraded-state loop is for the banner on screen; it pauses in the
-  // background and the return to "active" probes straight away. A launch in the
+  // The degraded-state loop finds the connection back for the screen (a Retry, a
+  // list read again); it pauses in the background and the return to "active" probes straight away. A launch in the
   // background (a push, a background task) starts there.
   const [inBackground, setInBackground] = useState(() => AppState.currentState === "background");
   // A link change or a return to the app starts the backoff over.
@@ -119,11 +119,11 @@ export function useNetworkStatus(): {
       const offline = isNetworkOffline(state);
       const link = `${state.type}:${offline}:${state.isInternetReachable === false}:${linkAddress(state)}`;
       if (link === lastLink) return;
-      // The link coming back up drops a stale "No internet" banner at once (iOS
+      // The link coming back up drops a stale "No internet" status at once (iOS
       // often leaves isInternetReachable stuck false). A report on a link that
       // stayed up does not: on Wi-Fi with no internet behind it, the probe that
-      // just found that triggers one. Offline from NetInfo is often stale after
-      // reconnect, so it never flips the banner on by itself.
+      // just found that sets it. Offline from NetInfo is often stale after
+      // reconnect, so it never sets the status by itself.
       const cameUp = lastOffline === true && !offline;
       lastLink = link;
       lastOffline = offline;
@@ -154,7 +154,7 @@ export function useNetworkStatus(): {
     };
   }, [runProbe]);
 
-  // While degraded, keep probing so a reconnect clears the banner even when NetInfo
+  // While degraded, keep probing so a reconnect is seen even when NetInfo
   // never emits an "online" event, backing off between probes.
   const degraded = status !== "online";
   useEffect(() => {
@@ -179,7 +179,7 @@ export function useNetworkStatus(): {
 
   useFailureChecks(degraded, inBackground, runProbe);
 
-  // A request our API answered, sent after the outage was seen, is the API back: the banner
+  // A request our API answered, sent after the outage was seen, is the API back: the status
   // cleared at the loop's next check, up to a minute later, over a reply that had landed. A
   // check still on its way says nothing newer. One sent before the outage was seen proves nothing.
   useEffect(() => {

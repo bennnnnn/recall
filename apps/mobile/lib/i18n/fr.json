@@ -219,6 +219,7 @@
   "chat.read_aloud_a11y": "Écouter",
   "chat.read_aloud_failed_body": "Impossible de lire cette réponse. La discussion fonctionne toujours — réessayez.",
   "chat.read_aloud_rest_failed": "Impossible de lire la suite",
+  "chat.read_aloud_limit": "Vous avez atteint la limite du jour pour l’écoute des réponses. Elle se renouvelle demain.",
   "chat.read_aloud_cut": "Cette réponse est longue : Écouter s'arrête après la première partie.",
   "chat.read_aloud_unavailable_body": "La synthèse vocale n’est pas disponible sur cet appareil.",
   "chat.read_aloud_preparing": "Préparation de la voix…",

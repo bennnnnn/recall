@@ -16,6 +16,17 @@ import { splitTtsChunks } from "@/features/speech/model/ttsLead";
 
 const TTS_JSON_TIMEOUT_MS = 60_000;
 
+/**
+ * The server refused the clip (4xx): the day's read-aloud budget is spent (429) or the plan
+ * has no cloud voice (403). Asking again gets the same answer, so the reading says why.
+ */
+export class ClipRefusedError extends Error {
+  constructor(readonly status: number) {
+    super(`TTS clip refused (${status})`);
+    this.name = "ClipRefusedError";
+  }
+}
+
 /** The voice a reading plays in, as the server named it (`ListenReading`). */
 type ListenReading = { alias: string; language: string | null };
 
@@ -44,6 +55,8 @@ type PrefetchState = {
   leadHash: string | null;
   /** The reading's voice, from the last clip the server answered; sent with each rest clip. */
   reading: ListenReading | null;
+  /** The server refused a clip (prefetched or asked): every clip not yet had is refused too. */
+  refusal: ClipRefusedError | null;
 };
 
 let prefetch: PrefetchState | null = null;
@@ -88,6 +101,9 @@ async function fetchCloudTtsClip(
     true,
     TTS_JSON_TIMEOUT_MS,
   );
+  if (response.status >= 400 && response.status < 500 && response.status !== 408) {
+    throw new ClipRefusedError(response.status);
+  }
   if (!response.ok) return null;
   const data = (await response.json()) as {
     audio_base64?: string;
@@ -111,7 +127,11 @@ function ttsPartForChunk(index: number, total: number): "full" | "lead" | "rest"
 
 export function ensurePrefetchState(text: string, voice: ClipVoice): PrefetchState {
   const key = prefetchCacheKey(text, voice);
-  if (prefetch?.key === key) return prefetch;
+  if (prefetch?.key === key) {
+    // Each reading asks again: yesterday's refusal (a spent budget) is not today's.
+    prefetch.refusal = null;
+    return prefetch;
+  }
   prefetch?.abort.abort();
   const chunks = splitTtsChunks(text);
   const next: PrefetchState = {
@@ -123,6 +143,7 @@ export function ensurePrefetchState(text: string, voice: ClipVoice): PrefetchSta
     inflight: chunks.map(() => null),
     leadHash: null,
     reading: null,
+    refusal: null,
   };
   prefetch = next;
   return next;
@@ -139,6 +160,7 @@ export function ensureChunk(
     keepReading(state, cached);
     return Promise.resolve(cached);
   }
+  if (state.refusal) return Promise.reject(state.refusal);
   const pending = state.inflight[index];
   if (pending) return pending;
   const chunk = state.chunks[index];
@@ -161,6 +183,7 @@ export function ensureChunk(
     })
     .catch((error: unknown) => {
       if (state.inflight[index] === request) state.inflight[index] = null;
+      if (error instanceof ClipRefusedError) state.refusal = error;
       // Only the reading's own Stop is a cancel. A deadline is an AbortError too, and a failure:
       // the reading asks for the clip again rather than end mid-reply.
       if (signal.aborted) return state.clips[index];

@@ -167,7 +167,9 @@ function useReadAloud(messageId: string, markdown: string) {
       feedbackApi,
       result.reason === "unavailable"
         ? t("chat.read_aloud_unavailable_body")
-        : t("chat.read_aloud_failed_body"),
+        : result.reason === "limit"
+          ? t("chat.read_aloud_limit")
+          : t("chat.read_aloud_failed_body"),
     );
   };
 

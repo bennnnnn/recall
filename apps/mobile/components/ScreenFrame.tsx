@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { WindowInsetsProvider } from "@/ui/hooks/useWindowInsets";
@@ -14,11 +14,9 @@ import { WindowInsetsProvider } from "@/ui/hooks/useWindowInsets";
 export function ScreenFrame({ children }: { children: ReactNode }) {
   return (
     <WindowInsetsProvider>
-      <View style={styles.frame}>
-        <SafeAreaProvider style={styles.frame} testID="screen-frame">
-          {children}
-        </SafeAreaProvider>
-      </View>
+      <SafeAreaProvider style={styles.frame} testID="screen-frame">
+        {children}
+      </SafeAreaProvider>
     </WindowInsetsProvider>
   );
 }

@@ -51,6 +51,8 @@ beforeEach(() => {
 
 it("the screens and a layer over the window read their own insets", async () => {
   await render(app());
+  // The screens' own provider's (the test's native frame reports none), not the window's.
+  expect(seen.screenTop).toBe(0);
   expect(seen.windowTop).toBe(WINDOW.top);
   expect(seen.layerTop).toBe(WINDOW.top);
   expect(seen.mounts).toBe(1);

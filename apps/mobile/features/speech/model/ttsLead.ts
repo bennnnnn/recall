@@ -28,8 +28,9 @@ function isSentenceEnd(text: string, index: number): boolean {
 function splitClip(plain: string, { min, max }: ClipSize): { lead: string; rest: string } {
   const normalized = plain.split(/\s+/).join(" ").trim();
   if (!normalized) return { lead: "", rest: "" };
-  // A text that fits in one clip stays one: never a lone last word or emoji read on its own.
-  if (normalized.length <= max) {
+  // A text that fits in one clip (any clip, the longest included) stays one: never a lone
+  // last word or emoji read on its own after a pause and a request of its own.
+  if (normalized.length <= Math.max(max, TTS_CLIP_MAX_CHARS)) {
     return { lead: normalized, rest: "" };
   }
 

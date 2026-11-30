@@ -22,6 +22,7 @@ import {
   startReadAloud,
 } from "@/features/speech/model/readAloudSession";
 import {
+  ClipRefusedError,
   ensureChunk,
   ensurePrefetchState,
   prefetchChunk,
@@ -85,9 +86,13 @@ type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
  * How a reading ended. `cut`: the cloud voice read part of the reply, then a later clip could
  * not be had or played; the reading stopped there, and `resume` goes on from that clip.
  */
-type SpeakResult = PlayResult | { ok: false; reason: "cut"; resume: ReadAloudResume };
+type SpeakResult =
+  | PlayResult
+  | { ok: false; reason: "cut"; resume: ReadAloudResume }
+  /** A later clip the server refused: `limit`, today's read-aloud budget (429); `refused`, another 4xx. */
+  | { ok: false; reason: "limit" | "refused" };
 /** A cloud reading that stopped short names its first unread clip. */
-type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error"; at: number };
+type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error" | "limit" | "refused"; at: number };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -313,6 +318,8 @@ async function beginDeviceSpeech(
 /** A clip after the first, or null when it cannot be had: refused (a 429 or 502), or its download failed. */
 function laterClip(state: ReturnType<typeof ensurePrefetchState>, index: number, token: string, signal: AbortSignal) {
   return ensureChunk(state, index, token, signal).catch((error: unknown) => {
+    // A refusal is the server's answer, the same on every ask: no second try, no Retry.
+    if (error instanceof ClipRefusedError) throw error;
     logTtsLatency("clip_failed", { chunk: index, error: error instanceof Error ? error.name : typeof error });
     return null;
   });
@@ -372,6 +379,7 @@ async function playChunkPipeline(
     // AbortError as well, and still a failure.
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
+    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "limit" : "refused", at };
     return { ok: false, reason: "error", at };
   }
 }
@@ -426,9 +434,12 @@ export async function speakPlainText(
     // The cloud voice has read part of the reply: the reading stops where it is, for Retry to go
     // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
     // never the reply again from its start.
-    if (played.at > 0) return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
+    if (played.at > 0) {
+      if (played.reason === "limit" || played.reason === "refused") return { ok: false, reason: played.reason };
+      return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
+    }
     // No cloud clip could play at all: the phone's voice reads the whole reply, once.
-    if (!options?.preferCloud) return { ok: false, reason: played.reason };
+    if (!options?.preferCloud) return { ok: false, reason: played.reason === "unavailable" ? "unavailable" : "error" };
     return beginDeviceSpeech(plain, language, generation);
   } finally {
     if (ttsAbort === ac) ttsAbort = null;

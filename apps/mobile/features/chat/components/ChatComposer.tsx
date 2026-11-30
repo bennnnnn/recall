@@ -265,10 +265,10 @@ export const ChatComposer = memo(function ChatComposer({
   const sendAndCloseMath = useCallback(
     (text?: string) => {
       if (tooLong) return;
-      if (math.mathBarOpen) toggleMathBar();
+      if (math.mathBarOpen && !isOffline) toggleMathBar(); // Offline the send stops: the keyboard stays.
       onSend(text);
     },
-    [math.mathBarOpen, onSend, toggleMathBar, tooLong],
+    [math.mathBarOpen, onSend, toggleMathBar, tooLong, isOffline],
   );
 
   if (!visible || liveTalkActive) return null;

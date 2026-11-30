@@ -342,6 +342,23 @@ describe("the read-aloud player", () => {
     await expect(reading).resolves.toEqual({ ok: true });
   });
 
+  // The day's read-aloud budget ran out mid-reply: asking again gets the same 429.
+  it.each([
+    [429, "limit"],
+    [403, "refused"],
+  ])("stops at a later clip the server refused (%i), asked once, with no Retry", async (status, reason) => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    requestRaw
+      .mockImplementationOnce(async () => ok("QUJD"))
+      .mockImplementation(async () => ({ ok: false, status, json: async () => ({}) }));
+    const rest = `refused rest ${status}`;
+    const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ didJustFinish: true });
+    await expect(reading).resolves.toEqual({ ok: false, reason });
+    expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(1);
+  });
+
   it("reads the whole reply once in the phone's voice when no cloud clip could play", async () => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");

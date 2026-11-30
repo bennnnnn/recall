@@ -75,6 +75,13 @@ describe("splitTtsChunks", () => {
     expect(chunks.join(" ")).toBe(`${first} ${rest}`);
   });
 
+  it("keeps a one-sentence reply that fits a clip whole, never its last word alone", () => {
+    const sentence = `${"The quick brown fox jumps over the lazy dog and ".repeat(2)}then it rests in the warm sun for a long time.`;
+    expect(sentence.length).toBeGreaterThan(TTS_LEAD_MAX_CHARS);
+    expect(sentence.length).toBeLessThanOrEqual(TTS_CLIP_MAX_CHARS);
+    expect(splitTtsChunks(sentence)).toEqual([sentence]);
+  });
+
   it("keeps a short reply with no sentence end in range as one clip", () => {
     const reply = "Here's a quick answer about your trip to Rome tonight, enjoy it! 🎉";
     expect(splitTtsChunks(reply)).toEqual([reply]);

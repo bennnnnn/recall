@@ -476,7 +476,7 @@ async def test_a_hanging_provider_gets_no_try_past_the_clips_deadline() -> None:
     with (
         patch(_OPENROUTER, return_value=openrouter),
         patch(_OPENAI, return_value=openai),
-        patch("app.modules.speech.service._CLIP_DEADLINE_SECONDS", 0.05),
+        patch("app.modules.speech.service.LISTEN_CLIP_DEADLINE_SECONDS", 0.05),
     ):
         # The phone would have given up: no second try, no answer it will not hear.
         assert await synthesize_speech(_keys(), ENGLISH, reading=backup) is None
