@@ -15,6 +15,7 @@ from redis.asyncio import Redis
 from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
+from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.posed_read import posed_for_turn
 from app.modules.chat.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
 from app.modules.chat.referent_read import (
@@ -148,13 +149,19 @@ async def gather_and_inject(
             request, identity, settings, redis, prompt_messages, followup, plan, referent
         )
     fetched = _readable_fetch(request, identity, prompt_messages, followup, fetched, referent)
+    asks_more = plan.multi and any(part.kind != "solve" for part in plan.parts)
+    messages = inject_subject_block(prompt_messages, fetched.subject_block)
+    # A verified solve's reply is its worked layout: the scan-layout note has nothing to say
+    # to it, unless the message asks for more than the solve.
+    if fetched.verified is not None and not asks_more:
+        messages = without_reader_note(messages)
     return Augmentation(
-        prompt_messages=inject_subject_block(prompt_messages, fetched.subject_block),
+        prompt_messages=messages,
         verified_subject=fetched.verified,
         solver_unverified=fetched.solver_unverified,
         unverified_subject=fetched.unverified_subject,
         direct_text=fetched.direct_text,
-        asks_more=plan.multi and any(part.kind != "solve" for part in plan.parts),
+        asks_more=asks_more,
         solve_timed_out=any(timed_out),
         subject=detected_subject,
         unanswerable=fetched.unanswerable,
