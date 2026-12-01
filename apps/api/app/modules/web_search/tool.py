@@ -18,6 +18,7 @@ from app.modules.web_search.query_builders import (
     is_current_news_request,
     is_news_today_request,
 )
+from app.modules.web_search.query_privacy import without_saved_facts
 from app.modules.web_search.recency import wants_dated_results
 from app.modules.web_search.search_cache import run_cached_search
 from app.modules.web_search.source_dates import (
@@ -122,7 +123,10 @@ class WebSearchAdapter:
             "the conversation is about (a full name, a place), never 'it', 'her' or 'do a "
             "search'. Write it as a person types into a search engine, with no month or "
             "year unless the question names one; set recent to false for a question about "
-            "the past."
+            "the past. Never put what saved memory says about the user (their name, health, "
+            "family, job, where they live) in the query: it goes to an outside search "
+            "service. Search only for what this conversation asks, and use what you know "
+            "about them when you write the answer."
         )
 
     def to_openai_tool(self) -> dict[str, Any]:
@@ -140,6 +144,8 @@ class WebSearchAdapter:
         if not query:
             return ToolResult(name=self.name, content="Missing query.")
         user_query = ctx.user_query
+        if ctx.saved_facts:
+            query = without_saved_facts(query, ctx.saved_facts, ctx.user_texts or (user_query,))
         current_news = is_current_news_request(user_query)
         news_today = is_news_today_request(user_query)
         if current_news:
