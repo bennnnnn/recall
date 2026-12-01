@@ -26,6 +26,7 @@ This policy explains what Recall collects, who receives it, how long it is kept,
 - **Conversations**: Messages you send, responses from the AI, chat titles, summaries of long chats, and your thumbs-up/thumbs-down feedback. Live talk turns are saved as text in the chat; the audio itself is not stored.
 - **Learned facts**: Information Recall saves to personalize your experience (preferences, projects, facts you share). You can see, edit, mute or delete each one on the Memory screen, or turn memory off. Health, money, legal and similar private facts are saved and used only if you ask Recall to remember one, or turn on Include sensitive topics in Settings → Memory (off unless you turn it on).
 - **Reminders**: To-dos and reminders you create or confirm.
+- **Shared links**: When you share a chat as a link, a copy of that chat as it was then: its title, your messages and Recall's replies, and your app language. Photos and files are not copied (the copy only marks where one was), and nothing else about you is in it.
 - **Files and photos**: Images and documents you attach, AI images you create, the text read from them, and numeric search indexes (embeddings) of your messages, memory and files that let Recall find relevant context.
 - **Scanned problems**: A photo you take or pick in the scanner is attached to the chat and kept like any other photo; Recall's server reads the problem from it to solve it, and the text read from it is saved with your message.
 - **Location (optional)**: Off until you turn on Use location (Settings → Data controls), or allow location when you ask a nearby question, which turns that setting on. Your phone's operating system (Apple or Google) turns the position into a place name, and Recall saves that city, region and country; it never saves your coordinates. For a nearby or "where am I" question, the phone also sends its precise coordinates with that one message (or, when no place name is found, in place of one).
@@ -85,7 +86,7 @@ Crash and error reports hold technical details (device type, operating system, a
 
 ## How Long We Keep Data
 
-- **Your account content** (profile, chats, memory, reminders and files) is kept until you delete it or delete your account.
+- **Your account content** (profile, chats, shared links, memory, reminders and files) is kept until you delete it or delete your account.
 - **Daily usage counts** are kept for 400 days (about 13 months), or until you delete your account.
 - **Product events** are kept for 90 days, or until you delete your account. After that only daily totals remain, which are not linked to any account.
 - **Unfinished uploads**, and temporary copies made while sending a file, are deleted automatically within about 1 to 24 hours.
@@ -100,6 +101,7 @@ Crash and error reports hold technical details (device type, operating system, a
 - **Delete account**: Permanently delete your account and all associated data from Settings → Data controls → Delete your account. This is irreversible. You can also [request deletion without the app](/legal/delete-account).
 - **Delete memories**: Remove individual learned facts from the Memory screen, or turn memory off.
 - **Delete chats**: Delete one chat or clear all of them.
+- **Shared links**: Anyone who has a chat's link can read its copy, without an account, until you delete it. Delete one link or all of them in Settings → Data controls → Shared links; deleting the chat or your account deletes its links too.
 - **Turn things off**: Web search, location and notifications each have a switch in Settings.
 - **AI processing**: Recall cannot answer without the AI services above. You agree once: in the phone app by signing in; in the web app, or with an older account, on the screen that asks after sign-in. To stop it, delete your account (Settings → Data controls → Delete your account): nothing more goes to these services, and your data is deleted as described above.
 

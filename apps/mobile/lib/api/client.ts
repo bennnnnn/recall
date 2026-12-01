@@ -363,7 +363,8 @@ async function fetchApi(path: string, init: RequestInit, generation: number): Pr
 
 export async function request<T>(
   path: string,
-  token: string,
+  // Null only for a route that needs no sign-in (a shared link's copy).
+  token: string | null,
   init?: RequestInit,
   allowRefresh = true,
   timeoutMs = 30_000,

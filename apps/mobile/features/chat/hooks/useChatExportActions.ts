@@ -7,6 +7,7 @@ import { getCachedChat } from "@/features/chat/model/chatListCache";
 import { exportChatAsPdf, shareChatAsText } from "@/features/chat/model/chatExport";
 import type { IconName } from "@/ui/icons/names";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { useShareChatLink } from "@/features/sharing/hooks/useShareChatLink";
 
 type Params = {
   token: string | null;
@@ -20,9 +21,10 @@ type Params = {
 };
 
 /**
- * A drawer row menu's Share (the OS share menu, with the chat as text) and Export PDF. The
- * chat's private history is read only while the drawer and account are unchanged, and a
- * failure after either changed stays quiet.
+ * A drawer row menu's Share (a public link to the chat, in the OS share menu), Export as text
+ * (the chat as text, in the share menu) and Export as PDF. The chat's private history is read
+ * only while the drawer and account are unchanged, and a failure after either changed stays
+ * quiet.
  */
 export function useChatExportActions({ token, chat: menuChat, currentView, closeMenu, showActionBanner, dismissActionBanner }: Params) {
   const { t } = useTranslation();
@@ -43,11 +45,25 @@ export function useChatExportActions({ token, chat: menuChat, currentView, close
     return { title: chat.title ?? null, load, fail };
   }, [token, currentView, closeMenu, feedback, t]);
 
-  /** Shares `chat`: the menu's, or a row's when a screen reader picks Share on it. */
+  const shareLink = useShareChatLink({
+    token,
+    showBanner: showActionBanner,
+    dismissBanner: dismissActionBanner,
+    current: currentView,
+  });
+
+  /** Shares a link to `chat`: the menu's, or a row's when a screen reader picks Share on it. */
   const shareChat = useCallback((chosen: Chat) => {
-    const chat = target(chosen);
+    if (!token || !currentView()) return;
+    const chat = getCachedChat(chosen.id) ?? chosen;
+    closeMenu();
+    shareLink({ id: chat.id, title: chat.title ?? null });
+  }, [token, currentView, closeMenu, shareLink]);
+
+  const exportChatText = useCallback(() => {
+    const chat = target(menuChat);
     if (chat) void shareChatAsText(chat.title, chat.load, chat.fail);
-  }, [target]);
+  }, [target, menuChat]);
 
   const exportChatPdf = useCallback(() => {
     const chat = target(menuChat);
@@ -59,5 +75,5 @@ export function useChatExportActions({ token, chat: menuChat, currentView, close
     });
   }, [target, menuChat, showActionBanner, dismissActionBanner, t]);
 
-  return { shareChat, exportChatPdf };
+  return { shareChat, exportChatText, exportChatPdf };
 }

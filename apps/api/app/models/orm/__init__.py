@@ -10,12 +10,14 @@ from app.models.orm.usage import ProductEvent, ProductEventDaily, ProductEventRo
 from app.models.orm.user import User
 from app.modules.attachments.models import Attachment, AttachmentChunk
 from app.modules.memory.models import Memory
+from app.modules.sharing.models import ChatShare
 from app.modules.todos.models import TodoItem
 
 __all__ = [
     "Attachment",
     "AttachmentChunk",
     "Chat",
+    "ChatShare",
     "Memory",
     "Message",
     "MessageChunk",

@@ -30,6 +30,7 @@ from app.modules.images.search import ImageSearchError
 from app.modules.memory.crud import MemoryEmptyTextError
 from app.modules.memory.instruct import MemoryInstructionFailedError, MemoryOffError
 from app.modules.memory.locks import MemoryWriteLockBusyError
+from app.modules.sharing.service import ShareNotFoundError
 from app.modules.speech.gates import SpeechRefusedError
 from app.modules.todos.crud import TodosError
 from app.modules.todos.limits import TodoLimitError
@@ -56,6 +57,7 @@ CASES: list[tuple[DomainError, int, str]] = [
     (SignInRefusedError("Invalid Google ID token", code="google_token_invalid"), 401, "google_token_invalid"),
     (SignInRefusedError("Sign-in failed"), 401, "sign_in_failed"),
     (InvalidCursorError(), 422, "invalid_cursor"),
+    (ShareNotFoundError("Shared link not found"), 404, "not_found"),
     (StoreUnreachableError("The store did not answer"), 503, "store_unreachable"),
     (RateLimitedError("Too many chat requests.", retry_after_seconds=60), 429, "rate_limited"),
 ]  # fmt: skip

@@ -52,6 +52,9 @@ def test_privacy_policy_html() -> None:
         "push notification token",
         "How Long We Keep Data",
         "30 days",
+        # A shared link is public to anyone holding it, and the user can delete it.
+        "can read its copy, without an account, until you delete it",
+        "Shared links",
     ],
 )
 def test_privacy_policy_names_each_processor_and_fact(named: str) -> None:

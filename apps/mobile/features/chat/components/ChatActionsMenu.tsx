@@ -14,8 +14,11 @@ type Props = {
   /** Or where a drawer row was long-pressed. */
   anchorPoint?: { x: number; y: number } | null;
   onClose: () => void;
+  /** A public link to the chat, in the OS share sheet. */
   onShare: () => void;
-  /** Chat ⋮ menu only — export the thread as PDF. */
+  /** The chat as text, in the OS share sheet. */
+  onExportText?: () => void;
+  /** The chat as a PDF. */
   onExportPdf?: () => void;
   onRename: () => void;
   onTogglePin: () => void;
@@ -35,6 +38,7 @@ export function ChatActionsMenu({
   anchorPoint,
   onClose,
   onShare,
+  onExportText,
   onExportPdf,
   onRename,
   onTogglePin,
@@ -52,6 +56,9 @@ export function ChatActionsMenu({
     const rows: MenuEntry[] = [
       { key: "share", icon: "share", label: t("common.share"), onPress: onShare },
     ];
+    if (onExportText) {
+      rows.push({ key: "export-text", icon: "file", label: t("chat.export_text"), onPress: onExportText });
+    }
     if (onExportPdf) {
       rows.push({ key: "export-pdf", icon: "file-text", label: t("chat.export_pdf"), onPress: onExportPdf });
     }
@@ -87,6 +94,7 @@ export function ChatActionsMenu({
     archived,
     onDelete,
     onExportPdf,
+    onExportText,
     onRename,
     onSelectChats,
     onShare,
