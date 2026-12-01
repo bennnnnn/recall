@@ -8,9 +8,9 @@ import {
   Path,
   Skia,
   Text as SkiaText,
-  useFont,
 } from "@shopify/react-native-skia";
 
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import {
   GRAPH_CHART_PAD,
   GRAPH_TICK_FONT_SIZE,
@@ -43,7 +43,7 @@ export function SkiaInequalityGraphChart({
   theme,
   accessibilityLabel,
 }: Props) {
-  const font = useFont(
+  const font = useSkiaFont(
     require("../../../assets/fonts/KaTeX_Main-Regular.ttf"),
     GRAPH_TICK_FONT_SIZE,
   );

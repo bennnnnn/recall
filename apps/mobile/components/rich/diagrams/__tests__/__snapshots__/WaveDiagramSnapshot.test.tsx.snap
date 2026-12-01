@@ -57,6 +57,7 @@ View rich.diagram_a11y_standing_wave. rich.diagram_a11y_nodes. rich.diagram_a11y
  marker diagram-measure
  marker diagram-envelope
  marker diagram-static
+ marker diagram-labels
 PlaybackButton testID=wave isPlaying=false playLabel=rich.diagram_wave_play_a11y pauseLabel=rich.diagram_wave_pause_a11y"
 `;
 
@@ -117,6 +118,7 @@ View rich.diagram_a11y_standing_wave. rich.diagram_a11y_nodes. rich.diagram_a11y
  marker diagram-measure
  marker diagram-envelope
  marker diagram-static
+ marker diagram-labels
 PlaybackButton testID=wave isPlaying=false playLabel=rich.diagram_wave_play_a11y pauseLabel=rich.diagram_wave_pause_a11y"
 `;
 
@@ -130,5 +132,6 @@ View rich.diagram_a11y_wave.
    Path path=M16.7,65 L27.6,44.8 L38.4,37.9 L49.3,49 L60.2,70.7 L71.1,88.6 L82,90.9 L92.9,76.1 L103.8,53.9 L114.7,39.1 L125.6,41.4 L136.4,59.3 L147.3,81 L158.2,92.1 L169.1,85.2 L180,65 L190.9,44.8 L201.8,37.9 L212.7,49 L223.6,70.7 L234.4,88.6 L245.3,90.9 L256.2,76.1 L267.1,53.9 L278,39.1 L288.9,41.4 L299.8,59.3 L310.7,81 L321.6,92.1 L332.4,85.2 L343.3,65 color=#4F56E5 style=stroke strokeWidth=2 strokeJoin=round strokeCap=round
  marker diagram-wave
  marker diagram-static
+ marker diagram-labels
 PlaybackButton testID=wave isPlaying=false playLabel=rich.diagram_wave_play_a11y pauseLabel=rich.diagram_wave_pause_a11y"
 `;

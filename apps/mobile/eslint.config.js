@@ -56,6 +56,18 @@ const SECURE_STORE_OWNED_BY_LIB = [
   },
 ];
 
+/**
+ * A canvas's bundled face is read once a session and shared, and a read that fails is tried
+ * again; Skia's own hook read it per canvas, and one failed read left that figure without labels.
+ */
+const SKIA_FACES_READ_ONCE = [
+  {
+    name: "@shopify/react-native-skia",
+    importNames: ["useFont"],
+    message: "Use useSkiaFont from @/components/rich/skia/skiaFont: one read a session, tried again when it fails.",
+  },
+];
+
 const TEST_FILES = ["**/__tests__/**", "**/*.test.ts", "**/*.test.tsx"];
 
 const UI_LEAF = {
@@ -314,6 +326,7 @@ module.exports = defineConfig([
             ...CONTROLS_OWNED_BY_UI_KIT,
             ...CLIPBOARD_OWNED_BY_LIB,
             ...SECURE_STORE_OWNED_BY_LIB,
+            ...SKIA_FACES_READ_ONCE,
           ],
         },
       ],

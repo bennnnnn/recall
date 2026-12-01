@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { Platform } from "react-native";
-import { matchFont, useFont, type SkFont } from "@shopify/react-native-skia";
+import { matchFont, type SkFont } from "@shopify/react-native-skia";
 
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { Type } from "@/lib/type";
 
 /**
@@ -41,7 +42,7 @@ export function useFigureFont(size: number): SkFont | null {
     const font = matchFont({ ...Type.meta, fontFamily: systemFamily(), fontStyle: "normal", fontSize: size });
     return drawsDigits(font) ? evenlySpaced(font) : null;
   }, [size]);
-  const loaded = useFont(
+  const loaded = useSkiaFont(
     system ? null : require("@expo-google-fonts/source-sans-3/400Regular/SourceSans3_400Regular.ttf"),
     size,
   );

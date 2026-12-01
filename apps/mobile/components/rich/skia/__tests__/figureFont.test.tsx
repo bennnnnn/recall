@@ -1,8 +1,9 @@
 import { Platform } from "react-native";
 import { renderHook } from "@testing-library/react-native";
-import { matchFont, useFont } from "@shopify/react-native-skia";
+import { matchFont } from "@shopify/react-native-skia";
 
 import { useFigureFont } from "@/components/rich/skia/figureFont";
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { Type } from "@/lib/type";
 
 const spacing = () => ({ setSubpixel: jest.fn(), setLinearMetrics: jest.fn() });
@@ -12,9 +13,9 @@ const SYSTEM = { name: "system", getGlyphIDs: () => [19], ...spacing() };
 const EMPTY = { name: "empty", getGlyphIDs: () => [0], ...spacing() };
 const mockBundled = { name: "bundled", setSubpixel: jest.fn(), setLinearMetrics: jest.fn() };
 
-jest.mock("@shopify/react-native-skia", () => ({
-  matchFont: jest.fn(),
-  useFont: jest.fn((source: unknown) => (source ? mockBundled : null)),
+jest.mock("@shopify/react-native-skia", () => ({ matchFont: jest.fn() }));
+jest.mock("@/components/rich/skia/skiaFont", () => ({
+  useSkiaFont: jest.fn((source: unknown) => (source ? mockBundled : null)),
 }));
 
 const os = Platform.OS;
@@ -35,7 +36,7 @@ describe("useFigureFont", () => {
     );
     expect(jest.mocked(matchFont).mock.calls[0]?.[0]?.fontWeight).toBe(Type.meta.fontWeight);
     // Nothing loads beside it.
-    expect(useFont).toHaveBeenLastCalledWith(null, 11);
+    expect(useSkiaFont).toHaveBeenLastCalledWith(null, 11);
   });
 
   // Android's font manager knows Roboto as "sans-serif"; "System" names nothing there.
@@ -51,7 +52,7 @@ describe("useFigureFont", () => {
     jest.mocked(matchFont).mockReturnValue(EMPTY as never);
     const { result } = await renderHook(() => useFigureFont(11));
     expect(result.current).toBe(mockBundled);
-    expect(jest.mocked(useFont).mock.lastCall?.[0]).toBeTruthy();
+    expect(jest.mocked(useSkiaFont).mock.lastCall?.[0]).toBeTruthy();
     expect(mockBundled.setSubpixel).toHaveBeenCalledWith(true);
   });
 

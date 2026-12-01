@@ -6,9 +6,10 @@
 import { useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { Canvas, useFont, type SkFont } from "@shopify/react-native-skia";
+import { Canvas, type SkFont } from "@shopify/react-native-skia";
 
 import { figureTitleStyle } from "@/components/rich/figure";
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { DIAGRAM_FONT_SIZE } from "@/components/rich/diagrams/textWidth";
 import type { PhysicsDiagramSpec } from "@/components/rich/diagrams/spec";
 import { Radius } from "@/lib/radius";
@@ -26,10 +27,11 @@ const RENDER_TEST_MARKERS = process.env.NODE_ENV === "test";
  * Source Sans 3, the diagrams' face (the UI draws in the system face, which Skia
  * cannot measure ahead): unlike SpaceMono it carries Ω, λ and θ, and a Skia font
  * has no fallback for a glyph it lacks. `textWidth.ts` holds its advances, so the
- * layout knows every label's width before it loads.
+ * layout knows every label's width before it loads. Read once a session (`skiaFont.ts`):
+ * a diagram drawn while it loads gets its labels when it lands.
  */
 export function useDiagramFont(): SkFont | null {
-  return useFont(
+  return useSkiaFont(
     require("@expo-google-fonts/source-sans-3/400Regular/SourceSans3_400Regular.ttf"),
     DIAGRAM_FONT_SIZE,
   );
@@ -67,6 +69,8 @@ export function DiagramFrame({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => makeFigureFrameStyles(theme), [theme]);
+  // The face the diagram draws its labels in: once it is in, they are (`diagram-labels`).
+  const labelled = useDiagramFont() !== null;
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
@@ -89,6 +93,7 @@ export function DiagramFrame({
             {markers.map((id, index) => (
               <View key={`${id}-${index}`} testID={id} style={markerStyle} />
             ))}
+            {labelled ? <View testID="diagram-labels" style={markerStyle} /> : null}
           </View>
         ) : null}
       </View>

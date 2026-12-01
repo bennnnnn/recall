@@ -424,6 +424,8 @@ export type FailureArea =
    * an outage otherwise looks like a store with nothing to sell (code-health audit CLAR-08).
    */
   | "store"
+  /** A figure's bundled label face could not be read; it is read again (`skiaFont.ts`). */
+  | "figure_font"
   /** The native splash refused `hide` at launch; the reveal plays anyway. */
   | "launch_splash_hide"
   /** Android's splash refused `setOptions`; the launch waits out the native fade instead. */
