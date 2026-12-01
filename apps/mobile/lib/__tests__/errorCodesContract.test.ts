@@ -6,7 +6,7 @@
 import fixture from "../../../../docs/fixtures/error_codes.json";
 import { AttachmentError, presignFailure } from "@/features/attachments/model/attachmentErrors";
 import { accountExistsProvider } from "@/features/auth/model/accountExists";
-import { accountDeleteFailure } from "@/lib/accountDelete";
+import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/accountDelete";
 import { signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
@@ -48,6 +48,11 @@ it("reads every refusal's code and words from its body once", () => {
 
 it("opens the consent screen on consent_required", () => {
   expect(refused("consent_required").code).toBe(CONSENT_REQUIRED_CODE);
+});
+
+it("reads a retried delete as done only on the server's account_deleted", () => {
+  expect(isAccountDeleteComplete(refused("account_deleted"))).toBe(true);
+  expect(isAccountDeleteComplete(refused("account_delete_unconfirmed"))).toBe(false);
 });
 
 it("offers the earlier way to sign in", () => {

@@ -16,7 +16,8 @@ export type LiveTalkGate =
   | "rate_limited"
   /** Voice is paused while provider spend is capped (`voice_spend_cap`). */
   | "paused"
-  /** The account reached its own daily usage limit (`user_spend_cap`): until midnight UTC. */
+  /** The account reached its own daily usage limit (`user_spend_cap`). Live talk no longer
+   * counts toward it (owner, 2026-12-01); an older server could still send it. */
   | "spent"
   /** This call saved every turn it may (`live_talk_saves_used`): start a new one. */
   | "saves_used"

@@ -1,5 +1,5 @@
 import { Linking } from "react-native";
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AccountSettingsSection } from "@/features/account/components/AccountSettingsSection";
 
@@ -30,6 +30,11 @@ jest.mock("@/features/billing/components/UpgradeSheet", () => ({
   },
 }));
 
+const mockManagementUrl = jest.fn(async (): Promise<string | null> => null);
+jest.mock("@/features/billing/model/purchases", () => ({
+  subscriptionManagementUrl: () => mockManagementUrl(),
+}));
+
 const PAID = ["all_models", "image_generation", "speech_transcription", "speech_tts"];
 
 beforeEach(() => {
@@ -56,7 +61,23 @@ it("paid: the plan is named on its own row, and Manage subscription is a row of 
   await fireEvent.press(screen.getByText("plans.pro"));
   expect(openURL).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByText("settings.manage_subscription"));
+  await act(async () => {});
   expect(openURL).toHaveBeenCalledTimes(1);
+  openURL.mockRestore();
+});
+
+it.each([
+  // A plan bought on Android is managed in Google Play, even from an iPhone.
+  ["the page of the store that billed it", "https://play.google.com/store/account/subscriptions", "https://play.google.com/store/account/subscriptions"],
+  ["this platform's page when the store names none", null, "https://apps.apple.com/account/subscriptions"],
+])("Manage subscription opens %s", async (_case, managementUrl, opened) => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  mockManagementUrl.mockResolvedValueOnce(managementUrl);
+  mockUser = { email: "a@b.c", plan: "pro", features: [...PAID] };
+  const screen = await render(<AccountSettingsSection />);
+  await fireEvent.press(screen.getByText("settings.manage_subscription"));
+  await act(async () => {});
+  expect(openURL).toHaveBeenCalledWith(opened);
   openURL.mockRestore();
 });
 

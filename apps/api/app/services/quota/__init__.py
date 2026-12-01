@@ -55,6 +55,7 @@ from app.services.quota.messages import (
     USER_SPEND_CAP_MESSAGE,
     VOICE_SPEND_CAP_MESSAGE,
     quota_exceeded_message,
+    said_on_their_clock,
 )
 from app.services.quota.spend import (
     IMAGE_GEN_SPEND_USD,
@@ -147,6 +148,7 @@ __all__ = [
     "reserve_usage_up_to",
     "reset_daily_usage",
     "reset_messages",
+    "said_on_their_clock",
     "seed_usage_if_missing",
     "settle_live_talk_session",
     "spend_pause_reason",

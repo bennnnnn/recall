@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { priceWithPeriod } from "@/features/billing/model/planCopy";
-import { nextChargeDate } from "@/features/billing/model/planDates";
 import {
+  currentStoreTrial,
   isPurchaseCancelled,
   type PlanPackage,
   purchasePlanPackage,
@@ -28,7 +28,7 @@ type Options = {
 /**
  * Buying and restoring on the plans page: one at a time, what went wrong said in words, and
  * the server told to read the store once it took the payment. A trial bought here gets the
- * reminder the page promised, a day before it ends.
+ * reminder the page promised, two days before the store says it ends.
  */
 export function usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t }: Options) {
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null);
@@ -78,10 +78,12 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
     trackProductEvent("purchase_succeeded", { plan });
     await syncAfterStore();
     setBusy(null);
-    // The page promised a reminder a day before the trial ends: set as the trial starts, after
-    // the plan lands, so the notifications prompt it may show never holds the purchase up.
+    // The page promised a reminder two days before the trial ends: set as the trial starts,
+    // after the plan lands, so the notifications prompt it may show never holds the purchase
+    // up. The end is the store's own expiry for this trial, never this phone's clock.
     if (pkg.trial && canRemind) {
-      void remindBeforeTrialEnds(nextChargeDate(pkg.trial, pkg.period, new Date()), priceWithPeriod(pkg, t));
+      const price = priceWithPeriod(pkg, t);
+      void currentStoreTrial().then((trial) => (trial ? remindBeforeTrialEnds(trial.ends, price) : false));
     }
   };
 

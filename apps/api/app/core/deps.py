@@ -15,6 +15,31 @@ from app.repositories import users as users_repo
 
 security = HTTPBearer()
 
+# The phone's sign that a delete it retried is done (``lib/accountDelete.ts``): any other 401
+# is a session that ended, and the account is still there.
+ACCOUNT_DELETED_CODE = "account_deleted"
+
+
+def _account_deleted() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail={"code": ACCOUNT_DELETED_CODE, "message": "This account was deleted."},
+    )
+
+
+async def _token_account_gone(session: AsyncSession, token: str, settings: Settings) -> bool:
+    """Whether a refused token is one we signed for an account whose row is gone.
+
+    Only a token with our signature costs a read (its expiry is not checked: the delete's
+    retry may carry an expired one), so a forged token can never make the API query.
+    """
+    user_id = access_tokens.signed_token_user(token, settings)
+    if user_id is None:
+        return False
+    gone = await users_repo.get_by_id(session, user_id) is None
+    await session.commit()
+    return gone
+
 
 def redis_unavailable_http_exception(exc: RedisUnavailableError) -> HTTPException:
     """Map Redis outage to 503 + Retry-After, with the app's unavailable body (core/unavailable)."""
@@ -45,6 +70,9 @@ async def get_current_user(
     except RedisUnavailableError as exc:
         raise redis_unavailable_http_exception(exc) from exc
     except AuthenticationError as exc:
+        # A delete ends every session: its retry is refused here, and says the account is gone.
+        if await _token_account_gone(session, credentials.credentials, settings):
+            raise _account_deleted() from exc
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
 
     # This process's copy of the row, when it is still the current one (core/user_cache.py).
@@ -61,7 +89,7 @@ async def get_current_user(
     # Nothing else has used the session yet, and expire_on_commit=False keeps the row loaded.
     await session.commit()
     if user is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        raise _account_deleted()
     user_cache.remember_user(user, access.user_generation)
     return _spending(user)
 

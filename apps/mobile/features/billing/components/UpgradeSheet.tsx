@@ -20,6 +20,7 @@ import {
   priceWithPeriod,
   startTrialText,
   timelineRows,
+  trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
@@ -33,6 +34,7 @@ import { useSubscriptionActions } from "@/features/billing/hooks/useSubscription
 import { BILLING_PERIODS, type BillingPeriod, type PlanPackage } from "@/features/billing/model/purchases";
 import { heldPurchase, subscribeHeldPurchase } from "@/features/billing/model/heldPurchase";
 import { DEV_PREVIEW_OFFER } from "@/features/billing/model/devPreviewOffer";
+import { trialAllowsReminder } from "@/features/billing/model/trialReminder";
 import { BrandAccent } from "@/lib/accentRuntime";
 import { type PaidPlanId, planNameKey, planOf, upgradeTargets } from "@/lib/plan";
 import { Space } from "@/lib/space";
@@ -105,6 +107,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const shown = plan ?? (current === "free" ? null : current);
   const rows = timelineRows(pkg?.priceString, period, trial, new Date(), t);
   const perMonth = perMonthLine(pkg, t);
+  const trialPrice = trialPriceLine(pkg, t);
   const note = (text: string) => (
     <Text style={s.note} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
       {text}
@@ -128,9 +131,14 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
           {shown ? (
             <PlanCard title={t("upgrade.plan_title", { plan: t(planNameKey(shown)) })} features={planBenefits(t)} />
           ) : null}
-          {plan && rows ? <PlanTimeline rows={rows} /> : null}
+          {plan && trialPrice ? (
+            <Text style={s.trialPrice} maxFontSizeMultiplier={PLANS_FONT_SCALE} testID="upgrade-trial-price">
+              {trialPrice}
+            </Text>
+          ) : null}
+          {plan && rows ? <PlanTimeline rows={rows} quiet={trialPrice != null} /> : null}
           {plan && perMonth ? note(perMonth) : null}
-          {plan && trial && canRemind ? note(t("upgrade.trial_reminder")) : null}
+          {plan && trial && canRemind && trialAllowsReminder(trial) ? note(t("upgrade.trial_reminder")) : null}
           {/* The button is part of the page, under what it costs: nothing scrolls beneath it. */}
           <PlansFooter
             plan={plan}
@@ -459,4 +467,5 @@ const makeStyles = (theme: Theme) =>
     freeLinkText: { ...Type.body, ...Weight.semibold, color: theme.textSecondary },
     error: { ...Type.secondary, color: theme.danger, textAlign: "center" },
     note: { ...Type.secondary, color: theme.textSecondary, textAlign: "center" },
+    trialPrice: { ...Type.title, ...Weight.bold, color: theme.text, textAlign: "center" },
   });

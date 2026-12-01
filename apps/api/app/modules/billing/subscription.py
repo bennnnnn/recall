@@ -56,6 +56,21 @@ async def advance_rc_event_watermark(
     await users_repo.update(session, user, rc_last_event_at_ms=event_timestamp_ms)
 
 
+def sandbox_purchases_count(settings: Settings, app_user_id: str | None) -> bool:
+    """Whether a sandbox or test purchase grants this account its plan.
+
+    Always in development. Elsewhere only for an account in
+    ``revenuecat_sandbox_allowed_user_ids`` (``*``: every account, an App Review window):
+    TestFlight, sandbox Apple IDs and Play license testers buy for free, and their purchase
+    must not make a production account Pro.
+    """
+    if settings.environment.strip().lower() == "development":
+        return True
+    allowed = {item.strip() for item in settings.revenuecat_sandbox_allowed_user_ids}
+    allowed.discard("")
+    return "*" in allowed or (app_user_id or "").strip() in allowed
+
+
 @dataclass(frozen=True, slots=True)
 class PlanPeriod:
     """The paid period a plan is in: when it started (live talk's billing months count
@@ -76,11 +91,17 @@ class SubscriberPlan:
     period: PlanPeriod
 
 
-def _plan_from_revenuecat_payload(payload: dict[str, Any], settings: Settings) -> SubscriberPlan:
+def _plan_from_revenuecat_payload(
+    payload: dict[str, Any], settings: Settings, app_user_id: str
+) -> SubscriberPlan:
     entitlement_id = settings.revenuecat_entitlement_id
+    allow_sandbox = sandbox_purchases_count(settings, app_user_id)
     active = (
         {entitlement_id}
-        if entitlement_id and revenuecat_gateway.entitlement_active(payload, entitlement_id)
+        if entitlement_id
+        and revenuecat_gateway.entitlement_active(
+            payload, entitlement_id, allow_sandbox=allow_sandbox
+        )
         else set()
     )
     plan = plan_from_entitlements(active, settings)
@@ -104,7 +125,7 @@ async def resolve_plan_from_revenuecat(
     )
     if payload is None:
         return None
-    return _plan_from_revenuecat_payload(payload, settings)
+    return _plan_from_revenuecat_payload(payload, settings, app_user_id)
 
 
 def _period_changes(user: User, period: PlanPeriod) -> dict[str, Any]:

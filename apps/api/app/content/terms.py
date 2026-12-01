@@ -24,6 +24,7 @@ _TERMS_OF_SERVICE_MD = """# Terms of Service
 
 ## Your Account
 
+- You must be at least 13 years old to use Recall. If you are under the age of majority where you live, use Recall only with a parent's or guardian's permission; they agree to these terms for you.
 - You sign in with Google or Apple. Keep that account secure — you are responsible for activity under it.
 - You can export or delete your account and data at any time from Settings, or [request deletion without the app](/legal/delete-account).
 

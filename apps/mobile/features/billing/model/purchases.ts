@@ -6,6 +6,7 @@ import {
   expireHeldPurchase,
   heldPurchase,
   holdPurchase,
+  forgetHeldPurchase,
   loadHeldPurchase,
   releaseHeldPurchase,
   settleHeldPurchase,
@@ -55,7 +56,31 @@ export function freeTrialOf(intro: IntroPrice): FreeTrial | undefined {
 }
 
 type ActiveEntitlements = Record<string, unknown>;
-type CustomerInfoLike = { entitlements: { active: ActiveEntitlements } };
+type CustomerInfoLike = { entitlements: { active: ActiveEntitlements }; managementURL?: string | null };
+/** The fields of RevenueCat's `PurchasesEntitlementInfo` a trial is read from. */
+type EntitlementLike = {
+  periodType?: string;
+  willRenew?: boolean;
+  expirationDateMillis?: number | null;
+  productIdentifier?: string;
+  productPlanIdentifier?: string | null;
+};
+
+/** A free trial the store holds for this account: its end is the store's expiry. */
+export type StoreTrialEnd = { ends: Date; productId: string; planId: string | null };
+
+/** The account's trial while it will renew into a paid period: null for none, one the user
+ * cancelled (the store then charges nothing), or a paid period. */
+export function storeTrialOf(info: CustomerInfoLike): StoreTrialEnd | null {
+  const entitlement = info.entitlements.active[PRO_ENTITLEMENT_ID] as EntitlementLike | undefined;
+  if (!entitlement || entitlement.periodType !== "TRIAL" || entitlement.willRenew !== true) return null;
+  const ends = entitlement.expirationDateMillis;
+  if (typeof ends !== "number" || !entitlement.productIdentifier) return null;
+  return { ends: new Date(ends), productId: entitlement.productIdentifier, planId: entitlement.productPlanIdentifier ?? null };
+}
+
+/** The price a trial renews at, from the store's own product: its localized price and period. */
+export type RenewalPrice = { priceString: string; period: BillingPeriod };
 
 type PurchasesModule = typeof import("react-native-purchases");
 
@@ -286,6 +311,52 @@ export async function purchasePlanPackage(pkg: PlanPackage): Promise<PlanId | "p
   return plan;
 }
 
+/** The trial the store holds for this account now (`storeTrialOf`); null for none or no store. */
+export async function currentStoreTrial(): Promise<StoreTrialEnd | null> {
+  const mod = await loadPurchases();
+  if (!mod) return null;
+  try {
+    return storeTrialOf(await mod.default.getCustomerInfo());
+  } catch (error) {
+    reportFailure("store", error);
+    return null;
+  }
+}
+
+/** What the trial's product renews at, as the store sells it; null when it cannot say. A Play
+ * subscription lists one product per base plan: the trial's own plan is the one. */
+export async function renewalPriceOf(trial: StoreTrialEnd): Promise<RenewalPrice | null> {
+  const mod = await loadPurchases();
+  if (!mod) return null;
+  try {
+    const products = await mod.default.getProducts([trial.productId]);
+    const own = trial.planId ? `${trial.productId}:${trial.planId}` : trial.productId;
+    const product = products.find((item) => item.identifier === own) ?? products[0];
+    if (!product) return null;
+    return { priceString: product.priceString, period: product.subscriptionPeriod === "P1Y" ? "yearly" : "monthly" };
+  } catch (error) {
+    reportFailure("store", error);
+    return null;
+  }
+}
+
+/**
+ * Where the subscription is managed: RevenueCat's `managementURL`, the page of the store that
+ * billed it (a subscription bought on Android, opened on an iPhone, is managed in Google
+ * Play). Null when the store has none (a promotional grant) or cannot be read.
+ */
+export async function subscriptionManagementUrl(): Promise<string | null> {
+  const mod = await loadPurchases();
+  if (!mod) return null;
+  try {
+    const url = (await mod.default.getCustomerInfo()).managementURL;
+    return typeof url === "string" && url.startsWith("https://") ? url : null;
+  } catch (error) {
+    reportFailure("store", error);
+    return null;
+  }
+}
+
 /**
  * Restore store purchases; resolves with the plan they grant. A restore also lets go of a
  * held purchase: it is the user's way to check again after a payment that never came.
@@ -303,10 +374,11 @@ export async function restorePurchases(): Promise<PlanId> {
  * entitlements / customer info. No-op when Purchases isn't configured.
  */
 export async function signOutRevenueCat(): Promise<void> {
-  // The next account waits for its own set-up, and inherits no purchase waiting for approval.
+  // The next account waits for its own set-up, and sees no purchase this one has waiting for
+  // approval (its file stays for it: `heldPurchase.ts`).
   setupGeneration += 1;
   storeSetUp.set(false);
-  await releaseHeldPurchase();
+  forgetHeldPurchase();
   const mod = await loadPurchases();
   if (!mod) return;
   try {
@@ -329,11 +401,16 @@ export async function signOutRevenueCat(): Promise<void> {
  * available (Expo Go / web / no API key). */
 export async function registerPlanChangeListener(
   onChange: (plan: PlanId) => void,
+  onTrial?: (trial: StoreTrialEnd | null) => void,
 ): Promise<(() => void) | null> {
   const mod = await loadPurchases();
   if (!mod) return null;
   let lastPlan: PlanId | null = null;
   const listener = (info: CustomerInfoLike) => {
+    // Every update, the first at registration too: the trial reminder is set again at a
+    // launch, and a trial cancelled, converted or expired takes it away, though the plan did
+    // not change (`trialReminder.followStoreTrial`).
+    onTrial?.(storeTrialOf(info));
     const plan = planFromCustomerInfo(info);
     // An approved Ask to Buy or pending payment arrives here.
     settleHeldPurchase(plan);

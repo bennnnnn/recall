@@ -114,7 +114,10 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 |---|------|-----|---------|-------|
 | 7.1 | Push permission + token registration | ☐ | ☐ | Dev build |
 | 7.2 | Reminder push (scheduled) | ☐ | ☐ | Worker process must run |
-| 7.3 | RevenueCat paywall + Pro unlock | ☐ | ☐ | Sandbox purchases |
+| 7.3 | RevenueCat paywall + Pro unlock | ☐ | ☐ | Sandbox purchases (a production API grants Pro only to an account in `REVENUECAT_SANDBOX_ALLOWED_USER_IDS`) |
+| 7.3a | Trial price line | ☐ | ☐ | With a trial offered, the largest price on the plans page is "$7.99 / month after 3 days free" (the store's localized price), and "Due today $0.00" is a quieter row under it. In every app language. |
+| 7.3b | Trial reminder | ☐ | ☐ | Start the trial: a notification is set for 48 h before the store's expiry (sandbox trials are minutes long, so check with a production-length trial on a review build or read `getAllScheduledNotificationsAsync`). Cancel in the store and reopen the app: the reminder is gone. Sign out: gone. Reinstall and sign in: set again. |
+| 7.3c | Manage subscription | ☐ | ☐ | Settings → Manage subscription opens the store that billed the plan (bought on Android, opened on an iPhone: Google Play's page). |
 | 7.4 | Pro quota (500k) reflected in Settings | ☐ | ☐ | |
 
 ---
@@ -311,6 +314,7 @@ Checks only a release build shows. A dev build carries dev-launcher keys and dif
 | 20.5 | Read-aloud, then press Home; start Live Talk, then press Home | ☐ | ☐ | Read-aloud stops; Live Talk hangs up. No audio keeps playing; Android shows no media notification. |
 | 20.6 | Save a chat image (Android 13+), and on an Android 10–12 device | ☐ | ☐ | 13+: saves with no permission prompt. 10–12: the storage prompt appears once, then it saves. Photo attach works with no media permission on 13+. |
 | 20.7 | App Store Connect / Play Console processing | ☐ | ☐ | No ITMS-90683 or ITMS-91053 email; Play shows no foreground-service or photo/video permission declaration request. |
+| 20.8 | A 3-minute hands-free Live Talk call on a TestFlight / store build, Auto-Lock at 30 s (iOS) and Screen timeout at 30 s (Android) | ☐ | ☐ | Start Live Talk, put the phone down and talk for 3 minutes without touching it: the screen stays on and the call never hangs up (`useKeepAwakeWhile("live-talk")`). Then a 1-minute dictation, untouched: the same. After ✕ (or the take's end) the screen locks again at its usual timeout. |
 
 ---
 
