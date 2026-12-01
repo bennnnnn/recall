@@ -204,7 +204,9 @@ const COLLECTED_DATA: Record<string, { linked: boolean; purposes: readonly strin
   PerformanceData: { linked: true, purposes: ["Analytics", "AppFunctionality"] },
   // Sentry, when EXPO_PUBLIC_SENTRY_DSN is set: no user and no message text (lib/sentry.ts).
   CrashData: { linked: false, purposes: ["AppFunctionality"] },
-  OtherDiagnosticData: { linked: false, purposes: ["AppFunctionality"] },
+  // The phone's error reports carry no user, but the server's are tagged with the account id
+  // (apps/api/app/core/log_context.py) so a support request can find them.
+  OtherDiagnosticData: { linked: true, purposes: ["AppFunctionality"] },
 };
 
 /**

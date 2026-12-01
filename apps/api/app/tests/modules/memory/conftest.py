@@ -6,8 +6,9 @@ import pytest
 @pytest.fixture
 def quoting_model():
     """A mocked op written without a quote stands for a model that quoted the user line
-    stating it, as their own life: these tests are about what a pass does with a fact the
-    user did state (``test_grounding`` holds the quote checks themselves)."""
+    stating it, as their own life, or for a delete or mute the line asking for it: these
+    tests are about what a pass does with a fact the user did state (``test_grounding``
+    and ``test_removal_ops`` hold the quote checks themselves)."""
     from app.modules.memory import extraction_workflow
     from app.modules.memory.grounding import grounded_source
 
@@ -29,9 +30,12 @@ def quoting_model():
                     return line.text
             return sources[-1].text if sources else None
 
+        # A delete or mute quotes the line that asks for it (the newest).
         ops = [
             op
-            if op.quote or op.op in {"delete", "mute"}
+            if op.quote
+            else op.model_copy(update={"quote": sources[-1].text if sources else None})
+            if op.op in {"delete", "mute"}
             else op.model_copy(
                 update={"quote": line_for(op), "stated_as": "own_life", "about": "user"}
             )

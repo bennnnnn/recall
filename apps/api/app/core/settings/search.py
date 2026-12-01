@@ -23,6 +23,10 @@ class SearchSettings(BaseModel):
     # Reading what "search that" or "show me one" refers to in the conversation (one
     # small model call before the search). Foreground: kept short, no retry.
     reference_resolve_timeout_seconds: float = 4.0
+    # DuckDuckGo answers a search Tavily failed, and only DuckDuckGo (the privacy policy
+    # names no other engine). On 2026-11-30 DuckDuckGo answered a development machine's
+    # searches with its bot check ("anomaly"), so a failed Tavily search there found
+    # nothing; ddgs's other engines had answered. Check it from production.
     web_search_fallback_enabled: bool = True
     web_search_max_results: int = 5
     web_search_cache_ttl: int = 300

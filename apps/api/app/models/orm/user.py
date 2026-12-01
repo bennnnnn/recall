@@ -63,7 +63,7 @@ class User(Base):
     rc_last_event_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enabled_models: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)
     # A new account's defaults are the owner's (2026-11-11): professional, lots of emoji
-    # ("more"), sensitive memory and quiet hours (22:00-07:00) on.
+    # ("more") and quiet hours (22:00-07:00) on.
     response_tone: Mapped[str] = mapped_column(
         String, default="professional", server_default="professional"
     )
@@ -74,8 +74,11 @@ class User(Base):
     follow_up_suggestions_enabled: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
+    # Health, money, legal and similar facts: saved and used only with this on, or when the
+    # user asked Recall to remember one (``memory.facts.is_private_memory``). Off for every
+    # account (owner, 2026-11-30; migration 0142).
     memory_include_sensitive: Mapped[bool] = mapped_column(
-        Boolean, default=True, server_default="true"
+        Boolean, default=False, server_default="false"
     )
     # Web search and photo lookups (Settings → Data controls). Off: no search leaves the server.
     web_search_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")

@@ -35,7 +35,7 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const theme = useTheme();
   const router = useRouter();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const { documents, scanning, loading, error, load, readAt } = useMemoryDocuments(token);
+  const { documents, scanning, full, loading, error, load, readAt } = useMemoryDocuments(token);
   const { clearAll } = useClearAllMemories(isCurrentView);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
@@ -106,12 +106,7 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
         testID="memory-documents"
       >
-        {scanning ? (
-          <View style={s.scanning} accessibilityLiveRegion="polite" testID="memory-scanning">
-            <ActivityIndicator size="small" color={theme.primary} />
-            <Text style={s.scanningText}>{t("memory.scanning")}</Text>
-          </View>
-        ) : null}
+        <PageNotices scanning={scanning} full={full} s={s} spinner={theme.primary} />
         {sections.length === 0 && !scanning ? (
           <StateView
             variant="empty"
@@ -142,6 +137,31 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
         })}
       </ScrollView>
     </View>
+  );
+}
+
+/** A first read of recent chats, and a memory too full to save more (the server's cap). */
+function PageNotices({ scanning, full, s, spinner }: {
+  scanning: boolean;
+  full: boolean;
+  s: ReturnType<typeof makeStyles>;
+  spinner: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {scanning ? (
+        <View style={s.scanning} accessibilityLiveRegion="polite" testID="memory-scanning">
+          <ActivityIndicator size="small" color={spinner} />
+          <Text style={s.scanningText}>{t("memory.scanning")}</Text>
+        </View>
+      ) : null}
+      {full ? (
+        <View style={s.scanning} accessibilityLiveRegion="polite" testID="memory-full">
+          <Text style={s.scanningText}>{t("memory.full")}</Text>
+        </View>
+      ) : null}
+    </>
   );
 }
 

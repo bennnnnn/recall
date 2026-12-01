@@ -170,6 +170,7 @@ async def _handle_memory(settings: Settings, payload: dict[str, Any]) -> None:
         user_id=UUID(payload["user_id"]),
         chat_id=UUID(payload["chat_id"]),
         transcript=payload["transcript"],
+        own_line_id=UUID(own) if (own := payload.get("user_message_id")) else None,
     )
     if outcome == "model_failed":
         # The lines wait for the chat's next turn, which may never come: "remember I'm
@@ -187,6 +188,7 @@ async def _handle_memory(settings: Settings, payload: dict[str, Any]) -> None:
             "chat_id": payload["chat_id"],
             "transcript": payload["transcript"],
             "assistant_message_id": payload.get("assistant_message_id") or "",
+            **({"user_message_id": own} if (own := payload.get("user_message_id")) else {}),
             "lock_retries": payload.get("lock_retries") or 0,
         },
         dedupe_stem=f"memory:{payload.get('assistant_message_id') or payload['chat_id']}",

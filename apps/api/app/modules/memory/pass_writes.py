@@ -130,7 +130,7 @@ def compose_writes(
     if asks.forget and not from_history and not any(write.op == "delete" for write in writes):
         writes.extend(
             named_forget_deletes(lines, existing_facts=snapshot.existing_facts, chat_id=chat_id)
-            or _forget_points_back(lines, earlier, snapshot.existing_facts, chat_id)
+            or forget_points_back(lines, earlier, snapshot.existing_facts, chat_id)
         )
     if asks.mute and not from_history and not any(write.op == "mute" for write in writes):
         writes.extend(
@@ -179,12 +179,17 @@ def is_story(result: MemoryFactUpdateResult) -> bool:
 
 def told_as_story(result: MemoryFactUpdateResult) -> list[MemoryFactOp]:
     """The model's ops, each read as a story when it judged the whole chat one: a fact
-    from a told story is never the user's life, whatever the op said."""
+    from a told story is never the user's life, whatever the op said.
+
+    Nor does a story take a saved fact away: "my character just quit her job" deleted the
+    user's job (pre-launch review). A real "forget …" in a role-play chat still forgets
+    through the user's own words (``named_forget_deletes``)."""
     if not is_story(result):
         return list(result.ops)
     return [
-        op if op.op in _MATCH_ONLY_OPS else op.model_copy(update={"stated_as": "story"})
+        op.model_copy(update={"stated_as": "story"})
         for op in result.ops
+        if op.op not in _MATCH_ONLY_OPS
     ]
 
 
@@ -280,6 +285,12 @@ def writes_from_ops(
         if writes_text and not text:
             skipped += 1
             continue
+        if not writes_text and sources is not None and quoted_line(op.quote, sources) is None:
+            # The model takes a fact away only on words the user wrote ("forget that I
+            # …", "I sold my car"), quoted from a line the pass read.
+            logger.info("Skipping memory %s the user's lines do not ask for", op.op)
+            skipped += 1
+            continue
         # The model's slot, only when the fact answers it: a slot replaces older facts.
         slot = answered_slot(op.slot, text) if writes_text else None
         source = _grounding(op, text, slot, sources, english) if writes_text else None
@@ -314,13 +325,14 @@ def writes_from_ops(
                 text=text,
                 confidence=confidence,
                 sensitivity=sensitivity,
-                # What the user asked to keep is never pushed out by the fact cap.
+                # What the user asked to keep is used even with sensitive topics off.
                 importance=EXPLICIT_IMPORTANCE
                 if explicit_remember and writes_text
                 else min(float(op.importance), MODEL_IMPORTANCE_MAX),
                 match_text=op.match_text,
                 source_chat_id=chat_id,
                 source_message_id=source.message_id if source else None,
+                source_quote=op.quote if source else None,
                 slot=slot,
                 topic=topic,
             )
@@ -377,7 +389,7 @@ def named_forget_deletes(
     return _named_fact_ops("delete", forget_requests(transcript), existing_facts, chat_id)
 
 
-def _forget_points_back(
+def forget_points_back(
     lines: str, earlier: str, existing_facts: dict[UUID, str], chat_id: UUID
 ) -> list[MemoryFactWrite]:
     """ "Remember I'm vegetarian", then "Actually, forget that": delete what it remembered.

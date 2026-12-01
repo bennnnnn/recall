@@ -1,0 +1,231 @@
+"""Sentry traces carry none of what a user sent: built through the real SDK and integrations.
+
+A traced request used to carry its JSON body (the Starlette integration attaches it to every
+event, transactions included) and its query string, and ``before_send`` scrubbed only
+errors. Here real FastAPI requests are traced at 100% with the options ``init_sentry`` passes,
+and every envelope the SDK would upload is searched for the secrets the requests held.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+import httpx
+import pytest
+import sentry_sdk
+from fastapi import FastAPI, Request
+from sentry_sdk.integrations.httpx import HttpxIntegration
+from sentry_sdk.transport import Transport
+
+import app.core.sentry as sentry_mod
+from app.core.config import Settings
+
+
+def _init_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+    """What ``init_sentry`` passes to ``sentry_sdk.init``."""
+    captured: dict[str, Any] = {}
+    monkeypatch.setattr(sentry_mod, "_initialized", False)
+    monkeypatch.setattr(sentry_sdk, "init", lambda **kwargs: captured.update(kwargs))
+    sentry_mod.init_sentry(Settings(sentry_dsn="https://public@example.com/1"))
+    return captured
+
+
+def test_init_sentry_reads_no_body_and_scrubs_traces(monkeypatch: pytest.MonkeyPatch) -> None:
+    options = _init_options(monkeypatch)
+    assert options["max_request_body_size"] == "never"
+    assert options["before_send_transaction"] is sentry_mod.before_send_transaction
+    assert options["send_default_pii"] is False
+
+
+def _strings(value: Any) -> list[str]:
+    """Every string anywhere inside an uploaded payload."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return []
+
+
+def _secrets() -> dict[str, str]:
+    # Built at runtime, so no source-context line can be what carries them.
+    return {
+        "message": "my bank pin is " + uuid4().hex,
+        "refresh_token": "rt-" + uuid4().hex,
+        "id_token": "eyJ" + uuid4().hex,
+        "search": "divorce lawyer " + uuid4().hex,
+        "link": f"https://private-{uuid4().hex}.example/diary",
+        "compound": "compound" + uuid4().hex,
+    }
+
+
+def _app(outgoing: httpx.AsyncClient, secrets: dict[str, str]) -> FastAPI:
+    app = FastAPI()
+
+    @app.post("/chats/{chat_id}/stream")
+    async def stream(chat_id: str, request: Request) -> dict[str, str]:
+        body = await request.json()
+        # An outgoing call whose path and query hold the user's words (PubChem, a preview).
+        await outgoing.get(
+            f"https://pubchem.example/rest/pug/compound/name/{secrets['compound']}/JSON",
+            params={"q": body["content"]},
+        )
+        return {"ok": chat_id}
+
+    @app.post("/auth/refresh")
+    async def refresh(request: Request) -> dict[str, bool]:
+        await request.json()
+        return {"ok": True}
+
+    @app.post("/auth/google")
+    async def google(request: Request) -> dict[str, bool]:
+        await request.json()
+        return {"ok": True}
+
+    @app.get("/search")
+    async def search(q: str) -> dict[str, int]:
+        return {"n": len(q)}
+
+    @app.get("/link-preview")
+    async def link_preview(url: str) -> dict[str, int]:
+        await outgoing.get(url)
+        return {"n": len(url)}
+
+    @app.post("/boom")
+    async def boom(request: Request) -> dict[str, bool]:
+        body = await request.json()
+        await outgoing.get(f"https://pubchem.example/name/{body['content']}")
+        try:
+            raise RuntimeError("boom")
+        except RuntimeError:
+            sentry_sdk.capture_exception()
+        return {"ok": False}
+
+    return app
+
+
+@pytest.mark.asyncio
+async def test_traced_requests_upload_no_body_token_or_query(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    options = _init_options(monkeypatch)
+    envelopes: list[dict[str, Any]] = []
+
+    class _Capture(Transport):
+        def capture_envelope(self, envelope: Any) -> None:
+            for item in envelope.items:
+                if item.type in {"transaction", "event"}:
+                    envelopes.append({"type": item.type, "payload": item.payload.json})
+
+    client_options = {
+        key: value for key, value in options.items() if key not in {"dsn", "integrations"}
+    }
+    client_options["traces_sample_rate"] = 1.0
+    client = sentry_sdk.Client(
+        dsn="https://public@example.com/1",
+        transport=_Capture,
+        default_integrations=False,
+        auto_enabling_integrations=False,
+        integrations=[*options["integrations"], HttpxIntegration()],
+        **client_options,
+    )
+    secrets = _secrets()
+    outgoing = httpx.AsyncClient(transport=httpx.MockTransport(lambda _r: httpx.Response(200)))
+    app = _app(outgoing, secrets)
+
+    with sentry_sdk.isolation_scope() as scope:
+        scope.set_client(client)
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as api:
+            replies = [
+                await api.post("/chats/c1/stream", json={"content": secrets["message"]}),
+                await api.post("/auth/refresh", json={"refresh_token": secrets["refresh_token"]}),
+                await api.post("/auth/google", json={"id_token": secrets["id_token"]}),
+                await api.get("/search", params={"q": secrets["search"]}),
+                await api.get("/link-preview", params={"url": secrets["link"]}),
+                await api.post("/boom", json={"content": secrets["message"]}),
+            ]
+    await outgoing.aclose()
+    client.flush(timeout=2)
+
+    assert all(reply.status_code == 200 for reply in replies)
+    kinds = [envelope["type"] for envelope in envelopes]
+    assert kinds.count("transaction") == len(replies), kinds
+    assert "event" in kinds
+    uploaded = json.dumps(envelopes)
+    for name, secret in secrets.items():
+        assert secret not in uploaded, name
+    for field in ("refresh_token", "id_token", "my bank pin", "divorce"):
+        assert field not in uploaded
+    # What a trace is for stays: the route, and the host an outgoing call went to.
+    assert "/chats/{chat_id}/stream" in uploaded or "stream" in uploaded
+    hosts = {urlsplit(text).hostname for text in _strings(envelopes) if "://" in text}
+    assert any(host == "pubchem.example" for host in hosts), hosts
+
+
+def test_outgoing_breadcrumb_keeps_only_its_host() -> None:
+    crumb = {
+        "type": "http",
+        "category": "httplib",
+        "data": {
+            "url": "https://pubchem.example/compound/name/aspirin/JSON",
+            "http.query": "q=secret",
+            "http.fragment": "x",
+            "http.method": "GET",
+            "status_code": 200,
+        },
+    }
+    out = sentry_mod.before_breadcrumb(crumb, {})
+    assert out is not None
+    assert out["data"] == {
+        "url": "https://pubchem.example",
+        "http.method": "GET",
+        "status_code": 200,
+    }
+
+
+def test_redis_span_and_breadcrumb_keep_only_the_command() -> None:
+    # A PubChem cache key holds the compound the user named.
+    key = "pubchem:name:aspirin"
+    event: dict[str, Any] = {
+        "type": "transaction",
+        "spans": [
+            {
+                "op": "db.redis",
+                "description": f"GET '{key}'",
+                "tags": {"redis.key": key, "redis.command": "GET"},
+                "data": {"db.redis.key": key, "db.operation": "GET"},
+            },
+            {
+                "op": "db.redis",
+                "description": "redis.pipeline.execute",
+                "data": {"redis.commands": {"count": 1, "first_ten": [f"GET '{key}'"]}},
+            },
+            {"op": "cache.get", "description": key, "data": {"cache.key": [key]}},
+        ],
+    }
+    out = sentry_mod.before_send_transaction(event, {})  # type: ignore[arg-type]
+    assert out is not None
+    assert key not in json.dumps(out)
+    spans = out.get("spans")
+    assert isinstance(spans, list)
+    assert [span["description"] for span in spans] == ["GET", "redis.pipeline.execute", "cache.get"]
+    assert spans[0]["tags"] == {"redis.command": "GET"}
+
+    crumb = {
+        "type": "redis",
+        "category": "redis",
+        "message": f"GET '{key}'",
+        "data": {"redis.command": "GET", "redis.key": key},
+    }
+    scrubbed = sentry_mod.before_breadcrumb(crumb, {})
+    assert scrubbed == {
+        "type": "redis",
+        "category": "redis",
+        "message": "GET",
+        "data": {"redis.command": "GET"},
+    }

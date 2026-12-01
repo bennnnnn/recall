@@ -36,6 +36,7 @@ from app.modules.chat.tool_loop.selection import last_user_content, user_words
 from app.modules.chat.turn_decision import TurnDecision, turn_decision_result
 from app.modules.memory.recall_tool import RECALL_TOOL
 from app.modules.web_search import turn_search_budget
+from app.services.prompt_safety import saved_memory_facts
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext
@@ -160,6 +161,8 @@ async def answer_reply_calls(
         tavily_budget=budget,
         user_location=user_location,
         deadline=time.monotonic() + settings.mcp_tool_loop_total_timeout_seconds,
+        saved_facts=saved_memory_facts(messages),
+        user_texts=tuple(user_words(messages, user_text)),
     )
     turn = CallRound(
         settings=settings,

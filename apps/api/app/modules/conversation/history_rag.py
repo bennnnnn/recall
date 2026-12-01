@@ -456,6 +456,14 @@ async def forget_snippets_naming(
     await chunks_repo.delete_mentioning_all(session, user_id, names, role=role)
 
 
+async def forget_message_snippets(
+    session: AsyncSession, user_id: UUID, message_ids: list[UUID]
+) -> None:
+    """Drop the past-chat snippets of these messages (the lines a removed fact was read
+    from); the messages stay in their chats. No commit."""
+    await chunks_repo.delete_of_messages(session, user_id, message_ids)
+
+
 async def forget_all_snippets(session: AsyncSession, user_id: UUID) -> None:
     """Drop the user's whole past-chat index (memory reset); no commit."""
     await chunks_repo.delete_all_for_user(session, user_id)

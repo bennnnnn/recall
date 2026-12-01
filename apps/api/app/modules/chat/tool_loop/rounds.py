@@ -35,6 +35,7 @@ from app.modules.chat.tool_loop.selection import (
 )
 from app.modules.chat.tool_loop.text_calls import _tool_calls_from_text
 from app.modules.web_search import TurnTavilyBudget
+from app.services.prompt_safety import saved_memory_facts
 from app.services.solving import VerifiedMathBlock
 from app.services.subjects.registry import subject_adapter
 
@@ -98,6 +99,8 @@ async def run_tool_rounds(
         tavily_budget=TurnTavilyBudget(settings=settings, user=user),
         user_location=user_location,
         deadline=time.monotonic() + settings.mcp_tool_loop_total_timeout_seconds,
+        saved_facts=saved_memory_facts(messages),
+        user_texts=tuple(user_words(messages, user_text)),
     )
     return await _run_rounds(
         settings=settings,

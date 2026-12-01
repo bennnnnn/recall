@@ -71,7 +71,11 @@ async def test_selector_requires_explicit_no_tool_decision_and_retains_usage():
     assert request["tool_choice"] == "required"
     assert request["stream"] is False
     assert request["max_tokens"] == 1024
-    assert request["extra_body"]["provider"] == {"sort": "latency", "require_parameters": True}
+    assert request["extra_body"]["provider"] == {
+        "sort": "latency",
+        "data_collection": "deny",
+        "require_parameters": True,
+    }
     assert request["tools"][:-1] == TOOLS
     assert request["tools"][-1]["function"]["name"] == NO_TOOL_NAME
     assert request["messages"][:-1] == MESSAGES

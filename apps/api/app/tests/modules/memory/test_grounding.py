@@ -342,7 +342,8 @@ def test_a_chat_judged_a_story_keeps_none_of_its_facts():
         }
     )
     ops = told_as_story(result)
-    assert [(op.op, op.stated_as) for op in ops] == [("add", "story"), ("delete", None)]
+    # A story takes no saved fact away either (pre-launch review): the delete is dropped.
+    assert [(op.op, op.stated_as) for op in ops] == [("add", "story")]
     real = told_as_story(result.model_copy(update={"conversation": "real_life"}))
     assert real[0].stated_as == "own_life"
 

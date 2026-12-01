@@ -13,6 +13,7 @@ from app.repositories import users as users_repo
 _LISBON = [1.0] + [0.0] * 1535
 _NAIROBI = [0.0, 1.0] + [0.0] * 1534
 _OTHER = [0.0, 0.0, 1.0] + [0.0] * 1533
+_FAR = [0.0, 0.0, 0.0, 1.0] + [0.0] * 1532
 
 
 async def _user(session):
@@ -204,22 +205,127 @@ async def test_a_short_add_never_overwrites_a_richer_fact(db_session):
 
 
 @pytest.mark.asyncio
-async def test_the_fact_cap_never_evicts_what_the_user_asked_to_keep(db_session):
-    """M8: at the cap, an explicit "remember …" fact survives; the oldest guess goes."""
+@pytest.mark.parametrize("importance", [0.5, 1.0])
+async def test_at_the_cap_nothing_new_is_saved_and_nothing_saved_goes(db_session, importance):
+    """At the cap a new fact, learned or asked for, is refused and noted; no saved fact is
+    pushed out to make room (pre-launch review: the cap deleted hand edits silently)."""
+    from app.modules.memory.ops import MEMORY_FULL
+
     user = await _user(db_session)
     writes = [
         MemoryFactWrite(op="add", type="focus", text=f"User is busy with task {n}", confidence=0.9)
         for n in range(4)
     ]
     await apply_fact_ops(db_session, user.id, writes, None, active_cap=4)
-    explicit = MemoryFactWrite(
-        op="add", type="focus", text="User is vegetarian", confidence=0.9, importance=1.0
+    newest = MemoryFactWrite(
+        op="add", type="focus", text="User is vegetarian", confidence=0.9, importance=importance
+    )
+    applied: list[str] = []
+
+    await apply_fact_ops(db_session, user.id, [newest], None, active_cap=4, applied=applied)
+
+    assert applied == [MEMORY_FULL]
+    facts = await _facts(db_session, user.id)
+    assert ("User is vegetarian", "active") not in facts
+    assert facts == sorted((f"User is busy with task {n}", "active") for n in range(4))
+
+
+@pytest.mark.asyncio
+async def test_at_the_cap_a_slots_new_answer_still_replaces_the_old(db_session):
+    """A new home replaces the old one: memory does not grow, so the cap allows it."""
+    user = await _user(db_session)
+    home = MemoryFactWrite(
+        op="add", type="profile", text="User lives in Denver", confidence=0.9, slot="home"
+    )
+    fillers = [
+        MemoryFactWrite(op="add", type="focus", text=f"User is busy with task {n}", confidence=0.9)
+        for n in range(2)
+    ]
+    await apply_fact_ops(db_session, user.id, [home, *fillers], None, active_cap=3)
+    moved = MemoryFactWrite(
+        op="add", type="profile", text="User lives in Lyon", confidence=0.9, slot="home"
     )
 
-    await apply_fact_ops(db_session, user.id, [explicit], None, active_cap=4)
+    await apply_fact_ops(db_session, user.id, [moved], None, active_cap=3)
 
-    facts = await _facts(db_session, user.id)
-    assert ("User is vegetarian", "active") in facts
-    # The evicted fact is gone, not kept out of sight as "superseded".
-    assert len(facts) == 4
-    assert all(status == "active" for _, status in facts)
+    facts = dict(await _facts(db_session, user.id))
+    assert facts["User lives in Lyon"] == "active"
+    assert facts["User lives in Denver"] == "superseded"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("op", ["delete", "mute"])
+async def test_a_removal_names_its_fact_exactly_never_by_part(db_session, op):
+    """ "User uses React" names no other fact: a delete or mute of it never takes "User
+    builds Recall with React Native" (a match inside the text did)."""
+    user = await _user(db_session)
+    rich = "User builds Recall with React Native and FastAPI"
+    await apply_fact_ops(db_session, user.id, [_write("add", rich)], None, active_cap=150)
+
+    applied: list[str] = []
+    await apply_fact_ops(
+        db_session,
+        user.id,
+        [_write(op, match="User uses React"), _write(op, match="Recall with React Native")],
+        None,
+        active_cap=150,
+        applied=applied,
+    )
+
+    assert applied == []
+    assert await _facts(db_session, user.id) == [(rich, "active")]
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_fact_drops_the_snippets_of_its_line_and_its_words(db_session):
+    """H5: the fact's own message and every user line that says its quote go, however far
+    their vectors are from the fact; an unrelated chat stays."""
+    user = await _user(db_session)
+    source = await _chunk(
+        db_session, user.id, "any snack ideas? I'm allergic to peanuts btw", _OTHER
+    )
+    again = await _chunk(
+        db_session, user.id, "planning a party, and I'm allergic to peanuts so", _NAIROBI
+    )
+    unrelated = await _chunk(db_session, user.id, "what's a good pasta recipe", _LISBON)
+    write = MemoryFactWrite(
+        op="add",
+        type="fact",
+        text="User is allergic to peanuts",
+        confidence=0.9,
+        source_message_id=source.message_id,
+        source_quote="I'm allergic to peanuts",
+    )
+    await apply_fact_ops(db_session, user.id, [write], None, active_cap=150)
+    fact = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+    assert fact.source_quote == "I'm allergic to peanuts"
+    # Far from every line: the similarity purge alone dropped none of them.
+    fact.embedding = _FAR
+    await db_session.flush()
+    assert again.text != unrelated.text
+
+    assert await memories_repo.delete_by_id(db_session, user.id, fact.id, commit=False)
+
+    assert await _chunk_texts(db_session, user.id) == [unrelated.text]
+
+
+@pytest.mark.asyncio
+async def test_a_short_quote_drops_only_its_own_line(db_session):
+    """ "34" says too little to look for elsewhere: only the line it came from goes."""
+    user = await _user(db_session)
+    source = await _chunk(db_session, user.id, "34 years old, why", _OTHER)
+    await _chunk(db_session, user.id, "page 34 of the reader is hard", _NAIROBI)
+    write = MemoryFactWrite(
+        op="add",
+        type="profile",
+        text="User is 34 years old",
+        confidence=0.9,
+        source_message_id=source.message_id,
+        source_quote="34",
+    )
+    await apply_fact_ops(db_session, user.id, [write], None, active_cap=150)
+    fact = (await db_session.execute(select(Memory).where(Memory.user_id == user.id))).scalar_one()
+
+    assert await memories_repo.delete_by_id(db_session, user.id, fact.id, commit=False)
+
+    assert await _chunk_texts(db_session, user.id) == ["User: page 34 of the reader is hard"]

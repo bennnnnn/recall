@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.mp3_stream import without_header_frames
+from app.gateways.openrouter_privacy import provider_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +27,7 @@ _OPENROUTER_SPEECH_URL = "https://openrouter.ai/api/v1/audio/speech"
 _TTS_TIMEOUT = 6.0
 # DeepInfra serves Kokoro at $0.99 per 1M characters, Together at $4: ask DeepInfra first,
 # and let OpenRouter fall back to Together when DeepInfra is down.
-_PROVIDER = {"order": ["deepinfra"], "allow_fallbacks": True}
+_PROVIDER = provider_preferences(order=["deepinfra"], allow_fallbacks=True)
 
 
 async def synthesize_via_openrouter(

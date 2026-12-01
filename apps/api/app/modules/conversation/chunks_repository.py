@@ -167,6 +167,17 @@ async def delete_mentioning_all(
     await session.execute(delete(MessageChunk).where(*filters))
 
 
+async def delete_of_messages(session: AsyncSession, user_id: UUID, message_ids: list[UUID]) -> None:
+    """Drop the user's chunks of these messages; no commit."""
+    if not message_ids:
+        return
+    await session.execute(
+        delete(MessageChunk).where(
+            MessageChunk.user_id == user_id, MessageChunk.message_id.in_(message_ids)
+        )
+    )
+
+
 async def delete_all_for_user(session: AsyncSession, user_id: UUID) -> None:
     """Drop every chunk of the user's chat-history index; no commit."""
     await session.execute(delete(MessageChunk).where(MessageChunk.user_id == user_id))

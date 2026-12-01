@@ -44,6 +44,8 @@ async def request_consolidation(
     if skip_if_already_queued and await redis.exists(lock_key):
         return "in_progress"
 
+    # A pair the merge judged two things is skipped by the job itself (``distinct_pairs``):
+    # reading the record here cost every Memory list load a Redis round trip.
     if not consolidation.facts_need_consolidation(memory_list):
         return "skipped"
 
