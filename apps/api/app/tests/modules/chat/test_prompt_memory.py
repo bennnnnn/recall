@@ -279,6 +279,8 @@ async def test_remember_while_saving_is_paused_says_so(spend: str, paused: bool)
         if spend == "capped"
         else AsyncMock(side_effect=RedisConnectionError("Error 111 connecting to redis"))
     )
+    # A capped day's spend alert is one SET NX (``spend_alerts``).
+    redis.set = AsyncMock(return_value=True)
 
     async def blocks(*_args, **_kwargs):
         return _PromptContextBlocks("", None, [], "", chat)
