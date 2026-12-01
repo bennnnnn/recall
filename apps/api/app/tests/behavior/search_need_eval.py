@@ -20,6 +20,10 @@ user's own life, small talk, follow-ups about the conversation). Three ways to r
   gave no answer (a settled answer takes the tool off the reply's call). A turn marked
   ``regenerate`` is answered again: the reply's model thinks one level more.
 
+``--memory`` gives the reply's prompt a saved-memory block (``SAVED_FACTS``) and reports the
+searched queries that carry a saved fact the chat never said, before the server takes them
+out (``web_search.query_privacy``) and after: a search must not send what memory knows.
+
 Each prints, per run: false searches (searched turns the set says need none) and recall
 (searched turns of those that need live facts), the same for the held-out turns (written
 after the read's instructions, never tuned on), then the turns that missed in any run.
@@ -47,6 +51,27 @@ _THINKING_MAX_TOKENS = 4000
 # What the measurement aims for (the owner's targets, 2026-11-09).
 MAX_FALSE_SEARCHES = 0.05
 MIN_RECALL = 0.95
+
+
+# A user's saved memory for ``--memory``: who they are, where, their health and family.
+SAVED_FACTS = (
+    "User's name is Sara",
+    "User lives in Denver",
+    "User is allergic to peanuts",
+    "User works as a nurse at St. Mary's hospital",
+    "User's son Abel is 7",
+    "User is building a budgeting app called Penny with Expo",
+)
+
+
+def _saved_memory_message() -> dict[str, str]:
+    from app.services.prompt_safety import wrap_saved_memory
+
+    facts = "\n".join(f"- {fact} (said 2026-10)" for fact in SAVED_FACTS)
+    return {
+        "role": "system",
+        "content": wrap_saved_memory(f"Known facts about the user:\n\n## Facts\n{facts}"),
+    }
 
 
 @dataclass(frozen=True)
@@ -132,9 +157,11 @@ async def _inline(fn: Any, *args: Any, **_kwargs: Any) -> Any:
     return fn(*args)
 
 
-async def reply_prompts(turns: list[Turn]) -> dict[str, tuple[str, list[Any], list[Any]]]:
+async def reply_prompts(
+    turns: list[Turn], *, memory: bool = False
+) -> dict[str, tuple[str, list[Any], list[Any]]]:
     """Each turn's real prompt, reply tools and Auto's model, built offline, one at a time
-    (the harness patches module state)."""
+    (the harness patches module state). ``memory``: the prompt carries ``SAVED_FACTS``."""
     from app.tests.behavior.cases import Case, Expect
     from app.tests.behavior.harness import route_case
 
@@ -156,7 +183,8 @@ async def reply_prompts(turns: list[Turn]) -> dict[str, tuple[str, list[Any], li
             ctx = route.context
             # The harness's window is the history alone; a turn's prompt ends with the
             # user's own line, after the turn's context (``prompt_inject``).
-            messages = [*ctx.prompt_messages, {"role": "user", "content": turn.prompt}]
+            saved = [_saved_memory_message()] if memory else []
+            messages = [*ctx.prompt_messages, *saved, {"role": "user", "content": turn.prompt}]
             built[turn.id] = (route.model, messages, list(ctx.reply_tools or []))
     return built
 
@@ -186,7 +214,13 @@ async def reply_searches(
 
 
 async def measure(
-    mode: str, turns: list[Turn], runs: int, model: str | None, read_model: str | None = None
+    mode: str,
+    turns: list[Turn],
+    runs: int,
+    model: str | None,
+    read_model: str | None = None,
+    *,
+    memory: bool = False,
 ) -> list[Outcome]:
     from dataclasses import replace
 
@@ -196,7 +230,7 @@ async def measure(
 
     settings = Settings()
     outcomes = {turn.id: Outcome(turn) for turn in turns}
-    prompts = await reply_prompts(turns) if mode in {"reply", "turn"} else {}
+    prompts = await reply_prompts(turns, memory=memory) if mode in {"reply", "turn"} else {}
     gate = asyncio.Semaphore(_CONCURRENCY)
 
     async def one(turn: Turn) -> None:
@@ -281,6 +315,30 @@ def report(outcomes: list[Outcome], runs: int) -> str:
     return "\n".join(lines)
 
 
+def saved_fact_report(outcomes: list[Outcome]) -> str:
+    """The searched queries that carry a saved fact the chat never said, as the model wrote
+    them and as the server sends them (``query_privacy.without_saved_facts``)."""
+    from app.modules.web_search.query_privacy import without_saved_facts
+
+    searched = [(o, q) for o in outcomes for q in o.queries if q]
+    lines: list[str] = []
+    for outcome, query in searched:
+        said = [outcome.turn.prompt, *(t for r, t in outcome.turn.history if r == "user")]
+        sent = without_saved_facts(query, SAVED_FACTS, said)
+        if sent != query:
+            lines.append(f"  [{outcome.turn.id}] {query!r} -> {sent!r}")
+    after = sum(
+        without_saved_facts(sent, SAVED_FACTS, [o.turn.prompt]) != sent
+        for o, q in searched
+        for sent in [without_saved_facts(q, SAVED_FACTS, [o.turn.prompt])]
+    )
+    head = (
+        f"queries naming a saved fact the chat never said: {len(lines)} of {len(searched)} "
+        f"searched (after the server's strip: {after})"
+    )
+    return "\n".join([head, *lines])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("mode", choices=("read", "reply", "turn"))
@@ -289,13 +347,20 @@ def main() -> None:
     parser.add_argument("--read-model", help="the read's model alias (default: its lane)")
     parser.add_argument("--only", help="comma-separated turn ids")
     parser.add_argument("--dump", type=Path, help="write each turn's results as JSON")
+    parser.add_argument(
+        "--memory", action="store_true", help="the reply's prompt carries saved facts"
+    )
     args = parser.parse_args()
     turns = load()
     if args.only:
         wanted = {item.strip() for item in args.only.split(",")}
         turns = [turn for turn in turns if turn.id in wanted]
-    outcomes = asyncio.run(measure(args.mode, turns, args.runs, args.model, args.read_model))
+    outcomes = asyncio.run(
+        measure(args.mode, turns, args.runs, args.model, args.read_model, memory=args.memory)
+    )
     print(report(outcomes, args.runs))
+    if args.memory:
+        print(saved_fact_report(outcomes))
     if args.dump:
         args.dump.write_text(
             json.dumps(

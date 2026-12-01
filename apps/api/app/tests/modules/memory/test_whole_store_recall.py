@@ -49,8 +49,10 @@ def _store() -> list[SimpleNamespace]:
     ]
 
 
-def _user() -> SimpleNamespace:
-    return SimpleNamespace(id=uuid4(), name=None, memory_enabled=True)
+def _user(*, sensitive: bool = True) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=uuid4(), name=None, memory_enabled=True, memory_include_sensitive=sensitive
+    )
 
 
 def test_a_small_store_is_selected_whole_private_facts_included():
@@ -208,3 +210,95 @@ async def test_the_query_read_ends_its_transaction_before_the_embedding(fake_red
         await get_memory_block(session, _user(), Settings(), query_text="any gift ideas?")
 
     assert events[:2] == ["commit", "embed"]
+
+
+# Include sensitive topics off (every account's default since 2026-11-30, pre-launch review
+# B2): no read uses a private fact the user did not ask Recall to keep, a small store read
+# whole included, and the switch turned off stops using those saved while it was on.
+_ASKED_PRIVATE = "User has type 1 diabetes"
+
+
+def _store_with_asked() -> list[SimpleNamespace]:
+    asked = _fact(_ASKED_PRIVATE, sensitivity="health")
+    asked.importance = 1.0
+    return [*_store(), asked]
+
+
+@pytest.mark.parametrize(
+    ("question", "scope"),
+    [
+        ("any gift ideas for my family?", "query"),
+        ("what do u know about me", "self"),
+        ("fix my react app", "work"),
+        ("hey what's new", "ambient"),
+        ("what should I cook tonight with peanuts", "profile"),
+    ],
+)
+@pytest.mark.parametrize("sensitive", [False, True])
+async def test_the_switch_keeps_unasked_private_facts_out_of_every_scope(
+    fake_redis, question, scope, sensitive
+):
+    with (
+        patch(
+            "app.modules.memory.repository.list_for_user",
+            AsyncMock(return_value=_store_with_asked()),
+        ),
+        patch(
+            "app.gateways.embedding_gateway.get_or_embed_query",
+            AsyncMock(return_value=[1.0, 0.0]),
+        ),
+    ):
+        block = await get_memory_block(
+            AsyncMock(),
+            _user(sensitive=sensitive),
+            Settings(),
+            query_text=question,
+            scope=scope,
+        )
+
+    private = ("User is allergic to peanuts", "User's sister Hana is getting married in June")
+    if sensitive:
+        if scope != "work":
+            assert all(text in block for text in private)
+    else:
+        assert not any(text in block for text in private)
+    if scope != "work":
+        # What the user asked Recall to keep stays in use either way.
+        assert _ASKED_PRIVATE in block
+        assert "User works as a nurse" in block
+
+
+async def test_the_switch_off_keeps_private_facts_out_of_a_large_stores_question_read(
+    fake_redis,
+):
+    store = _store() + [_fact(f"User likes hobby number {n}") for n in range(20)]
+    scored = [(fact, 0.9) for fact in store]
+    with (
+        patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=store)),
+        patch("app.modules.memory.repository.list_scored_for_user", AsyncMock(return_value=scored)),
+        patch(
+            "app.gateways.embedding_gateway.get_or_embed_query",
+            AsyncMock(return_value=[1.0, 0.0]),
+        ),
+    ):
+        block = await get_memory_block(
+            AsyncMock(),
+            _user(sensitive=False),
+            Settings(),
+            # A health question would let private facts in were the switch on.
+            query_text="I have a peanut allergy question about my health",
+        )
+
+    assert "User works as a nurse" in block
+    assert "User is allergic to peanuts" not in block
+
+
+@pytest.mark.parametrize(
+    ("value", "on"),
+    [(True, True), (False, False), (None, False)],
+)
+def test_sensitive_memory_on_reads_only_a_set_switch(value, on):
+    from app.modules.memory.switch import sensitive_memory_on
+
+    assert sensitive_memory_on(SimpleNamespace(memory_include_sensitive=value)) is on
+    assert sensitive_memory_on(None) is False

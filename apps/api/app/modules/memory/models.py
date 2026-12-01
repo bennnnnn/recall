@@ -132,6 +132,10 @@ class Memory(Base):
         ForeignKey("messages.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # The user's words in that message that state the fact (``grounding``): deleting the
+    # fact drops the past-chat snippets that say them (``erase``). None for a hand-written
+    # fact and for one saved before migration 0142.
+    source_quote: Mapped[str | None] = mapped_column(String(600), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

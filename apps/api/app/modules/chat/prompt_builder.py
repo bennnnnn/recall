@@ -18,6 +18,7 @@ from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt_context import _load_context_blocks
 from app.modules.chat.prompt_inject import append_after_history, inject_before_last_user
 from app.modules.chat.prompt_memory import (
+    apply_memory_command,
     is_work_turn,
     memory_saving_paused,
     memory_scope_for,
@@ -55,7 +56,7 @@ from app.services.subjects.dispatch import (
 from app.services.subjects.registry import SUBJECTS, MathImageExtract, subject_adapter
 
 if TYPE_CHECKING:
-    from app.modules.memory import MemoryScope
+    from app.modules.memory import ChatMemoryDone, MemoryScope
 
 logger = logging.getLogger(__name__)
 
@@ -393,9 +394,21 @@ def _fill_stats(
     return summarized
 
 
-async def _memory_paused(user: User, settings: Settings, query_text: str | None) -> bool:
-    """Saving to memory is paused (spend cap) on a turn that asks to save, with memory on."""
-    return bool(memory_switch_on(user) and await memory_saving_paused(settings, query_text))
+async def _memory_asks(
+    user: User,
+    chat_id: UUID,
+    settings: Settings,
+    query_text: str | None,
+    recent_messages: list[Any] | None,
+) -> tuple[bool, ChatMemoryDone | None]:
+    """Whether saving is paused (spend cap) on a turn that asks to save, with memory on; and
+    what a forget, mute or remember did, done before memory is read, so the read no longer
+    holds a forgotten fact and the reply is told what was removed (``memory_done_note``)."""
+    done = await apply_memory_command(
+        user, settings, query_text, chat_id=chat_id, recent_messages=recent_messages
+    )
+    paused = memory_switch_on(user) and await memory_saving_paused(settings, query_text)
+    return bool(paused), done
 
 
 async def build_prompt_messages(
@@ -421,17 +434,14 @@ async def build_prompt_messages(
     turn_plan: TurnPlan | None = None,
     holds_attachment: bool = False,
 ) -> list[dict[str, str]]:
-    """Assemble system + recent messages for a chat turn.
-
-    Context loading uses short-lived sessions so embeds cannot pin a caller
-    connection across the concurrent gather. ``STABLE_SECTIONS`` (the same on every turn
-    for this user) and ``TURN_SECTIONS`` (this kind of turn's rules, profile, summary)
-    open it, then the history (``prompt_window``), then ``CONTEXT_SECTIONS`` (the clock,
-    memory, files, the schedule) before the user turn: a turn's prefix through its
-    history repeats the last one's for the provider's cache. ``turn_plan``: the
-    message's separate requests, when it holds more than one (``turn_prep.intents``).
-    ``stats``, when given, is filled with what the prompt drew on.
-    """
+    """Assemble system + recent messages for a chat turn. Context loads in short-lived
+    sessions, so embeds cannot pin a caller connection across the concurrent gather.
+    ``STABLE_SECTIONS`` (the same every turn for this user) and ``TURN_SECTIONS`` (this kind
+    of turn's rules, profile, summary) open it, then the history (``prompt_window``), then
+    ``CONTEXT_SECTIONS`` (clock, memory, files, schedule) before the user turn: a turn's
+    prefix through its history repeats the last one's for the provider's cache.
+    ``turn_plan``: the message's separate requests, when more than one (``turn_prep.intents``).
+    ``stats``, when given, is filled with what the prompt drew on."""
     plan = await _context_plan(
         user,
         chat_id,
@@ -443,6 +453,7 @@ async def build_prompt_messages(
         advice_memory=advice_memory,
         probe_attachment_rag=probe_attachment_rag,
     )
+    paused, memory_done = await _memory_asks(user, chat_id, settings, query_text, recent_messages)
     blocks = await _load_context_blocks(
         user,
         chat_id,
@@ -496,7 +507,8 @@ async def build_prompt_messages(
         followup=followup,
         plan=turn_plan,
         memory_status=blocks.memory_status,
-        memory_paused=await _memory_paused(user, settings, query_text),
+        memory_paused=paused,
+        memory_done=memory_done,
         recalls_shared_past=plan.recalls_shared_past,
         holds_attachment=holds_attachment,
         asked_practice=asked_practice,

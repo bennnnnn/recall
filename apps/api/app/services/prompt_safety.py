@@ -191,11 +191,35 @@ def wrap_user_preferences(content: str) -> str:
     return f"{_USER_PREF_BEGIN}\n{_USER_PREF_PREAMBLE}\n\n{safe}\n{_USER_PREF_END}"
 
 
+_SAVED_MEMORY = "saved memory"
+# "- User works as a nurse (said 2026-05, private)": the fact, then its notes.
+_FACT_NOTES = re.compile(r"\s+\((?:said \d{4}-\d{2}|unconfirmed|private)(?:, [^)]*)?\)$")
+
+
 def wrap_saved_memory(content: str) -> str:
     """Wrap the chat's saved-memory block (first party, dated facts)."""
     return wrap_untrusted(
-        "saved memory", content, preamble=f"{_SAVED_MEMORY_PREAMBLE} {_SILENT_CONTEXT}"
+        _SAVED_MEMORY, content, preamble=f"{_SAVED_MEMORY_PREAMBLE} {_SILENT_CONTEXT}"
     )
+
+
+def saved_memory_facts(messages: list[dict[str, Any]]) -> tuple[str, ...]:
+    """The saved facts a prompt's memory block holds (``wrap_saved_memory``), as they read:
+    what a web search sent from this prompt must not carry (``web_search.query_privacy``)."""
+    begin = f"[BEGIN UNTRUSTED CONTENT — {_SAVED_MEMORY}]"
+    end = f"[END UNTRUSTED CONTENT — {_SAVED_MEMORY}]"
+    facts: list[str] = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") != "system" or not isinstance(content, str) or begin not in content:
+            continue
+        block = content.split(begin, 1)[1].split(end, 1)[0]
+        facts.extend(
+            _FACT_NOTES.sub("", line[2:].strip())
+            for line in block.splitlines()
+            if line.startswith("- ")
+        )
+    return tuple(facts)
 
 
 _EARLIER_CHATS = "earlier chats"

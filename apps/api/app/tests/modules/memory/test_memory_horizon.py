@@ -156,7 +156,11 @@ async def test_extract_remember_max_persists_via_ops():
         patch("app.modules.memory.extraction_workflow.SessionLocal", return_value=_CM()),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True, memory_include_sensitive=False)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=False, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",

@@ -7,6 +7,14 @@ when the user removes the fact (one write, nothing to check on later turns); the
 messages stay in their chats. A fact the memory model drops on its own keeps them
 (``purge=False``): the snippets near a routine fact are often whole unrelated chats.
 Callers own the transaction.
+
+The snippets go by what the fact was read from: the message it came from
+(``source_message_id``) and the user's words that said it (``source_quote``), wherever
+the user said them again. Similarity alone missed them: recall reads a snippet from 0.30
+against the question, and the purge took only those 0.5 from the fact, so "I'm allergic
+to peanuts, any snack ideas?" stayed and brought a deleted allergy back (pre-launch review
+H5). The fact's names and its vector still catch a restatement in other words, a reply's
+"Noted, no peanuts" among them.
 """
 
 from __future__ import annotations
@@ -27,6 +35,10 @@ _PURGE_MIN_SIMILARITY = 0.5
 # Names in a fact ("Nairobi", "Uber"): capitalised words after its first word.
 _NAME = re.compile(r"(?<![\w'])[A-Z][\w+#.-]*[\w+#]")
 _NOT_NAMES = frozenset({"User", "User's", "I"})
+# A quote this short ("34", "nurse") says too little to find in other snippets: only its
+# own message's go.
+_QUOTE_MIN_WORDS = 2
+_QUOTE_MIN_CHARS = 8
 
 
 async def delete_fact_rows(
@@ -58,7 +70,13 @@ async def delete_fact_rows(
 
 async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterable[Memory]) -> None:
     """Drop past-chat snippets that state these facts, so recall cannot bring them back."""
+    facts = list(facts)
+    sources = [fact.source_message_id for fact in facts if fact.source_message_id is not None]
+    await chat_history_rag.forget_message_snippets(session, user_id, list(dict.fromkeys(sources)))
     for fact in facts:
+        quote = said_words(getattr(fact, "source_quote", None))
+        if quote:
+            await chat_history_rag.forget_snippets_naming(session, user_id, [quote], role="user")
         vector = select(Memory.embedding).where(Memory.id == fact.id).scalar_subquery()
         await chat_history_rag.forget_snippets_near(
             session, user_id, vector, max_distance=1.0 - _PURGE_MIN_SIMILARITY
@@ -68,6 +86,16 @@ async def purge_fact_chunks(session: AsyncSession, user_id: UUID, facts: Iterabl
             # The user's own words that name all of it; an assistant line repeating
             # it is caught by the vector above.
             await chat_history_rag.forget_snippets_naming(session, user_id, names, role="user")
+
+
+def said_words(quote: str | None) -> str | None:
+    """The quote as a snippet holds it (one space between words), when it is long enough to
+    name the fact wherever it is said; None otherwise."""
+    words = (quote or "").split()
+    joined = " ".join(words)
+    if len(words) < _QUOTE_MIN_WORDS or len(joined) < _QUOTE_MIN_CHARS:
+        return None
+    return joined
 
 
 def fact_names(text: str) -> list[str]:
