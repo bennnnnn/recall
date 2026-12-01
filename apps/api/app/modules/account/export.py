@@ -1,10 +1,10 @@
 """Assemble a user's data export: everything Recall stores about them.
 
-Profile and settings, chats and messages, every memory row and memory area,
-to-dos, shared links, attachments, daily usage, push devices (no token) and
-product events (the newest, when capped). Every query is scoped to the caller's
-user id. Lists page by key, not offset. The file is streamed from the request; an
-export built by a background job into storage is a later change.
+Profile and settings, chats and messages, every memory row, to-dos, shared links,
+attachments, daily usage, push devices (no token) and product events (the newest, when
+capped). Every query is scoped to the caller's user id. Lists page by key, not offset. The
+file is streamed from the request; an export built by a background job into storage is a
+later change.
 """
 
 from __future__ import annotations
@@ -155,10 +155,6 @@ def _memory_payload(memory: Memory) -> dict[str, Any]:
         "created_at": memory.created_at.isoformat(),
         "updated_at": _json_safe(memory.updated_at),
     }
-
-
-def _memory_area_payload(area: Any) -> dict[str, Any]:
-    return {"key": area.key, "title": area.title, "summary": area.summary}
 
 
 def _usage_payload(row: Any) -> dict[str, Any]:
@@ -422,14 +418,6 @@ async def _iter_export_json(
         on_cut=lambda cut: _note_cut(truncated, "memories", cut),
     ):
         yield chunk
-
-    yield '],"memory_areas":['
-    async with session_factory() as session:
-        area_chunks = [
-            json.dumps(_memory_area_payload(area))
-            for area in await memory_service.areas_for_export(session, user.id)
-        ]
-    yield ",".join(area_chunks)
 
     yield '],"todos":['
     async for chunk in _paged_json(

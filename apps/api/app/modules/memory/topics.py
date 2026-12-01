@@ -49,10 +49,8 @@ STANDARD_BY_KEY = {spec.key: spec for spec in STANDARD_TOPICS}
 
 # The old per-subject pages' keys, still on facts saved before they went.
 LEGACY_AREA_PREFIX = "area:"
-# Column widths of the stored rows (``models``): the topic, and the old area title rows.
+# Column width of a stored fact's topic (``models``).
 TOPIC_KEY_MAX = len(LEGACY_AREA_PREFIX) + 40
-AREA_TITLE_MAX = 80
-AREA_SUMMARY_MAX = 240
 FALLBACK_TOPIC = "notes"
 
 # Where a fact saved before documents existed belongs, by its type.

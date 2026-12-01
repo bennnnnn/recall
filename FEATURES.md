@@ -1138,8 +1138,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Sidebar controls** — search uses a translucent white surface and border; the
   user's profile photo or initials open Settings beside New chat.
 - ✅ **Sign out** — asks first.
-- ✅ **Data export** — exports profile and settings, chats and their messages, every memory row
-  and memory area, todos, attachments, daily usage, push devices (no token) and
+- ✅ **Data export** — exports profile and settings, chats and their messages, every memory row,
+  todos, attachments, daily usage, push devices (no token) and
   product events as JSON via the native share sheet (`GET /auth/me/export`). Shows a progress
   screen while the archive builds.
 - ✅ **Account deletion** — permanently deletes the account and all its data (`DELETE /auth/me`

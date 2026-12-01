@@ -63,10 +63,6 @@ def _empty_product_events_for_exports():
             AsyncMock(return_value=[]),
         ) as list_events,
         patch(
-            "app.modules.memory.repository.list_areas",
-            AsyncMock(return_value=[]),
-        ),
-        patch(
             "app.modules.account.export.usage_repo.list_for_user",
             AsyncMock(return_value=[]),
         ),

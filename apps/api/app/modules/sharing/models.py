@@ -18,7 +18,7 @@ SHARE_ID_MAX_CHARS = 64
 class ChatShare(Base):
     __tablename__ = "chat_shares"
     __table_args__ = (
-        # Settings → Shared links, newest first; an account delete (migration 0141).
+        # Settings → Shared links, newest first; an account delete (migration 0142).
         Index("ix_chat_shares_user_created", "user_id", "created_at"),
         # A chat delete (FK CASCADE).
         Index("ix_chat_shares_chat", "chat_id"),

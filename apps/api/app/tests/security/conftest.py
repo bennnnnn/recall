@@ -82,7 +82,6 @@ async def _seed(settings: Settings, storage_root: Path) -> tuple[UUID, UUID, Own
         Attachment,
         Chat,
         Memory,
-        MemoryArea,
         Message,
         PushToken,
         TodoItem,
@@ -130,7 +129,6 @@ async def _seed(settings: Settings, storage_root: Path) -> tuple[UUID, UUID, Own
             status="active",
         )
         session.add(memory)
-        session.add(MemoryArea(user_id=a.id, key=area_key, title=f"Project {secret}"))
 
         todo_topic = f"List {secret}"
         todo = TodoItem(user_id=a.id, content=f"buy {secret}", topic=todo_topic, sort_order=0)

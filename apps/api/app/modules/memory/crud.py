@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.exceptions import DomainError
 from app.gateways import embedding_gateway
-from app.models.orm import Memory, MemoryArea
+from app.models.orm import Memory
 from app.modules.memory import cache, locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.ops import normalize_memory_text
@@ -181,13 +181,8 @@ async def facts_for_export(
     return await memories_repo.list_after_id(session, user_id, after_id=after_id, limit=limit)
 
 
-async def areas_for_export(session: AsyncSession, user_id: UUID) -> list[MemoryArea]:
-    """The user's old area pages' title rows, by title (the data export)."""
-    return await memories_repo.list_areas(session, user_id)
-
-
 async def delete_user_rows(session: AsyncSession, user_id: UUID) -> None:
-    """Every fact, area and past-chat index row of a deleted account; no commit.
+    """Every fact and past-chat index row of a deleted account; no commit.
 
     ``account.lifecycle`` calls it under the user's row lock, the order memory's writers
     take, before the user row goes.
