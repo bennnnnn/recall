@@ -62,7 +62,7 @@ def test_list_memories_skips_consolidation_scan_when_already_locked():
         patch("app.modules.memory.enqueue_policy.jobs.enqueue", AsyncMock()) as enqueue_job,
         patch(
             "app.modules.memory.consolidation.facts_need_consolidation",
-            wraps=lambda memories: True,
+            wraps=lambda memories, **_kwargs: True,
         ) as scan_mock,
     ):
         client = TestClient(app)

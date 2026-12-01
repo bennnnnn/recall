@@ -40,7 +40,7 @@ def _add(memory_type: MemoryType, text: str, confidence: float = 0.9) -> MemoryF
 
 
 def _user() -> MagicMock:
-    return MagicMock(memory_enabled=True, memory_include_sensitive=False)
+    return MagicMock(memory_enabled=True, memory_include_sensitive=False, memory_edited_at=None)
 
 
 @pytest.fixture

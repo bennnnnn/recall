@@ -9,6 +9,7 @@ const mockFeedback = { error: jest.fn(), success: jest.fn(), warning: jest.fn() 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 let mockDocuments: MemoryDocument[] = [];
 let mockScanning = false;
+let mockFull = false;
 let mockLoading = false;
 let mockError = false;
 
@@ -65,6 +66,7 @@ jest.mock("@/features/memory/hooks/useMemoryDocuments", () => ({
   useMemoryDocuments: () => ({
     documents: mockDocuments,
     scanning: mockScanning,
+    full: mockFull,
     loading: mockLoading,
     error: mockError,
     load: mockLoad,
@@ -79,6 +81,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockToken = "token-a";
   mockScanning = false;
+  mockFull = false;
   mockLoading = false;
   mockError = false;
   mockDocuments = [
@@ -144,6 +147,16 @@ describe("MemoryScreen", () => {
     const ui = await render(<MemoryScreen />);
     expect(ui.getByTestId("memory-scanning")).toBeTruthy();
     expect(ui.queryByText("memory.empty_title")).toBeNull();
+  });
+
+  it("says when memory is full, and only then", async () => {
+    const roomy = await render(<MemoryScreen />);
+    expect(roomy.queryByTestId("memory-full")).toBeNull();
+    roomy.unmount();
+    mockFull = true;
+    const full = await render(<MemoryScreen />);
+    expect(full.getByTestId("memory-full")).toBeTruthy();
+    expect(full.getByText("memory.full")).toBeTruthy();
   });
 
   it("shows the empty state and starts a chat from it", async () => {

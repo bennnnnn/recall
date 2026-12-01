@@ -5,9 +5,10 @@ consolidation_workflow.py. Kept apart from the caching and locking
 machinery so the rules can be read and tested on their own.
 """
 
+import hashlib
 import logging
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Collection, Iterable
 from typing import Any
 
 from app.modules.memory.fact_quality import FactView, is_learning_line, texts_to_drop
@@ -68,12 +69,23 @@ def _mergeable(memory: Any) -> bool:
     return _active(memory) and bool(normalize_memory_text(text)) and not is_learning_line(text)
 
 
+def pair_key(left: str, right: str) -> str:
+    """Two facts' texts as one key, in either order: a pair the merge judged two things
+    (``consolidation_workflow``) is not asked about again."""
+    texts = sorted(normalize_memory_text(text).casefold() for text in (left, right))
+    return hashlib.sha256("\x00".join(texts).encode()).hexdigest()[:24]
+
+
 def duplicate_pairs[F](
-    facts: Iterable[F], *, newest: Callable[[F], Any] | None = None
+    facts: Iterable[F],
+    *,
+    newest: Callable[[F], Any] | None = None,
+    distinct: Collection[str] = (),
 ) -> list[tuple[F, F]]:
     """Each (kept, dropped) pair of duplicate facts: the same type and text, then a type's
     facts whose words are ``NEAR_DUP_JACCARD`` alike. ``newest`` orders each choice, the
-    newest kept; without it the facts' own order does.
+    newest kept; without it the facts' own order does. A near pair whose ``pair_key`` is in
+    ``distinct`` was judged two things before, and is no pair.
 
     The one rule: the job merges these pairs and the check that queues the job asks whether
     there are any. Written twice, the check counted lesson lines the job leaves alone, so a
@@ -107,12 +119,16 @@ def duplicate_pairs[F](
                 continue
             if tokens_jaccard(tokens[index], tokens[offset]) < NEAR_DUP_JACCARD:
                 continue
+            if distinct and pair_key(getattr(left, "text", ""), getattr(right, "text", "")) in (
+                distinct
+            ):
+                continue
             claimed.add(id(right))
             pairs.append((left, right))
     return pairs
 
 
-def facts_need_consolidation(memories: Iterable[Any]) -> bool:
+def facts_need_consolidation(memories: Iterable[Any], *, distinct: Collection[str] = ()) -> bool:
     """True when two active facts are duplicates (``duplicate_pairs``), or one should be
     dropped."""
     memory_list = list(memories)
@@ -121,7 +137,9 @@ def facts_need_consolidation(memories: Iterable[Any]) -> bool:
         for memory in memory_list
         if _active(memory) and normalize_memory_text(getattr(memory, "text", ""))
     ]
-    return bool(texts_to_drop(active_views)) or bool(duplicate_pairs(memory_list))
+    return bool(texts_to_drop(active_views)) or bool(
+        duplicate_pairs(memory_list, distinct=distinct)
+    )
 
 
 def extract_consolidation_anchors(text: str) -> frozenset[str]:

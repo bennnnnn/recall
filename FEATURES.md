@@ -858,8 +858,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   "don't bring up my divorce again" **mutes** the fact (kept, never injected, its past-chat
   snippets dropped); a do-not-mention preference is kept even when sensitive. "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. Explicit facts and hand edits are
-  never evicted by the 150 cap. "Never mind, forget I asked" drops the request, not a fact:
+  pointing to Settings → Memory: chat changes no setting but the theme. A forget or mute is done
+  before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
+  server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
+  and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing
+  new is saved and nothing is pushed out: the Memory page and a "remember" reply say memory is full. "Never mind, forget I asked" drops the request, not a fact:
   asking states nothing to save, while "forget I said I'm vegetarian" still forgets. Sweep
   look-alikes: `sweep_corpus/memory_controls.json`, `memory_recall.json`.
 - ✅ **Extraction hygiene** — only what the user's own lines state or clearly show (the
@@ -903,7 +906,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   menu's Edit).
 - ✅ **Typed memories** — `profile` · `preference` · `project` · `fact` · `focus` (grouping
   categories, not a 20-type taxonomy). Each row is one atomic fact (the old one-paragraph-per-type
-  unique constraint is gone). Cap **150 active** facts per user.
+  unique constraint is gone). Cap **150 active** facts per user; at the cap a new fact is not saved.
 - ✅ **Quality controls** — confidence threshold, de-duplication / pair-merge (newer fact
   wins), score-and-pack packing (never mid-fact prefix cut), identity core (the name and reply
   preferences). An add matches by exact text only.
@@ -946,7 +949,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   chat-history recall cannot bring a deleted fact back.
 - ✅ **Memory toggle** — off means no personal recall: no new learning, no saved facts in
   replies, no chat-history retrieval or indexing, no instant profile answers (saved facts
-  remain until deleted). **Include sensitive topics**, on for a new account since 2026-11-11. **Delete and turn off** is one
+  remain until deleted). **Include sensitive topics**, off for every account (owner, 2026-11-30): off, health, money, legal and similar facts are neither saved nor used, those saved while it was on included, unless the user asked Recall to remember one. **Delete and turn off** is one
   API.
 - 🔜 **Temporary Chat** — a thread that does not extract or inject long-term memory. Deferred;
   do not implement until this line is promoted.
