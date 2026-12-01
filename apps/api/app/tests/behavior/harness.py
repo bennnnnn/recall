@@ -403,6 +403,9 @@ def _hints_in(system: str, case: Case) -> set[str]:
     contract = pc.programming_lesson_contract(case.prompt)
     if contract and contract in system:
         found.add("programming_lesson")
+    # A language's code blocks asked for, by a lesson's contract or a learning plan's.
+    if "HARD PROGRAMMING-LESSON" in system or "runnable ```" in system:
+        found.add("programming_code")
     return found
 
 

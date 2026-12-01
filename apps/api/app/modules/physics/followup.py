@@ -13,7 +13,7 @@ import re
 from collections.abc import Sequence
 from typing import Any
 
-from app.modules.physics.ask import ask_clause, asked_phrases, asks
+from app.modules.physics.ask import QUANTITY, ask_clause, asked_phrases, asks
 from app.modules.physics.ask_words import _DIMENSIONLESS, _MONEY, _QUANTITIES
 from app.modules.physics.extract import extract_physics_intent, needs_physics
 from app.modules.physics.givens import ANGLE, PHYSICS_UNITS
@@ -138,8 +138,10 @@ def physics_followup_problem(query: str | None, recent: Sequence[Any]) -> str | 
     if value is not None:
         rewritten = _GIVENS.changed(prior, None, *value)
         if _held_fixed(prior):
-            return _kept_or_declined(prior, rewritten)
-        return None if rewritten is None or _ambiguous(prior, rewritten) else rewritten
+            rewritten = _kept_or_declined(prior, rewritten)
+        elif rewritten is not None and _ambiguous(prior, rewritten):
+            return None
+        return rewritten if _answers_the_line(prior, written, rewritten) else None
     return None if _held_fixed(prior) else _restated(prior, written)
 
 
@@ -242,6 +244,13 @@ def _restated(prior: str, written: str) -> str | None:
     kept = [d for d in map(_kept_dimension, same_quantities(written, _KEPT_NAMES)) if d]
     if not changed and not kept:
         return None
+    # A new length beside a new quantity asked is a changed given or a point of the same
+    # motion, and the two differ: "how much kinetic energy does it have at 4 m above the
+    # ground?" after a ball dropped from 10 m is no fall from 4 m (78.4 J) but 6 m fallen
+    # (117.6 J). A new time reads the same both ways ("what distance does it cover in 3 s?").
+    new_ask = {ask.dimension for ask in asks(written)} - _asked_dimensions(prior)
+    if new_ask and any(g.dimension == _dimension_of_phrase("length") for g in changed):
+        return None
     # Two new values of one kind ("from 10 m/s to 20 m/s") have no single earlier given
     # each takes the place of: replacing one after the other kept only the last.
     dimensions = [g.dimension for g in changed]
@@ -266,7 +275,24 @@ def _restated(prior: str, written: str) -> str | None:
     # Its ask clause alone ("how far then"): the rest of the line restates its values.
     # With none, the earlier asks stand, but not one the line keeps: it is a given now.
     ask = ask_clause(written) if asks(written) else _asks_left(prior, kept)
-    return _kept(prior, text, ask, kept, changed)
+    restated = _kept(prior, text, ask, kept, changed)
+    return restated if _answers_the_line(prior, written, restated) else None
+
+
+def _answers_the_line(prior: str, written: str, rewritten: str | None) -> bool:
+    """The rewritten problem's verified card answers every quantity the line names that
+    neither it nor the problem gives. "How much kinetic energy does it have at 4 m above the
+    ground?" after a dropped ball's speed kept the earlier ask, its own added after the
+    setup's last line: a verified 8.85 m/s under working that found 117.6 J (2026-12-01);
+    "and its kinetic energy if the mass was 3 kg?" names the energy with no verb."""
+    if rewritten is None:
+        return True
+    named: set[str | None] = {ask.dimension for ask in asks(written)}
+    named |= {_dimension_of_phrase(noun.group(0).lower()) for noun in QUANTITY.finditer(written)}
+    given = {g.dimension for text in (written, prior) for g in read_givens(text, PHYSICS_UNITS)}
+    asked = named - given - {None, _DIMENSIONLESS, _MONEY}
+    found = _results(rewritten) if asked else None
+    return found is None or asked <= {result.dimension for result in found}
 
 
 # The names a quantity said to stay the same goes by: the ask vocabulary, and a car's
