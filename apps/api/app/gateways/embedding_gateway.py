@@ -28,6 +28,7 @@ from app.core.config import Settings
 from app.core.redis import get_redis_client
 from app.core.vectors import EMBEDDING_DIM
 from app.gateways import llm_spend, mock_llm
+from app.gateways.openrouter_privacy import provider_preferences
 from app.models.model_catalog import get as get_model
 
 logger = logging.getLogger(__name__)
@@ -111,6 +112,8 @@ async def _embed_request(settings: Settings, texts: list[str]) -> list[list[floa
     kwargs: dict[str, Any] = {"api_key": api_key, "num_retries": 0, "max_retries": 0}
     if route.api_base:
         kwargs["api_base"] = route.api_base
+    if route.model.startswith("openrouter/"):
+        kwargs["extra_body"] = {"provider": provider_preferences()}
 
     cap = settings.embedding_input_max_chars
     try:

@@ -11,6 +11,7 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways import safe_fetch
 from app.gateways.http_client import get_pooled_client
+from app.gateways.openrouter_privacy import provider_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +47,7 @@ async def generate_via_openrouter(
         "prompt": prompt,
         "n": 1,
         "output_format": "png",
+        "provider": provider_preferences(),
     }
     if aspect_ratio:
         payload["aspect_ratio"] = aspect_ratio

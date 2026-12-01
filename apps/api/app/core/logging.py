@@ -199,6 +199,14 @@ def setup_logging(*, json_output: bool = False, level: str = "INFO") -> None:
     handler.addFilter(_PIIRedactFilter())
     root.addHandler(handler)
     root.setLevel(logging.getLevelName(level.upper()) if _known_level(level) else logging.INFO)
+    # httpx logs every outgoing request's full URL at INFO, and a URL can be what the user
+    # wrote: a compound name to PubChem, a link to preview, a place to look up. Its
+    # warnings (and httpcore's) still show.
+    for name in _URL_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
+
+
+_URL_LOGGERS = ("httpx", "httpcore")
 
 
 def _known_level(level: str) -> bool:
