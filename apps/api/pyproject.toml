@@ -17,8 +17,8 @@ dependencies = [
     "ddgs>=9.14.4,<10",
     "fastapi>=0.141.1,<0.143",
     "starlette>=1.3.1,<2",
-    "google-auth>=2.56.3,<2.63",
-    "httpx>=0.28.0,<0.29",
+    "google-auth>=2.56.3,<2.64",
+    "httpx>=0.28.0,<0.30",
     # litellm 1.106 imports the `mcp` package (only in its proxy/mcp extras) for any request
     # with tools, so every reply that offers web_search failed. Raise the bound only when
     # app/tests/gateways/test_litellm_tools_install.py passes on the new version.
@@ -55,7 +55,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "fakeredis>=2.37.0,<2.41",
-    "httpx>=0.28.0,<0.29",
+    "httpx>=0.28.0,<0.30",
     "hypothesis>=6.0,<7",
     "mypy>=2.3.0,<2.5",
     "pytest>=9.1.1,<10",

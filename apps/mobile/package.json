@@ -53,7 +53,7 @@
     "expo-status-bar": "58.0.4",
     "expo-updates": "58.0.20",
     "expo-web-browser": "58.0.7",
-    "i18next": "^27.2.7",
+    "i18next": "^27.2.10",
     "katex": "^0.19.1",
     "markdown-it": "^15.0.3",
     "markdown-it-task-lists": "^2.1.1",
@@ -129,12 +129,15 @@
       "compression": "1.8.2",
       "handlebars": "4.7.10",
       "browserslist": "4.28.7",
-      "node-forge": "1.4.3",
+      "node-forge": "1.4.4",
       "zod": "4.6.7",
       "deepmerge": "file:vendor/deepmerge",
       "glob@>=9.0.0 <14.0.6": "14.0.6",
       "minimatch@>=9.0.0 <11.0.9": "11.0.9",
-      "cross-spawn@7": "7.1.2"
+      "cross-spawn@7": "7.1.2",
+      "ws@7": "7.5.14",
+      "ws@8": "8.23.0",
+      "terser@5": "5.51.4"
     },
     "patchedDependencies": {
       "react-native-gesture-handler@3.3.0": "patches/react-native-gesture-handler@3.3.0.patch",
