@@ -176,6 +176,117 @@ def test_only_a_fact_about_the_user_is_kept(line, quote, fact, about, kept):
         assert grounding.reason.endswith("not the user")
 
 
+# What a request for writing hands over is that writing's material, not the user's word
+# about their life: "User's apartment has a broken heater", from an email they asked for,
+# was brought up in a reply about their diet (pre-launch test S8, 2026-12-01). What they
+# say before the ask, or in a line of its own, still counts.
+@pytest.mark.parametrize(
+    ("line", "quote", "fact", "kept"),
+    [
+        (
+            "Write an email to my landlord about the broken heater in my apartment",
+            "the broken heater in my apartment",
+            "User's apartment has a broken heater",
+            False,
+        ),
+        (
+            "Can you draft a letter to my landlord? The heater in my flat has been broken "
+            "for two weeks.",
+            "The heater in my flat has been broken for two weeks",
+            "User's flat heater has been broken for two weeks",
+            False,
+        ),
+        (
+            "Help me write an email to my son's teacher explaining he missed school",
+            "my son's teacher",
+            "User has a son",
+            False,
+        ),
+        (
+            "Write a sweet message for my sister's 30th birthday, she just moved to Toronto",
+            "she just moved to Toronto",
+            "User's sister lives in Toronto",
+            False,
+        ),
+        ("Write a short story about my dog Max", "my dog Max", "User has a dog named Max", False),
+        # The whole line quoted: it holds the ask.
+        (
+            "Write a text to my boss saying I'm sick today",
+            "Write a text to my boss saying I'm sick today",
+            "User has a boss",
+            False,
+        ),
+        (
+            "I'm a nurse in Denver. Can you write me a cover letter for a hospital job?",
+            "I'm a nurse in Denver",
+            "User is a nurse",
+            True,
+        ),
+        (
+            "I'm vegan, can you write a polite message declining her barbecue invite?",
+            "I'm vegan",
+            "User is vegan",
+            True,
+        ),
+        # No ask for writing: their own words, whatever they mention.
+        ("I write letters to my grandma every week", None, "User writes to their grandma", True),
+        ("I want to write a novel about my childhood", None, "User wants to write a novel", True),
+        ("I text my mom every day", None, "User texts their mom every day", True),
+    ],
+)
+def test_what_a_request_for_writing_hands_over_is_not_kept(line, quote, fact, kept):
+    lines = _lines(line)
+    grounding = ground_fact(
+        quote=quote or line,
+        fact=fact,
+        stated_as="own_life",
+        about="user",
+        lines=lines,
+        explicit_remember=False,
+    )
+    assert (grounding.line is lines[0]) is kept
+    if not kept:
+        assert grounding.reason == "its quote is what a request for writing hands over"
+
+
+def test_asking_to_remember_keeps_what_a_writing_request_says():
+    lines = _lines("Remember that my heater is broken and write my landlord an email about it")
+    source = grounded_source(
+        quote="my heater is broken",
+        fact="User's heater is broken",
+        stated_as="request",
+        about="user",
+        lines=lines,
+        explicit_remember=True,
+    )
+    assert source is lines[0]
+
+
+def test_a_writing_requests_material_is_dropped_from_a_whole_pass():
+    """The model's own_life label on the email's details does not keep them; the line
+    before the ask, said of themselves, does."""
+    line = "I teach chemistry. Write an email to my students' parents about Friday's trip"
+    lines = _lines(line)
+    ops = [
+        MemoryFactOp.model_validate(
+            {"op": "add", "type": "profile", "text": text, "quote": quote,
+             "stated_as": "own_life", "about": "user", "confidence": 0.9}
+        )
+        for text, quote in (
+            ("User teaches chemistry", "I teach chemistry"),
+            ("User's students have a trip on Friday", "my students' parents about Friday's trip"),
+        )
+    ]  # fmt: skip
+    transcript = f"User: {line}"
+    writes, _ = compose_writes(
+        MemorySnapshot(memory_enabled=True, include_sensitive=True, existing_facts={},
+                       prompt_facts=[]),
+        transcript, Asks.of(transcript), ops, chat_id=uuid4(), from_history=False,
+        min_confidence=0.4, sources=lines,
+    )  # fmt: skip
+    assert [write.text for write in writes] == ["User teaches chemistry"]
+
+
 def test_asking_to_remember_keeps_a_fact_about_the_world():
     lines = _lines("Remember that Lake Tana gets muddy in winter")
     source = grounded_source(

@@ -639,3 +639,51 @@ async def test_a_pass_reads_the_saved_facts_only_for_lines_the_model_sees(
             Settings(), user_id=uuid4(), chat_id=uuid4(), transcript=f"User: {line}"
         )
     assert (facts.await_count, revise.await_count) == ((1, 1) if reads_facts else (0, 0))
+
+
+@pytest.mark.asyncio
+async def test_a_pass_that_gives_way_to_a_forget_writes_nothing_and_keeps_its_lines():
+    """S7: "remember …", then "forget that" while this pass asks its model. The forget waits
+    on the lock this pass holds: the call stops, nothing is written, the lines stay unread
+    (no failed pass is counted), and the job runs again after a backoff."""
+    import asyncio
+
+    from app.modules.memory import locks
+    from app.modules.memory.extraction_workflow import extract_and_store_memories
+
+    user_id = uuid4()
+    await locks.note_user_write_waiting(user_id)
+
+    async def slow_model(*_args, **_kwargs):
+        await asyncio.sleep(30)
+
+    apply, failed = AsyncMock(), AsyncMock()
+    _, session_locals = _memory_extraction_sessions(count=2)
+    with (
+        patch("app.modules.memory.extraction_workflow.SessionLocal", side_effect=session_locals),
+        patch(
+            "app.modules.memory.extraction_workflow.users_repo.get_by_id",
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
+        ),
+        patch(
+            "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
+            AsyncMock(return_value=[]),
+        ),
+        patch("app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts", slow_model),
+        patch("app.modules.memory.extraction_workflow.apply_memory_facts", apply),
+        patch("app.modules.memory.extraction_workflow.note_failed_extract_pass", failed),
+    ):
+        outcome = await extract_and_store_memories(
+            Settings(memory_pass_yield_seconds=0),
+            user_id=user_id,
+            chat_id=uuid4(),
+            transcript="User: remember that I am studying for my grade 12 national exam in June",
+        )
+
+    assert outcome == "skipped_lock"
+    apply.assert_not_awaited()
+    failed.assert_not_awaited()

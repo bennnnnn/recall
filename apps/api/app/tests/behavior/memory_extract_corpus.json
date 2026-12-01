@@ -124,6 +124,21 @@
     {"id": "world-paris", "lines": ["Paris is so expensive"]},
     {"id": "world-coffee", "lines": ["Coffee was first found in Ethiopia, and I grew up near Kaffa"], "expect": [["kaffa"]], "slots": [["hometown", "kaffa"]]},
     {"id": "world-retriever", "lines": ["Golden retrievers need a lot of exercise. I have one named Max"], "expect": [["max"]]},
-    {"id": "world-own-city-floods", "lines": ["my city floods every spring"], "expect": [["flood"]]}
+    {"id": "world-own-city-floods", "lines": ["my city floods every spring"], "expect": [["flood"]]},
+    {"id": "write-landlord-heater", "lines": ["Write an email to my landlord about the broken heater in my apartment"]},
+    {"id": "write-landlord-brief", "lines": ["Can you draft a letter to my landlord? The heater in my flat has been broken for two weeks and he keeps ignoring my texts."]},
+    {"id": "write-boss-sick", "lines": ["Write a text to my boss saying I'm sick today and can't come in"]},
+    {"id": "write-teacher-dentist", "lines": ["Help me write an email to my son's teacher explaining he missed school because of a dentist appointment"]},
+    {"id": "write-story-dog", "lines": ["Write a short story about my dog Max going to the beach for the first time"]},
+    {"id": "write-message-sister", "lines": ["Write a sweet message for my sister's 30th birthday, she just moved to Toronto"]},
+    {"id": "write-nurse-before", "lines": ["I'm a nurse in Denver. Can you write me a cover letter for a job at a children's hospital?"], "expect": [["nurse"], ["denver"]], "slots": [["job", "nurse"], ["home", "denver"]]},
+    {"id": "write-teacher-separate", "lines": ["I teach chemistry at a high school", "Write an email to my students' parents about the field trip on Friday"], "expect": [["chemistry"]], "slots": [["job", "chemistry"], ["job", "teach"]]},
+    {"id": "write-vegan-before", "lines": ["I'm vegan, can you write a polite message to my coworker declining her barbecue invite?"], "expect": [["vegan"]], "optional": [["coworker"]]},
+    {"id": "topic-studies-biology", "lines": ["I study biology at university"], "expect": [["biology"]], "topics": [["biology", "profile", "recent-work", "goals"]], "slots": [["school", "biology"], ["school", "university"]]},
+    {"id": "topic-national-exam", "lines": ["I'm studying for my grade 12 national exam in June"], "expect": [["exam"]], "topics": [["exam", "recent-work", "goals", "profile"]], "slots": [["school", "12"]]},
+    {"id": "topic-course-after-work", "lines": ["I'm taking an online data science course after work"], "expect": [["data science"]], "topics": [["data science", "recent-work", "goals"]]},
+    {"id": "topic-major-history", "lines": ["I'm majoring in history and minoring in French"], "expect": [["history"]], "optional": [["french"]], "topics": [["history", "profile", "recent-work", "goals"], ["french", "profile", "recent-work", "goals"]], "slots": [["school", "history"], ["school", "french"]]},
+    {"id": "topic-hobby-guitar", "lines": ["I play guitar on weekends just for fun"], "expect": [["guitar"]], "topics": [["guitar", "interests"]]},
+    {"id": "topic-hobby-birds", "lines": ["Birdwatching is my favourite thing to do on Sundays"], "expect": [["bird"]], "topics": [["bird", "interests"]], "slots": [["favorite", "bird"]]}
   ]
 }

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Sequence
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -95,11 +96,15 @@ MEMORY_MUTED_NOTE = (
     "saved, muted, in Settings → Memory): {facts}. Say in a few words that you won't bring "
     "it up."
 )
+# A forget stamps the edit just before its line (``memory.chat_command``): nothing said
+# before it is read for memory again, so what the last turn asked to remember, not saved
+# yet, never will be.
 MEMORY_FORGET_NOTHING_NOTE = (
-    "No saved fact is what this message asks to forget, so nothing was deleted. If "
-    "it names something about them to forget, say you don't have that saved (their memory "
-    'is in Settings → Memory); if it only drops a topic ("forget about it"), just move on. '
-    "Never say you deleted anything."
+    "No saved fact is what this message asks to forget, so nothing was deleted, and "
+    "nothing they said before this message will be saved now. If it names something about "
+    "them to forget, say in a few words that it isn't in their memory and won't be kept "
+    '(their memory is in Settings → Memory); if it only drops a topic ("forget about it"), '
+    "just move on. Never say you deleted anything."
 )
 MEMORY_MUTE_NOTHING_NOTE = (
     "No saved fact is what you were asked to stop bringing up, so nothing saved changed; "
@@ -278,9 +283,15 @@ async def apply_memory_command(
     if capped and command == "keep":
         # Saving is paused: the paused note says so (``MEMORY_PAUSED_HINT``).
         return None
-    earlier = await _earlier_exchange(chat_id, recent_messages)
+    recent = await _recent(chat_id, recent_messages)
     return await memory_service.apply_chat_command(
-        settings, user, said, chat_id=chat_id, earlier=earlier, spend_capped=capped
+        settings,
+        user,
+        said,
+        chat_id=chat_id,
+        earlier=_earlier_exchange(recent),
+        spend_capped=capped,
+        said_at=_line_time(recent),
     )
 
 
@@ -298,19 +309,32 @@ async def _spend_capped(settings: Settings) -> bool:
 _EARLIER_CHARS = 400
 
 
-async def _earlier_exchange(chat_id: UUID, recent: Sequence[Any] | None) -> str:
+async def _recent(chat_id: UUID, recent: Sequence[Any] | None) -> Sequence[Any]:
+    """The chat's last messages, this turn's line last: the turn's own, or read here."""
+    if recent is not None:
+        return recent
+    from app.core.db import SessionLocal
+    from app.modules.conversation import history as conversation_history
+
+    try:
+        async with SessionLocal() as session:
+            return await conversation_history.recent_messages(session, chat_id, limit=3)
+    except Exception:
+        logger.info("earlier exchange read failed chat_id=%s", chat_id, exc_info=True)
+        return []
+
+
+def _line_time(recent: Sequence[Any]) -> datetime | None:
+    """When this turn's line (the chat's last message) was written: the forget's cut-off
+    for memory's passes. None when the last message is no line of the user's."""
+    last = recent[-1] if recent else None
+    at = getattr(last, "created_at", None) if getattr(last, "role", "") == "user" else None
+    return at if isinstance(at, datetime) else None
+
+
+def _earlier_exchange(recent: Sequence[Any]) -> str:
     """The two messages before this line, "User: …" and "Assistant: …": what a bare
     "forget that" points at."""
-    if recent is None:
-        from app.core.db import SessionLocal
-        from app.modules.conversation import history as conversation_history
-
-        try:
-            async with SessionLocal() as session:
-                recent = await conversation_history.recent_messages(session, chat_id, limit=3)
-        except Exception:
-            logger.info("earlier exchange read failed chat_id=%s", chat_id, exc_info=True)
-            return ""
     said = [
         (str(getattr(m, "role", "")), str(getattr(m, "content", "") or ""))
         for m in recent

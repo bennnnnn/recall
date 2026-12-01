@@ -1355,6 +1355,29 @@ def test_work_scope_reads_the_stack_and_what_the_user_builds():
         assert not any(unrelated in text for text in texts)
 
 
+@pytest.mark.parametrize(
+    ("text", "read"),
+    [
+        # A language whose name is an English word too counts only as the language.
+        ("Bini is restoring a ruby-red 1967 Mustang", False),
+        ("Bini is cleaning the rust off an old bike", False),
+        ("Bini is writing a report on Taylor Swift", False),
+        ("Bini is learning Rust", True),
+        ("Bini is writing a CLI in Rust", True),
+        ("Bini is building a Ruby on Rails app", True),
+        ("Bini builds iOS apps in Swift", True),
+    ],
+)
+def test_work_scope_reads_a_word_like_language_only_as_the_language(text, read):
+    from app.modules.memory.selection import select_work_memories
+
+    store = [*_store(), _fact("focus", text, topic="recent-work")]
+    texts = [
+        memory.text for memory in select_work_memories(store, Settings(memory_min_confidence=0.0))
+    ]
+    assert (text in texts) is read
+
+
 def test_work_scope_reads_a_project_an_old_area_page_still_holds():
     """Until the re-file runs, a fact under ``area:recall`` reads under Other: it is still
     what the user builds."""

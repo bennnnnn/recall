@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -114,17 +114,22 @@ async def delete_topic(
     return int(result.rowcount or 0)
 
 
-async def note_manual_edit(session: AsyncSession, user_id: UUID) -> None:
-    """Stamp a hand edit to memory; the caller commits.
+async def note_manual_edit(
+    session: AsyncSession, user_id: UUID, *, at: datetime | None = None
+) -> None:
+    """Stamp a hand edit to memory, now or ``at``; the caller commits.
 
-    The history scan reads only lines written after this stamp, so it cannot
-    bring back what the user removed or changed. Only background jobs read the
-    stamp, from the row itself, so it is not published to cached user copies
-    (``core/user_cache``).
+    Memory's passes read only lines written after this stamp, so they cannot bring back
+    what the user removed or changed. ``at`` (a chat "forget …": just before its line)
+    never moves an edit stamped later back. Only background jobs read the stamp, from the
+    row itself, so it is not published to cached user copies (``core/user_cache``).
     """
-    await session.execute(
-        update(User).where(User.id == user_id).values(memory_edited_at=datetime.now(UTC))
+    stamp = (
+        datetime.now(UTC)
+        if at is None
+        else func.greatest(func.coalesce(User.memory_edited_at, at), at)
     )
+    await session.execute(update(User).where(User.id == user_id).values(memory_edited_at=stamp))
 
 
 async def list_after_id(

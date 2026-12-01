@@ -144,9 +144,6 @@ async def _memory_job(turn: FinishedTurn) -> list[PostTurnJob]:
         "transcript": cap_text_head_tail(memory_transcript, _MEMORY_TRANSCRIPT_MAX_CHARS),
         "assistant_message_id": turn.turn_key,
     }
-    if saved.user_message_id is not None:
-        # Read even when a "forget …" this turn stamped a hand edit after it was written.
-        payload["user_message_id"] = str(saved.user_message_id)
     # Dedupe per assistant message. Lock-busy retries use `{stem}:lock{n}`.
     return [PostTurnJob("memory", payload, f"memory:{turn.turn_key}")]
 

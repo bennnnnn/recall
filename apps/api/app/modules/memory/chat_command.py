@@ -10,6 +10,15 @@ name them (``pass_writes.named_forget_deletes``), so a forget never waits on a b
 
 A "remember …" at the active-fact cap is told it can't be saved (``ops.grows_past_cap``).
 Best effort: any failure is "unavailable", and the reply says memory couldn't be changed.
+
+The last turn's memory pass may hold the write lock when "forget that" comes (pre-launch
+test S7: "remember …", then "forget that" 10-20 s later, and the fact stayed). The line
+waits for it (``memory_chat_command_lock_seconds``) while saying so: no background writer
+takes the lock meanwhile, and a pass still asking its model gives way after
+``memory_pass_yield_seconds`` and writes nothing (``locks``). A forget then stamps the
+user's hand edit just before its own line, removed or not: no pass reads a line written
+before it again, so the "remember …" line a pass gave way on, or had not read yet, can
+never save the fact back, while the forget's own line is still read.
 """
 
 from __future__ import annotations
@@ -17,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -48,9 +58,11 @@ logger = logging.getLogger(__name__)
 # "remember …" memory has no room for.
 ChatMemoryOutcome = Literal["removed", "nothing", "unavailable", "full"]
 
-# How long a chat line waits for another memory write (the last turn's pass) to finish.
-LOCK_TRIES = 12
+# How often a chat line tries the lock while another memory write (the last turn's pass)
+# holds it, for up to ``memory_chat_command_lock_seconds``.
 LOCK_WAIT_SECONDS = 0.25
+# The cut-off sits just before the line: a pass reads only lines written after it.
+_BEFORE_LINE = timedelta(microseconds=1)
 
 
 @dataclass(frozen=True)
@@ -71,9 +83,11 @@ async def apply_chat_command(
     chat_id: UUID,
     earlier: str = "",
     spend_capped: bool = False,
+    said_at: datetime | None = None,
 ) -> ChatMemoryDone | None:
     """Do what ``line`` tells memory to before the reply; None when it tells it nothing
-    this step does (a correction, a plain "remember …" with room: the post-turn pass)."""
+    this step does (a correction, a plain "remember …" with room: the post-turn pass).
+    ``said_at``: when the line was written, the forget's cut-off (now when unknown)."""
     command = memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
@@ -88,6 +102,7 @@ async def apply_chat_command(
             chat_id=chat_id,
             earlier=earlier,
             use_model=not spend_capped,
+            cutoff=said_at - _BEFORE_LINE if said_at is not None else None,
         )
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
@@ -115,8 +130,9 @@ async def _remove(
     chat_id: UUID,
     earlier: str,
     use_model: bool,
+    cutoff: datetime | None,
 ) -> ChatMemoryDone:
-    token = await _lock(user.id)
+    token = await _lock(user.id, settings.memory_chat_command_lock_seconds)
     if token is None:
         return ChatMemoryDone(command=command, outcome="unavailable")
     keeper = locks.keep_memory_write_lock(user.id, token)
@@ -132,18 +148,23 @@ async def _remove(
         writes = await _model_writes(settings, line, command, shown, earlier) if use_model else []
         if not writes:
             writes = _named_writes(line, command, saved, chat_id=chat_id, earlier=earlier)
+        if writes:
+            await apply_memory_facts(
+                settings,
+                user_id=user.id,
+                writes=writes,
+                session_factory=SessionLocal,
+                memories=memories_repo,
+                expected_facts=saved,
+                manual_edit=True,
+                edited_at=cutoff,
+                embed_timeout_seconds=settings.memory_instruct_embed_seconds,
+            )
+        elif command == "forget":
+            # Nothing saved yet: what the line before asked to keep must not be kept now.
+            await _stamp_edit(user.id, cutoff)
         if not writes:
             return ChatMemoryDone(command=command, outcome="nothing")
-        await apply_memory_facts(
-            settings,
-            user_id=user.id,
-            writes=writes,
-            session_factory=SessionLocal,
-            memories=memories_repo,
-            expected_facts=saved,
-            manual_edit=True,
-            embed_timeout_seconds=settings.memory_instruct_embed_seconds,
-        )
         async with SessionLocal() as session:
             after = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
     finally:
@@ -160,17 +181,36 @@ async def _remove(
     return ChatMemoryDone(command=command, outcome="removed" if gone else "nothing", facts=gone)
 
 
-async def _lock(user_id: UUID) -> str | None:
-    for attempt in range(LOCK_TRIES):
-        try:
-            token = await locks.take_memory_write_lock(user_id)
-        except RedisUnavailableError:
-            return None
-        if token:
-            return token
-        if attempt < LOCK_TRIES - 1:
+async def _lock(user_id: UUID, wait_seconds: float) -> str | None:
+    """The write lock, waited for while a background pass holds it; None past the wait or
+    with Redis down. While it waits it says so, so background writers step aside."""
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + wait_seconds
+    waiting = False
+    try:
+        while True:
+            try:
+                token = await locks.take_memory_write_lock(user_id)
+            except RedisUnavailableError:
+                return None
+            if token:
+                return token
+            if loop.time() >= deadline:
+                logger.warning("Chat memory command found memory busy user_id=%s", user_id)
+                return None
+            # Again each try: another forget that finished may have cleared the mark.
+            await locks.note_user_write_waiting(user_id)
+            waiting = True
             await asyncio.sleep(LOCK_WAIT_SECONDS)
-    return None
+    finally:
+        if waiting:
+            await locks.clear_user_write_waiting(user_id)
+
+
+async def _stamp_edit(user_id: UUID, cutoff: datetime | None) -> None:
+    async with SessionLocal() as session:
+        await memories_repo.note_manual_edit(session, user_id, at=cutoff)
+        await session.commit()
 
 
 async def _model_writes(

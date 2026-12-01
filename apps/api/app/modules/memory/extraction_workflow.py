@@ -29,6 +29,7 @@ from app.modules.memory.locks import (
     keep_memory_write_lock,
     release_memory_write_lock,
     stop_keeping,
+    unless_user_waits,
 )
 from app.modules.memory.pass_writes import (
     Asks,
@@ -49,8 +50,9 @@ from app.repositories import users as users_repo
 
 logger = logging.getLogger(__name__)
 
-# ``skipped_lock``: memory was busy, retry after a backoff. ``model_failed``: the
-# model gave no usable answer, so these lines were not read.
+# ``skipped_lock``: memory was busy (or the pass gave way to a forget the user waits on),
+# retry after a backoff. ``model_failed``: the model gave no usable answer, so these lines
+# were not read.
 ExtractOutcome = Literal["skipped_lock", "model_failed"] | None
 
 
@@ -128,17 +130,17 @@ async def extract_and_store_memories(
     user_id: UUID,
     chat_id: UUID,
     transcript: str,
-    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
-    """Learn from a chat's unread user lines (``transcript`` is the fallback).
-    ``own_line_id``: the turn's own line, read even if written before the last edit."""
+    """Learn from a chat's unread user lines (``transcript`` is the fallback), none written
+    before the user's last hand edit to memory: a "forget that" stamps it just before its
+    own line, so the line it forgets is never read again, even by the pass that gave way
+    to it."""
     return await _extract_pass(
         settings,
         user_id=user_id,
         chat_id=chat_id,
         transcript=transcript,
         from_history=False,
-        own_line_id=own_line_id,
     )
 
 
@@ -164,7 +166,6 @@ async def _extract_pass(
     chat_id: UUID,
     transcript: str,
     from_history: bool,
-    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
     try:
         lock_token = await acquire_memory_write_lock(user_id)
@@ -182,7 +183,6 @@ async def _extract_pass(
                 chat_id=chat_id,
                 transcript=transcript,
                 from_history=from_history,
-                own_line_id=own_line_id,
             )
         finally:
             stop_keeping(keeper)
@@ -226,12 +226,9 @@ async def _locked_pass(
     chat_id: UUID,
     transcript: str,
     from_history: bool,
-    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
     """One pass under the user's write lock: read, ask the model, write, move the cursor."""
-    read = await _read_pass_input(
-        user_id, chat_id, transcript, from_history=from_history, own_line_id=own_line_id
-    )
+    read = await _read_pass_input(user_id, chat_id, transcript, from_history=from_history)
     if read is None:
         return None
     if not read.lines.strip():
@@ -247,6 +244,9 @@ async def _locked_pass(
     result, outcome, advance = await _ask_model(
         settings, read, user_id=user_id, chat_id=chat_id, from_history=from_history
     )
+    if outcome == "skipped_lock":
+        # Gave way to a forget: nothing written, the cursor where it was.
+        return outcome
     ops = told_as_story(result) if result is not None else []
     writes, skipped = compose_writes(
         read.snapshot,
@@ -293,7 +293,6 @@ async def _read_pass_input(
     transcript: str,
     *,
     from_history: bool,
-    own_line_id: UUID | None = None,
 ) -> _PassInput | None:
     """The snapshot and the lines to read; None when memory is off.
 
@@ -316,7 +315,6 @@ async def _read_pass_input(
                 fallback_transcript=transcript,
                 # Read under the write lock, like the history scan's cut-off.
                 newer_than=user.memory_edited_at,
-                own_line_id=own_line_id,
             )
         lines = without_reset_requests(read.transcript)
         read = replace(read, transcript=lines)
@@ -329,16 +327,23 @@ async def _ask_model(
     settings: Settings, read: _PassInput, *, user_id: UUID, chat_id: UUID, from_history: bool
 ) -> tuple[MemoryFactUpdateResult | None, ExtractOutcome, bool]:
     """The model's answer, the pass outcome, and whether the cursor may move past these
-    lines."""
-    result = await memory_llm.revise_memory_facts(
-        settings,
-        read.lines,
-        existing_facts=read.snapshot.prompt_facts,
-        from_history=from_history,
-        earlier=read.context,
-        # An earlier chat's "next Friday" was said on another day: no date places it.
-        today=None if from_history else memory_llm.local_today(read.snapshot.user_timezone),
+    lines. A forget the user waits on stops the call (``skipped_lock``): the reply waits on
+    the lock this pass holds."""
+    finished, result = await unless_user_waits(
+        user_id,
+        memory_llm.revise_memory_facts(
+            settings,
+            read.lines,
+            existing_facts=read.snapshot.prompt_facts,
+            from_history=from_history,
+            earlier=read.context,
+            # An earlier chat's "next Friday" was said on another day: no date places it.
+            today=None if from_history else memory_llm.local_today(read.snapshot.user_timezone),
+        ),
+        after_seconds=settings.memory_pass_yield_seconds,
     )
+    if not finished:
+        return None, "skipped_lock", False
     if result is not None:
         if not from_history:
             await clear_failed_extract_passes(user_id, chat_id)

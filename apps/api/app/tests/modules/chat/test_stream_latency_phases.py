@@ -8,6 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat import stream_status
 from app.modules.chat.stream_accum import StreamAccum
 from app.modules.chat.stream_paths import run_llm_token_stream
 from app.modules.chat.stream_pipeline import stream_and_finalize
@@ -102,3 +103,34 @@ async def test_instant_reply_does_not_report_tool_or_gateway_wait():
     await stream.aclose()
     assert "tool_loop_start" not in timing._phases_ms
     assert "gateway_request_start" not in timing._phases_ms
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "slow", "shown"),
+    [
+        ("forget that I use React", True, ["preparing"]),
+        ("forget that I use React", False, []),
+        ("stop mentioning my job", True, ["preparing"]),
+        # Any other turn shows no "getting ready", however long its prompt takes.
+        ("what should I cook tonight?", True, []),
+    ],
+)
+async def test_a_forget_waiting_on_memory_shows_it_is_getting_ready(line, slow, shown):
+    """S7: a forget may wait for the last turn's memory pass to let go of the lock."""
+    from app.modules.chat.turn_prep.context import TurnRequest, _waits_on_memory
+
+    async def prompt() -> list[dict[str, str]]:
+        if slow:
+            await asyncio.sleep(0.1)
+        return []
+
+    on_status = AsyncMock()
+    request = TurnRequest(
+        user_id=uuid4(), chat_id=uuid4(), content=line, model="free-chat",
+        client_timezone=None, client_location=None, client_latitude=None,
+        client_longitude=None, on_status=on_status,
+    )  # fmt: skip
+    with patch.object(stream_status, "SLOW_STEP_SECONDS", 0.02):
+        assert await _waits_on_memory(request, prompt()) == []
+    assert [call.args[0] for call in on_status.await_args_list] == shown

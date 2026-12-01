@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable
 from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import TYPE_CHECKING, Any
@@ -16,8 +17,10 @@ from app.exceptions import ChatNotFoundError
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models import model_catalog
 from app.models.orm import User
+from app.modules import memory as memory_service
 from app.modules.billing import plan as plan_service
 from app.modules.chat.prompt_builder import PromptStats, build_prompt_messages
+from app.modules.chat.stream_status import announced_if_slow
 from app.modules.chat.turn_prep.augment import Augmentation, augment_after_prompt
 from app.modules.chat.turn_prep.instant import recurring_pay_reply, resolve_instant_reply
 from app.modules.chat.turn_prep.mode import classify_turn_mode
@@ -446,6 +449,15 @@ def _turn_plan(content: str, settings: Settings) -> TurnPlan:
     return reading.plan
 
 
+def _waits_on_memory[T](request: TurnRequest, prompt: Awaitable[T]) -> Awaitable[T]:
+    """A "forget …" or "stop mentioning …" is done before the reply and may wait for the
+    last turn's memory pass to let go (``memory.chat_command``): when its prompt takes a
+    moment, the phone says it is getting ready. No other turn shows that."""
+    if memory_service.memory_command(request.content) not in ("forget", "mute"):
+        return prompt
+    return announced_if_slow(prompt, request.on_status, "preparing")
+
+
 async def build_stream_prompt_context(
     request: TurnRequest, settings: Settings, redis: Redis
 ) -> TurnPromptBundle:
@@ -482,29 +494,30 @@ async def build_stream_prompt_context(
     # More than one request: each is answered (``intents``), and the prompt says how.
     plan = _turn_plan(request.content, settings)
     # Phase A: prompt + instant-reply + fallback-health share no data.
+    prompt_build = build_prompt_messages(
+        user,
+        chat.id,
+        settings,
+        summary=chat.summary,
+        chat=chat,
+        stats=stats,
+        query_text=request.content,
+        minimal_personal_context=mode.minimal_personal,
+        lightweight=mode.lightweight,
+        rich_context=mode.rich_context,
+        advice_memory=mode.advice_memory,
+        client_timezone=request.client_timezone,
+        prompt_location=geo.prompt_place(identity.local_tz),
+        omit_message_ids=request.omit_message_ids,
+        probe_attachment_rag=request.probe_attachment_rag,
+        recent_messages=request.recent_messages,
+        current_user_message_id=request.current_user_message_id,
+        prior_count=request.prior_count,
+        turn_plan=plan if plan.multi else None,
+        holds_attachment=request.holds_attachment,
+    )
     prompt_messages, instant_reply, (fallback_models, half_open), extras = await gather_or_cancel(
-        build_prompt_messages(
-            user,
-            chat.id,
-            settings,
-            summary=chat.summary,
-            chat=chat,
-            stats=stats,
-            query_text=request.content,
-            minimal_personal_context=mode.minimal_personal,
-            lightweight=mode.lightweight,
-            rich_context=mode.rich_context,
-            advice_memory=mode.advice_memory,
-            client_timezone=request.client_timezone,
-            prompt_location=geo.prompt_place(identity.local_tz),
-            omit_message_ids=request.omit_message_ids,
-            probe_attachment_rag=request.probe_attachment_rag,
-            recent_messages=request.recent_messages,
-            current_user_message_id=request.current_user_message_id,
-            prior_count=request.prior_count,
-            turn_plan=plan if plan.multi else None,
-            holds_attachment=request.holds_attachment,
-        ),
+        _waits_on_memory(request, prompt_build),
         resolve_instant_reply(request, identity, settings, redis, plan),
         _fallback_models(
             user,

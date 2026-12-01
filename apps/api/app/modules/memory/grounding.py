@@ -13,6 +13,10 @@ server's, no IO:
 - a gender, age, religion or relationship is said by the user about themselves, in a line
   that speaks in the first person: "With female", picking a voice, is no gender;
 - only what the user stated about their own life is kept, unless they asked to remember it;
+- never what a request for writing hands over ("write my landlord an email about the
+  broken heater in my flat"): the words after the line asks for an email, a letter, a
+  message, a story or an edit are that writing's material. What the user says before the
+  ask ("I'm a nurse, write me a cover letter"), or in a line of its own, still counts;
 - and only a fact about the user or something of theirs (the model's ``about``): a place,
   a thing or the world in their words, with no part of them in it, is not theirs to keep.
 
@@ -26,7 +30,8 @@ The owner's memory held "User is a lawyer", a 97-year-old wife, a job at Uber an
 from one provocative story, and "User is male (7M)" (2026-11-20); then "User's name is
 Binne" from "Why did you write my name in lower case" and "User identifies as female" from
 "With female" (2026-11-21); then "Lake Tana becomes muddy in winter" beside the plans for
-a fishing company on it (2026-11-28).
+a fishing company on it (2026-11-28). "User's apartment has a broken heater", from an
+email the user asked for, was brought up in a reply about their diet (2026-12-01).
 """
 
 from __future__ import annotations
@@ -40,7 +45,8 @@ from uuid import UUID
 from app.modules.memory.name_claim import assigned_user_names
 from app.modules.memory.slots import asked_about_themselves, frame_words, sensitive_slots
 from app.modules.memory.user_name import user_name_given
-from app.services.text_normalize import straighten_apostrophes
+from app.modules.turn_reading.writing_kind import writing_ask_start
+from app.services.text_normalize import collapse_ws, straighten_apostrophes
 
 # How a fact was said (``schemas.MemoryFactOp.stated_as``): only this one is kept.
 OWN_LIFE = "own_life"
@@ -87,10 +93,14 @@ def _words(text: str) -> list[str]:
     return _WORD.findall(_fold(text))
 
 
+def _quote_parts(quote: str | None) -> list[str]:
+    parts = [_fold(part).strip(" \"'.,!?;:") for part in _ELLIPSIS.split(quote or "")]
+    return [part for part in parts if part]
+
+
 def quoted_line(quote: str | None, lines: Sequence[SourceLine]) -> SourceLine | None:
     """The line the quote is copied from; parts joined by "..." must all be in it."""
-    parts = [_fold(part).strip(" \"'.,!?;:") for part in _ELLIPSIS.split(quote or "")]
-    parts = [part for part in parts if part]
+    parts = _quote_parts(quote)
     if not parts:
         return None
     for line in lines:
@@ -98,6 +108,21 @@ def quoted_line(quote: str | None, lines: Sequence[SourceLine]) -> SourceLine | 
         if all(part in body for part in parts):
             return line
     return None
+
+
+def said_before_writing_ask(quote: str | None, line: str) -> bool:
+    """Whether the quote is the user's own word, not a request's material: said before the
+    line asks for something written (``turn_reading.writing_kind.writing_ask_start``), or
+    in a line that asks for none. "Write an email to my landlord about the broken heater"
+    hands the heater over for the email; "I'm vegan, can you write a message declining her
+    barbecue invite?" says they are vegan first."""
+    text = collapse_ws(line)
+    ask = writing_ask_start(text)
+    if ask is None:
+        return True
+    before = _fold(text[:ask])
+    parts = _quote_parts(quote)
+    return bool(parts) and all(part in before for part in parts)
 
 
 def _latin(word: str) -> bool:
@@ -250,6 +275,8 @@ def ground_fact(
     line = quoted_line(quote, lines)
     if line is None:
         return Grounding(None, "its quote is in none of the user's lines")
+    if not explicit_remember and not said_before_writing_ask(quote, line.text):
+        return Grounding(None, "its quote is what a request for writing hands over")
     if not quote_holds_fact(quote or "", fact, english=english):
         return Grounding(None, "its quote does not say it")
     if not quote_gives_answer(quote or "", fact, slot=slot, english=english, named=named):

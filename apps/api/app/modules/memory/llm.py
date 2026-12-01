@@ -29,12 +29,16 @@ _TOPIC_HINTS = {
     "from, languages they speak",
     "preferences": "how they want replies (length, tone, format, pushback) and how they "
     "like to learn or use the app",
-    "interests": "hobbies and interests outside work that they come back to",
+    "interests": "hobbies and interests they come back to outside work and school, for "
+    "fun. A subject they study, a course or an exam is school work, never an interest",
     "tech-stack": "languages, frameworks, tools, and services they use in their own work",
     "schedule": "standing routines and working hours only. A todo, reminder, "
-    "appointment, flight, or one-off errand is not memory",
-    "recent-work": "what they are working on lately",
-    "goals": "what they are working toward: career, learning, health, life",
+    "appointment, flight, or one-off errand is not memory, and a course or exam is "
+    "recent-work or goals",
+    "recent-work": "what they are working on or studying lately: a project at work, the "
+    "subjects and courses they study, an exam they are preparing for",
+    "goals": "what they are working toward: career, a degree or exam to pass, learning, "
+    "health, life",
     "side-projects": "ideas and smaller things they build",
     "notes": "anything else durable",
 }

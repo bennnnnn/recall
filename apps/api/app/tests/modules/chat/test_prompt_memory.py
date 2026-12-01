@@ -6,6 +6,7 @@ past-chat recall), M16 (no record of an earlier chat), M17 (a failed read is sai
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -497,3 +498,31 @@ async def test_a_forget_under_the_spend_cap_still_forgets_and_says_so():
     )
     assert prompt_memory.memory_done_note(done) in system
     assert prompt_memory.MEMORY_PAUSED_HINT not in system
+
+
+_SAID_AT = datetime(2026, 12, 1, 9, 0, 20, tzinfo=UTC)
+
+
+@pytest.mark.asyncio
+async def test_a_forget_is_given_its_own_lines_time_for_the_cut_off():
+    """S7: the forget stamps the edit just before its own line, so the "remember …" line
+    before it is never read again and the forget line still is."""
+    apply = AsyncMock(return_value=ChatMemoryDone(command="forget", outcome="removed"))
+    await _system_prompt(
+        "forget that I am studying for the national exam",
+        apply=apply,
+        saved_rows=[
+            SimpleNamespace(
+                role="user",
+                content="remember that I am studying for my grade 12 national exam in June",
+                created_at=_SAID_AT - timedelta(seconds=20),
+            ),
+            SimpleNamespace(role="assistant", content="Got it!", created_at=_SAID_AT),
+            SimpleNamespace(
+                role="user",
+                content="forget that I am studying for the national exam",
+                created_at=_SAID_AT,
+            ),
+        ],
+    )
+    assert apply.await_args.kwargs["said_at"] == _SAID_AT

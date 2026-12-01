@@ -20,20 +20,28 @@ from app.modules.memory.facts import (
 from app.modules.memory.lexical import overlap, terms
 from app.modules.memory.text import is_food_or_diet_memory_text, is_food_or_diet_query
 from app.modules.memory.topics import LEGACY_AREA_PREFIX, fact_topic
+from app.modules.turn_reading.teaching import programming_tag
 
 # Topics that hold what the user builds.
 _WORK_TOPICS = frozenset({"side-projects", "recent-work"})
-# A fact about software the user builds or runs: its words, or a technology it names.
+# A fact about software the user builds or runs: its words, or a technology it names. A
+# language whose name is an English word too ("swift", "rust", "ruby", "go") counts only as
+# the language (``turn_reading.teaching.programming_tag``): "User is restoring a ruby-red
+# Mustang" and "User removes rust from an old bike" are no software.
 _WORK_CUE = re.compile(
     r"\b(?:apps?|application|apis?|backend|front-?end|website|web ?app|code|codebase|repo|"
     r"software|startup|saas|mvp|platform|develop(?:s|ing|er|ment)?|program(?:s|ming|mer)?|"
     r"engineer(?:s|ing)?|tech ?stack|server|database|deploy\w*|frameworks?|library|sdk|"
     r"extension|bot|react|native|expo|fastapi|django|flask|rails|laravel|spring|node(?:\.?js)?|"
-    r"next\.?js|vue|angular|svelte|flutter|swiftui|swift|kotlin|python|javascript|typescript|"
-    r"java|golang|rust|ruby|php|postgres(?:ql)?|mysql|sqlite|mongodb|redis|supabase|firebase|"
+    r"next\.?js|vue|angular|svelte|flutter|swiftui|kotlin|python|javascript|typescript|"
+    r"java|golang|php|postgres(?:ql)?|mysql|sqlite|mongodb|redis|supabase|firebase|"
     r"neon|aws|gcp|azure|vercel|docker|kubernetes|graphql|tailwind)\b",
     re.IGNORECASE,
 )
+
+
+def _reads_as_software(text: str) -> bool:
+    return _WORK_CUE.search(text) is not None or programming_tag(text) is not None
 
 
 def _confidence_value(memory: Memory) -> float:
@@ -195,7 +203,7 @@ def select_work_memories(
         legacy_area = str(getattr(memory, "topic", "") or "").startswith(LEGACY_AREA_PREFIX)
         if topic == "tech-stack":
             stack.append(memory)
-        elif (topic in _WORK_TOPICS or legacy_area) and _WORK_CUE.search(memory.text):
+        elif (topic in _WORK_TOPICS or legacy_area) and _reads_as_software(memory.text):
             built.append(memory)
     stack.sort(key=fallback_score, reverse=True)
     built.sort(key=fallback_score, reverse=True)

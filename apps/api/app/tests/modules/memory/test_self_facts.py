@@ -84,3 +84,13 @@ def test_model_health_label_blocks_the_fallback() -> None:
 def test_assistant_line_is_ignored() -> None:
     transcript = "Assistant: You are working on a secret project\nUser: thanks"
     assert stated_self_facts(transcript) == []
+
+
+def test_work_said_inside_a_request_for_writing_is_the_writings() -> None:
+    """S8: "Write a text to my boss saying I'm working on …" is the text's content."""
+    assert (
+        stated_self_facts("User: Write a text to my boss saying I'm working on the Q3 report") == []
+    )
+    assert stated_self_facts(
+        "User: I'm working on a recipe app. Can you write a launch post for it?"
+    ) == [("project", "User is working on a recipe app", "a recipe app")]

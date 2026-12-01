@@ -11,7 +11,7 @@ from uuid import UUID
 
 from app.modules.memory.fact_quality import is_one_off_schedule_fact
 from app.modules.memory.facts import should_skip_sensitive_persist
-from app.modules.memory.grounding import SourceLine, line_saying
+from app.modules.memory.grounding import SourceLine, line_saying, said_before_writing_ask
 from app.modules.memory.ops import normalize_memory_text
 from app.modules.memory.text import classify_memory_sensitivity
 from app.modules.memory.writes_repository import MemoryFactWrite
@@ -189,7 +189,8 @@ def stated_self_facts(transcript: str) -> list[tuple[str, str, str]]:
         folded = _fold(line)
         index = 0 if prefix == _BARE_AM_PREFIX else folded.find(prefix)
         obj = _cut_object(line[index + len(prefix) :])
-        if _skip_object(obj):
+        if _skip_object(obj) or not said_before_writing_ask(prefix + obj, line):
+            # "Write my boss an email saying I'm working on the Q3 report": the email's.
             continue
         text = template.format(object=obj)
         key = normalize_memory_text(text).casefold()
