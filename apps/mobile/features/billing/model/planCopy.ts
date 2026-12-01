@@ -67,6 +67,20 @@ export function perMonthLine(pkg: { period: BillingPeriod; pricePerMonth?: strin
   return t("upgrade.per_month_billed_yearly", { price: pkg.pricePerMonth });
 }
 
+/**
+ * "$7.99 / month after 3 days free": what a trial then costs, the page's main price line.
+ * The store charges that price on its own when the trial ends, so it is said larger than
+ * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). None
+ * without a trial: the timeline's own first row is then the price.
+ */
+export function trialPriceLine(
+  pkg: { priceString: string; period: BillingPeriod; trial?: FreeTrial } | undefined,
+  t: Translate,
+): string | null {
+  if (!pkg?.trial) return null;
+  return t("upgrade.price_after_trial", { price: priceWithPeriod(pkg, t), trial: trialText(pkg.trial, t) });
+}
+
 /** "7 days free", "1 month free". */
 function trialText(trial: FreeTrial, t: Translate): string {
   return t(`upgrade.trial_${trial.unit}`, { count: trial.count });

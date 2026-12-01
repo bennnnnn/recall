@@ -228,7 +228,9 @@ async def _authorize_generation(
     if await quota_service.global_spend_exceeded(redis, settings):
         if quota_service.user_spend_reached():
             raise ImageGenerationError(
-                quota_service.USER_SPEND_CAP_MESSAGE, status_code=429, code="user_spend_cap"
+                quota_service.said_on_their_clock(quota_service.USER_SPEND_CAP_MESSAGE, user),
+                status_code=429,
+                code="user_spend_cap",
             )
         raise ImageGenerationError(
             quota_service.IMAGE_GENERATION_SPEND_CAP_MESSAGE, status_code=429, code="spend_cap"

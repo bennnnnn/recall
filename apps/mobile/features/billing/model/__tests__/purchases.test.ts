@@ -34,6 +34,7 @@ jest.mock("react-native-purchases", () => {
     restorePurchases: jest.fn(),
     getCustomerInfo: jest.fn(),
     checkTrialOrIntroductoryPriceEligibility: jest.fn(),
+    getProducts: jest.fn(async () => []),
     INTRO_ELIGIBILITY_STATUS: { INTRO_ELIGIBILITY_STATUS_ELIGIBLE: 2 },
     addCustomerInfoUpdateListener: jest.fn(
       (l: (info: { entitlements: { active: Record<string, unknown> } }) => void) => {
@@ -58,6 +59,7 @@ jest.mock("react-native-purchases", () => {
 
 import {
   configurePurchases,
+  currentStoreTrial,
   freeTrialOf,
   getPlanPackages,
   isPurchaseCancelled,
@@ -67,8 +69,11 @@ import {
   recheckPendingPurchase,
   registerPlanChangeListener,
   restorePurchases,
+  renewalPriceOf,
   signOutRevenueCat,
+  storeTrialOf,
   subscribeStoreReady,
+  subscriptionManagementUrl,
 } from "@/features/billing/model/purchases";
 import { heldPurchase as purchasePending } from "@/features/billing/model/heldPurchase";
 
@@ -406,5 +411,79 @@ describe("freeTrialOf", () => {
   it("is no trial when the first period costs anything, or there is none", () => {
     expect(freeTrialOf(intro(1.99, "WEEK", 1))).toBeUndefined();
     expect(freeTrialOf(null)).toBeUndefined();
+  });
+});
+
+describe("the store's free trial", () => {
+  const ENDS = Date.UTC(2026, 11, 3, 15, 0);
+  const trialing = (extra: Record<string, unknown> = {}) => ({
+    entitlements: {
+      active: {
+        pro: { periodType: "TRIAL", willRenew: true, expirationDateMillis: ENDS, productIdentifier: "recall_monthly", ...extra },
+      },
+    },
+  });
+
+  it("ends when the store says, not three days from this phone's clock", () => {
+    expect(storeTrialOf(trialing())).toEqual({ ends: new Date(ENDS), productId: "recall_monthly", planId: null });
+  });
+
+  it.each([
+    ["cancelled: the store will charge nothing", { willRenew: false }],
+    ["converted to a paid period", { periodType: "NORMAL" }],
+    ["with no expiry", { expirationDateMillis: null }],
+  ])("is no trial to remind of once %s", (_case, extra) => {
+    expect(storeTrialOf(trialing(extra))).toBeNull();
+  });
+
+  it("is none once the entitlement expired", () => {
+    expect(storeTrialOf({ entitlements: { active: {} } })).toBeNull();
+  });
+
+  it("is read from the store's current customer info", async () => {
+    purchasesMod.default.getCustomerInfo.mockResolvedValueOnce(trialing());
+    await expect(currentStoreTrial()).resolves.toEqual({ ends: new Date(ENDS), productId: "recall_monthly", planId: null });
+  });
+
+  it("renews at the trial's own product's price and period, as the store sells it", async () => {
+    purchasesMod.default.getProducts.mockResolvedValueOnce([
+      { identifier: "recall_pro:monthly", priceString: "7,99 €", subscriptionPeriod: "P1M" },
+      { identifier: "recall_pro:yearly", priceString: "59,99 €", subscriptionPeriod: "P1Y" },
+    ]);
+    await expect(renewalPriceOf({ ends: new Date(ENDS), productId: "recall_pro", planId: "yearly" })).resolves.toEqual({
+      priceString: "59,99 €",
+      period: "yearly",
+    });
+    expect(purchasesMod.default.getProducts).toHaveBeenCalledWith(["recall_pro"]);
+  });
+
+  it("is said on every store update, the first at registration too, though the plan stays", async () => {
+    const trials: ({ ends: Date } | null)[] = [];
+    const plans: string[] = [];
+    const cleanup = await registerPlanChangeListener((plan) => plans.push(plan), (trial) => trials.push(trial));
+    purchasesMod.default.__fire(trialing());
+    purchasesMod.default.__fire(trialing({ willRenew: false }));
+    expect(trials.map((trial) => trial?.ends ?? null)).toEqual([new Date(ENDS), null]);
+    // The cancelled trial is still Pro until it ends: no plan change, yet the reminder goes.
+    expect(plans).toEqual(["pro"]);
+    cleanup?.();
+  });
+});
+
+describe("subscriptionManagementUrl", () => {
+  it("opens the store that billed the subscription", async () => {
+    purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({
+      entitlements: { active: {} },
+      managementURL: "https://play.google.com/store/account/subscriptions",
+    });
+    await expect(subscriptionManagementUrl()).resolves.toBe("https://play.google.com/store/account/subscriptions");
+  });
+
+  it.each([
+    ["has none (a promotional grant)", null],
+    ["is no web page", "itms-apps://apps.apple.com/account/subscriptions"],
+  ])("leaves the platform's page to the caller when the store %s", async (_case, managementURL) => {
+    purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({ entitlements: { active: {} }, managementURL });
+    await expect(subscriptionManagementUrl()).resolves.toBeNull();
   });
 });

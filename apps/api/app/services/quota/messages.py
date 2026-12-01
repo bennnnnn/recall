@@ -1,10 +1,14 @@
+from datetime import UTC, datetime, time, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from app.models.orm import User
 from app.modules.billing.entitlements import is_paid
 
 # Plan names are the app's to show (i18n); server copy says "upgrade", never a
 # plan name, and never a number that config owns.
 # Shown when the daily quota is exhausted — avoid internal "token" wording.
-# Counters reset at midnight UTC (not the user's local timezone).
+# Counters reset at midnight UTC (not the user's local timezone); each message says that
+# moment on the user's own clock where their zone is known (``said_on_their_clock``).
 QUOTA_EXCEEDED_MESSAGE_FREE = (
     "You've used up today's free limit. Upgrade for more — or try again after midnight UTC."
 )
@@ -76,15 +80,45 @@ CHAT_SPEND_CAP_MESSAGE = (
     "Recall is at capacity for today, so new messages are paused. Try again after midnight UTC."
 )
 
-# The user's own daily dollar ceiling (every feature together): their paid work stops,
+# The user's own daily dollar ceiling (every feature together but live talk): their paid work stops,
 # nobody else's. Code ``user_spend_cap`` on every surface, which the phone words itself.
 USER_SPEND_CAP_MESSAGE = (
     "You've reached today's usage limit for your account. It resets after midnight UTC."
 )
 
 
+_UTC_RESET = "midnight UTC"
+
+
+def reset_on_their_clock(zone_name: object, now: datetime | None = None) -> str:
+    """When today's limits renew (the next UTC midnight) on the user's clock: "7:00 PM", or
+    with its day when that falls on their next day ("Tue 7:00 PM"; New York at 8:30 PM
+    would read a time already past). "midnight UTC" with no zone, or UTC itself."""
+    if not isinstance(zone_name, str) or zone_name.strip() in {"", "UTC", "Etc/UTC"}:
+        return _UTC_RESET
+    try:
+        zone = ZoneInfo(zone_name.strip())
+    except (ZoneInfoNotFoundError, ValueError):
+        return _UTC_RESET
+    now_utc = (now or datetime.now(UTC)).astimezone(UTC)
+    reset = datetime.combine(now_utc.date() + timedelta(days=1), time(), UTC).astimezone(zone)
+    clock = f"{reset.hour % 12 or 12}:{reset.minute:02d} {'AM' if reset.hour < 12 else 'PM'}"
+    return clock if reset.date() == now_utc.astimezone(zone).date() else f"{reset:%a} {clock}"
+
+
+def said_on_their_clock(message: str, user: User | None) -> str:
+    """*message* with its "midnight UTC" on *user*'s clock (``reset_on_their_clock``)."""
+    if _UTC_RESET not in message:
+        return message
+    try:
+        zone = user.timezone if user is not None else None
+    except AttributeError:  # a caller's stand-in user with no zone: the server's words
+        zone = None
+    return message.replace(_UTC_RESET, reset_on_their_clock(zone))
+
+
 def plan_message(user: User, *, free: str, paid: str) -> str:
-    return paid if is_paid(user) else free
+    return said_on_their_clock(paid if is_paid(user) else free, user)
 
 
 def quota_exceeded_message(user: User) -> str:

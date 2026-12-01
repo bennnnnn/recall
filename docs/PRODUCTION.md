@@ -285,7 +285,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `REVENUECAT_ENTITLEMENT_ID` | no (default `pro`) | Pro's entitlement; the monthly and the yearly product both grant it |
 | `TAVILY_API_KEY` | if web search | |
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
-| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
+| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice; not live talk, whose only limit is its minutes); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
 | `RESEND_API_KEY` | if email | Without it nothing is emailed (§8) |
 
@@ -447,6 +447,41 @@ the app shows the store's localized price from the RevenueCat offering.
 8. **Deploy order** — migrate (`0135_one_paid_plan` moves any `plus` row to
    `pro` and narrows `ck_users_plan` to `free` and `pro`), deploy the API, then
    ship the app build with the new offering.
+
+### Test purchases and App Review
+
+A sandbox or test purchase costs nothing: TestFlight builds, sandbox Apple IDs and Google
+Play license testers all buy in the store's sandbox, and App Review tests its build there
+too ("App Review tests in Sandbox", RevenueCat's App Store rejections page). RevenueCat
+marks each such purchase (`is_sandbox` on the subscriber's product record, `environment:
+SANDBOX` on its webhook events) and, by default, grants its entitlement to anyone.
+
+The server counts a sandbox purchase only where it should (`subscription.sandbox_purchases_count`):
+
+- **Development** (`ENVIRONMENT=development`): always, for StoreKit and test-track work.
+- **Production**: only for an account in `REVENUECAT_SANDBOX_ALLOWED_USER_IDS` (a JSON list of
+  account ids, the same id the app gives RevenueCat). The webhook ignores every other sandbox
+  event, and the phone's sync, the TRANSFER re-read and the hourly reconcile read a sandbox
+  product's entitlement as not there. Empty (the default): no tester's free purchase makes a
+  production account Pro.
+
+How App Review gets Pro (owner, each submission):
+
+1. Before submitting a build, set `REVENUECAT_SANDBOX_ALLOWED_USER_IDS='["*"]'` on the API
+   (`fly secrets set`): the reviewer signs in with their own Apple ID, so their account id
+   is not known ahead, and every account's sandbox purchase then counts.
+2. Once the build is approved (or rejected), set it back to `[]`, or to the ids of known
+   testers (their `users.id`, found by email). While `*` is set, any TestFlight or license tester gets Pro by buying, so
+   keep the window short.
+3. **Confirm with one staging purchase** before the first submission: buy the monthly trial
+   with a sandbox Apple ID and a Play license tester against a production-mode API, once with
+   the list empty (stays Free) and once with that account's id in it (Pro). RevenueCat's
+   subscriber record is documented to carry `is_sandbox`, but the Play license tester case is
+   not spelled out in its docs.
+
+RevenueCat's own **Sandbox Testing Access** setting (Project settings) can also limit who a
+sandbox purchase grants entitlements to; it is not needed with the server's rule, and if used
+it must still let App Review's purchases through.
 
 ### Live talk minutes
 
@@ -619,7 +654,9 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       account's AI-data consent with the sign-in. Chat, memory, to-dos
       and the maths scanner work on Free. Voice input, read-aloud and Live Talk
       need Pro: start the free trial or buy it with the sandbox account (no
-      charge) to test the microphone features.
+      charge) to test the microphone features. Before submitting, set
+      `REVENUECAT_SANDBOX_ALLOWED_USER_IDS='["*"]'` so that purchase grants Pro, and set
+      it back after review ([Test purchases and App Review](#test-purchases-and-app-review)).
 - [ ] **After the first upload**, watch App Store Connect email for
       **ITMS-91053** (the binary uses a required-reason API that no privacy
       manifest declares). If it names an API category, add it with the right
@@ -632,6 +669,48 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] Play Console → App content: the build declares no `READ_MEDIA_*` or
       foreground-service permission, so the photo and video permissions and
       foreground service declarations do not apply
+
+#### Age rating: 13+ (owner)
+
+Recall is for people 13 and older: the Terms say so (`content/terms.py`, "You must be at least
+13 years old"; under the age of majority, with a parent's or guardian's permission), and the
+privacy policy says it is not meant for children under 13. The store listings are framed for
+13+ to match: no "for kids" wording, no Kids category, no Designed for Families. Answers to
+record in each questionnaire (owner submits; change this list if an answer changes):
+
+**App Store Connect → App Information → Age Rating** (the 2025 questionnaire):
+
+| Question | Answer | Why |
+|---|---|---|
+| Parental controls | No | The app has none |
+| Age assurance | No | Age is not verified; the Terms set 13+ |
+| Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
+| User-generated content shared with others | No | Chats are private; Share sends the user's own copy through the OS share sheet |
+| Messaging and chat with other people | No | The user chats with an AI only |
+| Advertising | No | |
+| Gambling (simulated or real), contests | No | |
+| Violence, horror, sexual content or nudity, mature or suggestive themes | None | The app shows none of its own; AI replies follow their providers' safety rules |
+| Profanity or crude humor | Infrequent/Mild | A reply can repeat the user's own words |
+| Alcohol, tobacco or drug use or references | Infrequent/Mild | It can answer a question about them (chemistry, health) |
+| Medical or treatment information | Infrequent/Mild | It can answer health questions; the Terms say it is not professional advice |
+| Made for Kids | No | |
+
+The result must come out at **13+** (raise to 16+ only if the questionnaire insists; never
+below 13+). **Age Ratings Override**: none.
+
+**Google Play Console → App content:**
+
+- **Content rating (IARC):** category "All Other App Types" (a reference/AI assistant).
+  Violence, sexuality, language, controlled substances, crude humor: No (the app's own
+  content); interacts with other users: No; shares the user's location with other users: No;
+  digital purchases: Yes (Pro); unrestricted internet access: No. Expect Teen / PEGI 12 /
+  USK 12; the IARC certificate replaces it if it differs.
+- **Target audience and content:** age groups **13–15, 16–17 and 18 and over** only, never
+  under 13, so the app is outside the Families policy. "Appeal to children": No.
+- **AI-generated content:** Recall generates text and images with AI. Play's policy asks for
+  an in-app way to report offensive output: the thumbs-down on every reply ("Bad response")
+  is that report.
+- **News app:** No. **Government app:** No. **Health app:** No.
 
 #### App Privacy answers (draft)
 
@@ -1051,8 +1130,13 @@ touched. What adds to them:
 - Listen (read aloud) per clip by its characters, at its model's catalog price
   (`ChatModel.usd_per_m_chars`: Kokoro $4 per 1M, tts-1 $15 per 1M;
   `modules/speech/service.synthesize_speech`);
-- live talk by time: each lease as it is reserved, settled at
-  `POST /speech/live/end` ([§4b](#live-talk-minutes)).
+
+Live talk adds to neither (owner, 2026-12-01): its only limit is its minutes, 60 a paid
+billing month and 10 for a trial ([§4b](#live-talk-minutes)). Its estimate, by time (each
+lease as it is reserved, settled at `POST /speech/live/end`), goes to a counter of its own,
+`spend_live_musd:<date>`, for the numbers: no limit reads it, so a call never ends for the
+user's ceiling and never stops their chat, pictures or voice. A new call or a saved turn is
+still refused while everyone's spend is at the plan's cap; a running call's renewal is not.
 
 **Alerts.** When everyone's spend reaches 50, 80 and 100 % of Free's cap and of Pro's
 hard cap, the API logs a warning and sends a Sentry event ("Spend alert: free cap at
@@ -1106,8 +1190,9 @@ Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
 `usage_daily.est_cost_usd` from catalog prices × **raw** input/output tokens
 (not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
-images, voice and live talk count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), not here.
+images and voice count on the Redis spend counter
+([Spend and daily tokens](#spend-and-daily-tokens)), and live talk on its own
+(`spend_live_musd:<day>`, read by no limit), not here.
 
 **Spend for one user in the current UTC month:**
 

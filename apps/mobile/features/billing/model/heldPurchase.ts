@@ -10,8 +10,11 @@
  * hold is the session's and lets go after 30 minutes.
  *
  * RevenueCat reports neither a declined Ask to Buy nor a payment never made, so a hold ends
- * when the store grants a plan, the user restores purchases, it expires, or the account
- * signs out.
+ * when the store grants a plan, the user restores purchases, or it expires. A sign-out only
+ * takes it off the screen: the payment still waits at the store, so Android's file stays for
+ * the account that made it, and its next sign-in within the week holds again. Letting go at
+ * sign-out once let a sign-out and back in buy the other period beside the waiting one. The
+ * file names its account and no other account ever loads it.
  */
 import { Platform } from "react-native";
 
@@ -45,10 +48,16 @@ export function holdPurchase(account: string, plan: PaidPlanId, now: number = Da
   if (Platform.OS === "android") void heldFile.write([account, plan, now].join("|"));
 }
 
-/** Lets go of the hold, here and on disk (a restore, a sign-out). */
+/** Lets go of the hold, here and on disk (a restore, a plan granted, a hold past its time). */
 export function releaseHeldPurchase(): Promise<void> {
   held.set(null);
   return heldFile.clear();
+}
+
+/** A sign-out: the next account sees no hold, and Android's file stays for the account that
+ * made it (`loadHeldPurchase`). */
+export function forgetHeldPurchase(): void {
+  held.set(null);
 }
 
 /** The store grants the paid plan: a purchase waiting for it has gone through. */
@@ -64,15 +73,15 @@ export function expireHeldPurchase(now: number = Date.now()): void {
 
 /**
  * As the store is set up for `account`, before anything can be bought: its hold from an
- * earlier launch while still due. One for another account (a sign-out that could not clear
- * it) or past its time is deleted.
+ * earlier launch or sign-in while still due. Another account's hold still due is left on
+ * disk for that account; one past its time, or for no plan sold now, is deleted.
  */
 export async function loadHeldPurchase(account: string, now: number = Date.now()): Promise<void> {
   const raw = await heldFile.read();
   if (raw === null) return;
   const [owner, plan, since] = raw.split("|");
   const at = Number(since);
-  const due = owner === account && plan === "pro" && Number.isFinite(at) && now - at < holdMs();
-  if (due) held.set({ plan: "pro", since: at });
-  else await heldFile.clear();
+  const due = Boolean(owner) && plan === "pro" && Number.isFinite(at) && now - at < holdMs();
+  if (!due) await heldFile.clear();
+  else if (owner === account) held.set({ plan: "pro", since: at });
 }

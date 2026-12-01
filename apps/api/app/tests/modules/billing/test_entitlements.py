@@ -125,7 +125,7 @@ def _subscriber(*active: str) -> dict:
     ],
 )
 def test_revenuecat_entitlements_map_to_a_plan(active, expected):
-    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings()).plan == expected
+    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings(), "u").plan == expected
 
 
 def test_expired_entitlements_do_not_count():
@@ -136,7 +136,7 @@ def test_expired_entitlements_do_not_count():
             }
         }
     }
-    assert _plan_from_revenuecat_payload(payload, Settings()).plan == "free"
+    assert _plan_from_revenuecat_payload(payload, Settings(), "u").plan == "free"
 
 
 @pytest.mark.parametrize(
@@ -160,7 +160,7 @@ def test_revenuecat_record_gives_the_paid_period(period_type, purchased, started
             "subscriptions": {"pro_monthly": {"period_type": period_type}},
         }
     }
-    resolved = _plan_from_revenuecat_payload(payload, Settings())
+    resolved = _plan_from_revenuecat_payload(payload, Settings(), "u")
     assert resolved.plan == "pro"
     assert (resolved.period.started_at, resolved.period.trial) == (started, trial)
 

@@ -30,6 +30,7 @@ from app.modules.web_search.source_dates import (
 from app.modules.web_search.source_tables import tables_as_rows
 from app.services.number_text import NUMBER_WORDS
 from app.services.prompt_safety import wrap_untrusted
+from app.services.quota.messages import reset_on_their_clock
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (
@@ -78,13 +79,14 @@ def _requested_news_count(text: str) -> int | None:
 _SHOWN = 8
 
 
-def _not_searched(budget: TavilyBudget) -> str | None:
-    """Why no search ran, for the model to say: today's searches used up, or this
-    message's one search already made. None when one ran (a failed one says so itself)."""
+def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
+    """Why no search ran, for the model to say: today's searches used up (their reset on the
+    user's clock), or this message's one search already made. None when one ran (a failed
+    one says so itself)."""
     if budget.search_failed:
         return None
     if budget.daily_limit_reached:
-        return _SEARCH_LIMIT
+        return _SEARCH_LIMIT.replace("midnight UTC", reset_on_their_clock(zone_name))
     return _SEARCH_USED if budget.search_used else None
 
 
@@ -175,7 +177,7 @@ class WebSearchAdapter:
             dated=wants_dated_results(user_query),
             recent=args.get("recent") is not False,
         )
-        if not hits and (refused := _not_searched(ctx.tavily_budget)):
+        if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):
             result = ToolResult(name=self.name, content=refused)
             ctx.first_results[self.name] = result
             return result

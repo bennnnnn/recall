@@ -164,7 +164,8 @@ def spend_cap_usd(subject: _HasPlan | str | None, settings: Settings) -> float:
 
 def daily_spend_ceiling_usd(subject: _HasPlan | str | None, settings: Settings) -> float:
     """What one user of this plan may cost in provider dollars a UTC day, every feature
-    together; past it that user's paid work stops until midnight UTC. 0 is no ceiling."""
+    together but live talk (its only limit is its minutes); past it that user's paid work
+    stops until midnight UTC. 0 is no ceiling."""
     value = _plan_setting(subject, "daily_user_spend_usd", settings)
     return max(0.0, float(value)) if isinstance(value, int | float) else 0.0
 

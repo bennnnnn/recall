@@ -727,11 +727,16 @@ def _persist_patches():
 
 
 def test_live_talk_spend_follows_reserved_time_not_posted_turns():
-    """A Pro user posting fake turns used to add $0.08 each to everyone's cap."""
+    """A Pro user posting fake turns used to add $0.08 each to everyone's cap. Live talk's
+    estimate is now its own counter, read by no cap or ceiling."""
     import asyncio
+    from datetime import UTC, datetime
 
     from app.services import quota as quota_service
-    from app.services.quota.spend import live_talk_spend_usd
+    from app.services.quota.spend import live_talk_spend_key, live_talk_spend_usd
+
+    async def live_spent(redis: fakeredis.aioredis.FakeRedis) -> int:
+        return int(await redis.get(live_talk_spend_key(datetime.now(UTC).date())) or 0)
 
     user = api_user(plan="pro")
     mint = AsyncMock(return_value=RealtimeClientSecretResult(value="ek_test", expires_at=123))
@@ -743,21 +748,23 @@ def test_live_talk_spend_follows_reserved_time_not_posted_turns():
             "/speech/live/session", headers=headers, json={"chat_id": str(chat_id)}
         )
         call_id = minted.json()["call_id"]
-        at_mint = asyncio.run(quota_service.get_global_spend_micro_usd(fake_redis))
+        at_mint = asyncio.run(live_spent(fake_redis))
         for n in range(10):
             saved = client.post(
                 "/speech/live/persist", headers=headers, json=_persist_body(chat_id, call_id, n)
             )
             assert saved.status_code == 204
-        after_turns = asyncio.run(quota_service.get_global_spend_micro_usd(fake_redis))
+        after_turns = asyncio.run(live_spent(fake_redis))
         client.post("/speech/live/end", headers=headers, json={"call_id": call_id})
-        after_end = asyncio.run(quota_service.get_global_spend_micro_usd(fake_redis))
+        after_end = asyncio.run(live_spent(fake_redis))
+        everyone = asyncio.run(quota_service.get_global_spend_micro_usd(fake_redis))
 
     assert persist.await_count == 10
     assert at_mint == round(live_talk_spend_usd(150) * 1_000_000)
     assert after_turns == at_mint
     # Only the few seconds the test took stay charged.
     assert after_end <= round(live_talk_spend_usd(5) * 1_000_000)
+    assert everyone == 0
 
 
 @pytest.mark.parametrize(

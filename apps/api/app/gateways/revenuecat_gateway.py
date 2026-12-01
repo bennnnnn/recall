@@ -83,13 +83,37 @@ def _in_future(raw: object, field: str) -> bool:
     return moment > datetime.now(UTC)
 
 
-def entitlement_active(payload: dict[str, Any], entitlement_id: str) -> bool:
+def _bought_in_sandbox(subscriber: dict[str, Any], ent: dict[str, Any]) -> bool:
+    """Whether the purchase behind an entitlement was a sandbox or test one.
+
+    The entitlement names its product (``product_identifier``); that product's record under
+    ``subscriptions`` (keyed without a Play base plan's ``:plan`` suffix) or
+    ``non_subscriptions`` carries RevenueCat's ``is_sandbox``. A promotional grant's record
+    says false; a product with no record is not called a test.
+    """
+    product = ent.get("product_identifier")
+    if not isinstance(product, str) or not product:
+        return False
+    for key in dict.fromkeys((product, product.split(":", 1)[0])):
+        record = (subscriber.get("subscriptions") or {}).get(key)
+        if isinstance(record, dict):
+            return record.get("is_sandbox") is True
+        purchases = (subscriber.get("non_subscriptions") or {}).get(key)
+        if isinstance(purchases, list) and purchases and isinstance(purchases[-1], dict):
+            return purchases[-1].get("is_sandbox") is True
+    return False
+
+
+def entitlement_active(
+    payload: dict[str, Any], entitlement_id: str, *, allow_sandbox: bool = True
+) -> bool:
     """Whether the subscriber holds *entitlement_id* now.
 
     No ``expires_date`` is a grant that never ends (lifetime, promotional).
     Otherwise it holds until ``expires_date`` or, while a renewal is failing
     (BILLING_ISSUE), until the store's ``grace_period_expires_date``,
-    whichever is later.
+    whichever is later. Without *allow_sandbox*, one a sandbox or test purchase granted
+    does not count (``_bought_in_sandbox``).
     """
     subscriber = payload.get("subscriber")
     if not isinstance(subscriber, dict):
@@ -99,6 +123,8 @@ def entitlement_active(payload: dict[str, Any], entitlement_id: str) -> bool:
         return False
     ent = entitlements.get(entitlement_id)
     if not isinstance(ent, dict):
+        return False
+    if not allow_sandbox and _bought_in_sandbox(subscriber, ent):
         return False
     expires_raw = ent.get("expires_date")
     if not isinstance(expires_raw, str) or not expires_raw.strip():

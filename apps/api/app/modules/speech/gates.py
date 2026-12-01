@@ -24,7 +24,7 @@ from app.modules.billing import can_use
 from app.modules.billing.entitlements import Feature
 from app.services import quota as quota_service
 from app.services.quota import counters
-from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE
+from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE, said_on_their_clock
 
 # Speech's per-day slot counter in ``services/quota/counters.COUNTERS``: read-aloud counts
 # characters instead (``charge_tts_characters``).
@@ -53,6 +53,19 @@ async def require_voice_spend_ok(redis: Redis, settings: Settings) -> None:
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
                 code="user_spend_cap",
             )
+        raise SpeechRefusedError(
+            quota_service.VOICE_SPEND_CAP_MESSAGE,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="voice_spend_cap",
+        )
+
+
+async def require_live_talk_spend_ok(redis: Redis, settings: Settings) -> None:
+    """Live talk's spend gate: only everyone's spend at the plan's cap (``voice_spend_cap``)
+    refuses a new call or a save. The user's own daily ceiling never does: live talk's
+    only limit is its minutes, and its spend counts toward no ceiling (owner, 2026-12-01)."""
+    capped = await quota_service.global_spend_exceeded(redis, settings)
+    if capped and not quota_service.user_spend_reached():
         raise SpeechRefusedError(
             quota_service.VOICE_SPEND_CAP_MESSAGE,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -153,7 +166,7 @@ async def charge_tts_characters(
     day = await counters.reserve("speech_tts", redis, user, settings, amount=characters)
     if not day:
         raise SpeechRefusedError(
-            SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
+            said_on_their_clock(SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE, user),
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             code="read_aloud_limit",
             feature="speech_tts",

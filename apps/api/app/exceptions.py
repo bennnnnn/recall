@@ -216,3 +216,16 @@ class PushTokenBindError(Exception):
     def __init__(self, message: str) -> None:
         self.message = message
         super().__init__(message)
+
+
+class OpenCallsUnconfirmedError(Exception):
+    """OpenAI did not confirm a deleted account's live call is over (``speech.account_calls``).
+
+    ``keys`` are the Redis keys that still find those calls and ``job_types`` the jobs that
+    keep hanging them up: the account sweep purges everything else and keeps these, so a
+    hang-up OpenAI keeps refusing never stops the purge."""
+
+    def __init__(self, keys: tuple[str, ...], job_types: frozenset[str]) -> None:
+        super().__init__(f"{len(keys)} call(s) not confirmed over")
+        self.keys = keys
+        self.job_types = job_types

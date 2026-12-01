@@ -35,6 +35,7 @@ from app.services.quota import (
     USER_SPEND_CAP_MESSAGE,
     counters,
     quota_exceeded_message,
+    said_on_their_clock,
 )
 
 logger = logging.getLogger(__name__)
@@ -435,8 +436,8 @@ async def reserve_turn_quota(
     """
     if await deps.quota.global_spend_exceeded(redis, settings):
         if deps.quota.user_spend_reached():
-            raise UserSpendCapReachedError(USER_SPEND_CAP_MESSAGE)
-        raise SpendCapReachedError(CHAT_SPEND_CAP_MESSAGE)
+            raise UserSpendCapReachedError(said_on_their_clock(USER_SPEND_CAP_MESSAGE, user))
+        raise SpendCapReachedError(said_on_their_clock(CHAT_SPEND_CAP_MESSAGE, user))
     if daily_limit is None:
         daily_limit = deps.quota.daily_limit_for_user(user, settings)
     wanted = weighted_reserve_tokens(

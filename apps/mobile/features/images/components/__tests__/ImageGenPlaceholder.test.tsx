@@ -102,9 +102,11 @@ describe("ImageGenPlaceholder", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("says a stopped picture won't count toward the day, since the server stops it too", async () => {
+  it("says a stopped picture still counts once it had started: the server keeps that slot", async () => {
     const view = await render(<ImageGenPlaceholder outcome="canceled" />);
-    expect(view.getByText("Stopped. This picture won't count toward today's limit.", hidden)).toBeOnTheScreen();
+    expect(
+      view.getByText("Stopped. A picture that had already started still counts toward today's limit.", hidden),
+    ).toBeOnTheScreen();
     expect(view.queryByText("Retry")).toBeNull();
   });
 

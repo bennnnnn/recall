@@ -67,6 +67,8 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
     // The account's photos and avatar, kept by expo-image in memory and on disk.
     clearImageCaches(),
     import("@/features/billing/model/purchases").then(({ signOutRevenueCat }) => signOutRevenueCat()),
+    // The reminder of this account's free trial: the next account's store sets its own.
+    import("@/features/billing/model/trialReminder").then(({ cancelTrialReminder }) => cancelTrialReminder()),
     signOutGoogle(),
     ...(userId ? [
       import("@/features/todos/model/reminderSeen").then(({ clearSeenReminderIds }) => clearSeenReminderIds(userId)),

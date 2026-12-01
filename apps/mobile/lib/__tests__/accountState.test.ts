@@ -82,9 +82,9 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // A call, take or picture the last account left running does not keep the screen on.
   "lib/keepAwake.ts#held": "releaseAllScreenAwake",
   "features/billing/model/purchases.ts#configuredAppUserId": "signOutRevenueCat",
-  // A purchase held for approval, and Android's copy on disk: signOutRevenueCat releases both.
+  // A purchase held for approval: signOutRevenueCat takes it off the screen (Android's file,
+  // below, stays for the account that made it).
   "features/billing/model/heldPurchase.ts#held": "signOutRevenueCat",
-  "features/billing/model/heldPurchase.ts#heldFile": "signOutRevenueCat",
   // Raised at sign-out, so a set-up still running for the account that left records nothing.
   "features/billing/model/purchases.ts#setupGeneration": "signOutRevenueCat",
   "features/billing/model/purchases.ts#storeSetUp": "signOutRevenueCat",
@@ -142,6 +142,9 @@ const IN_FLIGHT = [
   "features/chat/model/turnOutcome.ts#sampled",
   "features/chat/model/turnOutcome.ts#tool",
   "features/drafts/model/emailDraftFlush.ts#flushers",
+  // Android's purchase waiting at the store, "account|plan|since": loaded only for the account
+  // named in it, and kept through a sign-out so that account cannot buy twice (heldPurchase.ts).
+  "features/billing/model/heldPurchase.ts#heldFile",
   "features/speech/model/pronunciation.ts#backgroundStop",
   "features/speech/model/pronunciation.ts#cloudPlaybackFinish",
   "features/speech/model/pronunciation.ts#cloudPlayerCleanup",

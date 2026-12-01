@@ -486,6 +486,33 @@ def _account_delete_unconfirmed() -> Any:
     return _client(_user()).delete("/auth/me", headers=_AUTH)
 
 
+def _deleted_account_retry() -> Any:
+    """DELETE /auth/me sent again after the delete committed: the delete ended every session,
+    and the account's row is gone (``core/deps.py``), so the phone knows it is done."""
+    import time
+
+    from app.core.access_tokens import create_access_token, revoked_since_key
+    from app.core.deps import get_redis
+    from app.tests.fakes import fake_session
+
+    settings = Settings(jwt_secret="x" * 32)
+    user_id = uuid4()
+    token = create_access_token(user_id, settings)
+    fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    asyncio.run(_seed(fake_redis, revoked_since_key(user_id), int(time.time()) + 5))
+    app = create_app()
+    app.dependency_overrides[get_db] = lambda: fake_session()
+    app.dependency_overrides[get_settings_dep] = lambda: settings
+    app.dependency_overrides[get_redis] = lambda: fake_redis
+    with (
+        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch("app.core.deps.users_repo.get_by_id", AsyncMock(return_value=None)),
+    ):
+        return TestClient(app).request(
+            "DELETE", "/auth/me", headers={"Authorization": f"Bearer {token}"}, json={}
+        )
+
+
 def _delete_everything_unconfirmed(path: str) -> Any:
     """DELETE /chats or /memories with a bearer token and no confirmation."""
     return _client(_user()).delete(path, headers=_AUTH)
@@ -517,6 +544,7 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "consent_required": _refusal(consent),
         "account_exists": _refusal(exists),
         "account_delete_unconfirmed": _refusal(_account_delete_unconfirmed()),
+        "account_deleted": _refusal(_deleted_account_retry()),
         "chats_delete_all_unconfirmed": _refusal(_delete_everything_unconfirmed("/chats")),
         "memories_delete_all_unconfirmed": _refusal(_delete_everything_unconfirmed("/memories")),
         "todo_limit": _refusal(_todo_at_cap()),
