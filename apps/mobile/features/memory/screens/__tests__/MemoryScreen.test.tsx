@@ -128,6 +128,8 @@ describe("MemoryScreen", () => {
     // No group headings.
     expect(ui.queryByText(/^memory\.group\./)).toBeNull();
     expect(ui.queryByTestId(/^memory-group-/)).toBeNull();
+    // Memory has room: no "full" notice.
+    expect(ui.queryByTestId("memory-full")).toBeNull();
     // No composer on the list.
     expect(ui.queryByTestId("memory-composer-input")).toBeNull();
   });
@@ -149,14 +151,11 @@ describe("MemoryScreen", () => {
     expect(ui.queryByText("memory.empty_title")).toBeNull();
   });
 
-  it("says when memory is full, and only then", async () => {
-    const roomy = await render(<MemoryScreen />);
-    expect(roomy.queryByTestId("memory-full")).toBeNull();
-    roomy.unmount();
+  it("says when memory is full", async () => {
     mockFull = true;
-    const full = await render(<MemoryScreen />);
-    expect(full.getByTestId("memory-full")).toBeTruthy();
-    expect(full.getByText("memory.full")).toBeTruthy();
+    const ui = await render(<MemoryScreen />);
+    expect(ui.getByTestId("memory-full")).toBeTruthy();
+    expect(ui.getByText("memory.full")).toBeTruthy();
   });
 
   it("shows the empty state and starts a chat from it", async () => {
