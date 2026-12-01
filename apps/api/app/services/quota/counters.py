@@ -27,6 +27,7 @@ from app.services.quota.messages import (
     QUOTA_EXCEEDED_MESSAGE_FREE,
     QUOTA_EXCEEDED_MESSAGE_PAID,
     SPEECH_LIMIT_EXCEEDED_MESSAGE,
+    SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
     plan_message,
 )
 
@@ -95,8 +96,9 @@ async def floor_counter(redis: Redis, key: str) -> None:
     await redis.set(key, 0, keepttl=True)
 
 
-async def _reserve_daily_slot(redis: Redis, key: str, *, limit: int) -> bool:
-    """Atomically take one slot from a per-day cap; roll back when over limit.
+async def _reserve_daily_slot(redis: Redis, key: str, *, limit: int, amount: int = 1) -> bool:
+    """Atomically take *amount* units (one slot, or read-aloud's characters) from a per-day
+    cap; roll back when over limit.
 
     INCR-then-rollback keeps parallel requests honest: the loser of a race
     lands over the limit and gives its slot back, so the cap can't be
@@ -108,15 +110,15 @@ async def _reserve_daily_slot(redis: Redis, key: str, *, limit: int) -> bool:
     pattern as ``reserve_usage_up_to`` so speech/image/Tavily paths return 503
     instead of an opaque 500.
     """
-    if limit <= 0:
+    if limit <= 0 or amount > limit:
         return False
     try:
         async with redis.pipeline(transaction=True) as pipe:
-            pipe.incrby(key, 1)
+            pipe.incrby(key, amount)
             pipe.expire(key, DAILY_TTL, nx=True)
             new_total, _ = await pipe.execute()
         if new_total > limit:
-            await redis.incrby(key, -1)
+            await redis.incrby(key, -amount)
             return False
         return True
     except RedisError as exc:
@@ -167,6 +169,7 @@ CounterName = Literal[
     "document_upload",
     "document_ocr",
     "speech_transcription",
+    "speech_tts",
     "tavily_search",
     "image_generation",
     "image_search",
@@ -230,6 +233,14 @@ COUNTERS: dict[CounterName, CounterSpec] = {
         message=(SPEECH_LIMIT_EXCEEDED_MESSAGE, SPEECH_LIMIT_EXCEEDED_MESSAGE),
         refund=True,
     ),
+    # Read-aloud's natural voice: characters, not slots (``reserve(..., amount=)``), one
+    # clip's text at a time. At the cap the phone's own voice reads (``read_aloud_limit``).
+    "speech_tts": CounterSpec(
+        prefix="tts",
+        allowance="daily_speech_tts",
+        message=(SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE, SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE),
+        refund=True,
+    ),
     # Past the cap a turn searches nothing, DuckDuckGo included (the tool tells the model
     # the day's searches are used up); a reserved search stays spent. A plan whose
     # searches follow messages has no cap: every turn's search is Tavily's.
@@ -280,9 +291,10 @@ def follows_messages(counter: CounterName, user: User, settings: Settings) -> bo
 
 
 async def reserve(
-    counter: CounterName, redis: Redis, user: User, settings: Settings
+    counter: CounterName, redis: Redis, user: User, settings: Settings, *, amount: int = 1
 ) -> date | None:
-    """Take one of today's *counter* slots for *user*.
+    """Take one of today's *counter* slots for *user* (*amount* units of a counter that
+    counts more than one a request: read-aloud's characters).
 
     Returns the UTC day it was charged to, which a refund of this slot passes
     back, or None at the plan's cap; an unlimited plan's is never reached. On a
@@ -295,11 +307,16 @@ async def reserve(
     key = daily_key(COUNTERS[counter].prefix, user.id, day)
     # No cap: the slot is still counted, so a refund gives back what it took.
     cap = _NO_CAP if unlimited(counter, user, settings) else limit(counter, user, settings)
-    return day if await _reserve_daily_slot(redis, key, limit=cap) else None
+    return day if await _reserve_daily_slot(redis, key, limit=cap, amount=amount) else None
 
 
 async def refund(
-    counter: CounterName, redis: Redis, user_id: UUID, *, day: date | None = None
+    counter: CounterName,
+    redis: Redis,
+    user_id: UUID,
+    *,
+    day: date | None = None,
+    amount: int = 1,
 ) -> None:
     """Give back a slot taken on *day* (a failed or cancelled request).
 
@@ -312,7 +329,7 @@ async def refund(
     spec = COUNTERS[counter]
     if not spec.refund:
         raise ValueError(f"{counter} slots are not refunded")
-    await refund_daily(redis, daily_key(spec.prefix, user_id, day))
+    await refund_daily(redis, daily_key(spec.prefix, user_id, day), amount=amount)
 
 
 async def used(

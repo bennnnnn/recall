@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Deploy Recall API to Fly.io (recall-api) from this checkout. Requires flyctl auth
-# and secrets set. The normal path is GitHub Actions → Deploy (from main, after CI);
-# this script is the break-glass path and builds exactly the local tree, so it
-# refuses uncommitted changes and any branch but main unless you pass --force.
+# Deploy Recall API to Fly.io (the app fly.toml names, or FLY_APP) from this
+# checkout. Requires flyctl auth and secrets set. The normal path is GitHub
+# Actions → Deploy (from main, after CI); this script is the break-glass path and
+# builds exactly the local tree, so it refuses uncommitted changes and any branch
+# but main unless you pass --force.
 #
 # Usage: ./scripts/deploy-api.sh [--force]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-FLY_APP="${FLY_APP:-recall-api}"
+if [[ -z "${FLY_APP:-}" ]]; then FLY_APP="$("$ROOT/scripts/fly-app-name.sh")"; fi
 FORCE=0
 if [[ "${1:-}" == "--force" ]]; then
   FORCE=1

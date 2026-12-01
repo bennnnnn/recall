@@ -6,8 +6,8 @@ the changes to make, in order, when traffic needs them. Load limits and their de
 are in [PRODUCTION.md](./PRODUCTION.md#load-and-abuse-limits); where code lives is
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
-Today: one `app` machine (shared CPU, 2 GB, one uvicorn process, one event loop) and one
-`worker` (512 MB). Both talk to the same Neon Postgres (through its `-pooler` host),
+Today: two `app` machines (`min_machines_running = 2`; each shared CPU, 2 GB, one uvicorn
+process, one event loop) and one `worker` (512 MB). Both talk to the same Neon Postgres (through its `-pooler` host),
 Upstash Redis and R2. Scale out by adding machines (`fly scale count app=N worker=M`),
 not uvicorn `--workers`: every per-process item below would multiply inside one machine
 (three more SymPy processes per uvicorn worker, a socket cap per process, one more
@@ -23,7 +23,7 @@ Everything a turn or a request must agree on across machines lives in Redis or P
 | Open chat sockets per user (`WS_MAX_SOCKETS_PER_USER` 5) | Redis sorted set `wssock:{user}` (`modules/chat/ws_limits.py`): one 90 s lease per socket, renewed every 30 s | Counted across machines. A machine that dies stops renewing, so its sockets stop counting within 90 s. Redis unreachable refuses the socket (close 4429; the phone sends over SSE, which fails closed too) |
 | Rate limits: REST, Google and Apple sign-in (10/min per verified identity, with a 500/min per-IP backstop (`SIGNIN_PER_IP_PER_MINUTE`) checked before the token is verified, as refresh's; the REST limit skips it; dev login stays 30/min per IP), token refresh (10/min per account, read from the refresh token, with a 500/min per-IP backstop (`REFRESH_PER_IP_PER_MINUTE`) so a carrier NAT address is not one bucket; the REST limit skips it), chat messages (30/min across WS and SSE), WS connect and handshake, voice, scan reads, link previews | Redis counters (`core/rate_limit.py`, `core/rest_rate_limit.py`, `core/chat_rate_limit.py`, `modules/account/refresh_limit.py`, `modules/account/signin_limit.py`) | Fail closed when Redis is down. Per-IP limits need `TRUST_X_FORWARDED_FOR=true` behind Fly |
 | Daily tokens, image, voice, search and live-talk allowances, Tavily budget | Redis (`services/quota/`) | One budget per user whichever machine serves the turn |
-| Global daily spend cap | Redis `spend_musd:<date>` (`core/spend_counter.py`) | Every machine adds to and reads the same counter |
+| Global daily spend cap (Free; Pro's higher hard cap) and each user's daily dollar ceiling | Redis `spend_musd:<date>`, `spendu:<user>:<date>` (`core/spend_counter.py`) | Every machine adds to and reads the same counters; a check reads both in one MGET |
 | One turn per chat at a time | Redis lock `chatprep:{chat}` (TTL 30 s, refreshed every 10 s) | A second send on another machine gets `busy` |
 | "Wait for the last reply to be saved" | Redis marker `chatfinal:{chat}` (`modules/chat/finalize_registry.py`) | Same machine awaits the task; another machine polls the marker (50 ms, up to 10 s) |
 | Memory, home, link-preview, web-search, query-embedding and follow-up caches; model health | Redis, keyed by user or query, with TTLs | Where a write must invalidate one, it bumps a Redis generation key (`core/cache_generation.py`), so every machine sees it. Memory blocks are tied to the generation read before their facts (query blocks in the key, the question-free `memblock:` blocks in the value, read with it in one MGET), so a write that commits mid-turn never leaves a stale block. Query vectors are cached packed (float32, base64, about 8 KB) for `MEMORY_QUERY_EMBED_CACHE_TTL` 300 s |
@@ -31,7 +31,7 @@ Everything a turn or a request must agree on across machines lives in Redis or P
 | Background jobs | One Redis Stream `recall:jobs`, consumer group `workers` (`core/jobs/`) | Each worker has its own consumer name; entries are leased and reclaimed after 60 s idle; `jobdone:<key>` dedupe keeps a job from running twice; a failure retries later from `recall:jobs:delayed` (six attempts over about 50 minutes) before the DLQ; poison entries and timeouts go to the DLQ; the worker trims only delivered, acked entries, and `JOBS_STREAM_MAX_LEN` drops the oldest only when no worker reads for long (the queue metrics warn first) |
 | Periodic schedulers (push, engagement pushes, orphan reaper, billing reconcile, retention) | Every worker runs every loop; a Redis lock per cycle keeps two runs from overlapping, and a finished cycle leaves `<lock>:ran` for nine tenths of its interval (`background/periodic.py`) | A cycle runs about once per interval however many workers there are: a peer whose tick comes later in the same interval reads the marker and skips. The marker is written only when a cycle ends, so a worker that dies mid-cycle blocks the next run no longer than its lock TTL. Adding workers adds a GET per tick, not runs. Push throughput therefore does not grow with workers (change 11 below) |
 | Files | R2 presigned URLs | Production refuses local storage (`validate_production_settings`) |
-| Deploys | Blue-green, then SIGINT: in-flight turns stop and save, locks release | Two workers overlap for a moment; leases, dedupe and scheduler locks cover it |
+| Deploys | Blue-green, then SIGINT: in-flight turns get 20 s to finish, the rest stop and save, locks release (`modules/chat/shutdown_drain.py`) | Two workers overlap for a moment; leases, dedupe and scheduler locks cover it |
 
 ## Per machine on purpose, and what that means
 
@@ -90,7 +90,8 @@ plugs in.
 
 1. **Decide how Fly counts WebSockets** (owner, PRODUCTION.md §4): with
    `[http_service.concurrency] type = "requests"`, 200 open chat sockets may fill a machine.
-   Seam: `fly.toml`. Do this first; it decides when a second `app` machine is needed.
+   Seam: `fly.toml`. Do this first, with the [load test](#load-test); it decides when a
+   third `app` machine is needed.
 2. **Size the Redis pools to the plan.** Both clients are bounded (64 and 48); set
    `REDIS_MAX_CONNECTIONS` / `REDIS_JOBS_MAX_CONNECTIONS` to Upstash's limit ÷ machines
    when machines are added. Seam: `core/settings/infrastructure.py`.
@@ -158,6 +159,73 @@ plugs in.
 
 Provider limits (OpenRouter, Tavily, Expo, Resend, RevenueCat) are per API key and do not
 grow with machines; raise them with the provider.
+
+## Load test
+
+`scripts/loadtest/chat_ws.js` is a [k6](https://k6.io) script: virtual users sign in with
+dev login, open chat sockets, send turns with a think time between them, and it reports
+first-token latency (p50, p95, p99), whole-turn time, turn errors by code, and sockets
+opened, refused and closed mid-session. **Run it against a staging API only: never
+production (dev login is off there, so it stops at sign-in) and never the shared dev API**
+(the owner's Mac, which other work and the phone use).
+
+**Staging.** A separate Fly app from the same `fly.toml`, with its own throwaway Neon
+branch and Upstash database, never production's:
+
+```bash
+fly apps create recall-staging
+fly secrets set --app recall-staging \
+  ENVIRONMENT=development DEV_AUTH_ENABLED=true DEV_AUTH_ALLOW_REMOTE=true \
+  MOCK_LLM_ENABLED=true DAILY_MESSAGE_LIMIT=1000000 DAILY_TOKEN_LIMIT=1000000000 \
+  JWT_SECRET=<random 48 chars> DATABASE_URL=<staging branch> REDIS_URL=<staging Redis>
+fly deploy --app recall-staging --remote-only
+fly scale count app=2 worker=1 --app recall-staging
+```
+
+- `ENVIRONMENT=development` because production refuses dev login; `DEV_AUTH_ALLOW_REMOTE`
+  lets the load machine sign in from outside. With it anyone who finds the URL can make
+  accounts there: keep the staging app stopped between runs (`fly scale count app=0
+  worker=0 --app recall-staging`) and its data disposable.
+- No `OPENROUTER_API_KEY` (nor `TAVILY_API_KEY`): every model call and search is the mock
+  (`gateways/mock_llm.py`), so the test measures Recall itself (sign-in, the socket, quota,
+  the turn's reads and save, Postgres, Redis, the event loop) and costs nothing. First-token
+  time is then the server's own overhead; a real model adds its own. To include real models,
+  set the key, keep `MAX_VUS` small and set `DAILY_GLOBAL_SPEND_USD`.
+- The raised daily limits keep a load-test account from running out of messages (Free's
+  10 a day) or tokens.
+
+**Run** (k6 installed locally, `brew install k6`), from the repository root:
+
+```bash
+BASE_URL=https://recall-staging.fly.dev k6 run scripts/loadtest/chat_ws.js
+BASE_URL=https://recall-staging.fly.dev MAX_VUS=200 RAMP=5m HOLD=10m TURNS=20 \
+  SUMMARY_FILE=tmp/load-200.json k6 run scripts/loadtest/chat_ws.js
+```
+
+| Variable | Default | What it sets |
+|---|---|---|
+| `BASE_URL` | (required) | The staging API; `/health/dependencies` must answer 200 first |
+| `MAX_VUS` | 50 | Users at the peak (each holds one chat socket) |
+| `RAMP` / `HOLD` / `RAMP_DOWN` | 3m / 5m / 1m | Time to reach the peak, to hold it, to go back to 0 |
+| `TURNS` | 10 | Turns per socket before it closes and opens again |
+| `THINK_MIN_S` / `THINK_MAX_S` | 10 / 20 | Seconds between one turn's end and the next |
+| `VUS_PER_USER` | 4 | Users per account (the server allows 5 sockets an account) |
+| `TURN_TIMEOUT_MS` | 90000 | A turn with no `done` by then counts as a `timeout` error |
+| `SUMMARY_FILE` | `loadtest-summary.json` | Where k6's full results go |
+
+It fails (exit status 99) when first-token p95 passes 3 s, more than 1% of turns fail, or
+any socket is refused. The server's per-address limits shape a run from one machine: dev
+login takes 30 a minute (setup signs in `MAX_VUS / VUS_PER_USER` accounts 2.5 s apart), and a
+chat socket's handshake 60 a minute (`modules/chat/ws_api.py`), so ramp no faster than about
+50 new sockets a minute; for more, run k6 from several machines. Each account may send 30
+turns a minute across its sockets.
+
+**Watch while it runs:** Fly's metrics for the app (CPU, memory, the proxy's concurrency
+against `soft_limit` 150 and `hard_limit` 200 per Machine, any 503s), `fly logs --app
+recall-staging` for `saturation` reports (pool fill, event-loop lag), Neon's connections and
+Upstash's commands and connections. Record each run (date, commit, `MAX_VUS`, machines,
+p50/p95 first token, errors by code, peak sockets) in the pull request or here, and repeat
+it after a change to the chat path, the pools or `fly.toml`.
 
 ## Data that grows with use
 

@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import consent, pool_liveness, user_cache
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
+from app.core.spend_counter import bind_spender
 from app.exceptions import ChatNotFoundError, ConsentRequiredError
 from app.models import model_catalog
 from app.models.orm import Chat, User
@@ -287,6 +288,9 @@ async def load_new_turn(
         _load_history_and_read(deps, redis, settings, timing, chat_id, content),
         _model_breakers(redis, settings),
     )
+    # What the turn spends is the user's too (its admission, reads, tools, jobs): set in
+    # the turn's own context, which every task it starts inherits.
+    bind_spender(loaded_user.id, loaded_user.plan)
     # Read from the window just loaded: "yes" after a question, or "make it shorter"
     # after a draft, used to read the messages again in a session of its own.
     turn_mode = classify_turn_mode(recent, content)
@@ -343,6 +347,7 @@ async def load_regenerate_turn(
         _read_regenerate_rows(deps, redis, settings, user_id=user_id, chat_id=chat_id),
         _model_breakers(redis, settings),
     )
+    bind_spender(user.id, user.plan)
     last = recent[-1]
     # A regenerate routes the line on its own (``resolve_regenerate_model``): no prior line.
     await read_turn_message(last_user.content, [], settings)

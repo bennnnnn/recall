@@ -7,6 +7,7 @@ from app.core import access_tokens, user_cache
 from app.core.config import Settings, get_settings
 from app.core.db import get_db
 from app.core.redis import get_redis_client
+from app.core.spend_counter import bind_spender
 from app.core.unavailable import RETRY_AFTER_SECONDS, unavailable_detail
 from app.exceptions import AuthenticationError, RedisUnavailableError
 from app.models.orm import User
@@ -78,9 +79,9 @@ async def get_current_user(
     cached = user_cache.cached_user(access.user_id, access.user_generation)
     if isinstance(cached, User):
         # Attach the cached row to this request so updates commit.
-        return await session.merge(cached, load=False)
+        return _spending(await session.merge(cached, load=False))
     if cached is not None:
-        return cached
+        return _spending(cached)
 
     user = await users_repo.get_by_id(session, access.user_id)
     # End the read now. FastAPI closes the request's session only after the response is sent,
@@ -90,4 +91,11 @@ async def get_current_user(
     if user is None:
         raise _account_deleted()
     user_cache.remember_user(user, access.user_generation)
+    return _spending(user)
+
+
+def _spending(user: User) -> User:
+    """What this request spends is charged to *user* too (``core/spend_counter``): an async
+    dependency runs in the request's own context, so the binding reaches its route."""
+    bind_spender(user.id, user.plan)
     return user

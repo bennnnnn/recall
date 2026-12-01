@@ -3,8 +3,8 @@
 fly.toml had no kill_timeout (Fly stops a Machine 5s after its signal) and
 uvicorn had no --timeout-graceful-shutdown, and the single app Machine was
 replaced with the rolling default, which stops it before its replacement is
-healthy. Chat turns stop-and-save inside the 30s grace window, which these
-numbers promise.
+healthy. Chat turns finish, or stop and save, inside the 30s grace window,
+which these numbers promise.
 """
 
 from __future__ import annotations
@@ -57,3 +57,26 @@ def test_fly_checks_the_app_by_liveness_and_postgres_readiness_only() -> None:
     A Fly check on it would take every app Machine out of routing in a Redis blip."""
     paths = sorted(check["path"] for check in _FLY["http_service"]["checks"])
     assert paths == ["/health", "/health/ready"]
+
+
+def test_chat_turns_finish_then_save_inside_uvicorns_wait() -> None:
+    """The drain lets turns finish, then stops the rest with time to save (shutdown_drain)."""
+    from app.modules.chat.shutdown_drain import FINISH_SECONDS, SAVE_SECONDS
+
+    assert FINISH_SECONDS + SAVE_SECONDS < GRACEFUL_SECONDS
+
+
+def test_two_app_machines_always_run() -> None:
+    """One app Machine was one host failure from an outage (pre-launch review H10)."""
+    assert int(_FLY["http_service"]["min_machines_running"]) >= 2
+    assert _FLY["http_service"]["auto_stop_machines"] is False
+
+
+def test_ci_tests_on_the_images_python() -> None:
+    """CI let uv pick any 3.14 while the image pins one; both now name the same release."""
+    image = re.search(r"^FROM python:(\d+\.\d+\.\d+)-slim", _DOCKERFILE, re.MULTILINE)
+    assert image is not None
+    workflow = (_REPO / ".github" / "workflows" / "api-ci.yml").read_text()
+    pinned = re.findall(r'python-version: "([^"]+)"', workflow)
+    assert pinned and set(pinned) == {image.group(1)}
+    assert workflow.count("astral-sh/setup-uv@") == len(pinned)

@@ -183,6 +183,13 @@
    "message": "Voice is temporarily unavailable. Try again later."
   }
  },
+ "user_spend_cap": {
+  "status": 429,
+  "detail": {
+   "code": "user_spend_cap",
+   "message": "You've reached today's usage limit for your account. It resets after midnight UTC."
+  }
+ },
  "live_talk_not_configured": {
   "status": 503,
   "detail": {
@@ -194,7 +201,7 @@
   "status": 429,
   "detail": {
    "code": "live_talk_minutes_used",
-   "message": "You've used this month's live talk minutes. They renew on the 1st (UTC)."
+   "message": "You've used your live talk minutes. They renew with your plan's next month."
   }
  },
  "live_talk_rate_limited": {

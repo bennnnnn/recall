@@ -55,6 +55,7 @@ class InfrastructureSettings(BaseModel):
     # leaving auth/LLM/CORS open. Local `.env` / `.env.example` set development.
     environment: str = "production"
 
-    # Optional Sentry error reporting (leave empty to disable).
+    # Sentry error reporting: required in production (boot refuses an empty one), optional
+    # elsewhere (empty disables it).
     sentry_dsn: str = ""
     sentry_traces_sample_rate: float = 0.1

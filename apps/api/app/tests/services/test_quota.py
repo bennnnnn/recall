@@ -74,9 +74,10 @@ def test_per_plan_daily_caps(plan, messages, tokens, stt, images, lookups, searc
         assert counters.follows_messages(counter, user, settings) is (cap is None)
         if cap is not None:
             assert counters.limit(counter, user, settings) == cap
-    # Photo uploads follow messages on both plans; read-aloud has no count on either.
+    # Photo uploads follow messages on both plans; read-aloud counts characters
+    # (Pro 100,000 a day; Free has no natural voice).
     assert counters.follows_messages("image_upload", user, settings)
-    assert "speech_tts" not in counters.COUNTERS
+    assert counters.limit("speech_tts", user, settings) == (100_000 if plan == "pro" else 0)
 
 
 @pytest.mark.parametrize(
@@ -623,8 +624,8 @@ async def test_counter_reserve_fails_closed_when_redis_is_down(counter, prefix):
 
 def test_live_talk_allowance_is_monthly_minutes_per_plan():
     settings = Settings()
-    assert quota_service.live_talk_allowance_seconds(_free_user(), settings) == 0
-    assert quota_service.live_talk_allowance_seconds(_pro_user(), settings) == 60 * 60
+    assert quota_service.live_talk_cycle(_free_user(), settings).allowance_seconds == 0
+    assert quota_service.live_talk_cycle(_pro_user(), settings).allowance_seconds == 60 * 60
 
 
 async def _reserve(redis, user_id, *, allowance=1000, max_session=600, min_session=60) -> int:
@@ -689,13 +690,13 @@ async def test_parallel_live_talk_reserves_never_pass_the_allowance(fake_redis):
     assert await quota_service.live_talk_used_seconds(fake_redis, user_id) == 1000
 
 
-async def _reserve_started(redis, user_id, session_id, *, reserved, seconds_ago, month=None):
+async def _reserve_started(redis, user_id, session_id, *, reserved, seconds_ago, cycle=None):
     from datetime import UTC, datetime
 
     started_ms = int(datetime.now(UTC).timestamp() * 1000) - seconds_ago * 1000
-    month = month or quota_service.utc_month()
-    await redis.incrby(f"livetalk_sec:{user_id}:{month}", reserved)
-    await redis.set(f"livetalk_res:{user_id}:{session_id}", f"{reserved}:{started_ms}:{month}")
+    cycle = cycle or quota_service.utc_month()
+    await redis.incrby(f"livetalk_sec:{user_id}:{cycle}", reserved)
+    await redis.set(f"livetalk_res:{user_id}:{session_id}", f"{reserved}:{started_ms}:{cycle}")
 
 
 @pytest.mark.asyncio
@@ -740,10 +741,10 @@ async def test_live_talk_settle_refunds_the_month_it_was_reserved_in(fake_redis)
 
     user_id = uuid4()
     await _reserve_started(
-        fake_redis, user_id, "call-1", reserved=600, seconds_ago=60, month="2026-09"
+        fake_redis, user_id, "call-1", reserved=600, seconds_ago=60, cycle="2026-09"
     )
     await quota_service.settle_live_talk_session(fake_redis, user_id, "call-1")
-    september = await quota_service.live_talk_used_seconds(fake_redis, user_id, month="2026-09")
+    september = await quota_service.live_talk_used_seconds(fake_redis, user_id, cycle="2026-09")
     assert 60 <= september <= 62
 
 

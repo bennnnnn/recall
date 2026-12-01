@@ -23,6 +23,7 @@ import {
 } from "@/features/speech/model/readAloudSession";
 import {
   ClipRefusedError,
+  deviceVoiceReads,
   ensureChunk,
   ensurePrefetchState,
   prefetchChunk,
@@ -91,8 +92,11 @@ type SpeakResult =
   | { ok: false; reason: "cut"; resume: ReadAloudResume }
   /** A later clip the server refused: `limit`, today's read-aloud budget (429); `refused`, another 4xx. */
   | { ok: false; reason: "limit" | "refused" };
-/** A cloud reading that stopped short names its first unread clip. */
-type CloudReading = { ok: true } | { ok: false; reason: "unavailable" | "error" | "limit" | "refused"; at: number };
+/** A cloud reading that stopped short names its first unread clip. `device_voice`: the server
+ * refused the natural voice for today (`deviceVoiceReads`), and the phone's own voice reads on. */
+type CloudReading =
+  | { ok: true }
+  | { ok: false; reason: "unavailable" | "error" | "limit" | "refused" | "device_voice"; at: number };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -379,6 +383,7 @@ async function playChunkPipeline(
     // AbortError as well, and still a failure.
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
+    if (deviceVoiceReads(error)) return { ok: false, reason: "device_voice", at };
     if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "limit" : "refused", at };
     return { ok: false, reason: "error", at };
   }
@@ -391,6 +396,8 @@ type SpeakOptions = {
   voice?: string | null;
   /** Retry after a reading stopped short: go on from its first unread clip, in its voice. */
   resume?: ReadAloudResume;
+  /** The natural voice is done for today and the phone's own voice reads (once, as it starts). */
+  onDeviceVoice?: () => void;
 };
 
 /**
@@ -431,6 +438,11 @@ export async function speakPlainText(
     if (resume) restoreReading(state, resume);
     const played = await playChunkPipeline(token, state, resume?.chunk ?? 0, generation, ac.signal);
     if (played.ok || !isCurrentSpeak(generation)) return { ok: true };
+    // Past the day's natural voice the phone's own voice reads what is left (owner, 2026-11-30).
+    if (played.reason === "device_voice") {
+      options?.onDeviceVoice?.();
+      return beginDeviceSpeech(state.chunks.slice(played.at).join(" ") || plain, language, generation);
+    }
     // The cloud voice has read part of the reply: the reading stops where it is, for Retry to go
     // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
     // never the reply again from its start.

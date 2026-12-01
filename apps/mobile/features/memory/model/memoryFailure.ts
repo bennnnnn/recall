@@ -8,6 +8,7 @@ export type MemoryFailure =
   | "gone"
   | "limited"
   | "paused"
+  | "spent"
   | "unavailable"
   | "unreachable"
   | "failed";
@@ -27,6 +28,8 @@ export function memoryFailure(error: unknown): MemoryFailure {
   if (error.code === "rate_limited") return "limited";
   // The day's spend cap: "couldn't be updated. Try again." asked for a retry that fails all day.
   if (error.code === "memory_spend_cap") return "paused";
+  // The account's own daily usage limit: its memory edits wait for midnight UTC too.
+  if (error.code === "user_spend_cap") return "spent";
   // Recall down: a Redis outage said "Too many memory changes", "being updated" (the write
   // lock) or "couldn't be updated" (the spend cap's refusal).
   if (isServiceUnavailable(error)) return "unavailable";
@@ -40,6 +43,7 @@ const FAILURE_KEYS: Record<Exclude<MemoryFailure, "failed">, string> = {
   gone: "memory.document_gone",
   limited: "memory.limited",
   paused: "memory.paused",
+  spent: "chat.user_spend_cap",
   unavailable: "common.service_unavailable",
   unreachable: "common.api_unreachable",
 };

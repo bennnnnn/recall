@@ -109,13 +109,13 @@ async def _reenqueue_after_memory_lock(
 
 
 async def _spend_capped(settings: Settings) -> bool:
-    """Fail-closed: skip extra LLM/embed work when the global $ cap is hit, or Redis is down.
+    """Fail-closed: skip extra LLM/embed work when a spend limit is hit, or Redis is down.
 
-    M12: background LLM jobs (memory/topic/compress) intentionally
-    bypass per-user token quota — they are operator cost, not user cost.
-    The global $ cap is the guardrail that prevents runaway spend across
-    all users. Per-user quota debiting would punish users for the app's
-    own background work (title generation, memory extraction).
+    M12: background LLM jobs (memory/topic/compress) intentionally bypass the per-user
+    token quota: a user's messages are not spent on the app's own work (titles, memory
+    extraction). Their dollars still count: a job queued for a user's turn carries that
+    user (``core/jobs``), so its calls add to the user's daily spend, and it skips at that
+    user's plan cap (Free stops first) or their own ceiling, like the turn did.
     """
     reason = await quota_service.spend_pause_reason(
         quota_service.global_spend_exceeded, get_redis_client(), settings
@@ -129,7 +129,7 @@ _Handler = Callable[[Settings, dict[str, Any]], Awaitable[None]]
 
 
 def _unless_spend_capped(handler: _Handler) -> _Handler:
-    """Run ``handler`` only while the global $ cap is not reached (see ``_spend_capped``).
+    """Run ``handler`` only while no spend limit is reached (see ``_spend_capped``).
 
     Every job that makes a model or embedding call carries this; a job that
     must run regardless (email, storage sweep, lesson progress) does not.
@@ -357,7 +357,7 @@ def register_all() -> None:
     register(
         account_lifecycle.SWEEP_BACKSTOP_JOB, _handle_storage_sweep, done_ttl_seconds=_ONCE_A_DAY
     )
-    # Ends a live talk call when its reserved minutes run out, or after /live/end could
+    # Ends a live talk call when its lease runs out unrenewed, or after /live/end could
     # not confirm the hang-up; it retries until OpenAI does (speech.live_call).
     register(live_call.HANGUP_JOB, live_call.handle_hangup_job)
     # Ends a live dictation at its time limit, or after the phone's stop could not confirm

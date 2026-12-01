@@ -21,6 +21,8 @@ Reason = Literal["paused", "not_in_plan", "daily_limit", "content_blocked", "too
 # the cap's line, as ``turn_intercepts.start_reply_picture`` does before a turn draws.
 REASON_BY_CODE: dict[str, Reason] = {
     "spend_cap": "paused",
+    # The account's own daily usage limit: nothing more today, said like a spent day.
+    "user_spend_cap": "daily_limit",
     "not_available": "paused",
     "not_in_plan": "not_in_plan",
     "daily_limit": "daily_limit",

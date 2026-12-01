@@ -132,3 +132,33 @@ def entitlement_active(
     return _in_future(expires_raw, "expires_date") or _in_future(
         ent.get("grace_period_expires_date"), "grace_period_expires_date"
     )
+
+
+def _moment(raw: object) -> datetime | None:
+    """An ISO-8601 time RevenueCat wrote, in UTC; None for a missing or bad one."""
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo is not None else moment.replace(tzinfo=UTC)
+
+
+def entitlement_period(
+    payload: dict[str, Any], entitlement_id: str
+) -> tuple[datetime | None, bool]:
+    """When the entitlement's current paid period (or trial) started, and whether it is a
+    free trial: the entitlement's ``purchase_date`` (the latest purchase or renewal) and
+    its product's ``period_type`` in ``subscriptions`` ("trial"). (None, False) when the
+    record says neither (a promotional or lifetime grant names no period)."""
+    subscriber = payload.get("subscriber")
+    entitlements = subscriber.get("entitlements") if isinstance(subscriber, dict) else None
+    ent = entitlements.get(entitlement_id) if isinstance(entitlements, dict) else None
+    if not isinstance(ent, dict):
+        return None, False
+    product = ent.get("product_identifier")
+    subscriptions = subscriber.get("subscriptions") if isinstance(subscriber, dict) else None
+    sub = subscriptions.get(product) if isinstance(subscriptions, dict) and product else None
+    trial = isinstance(sub, dict) and str(sub.get("period_type") or "").lower() == "trial"
+    return _moment(ent.get("purchase_date")), trial

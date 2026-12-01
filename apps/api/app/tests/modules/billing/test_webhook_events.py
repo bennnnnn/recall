@@ -9,6 +9,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.billing import revenuecat
+from app.modules.billing.subscription import FREE_PERIOD, SubscriberPlan
 from app.tests.fakes import fake_session
 
 _SUB = "app.modules.billing.revenuecat.subscription_service"
@@ -38,7 +39,7 @@ async def test_an_event_claimed_by_another_delivery_is_busy_before_the_subscribe
     """The event claim turns away a second delivery of an event in flight, before it
     takes the subscriber lock or asks RevenueCat for the plan."""
     subscriber_lock = AsyncMock(return_value="token")
-    resolve = AsyncMock(return_value="pro")
+    resolve = AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD))
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     payload = _payload("INITIAL_PURCHASE", app_user_id=str(uuid4()))
     with patch(f"{_SUB}.resolve_plan_from_revenuecat", resolve):
@@ -109,7 +110,10 @@ async def test_access_ending_event_rechecks_revenuecat_before_downgrading(payloa
     the entitlement (a promotional grant, a second store, a newer product)."""
     apply_plan = AsyncMock(return_value=False)
     with (
-        patch(f"{_SUB}.resolve_plan_from_revenuecat", AsyncMock(return_value="pro")),
+        patch(
+            f"{_SUB}.resolve_plan_from_revenuecat",
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
+        ),
         patch(f"{_SUB}.apply_plan_for_app_user_id", apply_plan),
         patch(f"{_SUB}.is_stale_rc_event", AsyncMock(return_value=False)),
         patch(f"{_SUB}.advance_rc_event_watermark", AsyncMock()),
@@ -122,7 +126,10 @@ async def test_access_ending_event_rechecks_revenuecat_before_downgrading(payloa
 async def test_expiration_downgrades_when_revenuecat_agrees():
     apply_plan = AsyncMock(return_value=True)
     with (
-        patch(f"{_SUB}.resolve_plan_from_revenuecat", AsyncMock(return_value="free")),
+        patch(
+            f"{_SUB}.resolve_plan_from_revenuecat",
+            AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD)),
+        ),
         patch(f"{_SUB}.apply_plan_for_app_user_id", apply_plan),
         patch(f"{_SUB}.is_stale_rc_event", AsyncMock(return_value=False)),
         patch(f"{_SUB}.advance_rc_event_watermark", AsyncMock()),
@@ -145,7 +152,7 @@ async def test_expiration_fetch_failure_is_retryable():
 async def test_an_anonymous_subscriber_is_settled_without_asking_revenuecat():
     """An anonymous id names no account: RevenueCat is not asked (py/partial-ssrf) and the
     event is not retried, as before, when its plan could set no account's."""
-    resolve = AsyncMock(return_value="pro")
+    resolve = AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD))
     with (
         patch(f"{_SUB}.resolve_plan_from_revenuecat", resolve),
         patch(f"{_SUB}.apply_plan_for_app_user_id", AsyncMock()) as apply_plan,
@@ -161,7 +168,10 @@ async def test_an_anonymous_subscriber_is_settled_without_asking_revenuecat():
 async def test_access_granting_events_sync_the_plan(event_type):
     apply_plan = AsyncMock(return_value=True)
     with (
-        patch(f"{_SUB}.resolve_plan_from_revenuecat", AsyncMock(return_value="pro")),
+        patch(
+            f"{_SUB}.resolve_plan_from_revenuecat",
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
+        ),
         patch(f"{_SUB}.apply_plan_for_app_user_id", apply_plan),
         patch(f"{_SUB}.is_stale_rc_event", AsyncMock(return_value=False)),
         patch(f"{_SUB}.advance_rc_event_watermark", AsyncMock()),
@@ -177,9 +187,9 @@ async def test_the_stale_check_read_ends_before_revenuecat_is_asked():
     steps: list[str] = []
     session = fake_session(commit=AsyncMock(side_effect=lambda: steps.append("commit")))
 
-    async def resolve(*_args: object) -> str:
+    async def resolve(*_args: object) -> SubscriberPlan:
         steps.append("revenuecat")
-        return "pro"
+        return SubscriberPlan("pro", FREE_PERIOD)
 
     async def stale(*_args: object) -> bool:
         steps.append("read")
@@ -216,7 +226,7 @@ async def test_the_stale_check_read_ends_before_revenuecat_is_asked():
     ids=["billing-issue-grace", "pause-scheduled", "auto-renew-off"],
 )
 async def test_access_continues_until_expiration(payload):
-    resolve = AsyncMock(return_value="free")
+    resolve = AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD))
     apply_plan = AsyncMock()
     with (
         patch(f"{_SUB}.resolve_plan_from_revenuecat", resolve),
@@ -241,7 +251,7 @@ async def test_access_continues_until_expiration(payload):
 async def test_an_id_none_of_our_subscribers_has_is_ignored_unasked(app_user_id: str):
     """CodeQL py/partial-ssrf: the gateway asks RevenueCat only for a UUID or an anonymous id.
     An event naming anything else is no one's, as with no id: acknowledged, not retried."""
-    resolve = AsyncMock(return_value="pro")
+    resolve = AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD))
     subscriber_lock = AsyncMock(return_value="token")
     with patch(f"{_SUB}.resolve_plan_from_revenuecat", resolve):
         await revenuecat.process_event(
@@ -258,7 +268,7 @@ async def test_an_id_none_of_our_subscribers_has_is_ignored_unasked(app_user_id:
 
 async def test_an_anonymous_id_is_still_rechecked():
     """A purchase made before sign-in carries RevenueCat's anonymous id: still asked for."""
-    resolve = AsyncMock(return_value="free")
+    resolve = AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD))
     with (
         patch(f"{_SUB}.resolve_plan_from_revenuecat", resolve),
         patch(f"{_SUB}.apply_plan_for_app_user_id", AsyncMock(return_value=False)),

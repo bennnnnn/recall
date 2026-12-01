@@ -17,7 +17,7 @@ from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech import service as speech_service
 from app.modules.speech import voice_preview
 from app.modules.speech.gates import (
-    charge_tts_tokens,
+    charge_tts_characters,
     refund_day_on_failure,
     require_plan_feature,
     require_speech_rate,
@@ -105,8 +105,8 @@ async def synthesize_speech(
             f"speech_tts_rl:{user.id}",
             quota_service.SPEECH_TTS_RATE_LIMIT_MESSAGE,
         )
-    # No daily count: every part is charged to the day's token budget by its length.
-    charged = await charge_tts_tokens(redis, user, settings, body.text)
+    # Every clip's characters, a rest clip's too: the day's natural voice (``daily_speech_tts``).
+    charged = await charge_tts_characters(redis, user, settings, body.text)
 
     played: list[speech_service.ListenClip] = []
     async with charged as refund:

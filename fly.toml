@@ -4,14 +4,20 @@
 # Two processes: `app` serves HTTP/WebSocket (PROCESS_ROLE=api); `worker` runs
 # Redis-stream jobs + schedulers (PROCESS_ROLE=worker). Scale each independently.
 
-app = "recall-api"
+# PLACEHOLDER: production has no Fly app yet. `recall-api` belongs to an unrelated
+# app, so create ours (`fly apps create <name>`) and put its name here: this line is
+# the only place it is set. scripts/fly-app-name.sh reads it for the deploy scripts,
+# the Deploy workflow and the runbooks, and refuses while it says change-me-.
+app = "change-me-recall-api"
 primary_region = "iad" # beside Neon (AWS us-east-1); production Redis (Upstash) belongs in us-east-1 too
-# A deploy or restart stops a Machine with kill_signal (Fly's default, SIGINT;
+# A deploy or restart stops a Machine with kill_signal (SIGINT, Fly's default;
 # uvicorn and the worker shut down gracefully on SIGINT and SIGTERM) and kills
 # it kill_timeout seconds later. The default 5s cut every reply in progress.
-# uvicorn gets --timeout-graceful-shutdown 30 below (and in apps/api/Dockerfile)
-# to finish or stop-and-save in-flight chat turns; the rest is lifespan shutdown
-# (background drain up to 10s). Keep kill_timeout above 30 + 10.
+# uvicorn gets --timeout-graceful-shutdown 30 below (and in apps/api/Dockerfile):
+# a chat turn gets 20 of those seconds to finish on its own, then it is stopped
+# and saved (apps/api/app/modules/chat/shutdown_drain.py); the rest is lifespan
+# shutdown (background drain up to 10s). Keep kill_timeout above 30 + 10.
+kill_signal = "SIGINT"
 kill_timeout = 45
 
 [build]
@@ -40,7 +46,7 @@ kill_timeout = 45
   # move traffic, then stop the old ones with kill_signal/kill_timeout. With
   # one app Machine, the rolling default stopped it before its replacement
   # was healthy: every deploy was an outage. Needs no volumes (none here) and
-  # room for a second Machine per group during the deploy. For a moment two
+  # room for one extra Machine per running Machine (two app, one worker). For a moment two
   # workers run; jobs are leased and deduped, schedulers hold Redis locks.
   strategy = "bluegreen"
 
@@ -59,7 +65,9 @@ kill_timeout = 45
   force_https = true
   auto_stop_machines = false
   auto_start_machines = true
-  min_machines_running = 1
+  # Two, so one host failure or a stuck Machine is not an outage (pre-launch review
+  # H10). Fly keeps this many running; create them with `fly scale count app=2`.
+  min_machines_running = 2
   processes = ["app"]
 
   # Measure before launch whether each open chat WebSocket counts as one

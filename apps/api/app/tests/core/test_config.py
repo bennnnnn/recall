@@ -5,6 +5,7 @@ import pytest
 from app.core.config import Settings, validate_production_settings
 from app.core.production_checks import service_url_errors
 from app.core.rate_limit import allow_request
+from app.tests.production_settings import production_settings
 
 # Production service URLs that pass the boot rules (not localhost, Redis over TLS).
 PROD_URLS = dict(
@@ -25,56 +26,50 @@ def test_example_env_keeps_long_response_ceiling_in_sync():
 
 
 def test_validate_production_settings_ok():
-    validate_production_settings(
-        Settings(
-            **PROD_URLS,
-            environment="production",
-            dev_auth_enabled=False,
-            mock_llm_enabled=False,
-            jwt_secret="super-secret-key-that-is-at-least-32-chars!!",
-            google_client_id="client-id",
-            cors_origins="https://app.recall.app",
-            openrouter_api_key="sk-or-xxx",
-            revenuecat_webhook_auth="whsec-xxx",
-            revenuecat_secret_key="sk_rc_xxx",
-            storage_backend="r2",
-            r2_account_id="acct",
-            r2_access_key_id="key",
-            r2_secret_access_key="secret",
-            r2_bucket="recall",
-            daily_global_spend_usd=100.0,
-            process_role="api",
-        )
+    validate_production_settings(production_settings())
+
+
+@pytest.mark.parametrize(
+    "overrides, fragment",
+    [
+        ({"sentry_dsn": ""}, "SENTRY_DSN"),
+        ({"apple_team_id": ""}, "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"),
+        ({"apple_key_id": "  "}, "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"),
+        ({"apple_private_key": ""}, "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"),
+        ({"openai_api_key": ""}, "OPENAI_API_KEY"),
+        ({"support_email": " "}, "SUPPORT_EMAIL"),
+    ],
+)
+def test_validate_production_settings_refuses_a_missing_required_key(overrides, fragment):
+    """Each key's feature failed quietly at runtime while the server booted without it."""
+    with pytest.raises(RuntimeError, match=fragment):
+        validate_production_settings(production_settings(**overrides))
+
+
+def test_production_needs_no_openai_key_with_every_openai_voice_switch_off():
+    voice_off = dict(
+        speech_live_talk_enabled=False,
+        speech_live_dictation_enabled=False,
+        speech_tts_enabled=False,
+        speech_transcription_enabled=False,
     )
+    validate_production_settings(production_settings(openai_api_key="", **voice_off))
+    # One switch left on names itself.
+    with pytest.raises(RuntimeError, match=r"OPENAI_API_KEY .*\(SPEECH_TTS_ENABLED\)"):
+        validate_production_settings(
+            production_settings(openai_api_key="", **{**voice_off, "speech_tts_enabled": True})
+        )
 
 
 def test_validate_production_settings_rejects_process_role_all():
     # PROCESS_ROLE=all runs the worker inside the API process; in prod the
     # worker is a separate Fly process, so "all" would double-process every
     # job (duplicate titles, memory extraction, emails). Force the split.
-    base = dict(
-        **PROD_URLS,
-        environment="production",
-        dev_auth_enabled=False,
-        mock_llm_enabled=False,
-        jwt_secret="super-secret-key-that-is-at-least-32-chars!!",
-        google_client_id="client-id",
-        cors_origins="https://app.recall.app",
-        openrouter_api_key="sk-or-xxx",
-        revenuecat_webhook_auth="whsec-xxx",
-        revenuecat_secret_key="sk_rc_xxx",
-        storage_backend="r2",
-        r2_account_id="acct",
-        r2_access_key_id="key",
-        r2_secret_access_key="secret",
-        r2_bucket="recall",
-        daily_global_spend_usd=100.0,
-    )
     with pytest.raises(RuntimeError, match="PROCESS_ROLE"):
-        validate_production_settings(Settings(**base, process_role="all"))
+        validate_production_settings(production_settings(process_role="all"))
     # 'api' and 'worker' are both accepted in production.
-    validate_production_settings(Settings(**base, process_role="api"))
-    validate_production_settings(Settings(**base, process_role="worker"))
+    validate_production_settings(production_settings(process_role="api"))
+    validate_production_settings(production_settings(process_role="worker"))
 
 
 def test_default_trusted_proxy_cidrs_include_fly_6pn():
@@ -308,29 +303,10 @@ def test_service_url_errors(database_url, redis_url, expected):
 def test_validate_production_settings_rejects_the_default_redis_url():
     """A missing REDIS_URL left the localhost default: the API booted and
     answered every authenticated request with 503."""
-    good = dict(
-        **PROD_URLS,
-        environment="production",
-        dev_auth_enabled=False,
-        mock_llm_enabled=False,
-        jwt_secret="super-secret-key-that-is-at-least-32-chars!!",
-        google_client_id="client-id",
-        cors_origins="https://app.recall.app",
-        openrouter_api_key="sk-or-xxx",
-        revenuecat_webhook_auth="whsec-xxx",
-        revenuecat_secret_key="sk_rc_xxx",
-        storage_backend="r2",
-        r2_account_id="acct",
-        r2_access_key_id="key",
-        r2_secret_access_key="secret",
-        r2_bucket="recall",
-        daily_global_spend_usd=100.0,
-        process_role="worker",
-    )
-    validate_production_settings(Settings(**good))
+    validate_production_settings(production_settings(process_role="worker"))
     default_redis = Settings.model_fields["redis_url"].default
     with pytest.raises(RuntimeError, match="REDIS_URL points at localhost"):
-        validate_production_settings(Settings(**{**good, "redis_url": default_redis}))
+        validate_production_settings(production_settings(redis_url=default_redis))
 
 
 @pytest.mark.asyncio
@@ -359,7 +335,7 @@ def _env_value(name: str, annotation: object, default: object, index: int) -> tu
     # A plan's list of allowances (``follow_messages``): JSON in the env.
     if annotation == list[str]:
         return f'["value-{name}"]', [f"value-{name}"]
-    if annotation is float:
+    if annotation is float or annotation == float | None:
         return f"{index}.25", float(f"{index}.25")
     assert annotation is str, f"{name}: add a case for {annotation!r}"
     return f"value-{name}", f"value-{name}"

@@ -36,6 +36,7 @@ from app.models.orm import User
 from app.modules.web_search.model_match import drop_other_models
 from app.modules.web_search.source_quality import is_error_page, rank_by_source
 from app.services.quota import counters
+from app.services.quota.spend import record_tavily_spend
 
 logger = logging.getLogger(__name__)
 
@@ -477,6 +478,10 @@ async def _search_with_cache(
         except WebSearchUnavailableError:
             _record(ledger, failed=True)
             return []
+        finally:
+            # Tavily bills a search it ran, answered or not; DuckDuckGo costs nothing.
+            if not skip_tavily and web_search_gateway.is_configured(settings):
+                await record_tavily_spend(cache_redis)
         _record(ledger, failed=False)
         if hits:
             try:

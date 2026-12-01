@@ -11,6 +11,8 @@ const VOICE_REFUSALS: Readonly<Record<string, string>> = {
   daily_limit: "chat.voice_daily_limit",
   speech_rate_limited: "chat.voice_rate_limited",
   voice_spend_cap: "chat.voice_paused",
+  // The account's own daily usage limit: every paid feature of it waits for midnight UTC.
+  user_spend_cap: "chat.user_spend_cap",
   // Any request over a limit (the API's request limiter, a refused refresh): it said "Could
   // not transcribe your recording", and a retry within the minute failed too. Not the
   // recordings' own limit, so not "Too many recordings".

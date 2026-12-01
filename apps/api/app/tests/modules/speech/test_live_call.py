@@ -142,10 +142,10 @@ def test_connect_opens_the_call_with_the_kept_secret_and_schedules_its_end(live)
     assert r.status_code == 200
     assert r.json() == {"sdp": _ANSWER}
     assert live.calls == [{"secret": "ek_secret", "sdp": _OFFER}]
-    # The call is hung up when the 900 reserved seconds run out.
+    # The call is hung up when its 150 s lease runs out unrenewed.
     [(payload, delay)] = live.scheduled()
-    assert payload == {"user_id": str(live.user.id), "session_id": session}
-    assert 900 <= delay <= 906
+    assert payload == {"user_id": str(live.user.id), "session_id": session, "lease_end": True}
+    assert 150 <= delay <= 156
     # The secret was taken as it was used: a second connect opens nothing.
     again = live.connect(session)
     assert again.status_code == 403
@@ -278,12 +278,12 @@ def test_an_unconfirmed_hang_up_keeps_the_whole_reservation_and_retries(live):
     r = live.end(session)
 
     assert r.status_code == 200
-    assert r.json()["remaining_seconds"] == 3600 - 900
+    assert r.json()["remaining_seconds"] == 3600 - 150
     # Saving keeps only its tail; a hang-up job runs now as well as at the reservation's end.
     ttl = live.run(live.redis.ttl(f"live_talk_rt:{live.user.id}:{session}"))
     assert 0 < ttl <= 60
     delays = sorted(delay for _payload, delay in live.scheduled())
-    assert delays[0] <= 1 and delays[1] >= 900
+    assert delays[0] <= 1 and delays[1] >= 150
 
 
 # ── The hang-up job ────────────────────────────────────────────────────────
@@ -300,12 +300,12 @@ def test_the_job_ends_a_call_the_phone_never_reported_and_charges_it_in_full(liv
     # The reservation has run out.
     key = f"livetalk_res:{live.user.id}:{session}"
     reserved, started, month = live.run(live.redis.get(key)).split(":")
-    live.run(live.redis.set(key, f"{reserved}:{int(started) - 901_000}:{month}"))
+    live.run(live.redis.set(key, f"{reserved}:{int(started) - 151_000}:{month}"))
 
     _job(live, session)
 
     assert live.hangups == ["rtc_abc123"]
-    assert live.remaining() == 3600 - 900
+    assert live.remaining() == 3600 - 150
     assert live.run(live.redis.get(key)) is None
 
 
@@ -317,7 +317,7 @@ def test_the_job_raises_while_the_hang_up_is_unconfirmed_so_the_queue_retries(li
     with pytest.raises(live_call.LiveCallUnconfirmedError):
         _job(live, session)
 
-    assert live.remaining() == 3600 - 900
+    assert live.remaining() == 3600 - 150
     live.hangup = "ended"
     _job(live, session)
     assert live.remaining() >= 3600 - 5

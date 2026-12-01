@@ -116,6 +116,12 @@ async def instruct_memory(
     redis = get_redis_client()
     # Coded refusals, so the phone says which (code-health audit CLAR-08).
     if await quota_service.global_spend_exceeded(redis, settings):
+        if quota_service.user_spend_reached():
+            raise DomainError(
+                quota_service.USER_SPEND_CAP_MESSAGE,
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                code="user_spend_cap",
+            )
         # Its own code: by status alone it was "unavailable", the code of an outage.
         raise DomainError(
             "Memory editing is paused right now — try again later.",

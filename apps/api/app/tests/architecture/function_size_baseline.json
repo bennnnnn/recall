@@ -10,7 +10,7 @@
   "modules/chemistry/solvers/amounts.py::solve_amount": 113,
   "modules/chemistry/solvers/solutions.py::solve_solution": 120,
   "modules/chemistry/solvers/titration.py::_weak_titration": 147,
-  "modules/images/search.py::search_and_attach_for_chat": 106,
+  "modules/images/search.py::search_and_attach_for_chat": 101,
   "modules/math/match/literal_geometry.py::parse_named_rectangle_request": 136,
   "modules/math/ocr.py::extract_math_from_image": 101,
   "modules/math/solve/derivative_steps.py::_term_step": 128,

@@ -113,7 +113,8 @@ class QuotaExceededError(ChatServiceError):
 
 
 class SpendCapReachedError(ChatServiceError):
-    """Today's global spend cap (``DAILY_GLOBAL_SPEND_USD``) is reached; no turn starts.
+    """The plan's share of today's global spend is reached (``DAILY_GLOBAL_SPEND_USD`` for
+    Free, Pro's own hard cap); no turn starts.
 
     Not a ``QuotaExceededError``: the user's own allowance is not used up, so
     the transports send the plain error event (this message), not the quota
@@ -124,6 +125,11 @@ class SpendCapReachedError(ChatServiceError):
     def __init__(self, message: str, **fields: str) -> None:
         super().__init__(message)
         self.fields = fields
+
+
+class UserSpendCapReachedError(SpendCapReachedError):
+    """The user's own daily dollar ceiling is reached: their paid work stops until midnight
+    UTC, nobody else's. Its event code is ``user_spend_cap``, which the phone words."""
 
 
 class ChatNotFoundError(ChatServiceError):

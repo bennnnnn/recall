@@ -17,7 +17,8 @@ waiters also poll a short-lived Redis marker set when finalize is registered
 and cleared when the DB task finishes.
 
 Each producer may carry its transport's Stop. When the server is told to stop
-(``core.shutdown``), ``stop_inflight_streams`` runs every one, so partial replies
+(``core.shutdown``), ``shutdown_drain`` lets the turns finish for a while, then
+``stop_inflight_streams`` runs the Stop of each one still going, so partial replies
 are saved and locks released inside the graceful window instead of dying with
 the machine.
 """
@@ -92,6 +93,11 @@ def register_inflight_stream(
     if stop is not None:
         _stops[task] = stop
         task.add_done_callback(lambda done: _stops.pop(done, None))
+
+
+def inflight_streams() -> list[asyncio.Task[None]]:
+    """Every turn this process is still producing (``shutdown_drain`` waits for them)."""
+    return [task for task in {*_inflight.values(), *_stops} if not task.done()]
 
 
 def stop_inflight_streams() -> int:

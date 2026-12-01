@@ -593,7 +593,7 @@ async def test_get_current_user_returns_its_connection_before_the_route_runs():
 
     async def read_row(session, user_id):
         await session.execute(text("SELECT 1"))  # the miss's SELECT checks out a connection
-        return SimpleNamespace(id=user_id)
+        return SimpleNamespace(id=user_id, plan="free")
 
     await engine.dispose(close=False)
     try:

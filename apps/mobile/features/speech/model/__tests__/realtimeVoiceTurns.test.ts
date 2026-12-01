@@ -328,7 +328,9 @@ describe("turn rules", () => {
     emit({ type: "error", error: { message: "Rate limited" } });
     expect(events.at(-1)).toEqual({ type: "error", message: "Rate limited" });
     expect(mic.enabled).toBe(true);
-    expect(jest.getTimerCount()).toBe(0);
+    // No mic-gate timer is left: the one timer is the call's lease renewal, which runs
+    // until the call closes (liveTalkLease.ts).
+    expect(jest.getTimerCount()).toBe(1);
   });
 
   it("reports a failed connection", async () => {

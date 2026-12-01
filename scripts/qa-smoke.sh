@@ -60,6 +60,12 @@ if [[ "$STATIC" -eq 1 ]]; then
     R2_ACCESS_KEY_ID
     R2_SECRET_ACCESS_KEY
     R2_BUCKET
+    SENTRY_DSN
+    SUPPORT_EMAIL
+    OPENAI_API_KEY
+    APPLE_TEAM_ID
+    APPLE_KEY_ID
+    APPLE_PRIVATE_KEY
   )
   env_fail=0
   for key in "${REQUIRED_KEYS[@]}"; do
