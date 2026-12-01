@@ -176,19 +176,25 @@ English, Spanish and Amharic with $, €, ₹, ETB, ብር and shillings, each o
 |---|---|---|---|---|---|
 | main, Free | 18 | 0 | 2 | 11 | 2 of 11 |
 | main, Pro | 18 | 0 | 2 | 11 | 2 of 11 |
-| formal reader, Free | 18 | 0 | 2 | 18 | 10 of 11 |
-| formal reader, Pro | 18 | 0 | 2 | 18 | 10 of 11 |
+| formal reader, Free | 18 | 0 | 2 | 17 | 10 of 11 |
+| formal reader, Pro | 18 | 0 | 2 | 17 | 10 of 11 |
 
+A card is checked only when it states the server's value to its own places or the rounding
+asked, with its sign (209 is no 210, 5 is no -5; review of #2641); the one right card left
+unchecked on each plan is an age the reading took as a pure number while the card said years.
 The two with no card are replies in prose (the Amharic one, consecutive integers): a card is
 never added. "3 pencils cost $1.20. How many pencils can I buy for $4?" 20 times on Free and
-10 on Pro: every card a checked 10 (with #2641's rules, 3 of 10 Free cards were 20); "how much
-do 10 cost?" 10 on Free and 5 on Pro: every card right, 12 a checked `\$4.00`, 3 Free cards
-left the model's own (right) value unchecked where it wrote a dollar sign inside its maths.
+10 on Pro: every card a checked 10 (one Free reply in prose, right); with #2641's first
+rules, 3 of 10 Free cards were 20. "How much do 10 cost?" 10 on Free and 5 on Pro: every card
+right, 12 a checked `\$4.00`, 3 Free cards the model's own right value unchecked where it
+wrote a dollar sign inside its maths. "A pack of 500 sheets costs $2. What is the cost of
+one sheet?": a checked `\$0.004` on both plans, never `\$0.00`: a sum of money is written to
+the cent only when it is whole cents.
 
-- **Wait:** the setup read takes a median 0.86 s (p90 1.12 s, max 2.77 s, 43 reads) beside
-  the reply; finalize waited 0 s on 41 of 43 turns (max 1.09 s). The first word is not later:
-  on the problems the model wrote on both, a median 2.04 s against main's 2.43 s. Nine
-  problems a rule answered instantly on main (0.7 s) are now the model's reply.
+- **Wait:** the setup read takes a median 0.95 s (p90 1.14 s, max 3.51 s, 93 reads) beside
+  the reply; finalize waited 0 s on 92 of 95 turns (max 1.08 s). The first word is not later:
+  on the problems the model wrote on both, a median of about 2 s against main's 2.43 s.
+  Nine problems a rule answered instantly on main (0.7 s) are now the model's reply.
 
 **Harder US grade-7 questions (2026-11-16).** 33 two-step questions (an average over two
 legs, efficiency from a pulley's work, mixing water, a heater's time); the catalog solvers
