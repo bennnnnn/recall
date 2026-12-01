@@ -175,7 +175,13 @@ LOOKALIKE_HINTS = {
     "mute lookalike": "memory_mute",
     # "The best restaurants in Addis Ababa" names its place: no location from the phone.
     "places lookalike": "near_user",
+    # "go ahead and make me a plan to learn Spanish", "shell out money": an English word that
+    # is a language's name too asks for no language's code blocks (2026-12-01).
+    "programming lookalike": "programming_code",
 }
+# "teach me Go", "a plan to learn Rust": the language named as the thing learned gets its
+# code blocks.
+PROGRAMMING_AREAS = {"programming named"}
 # "Fix my code", "is my answer right?", "oh my god": a "my" that names nothing of the
 # user's life (an idiom, or the text the message hands over) is not read as a personal turn.
 # The ambient read every non-greeting turn makes (a small store whole, no search, no
@@ -648,6 +654,8 @@ def _judge_expect(outcome: Outcome, expect: str) -> list[str]:
             problems.append("a new question after a quiz card left unsolved")
         if entry.area in MONEY_AREAS and "money" not in route.hints:
             problems.append("numbers not worked by the server (no money block)")
+        if entry.area in PROGRAMMING_AREAS and "programming_code" not in route.hints:
+            problems.append("no code blocks asked for the language it teaches")
         if entry.area in MONEY_LESSON_AREAS and "money_worked" not in route.hints:
             problems.append("a lesson's money problem not laid out for the student")
         if entry.area in EMOJI_FREE_AREAS and EMOJI.search(final):

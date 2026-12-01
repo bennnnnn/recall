@@ -86,6 +86,13 @@ _STYLE_RULE = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re.IGNORECASE)
+# Or the message labelled as the reason for it: "This is a school-style problem, so no emoji."
+# (live, 2026-12-01, a photographed equation).
+_LABELS_MESSAGE = re.compile(
+    r"\b(?:this|that|it)(?:'s| is| looks like| sounds like| seems like) (?:a|an) [^.!?\n]{0,80}?"
+    r"\b(?:question|problem|request|task|query|topic|exercise|homework)\b",
+    re.IGNORECASE,
+)
 _ASKED_ABOUT_STYLE = re.compile(r"\bemoji|[\U0001F300-\U0001FAFF]", re.IGNORECASE)
 # An opening that labels the message and announces the plan, whatever the plan is: "This
 # is a current-events question, so I'll check …", "This is a school-style physics
@@ -387,7 +394,7 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
 def _leaks(prose: str) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
         return True
-    if _STYLE_RULE.search(prose) and _FIRST_PERSON.search(prose):
+    if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
         return True
     return bool(_PROMPT_PART.search(prose) and _ABOUT_THIS_USER.search(prose))
 

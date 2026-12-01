@@ -563,3 +563,52 @@ def test_two_new_values_of_different_kinds_both_take_their_place() -> None:
     assert restated is not None
     assert "10 m/s" in restated and "6 s" in restated
     assert "5 m/s" not in restated and "4 s" not in restated
+
+
+_DROPPED_BALL = (
+    "A 2 kg ball is dropped from a height of 10 m. What is its speed just before it hits the "
+    "ground? Use conservation of energy, g = 9.8 m/s²."
+)
+
+
+def test_a_new_quantity_at_a_point_of_the_motion_is_no_changed_height() -> None:
+    # Live, 2026-12-01: replayed as a fall from 4 m still asking the speed, a verified
+    # 8.85 m/s card under working that found E_k = 117.6 J.
+    line = "how much kinetic energy does it have at 4 m above the ground?"
+    assert physics_followup_problem(line, _recent(_DROPPED_BALL)) is None
+
+
+@pytest.mark.parametrize(
+    ("prior", "line"),
+    [
+        (_DROPPED_BALL, "how much kinetic energy does it have just before it hits the ground?"),
+        # Named with no verb: the replay kept the speed's ask, 14 m/s.
+        (_DROPPED_BALL, "and its kinetic energy if the mass was 3 kg?"),
+        (
+            _DROPPED_BALL,
+            "what is its kinetic energy just before it hits the ground if its mass is 3 kg?",
+        ),
+        (
+            "A 12 V battery is connected to a 4 Ω resistor. What current flows?",
+            "what power does it use with a 6 ohm resistor instead?",
+        ),
+        (
+            "A stone is dropped from a 45 m cliff. How long does it take to hit the ground? "
+            "g = 10 m/s²",
+            "how far has it fallen after 2 s?",
+        ),
+    ],
+)
+def test_a_followup_asking_another_quantity_never_replays_the_old_ask(
+    prior: str, line: str
+) -> None:
+    problem = physics_followup_problem(line, _recent(prior))
+    assert problem is None or _answer(problem) != _answer(prior)
+
+
+def test_a_new_time_with_a_new_quantity_still_replays() -> None:
+    prior = "A car accelerates from rest at 2 m/s² for 5 s. What is its final speed?"
+    problem = physics_followup_problem("what distance does it cover in 3 s?", _recent(prior))
+    assert problem is not None and _solved(problem) == ["9 m"]
+    problem = physics_followup_problem("how far does it travel in that time?", _recent(prior))
+    assert problem is not None and _solved(problem) == ["25 m"]

@@ -195,31 +195,85 @@ _INTERNATIONAL_LEARNING_PLAN = re.compile(
 )
 
 
+# A language's name that is no English word: named anywhere, it is the language. "c++" and
+# "c#" end on a mark, so no word boundary closes them.
 _PROGRAMMING_TAGS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bpython\b", re.IGNORECASE), "python"),
-    (re.compile(r"\b(?:javascript|js)\b", re.IGNORECASE), "javascript"),
-    (re.compile(r"\b(?:typescript|ts)\b", re.IGNORECASE), "typescript"),
+    (re.compile(r"\bjavascript\b|\b\w+\.js\b", re.IGNORECASE), "javascript"),
+    (re.compile(r"\btypescript\b", re.IGNORECASE), "typescript"),
     (re.compile(r"\bjava\b", re.IGNORECASE), "java"),
-    (re.compile(r"\b(?:c\+\+|cpp)\b", re.IGNORECASE), "cpp"),
-    (re.compile(r"\bc#\b", re.IGNORECASE), "csharp"),
-    (re.compile(r"\b(?:shell|bash)\b", re.IGNORECASE), "bash"),
+    (re.compile(r"\bc\+\+(?!\w)|\bcpp\b", re.IGNORECASE), "cpp"),
+    (re.compile(r"\bc#(?!\w)", re.IGNORECASE), "csharp"),
+    (re.compile(r"\bbash\b", re.IGNORECASE), "bash"),
     (re.compile(r"\b(?:sql|postgres(?:ql)?)\b", re.IGNORECASE), "sql"),
     (re.compile(r"\bhtml\b", re.IGNORECASE), "html"),
     (re.compile(r"\bcss\b", re.IGNORECASE), "css"),
-    (re.compile(r"\b(?:swift|swiftui)\b", re.IGNORECASE), "swift"),
-    (re.compile(r"\b(?:kotlin|android)\b", re.IGNORECASE), "kotlin"),
-    (re.compile(r"\bgo(?:lang)?\b", re.IGNORECASE), "go"),
-    (re.compile(r"\brust\b", re.IGNORECASE), "rust"),
-    (re.compile(r"\bruby\b", re.IGNORECASE), "ruby"),
+    (re.compile(r"\bswiftui\b", re.IGNORECASE), "swift"),
+    (re.compile(r"\bkotlin\b", re.IGNORECASE), "kotlin"),
+    (re.compile(r"\bgolang\b", re.IGNORECASE), "go"),
     (re.compile(r"\bphp\b", re.IGNORECASE), "php"),
+)
+# A language's name that is an English word too: "go ahead and make me a plan to learn
+# Spanish" was a Go roadmap with five ```go blocks, and the model's reply told the user so
+# (2026-12-01); "shell out", "a swift reply", "rust on the bike", "my android phone". One of
+# these names the language only as the thing learned or written in (``_NAMED_AS_LANGUAGE``).
+_WORD_NAMES: tuple[tuple[str, str], ...] = (
+    ("js", "javascript"),
+    ("ts", "typescript"),
+    ("shell", "bash"),
+    ("swift", "swift"),
+    ("android", "kotlin"),
+    ("go", "go"),
+    ("rust", "rust"),
+    ("ruby", "ruby"),
+)
+_CODE_WORD = re.compile(
+    r"\b(?:code|coding|program|programming|function|functions|script|app|apps|server|api|"
+    r"cli|compile|compiler|implement|algorithm|class|struct|variable|loop|library|package|"
+    r"backend|frontend)\b",
+    re.IGNORECASE,
 )
 
 
+def _named_as_language(name: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """The name as the language (``named``), and "in <name>" (``written``), which counts only
+    beside a code word: learned ("learn Go", "teach me Rust"), written in ("code in Swift"),
+    or named with a programming noun ("Go programming", "shell scripting", "an Android app
+    developer"); "in Go" beside a code word ("a web server in Go"). Never "go ahead", "let's
+    go with", "go to Spain", "shell out money". The pieces stay local: a module constant of
+    ``turn_reading`` is read as prompt rule text (``prompt_rule_text``)."""
+    learned = (
+        r"(?:learn(?:ing)?|teach(?:ing)?\s+(?:me|us)|stud(?:y|ying)|master(?:ing)?|"
+        r"pick(?:ing)?\s+up|(?:code|coding|program|programming|written|write|implement)"
+        r"\s+(?:it\s+)?in)"
+    )
+    noun = (
+        r"(?:programming|programmer|language|lang|developers?|dev|syntax|compiler|tutorial|"
+        r"scripts?|scripting|on\s+rails|apps?\s+(?:development|developers?|dev))"
+    )
+    word = rf"{name}(?![\w-])"
+    named = re.compile(
+        rf"\b{learned}\s+{word}|\b{word}\s+{noun}\b"
+        # "a 30 day Go plan", "a Rust roadmap"; never "let's go plan the trip".
+        rf"|\b(?:a|an|my|days?|weeks?|months?)\s+{word}\s+(?:plan|roadmap|course|bootcamp|"
+        rf"curriculum|lessons?)\b(?!\s+of\b)",
+        re.IGNORECASE,
+    )
+    return named, re.compile(rf"\bin\s+{word}", re.IGNORECASE)
+
+
+_NAMED_AS_LANGUAGE = tuple((_named_as_language(name), tag) for name, tag in _WORD_NAMES)
+
+
 def programming_tag(text: str) -> str | None:
-    """The fence tag of the programming topic ``text`` names (``python``), or None."""
+    """The fence tag of the programming language ``text`` names (``python``), or None. A
+    name that is an English word too ("go", "shell", "swift") counts only as the language."""
     cleaned = collapse_ws(text)
     for pattern, tag in _PROGRAMMING_TAGS:
         if pattern.search(cleaned):
+            return tag
+    for (named, written), tag in _NAMED_AS_LANGUAGE:
+        if named.search(cleaned) or (written.search(cleaned) and _CODE_WORD.search(cleaned)):
             return tag
     return None
 

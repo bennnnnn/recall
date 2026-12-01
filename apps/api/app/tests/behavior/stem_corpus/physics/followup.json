@@ -2827,5 +2827,179 @@
       ]
     ],
     "note": "the given is not certainly the one the line means, or the result is a property the change would hold wrongly"
+  },
+  {
+    "id": "fu-ask-ke-01",
+    "area": "followup",
+    "prompt": "how much kinetic energy does it have at 4 m above the ground?",
+    "expect": "answer",
+    "answer": [
+      117.6,
+      "J"
+    ],
+    "history": [
+      [
+        "user",
+        "A 2 kg ball is dropped from a height of 10 m. What is its speed just before it hits the ground? Use conservation of energy, g = 9.8 m/s²."
+      ],
+      [
+        "assistant",
+        "**Answer** v = 14 m/s"
+      ]
+    ],
+    "note": "6 m fallen: mg(10 − 4); live 2026-12-01 carded the speed from a 4 m fall, 8.85 m/s",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
+  },
+  {
+    "id": "fu-ask-ke-02",
+    "area": "followup",
+    "prompt": "how much kinetic energy does it have just before it hits the ground?",
+    "expect": "answer",
+    "answer": [
+      196.0,
+      "J"
+    ],
+    "history": [
+      [
+        "user",
+        "A 2 kg ball is dropped from a height of 10 m. What is its speed just before it hits the ground? Use conservation of energy, g = 9.8 m/s²."
+      ],
+      [
+        "assistant",
+        "**Answer** v = 14 m/s"
+      ]
+    ],
+    "note": "mgh = 2 × 9.8 × 10",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
+  },
+  {
+    "id": "fu-ask-ke-03",
+    "area": "followup",
+    "prompt": "and its kinetic energy if the mass was 3 kg?",
+    "expect": "answer",
+    "answer": [
+      294.0,
+      "J"
+    ],
+    "history": [
+      [
+        "user",
+        "A 2 kg ball is dropped from a height of 10 m. What is its speed just before it hits the ground? Use conservation of energy, g = 9.8 m/s²."
+      ],
+      [
+        "assistant",
+        "**Answer** v = 14 m/s"
+      ]
+    ],
+    "note": "mgh = 3 × 9.8 × 10; the replay kept the speed's ask, 14 m/s",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
+  },
+  {
+    "id": "fu-ask-dist-01",
+    "area": "followup",
+    "prompt": "how far does it travel in that time?",
+    "expect": "answer",
+    "answer": [
+      25.0,
+      "m"
+    ],
+    "history": [
+      [
+        "user",
+        "A car accelerates from rest at 2 m/s² for 5 s. What is its final speed?"
+      ],
+      [
+        "assistant",
+        "**Answer** v = 10 m/s"
+      ]
+    ],
+    "note": "½at² over the same 5 s"
+  },
+  {
+    "id": "fu-ask-dist-02",
+    "area": "followup",
+    "prompt": "what distance does it cover in 3 s?",
+    "expect": "answer",
+    "answer": [
+      9.0,
+      "m"
+    ],
+    "history": [
+      [
+        "user",
+        "A car accelerates from rest at 2 m/s² for 5 s. What is its final speed?"
+      ],
+      [
+        "assistant",
+        "**Answer** v = 10 m/s"
+      ]
+    ],
+    "note": "a new time reads the same as a point of the motion: ½ × 2 × 3²"
+  },
+  {
+    "id": "fu-ask-dist-03",
+    "area": "followup",
+    "prompt": "how far has it fallen after 2 s?",
+    "expect": "answer",
+    "answer": [
+      20.0,
+      "m"
+    ],
+    "history": [
+      [
+        "user",
+        "A stone is dropped from a 45 m cliff. How long does it take to hit the ground? g = 10 m/s²"
+      ],
+      [
+        "assistant",
+        "**Answer** t = 3 s"
+      ]
+    ],
+    "note": "½gt² = ½ × 10 × 2²",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
+  },
+  {
+    "id": "fu-ask-power-01",
+    "area": "followup",
+    "prompt": "what power does the resistor use?",
+    "expect": "answer",
+    "answer": [
+      36.0,
+      "W"
+    ],
+    "history": [
+      [
+        "user",
+        "A 12 V battery is connected to a 4 Ω resistor. What current flows?"
+      ],
+      [
+        "assistant",
+        "**Answer** I = 3 A"
+      ]
+    ],
+    "note": "V²/R = 144/4",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
+  },
+  {
+    "id": "fu-ask-power-02",
+    "area": "followup",
+    "prompt": "what power does it use with a 6 ohm resistor instead?",
+    "expect": "answer",
+    "answer": [
+      24.0,
+      "W"
+    ],
+    "history": [
+      [
+        "user",
+        "A 12 V battery is connected to a 4 Ω resistor. What current flows?"
+      ],
+      [
+        "assistant",
+        "**Answer** I = 3 A"
+      ]
+    ],
+    "note": "V²/R = 144/6",
+    "gap": "declines: a follow-up asking another quantity is not re-read as a new problem (physics/followup.py); never the old ask's card"
   }
 ]

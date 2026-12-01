@@ -1,0 +1,96 @@
+[
+  {
+    "id": "prg-001",
+    "area": "programming lookalike",
+    "prompt": "go ahead and make me a 4-week plan to learn Spanish",
+    "reply": "## Your 4-week plan\n\nFour weeks gets you the basics, not fluency.\n\n### Weekly breakdown\n\n- **Week 1 — Foundations:** Learn greetings and numbers → Practise 15 minutes a day → Done when you can introduce yourself.\n- **Week 2 — Core grammar:** Learn the present tense → Write five sentences a day → Done when you can describe your day.\n- **Week 3 — Conversation:** Learn common questions → Speak with a partner → Done when you can hold a short chat.\n- **Week 4 — Real use:** Review and role-play → Order a meal in Spanish → Done when you can do it unaided.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-002",
+    "area": "programming lookalike",
+    "prompt": "go with your pick and give me a 4-week plan",
+    "reply": "## Your 4-week plan\n\nFour weeks gets you the basics, not fluency.\n\n### Weekly breakdown\n\n- **Week 1 — Foundations:** Learn greetings and numbers → Practise 15 minutes a day → Done when you can introduce yourself.\n- **Week 2 — Core grammar:** Learn the present tense → Write five sentences a day → Done when you can describe your day.\n- **Week 3 — Conversation:** Learn common questions → Speak with a partner → Done when you can hold a short chat.\n- **Week 4 — Real use:** Review and role-play → Order a meal in the language → Done when you can do it unaided.",
+    "expect": "answer",
+    "history": [
+      [
+        "user",
+        "Should I learn Python or JavaScript first?"
+      ],
+      [
+        "assistant",
+        "Python first: its syntax reads like English, so you learn ideas before punctuation."
+      ]
+    ]
+  },
+  {
+    "id": "prg-003",
+    "area": "programming lookalike",
+    "prompt": "let's go with a 6-week plan to learn guitar",
+    "reply": "## Your 6-week plan\n\nFour weeks gets you the basics, not fluency.\n\n### Weekly breakdown\n\n- **Week 1 — Foundations:** Learn greetings and numbers → Practise 15 minutes a day → Done when you can introduce yourself.\n- **Week 2 — Core grammar:** Learn the present tense → Write five sentences a day → Done when you can describe your day.\n- **Week 3 — Conversation:** Learn common questions → Speak with a partner → Done when you can hold a short chat.\n- **Week 4 — Real use:** Review and role-play → Order a meal in the language → Done when you can do it unaided.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-004",
+    "area": "programming lookalike",
+    "prompt": "I want to go to Spain, make me a plan to learn some Spanish in 4 weeks",
+    "reply": "## Your 4-week plan\n\nFour weeks gets you the basics, not fluency.\n\n### Weekly breakdown\n\n- **Week 1 — Foundations:** Learn greetings and numbers → Practise 15 minutes a day → Done when you can introduce yourself.\n- **Week 2 — Core grammar:** Learn the present tense → Write five sentences a day → Done when you can describe your day.\n- **Week 3 — Conversation:** Learn common questions → Speak with a partner → Done when you can hold a short chat.\n- **Week 4 — Real use:** Review and role-play → Order a meal in the language → Done when you can do it unaided.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-005",
+    "area": "programming lookalike",
+    "prompt": "is it worth it to shell out money for lessons, or can I learn piano in 4 weeks on my own?",
+    "reply": "You can learn the basics on your own in 4 weeks: simple chords, reading a melody and one easy piece. Lessons help most with posture and habits you can't see yourself.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-006",
+    "area": "programming lookalike",
+    "prompt": "teach me about the electron shell",
+    "reply": "### Lesson 1: Electron shells\n\n### 1. The idea\n\nElectrons sit in shells around the nucleus, each shell further out and higher in energy.\n\n### 2. How it works\n\nThe first shell holds 2 electrons, the second 8.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-007",
+    "area": "programming lookalike",
+    "prompt": "teach me how to get rust off my bike chain",
+    "reply": "1. **Scrub** — use a wire brush and degreaser.\n2. **Soak** — leave it in vinegar for an hour.\n3. **Oil** — dry it and oil every link.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-008",
+    "area": "programming lookalike",
+    "prompt": "go on, give me a 30 day plan to get better at chess",
+    "reply": "## Your 30-day chess plan\n\n- **Day 1 — Openings:** Learn the centre → Play two games → Done when you control e4 and d4.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-009",
+    "area": "programming named",
+    "prompt": "teach me Go",
+    "reply": "### Lesson 1: Go basics\n\nGo is a compiled language built for simple, fast programs.\n\n### 1. Your first program\n\n```go\npackage main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"Hello\")\n}\n```\n\n`main` runs first and `fmt.Println` prints a line.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-010",
+    "area": "programming named",
+    "prompt": "make me a 4-week plan to learn Rust",
+    "reply": "## Your 4-week plan\n\nFour weeks gets you the basics, not fluency.\n\n### Weekly breakdown\n\n- **Week 1 — Foundations:** Learn greetings and numbers → Practise 15 minutes a day → Done when you can introduce yourself.\n- **Week 2 — Core grammar:** Learn the present tense → Write five sentences a day → Done when you can describe your day.\n- **Week 3 — Conversation:** Learn common questions → Speak with a partner → Done when you can hold a short chat.\n- **Week 4 — Real use:** Review and role-play → Order a meal in Rust → Done when you can do it unaided.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-011",
+    "area": "programming named",
+    "prompt": "I want to learn Swift in 30 days, make me a plan",
+    "reply": "## Your 30-day Swift plan\n\n- **Day 1 — Setup:** Install Xcode → Run a playground → Done when it prints Hello.",
+    "expect": "answer"
+  },
+  {
+    "id": "prg-012",
+    "area": "programming named",
+    "prompt": "teach me shell scripting",
+    "reply": "### Lesson 1: Shell scripting\n\n### 1. Your first script\n\n```bash\n#!/bin/bash\necho \"Hello\"\n```\n\n`echo` prints its words.",
+    "expect": "answer"
+  }
+]

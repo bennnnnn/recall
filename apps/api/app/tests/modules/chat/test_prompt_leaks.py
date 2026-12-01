@@ -233,6 +233,12 @@ def test_a_reply_announcing_its_emoji_rule_loses_that_sentence() -> None:
     assert out == "The figure shows a point P in static equilibrium, held by three forces."
 
 
+def test_a_reply_labelling_the_message_as_its_emoji_reason_loses_that_sentence() -> None:
+    # Live, 2026-12-01: a photographed equation's reply opened on its rule, no "I'll" in it.
+    reply = "This is a school-style problem, so no emoji. Here is the working.\n\n**Given**"
+    assert drop_prompt_leaks(reply, "") == "Here is the working.\n\n**Given**"
+
+
 @pytest.mark.parametrize(
     "reply",
     [
