@@ -126,16 +126,38 @@ def _scrub_outgoing_data(data: object) -> None:
             data[key] = _origin(data[key])
 
 
+# Where the Redis integration writes a key: a key can be built from the user's words
+# (``pubchem:name:<compound>``), so a Redis span or breadcrumb keeps only its command.
+_REDIS_KEY_FIELDS = ("redis.key", "db.redis.key", "redis.commands", "cache.key")
+
+
+def _drop_redis_keys(*fields: object) -> None:
+    for found in fields:
+        if isinstance(found, dict):
+            for key in _REDIS_KEY_FIELDS:
+                found.pop(key, None)
+
+
+def _scrub_redis_span(span: dict[str, Any], op: str) -> None:
+    command = str(span.get("description") or "").split(" ", 1)[0]
+    span["description"] = op if op.startswith("cache.") else command
+    _drop_redis_keys(span.get("data"), span.get("tags"))
+
+
 def _scrub_spans(event: Event) -> None:
-    """Outgoing HTTP spans name only their host; every span loses a request body."""
+    """Outgoing HTTP spans name only their host, Redis spans only their command; every
+    span loses a request body."""
     spans = event.get("spans")
     for span in spans if isinstance(spans, list) else []:
         if not isinstance(span, dict):
             continue
-        if str(span.get("op") or "").startswith("http.client"):
+        op = str(span.get("op") or "")
+        if op.startswith("http.client"):
             method, _, url = str(span.get("description") or "").partition(" ")
             span["description"] = f"{method} {_origin(url)}" if url else method
             _scrub_outgoing_data(span.get("data"))
+        elif op.startswith(("db.redis", "cache.")):
+            _scrub_redis_span(span, op)
         data = span.get("data")
         if isinstance(data, dict):
             data.pop("http.request.body.data", None)
@@ -143,13 +165,16 @@ def _scrub_spans(event: Event) -> None:
 
 def before_breadcrumb(crumb: dict[str, Any], hint: Hint) -> dict[str, Any] | None:
     """A log line becomes a breadcrumb as its template, without its arguments or extras;
-    an outgoing HTTP call keeps its method, status and host."""
+    an outgoing HTTP call keeps its method, status and host, a Redis call its command."""
     record = hint.get("log_record") if isinstance(hint, dict) else None
     if isinstance(record, logging.LogRecord):
         crumb["message"] = str(record.msg)
         crumb["data"] = {}
     if crumb.get("type") == "http" or crumb.get("category") == "httplib":
         _scrub_outgoing_data(crumb.get("data"))
+    if crumb.get("category") == "redis":
+        crumb["message"] = str(crumb.get("message") or "").split(" ", 1)[0]
+        _drop_redis_keys(crumb.get("data"))
     return crumb
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 import httpx
@@ -37,6 +38,17 @@ def test_init_sentry_reads_no_body_and_scrubs_traces(monkeypatch: pytest.MonkeyP
     assert options["max_request_body_size"] == "never"
     assert options["before_send_transaction"] is sentry_mod.before_send_transaction
     assert options["send_default_pii"] is False
+
+
+def _strings(value: Any) -> list[str]:
+    """Every string anywhere inside an uploaded payload."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [text for item in value.values() for text in _strings(item)]
+    if isinstance(value, list):
+        return [text for item in value for text in _strings(item)]
+    return []
 
 
 def _secrets() -> dict[str, str]:
@@ -151,7 +163,8 @@ async def test_traced_requests_upload_no_body_token_or_query(
         assert field not in uploaded
     # What a trace is for stays: the route, and the host an outgoing call went to.
     assert "/chats/{chat_id}/stream" in uploaded or "stream" in uploaded
-    assert "https://pubchem.example" in uploaded
+    hosts = {urlsplit(text).hostname for text in _strings(envelopes) if "://" in text}
+    assert any(host == "pubchem.example" for host in hosts), hosts
 
 
 def test_outgoing_breadcrumb_keeps_only_its_host() -> None:
@@ -172,4 +185,47 @@ def test_outgoing_breadcrumb_keeps_only_its_host() -> None:
         "url": "https://pubchem.example",
         "http.method": "GET",
         "status_code": 200,
+    }
+
+
+def test_redis_span_and_breadcrumb_keep_only_the_command() -> None:
+    # A PubChem cache key holds the compound the user named.
+    key = "pubchem:name:aspirin"
+    event: dict[str, Any] = {
+        "type": "transaction",
+        "spans": [
+            {
+                "op": "db.redis",
+                "description": f"GET '{key}'",
+                "tags": {"redis.key": key, "redis.command": "GET"},
+                "data": {"db.redis.key": key, "db.operation": "GET"},
+            },
+            {
+                "op": "db.redis",
+                "description": "redis.pipeline.execute",
+                "data": {"redis.commands": {"count": 1, "first_ten": [f"GET '{key}'"]}},
+            },
+            {"op": "cache.get", "description": key, "data": {"cache.key": [key]}},
+        ],
+    }
+    out = sentry_mod.before_send_transaction(event, {})  # type: ignore[arg-type]
+    assert out is not None
+    assert key not in json.dumps(out)
+    spans = out.get("spans")
+    assert isinstance(spans, list)
+    assert [span["description"] for span in spans] == ["GET", "redis.pipeline.execute", "cache.get"]
+    assert spans[0]["tags"] == {"redis.command": "GET"}
+
+    crumb = {
+        "type": "redis",
+        "category": "redis",
+        "message": f"GET '{key}'",
+        "data": {"redis.command": "GET", "redis.key": key},
+    }
+    scrubbed = sentry_mod.before_breadcrumb(crumb, {})
+    assert scrubbed == {
+        "type": "redis",
+        "category": "redis",
+        "message": "GET",
+        "data": {"redis.command": "GET"},
     }
