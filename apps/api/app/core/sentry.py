@@ -13,6 +13,7 @@ import logging
 from collections.abc import Callable, Mapping
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Literal
+from urllib.parse import urlsplit
 
 from app.core.config import Settings
 from app.core.log_context import current_log_ids
@@ -104,12 +105,50 @@ def _scrub_log_entry(event: Event) -> None:
             value["value"] = _capped(value["value"])
 
 
+def _origin(url: object) -> str:
+    """Scheme and host of a URL: its path and query can be what the user wrote (a PubChem
+    name, a link to preview, a search)."""
+    parts = urlsplit(url) if isinstance(url, str) else None
+    if parts is None or not parts.hostname:
+        return "[Filtered]"
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{parts.hostname}{port}"
+
+
+def _scrub_outgoing_data(data: object) -> None:
+    """An outgoing call's span or breadcrumb data keeps its method, status and host."""
+    if not isinstance(data, dict):
+        return
+    data.pop("http.query", None)
+    data.pop("http.fragment", None)
+    for key in ("url", "url.full", "http.url"):
+        if key in data:
+            data[key] = _origin(data[key])
+
+
+def _scrub_spans(event: Event) -> None:
+    """Outgoing HTTP spans name only their host; every span loses a request body."""
+    for span in event.get("spans") or []:
+        if not isinstance(span, dict):
+            continue
+        if str(span.get("op") or "").startswith("http.client"):
+            method, _, url = str(span.get("description") or "").partition(" ")
+            span["description"] = f"{method} {_origin(url)}" if url else method
+            _scrub_outgoing_data(span.get("data"))
+        data = span.get("data")
+        if isinstance(data, dict):
+            data.pop("http.request.body.data", None)
+
+
 def before_breadcrumb(crumb: dict[str, Any], hint: Hint) -> dict[str, Any] | None:
-    """A log line becomes a breadcrumb as its template, without its arguments or extras."""
+    """A log line becomes a breadcrumb as its template, without its arguments or extras;
+    an outgoing HTTP call keeps its method, status and host."""
     record = hint.get("log_record") if isinstance(hint, dict) else None
     if isinstance(record, logging.LogRecord):
         crumb["message"] = str(record.msg)
         crumb["data"] = {}
+    if crumb.get("type") == "http" or crumb.get("category") == "httplib":
+        _scrub_outgoing_data(crumb.get("data"))
     return crumb
 
 
@@ -126,6 +165,22 @@ def before_send(event: Event, hint: Hint) -> Event | None:
         tags = event.setdefault("tags", {})
         if isinstance(tags, dict):
             tags.update(ids)
+    return event
+
+
+def before_send_transaction(event: Event, hint: Hint) -> Event | None:
+    """A trace gets the error path's scrub: no body, query, cookie or auth header, and an
+    outgoing call names only its host. ``max_request_body_size="never"`` already keeps
+    bodies out; this holds whatever an integration attaches anyway."""
+    _scrub_request(event.get("request"))
+    _scrub_spans(event)
+    trace = (event.get("contexts") or {}).get("trace")
+    if isinstance(trace, dict):
+        _scrub_outgoing_data(trace.get("data"))
+        data = trace.get("data")
+        if isinstance(data, dict):
+            data.pop("http.request.body.data", None)
+            data.pop("http.query", None)
     return event
 
 
@@ -174,7 +229,11 @@ def init_sentry(settings: Settings) -> None:
     sentry_sdk.init(
         dsn=settings.sentry_dsn.strip(),
         environment=settings.environment,
+        # One request in ten is traced (``sentry_traces_sample_rate``). A trace carries the
+        # request like an error does, so it gets the same scrub, and no integration reads a
+        # body: chat messages, tokens and search words never reach Sentry.
         traces_sample_rate=settings.sentry_traces_sample_rate,
+        max_request_body_size="never",
         integrations=[
             StarletteIntegration(transaction_style="endpoint"),
             FastApiIntegration(transaction_style="endpoint"),
@@ -185,6 +244,7 @@ def init_sentry(settings: Settings) -> None:
         # only exact names like "token", so stack variables stay off.
         include_local_variables=False,
         before_send=before_send,
+        before_send_transaction=before_send_transaction,
         before_breadcrumb=before_breadcrumb,
         ignore_errors=list(_IGNORED_EXC_TYPES),
     )

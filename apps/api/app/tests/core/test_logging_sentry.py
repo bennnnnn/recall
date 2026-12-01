@@ -29,6 +29,27 @@ def test_setup_logging_configures_root_logger_level():
         root.handlers = prior_handlers
 
 
+def test_setup_logging_keeps_outgoing_urls_out_of_info_logs(caplog):
+    """httpx logs each request's URL at INFO; a URL can hold what the user wrote."""
+    root = logging.getLogger()
+    prior_level = root.level
+    prior_handlers = list(root.handlers)
+    try:
+        setup_logging(level="DEBUG")
+        for name in ("httpx", "httpcore"):
+            assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
+        with caplog.at_level(logging.INFO):
+            logging.getLogger("httpx").info(
+                "HTTP Request: GET https://pubchem.example/name/aspirin"
+            )
+        assert "aspirin" not in caplog.text
+    finally:
+        root.setLevel(prior_level)
+        root.handlers = prior_handlers
+        for name in ("httpx", "httpcore"):
+            logging.getLogger(name).setLevel(logging.NOTSET)
+
+
 def test_setup_logging_installs_handler_with_formatter_and_filter():
     """setup_logging must install a handler carrying the request-id formatter
     and the PII redaction filter — the two things that make logs safe to ship."""

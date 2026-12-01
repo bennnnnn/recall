@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import Settings
 from app.gateways.http_client import get_pooled_client
+from app.gateways.openrouter_privacy import provider_preferences
 
 DECISIONS_URL = "https://openrouter.ai/api/alpha/decisions"
 # The pooled client's ceiling; each call passes its own, shorter, budget.
@@ -58,7 +59,12 @@ async def decide(
     response = await client.post(
         DECISIONS_URL,
         headers={"Authorization": f"Bearer {settings.openrouter_api_key}"},
-        json={"model": model, "state": state, "questions": questions},
+        json={
+            "model": model,
+            "state": state,
+            "questions": questions,
+            "provider": provider_preferences(),
+        },
         timeout=seconds,
     )
     response.raise_for_status()
