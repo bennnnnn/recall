@@ -145,9 +145,7 @@ async def _remove(
             embed_timeout_seconds=settings.memory_instruct_embed_seconds,
         )
         async with SessionLocal() as session:
-            after = await memories_repo.list_for_user(
-                session, user.id, include_muted=with_muted
-            )
+            after = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
     finally:
         locks.stop_keeping(keeper)
         await locks.release_memory_write_lock(user.id, token)

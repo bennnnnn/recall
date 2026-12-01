@@ -223,9 +223,7 @@ async def test_a_merge_keeps_the_asked_importance_and_private_label():
     apply = AsyncMock()
     _, session_locals = _consolidation_sessions()
     with (
-        patch(
-            "app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals
-        ),
+        patch("app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals),
         patch(
             "app.modules.memory.consolidation_workflow.memories_repo.list_for_user",
             AsyncMock(return_value=[keep, extra]),
