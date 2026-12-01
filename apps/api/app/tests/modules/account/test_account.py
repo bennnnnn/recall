@@ -71,7 +71,7 @@ def _empty_product_events_for_exports():
             AsyncMock(return_value=[]),
         ),
         patch(
-            "app.modules.account.export.sharing_service.list_shares",
+            "app.modules.account.export.sharing_service.export_shares",
             AsyncMock(return_value=[]),
         ),
     ):

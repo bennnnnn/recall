@@ -14,7 +14,7 @@ export const sharingApi = {
     request<void>(apiPath`/chats/shares/${shareId}`, token, { method: "DELETE" }),
   /** Called only after the user confirmed it, and says so (`confirmedDelete`). */
   deleteAllShareLinks: (token: string) => request<void>("/chats/shares", token, confirmedDelete()),
-  /** A link's copy of a chat (anyone holding the link may read it). */
-  getSharedChat: (token: string, shareId: string) =>
+  /** A link's copy of a chat: anyone holding the link may read it, signed in or not. */
+  getSharedChat: (token: string | null, shareId: string) =>
     request<SharedChat>(apiPath`/shares/${shareId}`, token),
 };

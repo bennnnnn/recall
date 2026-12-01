@@ -82,8 +82,14 @@ async def create_share(session: AsyncSession, user: User, chat_id: UUID) -> Chat
 
 
 async def list_shares(session: AsyncSession, user_id: UUID) -> list[ShareRow]:
-    """Every link of the user, newest first (Settings, and the data export)."""
+    """Every link of the user, newest first (Settings)."""
     return await shares_repo.list_for_user(session, user_id, limit=SHARE_MAX_PER_USER)
+
+
+async def export_shares(session: AsyncSession, user_id: UUID) -> list[ChatShare]:
+    """Every link of the user with its copy of the chat, newest first (the data export):
+    the copy keeps a reply regenerated or a message deleted since, so it is exported too."""
+    return await shares_repo.list_copies_for_user(session, user_id, limit=SHARE_MAX_PER_USER)
 
 
 async def delete_share(session: AsyncSession, user_id: UUID, share_id: str) -> None:

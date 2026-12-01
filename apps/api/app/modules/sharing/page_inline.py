@@ -19,10 +19,17 @@ _PLACEHOLDER = re.compile(f"{_OPEN}(\\d+){_CLOSE}")
 
 # A markdown link to http(s) or mailto, or a bare http(s) address. Read on escaped text,
 # where neither bracket nor parenthesis is changed, so the address is already escaped for
-# its attribute. No other scheme makes a link.
+# its attribute. No other scheme makes a link. An address never holds a placeholder: put
+# back inside ``href``, a code span's or maths' tag would close the attribute.
 _LINK = re.compile(
-    r"\[([^\[\]\n]{1,500})\]\(((?:https?://|mailto:)[^\s()<>]{1,2000})\)"
-    r"|(https?://[^\s<>()]{1,2000})"
+    r"\[([^\[\]\n]{1,500})\]\(((?:https?://|mailto:)[^\s()<>"
+    + _OPEN
+    + _CLOSE
+    + r"]{1,2000})\)"
+    + r"|(https?://[^\s<>()"
+    + _OPEN
+    + _CLOSE
+    + r"]{1,2000})"
 )
 _BARE_TAIL = ".,;:!?'\""
 _BOLD = re.compile(r"\*\*([^*\n]{1,2000})\*\*")

@@ -89,13 +89,14 @@ th{background:var(--card)}
 
 _STYLE_HASH = base64.b64encode(hashlib.sha256(_STYLE.encode()).digest()).decode()
 
-# The policy every shared page carries: its scripts are KaTeX's (by host, pinned by its
-# hash in the tag) and its own, its style only the inline sheet above and KaTeX's.
+# The policy every shared page carries: its scripts are KaTeX's (its one file, pinned by its
+# hash in the tag; the CDN serves every package, so never the whole host) and its own, its
+# style only the inline sheet above and KaTeX's.
 PAGE_CSP = (
     "default-src 'none'; "
-    "script-src 'self' https://cdn.jsdelivr.net; "
-    f"style-src 'sha256-{_STYLE_HASH}' https://cdn.jsdelivr.net; "
-    "font-src https://cdn.jsdelivr.net; "
+    f"script-src 'self' {_KATEX_JS[0]}; "
+    f"style-src 'sha256-{_STYLE_HASH}' {_KATEX_CSS[0]}; "
+    f"font-src {_KATEX_BASE}/fonts/; "
     "img-src 'self' data:; "
     "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )

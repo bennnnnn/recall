@@ -193,12 +193,14 @@ def _todo_payload(todo: TodoItem) -> dict[str, Any]:
 
 
 def _shared_link_payload(row: Any, settings: Settings) -> dict[str, Any]:
-    # The link's copy of the chat is the chat above, as it was then: its address names it.
+    # The link's own copy: a reply regenerated or a message deleted since stays in it.
     return {
         "url": sharing_service.share_url(settings.public_share_base_url, row.id),
         "chat_id": str(row.chat_id),
         "title": row.title,
+        "locale": row.locale,
         "created_at": row.created_at.isoformat(),
+        "messages": [message.model_dump() for message in sharing_service.snapshot_of(row)],
     }
 
 
@@ -345,7 +347,7 @@ async def _shared_link_chunks(
 ) -> list[str]:
     """The user's shared links, newest first, as JSON objects."""
     async with session_factory() as session:
-        rows = await sharing_service.list_shares(session, user_id)
+        rows = await sharing_service.export_shares(session, user_id)
     return [json.dumps(_shared_link_payload(row, settings)) for row in rows]
 
 

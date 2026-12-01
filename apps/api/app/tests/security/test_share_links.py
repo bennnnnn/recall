@@ -131,6 +131,10 @@ async def test_export_lists_the_users_links(world: World) -> None:
     [link] = exported["shared_links"]
     assert link["url"].endswith(f"/s/{share['id']}")
     assert link["chat_id"] == share["chat_id"]
+    # The link's own copy: it keeps what a regenerate or a delete later takes off the chat.
+    public = (await c.get(f"/shares/{share['id']}")).json()
+    assert link["messages"] == public["messages"]
+    assert link["locale"] == public["locale"]
 
 
 @pytest.mark.asyncio

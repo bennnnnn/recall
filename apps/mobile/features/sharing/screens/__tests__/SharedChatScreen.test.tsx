@@ -8,7 +8,8 @@ const mockGet = jest.fn();
 let mockParams: { id?: string } = {};
 
 jest.mock("expo-router", () => ({ useLocalSearchParams: () => mockParams }));
-jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "tok" }) }));
+let mockToken: string | null = "tok";
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken }) }));
 jest.mock("@/hooks/useAccountViewOwner", () => ({
   useAccountViewOwner: () => ({ key: "view", isCurrent: () => true }),
 }));
@@ -32,6 +33,7 @@ const ID = "aaaaaaaaaaaaaaaaaaaaaa";
 beforeEach(() => {
   jest.clearAllMocks();
   mockParams = { id: ID };
+  mockToken = "tok";
 });
 
 it("draws the link's copy read-only, each message with the chat's renderer", async () => {
@@ -102,4 +104,13 @@ describe("shared message helpers", () => {
       "a\n*Photo*\n*File*\n[photo] here",
     );
   });
+});
+
+it("reads the link signed out too: holding the link is the permission", async () => {
+  mockToken = null;
+  mockGet.mockResolvedValue({ id: ID, title: "Quadratics", locale: "en", created_at: "2026-11-30T10:00:00Z", messages: [] });
+  const ui = await render(<SharedChatScreen />);
+
+  expect(mockGet).toHaveBeenCalledWith(null, ID);
+  expect(await ui.findByText("Quadratics")).toBeTruthy();
 });

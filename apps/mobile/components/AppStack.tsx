@@ -38,6 +38,18 @@ export function AppStack({ signedIn }: Props) {
         contentStyle: { backgroundColor: theme.bg },
       }}
     >
+      {/* A shared link opens signed in or not: holding the link is the permission. */}
+      <Stack.Screen
+        name="s/[id]"
+        options={{
+          ...stackUtilityTransition(reduceMotion),
+          ...header,
+          headerShown: true,
+          title: t("shared_chat.title"),
+          headerBackVisible: false,
+          ...stackBackOptions(),
+        }}
+      />
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="login" options={stackAuthTransition(reduceMotion)} />
         <Stack.Screen name="onboarding" options={stackAuthTransition(reduceMotion)} />
@@ -63,17 +75,6 @@ export function AppStack({ signedIn }: Props) {
             ...header,
             headerShown: true,
             title: t("drawer.reminders"),
-            headerBackVisible: false,
-            ...stackBackOptions(),
-          }}
-        />
-        <Stack.Screen
-          name="s/[id]"
-          options={{
-            ...stackUtilityTransition(reduceMotion),
-            ...header,
-            headerShown: true,
-            title: t("shared_chat.title"),
             headerBackVisible: false,
             ...stackBackOptions(),
           }}

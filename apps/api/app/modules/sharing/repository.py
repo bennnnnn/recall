@@ -51,6 +51,19 @@ async def list_for_user(session: AsyncSession, user_id: UUID, *, limit: int) -> 
     return [ShareRow(*row) for row in result.all()]
 
 
+async def list_copies_for_user(
+    session: AsyncSession, user_id: UUID, *, limit: int
+) -> list[ChatShare]:
+    """The user's links with their copies of the chat, newest first (the data export)."""
+    result = await session.execute(
+        select(ChatShare)
+        .where(ChatShare.user_id == user_id)
+        .order_by(ChatShare.created_at.desc(), ChatShare.id.desc())
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+
 async def get(session: AsyncSession, share_id: str) -> ChatShare | None:
     return await session.get(ChatShare, share_id)
 

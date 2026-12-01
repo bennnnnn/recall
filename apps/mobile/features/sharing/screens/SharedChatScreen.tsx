@@ -47,7 +47,8 @@ function SharedChatContent({ isCurrentView }: { isCurrentView: () => boolean }) 
   const [load, setLoad] = useState<Load>({ state: "loading" });
 
   const read = useCallback(async () => {
-    if (!token || !shareId) return setLoad({ state: "gone" });
+    // Signed out is no reason to refuse: holding the link is the permission.
+    if (!shareId) return setLoad({ state: "gone" });
     setLoad({ state: "loading" });
     try {
       const chat = await api.getSharedChat(token, shareId);

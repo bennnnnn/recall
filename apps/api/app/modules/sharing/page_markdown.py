@@ -261,6 +261,11 @@ class _Blocks:
         return index
 
 
+# How far a display block's opener looks for its closer. Unbounded, every unclosed "$$" line
+# scanned the rest of the message: a message of them cost O(lines²) on each page view.
+_DISPLAY_MAX_LINES = 60
+
+
 def _display_math(lines: list[str], index: int) -> tuple[str, int] | None:
     """Display maths starting at ``lines[index]`` (``$$`` or ``\\[``): its TeX and the next line."""
     stripped = lines[index].strip()
@@ -274,7 +279,7 @@ def _display_math(lines: list[str], index: int) -> tuple[str, int] | None:
             # "$$x$$ and more" is inline maths inside a paragraph.
             return None
         body = [rest]
-        for end in range(index + 1, len(lines)):
+        for end in range(index + 1, min(len(lines), index + 1 + _DISPLAY_MAX_LINES)):
             line = lines[end].strip()
             if line.endswith(closer):
                 body.append(line[: -len(closer)])

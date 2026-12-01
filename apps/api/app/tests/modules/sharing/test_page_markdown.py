@@ -67,6 +67,17 @@ def test_links_open_safely_and_only_for_web_and_mail() -> None:
     assert rendered.count("<a ") == 2
 
 
+@pytest.mark.parametrize(
+    "text", ["https://x.com/a$b$c", "[t](https://x.com/\\(y\\))", "https://x.com/`c`"]
+)
+def test_a_link_address_never_takes_in_maths_or_code(text: str) -> None:
+    # Put back inside href, the span's quote closed the attribute and added its own.
+    for anchor in re.findall(r"<a [^>]*>", _render(text)):
+        assert re.fullmatch(
+            r'<a href="[^"<>]*" rel="nofollow noopener noreferrer" target="_blank">', anchor
+        ), anchor
+
+
 def test_blocks_render_as_html() -> None:
     rendered = _render(
         "## Title\n\nSome **bold** and *italic* and ~~gone~~ and `code`.\n\n"
@@ -141,6 +152,9 @@ def test_attachment_lines_are_named_in_the_page_language() -> None:
         "  - x\n" * 5_000,
         "> " * 5_000 + "x",
         "\\(" * 10_000,
+        # Display openers never closed: each one once scanned every line after it.
+        "$$a\n" * 8_000,
+        "\\[a\n" * 8_000,
     ],
 )
 def test_markdown_html_stays_fast_on_a_long_worst_case(worst: str) -> None:
