@@ -78,11 +78,17 @@ async def list_memory_documents(
     request: Request,
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
+    settings: Settings = Depends(get_settings_dep),
 ) -> Response:
     documents = await _documents_out(session, user)
     scanning = await history_scan.request_history_scan(get_redis_client(), user)
+    # At the cap nothing new is saved (``ops.grows_past_cap``): the page says so.
+    active = sum(fact.status == "active" for document in documents for fact in document.facts)
+    out = MemoryDocumentsOut(
+        documents=documents, scanning=scanning, full=active >= settings.memory_active_fact_cap
+    )
     # Every visit and scan poll reads the pages: unchanged ones cost a 304 (core/etag.py).
-    return conditional_json(request, MemoryDocumentsOut(documents=documents, scanning=scanning))
+    return conditional_json(request, out)
 
 
 @router.delete("/documents/{topic}", status_code=status.HTTP_204_NO_CONTENT)

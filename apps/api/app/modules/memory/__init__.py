@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from app.modules.memory.cache import invalidate_memory_block as invalidate_memory_block
+    from app.modules.memory.chat_command import ChatMemoryDone as ChatMemoryDone
+    from app.modules.memory.chat_command import apply_chat_command as apply_chat_command
     from app.modules.memory.commands import MemoryCommand as MemoryCommand
     from app.modules.memory.commands import asks_to_remember as asks_to_remember
     from app.modules.memory.commands import (
@@ -39,11 +41,13 @@ if TYPE_CHECKING:
 
 # Name -> the module that defines it.
 _EXPORTS = {
+    "ChatMemoryDone": "chat_command",
     "MemoryCommand": "commands",
     "MemoryLoadReport": "retrieval",
     "MemoryScope": "retrieval",
     "SECTION_LABELS": "facts",
     "active_fact_texts": "crud",
+    "apply_chat_command": "chat_command",
     "asks_to_keep": "fact_quality",
     "asks_to_remember": "commands",
     "delete_all_memories": "crud",

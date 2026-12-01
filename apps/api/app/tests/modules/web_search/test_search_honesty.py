@@ -89,6 +89,20 @@ def test_every_duckduckgo_call_failing_raises() -> None:
         gw._search_duckduckgo_sync("plain query", 3)
 
 
+@pytest.mark.parametrize(("query", "recent"), [("plain query", False), ("latest news today", True)])
+def test_the_fallback_asks_duckduckgo_only(query: str, recent: bool) -> None:
+    """ddgs's default "auto" also sends the query to Wikipedia, Grokipedia, Brave and more."""
+    ddgs = MagicMock()
+    session = ddgs.__enter__.return_value
+    session.text.return_value = []
+    session.news.return_value = []
+    with patch.dict("sys.modules", {"ddgs": SimpleNamespace(DDGS=lambda **_k: ddgs)}):
+        gw._search_duckduckgo_sync(query, 3, recent=recent)
+    calls = [*session.text.call_args_list, *session.news.call_args_list]
+    assert calls
+    assert all(call.kwargs["backend"] == "duckduckgo" for call in calls)
+
+
 @pytest.mark.asyncio
 async def test_the_turn_ledger_records_a_failed_search(fake_redis) -> None:
     settings = Settings(mock_llm_enabled=False, tavily_api_key="")

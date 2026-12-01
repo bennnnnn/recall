@@ -238,6 +238,7 @@ def stated_fact_writes(
             continue
         if is_one_off_schedule_fact(text):
             continue
+        said_in = _message_saying(obj, sources)
         writes.append(
             MemoryFactWrite(
                 op="add",
@@ -247,7 +248,8 @@ def stated_fact_writes(
                 sensitivity=sensitivity,
                 importance=0.7,
                 source_chat_id=chat_id,
-                source_message_id=_message_saying(obj, sources),
+                source_message_id=said_in,
+                source_quote=obj if said_in else None,
             )
         )
         known.append((kind, sentence))

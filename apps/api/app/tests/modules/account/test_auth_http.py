@@ -67,7 +67,8 @@ def test_me_patch_refuses_an_emoji_level_that_does_not_exist():
         # The owner's defaults for a new account (2026-11-11, migration 0130).
         ("response_tone", "professional", "professional"),
         ("emoji_use", "more", "more"),
-        ("memory_include_sensitive", True, "true"),
+        # Sensitive memory off for every account (owner, 2026-11-30, migration 0142).
+        ("memory_include_sensitive", False, "false"),
         ("push_engagement_enabled", True, "true"),
         ("quiet_hours_enabled", True, "true"),
     ],
@@ -77,6 +78,29 @@ def test_a_new_account_starts_with_the_owners_defaults(column, value, stored):
 
     col = User.__table__.c[column]
     assert col.default.arg == value and col.server_default.arg == stored
+
+
+def test_me_patch_invalidates_memory_cache_on_the_sensitive_switch():
+    """Include sensitive topics decides which saved facts a prompt may use: a cached
+    block from before the switch must not outlive it (pre-launch review B2)."""
+    user = api_user()
+    user.memory_include_sensitive = True
+    app = app_with_user(user)
+    invalidate_mock = AsyncMock()
+
+    with (
+        patch("app.modules.account.lifecycle.users_repo.update", AsyncMock(return_value=user)),
+        patch("app.modules.memory.cache.invalidate_memory_block", invalidate_mock),
+    ):
+        client = TestClient(app)
+        r = client.patch(
+            "/auth/me",
+            headers={"Authorization": "Bearer tok"},
+            json={"memory_include_sensitive": False},
+        )
+
+    assert r.status_code == 200
+    invalidate_mock.assert_awaited_once_with(user.id)
 
 
 def test_me_patch_invalidates_memory_cache_on_toggle():

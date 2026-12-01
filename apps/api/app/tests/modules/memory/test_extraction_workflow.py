@@ -76,7 +76,11 @@ async def test_extract_and_store_no_result():
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts",
@@ -118,7 +122,11 @@ async def test_the_extraction_prompt_lists_each_saved_fact_without_its_id(
     with (
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
@@ -169,7 +177,11 @@ async def test_extract_and_store_filters_confidence():
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
@@ -203,7 +215,11 @@ async def test_extract_and_store_swallows_exception():
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts",
@@ -242,7 +258,7 @@ async def test_extract_and_store_learns_nothing_while_memory_is_off(memory_enabl
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=memory_enabled)),
+            AsyncMock(return_value=MagicMock(memory_enabled=memory_enabled, memory_edited_at=None)),
         ),
         patch("app.modules.memory.extraction_workflow.memory_llm.revise_memory_facts", revise),
         patch("app.modules.memory.extraction_workflow.apply_memory_facts", write),
@@ -331,7 +347,11 @@ async def test_extract_and_store_reembeds_when_text_changed(embedding_write):
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
@@ -406,7 +426,11 @@ async def test_extract_and_store_reembeds_when_pgvector_missing(embedding_write)
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
@@ -483,7 +507,11 @@ async def test_extract_and_store_reembeds_stale_hash_even_when_text_unchanged_th
         ),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",
@@ -557,7 +585,11 @@ async def test_extract_and_store_releases_db_before_provider_io_without_write_co
         patch("app.modules.memory.extraction_workflow.SessionLocal", return_value=load_cm),
         patch(
             "app.modules.memory.extraction_workflow.users_repo.get_by_id",
-            AsyncMock(return_value=MagicMock(memory_enabled=True)),
+            AsyncMock(
+                return_value=MagicMock(
+                    memory_enabled=True, memory_include_sensitive=True, memory_edited_at=None
+                )
+            ),
         ),
         patch(
             "app.modules.memory.extraction_workflow.memories_repo.list_for_user",

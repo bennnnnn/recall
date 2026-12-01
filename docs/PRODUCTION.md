@@ -50,6 +50,35 @@ or alert on every usage-billed account.
 4. Fly: install `flyctl`, choose the app name, deploy, set every secret (§4).
 5. Then §4b to §8, and the owner actions at the end.
 
+### OpenRouter privacy (owner, before launch)
+
+Every OpenRouter request the API makes sends `provider.data_collection: "deny"`
+(`gateways/openrouter_privacy.py`): chat, structured and tool calls, vision, embeddings,
+images, Kokoro read-aloud, Whisper transcription and the Decider. OpenRouter then routes
+only to providers that do not store or train on the request. In the production
+account's **Settings → Privacy**, also set:
+
+- [ ] **Training on paid models: off** ("Enable providers that may train on inputs"), and
+      the same for free models. The per-request `deny` already filters these; the
+      account setting holds for any call that forgot it.
+- [ ] **Input/output logging: off** (OpenRouter's own prompt logging, its discount
+      included). The privacy policy does not say OpenRouter keeps prompts.
+- [ ] **ZDR endpoints only: off.** Measured 2026-11-30: with `data_collection: "deny"`
+      every catalog route still answered (Haiku, DeepSeek, GLM 5.3 Flash, Qwen3.8 Flash,
+      GPT-6 Luna, HY4 Flash, Qwen3.7 Flash, text-embedding-3-small, FLUX.2 Klein,
+      Kokoro, Whisper Large V3 Turbo, the Decider). With `zdr: true`, Qwen3.7 Flash
+      (`title-model`, `memory-model`, `vision-chat`, `qwen-3.7-flash`) had no endpoint
+      (Alibaba only, not ZDR), FLUX.2 Klein (`image-gen-model`) has no ZDR endpoint,
+      Qwen3.8 Flash keeps only Featherless (rate-limited in the probe) and Haiku only
+      Google and Bedrock. So the code does not send `zdr`, and the account must not
+      require it while those models are in the catalog.
+- [ ] **Guardrails / allowed providers:** none that excludes Alibaba, Perplexity, Black
+      Forest Labs, DeepInfra or Together (the only hosts of some catalog models).
+
+Re-run the probe after a catalog change: one tiny request per OpenRouter model with
+`"provider": {"data_collection": "deny"}`; a 404 "No endpoints found matching your data
+policy" means that model has no eligible host.
+
 ---
 
 ## 1. Database (Neon Postgres + pgvector)
@@ -550,7 +579,7 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] **App Privacy (App Store) and Data safety (Play):** answer from the
       [draft below](#app-privacy-answers-draft). None of it is used for tracking
       or sold. Play's Data safety form asks for the same data in its own
-      categories.
+      categories: [Play draft](#play-data-safety-answers-draft).
 - [ ] Play Console → App content: the build declares no `READ_MEDIA_*` or
       foreground-service permission, so the photo and video permissions and
       foreground service declarations do not apply
@@ -578,18 +607,67 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 | Usage Data → Product Interaction | Yes | No | Analytics | Metadata-only product events: paywall views, purchase outcomes, notification permission, how a chat turn ended |
 | Diagnostics → Performance Data | Yes | No | Analytics, App Functionality | How quickly replies start (bucketed product events); Sentry traces when the DSN is set |
 | Diagnostics → Crash Data | No | No | App Functionality | Sentry crash reports when the DSN is set: no user id, no message text (`lib/sentry.ts`) |
-| Diagnostics → Other Diagnostic Data | No | No | App Functionality | Sentry error reports (a screen or message that failed to draw, store and push failures), same rules; a chat that could not be created or read, a failed upload or purchase, and a reply block the app would not draw or that crashed carry ids and codes only, never message text |
+| Diagnostics → Other Diagnostic Data | Yes | No | App Functionality | Sentry error reports (a screen or message that failed to draw, store and push failures), same rules; a chat that could not be created or read, a failed upload or purchase, and a reply block the app would not draw or that crashed carry ids and codes only, never message text. Linked because the server's error reports are tagged with the account id (`core/log_context.py`), kept so a support request can find them (owner's choice, 2026-11-30); the phone's carry no user |
 | Other Data → Other Data Types | Yes | No | App Functionality, Product Personalization | Optional profile fields (age, country, job); each signed-in session's device name or model |
 
 Not collected: phone number, physical address, contacts, health or fitness,
 financial info (Apple or Google take payment), browsing history, search history
 (the drawer's search reads saved chats and keeps no query) and advertising data.
-Sensitive Info is not a row of its own: memory keeps a sensitive fact only when
-the user asks it to or turns on sensitive memory, and it is then the user's own
-words (Other User Content); owner to confirm. The Crash Data and Other Diagnostic
+Sensitive Info is not a row of its own: memory keeps or uses a sensitive fact only
+when the user asks it to remember one or turns on Include sensitive topics, which is
+off for every account (owner, 2026-11-30; migration `0142`), and it is then the
+user's own words (Other User Content). The iOS privacy manifest needs no change for
+it: it declares no Sensitive Info type, and with the switch off by default the app
+collects none unasked. The Crash Data and Other Diagnostic
 Data rows, and Sentry's share of Performance Data, apply only when the store
 build sets `EXPO_PUBLIC_SENTRY_DSN`; the Sentry SDK's own manifest declares them
 in every build.
+
+#### Play Data safety answers (draft)
+
+The same facts in Play Console's categories (App content → Data safety). Matches the
+code as of 2026-11-30; re-check with the App Privacy table above and the privacy policy
+whenever either changes.
+
+- **Does your app collect or share any of the required user data types?** Yes.
+- **Is all of the user data collected by your app encrypted in transit?** Yes (HTTPS and
+  WSS to the API; TLS to every provider).
+- **Do you provide a way for users to request that their data is deleted?** Yes: in the
+  app (Settings → Data controls → Delete your account) and on the web
+  (`https://<api-host>/legal/delete-account`).
+- **Shared:** No for every row. Each outside service that receives data processes it for
+  Recall (OpenRouter and the model hosts it routes to, with `data_collection: "deny"`;
+  OpenAI; Mathpix; Tavily; R2, Neon, Upstash, Fly, Sentry, Resend, RevenueCat, Expo), which
+  Play does not count as sharing. Two transfers are the user's own action, also not sharing:
+  a search the user's question needs, which falls back to DuckDuckGo when Tavily fails, and
+  a chemical name sent to PubChem (no account data). Owner to confirm.
+- **Processed ephemerally:** No for every row (each is saved, or sent with a message that is).
+
+| Play category → type | Collected | Required or optional | Purposes | What and why |
+|---|---|---|---|---|
+| Location → Approximate location | Yes | Optional (Use location) | App functionality | City, region and country saved while Use location is on |
+| Location → Precise location | Yes | Optional | App functionality | A nearby or "where am I" message carries the phone's coordinates (not saved to the account) |
+| Personal info → Name | Yes | Required | App functionality, Personalization, Account management | Google or Apple sign-in name; profile name |
+| Personal info → Email address | Yes | Required | App functionality, Account management, Developer communications | Sign-in; welcome and receipt emails |
+| Personal info → User IDs | Yes | Required | App functionality, Analytics, Account management | Account id (also RevenueCat's app user id); product events and server error reports carry it |
+| Personal info → Other info | Yes | Optional | App functionality, Personalization | Optional profile fields (age, country, job), custom instructions |
+| Financial info → Purchase history | Yes | Optional | App functionality, Analytics | Plan and subscription status (RevenueCat); purchase outcome events. Payment itself is Google's |
+| Messages → Other in-app messages | Yes | Required | App functionality, Personalization | Chat messages and replies, sent to the model providers to answer them |
+| Photos and videos → Photos | Yes | Optional | App functionality | Attached photos, scans, profile photo, AI images |
+| Audio → Voice or sound recordings | Yes | Optional | App functionality | Voice input and live talk audio, sent to OpenAI (or the Whisper host); the text is kept, not the audio |
+| Files and docs | Yes | Optional | App functionality | Attached documents and the text read from them |
+| App activity → App interactions | Yes | Required | Analytics | Metadata-only product events (paywall views, purchase outcomes, notification permission, how a turn ended); 90 days, then unlinked daily totals |
+| App activity → Other user-generated content | Yes | Optional | App functionality, Personalization | Memory facts, to-dos and reminders, thumbs-up/down feedback |
+| App info and performance → Crash logs | Yes | Required when the build has a Sentry DSN | App functionality | Phone crash reports (no user id, no message text) |
+| App info and performance → Diagnostics | Yes | Required when Sentry is configured | App functionality | Phone and server error reports; the server's carry the account id; no bodies, queries or message text |
+| App info and performance → Other app performance data | Yes | Required | Analytics, App functionality | How quickly replies start (bucketed events); Sentry traces of 10% of requests, scrubbed like errors |
+| Device or other IDs | Yes | Optional (notifications) | App functionality, Analytics | This install's id and the push token |
+
+Not collected: phone number, address, race or ethnicity, political or religious beliefs,
+sexual orientation, other personal characteristics as their own field (memory may hold
+what the user writes about themselves: Other user-generated content), credit or payment
+info, health and fitness, emails or SMS, calendar, contacts, music, other audio, video,
+installed apps, web browsing, in-app search history (the drawer's search keeps no query).
 
 ### Over-the-air updates (EAS Update)
 
@@ -714,7 +792,18 @@ background, and runs the new code from the next launch.
 ## 8. Observability and email
 
 - [ ] `SENTRY_DSN` on the API; mobile: `EXPO_PUBLIC_SENTRY_DSN` plus the upload
-      variables in [§5](#5-mobile-eas)
+      variables in [§5](#5-mobile-eas). The API traces 10% of requests
+      (`SENTRY_TRACES_SAMPLE_RATE`, default `0.1`; the phone also 10%). A trace is
+      scrubbed like an error: no request body is read (`max_request_body_size="never"`),
+      no query string, cookie or auth header is kept, and an outgoing call names only its
+      host (`core/sentry.py`, `tests/core/test_sentry_traces.py`). Set the rate to `0`
+      to send no traces at all.
+- [ ] From a production machine, check the web-search fallback finds something:
+      `fly ssh console -C "python -c \"from app.gateways.web_search_gateway import _search_duckduckgo_sync as s; print(len(s('python release', 3)))\""`.
+      It asks DuckDuckGo only (the privacy policy names no other engine); on 2026-11-30
+      DuckDuckGo answered a development machine with its bot check, so a failed Tavily
+      search found nothing there. If production gets the same, the fallback is no help:
+      say so to the owner rather than widening the engines.
 - [ ] External uptime on the API's `/health/dependencies`, alerting on anything
       but 200. It answers 503 when Postgres or Redis is down, which sign-in, chat
       and quota all need. (`/health/ready`, Fly's routing check, answers 200 with

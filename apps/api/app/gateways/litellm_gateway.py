@@ -10,6 +10,7 @@ from litellm import acompletion as acompletion
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm
+from app.gateways.openrouter_privacy import provider_preferences
 from app.gateways.prompt_cache import with_cache_breakpoint
 from app.gateways.reasoning import reasoning_body
 from app.gateways.stream_signals import (
@@ -111,9 +112,10 @@ def _litellm_kwargs(
         # stream values TTFT more than small provider-price differences, so ask
         # OpenRouter to prefer the endpoint with the lowest observed latency.
         # Background jobs keep the default routing; tool selection is also
-        # on the critical path before the user-visible stream.
-        if latency_sensitive:
-            kwargs["extra_body"] = {"provider": {"sort": "latency"}}
+        # on the critical path before the user-visible stream. Every call asks
+        # for providers that keep no data (``openrouter_privacy``).
+        routing: dict[str, object] = {"sort": "latency"} if latency_sensitive else {}
+        kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
     # Ordinary questions must not wait on a thinking pass; a hard one gets the
     # cheapest level that thinks, and a disputed answer one level more. Each
     # value is one the model lists, so an unsupported level is never sent.

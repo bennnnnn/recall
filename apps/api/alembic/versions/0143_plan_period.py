@@ -1,7 +1,7 @@
 """Users: the paid period RevenueCat says the plan is in.
 
-Revision ID: 0142_plan_period
-Revises: 0141_drop_memory_areas
+Revision ID: 0143_plan_period
+Revises: 0142_memory_private_off
 
 Live talk minutes count per billing month, from the day the paid period started, and a
 free trial gets its own short allowance (owner, 2026-11-30; pre-launch review H12). The
@@ -17,8 +17,8 @@ import sqlalchemy as sa
 
 from alembic import op
 
-revision: str = "0142_plan_period"
-down_revision: Union[str, None] = "0141_drop_memory_areas"
+revision: str = "0143_plan_period"
+down_revision: Union[str, None] = "0142_memory_private_off"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

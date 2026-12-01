@@ -12,7 +12,7 @@ def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
 
     kwargs = litellm_gateway._litellm_kwargs(settings, route, latency_sensitive=True)
 
-    assert kwargs["extra_body"] == {"provider": {"sort": "latency"}}
+    assert kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
 
 
 def test_background_openrouter_kwargs_keep_default_provider_routing() -> None:
@@ -21,7 +21,8 @@ def test_background_openrouter_kwargs_keep_default_provider_routing() -> None:
 
     kwargs = litellm_gateway._litellm_kwargs(settings, route)
 
-    assert "extra_body" not in kwargs
+    # Default routing (no sort), and still no provider that keeps the data.
+    assert kwargs["extra_body"] == {"provider": {"data_collection": "deny"}}
 
 
 @pytest.mark.asyncio
@@ -66,7 +67,7 @@ async def test_visible_stream_passes_latency_routing_to_litellm() -> None:
     assert text == "hello"
     call = completion.await_args
     assert call is not None
-    assert call.kwargs["extra_body"] == {"provider": {"sort": "latency"}}
+    assert call.kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
 
 
 def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None:
@@ -115,7 +116,7 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
     # Reasoning is mandatory on GLM 5.3 Flash: the lowest effort, never a disable.
     assert glm_flash["extra_body"]["reasoning"] == {"effort": "low"}
     assert glm["extra_body"]["reasoning"] == {"effort": "none"}
-    assert qwen["extra_body"]["provider"] == {"sort": "latency"}
+    assert qwen["extra_body"]["provider"] == {"sort": "latency", "data_collection": "deny"}
 
 
 def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
