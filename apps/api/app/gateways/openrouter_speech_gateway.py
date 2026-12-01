@@ -14,6 +14,7 @@ import logging
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.mp3_stream import without_header_frames
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,13 @@ async def synthesize_via_openrouter(
                 log_safe(content_type),
             )
             return None
-        return response.content, content_type
+        # One MP3 per sentence, joined: an iPhone stopped at the first one's header.
+        audio = (
+            without_header_frames(response.content)
+            if content_type == "audio/mpeg"
+            else response.content
+        )
+        return audio, content_type
     except Exception:
         logger.exception("OpenRouter TTS failed model=%s chars=%s", log_safe(model), len(text))
         return None

@@ -649,3 +649,22 @@ def test_only_a_voice_a_reply_model_has_can_be_saved() -> None:
     for wrong in ("marin", "af_alloy", "Kore", ""):
         with pytest.raises(ValueError):
             UserUpdate(reply_voice=wrong)
+
+
+@pytest.mark.asyncio
+async def test_a_kokoro_clip_of_several_sentences_plays_whole_on_an_iphone() -> None:
+    """Kokoro joins one MP3 per sentence; an iPhone stopped at the first one's Xing header."""
+    from pathlib import Path
+
+    joined = (Path(__file__).parents[2] / "gateways/fixtures/kokoro_two_sentences.mp3").read_bytes()
+    assert joined.count(b"Xing") == 2
+    openrouter = _client(_response(joined, "audio/mpeg"))
+    with (
+        patch(_OPENROUTER, return_value=openrouter),
+        patch(_OPENAI, return_value=_client(_response(b"x", "audio/mpeg"))),
+    ):
+        result = await synthesize_speech(_keys(), SPANISH, reply_voice="af_bella")
+    assert result is not None
+    audio, content_type = result
+    assert content_type == "audio/mpeg"
+    assert b"Xing" not in audio and len(audio) > len(joined) - 1000
