@@ -335,7 +335,7 @@ def _env_value(name: str, annotation: object, default: object, index: int) -> tu
     # A plan's list of allowances (``follow_messages``): JSON in the env.
     if annotation == list[str]:
         return f'["value-{name}"]', [f"value-{name}"]
-    if annotation is float:
+    if annotation is float or annotation == float | None:
         return f"{index}.25", float(f"{index}.25")
     assert annotation is str, f"{name}: add a case for {annotation!r}"
     return f"value-{name}", f"value-{name}"

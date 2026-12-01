@@ -154,6 +154,8 @@ class Quota(Protocol):
 
     async def global_spend_exceeded(self, redis: Redis, settings: Settings) -> bool: ...
 
+    def user_spend_reached(self) -> bool: ...
+
 
 class UsageRepo(Protocol):
     """The day's usage row in the database, which reseeds Redis after an eviction."""

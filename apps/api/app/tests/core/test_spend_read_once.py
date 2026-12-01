@@ -14,8 +14,9 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core import readings
 from app.core.config import Settings
-from app.core.spend_counter import global_spend_exceeded, spend_key, spend_pause_reason
+from app.core.spend_counter import spend_key, spend_pause_reason
 from app.exceptions import RedisUnavailableError
+from app.services.quota import global_spend_exceeded
 
 _CAPPED = Settings(daily_global_spend_usd=1.0)
 

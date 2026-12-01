@@ -10,9 +10,11 @@ Now the client secret never leaves the server. The mint keeps it (``keep_client_
 the phone sends its offer here (``connect``), and the server posts it with the secret,
 returns OpenAI's answer and keeps the call's id from the answer's Location header. The
 server hangs the call up itself (``end_call``): on ``/live/end``, and when the session's
-reserved minutes run out, by a delayed ``live_talk_hangup`` job scheduled at connect.
-The unused minutes come back only once OpenAI has confirmed the call is over; until
-then the session keeps its whole reservation, and the job tries again.
+lease runs out unrenewed, by a delayed ``live_talk_hangup`` job scheduled at connect and
+again at each renewal (``renew``); a job whose lease was renewed since finds time left and
+leaves the call to the later one. The unused minutes come back only once OpenAI has
+confirmed the call is over; until then the session keeps its whole reservation, and the
+job tries again.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from app.core import jobs
 from app.core.config import Settings
 from app.core.redis import get_redis_client
 from app.gateways import openai_speech_gateway
+from app.models.orm import User
 from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech.gates import SpeechRefusedError
 from app.services import quota as quota_service
@@ -111,12 +114,7 @@ async def connect(
     await redis.set(_call_key(user_id, session_id), call.call_id, ex=_call_id_ttl(left))
     try:
         # Raises, unlike ``enqueue_later``: without this job nothing ends an unreported call.
-        await jobs.schedule_job(
-            redis,
-            HANGUP_JOB,
-            _hangup_payload(user_id, session_id),
-            delay_s=left + _HANGUP_GRACE_SECONDS,
-        )
+        await _schedule_lease_end(redis, user_id, session_id, left)
     except Exception:
         logger.exception("live_talk_hangup could not be scheduled; ending the call")
         await _hang_up_now(settings, call.call_id)
@@ -176,6 +174,47 @@ def _hangup_payload(user_id: UUID, session_id: str) -> dict[str, object]:
     return {"user_id": str(user_id), "session_id": session_id}
 
 
+async def _schedule_lease_end(redis: Redis, user_id: UUID, session_id: str, left: int) -> None:
+    """The hang-up for when the lease now held runs out; raises when it cannot be queued."""
+    await jobs.schedule_job(
+        redis,
+        HANGUP_JOB,
+        {**_hangup_payload(user_id, session_id), "lease_end": True},
+        delay_s=left + _HANGUP_GRACE_SECONDS,
+    )
+
+
+async def renew(redis: Redis, settings: Settings, user: User, session_id: str) -> int:
+    """Renew a running call's lease (``quota.extend_live_talk_lease``) and move its
+    hang-up to the new end; returns the seconds now left. 403 ``live_talk_session_ended``
+    when the call is not running or its lease already ran out."""
+    session_id = session_id.strip()
+    cycle = quota_service.live_talk_cycle(user, settings)
+    left = await quota_service.extend_live_talk_lease(
+        redis,
+        user.id,
+        session_id,
+        lease_seconds=settings.live_talk_lease_seconds,
+        max_session_seconds=settings.live_talk_max_session_seconds,
+        allowance_seconds=cycle.allowance_seconds,
+    )
+    if not left:
+        raise _ended()
+    await live_talk_service.keep_realtime_session(redis, user.id, session_id, seconds_left=left)
+    call_id = await redis.get(_call_key(user.id, session_id))
+    if call_id is not None:
+        await redis.expire(_call_key(user.id, session_id), _call_id_ttl(left))
+        try:
+            # The connect's job finds time left and leaves the call to this one.
+            await _schedule_lease_end(redis, user.id, session_id, left)
+        except Exception:
+            # Without this job nothing ends the call once the phone goes silent.
+            logger.exception("live_talk_hangup could not be moved; ending the call")
+            await _hang_up_now(settings, _text(call_id))
+            raise _ended() from None
+    return left
+
+
 async def schedule_hangup(redis: Redis, user_id: UUID, session_id: str, *, delay_s: float) -> None:
     """Have the worker hang the session's call up (and settle it) after ``delay_s``.
 
@@ -202,8 +241,9 @@ async def finish_session(redis: Redis, settings: Settings, user_id: UUID, sessio
 
 
 async def handle_hangup_job(settings: Settings, payload: dict[str, Any]) -> None:
-    """``live_talk_hangup``: at the reservation's end, or after ``/live/end`` could not
-    confirm a hang-up. Raises while OpenAI does not confirm, so the queue retries."""
+    """``live_talk_hangup``: at a lease's end (``lease_end``: skipped when the lease was
+    renewed since), or after ``/live/end`` could not confirm a hang-up. Raises while
+    OpenAI does not confirm, so the queue retries."""
     try:
         user_id = UUID(str(payload.get("user_id")))
     except ValueError:
@@ -212,5 +252,11 @@ async def handle_hangup_job(settings: Settings, payload: dict[str, Any]) -> None
     session_id = str(payload.get("session_id") or "").strip()
     if not session_id:
         return
-    if not await finish_session(get_redis_client(), settings, user_id, session_id):
+    redis = get_redis_client()
+    if payload.get("lease_end"):
+        left = await quota_service.live_talk_seconds_left(redis, user_id, session_id)
+        if left:
+            # Renewed since this job was queued: the renewal's own job ends the call.
+            return
+    if not await finish_session(redis, settings, user_id, session_id):
         raise LiveCallUnconfirmedError(session_id)

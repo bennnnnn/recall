@@ -1,5 +1,6 @@
 import { speechApi } from "@/features/speech/api";
 import { startCallAudio } from "@/features/speech/model/callAudio";
+import { keepLeaseRenewed } from "@/features/speech/model/liveTalkLease";
 import { createRealtimeMicGate } from "@/features/speech/model/realtimeMicGate";
 import {
   closeRealtimeMicrophone,
@@ -23,7 +24,7 @@ export type { RealtimeVoiceEvent };
 
 export type RealtimeVoiceSession = {
   callId: string | null;
-  /** Seconds the server reserved from this month's minutes; hang up by then. */
+  /** The longest the call may run (its cap, or the month's minutes left); hang up by then. */
   maxDurationSeconds: number | null;
   setMuted: (muted: boolean) => void;
   cancelResponse: () => void;
@@ -66,6 +67,20 @@ function releaseMintedSession(
   void credential
     .then(({ call_id: callId }) => (callId ? speechApi.endRealtimeSession(token, callId) : undefined))
     .catch(() => {});
+}
+
+/**
+ * The server holds one short lease of the minutes: renewed while the call runs, and a refusal
+ * ends the call in its own words (the same fatal error as a dropped connection).
+ */
+function renewLeaseWhileRunning(
+  options: { token: string; onEvent: (event: RealtimeVoiceEvent) => void },
+  callId: string | null,
+): () => void {
+  return keepLeaseRenewed(
+    () => (callId ? speechApi.renewRealtimeSession(options.token, callId) : Promise.resolve()),
+    (gate) => options.onEvent({ type: "error", message: "live_talk_lease_refused", fatal: true, gate }),
+  );
 }
 
 type NativeWebRtc = NonNullable<ReturnType<typeof loadWebRtc>>;
@@ -158,7 +173,9 @@ export async function createRealtimeVoiceSession(options: {
 
   const gate = createRealtimeMicGate(audioTracks, dispatch);
   const peer = createCallPeer(webrtc, stream, callAudio, dispatch);
+  let stopLease = () => {};
   const tearDown = () => {
+    stopLease();
     gate.clearAll();
     peer.close();
     callAudio.stop();
@@ -195,6 +212,7 @@ export async function createRealtimeVoiceSession(options: {
     releaseMintedSession(options.token, credentialPromise);
     throw error;
   }
+  stopLease = renewLeaseWhileRunning(options, callId);
 
   return {
     callId,

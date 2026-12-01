@@ -10,8 +10,10 @@ type RealtimeSessionCredential = {
   expires_at: number;
   call_id: string;
   model: string;
-  /** Seconds reserved from this month's live talk minutes; hang up here. */
+  /** The longest this call may run (its cap, or the month's minutes left); hang up here. */
   max_duration_seconds?: number;
+  /** The lease the server holds now; renewed with `renewRealtimeSession` while the call runs. */
+  lease_seconds?: number;
 };
 
 /** A minted live dictation; its OpenAI secret stays on the server (connect with `connectDictationSession`). */
@@ -69,6 +71,12 @@ export const speechApi = {
       true,
       timeoutMs,
     ),
+  /** The call still runs: the server tops its lease back up (`model/liveTalkLease.ts`). */
+  renewRealtimeSession: (token: string, callId: string) =>
+    request<{ seconds_left: number }>("/speech/live/renew", token, {
+      method: "POST",
+      body: JSON.stringify({ call_id: callId }),
+    }),
   /** Hung up: the server hangs the OpenAI call up too, charges the time used and gives the rest back. */
   endRealtimeSession: (token: string, callId: string) =>
     request<LiveTalkStatus>("/speech/live/end", token, {

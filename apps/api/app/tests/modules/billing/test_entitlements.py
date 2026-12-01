@@ -1,5 +1,6 @@
 """Plan policy: one table of what each plan includes, read from config."""
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import get_args
 
@@ -124,7 +125,7 @@ def _subscriber(*active: str) -> dict:
     ],
 )
 def test_revenuecat_entitlements_map_to_a_plan(active, expected):
-    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings()) == expected
+    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings()).plan == expected
 
 
 def test_expired_entitlements_do_not_count():
@@ -135,7 +136,33 @@ def test_expired_entitlements_do_not_count():
             }
         }
     }
-    assert _plan_from_revenuecat_payload(payload, Settings()) == "free"
+    assert _plan_from_revenuecat_payload(payload, Settings()).plan == "free"
+
+
+@pytest.mark.parametrize(
+    ("period_type", "purchased", "started", "trial"),
+    [
+        # The entitlement's latest purchase or renewal starts the billing month.
+        ("normal", "2026-11-14T09:30:00Z", datetime(2026, 11, 14, 9, 30, tzinfo=UTC), False),
+        # A free trial: its own short live talk allowance.
+        ("trial", "2026-11-28T08:00:00Z", datetime(2026, 11, 28, 8, 0, tzinfo=UTC), True),
+        # A grant that names no purchase (promotional): the UTC month stands in.
+        ("normal", None, None, False),
+    ],
+)
+def test_revenuecat_record_gives_the_paid_period(period_type, purchased, started, trial):
+    entitlement = {"expires_date": "2999-01-01T00:00:00Z", "product_identifier": "pro_monthly"}
+    if purchased:
+        entitlement["purchase_date"] = purchased
+    payload = {
+        "subscriber": {
+            "entitlements": {"pro": entitlement},
+            "subscriptions": {"pro_monthly": {"period_type": period_type}},
+        }
+    }
+    resolved = _plan_from_revenuecat_payload(payload, Settings())
+    assert resolved.plan == "pro"
+    assert (resolved.period.started_at, resolved.period.trial) == (started, trial)
 
 
 _EXTRAS = {
@@ -182,9 +209,41 @@ def test_pro_messages_are_unlimited_and_free_counts_ten():
     assert not entitlements.is_unlimited("pro", "daily_tokens", settings)
 
 
-def test_read_aloud_has_no_count_and_stays_off_free():
-    """Pro's read-aloud has no daily count (its tokens are charged); Free has none."""
+@pytest.mark.parametrize(
+    ("plan_id", "characters", "in_plan"),
+    # Owner, 2026-11-30: Pro reads 100,000 characters a day in the natural voice; Free's
+    # phone reads with its own voice (no natural voice in the plan).
+    [("pro", 100_000, True), ("free", 0, False)],
+)
+def test_read_aloud_counts_characters_a_day(plan_id, characters, in_plan):
     settings = Settings(_env_file=None)
-    assert entitlements.is_unlimited("pro", "daily_speech_tts", settings)
-    assert entitlements.can_use("pro", "speech_tts", settings)
-    assert not entitlements.can_use("free", "speech_tts", settings)
+    assert not entitlements.is_unlimited(plan_id, "daily_speech_tts", settings)
+    assert entitlements.allowance(plan_id, "daily_speech_tts", settings) == characters
+    assert entitlements.can_use(plan_id, "speech_tts", settings) is in_plan
+
+
+@pytest.mark.parametrize(
+    ("plan_id", "free_cap", "pro_cap", "cap", "ceiling"),
+    [
+        # Free stops at the global cap; Pro at its own, three times it unless set.
+        ("free", 100.0, None, 100.0, 0.50),
+        ("pro", 100.0, None, 300.0, 5.0),
+        ("pro", 100.0, 250.0, 250.0, 5.0),
+        # No global cap (dev, tests): none for either plan.
+        ("pro", 0.0, None, 0.0, 5.0),
+    ],
+)
+def test_spend_caps_and_ceilings_per_plan(plan_id, free_cap, pro_cap, cap, ceiling):
+    settings = Settings(
+        _env_file=None, daily_global_spend_usd=free_cap, daily_global_spend_usd_pro=pro_cap
+    )
+    assert entitlements.spend_cap_usd(plan_id, settings) == cap
+    assert entitlements.daily_spend_ceiling_usd(plan_id, settings) == ceiling
+
+
+@pytest.mark.parametrize(
+    ("plan_id", "trial", "minutes"),
+    [("pro", False, 60), ("pro", True, 10), ("free", True, 0), ("free", False, 0)],
+)
+def test_live_talk_minutes_per_billing_month_and_trial(plan_id, trial, minutes):
+    assert entitlements.live_talk_minutes(plan_id, Settings(_env_file=None), trial=trial) == minutes

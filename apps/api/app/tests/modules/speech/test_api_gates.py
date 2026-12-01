@@ -148,37 +148,53 @@ def test_speech_route_refuses_past_the_days_cap(path, cap_setting, counter):
     }
 
 
-def test_tts_is_charged_to_the_days_tokens_by_its_length():
-    """Read-aloud has no daily count: each clip takes its text's tokens (about four
-    characters each) from the day's budget, and a clip the rest cannot cover is refused."""
+@pytest.mark.parametrize(
+    ("plan", "allowance", "used_before", "text_chars", "status", "used_after"),
+    [
+        # Pro: 100,000 characters a day, counted per clip the server serves.
+        ("pro", 100_000, 0, 80, 200, 80),
+        ("pro", 100_000, 99_920, 80, 200, 100_000),
+        # One character past the day's allowance: the phone's own voice reads instead.
+        ("pro", 100_000, 99_921, 80, 429, 99_921),
+        # Free has no natural voice at all (its phone's voice reads; 403 opens the plans).
+        ("free", 0, 0, 80, 403, 0),
+    ],
+)
+def test_read_aloud_counts_characters_against_the_plans_daily_allowance(
+    plan, allowance, used_before, text_chars, status, used_after
+):
     import asyncio
 
+    from app.services.quota.counters import daily_key
     from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE
 
-    user = api_user(plan="pro")
-    client = _client(user, daily_token_limit_pro=30, speech_rate_limit_per_minute=0)
-    with _speech("/speech/tts") as (fake_redis, _provider):
-        first = client.post("/speech/tts", headers=_AUTH, json={"text": "x" * 80})
-        used = asyncio.run(fake_redis.keys("usage:*"))
-        charged = [asyncio.run(fake_redis.get(key)) for key in used]
-        second = client.post("/speech/tts", headers=_AUTH, json={"text": "x" * 80})
-        after = [asyncio.run(fake_redis.get(key)) for key in used]
-        counted = asyncio.run(fake_redis.keys("tts:*"))
-    assert first.status_code == 200
-    assert charged == ["20"]
-    assert second.status_code == 429
-    assert second.json()["detail"] == {
-        "code": "daily_limit",
-        "message": SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
-        "feature": "speech_tts",
-    }
-    # The refused clip took nothing, and no daily read-aloud count is kept.
-    assert after == ["20"]
-    assert counted == []
+    user = api_user(plan=plan)
+    client = _client(user, daily_speech_tts_pro=allowance, speech_rate_limit_per_minute=0)
+    with _speech("/speech/tts") as (fake_redis, provider):
+        key = daily_key("tts", user.id)
+        if used_before:
+            asyncio.run(fake_redis.set(key, used_before))
+        response = client.post("/speech/tts", headers=_AUTH, json={"text": "x" * text_chars})
+        used = int(asyncio.run(fake_redis.get(key)) or 0)
+        tokens = asyncio.run(fake_redis.keys("usage:*"))
+    assert response.status_code == status
+    assert used == used_after
+    # The chat's token budget is not read-aloud's meter any more.
+    assert tokens == []
+    if status == 429:
+        # The device-voice signal: the phone reads with its own voice and says so.
+        assert response.json()["detail"] == {
+            "code": "read_aloud_limit",
+            "message": SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
+            "feature": "speech_tts",
+        }
+        provider.assert_not_awaited()
 
 
-def test_tts_provider_failure_is_502_and_gives_the_tokens_back():
+def test_tts_provider_failure_is_502_and_gives_the_characters_back():
     import asyncio
+
+    from app.services.quota.counters import daily_key
 
     user = api_user(plan="pro")
     client = _client(user)
@@ -191,13 +207,12 @@ def test_tts_provider_failure_is_502_and_gives_the_tokens_back():
         ),
     ):
         failed = client.post("/speech/tts", headers=_AUTH, json={"text": "hello"})
-        keys = asyncio.run(fake_redis.keys("usage:*"))
-        values = [asyncio.run(fake_redis.get(key)) for key in keys]
+        used = asyncio.run(fake_redis.get(daily_key("tts", user.id)))
     assert failed.status_code == 502
     assert failed.json() == {
         "detail": {"code": "unavailable", "message": "Could not synthesize speech"}
     }
-    assert values == ["0"]
+    assert used == "0"
 
 
 @contextmanager

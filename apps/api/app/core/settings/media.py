@@ -24,15 +24,20 @@ class MediaSettings(BaseModel):
     speech_tts_enabled: bool = True
     speech_tts_model: str = ""
     # Turn-taking live voice: WebRTC + OpenAI gpt-realtime (not OpenRouter).
-    # Its minutes allowance per plan is monthly_live_talk_minutes (plans.py).
+    # Its minutes per plan: monthly_live_talk_minutes, live_talk_trial_minutes (plans.py).
     speech_live_talk_enabled: bool = True
     # Operator override (OpenAI model); empty → catalog alias `live-talk-model`.
     openai_realtime_model: str = ""
     speech_realtime_voice_enabled: bool = True
-    # One session reserves up to this many seconds at mint (the phone hangs up
-    # there), and a mint is refused when fewer than the minimum remain.
+    # One call runs at most this many seconds (the phone hangs up there), and a mint is
+    # refused when fewer than the minimum remain of the billing month's minutes.
     live_talk_max_session_seconds: int = 900
     live_talk_min_session_seconds: int = 60
+    # A call holds one lease of this many seconds, which the phone renews while it runs
+    # (``/speech/live/renew``, every ``LIVE_TALK_RENEW_EVERY_SECONDS`` on the phone); the
+    # server hangs up when one runs out unrenewed, so an end never reported costs at most
+    # one lease (it reserved the whole session).
+    live_talk_lease_seconds: int = 150
 
     image_generation_enabled: bool = True
     # Operator override (raw OpenRouter slug); empty → catalog alias

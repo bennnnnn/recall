@@ -145,8 +145,10 @@ CEILINGS: dict[str, Ceiling] = {
     # its own cache read, lock and write. The reply's model asks for the search in one call
     # and answers from its results in another. A searched reply also gets one claim check (a
     # model call and its spend write) before it saves, so a claim no source made is cut.
+    # Each search that reached Tavily adds its dollars to everyone's and the user's spend
+    # (one transaction a search, two searches).
     "web search": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=34, models=4, searches=2),
+        Counts(sql=5, checkouts=3, transactions=3, redis=36, models=4, searches=2),
         Counts(sql=13, checkouts=4, transactions=4, redis=22, models=2, embeds=1),
         _FIRST,
     ),

@@ -78,7 +78,7 @@ async def issue_realtime_session(
     *,
     reserved_seconds: int,
 ) -> str:
-    """Open a session that may save turns for its reserved minutes, then expires."""
+    """Open a session that may save turns for its lease, then expires unless renewed."""
     session_id = str(uuid4())
     await redis.set(
         _realtime_session_key(user_id, session_id),
@@ -86,6 +86,16 @@ async def issue_realtime_session(
         ex=max(1, reserved_seconds) + REALTIME_PERSIST_GRACE_SECONDS,
     )
     return session_id
+
+
+async def keep_realtime_session(
+    redis: Redis, user_id: UUID, session_id: str, *, seconds_left: int
+) -> None:
+    """A renewed lease: the session may save turns until it runs out (and a short tail)."""
+    await redis.expire(
+        _realtime_session_key(user_id, (session_id or "").strip()),
+        max(1, seconds_left) + REALTIME_PERSIST_GRACE_SECONDS,
+    )
 
 
 async def close_realtime_session(redis: Redis, user_id: UUID, session_id: str) -> None:
@@ -100,8 +110,9 @@ async def live_talk_status(redis: Redis, user: User, settings: Settings) -> Spee
     from app.services import quota as quota_service
 
     enabled = settings.speech_live_talk_enabled
-    limit_seconds = quota_service.live_talk_allowance_seconds(user, settings)
-    used = await quota_service.live_talk_used_seconds(redis, user.id)
+    cycle = quota_service.live_talk_cycle(user, settings)
+    limit_seconds = cycle.allowance_seconds
+    used = await quota_service.live_talk_used_seconds(redis, user.id, cycle=cycle.id)
     remaining_seconds = max(0, limit_seconds - used)
     return SpeechLiveStatusOut(
         enabled=enabled,
@@ -111,7 +122,7 @@ async def live_talk_status(redis: Redis, user: User, settings: Settings) -> Spee
         remaining_seconds=remaining_seconds,
         limit_seconds=limit_seconds,
         min_session_seconds=max(1, settings.live_talk_min_session_seconds),
-        resets_at=quota_service.next_month_start(),
+        resets_at=cycle.resets_at,
     )
 
 

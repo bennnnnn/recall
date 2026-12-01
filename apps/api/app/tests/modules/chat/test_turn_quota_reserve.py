@@ -6,7 +6,7 @@ thousand tokens all passed it.
 """
 
 import asyncio
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
@@ -273,15 +273,30 @@ async def test_turn_resources_refund_the_reservation_when_a_turn_fails(
 
 
 def _spend_read_down(fake_redis):
-    """Redis fails at the day's spend read; every other read is as it is."""
-    read = fake_redis.get
+    """Redis fails at the day's spend read (everyone's alone, or beside the user's own in
+    one MGET once the turn names its spender); every other read is as it is."""
+    read, read_many = fake_redis.get, fake_redis.mget
 
     async def get(key: str):
         if key == spend_key():
             raise RedisConnectionError("Error 111 connecting to redis")
         return await read(key)
 
-    return patch.object(fake_redis, "get", AsyncMock(side_effect=get))
+    async def mget(keys, *args):
+        if spend_key() in list(keys):
+            raise RedisConnectionError("Error 111 connecting to redis")
+        return await read_many(keys, *args)
+
+    return _both(
+        patch.object(fake_redis, "get", AsyncMock(side_effect=get)),
+        patch.object(fake_redis, "mget", AsyncMock(side_effect=mget)),
+    )
+
+
+@contextmanager
+def _both(first, second):
+    with first, second:
+        yield
 
 
 @pytest.mark.parametrize(

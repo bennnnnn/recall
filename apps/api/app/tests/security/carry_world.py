@@ -53,7 +53,7 @@ async def linked_world(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Async
     # One UTC day and month for the whole test: a run across midnight keeps its counters.
     day, month = quota.utc_today(), quota.utc_month()
     monkeypatch.setattr(counters, "clock", lambda: day)
-    monkeypatch.setattr(live_talk, "utc_month", lambda: month)
+    monkeypatch.setattr(live_talk, "utc_month", lambda _now=None: month)
     monkeypatch.setattr(carryover, "utc_month", lambda: month)
     redis = get_redis_client()
     await engine.dispose(close=False)

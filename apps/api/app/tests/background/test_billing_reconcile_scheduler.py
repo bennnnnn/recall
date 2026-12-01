@@ -7,6 +7,7 @@ import pytest
 
 from app.background import billing_reconcile_scheduler
 from app.core.config import Settings
+from app.modules.billing.subscription import FREE_PERIOD, SubscriberPlan
 from app.tests.fakes import FakeSessionCM
 
 
@@ -30,7 +31,8 @@ async def _run(by_plan: dict[str, list[UUID]], resolved: dict[str, str | None]):
     )
 
     async def resolve(_settings, app_user_id):
-        return resolved[app_user_id]
+        plan = resolved[app_user_id]
+        return None if plan is None else SubscriberPlan(plan, FREE_PERIOD)
 
     with (
         patch(
@@ -49,15 +51,19 @@ async def _run(by_plan: dict[str, list[UUID]], resolved: dict[str, str | None]):
             "app.background.billing_reconcile_scheduler.subscription_service.apply_plan_for_app_user_id",
             AsyncMock(return_value=True),
         ) as apply,
+        patch(
+            "app.background.billing_reconcile_scheduler.subscription_service.save_plan_period",
+            AsyncMock(return_value=False),
+        ) as save_period,
     ):
         await billing_reconcile_scheduler._billing_cycle(settings, lock)
-    return resolve_mock, apply
+    return resolve_mock, apply, save_period
 
 
 @pytest.mark.asyncio
 async def test_billing_cycle_downgrades_pro_user_without_entitlement():
     pro_id = uuid4()
-    resolve, apply = await _run({"pro": [pro_id]}, {str(pro_id): "free"})
+    resolve, apply, _save = await _run({"pro": [pro_id]}, {str(pro_id): "free"})
 
     resolve.assert_awaited_once()
     apply.assert_awaited_once()
@@ -66,17 +72,21 @@ async def test_billing_cycle_downgrades_pro_user_without_entitlement():
 
 
 @pytest.mark.asyncio
-async def test_billing_cycle_leaves_matching_plans_alone():
+async def test_billing_cycle_leaves_matching_plans_alone_but_saves_their_period():
+    # A lost RENEWAL webhook: the plan holds, its new period (a trial converted) is saved.
     pro_id = uuid4()
-    _resolve, apply = await _run({"pro": [pro_id]}, {str(pro_id): "pro"})
+    _resolve, apply, save_period = await _run({"pro": [pro_id]}, {str(pro_id): "pro"})
     apply.assert_not_awaited()
+    save_period.assert_awaited_once()
+    assert save_period.await_args.args[1:] == (pro_id, FREE_PERIOD)
 
 
 @pytest.mark.asyncio
 async def test_billing_cycle_keeps_pro_when_subscriber_fetch_fails():
     pro_id = uuid4()
-    _resolve, apply = await _run({"pro": [pro_id]}, {str(pro_id): None})
+    _resolve, apply, save_period = await _run({"pro": [pro_id]}, {str(pro_id): None})
     apply.assert_not_awaited()
+    save_period.assert_not_awaited()
 
 
 def test_billing_scheduler_disabled_without_secret():

@@ -445,11 +445,13 @@ def test_realtime_session_mint_reserves_a_capped_session_from_the_month():
     with _session_mint_patches(mint=mint) as fake_redis:
         r = client.post("/speech/live/session", headers={"Authorization": "Bearer tok"}, json={})
         assert r.status_code == 200
+        # The call may run 15 minutes, renewed; the mint reserves one 150 s lease of them.
         assert r.json()["max_duration_seconds"] == 900
+        assert r.json()["lease_seconds"] == 150
         status = client.get("/speech/live", headers={"Authorization": "Bearer tok"}).json()
     assert status["limit"] == 60
-    assert status["remaining"] == 45
-    assert status["remaining_seconds"] == 3600 - 900
+    assert status["remaining"] == 57
+    assert status["remaining_seconds"] == 3600 - 150
     assert status["entitled"] is True
     assert fake_redis is not None
 
@@ -509,7 +511,7 @@ def test_live_end_settles_to_the_time_used_and_closes_saving():
         call_id = client.post("/speech/live/session", headers=headers, json={}).json()["call_id"]
         ended = client.post("/speech/live/end", headers=headers, json={"call_id": call_id})
         assert ended.status_code == 200
-        # A few seconds at most were used; the rest of the 900 came back.
+        # A few seconds at most were used; the rest of the lease came back.
         assert ended.json()["remaining_seconds"] >= 3600 - 5
         again = client.post("/speech/live/end", headers=headers, json={"call_id": call_id})
         assert again.json()["remaining_seconds"] == ended.json()["remaining_seconds"]
@@ -530,7 +532,7 @@ def test_live_end_cannot_refund_a_session_it_does_not_own():
             json={"call_id": "someone-elses-call"},
         )
     assert r.status_code == 200
-    assert r.json()["remaining_seconds"] == 3600 - 900
+    assert r.json()["remaining_seconds"] == 3600 - 150
 
 
 def test_realtime_session_keeps_the_ephemeral_key_and_returns_the_recall_session_id():
@@ -752,7 +754,7 @@ def test_live_talk_spend_follows_reserved_time_not_posted_turns():
         after_end = asyncio.run(quota_service.get_global_spend_micro_usd(fake_redis))
 
     assert persist.await_count == 10
-    assert at_mint == round(live_talk_spend_usd(900) * 1_000_000)
+    assert at_mint == round(live_talk_spend_usd(150) * 1_000_000)
     assert after_turns == at_mint
     # Only the few seconds the test took stay charged.
     assert after_end <= round(live_talk_spend_usd(5) * 1_000_000)
@@ -764,7 +766,7 @@ def test_live_talk_spend_follows_reserved_time_not_posted_turns():
         # A 60 s session saves 12 turns, then refuses.
         (3600 - 60, 12, 204, None),
         (3600 - 60, 13, 429, "LIVE_TALK_SAVES_USED_MESSAGE"),
-        # A 15 min session has saves to spare; the per-user rate stops a burst.
+        # A 150 s lease has saves to spare; the per-user rate stops a burst.
         (0, 20, 204, None),
         (0, 21, 429, "LIVE_TALK_RATE_LIMIT_MESSAGE"),
     ],

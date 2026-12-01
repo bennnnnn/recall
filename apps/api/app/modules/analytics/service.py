@@ -53,6 +53,7 @@ _ALLOWED_PROPERTIES: dict[str, dict[str, frozenset[str]]] = {
                 "none",
                 "quota_exceeded",
                 "spend_cap",
+                "user_spend_cap",
                 "model_unavailable",
                 "unavailable",
                 "busy",
