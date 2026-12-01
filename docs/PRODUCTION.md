@@ -594,9 +594,12 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 Not collected: phone number, physical address, contacts, health or fitness,
 financial info (Apple or Google take payment), browsing history, search history
 (the drawer's search reads saved chats and keeps no query) and advertising data.
-Sensitive Info is not a row of its own: memory keeps a sensitive fact only when
-the user asks it to or turns on sensitive memory, and it is then the user's own
-words (Other User Content); owner to confirm. The Crash Data and Other Diagnostic
+Sensitive Info is not a row of its own: memory keeps or uses a sensitive fact only
+when the user asks it to remember one or turns on Include sensitive topics, which is
+off for every account (owner, 2026-11-30; migration `0142`), and it is then the
+user's own words (Other User Content). The iOS privacy manifest needs no change for
+it: it declares no Sensitive Info type, and with the switch off by default the app
+collects none unasked. The Crash Data and Other Diagnostic
 Data rows, and Sentry's share of Performance Data, apply only when the store
 build sets `EXPO_PUBLIC_SENTRY_DSN`; the Sentry SDK's own manifest declares them
 in every build.

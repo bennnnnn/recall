@@ -14,6 +14,7 @@ from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.extraction_workflow import load_memory_snapshot
+from app.modules.memory.ops import MEMORY_FULL
 from app.modules.memory.pass_writes import writes_from_ops
 from app.modules.memory.topics import parse_topic
 
@@ -56,19 +57,29 @@ _OP_WORDS = {
     "mute": "muted",
 }
 NOTHING_CHANGED_REPLY = "Nothing in your memory changed. Try saying it another way."
+# The active-fact cap refused an add (``ops.grows_past_cap``).
+MEMORY_FULL_REPLY = "Memory is full, so nothing new was saved. Remove some facts to make room."
 
 
 def instruction_reply(model_reply: str, *, proposed: int, applied: list[str]) -> str:
     """What the user is told: the model's sentence only when every edit it made landed.
 
     The model writes its reply before the edits are checked, so "Done, I removed it"
-    must not stand when a filter or a stale match dropped the change.
+    must not stand when a filter or a stale match dropped the change, nor "Added it"
+    when memory was full.
     """
-    if not applied:
+    landed = [op for op in applied if op != MEMORY_FULL]
+    if MEMORY_FULL in applied:
+        return f"{_counted(landed)} {MEMORY_FULL_REPLY}" if landed else MEMORY_FULL_REPLY
+    if not landed:
         return model_reply if proposed == 0 and model_reply else NOTHING_CHANGED_REPLY
-    if len(applied) >= proposed and model_reply:
+    if len(landed) >= proposed and model_reply:
         return model_reply
-    counts = {op: applied.count(op) for op in _OP_WORDS if op in applied}
+    return _counted(landed)
+
+
+def _counted(landed: list[str]) -> str:
+    counts = {op: landed.count(op) for op in _OP_WORDS if op in landed}
     parts = [f"{count} {_OP_WORDS[op]}" for op, count in counts.items()]
     return f"Memory updated: {', '.join(parts)}."
 
@@ -128,13 +139,14 @@ async def apply_memory_instruction(
             )
         # An op that did not validate was still proposed: "Added it" must not stand.
         proposed = len(result.ops) + result.dropped
+        landed = len([op for op in applied if op != MEMORY_FULL])
         logger.info(
-            "memory_instruction user_id=%s applied=%s proposed=%s", user_id, len(applied), proposed
+            "memory_instruction user_id=%s applied=%s proposed=%s", user_id, landed, proposed
         )
         return MemoryInstructionOutcome(
-            applied=len(applied),
+            applied=landed,
             reply=instruction_reply(result.reply.strip(), proposed=proposed, applied=applied),
-            dropped=max(proposed - len(applied), 0),
+            dropped=max(proposed - landed, 0),
         )
     finally:
         locks.stop_keeping(keeper)

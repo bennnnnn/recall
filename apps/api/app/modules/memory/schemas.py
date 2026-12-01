@@ -48,8 +48,10 @@ class MemoryUpdate(BaseModel):
 
 class MemorySectionItem(BaseModel):
     """Two near-duplicate facts merged into one: its text and confidence
-    (``llm.merge_memory_section``)."""
+    (``llm.merge_memory_section``). ``same``: the model's word that the two say one thing
+    about the user; left out, or false, both facts stay (``consolidation_workflow``)."""
 
+    same: bool = False
     type: MemoryType
     summary: str = Field(default="", max_length=MEMORY_TEXT_MAX_LENGTH)
     confidence: float = Field(ge=0.0, le=1.0)
@@ -238,6 +240,8 @@ class MemoryDocumentsOut(BaseModel):
     documents: list[MemoryDocumentOut]
     # True while memory reads the user's recent chats for the first time.
     scanning: bool = False
+    # True at the active-fact cap: nothing new is saved until the user removes some.
+    full: bool = False
 
 
 MEMORY_INSTRUCTION_MAX_LENGTH = 500

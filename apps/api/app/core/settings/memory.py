@@ -23,6 +23,10 @@ class MemorySettings(BaseModel):
     # this, the embeddings' own deadline and room for the writes (features/memory/api.ts
     # INSTRUCT_TIMEOUT_MS), so the whole edit answers inside the phone's wait.
     memory_instruct_model_seconds: int = 45
+    # The most a chat line's "forget …" or "stop mentioning …" waits on the memory model
+    # before its reply (``memory.chat_command``); past it the user's own words name the
+    # facts. The reply waits on it, so it is short.
+    memory_chat_command_model_seconds: float = 5.0
     # The edit's facts are embedded within this or left for a later pass's backfill
     # (``memory_embed_backfill_per_pass``): their text is already saved.
     memory_instruct_embed_seconds: int = 10

@@ -68,6 +68,11 @@ class ToolContext:
     user_location: str | None = None
     # When this turn's tools must be done (``time.monotonic()``); None = no budget.
     deadline: float | None = None
+    # The saved facts the prompt carried, and every line the user wrote in the conversation
+    # (this turn's first): a web search must not send a saved fact the user did not write
+    # here (``web_search.query_privacy``).
+    saved_facts: tuple[str, ...] = ()
+    user_texts: tuple[str, ...] = ()
 
     def seconds_left(self, default: float) -> float:
         """Time left in the turn's tool budget, at most ``default``; never negative."""

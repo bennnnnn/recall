@@ -1,6 +1,6 @@
 # Recall
 
-Personal AI mobile chat that remembers who you are, what you prefer, and what you're working on.
+A mobile learning app that helps with everything: learn any subject (maths, physics and chemistry worked step by step), and get help with questions, writing, plans and to-dos.
 
 **Stack:** Expo React Native · FastAPI · Neon Postgres · Upstash Redis · LiteLLM
 

@@ -15,7 +15,7 @@ from app.modules.chat.turn_prep.mode import classify_turn_mode
 async def _plan(question: str):
     mode = classify_turn_mode([], question)
     return await _context_plan(
-        SimpleNamespace(id=uuid4(), memory_enabled=True),  # type: ignore[arg-type]
+        SimpleNamespace(id=uuid4(), memory_enabled=True, memory_include_sensitive=True),  # type: ignore[arg-type]
         uuid4(),
         Settings(),
         query_text=question,
@@ -77,7 +77,9 @@ async def test_a_whole_store_block_is_not_cut_to_the_slim_budget(fake_redis):
     from app.tests.modules.memory.test_whole_store_recall import _fact
 
     rows = [_fact(f"User has a long saved fact about thing number {n} here") for n in range(14)]
-    user = SimpleNamespace(id=uuid4(), name=None, memory_enabled=True)
+    user = SimpleNamespace(
+        id=uuid4(), name=None, memory_enabled=True, memory_include_sensitive=True
+    )
     with patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=rows)):
         blocks = await _load_context_blocks(
             user,
@@ -98,7 +100,7 @@ async def test_a_whole_store_block_is_not_cut_to_the_slim_budget(fake_redis):
 async def test_the_ambient_read_has_a_switch():
     mode = classify_turn_mode([], "what car do i have")
     plan = await _context_plan(
-        SimpleNamespace(id=uuid4(), memory_enabled=True),
+        SimpleNamespace(id=uuid4(), memory_enabled=True, memory_include_sensitive=True),
         uuid4(),
         Settings(memory_ambient_read_enabled=False),
         query_text="what car do i have",

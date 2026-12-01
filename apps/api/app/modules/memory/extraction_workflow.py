@@ -23,6 +23,7 @@ from app.modules.memory.extract_backlog import (
     stamp_extract_cursor,
 )
 from app.modules.memory.fact_quality import FactView
+from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.locks import (
     acquire_memory_write_lock,
     keep_memory_write_lock,
@@ -39,7 +40,7 @@ from app.modules.memory.pass_writes import (
 )
 from app.modules.memory.schemas import MemoryFactUpdateResult
 from app.modules.memory.slots import answered_slot
-from app.modules.memory.switch import memory_switch_on
+from app.modules.memory.switch import memory_switch_on, sensitive_memory_on
 from app.modules.memory.text import is_memory_candidate
 from app.modules.memory.topics import (
     fact_topic,
@@ -65,12 +66,22 @@ async def load_memory_snapshot(
             existing_facts={},
             prompt_facts=[],
         )
-    return await _snapshot(session, user)
+    # The user edits their own memory on its page, private facts included: it shows them.
+    return await _snapshot(session, user, all_to_model=True)
 
 
-async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) -> MemorySnapshot:
+async def _snapshot(
+    session: AsyncSession, user: User, *, facts: bool = True, all_to_model: bool = False
+) -> MemorySnapshot:
     """What the pass reads of the user's memory; ``facts`` False leaves the saved facts
-    unread (lines no pass sends to the model need none)."""
+    unread (lines no pass sends to the model need none).
+
+    With Include sensitive topics off, the memory model reads no private fact the user
+    did not ask to keep (B2, pre-launch review): the switch keeps them out of every model
+    call, a background pass's too. ``existing_facts`` keeps them, so "forget my
+    diagnosis" still finds and deletes the row. ``all_to_model``: a plain-words edit on
+    the Memory page, where the user sees and edits every fact.
+    """
     existing = (
         await memories_repo.list_for_user(
             session, user.id, include_muted=False, include_superseded=False
@@ -78,9 +89,11 @@ async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) ->
         if facts
         else []
     )
+    private_ok = all_to_model or sensitive_memory_on(user)
+    shown = existing if private_ok else without_unasked_private(existing)
     return MemorySnapshot(
         memory_enabled=True,
-        include_sensitive=user.memory_include_sensitive,
+        include_sensitive=sensitive_memory_on(user),
         existing_facts={memory.id: memory.text for memory in existing},
         # No id: an op names the fact it changes by its text (``match_text``), and a
         # row id cost the prompt about 28 tokens a fact.
@@ -93,7 +106,7 @@ async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) ->
                 # and a slot filed by mistake must not teach it the mistake.
                 **({"slot": slot} if (slot := answered_slot(memory.slot, memory.text)) else {}),
             }
-            for memory in existing
+            for memory in shown
         ],
         edited_at=user.memory_edited_at,
         profile_name=user.name,
@@ -115,10 +128,17 @@ async def extract_and_store_memories(
     user_id: UUID,
     chat_id: UUID,
     transcript: str,
+    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
-    """Learn from a chat's unread user lines (``transcript`` is the fallback)."""
+    """Learn from a chat's unread user lines (``transcript`` is the fallback).
+    ``own_line_id``: the turn's own line, read even if written before the last edit."""
     return await _extract_pass(
-        settings, user_id=user_id, chat_id=chat_id, transcript=transcript, from_history=False
+        settings,
+        user_id=user_id,
+        chat_id=chat_id,
+        transcript=transcript,
+        from_history=False,
+        own_line_id=own_line_id,
     )
 
 
@@ -144,6 +164,7 @@ async def _extract_pass(
     chat_id: UUID,
     transcript: str,
     from_history: bool,
+    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
     try:
         lock_token = await acquire_memory_write_lock(user_id)
@@ -161,6 +182,7 @@ async def _extract_pass(
                 chat_id=chat_id,
                 transcript=transcript,
                 from_history=from_history,
+                own_line_id=own_line_id,
             )
         finally:
             stop_keeping(keeper)
@@ -204,9 +226,12 @@ async def _locked_pass(
     chat_id: UUID,
     transcript: str,
     from_history: bool,
+    own_line_id: UUID | None = None,
 ) -> ExtractOutcome:
     """One pass under the user's write lock: read, ask the model, write, move the cursor."""
-    read = await _read_pass_input(user_id, chat_id, transcript, from_history=from_history)
+    read = await _read_pass_input(
+        user_id, chat_id, transcript, from_history=from_history, own_line_id=own_line_id
+    )
     if read is None:
         return None
     if not read.lines.strip():
@@ -263,7 +288,12 @@ def _small_talk(lines: str, asks: Asks) -> bool:
 
 
 async def _read_pass_input(
-    user_id: UUID, chat_id: UUID, transcript: str, *, from_history: bool
+    user_id: UUID,
+    chat_id: UUID,
+    transcript: str,
+    *,
+    from_history: bool,
+    own_line_id: UUID | None = None,
 ) -> _PassInput | None:
     """The snapshot and the lines to read; None when memory is off.
 
@@ -284,6 +314,9 @@ async def _read_pass_input(
                 user_id=user_id,
                 chat_id=chat_id,
                 fallback_transcript=transcript,
+                # Read under the write lock, like the history scan's cut-off.
+                newer_than=user.memory_edited_at,
+                own_line_id=own_line_id,
             )
         lines = without_reset_requests(read.transcript)
         read = replace(read, transcript=lines)
