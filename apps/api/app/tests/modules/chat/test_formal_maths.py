@@ -103,7 +103,9 @@ async def test_a_card_that_agrees_is_checked_as_written(monkeypatch: pytest.Monk
     assert asked == [_COUNT]
 
 
-@pytest.mark.parametrize("card", ["\\$4", "4", "\\$4.00", "4\\ \\text{dollars}"[:1]])
+@pytest.mark.parametrize(
+    "card", ["\\$4", "4", "\\$4.00", "4\\ \\text{dollars}", "C = 4\\,\\mathrm{USD}"]
+)
 async def test_a_sum_of_money_that_agrees_is_checked_to_the_cent(
     monkeypatch: pytest.MonkeyPatch, card: str
 ) -> None:
@@ -113,7 +115,8 @@ async def test_a_sum_of_money_that_agrees_is_checked_to_the_cent(
         "$0.40 \\times 10 = 4$\n\n**Answer**\n\n" + _card(card)
     )
     text = await _finalized(_ctx(_COST), reply)
-    assert text.endswith(_card("verified: true\n\\$4.00"))
+    label = "C = " if card.startswith("C = ") else ""
+    assert text.endswith(_card(f"verified: true\n{label}\\$4.00"))
 
 
 async def test_a_result_written_down_wrong_gets_the_server_s(
@@ -140,7 +143,7 @@ async def test_a_card_its_own_working_reaches_stands(monkeypatch: pytest.MonkeyP
     """The reply read the problem its own way and worked it right: never stamped over."""
     _server(monkeypatch, _TEN)
     reply = (
-        "**Given**\nA pencil costs $1.20 for 6, budget $4\n\n**Solution**\n"
+        "**Given**\n3 pencils cost $1.20, budget $4, sold in packs of 6\n\n**Solution**\n"
         "$c = \\frac{1.20}{6} = 0.20$\n\n$n = \\frac{4}{0.20} = 20$\n\n**Answer**\n\n" + _card("20")
     )
     assert await _finalized(_ctx(_COUNT), reply) == reply
@@ -152,3 +155,85 @@ async def test_the_maths_switch_turns_it_off(monkeypatch: pytest.MonkeyPatch) ->
     settings = _settings(math_formal_reader_enabled=False)
     assert await _finalized(_ctx(_COUNT), reply, settings) == reply
     assert asked == []
+
+
+def _value(value: float, unit: str = "", uses: tuple[float, ...] = (1.2, 3.0, 4.0)) -> FormalValue:
+    return FormalValue("", "x", value, unit, value, value, uses, agrees=True)
+
+
+@pytest.mark.parametrize(
+    ("server", "card"),
+    [
+        # Within physics' drift, but not the value: never checked (review of #2641).
+        (_value(210.0), "209"),
+        # A sign is a maths answer's own: 5 is no -5.
+        (_value(-5.0), "5"),
+        # A unit of another kind answers something else.
+        (_value(60.0, "km/h"), "60\\,\\mathrm{km}"),
+    ],
+    ids=["209-for-210", "5-for-minus-5", "km-for-km/h"],
+)
+async def test_a_card_that_is_not_the_value_is_never_checked(
+    monkeypatch: pytest.MonkeyPatch, server: FormalValue, card: str
+) -> None:
+    _server(monkeypatch, server)
+    text = await _finalized(_ctx(_COUNT), _WORKING + _card(card))
+    assert "verified: true" not in text
+
+
+async def test_a_sign_flipped_card_gets_the_server_s_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    _server(monkeypatch, _value(-5.0))
+    text = await _finalized(_ctx(_COUNT), _WORKING + _card("5"))
+    assert text.endswith(_card("verified: false\n-5"))
+
+
+_SHEET = "A pack of 500 sheets costs $2. What is the cost of one sheet?"
+_ONE_SHEET = FormalValue("", "c", 0.004, "currency:$", 0.004, 0.004, (500.0, 2.0), agrees=True)
+_SHEET_WORKING = (
+    "**Given**\n500 sheets cost $2\n\n**Solution**\n$c = \\frac{2}{500}$\n\n**Answer**\n\n"
+)
+
+
+async def test_money_below_a_cent_keeps_its_real_value(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Never a checked $0.00 for a sheet of a $2 pack of 500 (review of #2641)."""
+    _server(monkeypatch, _ONE_SHEET)
+    text = await _finalized(_ctx(_SHEET), _SHEET_WORKING + _card("\\$0.004"))
+    assert text.endswith(_card("verified: true\n\\$0.004"))
+    wrong = await _finalized(_ctx(_SHEET), _SHEET_WORKING + _card("\\$0.04"))
+    assert wrong.endswith(_card("verified: false\n\\$0.004"))
+
+
+@pytest.mark.parametrize("read", [None, "money", "everyday"])
+async def test_maths_left_to_the_model_is_read_whatever_the_read_says(
+    monkeypatch: pytest.MonkeyPatch, read: str | None
+) -> None:
+    """A word problem asks no model before the reply, so the reader runs whenever maths
+    left the turn to the model, with no read in time or one naming no subject of a
+    reading (review of #2641)."""
+    asked = _server(monkeypatch, _TEN)
+    ctx = _ctx(_COUNT, subject=read or "maths")
+    if read is None:
+        ctx.live_read = None
+    ctx.unverified_subject = "math"
+    text = await _finalized(ctx, _WORKING + _card("10"))
+    assert text.endswith(_card("verified: true\n10"))
+    assert asked == [_COUNT]
+
+
+async def test_of_several_cards_only_the_one_stating_the_value_is_checked(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A step's value carded, then the answer: the answer's card is checked, the step's left."""
+    _server(monkeypatch, _value(2366.4, "currency:shillings", uses=(2400.0, 15.0, 16.0)))
+    question = (
+        "A jacket costs 2400 shillings, 15% off, then 16% VAT on the sale price. What do I pay?"
+    )
+    reply = (
+        "**Given**\n2400 shillings, 15% off, 16% VAT\n\n**Solution**\n$D = 2400 \\times 0.85$\n\n"
+        + _card("D = 2040")
+        + "\n\n$F = 2040 \\times 1.16$\n\n"
+        + _card("F = 2366.4")
+    )
+    text = await _finalized(_ctx(question), reply)
+    assert _card("D = 2040") in text
+    assert text.endswith(_card("verified: true\nF = 2366.40\\ \\text{shillings}"))

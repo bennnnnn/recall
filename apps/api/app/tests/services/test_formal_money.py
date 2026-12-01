@@ -65,7 +65,13 @@ def test_a_currency_is_held_to_the_question(
         (36.0, "€", "€36.00"),
         (650.0, "ETB", "650.00\\ \\text{ETB}"),
         (12.5, "ብር", "12.50\\ \\text{ብር}"),
-        (0.5142857, "₹", "₹0.51"),
+        # Below a cent, or past it: its real value, never a cent it is not.
+        (0.004, "$", "\\$0.004"),
+        (2 / 500, "$", "\\$0.004"),
+        (250 / 7, "$", "\\approx \\$35.71"),
+        (0.5142857142857, "₹", "\\approx ₹0.51"),
+        # A mark with a TeX special in it is written out.
+        (4.0, "R$", "4.00\\ \\text{R\\$}"),
     ],
 )
 def test_a_sum_of_money_is_shown_to_the_cent(value: float, mark: str, shown: str) -> None:

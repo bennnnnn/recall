@@ -207,38 +207,6 @@ def _extract_percent_is(cleaned: str, lower: str) -> MathIntent | None:
     )
 
 
-# The question asks for the amount before the change: "what was the original price".
-_ORIGINAL_ASKED = re.compile(
-    r"\b(?:what\s+(?:was|is|were)|find|work\s+out|calculate|how\s+much\s+(?:was|did))\b"
-    r"[^.?!]*?\b(?:original|full|regular|usual|old|starting|initial)\s+"
-    r"(?:price|cost|value|amount|salary|wage)\b"
-    r"|\b(?:price|cost|value)\s+before\s+(?:the\s+)?(?:discount|sale|increase|rise|reduction)\b",
-    re.IGNORECASE,
-)
-_ORIGINAL_DECREASE_WORDS = (
-    "discount",
-    "off",
-    "decrease",
-    "decreased",
-    "reduced",
-    "reduction",
-    "fell",
-    "dropped",
-    "sale",
-)
-_ORIGINAL_INCREASE_WORDS = (
-    "increase",
-    "increased",
-    "rise",
-    "rose",
-    "raised",
-    "markup",
-    "tax",
-    "vat",
-    "grew",
-)
-
-
 # "percentage increase from 40 to 50", "rose from 40 to 50 ... percentage increase".
 _PERCENT_CHANGE_FROM = re.compile(
     r"\bpercent(?:age)?\s+(?:change|increase|decrease)\s+from\b"

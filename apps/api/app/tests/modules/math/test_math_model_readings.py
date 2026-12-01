@@ -93,19 +93,31 @@ async def test_a_translated_word_problem_is_an_unchecked_setup(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "problem",
+    [
+        CONSECUTIVE,
+        # Worded calculations the maths gate's cues name (review of #2641).
+        "split 360 in the ratio 4:5",
+        "a jacket costs $60 and is 25% off, whats the sale price",
+    ],
+)
 async def test_a_word_problem_is_left_to_the_formal_reader_with_no_model_before_the_reply(
-    monkeypatch: pytest.MonkeyPatch, thread_sympy_executor: None
+    monkeypatch: pytest.MonkeyPatch, thread_sympy_executor: None, problem: str
 ) -> None:
     """No rule on its words reads it, and no model is asked before the reply's first word:
     a model writes it down beside the reply (``math.formal_read``, 2026-11-30)."""
+    calls: list[Any] = []
 
-    async def no_call(**_kwargs: Any) -> Any:
-        raise AssertionError("no model is asked before the reply")
+    async def recorded(**kwargs: Any) -> Any:
+        calls.append(kwargs.get("model_alias"))
+        return None
 
-    monkeypatch.setattr(litellm_gateway, "complete_structured", no_call)
+    monkeypatch.setattr(litellm_gateway, "complete_structured", recorded)
     settings = Settings(math_tools_enabled=True, math_formal_reader_enabled=True)
-    _note, verified = await math_prompt.build_math_augmentation(CONSECUTIVE, settings)
+    _note, verified = await math_prompt.build_math_augmentation(problem, settings)
     assert verified is None
+    assert calls == []
 
 
 @pytest.mark.asyncio

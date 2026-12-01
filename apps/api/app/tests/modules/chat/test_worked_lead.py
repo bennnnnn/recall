@@ -461,3 +461,22 @@ def test_the_pass_reads_the_question() -> None:
 def test_a_method_or_a_read_problem_is_no_result(lead: str, worked: str, asked: str) -> None:
     text = f"{lead}\n\n{worked}"
     assert drop_guessed_lead(text, question=asked) == text
+
+
+def test_the_question_s_exponent_is_its_data() -> None:
+    """ "x^2 + x - 6" holds a 2: "has 2 solutions" states no result (review of #2641)."""
+    text = (
+        "This quadratic has 2 solutions.\n\n### Step 1: Factor\n$(x + 3)(x - 2) = 0$\n\n"
+        "**Answer**\n\n```answer\nverified: false\nx = 2 \\text{ or } x = -3\n```\n"
+    )
+    assert drop_guessed_lead(text, question="solve x^2 + x - 6 = 0") == text
+
+
+def test_a_photo_s_caption_is_no_data() -> None:
+    """ "Solve question 4 in this photo": its 4 is no problem's number, so a lead stating
+    the problem read from the photo stays (review of #2641)."""
+    text = (
+        "The image shows $2x + 3 = 7$.\n\n### Step 1: Subtract 3\n$2x = 4$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nx = 2\n```\n"
+    )
+    assert drop_guessed_lead(text, question="Solve question 4 in this photo", photo=True) == text

@@ -376,15 +376,22 @@ async def build_math_augmentation(
 
 
 def _formal_word_problem(text: str, settings: Settings, photo: object) -> bool:
-    """A typed word problem the formal reader writes down beside the reply."""
+    """A typed word problem the formal reader writes down beside the reply: the algebra
+    translator's candidate, or a worded calculation the maths gate's cues name (a price, a
+    tip, a ratio split). Chat reads it whenever maths leaves a turn to the model
+    (``chat.formal_turn``)."""
+    from app.modules.math.match.homework_cues import word_problem_cue
+    from app.modules.math.match.scan import prepare
     from app.modules.math.tools.word_problem import word_problem_candidate
 
-    return (
-        photo is None
-        and settings.formal_reader_enabled
-        and settings.math_formal_reader_enabled
-        and word_problem_candidate(text)
-    )
+    if photo is not None or not (
+        settings.formal_reader_enabled and settings.math_formal_reader_enabled
+    ):
+        return False
+    if word_problem_candidate(text):
+        return True
+    cleaned = prepare(text)
+    return cleaned is not None and word_problem_cue(cleaned, cleaned.lower())
 
 
 async def _model_math_intent(

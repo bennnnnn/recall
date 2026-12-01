@@ -669,3 +669,20 @@ def test_right_working_in_display_maths_stands(working: str) -> None:
     )
     server = _value(50.0, "m/s^2", uses=(10.0, 200.0))
     assert held_to_server(reply, (server,), "Worked out again:") == reply
+
+
+async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A right chain through two units ("6 kWh = 6 x 3.6 x 10^6 J") reaches its card: the
+    server's other reading is never stamped over it (review of #2641)."""
+    question = "A 2 kW heater runs for 3 h. How much energy does it use, in joules?"
+    _answered(monkeypatch, _answer(_value(7.2e6, "J", uses=(2.0, 3.0))))
+    reply = (
+        "**Given**\n$P = 2\\,\\text{kW}$, $t = 3\\,\\text{h}$\n\n**Substitution**\n"
+        "$E = 2\\,\\text{kW}\\times 3\\,\\text{h} = 6\\,\\text{kWh} = 6\\times 3.6\\times10^{6}"
+        "\\,\\text{J} = 2.16\\times10^{7}\\,\\text{J}$\n\n**Answer**\n\n"
+        + _card("2.16 \\times 10^{7}\\,\\mathrm{J}")
+    )
+    text = await _finalized(_ctx(question, live_read=_read()), reply)
+    assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]

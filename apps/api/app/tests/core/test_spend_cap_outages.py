@@ -244,10 +244,11 @@ def test_every_spend_gate_is_listed() -> None:
         # The chat's money request: no read past the cap or in an outage, the reply stands.
         # modules/money/test_money_read_check.py.
         "modules/money/model_read.py",
-        # A physics setup: no read past the cap (a prototype). services/test_formal_solve.py.
-        "modules/physics/formal_read.py",
         # A physics question's picture: no read past the cap, no picture, the reply stands.
         # modules/physics/test_scene_teaching_pictures.py.
         "modules/physics/scene_drawing/figure_read.py",
         "modules/speech/gates.py",  # dictation, read aloud, live talk's session and saves
+        # A physics or maths setup: no read past the cap or in an outage, the reply stands.
+        # services/test_formal_solve.py.
+        "services/formal/reader.py",
     ]

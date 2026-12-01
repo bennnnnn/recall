@@ -155,16 +155,42 @@ def _worked_to(card: ReplyCard, above: str, text: str) -> bool:
         slack = max(_rounding(card), _ROUNDING * abs(reached))
         if abs(abs(reached) - abs(card.value)) > slack:
             return False
-        # A chain whose sides differ is a slip, not a working: "4 / 0.40 = 10 \times 2 = 20"
-        # reaches no 20 (live, 2026-11-30).
-        if any(abs(value - reached) > _ROUNDING * max(abs(reached), 1.0) for _, value in sides):
+        if _broken_chain(lines[index], reached):
             return False
-        if not _held(plain, written_numbers(text.replace(lines[index], " ", 1))):
+        # A chain that changes unit holds its data in its first side ("2 kW x 3 h"); its
+        # factors after ("x 3.6 x 10^6") are the units', which no reply writes twice.
+        held = sides[0][0] if _converts_units(lines[index]) else plain
+        if not _held(held, written_numbers(text.replace(lines[index], " ", 1))):
             return False
         earlier = [value for line in lines[:index] for _plain, value in _arithmetic(line)]
         unrounded = evaluate(_unrounded_inputs(plain, earlier))
         return unrounded is None or abs(abs(unrounded) - abs(card.value)) <= slack
     return False
+
+
+# Two statements in one line ("l_{maj} = 2(10) = 20, l_{min} = 2(6) = 12"): each its own chain.
+_STATEMENT_BREAK = re.compile(r"(?:(?<!\\),\s+|;\s*|\\q?quad\s*)(?=[A-Za-z\\][^,;=]{0,40}=)")
+# A TeX command's name ("\times", "\frac"), never a unit's letters.
+_TEX_COMMAND = re.compile(r"\\[A-Za-z]+")
+
+
+def _broken_chain(line: str, reached: float) -> bool:
+    """A line whose last statement equates sides that differ is a slip, not a working:
+    "4 / 0.40 = 10 \\times 2 = 20" reaches no 20 (live, 2026-11-30). A chain that changes
+    unit on the way ("6\\,\\text{kWh} = 6 \\times 3.6 \\times 10^{6}\\,\\text{J}", "60 km/h
+    = 60 × 1000/3600 = 16.67 m/s") states one quantity in two units, and is no slip."""
+    statement = _STATEMENT_BREAK.split(line)[-1]
+    if _converts_units(statement):
+        return False
+    values = [value for _plain, value in _arithmetic(statement)]
+    return any(abs(value - reached) > _ROUNDING * max(abs(reached), 1.0) for value in values)
+
+
+def _converts_units(line: str) -> bool:
+    """The line's last statement writes a unit after its first "=": one quantity in two
+    units ("= 6\\,\\text{kWh} = 6 \\times 3.6 \\times 10^{6}\\,\\text{J}")."""
+    sides = _SIDES.split(_STATEMENT_BREAK.split(line)[-1])
+    return any(re.search(r"[A-Za-z]", _TEX_COMMAND.sub(" ", side)) for side in sides[1:])
 
 
 def _unrounded_inputs(plain: str, earlier: Sequence[float]) -> str:
@@ -401,16 +427,19 @@ def _signed_by_definition(value: FormalValue, card: ReplyCard) -> bool:
     return not card.label or _plain_label(card.label) == _plain_label(value.symbol)
 
 
-def agrees(card: ReplyCard, value: FormalValue, asked: Precision = RULE) -> bool | None:
+def agrees(
+    card: ReplyCard, value: FormalValue, asked: Precision = RULE, *, signed: bool = False
+) -> bool | None:
     """The card states the server's value, within its rounding and the constants' range;
-    None when the two cannot be compared (kinds that do not convert)."""
+    None when the two cannot be compared (kinds that do not convert). ``signed``: the sign
+    is the value's own (maths), never a direction a reply may flip."""
     try:
         ends = [_in_card_unit(end, value, card) for end in (value.low, value.high)]
     except Exception as exc:  # pint: kinds that do not convert
         logger.info("formal answer: kinds that do not convert (%s)", type(exc).__name__)
         return None
     rounding = max(_rounding(card), _asked_slack(card, asked))
-    signed = _on_a_scale(value, card) or _signed_by_definition(value, card)
+    signed = signed or _on_a_scale(value, card) or _signed_by_definition(value, card)
     shown = card.value if signed else abs(card.value)
     for low, high in zip(*ends, strict=True):
         lowest, highest = sorted((low, high) if signed else (abs(low), abs(high)))
@@ -525,20 +554,30 @@ def held_to_server(
     marks = [mark for value in values if (mark := currency_mark(value.unit)) is not None]
     cards = reply_cards(text, marks)
     pairs = _pairs(cards, values)
-    if check and not pairs and len(values) == len(cards) == 1:
-        # One value asked, one card: a word problem's card in its own words for what it
-        # counts or measures ("24 years", "7.50 cups", "4 dollars") answers it.
+    if check and not pairs and len(values) == len(cards) == 1 and _in_words(cards[0]):
+        # One value asked, one card that names what it counts or measures in words of its
+        # own ("24 years", "7.50 cups", "4 dollars"): it answers it. A card in a unit of
+        # another kind ("60 km" for a speed) answers something else.
         pairs = [(cards[0], values[0])]
+    elif check and not pairs and len(values) == 1:
+        # Several cards (a step's value carded, then the answer): only the one card that
+        # states the value exactly is checked; no card is replaced by order.
+        stating = [card for card in cards if _in_words(card) and _exactly(card, values[0], asked)]
+        pairs = [(stating[0], values[0])] if len(stating) == 1 else []
     changes: list[tuple[ReplyCard, FormalValue, bool]] = []
     for card, value in pairs:
         if not _read_it_so(value, numbers):
             logger.info("formal answer: the reply read a part another way")
             continue
-        verdict = agrees(card, value, asked)
-        if verdict is None and check:
-            verdict = _same_number(card, value, asked)
-        logger.info("formal answer: a card agrees=%s", verdict is True)
-        if verdict is True and check:
+        # A maths answer's sign is its own, never a direction (-5 is no 5).
+        verdict = agrees(card, value, asked, signed=check)
+        if verdict is None and check and _in_words(card):
+            verdict = _same_number(card, value, asked, exact=False)
+        # Checked only within the card's own rounding or the rounding asked, with its sign:
+        # 209 is no 210, though physics' drift lets it stand (review of #2641).
+        exact = check and _exactly(card, value, asked)
+        logger.info("formal answer: a card agrees=%s exactly=%s", verdict is True, exact)
+        if exact:
             changes.append((card, value, True))
         elif card.worked:
             logger.info("formal answer: the reply's working reaches its card, which stands")
@@ -557,20 +596,57 @@ def held_to_server(
     return text
 
 
-def _same_number(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
-    """The card's number is the server's, within its rounding: a unit the card writes in
-    its own words ("dollars", "USD") is read as the server's unit."""
-    shown = abs(card.value)
-    slack = max(_rounding(card), _asked_slack(card, asked), _ROUNDING * max(shown, 1e-12))
-    low, high = sorted((abs(value.low), abs(value.high)))
-    return low - slack <= shown <= high + slack
+def _in_words(card: ReplyCard) -> bool:
+    """The card names its unit in words pint does not read ("pencils", "dollars"), or none."""
+    return not card.unit or _kind(card.unit) is None
+
+
+def _exact_slack(card: ReplyCard, asked: Precision) -> float:
+    """What a card checked as the server's value may differ by: the rounding the question
+    asked, else half the last place of a card written to two places or more, else nothing."""
+    asked_slack = _asked_slack(card, asked)
+    if asked_slack:
+        return asked_slack
+    places = card.places if card.places is not None else 0
+    own = 0.5 * 10.0**-places if places >= 2 else 0.0
+    return max(own, 1e-9 * max(1.0, abs(card.value)))
+
+
+def _same_number(card: ReplyCard, value: FormalValue, asked: Precision, *, exact: bool) -> bool:
+    """The card's number is the server's, signed, a unit the card writes in its own words
+    ("dollars", "USD") read as the server's: within the exact slack, or within the card's
+    rounding and a working's drift."""
+    if exact:
+        slack = _exact_slack(card, asked)
+    else:
+        slack = max(_rounding(card), _asked_slack(card, asked), _ROUNDING * abs(card.value))
+    low, high = sorted((value.low, value.high))
+    return low - slack <= card.value <= high + slack
+
+
+def _exactly(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
+    """The card states the server's value to its own places, signed (``_exact_slack``)."""
+    if _in_words(card):
+        return _same_number(card, value, asked, exact=True)
+    try:
+        ends = [_in_card_unit(end, value, card) for end in (value.low, value.high)]
+    except Exception as exc:  # pint: kinds that do not convert
+        logger.info("formal answer: kinds that do not convert (%s)", type(exc).__name__)
+        return False
+    slack = _exact_slack(card, asked)
+    return any(
+        min(low, high) - slack <= card.value <= max(low, high) + slack
+        for low, high in zip(*ends, strict=True)
+    )
 
 
 def _checked_value(written: str, value: FormalValue) -> str:
-    """The card's own value, checked: as the reply wrote it, but a sum of money, which is
-    written in its currency to the cent (``formal.money``) under the card's own label."""
-    from app.services.formal.money import currency_mark
+    """The card's own value, checked, as the reply wrote it; a sum of money of whole cents
+    that the card states to the cent or less is written in its currency to the cent
+    (``formal.money``) under the card's own label: "$4" is "$4.00". A card of less than a
+    cent ("$0.004") or one rounded as asked ("$36" to the nearest dollar) keeps its own."""
+    from app.services.formal.money import currency_mark, whole_cents
 
-    if currency_mark(value.unit) is not None:
+    if currency_mark(value.unit) is not None and whole_cents(value.value):
         return f"{_card_label(written)}{value.card_value}"
     return answer_fence_value(written)

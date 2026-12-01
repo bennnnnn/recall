@@ -12,9 +12,6 @@ from app.modules.math.tools.school._parse import (
 )
 from app.services.number_text import DECIMAL_LITERAL
 
-_RATIO_SPLIT_WORDS = ("split", "share", "divide")
-
-
 # A letter beside a number is a term ("3n", "2(m"), never a quantity in a ratio.
 _TERM = re.compile(r"\d[a-z(]|[a-z)]\s*[+\-*/^]", re.IGNORECASE)
 
@@ -41,11 +38,6 @@ def _extract_colon_ratio(cleaned: str, lower: str) -> MathIntent | None:
         percent_base=right,
         operation="solve",
     )
-
-
-# A percent is a rate applied to an amount, never a term of a proportion: "costs 2400,
-# 15% off, then 16% VAT" was 15/2400 * 16 = 0.1, a checked card for what is paid.
-_RATE = re.compile(r"%|\bper\s*cent\b|\bpercent(?:age)?\b", re.IGNORECASE)
 
 
 def _block_ratio(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:

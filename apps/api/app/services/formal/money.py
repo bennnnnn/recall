@@ -17,6 +17,8 @@ from decimal import ROUND_HALF_UP, Decimal
 PREFIX = "currency:"
 UNIT = "currency"
 _CENT = Decimal("0.01")
+# A price of a fraction of a cent is written whole up to this many places ($0.004, $3.459).
+_MOST_PLACES = 6
 
 
 def currency_mark(unit: str) -> str | None:
@@ -33,12 +35,40 @@ def as_pint(unit: str) -> str:
     return UNIT if currency_mark(unit) is not None else unit
 
 
+def whole_cents(value: float) -> bool:
+    """``value`` is a whole number of cents: $4, $10.95; never $0.004 or $35.714…"""
+    cents = value * 100
+    return abs(cents - round(cents)) <= 1e-6 * max(1.0, abs(cents))
+
+
+# What TeX reads as a command inside \text{}: a mark such as "R$" or "US$" is written out.
+_TEX_SPECIAL = str.maketrans({char: f"\\{char}" for char in "$%#&_{}"})
+
+
+def _places(value: float) -> int:
+    """How many decimal places ``value`` is written to, whole ("0.004" has 3)."""
+    exponent = Decimal(repr(value)).normalize().as_tuple().exponent
+    return -exponent if isinstance(exponent, int) else _MOST_PLACES + 1
+
+
 def money_latex(value: float, mark: str) -> str:
-    """``value`` to the cent with its currency, as a card shows it: ``\\$4.00``, ``€36.00``,
-    ``650.00\\ \\text{ETB}``. A sign goes before the amount; a code or a word after it."""
-    cents = f"{Decimal(repr(value)).quantize(_CENT, rounding=ROUND_HALF_UP):f}"
+    """``value`` in its currency as a card shows it: to the cent when it is whole cents
+    (``\\$4.00``, ``€36.00``, ``650.00\\ \\text{ETB}``); otherwise its real value by the
+    card rule, never rounded to a cent it is not ("A sheet of a $2 pack of 500" is
+    ``\\$0.004``, never ``\\$0.00``), with ≈ where the rule rounds it. A sign goes before
+    the amount; a code or a word after it."""
+    from app.services.rounding_rule import number_latex
+
+    value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
+    if whole_cents(value):
+        amount = f"{Decimal(repr(value)).quantize(_CENT, rounding=ROUND_HALF_UP):f}"
+        approx = ""
+    elif _places(value) <= _MOST_PLACES:
+        amount, approx = f"{Decimal(repr(value)).normalize():f}", ""  # $0.004 as it is
+    else:
+        amount, approx = number_latex(value), "\\approx "
     if mark == "$":
-        return rf"\${cents}"
+        return rf"{approx}\${amount}"
     if len(mark) == 1 and unicodedata.category(mark) == "Sc":
-        return f"{mark}{cents}"
-    return rf"{cents}\ \text{{{mark}}}"
+        return f"{approx}{mark}{amount}"
+    return rf"{approx}{amount}\ \text{{{mark.translate(_TEX_SPECIAL)}}}"

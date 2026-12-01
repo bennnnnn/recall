@@ -222,7 +222,8 @@ def _data_numbers(rest: str, question: str, comma: bool) -> set[str]:
     )
     if worked is None:
         worked = next((card.fence.start for card in answer_cards(rest)), len(rest))
-    return _values(question, comma) | _values(rest[:worked], comma)
+    # The question's own numbers whole, its exponents too ("x^2 + x - 6": a 2 it holds).
+    return _plain_numbers(question, comma) | _values(rest[:worked], comma)
 
 
 # What no lead states as a result: a power ("\mathrm{units}^{2}", "x^2", "m²"), a power of
@@ -268,15 +269,32 @@ def _states_a_shown_value(
     return bool((_values(_ASIDE.sub(" ", stripped), comma) & shown) - data)
 
 
+def sent_a_picture(ctx: object) -> bool:
+    """The turn's message carries a photo: its caption ("Solve question 4 in this photo") is
+    no question to read the data from."""
+    messages = getattr(ctx, "prompt_messages", None) or []
+    users = [message for message in messages if message.get("role") == "user"]
+    content = users[-1].get("content") if users else None
+    return isinstance(content, list) and any(
+        isinstance(part, dict) and part.get("type") == "image_url" for part in content
+    )
+
+
 def drop_guessed_lead(
-    text: str, *, laid_out: bool = False, decimal_comma: bool = False, question: str = ""
+    text: str,
+    *,
+    laid_out: bool = False,
+    decimal_comma: bool = False,
+    question: str = "",
+    photo: bool = False,
 ) -> str:
     """``text`` without a short lead above its working that states a result: a number the
     working and its card never reach, or one a card shows that the question and the
     working's Given do not hold (``question``: the user's message). ``laid_out``: the turn
     asked for a ```worked block, whose contract allows no sentence before it, so a lead of
     any length goes where it states the results, parts' lettered lines too ("a) The height
-    is **3 cm**." over the parts' cards, 2026-11-21)."""
+    is **3 cm**." over the parts' cards, 2026-11-21). ``photo``: the question is in a photo,
+    so its data is the reply's Given alone, never the caption's digits."""
     given = _GIVEN.search(text)
     if given is None:
         return text
@@ -295,7 +313,7 @@ def drop_guessed_lead(
     # A number the question holds is no guess, whether or not the working writes it again.
     worked = _numbers(rest, comma) | any_numbers(f"{rest}\n{question}", decimal_comma=comma)
     said = _card_statements(rest)
-    shown, data = _shown_values(rest, comma), _data_numbers(rest, question, comma)
+    shown, data = _shown_values(rest, comma), _data_numbers(rest, "" if photo else question, comma)
     # With no data to tell the question's numbers from the result's (a photo's turn: "Solve
     # the problem in this image", no Given), a lead restating the problem it read stays.
     known = bool(data)

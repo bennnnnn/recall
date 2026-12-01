@@ -10,20 +10,13 @@ compared.
 
 from __future__ import annotations
 
-import json
-import logging
-from dataclasses import dataclass
-from typing import Any
-
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
-
-logger = logging.getLogger(__name__)
+from app.services.formal.reader import FormalReading, read_setup, solved_reading
 
 _MAX_TOKENS = 1400
-_MAX_CHARS = 2000
 
 PROMPT = (
     "Write this physics question down as maths, as JSON. The question may be in any "
@@ -79,63 +72,25 @@ async def read_physics_setup(
     usage: dict[str, int] | None = None,
 ) -> FormalProblem | None:
     """The model's setup of the question, or None when there is no read."""
-    from app.core.redis import get_redis_client
-    from app.gateways.structured_completion import complete_structured
-    from app.services import quota as quota_service
-
-    try:
-        if await quota_service.global_spend_exceeded(get_redis_client(), settings):
-            return None
-        return await complete_structured(
-            settings=settings,
-            model_alias=model_alias or ROUTING.physics_setup,
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {"role": "user", "content": question[:_MAX_CHARS]},
-            ],
-            schema=FormalProblem,
-            max_tokens=_MAX_TOKENS,
-            usage=usage,
-            timeout_seconds=settings.formal_read_timeout_seconds,
-            allow_fallback=False,
-            quiet_timeout=True,
-        )
-    except Exception as exc:  # A read is a hint: any failure reads nothing.
-        logger.info("physics setup read failed (%s)", type(exc).__name__)
-        return None
-
-
-@dataclass(frozen=True)
-class FormalReading:
-    """The model's setup of a question and the server's solve of it (``FormalResult`` JSON,
-    solved or refused), both kept: the second reading a verified answer is held to
-    (``physics.cross_check``) as well as the answer a reply is held to (``formal_answer``)."""
-
-    setup: FormalProblem
-    result: dict[str, Any]
+    return await read_setup(
+        settings,
+        question,
+        PROMPT,
+        model_alias=model_alias or ROUTING.physics_setup,
+        max_tokens=_MAX_TOKENS,
+        usage=usage,
+        label="physics",
+    )
 
 
 async def formal_reading(
     question: str, settings: Settings, *, model_alias: str | None = None
 ) -> FormalReading | None:
     """The question written down by the model and solved by the server; None with no read."""
-    from app.core.sympy_executor import run_sympy
-    from app.services.formal.solve import solve_formal
-
     setup = await read_physics_setup(settings, question, model_alias=model_alias)
     if setup is None:
         return None
-    try:
-        raw = await run_sympy(
-            solve_formal,
-            setup.model_dump_json(),
-            question,
-            timeout=settings.stem_solve_timeout_seconds,
-        )
-    except Exception as exc:  # the pool timed out or failed: the setup alone is the reading
-        logger.info("physics setup not solved (%s)", type(exc).__name__)
-        return FormalReading(setup, {"solved": False, "reason": "not solved"})
-    return FormalReading(setup, json.loads(raw))
+    return await solved_reading(setup, question, settings, label="physics")
 
 
 async def formal_answer(question: str, settings: Settings) -> FormalAnswer | None:

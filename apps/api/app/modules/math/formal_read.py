@@ -15,7 +15,6 @@ expression the user typed is read by the deterministic readers, as before.
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 
@@ -23,11 +22,11 @@ from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.services.formal.answer import FormalAnswer, answer_of
 from app.services.formal.problem import FormalProblem
+from app.services.formal.reader import read_setup, solved_reading
 
 logger = logging.getLogger(__name__)
 
 _MAX_TOKENS = 1200
-_MAX_CHARS = 2000
 
 PROMPT = (
     "Write this maths word problem down as maths, as JSON. The problem may be in any "
@@ -76,55 +75,27 @@ async def read_math_setup(
     usage: dict[str, int] | None = None,
 ) -> FormalProblem | None:
     """The model's setup of the problem, or None when there is no read."""
-    from app.core.redis import get_redis_client
-    from app.gateways.structured_completion import complete_structured
-    from app.services import quota as quota_service
-
-    try:
-        if await quota_service.global_spend_exceeded(get_redis_client(), settings):
-            return None
-        return await complete_structured(
-            settings=settings,
-            model_alias=model_alias or ROUTING.physics_setup,
-            messages=[
-                {"role": "system", "content": PROMPT},
-                {"role": "user", "content": question[:_MAX_CHARS]},
-            ],
-            schema=FormalProblem,
-            max_tokens=_MAX_TOKENS,
-            usage=usage,
-            timeout_seconds=settings.formal_read_timeout_seconds,
-            allow_fallback=False,
-            quiet_timeout=True,
-        )
-    except Exception as exc:  # A read is a hint: any failure reads nothing.
-        logger.info("maths setup read failed (%s)", type(exc).__name__)
-        return None
+    return await read_setup(
+        settings,
+        question,
+        PROMPT,
+        model_alias=model_alias or ROUTING.physics_setup,
+        max_tokens=_MAX_TOKENS,
+        usage=usage,
+        label="maths",
+    )
 
 
 async def formal_answer(question: str, settings: Settings) -> FormalAnswer | None:
     """The server's answers to the problem, worked out from the model's setup; None with no
     read or a setup the server refuses. A part whose setup answer is not the server's is
     left out: that reading is not to be trusted."""
-    from app.core.sympy_executor import run_sympy
-    from app.services.formal.solve import solve_formal
-
     started = time.monotonic()
     setup = await read_math_setup(settings, question)
     if setup is None:
         logger.info("maths setup: no read after %.2f s", time.monotonic() - started)
         return None
-    try:
-        raw = await run_sympy(
-            solve_formal,
-            setup.model_dump_json(),
-            question,
-            timeout=settings.stem_solve_timeout_seconds,
-        )
-    except Exception as exc:  # the pool timed out or failed: no answer to hold a reply to
-        logger.info("maths setup not solved (%s)", type(exc).__name__)
-        return None
-    result = json.loads(raw)
+    result = (await solved_reading(setup, question, settings, label="maths")).result
     logger.info(
         "maths setup: %s after %.2f s",
         "solved" if result.get("solved") else f"refused ({result.get('reason')})",
