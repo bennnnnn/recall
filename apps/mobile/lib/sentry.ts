@@ -453,7 +453,9 @@ export type FailureArea =
   /** The push token this install registered could not be read or kept in the secure store. */
   | "push_token_store"
   /** The screen could not be kept on (or let sleep) for a call, a take or a picture. */
-  | "keep_awake";
+  | "keep_awake"
+  /** The live talk screen's code could not load ahead of a tap; the tap loads it again. */
+  | "live_talk_load";
 
 /** A handled failure reports once per area and kind every ten minutes, twenty an hour in all. */
 const failureAllowed = reportLimit(10 * 60_000, 20);
