@@ -20,7 +20,9 @@ def unit_registry() -> Any:
 
 
 def _unit_text(unit: str) -> str:
-    text = unicodedata.normalize("NFKC", unit).strip()
+    from app.services.formal.money import as_pint
+
+    text = as_pint(unicodedata.normalize("NFKC", unit).strip())
     if not text:
         return "dimensionless"
     for old, new in (("°C", "degC"), ("ºC", "degC"), ("°F", "degF"), ("°", "degree")):

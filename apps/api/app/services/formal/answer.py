@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from typing import Any
 
 from app.services.rounding_rule import number_latex
 
@@ -56,6 +57,11 @@ class FormalAnswer:
 
 
 def card_maths_of(value: float, unit: str) -> str:
+    from app.services.formal.money import currency_mark, money_latex
+
+    mark = currency_mark(unit)
+    if mark is not None:
+        return money_latex(value, mark)  # a sum of money, to the cent
     return f"{number_latex(value)}\\ {unit_latex(unit)}".rstrip("\\ ")
 
 
@@ -83,3 +89,22 @@ def unit_latex(unit: str) -> str:
     # One backslash: two are a LaTeX line break (N*m showed a break, then "cdot").
     product = re.sub(r"\s*\*\s*", "\\\\cdot ", text)
     return f"\\mathrm{{{product}}}"
+
+
+def answer_of(result: dict[str, Any]) -> FormalAnswer | None:
+    """A solved setup's ``FormalResult`` JSON as the answer a reply is held to."""
+    if not result.get("solved"):
+        return None
+    values = tuple(
+        FormalValue(**{**value, "uses": tuple(value.get("uses") or ())})
+        for value in result.get("answers") or []
+        if value.get("agrees") is True
+    )
+    # A broken check is said only of a setup whose own answers all agree with the server's:
+    # a misread setup (the wrong arms) would open a right reply with a false contradiction.
+    agreed = [value.get("agrees") for value in result.get("answers") or []]
+    trusted = bool(agreed) and all(agree is True for agree in agreed)
+    conflicts = tuple(
+        StatedConflict(**conflict) for conflict in (result.get("conflicts") or []) if trusted
+    )
+    return FormalAnswer(values=values, conflicts=conflicts) if values or conflicts else None

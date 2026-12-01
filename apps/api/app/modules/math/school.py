@@ -112,20 +112,6 @@ def percent_is(part: float, whole: float) -> str:
     return _format_school_number((part / whole) * 100.0)
 
 
-def split_ratio(total: float, parts: list[float]) -> str:
-    if not math.isfinite(total) or any(not math.isfinite(part) for part in parts):
-        raise SolveServiceError("ratio split needs finite numbers")
-    if len(parts) < 2:
-        raise SolveServiceError("ratio split needs at least two parts")
-    if any(part < 0 for part in parts):
-        raise SolveServiceError("ratio parts cannot be negative")
-    weight = sum(parts)
-    if weight <= 0:
-        raise SolveServiceError("ratio parts must sum to more than zero")
-    shares = [total * part / weight for part in parts]
-    return ":".join(_format_school_number(share) for share in shares)
-
-
 def _term_fraction(value: float) -> Fraction:
     if not math.isfinite(value):
         raise SolveServiceError("sequence terms must be finite")
@@ -188,25 +174,6 @@ def sequence_sum(terms: list[float], n: int) -> str:
     return _format_school_number(float(value))
 
 
-def simple_interest(principal: float, rate: float, years: int) -> str:
-    if not math.isfinite(principal) or not math.isfinite(rate) or years < 1:
-        raise SolveServiceError("interest needs a finite principal, rate, and positive years")
-    return _format_school_number(principal * (rate / 100.0) * years)
-
-
-def compound_interest(principal: float, rate: float, years: int) -> str:
-    if not math.isfinite(principal) or not math.isfinite(rate) or years < 1:
-        raise SolveServiceError("interest needs a finite principal, rate, and positive years")
-    amount = principal * ((1.0 + rate / 100.0) ** years)
-    return _format_school_number(amount - principal)
-
-
-def compound_amount(principal: float, rate: float, years: int) -> str:
-    if not math.isfinite(principal) or not math.isfinite(rate) or years < 1:
-        raise SolveServiceError("interest needs a finite principal, rate, and positive years")
-    return _format_school_number(principal * ((1.0 + rate / 100.0) ** years))
-
-
 def _format_school_set(values: set[Fraction]) -> str:
     parts = [_format_school_number(float(value)) for value in sorted(values)]
     return "{" + ", ".join(parts) + "}"
@@ -222,27 +189,6 @@ def set_intersection(left: list[float], right: list[float]) -> str:
 
 def set_difference(left: list[float], right: list[float]) -> str:
     return _format_school_set(_fraction_set(left) - _fraction_set(right))
-
-
-def work_together(hours_a: float, hours_b: float) -> str:
-    if hours_a <= 0 or hours_b <= 0:
-        raise SolveServiceError("work-together needs two positive times")
-    return _format_school_number((hours_a * hours_b) / (hours_a + hours_b))
-
-
-def mixture_percent(vol_a: float, pct_a: float, vol_b: float, pct_b: float) -> str:
-    total = vol_a + vol_b
-    if vol_a < 0 or vol_b < 0 or total <= 0:
-        raise SolveServiceError("mixture needs two non-negative volumes")
-    return _format_school_number((vol_a * pct_a + vol_b * pct_b) / total)
-
-
-def twice_as_many(total: float) -> str:
-    if total <= 0:
-        raise SolveServiceError("twice-as-many needs a positive total")
-    small = total / 3.0
-    large = 2.0 * total / 3.0
-    return f"{_format_school_number(small)} and {_format_school_number(large)}"
 
 
 def analyze_identity(lhs: str, rhs: str) -> tuple[bool, str | None, str | None]:

@@ -18,7 +18,7 @@ _TERMS_OF_SERVICE_MD = """# Terms of Service
 
 ## Using Recall
 
-- Recall is a personal AI chat app that remembers your preferences and context across chats.
+- Recall is a learning and assistance app: it helps you learn any subject, works through math, physics and chemistry step by step, and helps with questions, writing, plans and to-dos. If memory is on, it saves facts you share to personalize its answers; you can see, edit or delete them, or turn memory off.
 - You agree to provide accurate information and to use the app for lawful, personal purposes.
 - You are responsible for the content you share with the app.
 

@@ -9,10 +9,15 @@ textbook, and the reply's own layout, give the result once, at the end. In a rep
 worked section (Given, Working, Solution, Required, Formula, Substitution or Steps) and an
 answer card below it, a short lead above the section stating a number the working never
 reaches (a guess) or what a card says (the answer, early: "x = 3", or "25 m" with its
-unit) goes. A digit the card shares is not enough: "Let's solve 5x - 3 = 12 for x." over
-a card of x = 3 states no result. A heading, a photo, a part, a note or a lead with
-neither stays ("the car does not reach 100 m in 5 s" over a card of 25 m), and so does a
-long lead, which may be an answer of its own.
+unit) goes. So does one stating, in any words, a number a card shows that neither the
+question nor the working's Given holds ("The area of the circle is **28.27 square units**."
+over a card of ≈ 28.27 units², a list of the roots, a note: owner, 2026-11-30, "dont put
+answer before working"); a working may also start at a "Step 1" heading. A digit the
+question holds is not enough: "Let's solve 5x - 3 = 12 for x." over a card of x = 3 states
+no result, and nor do a power, a power of ten's 10 or a formula's ½. A heading, a photo, or
+a lead with no such number stays ("the car does not reach 100 m in 5 s" over a card of
+25 m), and so does a long lead, which may be an answer of its own, and a lead on a turn
+with no numbers to read (a photo's: "The image shows 2x + 3 = 7").
 
 Below the cards it is not said again either (``drop_restated_tail``): asked to write
 nothing outside its ```worked block, a model still closed with "The car's speed is
@@ -44,10 +49,14 @@ from app.services.workout import REQUIRED_PATTERN
 # The first label of the working, as a heading or a bare line: **Given**, **Working**,
 # ## Solution, "Given". Replies label it several ways; the guess sits above any of them.
 _GIVEN = re.compile(
-    rf"^[^\S\n]*(?:#{{1,4}}[^\S\n]+)?(?:\*\*)?(?:Given|Working|Solution|{REQUIRED_PATTERN}|Formula"
-    r"|Substitution|Steps)(?:\*\*)?:?(?:\*\*)?[^\S\n]*$",
+    rf"^[^\S\n]*(?:#{{1,4}}[^\S\n]+)?(?:\*\*)?(?:(?P<label>Given|Working|Solution|{REQUIRED_PATTERN}"
+    r"|Formula|Substitution|Steps)(?:\*\*)?:?(?:\*\*)?[^\S\n]*"
+    # A first step as a heading of its own: "### Step 1: Factor", "**Step 1 - Factor**".
+    r"|(?P<step>Step[^\S\n]+1\b)[^\n*#]{0,60}(?:\*\*)?:?[^\S\n]*)$",
     re.I | re.M,
 )
+# The data the working starts from, under Given or what is asked; anything after is worked.
+_DATA_LABELS = frozenset({"given", *(label.lower() for label in REQUIRED_PATTERN.split("|"))})
 # A heading: "## Stage 1", "**Atomic structure of Mg**"; a bold sentence ("**The ratio is
 # 1 : 5.**") is a statement, and so is a bold value ("**x = 3**", "**25 m**": ``_a_heading``).
 _HEADING = re.compile(r"^\s*(?:#{1,6}\s|\*\*[^*]*[^*.!?\s]\*\*\s*$)")
@@ -199,12 +208,93 @@ def _cards_text(text: str) -> str:
     return cards_text(text).replace(UNCHECKED_ANSWER_MARKER, "")
 
 
-def drop_guessed_lead(text: str, *, laid_out: bool = False, decimal_comma: bool = False) -> str:
+def _data_numbers(rest: str, question: str, comma: bool) -> set[str]:
+    """The numbers the working starts from: the question's, and its Given's (the lines under
+    Given or what is asked, before the first worked label). With no worked label, every
+    line above the first card: what it works may be anywhere there."""
+    worked = next(
+        (
+            match.start()
+            for match in _GIVEN.finditer(rest)
+            if match.group("step") or (match.group("label") or "").lower() not in _DATA_LABELS
+        ),
+        None,
+    )
+    if worked is None:
+        worked = next((card.fence.start for card in answer_cards(rest)), len(rest))
+    # The question's own numbers whole, its exponents too ("x^2 + x - 6": a 2 it holds).
+    return _plain_numbers(question, comma) | _values(rest[:worked], comma)
+
+
+# What no lead states as a result: a power ("\mathrm{units}^{2}", "x^2", "m²"), a power of
+# ten's 10 ("6.67 \times 10^{-11}"), and a formula's fraction ("\frac{1}{2}at^2").
+_NOT_A_VALUE = re.compile(
+    "(?:\\\\times|\u00d7|\\\\cdot)\\s*10\\s*\\^\\s*\\{?\\s*[-\u2212]?\\d+\\s*\\}?"
+    "|\\^\\s*\\{?\\s*[-\u2212]?\\d+\\s*\\}?|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+"
+    r"|\\[dt]?frac\s*\{\d+\}\s*\{\d+\}(?=\s*[A-Za-z\\(])"
+)
+
+
+def _values(text: str, comma: bool) -> set[str]:
+    """The numbers ``text`` states as values, read alike in a lead, a card and the data."""
+    return _plain_numbers(_NOT_A_VALUE.sub(" ", text), comma)
+
+
+def _shown_values(rest: str, comma: bool) -> set[str]:
+    """Every number the cards show."""
+    return _values(_cards_text(rest), comma)
+
+
+# Not the result said early, whatever its numbers: a picture.
+_ASIDE_LINE = re.compile(r"^\s*(?:\[Image:|!\[)")
+
+
+def _states_a_shown_value(
+    paragraph: str,
+    fenced: list[tuple[int, int]],
+    span: tuple[int, int],
+    shown: set[str],
+    data: set[str],
+    comma: bool,
+) -> bool:
+    """A lead paragraph stating a number a card shows that the question and its Given do not
+    hold: the result, said before it is worked ("The area is **28.27 square units**." over the
+    working and a card of 28.27; "x = 2 or x = 3" over a card of both, 2026-11-30). "Let's
+    solve 5x - 3 = 12" over a card of x = 3 states only the question's numbers, and stays."""
+    if any(span[0] < end and start < span[1] for start, end in fenced):
+        return False
+    stripped = paragraph.strip()
+    if _a_heading(stripped) or _ASIDE_LINE.match(stripped):
+        return False
+    return bool((_values(_ASIDE.sub(" ", stripped), comma) & shown) - data)
+
+
+def sent_a_picture(ctx: object) -> bool:
+    """The turn's message carries a photo: its caption ("Solve question 4 in this photo") is
+    no question to read the data from."""
+    messages = getattr(ctx, "prompt_messages", None) or []
+    users = [message for message in messages if message.get("role") == "user"]
+    content = users[-1].get("content") if users else None
+    return isinstance(content, list) and any(
+        isinstance(part, dict) and part.get("type") == "image_url" for part in content
+    )
+
+
+def drop_guessed_lead(
+    text: str,
+    *,
+    laid_out: bool = False,
+    decimal_comma: bool = False,
+    question: str = "",
+    photo: bool = False,
+) -> str:
     """``text`` without a short lead above its working that states a result: a number the
-    working and its card never reach, or one a card shows. ``laid_out``: the turn asked for
-    a ```worked block, whose contract allows no sentence before it, so a lead of any length
-    goes where it states the results, parts' lettered lines too ("a) The height is **3
-    cm**." over the parts' cards, 2026-11-21)."""
+    working and its card never reach, or one a card shows that the question and the
+    working's Given do not hold (``question``: the user's message). ``laid_out``: the turn
+    asked for a ```worked block, whose contract allows no sentence before it, so a lead of
+    any length goes where it states the results, parts' lettered lines too ("a) The height
+    is **3 cm**." over the parts' cards, 2026-11-21). ``photo``: the question is in a photo,
+    so its data is the reply's Given alone, never the caption's digits."""
     given = _GIVEN.search(text)
     if given is None:
         return text
@@ -220,10 +310,21 @@ def drop_guessed_lead(text: str, *, laid_out: bool = False, decimal_comma: bool 
     spans = _paragraphs(lead)
     rest = text[given.start() :]
     comma = decimal_comma
-    worked = _numbers(rest, comma) | any_numbers(rest, decimal_comma=comma)
+    # A number the question holds is no guess, whether or not the working writes it again.
+    worked = _numbers(rest, comma) | any_numbers(f"{rest}\n{question}", decimal_comma=comma)
     said = _card_statements(rest)
+    shown, data = _shown_values(rest, comma), _data_numbers(rest, "" if photo else question, comma)
+    # With no data to tell the question's numbers from the result's (a photo's turn: "Solve
+    # the problem in this image", no Given), a lead restating the problem it read stays.
+    known = bool(data)
+    if given.group("step") and not known:
+        return text
     dropped = [
         _states_a_result(lead, span, fenced, worked, said, comma)
+        or (
+            known
+            and _states_a_shown_value(lead[span[0] : span[1]], fenced, span, shown, data, comma)
+        )
         or (laid_out and _states_a_card(lead[span[0] : span[1]], fenced, span, rest, comma))
         for span in spans
     ]

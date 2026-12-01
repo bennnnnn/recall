@@ -87,7 +87,6 @@
       "app.modules.math.tools.school.arithmetic_expression",
       "app.modules.math.tools.school.bag_draws",
       "app.modules.math.tools.school.calculus",
-      "app.modules.math.tools.school.charges",
       "app.modules.math.tools.school.complex",
       "app.modules.math.tools.school.coordinate",
       "app.modules.math.tools.school.curve_points",
@@ -102,17 +101,14 @@
       "app.modules.math.tools.school.geometry_facts",
       "app.modules.math.tools.school.geometry_measures",
       "app.modules.math.tools.school.geometry_measures.coordinates",
-      "app.modules.math.tools.school.interest",
       "app.modules.math.tools.school.number_facts",
       "app.modules.math.tools.school.percentages",
       "app.modules.math.tools.school.probability",
       "app.modules.math.tools.school.probability_formulas",
-      "app.modules.math.tools.school.rates",
       "app.modules.math.tools.school.ratios",
       "app.modules.math.tools.school.rounding",
       "app.modules.math.tools.school.sequences",
       "app.modules.math.tools.school.sets",
-      "app.modules.math.tools.school.shopping",
       "app.modules.math.tools.school.single_draw",
       "app.modules.math.tools.school.statistics",
       "app.modules.math.tools.school.teaching",
@@ -121,7 +117,7 @@
       "app.modules.math.tools.school.units",
       "app.modules.math.tools.school.vectors"
     ],
-    "imports": 123
+    "imports": 114
   },
   {
     "modules": [
@@ -139,13 +135,6 @@
       "app.modules.math.tools.graph_followup"
     ],
     "imports": 6
-  },
-  {
-    "modules": [
-      "app.modules.math.tools.word_problem",
-      "app.modules.math.tools.word_templates"
-    ],
-    "imports": 2
   },
   {
     "modules": [

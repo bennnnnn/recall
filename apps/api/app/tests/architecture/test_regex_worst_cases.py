@@ -33,16 +33,14 @@ from app.modules.chemistry.extractors import (
     thermochemistry,
 )
 from app.modules.math import followup, function_calls, reading
-from app.modules.math.tools import direct_calculus, word_templates
+from app.modules.math.tools import direct_calculus
 from app.modules.math.tools.extractors import calculus_methods
 from app.modules.math.tools.school import (
     algebra_facts,
     bag_draws,
-    charges,
     curve_point_patterns,
     function_value,
     probability,
-    shopping,
     trig,
 )
 from app.modules.math.tools.school.equation_features import count_conditions, extract
@@ -84,7 +82,6 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
         "average request",
         lambda: calculus_methods._AVERAGE_REQUEST.fullmatch("average value of" + _SPACES),
     ),
-    ("shopping", lambda: shopping._CHANGE.fullmatch("I buy" + _SPACES)),
     ("complete the square", lambda: algebra_facts._COMPLETE_SQUARE.fullmatch(_SPACES)),
     ("remainder", lambda: algebra_facts._REMAINDER.fullmatch("the remainder when" + _SPACES)),
     ("parameter", lambda: extract._PARAMETER.fullmatch("find a if" + _SPACES)),
@@ -122,20 +119,11 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
     ("moles to particles, letters", lambda: amounts._MOLES_TO_PARTICLES.search("a" * _N + "\0")),
     ("count to mass", lambda: amounts._COUNT_TO_MASS.search("grams" + _SPACES + "\0")),
     ("clock sentence", lambda: reply_meta._CLOCK_SENTENCE.search(_CLOCK + _SPACES + "\0")),
-    ("charge", lambda: charges._FORMS[0].fullmatch("15% tip on" + _SPACES + "\0")),
     ("bag first", lambda: bag_draws._BAG_FIRST.fullmatch("a bag has 3 red" + _SPACES + "\0")),
     (
         "draw first",
         lambda: bag_draws._DRAW_FIRST.fullmatch(
             "2 balls are drawn from a bag of 3 red and 5 blue. chance both of them are"
-            + _SPACES
-            + "\0"
-        ),
-    ),
-    (
-        "tickets",
-        lambda: word_templates._TICKETS.fullmatch(
-            "tickets cost $8 for adults and $5 for kids. 40 tickets were sold for $261"
             + _SPACES
             + "\0"
         ),

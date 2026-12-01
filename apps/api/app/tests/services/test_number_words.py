@@ -11,7 +11,6 @@ import re
 import pytest
 
 from app.modules.chat.recurring_pay import _parse_interval_days
-from app.modules.math.tools.school.shopping import extract_change_intent
 from app.services.number_text import NUMBER_WORDS, count_word_pattern, number_word_value
 from app.services.time_context import relative_day_offset
 
@@ -23,14 +22,6 @@ def test_the_pattern_tries_the_longer_word_first() -> None:
     assert pattern.match("fourteen").group(0) == "fourteen"  # type: ignore[union-attr]
     assert number_word_value("Seven") == 7
     assert number_word_value("seventh") is None
-
-
-@pytest.mark.parametrize("word", _ONE_TO_TWELVE)
-def test_a_purchase_counts_any_number_word(word: str) -> None:
-    question = (
-        f"I bought {word} notebooks at $2 each. I paid with a $50 bill. How much change do I get?"
-    )
-    assert extract_change_intent(question) is not None
 
 
 @pytest.mark.parametrize("word", _ONE_TO_TWELVE)

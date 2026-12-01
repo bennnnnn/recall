@@ -292,11 +292,6 @@ async def test_battery_two_writes_the_working_once_then_the_answer(
 @pytest.mark.parametrize(
     ("text", "answer"),
     [
-        # 20% off 48 (38.4) answers a different question: the 48 is already reduced.
-        ("after a 20% discount a shirt costs 48, what was the original price", "60"),
-        ("the sale price is 60 after 25% off. find the original price", "80"),
-        ("after a 15% increase the price is 230, what was the original price", "200"),
-        ("a jacket costs 80 with a 25% discount, what is the sale price", "60"),
         ("what is the percentage increase from 40 to 50", "25"),
         # Read as 0 to 360 radians: about 115 answers.
         ("solve 2sin(x) = 1 for 0 <= x <= 360", r"x = 30^\circ,\;150^\circ"),

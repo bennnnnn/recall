@@ -111,7 +111,10 @@ def _setup(base: dict[str, Any], **overrides: Any) -> WordProblemSetup:
 
 
 def _settings(**overrides: Any) -> Settings:
-    return Settings(**{"math_tools_enabled": True, **overrides})
+    # The translator before the reply, as it runs with the formal reader off.
+    return Settings(
+        **{"math_tools_enabled": True, "math_formal_reader_enabled": False, **overrides}
+    )
 
 
 def _gateway(payload: dict[str, Any] | None) -> Any:
@@ -537,16 +540,6 @@ async def test_a_translated_turn_is_an_unchecked_setup_for_the_model(
     assert note is not None
     assert "Equation: 5 \\cdot k + 8 \\cdot a = 124" in note
     assert "SymPy's solution of these equations: k = 12, a = 8" in note
-
-
-def test_a_template_setup_replies_directly() -> None:
-    """A setup the server read keeps its verified, direct reply."""
-    setup = WordProblemSetup.model_validate(TICKETS_SETUP).as_read_from_text()
-    intent = MathIntent(kind="word_problem", word_problem=setup, operation="solve")
-    verified = mt._build_verified_block(intent, _settings())
-    assert verified is not None and verified.canonical_answer == "8"
-    reply = maybe_direct_math_reply(verified, TICKETS)
-    assert reply is not None and "adults who went: $8$" in reply
 
 
 @pytest.mark.asyncio
