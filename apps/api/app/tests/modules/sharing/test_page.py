@@ -6,6 +6,7 @@ import base64
 import hashlib
 import re
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -127,7 +128,7 @@ def test_get_app_follows_the_device(agent: str, store: str) -> None:
     url = app_links.get_app_url(settings, agent)
 
     assert url is not None and url.endswith("ref=share_page")
-    assert ("apps.apple.com" in url) == (store == "apple")
+    assert (urlsplit(url).hostname == "apps.apple.com") == (store == "apple")
     if store == "play":
         assert "id=com.recall.app&ref=share_page" in url
 

@@ -36,10 +36,15 @@ from app.modules.sharing.page import (
 router = APIRouter(include_in_schema=False)
 
 _ASSETS_DIR = Path(__file__).resolve().parent / "assets"
-_ASSET_TYPES = {
-    SCRIPT_FILE: "text/javascript; charset=utf-8",
-    ICON_FILE: "image/png",
-    PREVIEW_FILE: "image/png",
+# Each served file and its type, keyed by its published name: a request's name only picks
+# one of these paths, never builds one.
+_ASSETS = {
+    name: (_ASSETS_DIR / name, media_type)
+    for name, media_type in (
+        (SCRIPT_FILE, "text/javascript; charset=utf-8"),
+        (ICON_FILE, "image/png"),
+        (PREVIEW_FILE, "image/png"),
+    )
 }
 _ASSET_CACHE = "public, max-age=86400"
 _APP_LINK_CACHE = "public, max-age=3600"
@@ -63,12 +68,11 @@ def _links(request: Request, settings: Settings, share_id: str) -> PageLinks:
 
 @router.get(f"{ASSET_PATH}/{{name}}")
 async def share_asset(name: str) -> Response:
-    media_type = _ASSET_TYPES.get(name)
-    if media_type is None:
+    asset = _ASSETS.get(name)
+    if asset is None:
         return Response(status_code=404)
-    return FileResponse(
-        _ASSETS_DIR / name, media_type=media_type, headers={"Cache-Control": _ASSET_CACHE}
-    )
+    path, media_type = asset
+    return FileResponse(path, media_type=media_type, headers={"Cache-Control": _ASSET_CACHE})
 
 
 @router.get(f"{sharing_service.SHARE_PATH}/{{share_id}}", response_class=HTMLResponse)

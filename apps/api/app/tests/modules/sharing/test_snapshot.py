@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-from uuid import uuid4
+from uuid import UUID
 
 import pytest
 
 from app.modules.sharing.snapshot import shared_messages
 
-_PHOTO = f"[Image: /attachments/{uuid4()}/file]"
-_FILE = f"[File: /attachments/{uuid4()}/file]"
+# Fixed ids: the parametrized test ids hold these strings, and every xdist worker must
+# collect the same ids.
+_PHOTO = f"[Image: /attachments/{UUID(int=1)}/file]"
+_FILE = f"[File: /attachments/{UUID(int=2)}/file]"
 
 
 def test_shared_messages_drop_system_rows_and_keep_user_and_reply_in_order() -> None:
