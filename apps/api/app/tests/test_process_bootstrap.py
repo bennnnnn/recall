@@ -28,6 +28,7 @@ async def test_initialize_process_warms_sympy_only_for_api_roles(
         patch("app.process_bootstrap.setup_logging"),
         patch("app.process_bootstrap.init_sentry"),
         patch("app.process_bootstrap.validate_production_settings"),
+        patch("app.process_bootstrap.check_eviction_policy", AsyncMock()) as eviction,
         patch("app.process_bootstrap.setup_mcp_adapters"),
         patch("app.process_bootstrap.warmup_db_pool", AsyncMock()),
         patch("app.process_bootstrap.warm_sympy_pool", warm_sympy),
@@ -37,10 +38,12 @@ async def test_initialize_process_warms_sympy_only_for_api_roles(
         )
 
     assert warm_sympy.await_count == expected_warmups
-    # Only a process that serves chat stops its turns at the signal.
-    from app.modules.chat.finalize_registry import stop_inflight_streams
+    # Both roles read Redis's eviction policy; only a process that serves chat drains its
+    # turns at the signal.
+    eviction.assert_awaited_once()
+    from app.modules.chat.shutdown_drain import begin_stream_drain
 
-    assert (stop_inflight_streams in shutdown._callbacks) is bool(expected_warmups)
+    assert (begin_stream_drain in shutdown._callbacks) is bool(expected_warmups)
     if expected_warmups:
         from app.modules.chat.turn_prep.reading import warm_pool_worker
 
@@ -61,6 +64,7 @@ async def test_a_lane_naming_a_model_the_catalog_dropped_stops_the_process_start
         patch("app.process_bootstrap.setup_logging"),
         patch("app.process_bootstrap.init_sentry"),
         patch("app.process_bootstrap.validate_production_settings"),
+        patch("app.process_bootstrap.check_eviction_policy", AsyncMock()),
         patch("app.process_bootstrap.warmup_db_pool", warmup),
         pytest.raises(RuntimeError, match=r"ROUTING\.tool_selectors\[0\] names 'gpt-6-luna'"),
     ):

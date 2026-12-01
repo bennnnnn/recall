@@ -19,6 +19,7 @@ import pytest
 
 from app.core.client_ip import client_ip
 from app.core.config import Settings, validate_production_settings
+from app.tests.production_settings import production_settings
 
 _FLY_TOML = Path(__file__).resolve().parents[5] / "fly.toml"
 
@@ -46,27 +47,7 @@ def test_fly_deploy_keys_rate_limits_on_the_client_ip(proxy_peer: str, fly_clien
 def test_production_warns_when_forwarded_headers_are_ignored(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    settings = Settings(
-        environment="production",
-        database_url="postgresql+asyncpg://app:pw@ep-calm-1.us-east-2.aws.neon.tech/neondb",
-        redis_url="rediss://default:pw@relaxed-1.upstash.io:6379",
-        trust_x_forwarded_for=False,
-        dev_auth_enabled=False,
-        mock_llm_enabled=False,
-        jwt_secret="x" * 40,
-        google_client_id="cid",
-        cors_origins="https://app.example",
-        openrouter_api_key="k",
-        daily_global_spend_usd=10,
-        revenuecat_webhook_auth="w",
-        revenuecat_secret_key="r",
-        process_role="api",
-        storage_backend="r2",
-        r2_account_id="a",
-        r2_access_key_id="b",
-        r2_secret_access_key="c",
-        r2_bucket="d",
-    )
+    settings = production_settings(trust_x_forwarded_for=False)
     with caplog.at_level(logging.WARNING, logger="app.core.config"):
         validate_production_settings(settings)
     assert any("TRUST_X_FORWARDED_FOR" in record.getMessage() for record in caplog.records)

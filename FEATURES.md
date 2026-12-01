@@ -1296,8 +1296,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   entry left unacked by a crash is reclaimed on the next startup (at-least-once).
 - ✅ **Dedicated worker process** — Fly `app` (`PROCESS_ROLE=api`) + `worker` (`python -m
   app.worker_main`); local/dev default `process_role=all` keeps a single process. Scale with
-  `fly scale count app=1 worker=1`. Multi-instance worker fleets remain a later ops concern.
-- ✅ **Sentry** — optional DSN init on API + mobile (no-op when unset).
+  `fly scale count app=2 worker=1` (two app Machines, `min_machines_running = 2`). Multi-instance worker fleets remain a later ops concern.
+- ✅ **Sentry** — DSN init on API + mobile (no-op when unset); production API boot refuses to start without `SENTRY_DSN`.
 - ✅ **Sentry / request logs** — `before_send` drops `WebSocketDisconnect` /
   `ClientDisconnect`, strips request bodies and auth headers, tags `request_id`.
   One structured access line per HTTP request (`event=http_request`; JSON in
