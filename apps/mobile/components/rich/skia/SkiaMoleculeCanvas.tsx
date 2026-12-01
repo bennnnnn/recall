@@ -6,7 +6,6 @@ import {
   Group,
   Path,
   Text as SkiaText,
-  useFont,
 } from "@shopify/react-native-skia";
 
 import {
@@ -22,6 +21,7 @@ import {
 import type { MolGeometry } from "@/lib/chemistry/molecule3dFence";
 import type { Theme } from "@/lib/theme";
 import { linePath } from "@/components/rich/skia/paths";
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 
 type Props = {
   geom: MolGeometry;
@@ -43,7 +43,7 @@ export function SkiaMoleculeCanvas({
   height = MOLECULE_PREVIEW_HEIGHT,
 }: Props) {
   const { t } = useTranslation();
-  const font = useFont(require("../../../assets/fonts/SpaceMono-Regular.ttf"), 12);
+  const font = useSkiaFont(require("../../../assets/fonts/SpaceMono-Regular.ttf"), 12);
   const laidOut = useMemo(
     () => layoutMolecule(geom, yaw, pitch, width, height, style),
     [geom, height, pitch, style, width, yaw],

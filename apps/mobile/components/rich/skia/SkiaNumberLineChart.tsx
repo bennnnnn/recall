@@ -7,10 +7,10 @@ import {
   Path,
   Skia,
   Text as SkiaText,
-  useFont,
   type SkPathBuilder,
 } from "@shopify/react-native-skia";
 
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import {
   GRAPH_CHART_PAD,
   GRAPH_TICK_FONT_SIZE,
@@ -70,7 +70,7 @@ export function SkiaNumberLineChart({
   labelColor,
   surfaceColor,
 }: Props) {
-  const font = useFont(
+  const font = useSkiaFont(
     require("../../../assets/fonts/KaTeX_Main-Regular.ttf"),
     GRAPH_TICK_FONT_SIZE,
   );

@@ -57,5 +57,8 @@ module.exports = {
     Color: () => new Float32Array([0, 0, 0, 1]),
   },
   useFont: () => null,
+  // A bundled face's read never lands: labels wait, as before a face is in. A test that
+  // draws them mocks `@/components/rich/skia/skiaFont` or this.
+  loadData: () => new Promise(() => {}),
   matchFont: () => systemFont,
 };

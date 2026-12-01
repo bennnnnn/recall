@@ -2,7 +2,6 @@
 import { useCallback, useMemo } from "react";
 import { useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
-import { useFont } from "@shopify/react-native-skia";
 
 import {
   inclineDirections,
@@ -31,6 +30,7 @@ import { useTheme } from "@/lib/theme";
 import { makeFigureFrameStyles } from "@/components/rich/diagrams/DiagramFrame";
 import { figureWidth } from "@/components/rich/figure";
 import { useFigureFont } from "@/components/rich/skia/figureFont";
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { usePlayback } from "@/components/rich/usePlayback";
 import { measureRuns } from "@/components/rich/skia/fontRuns";
 import { pointsPath } from "@/components/rich/skia/paths";
@@ -53,8 +53,8 @@ export function useSimulationScene(content: string) {
   const font = useFigureFont(LABEL_FONT_SIZE);
   // A symbol the system face has no glyph for comes from the math faces instead,
   // upright first, then italic.
-  const upright = useFont(require("@/assets/fonts/KaTeX_Main-Regular.ttf"), FALLBACK_FONT_SIZE);
-  const italic = useFont(require("@/assets/fonts/KaTeX_Math-Italic.ttf"), FALLBACK_FONT_SIZE);
+  const upright = useSkiaFont(require("@/assets/fonts/KaTeX_Main-Regular.ttf"), FALLBACK_FONT_SIZE);
+  const italic = useSkiaFont(require("@/assets/fonts/KaTeX_Math-Italic.ttf"), FALLBACK_FONT_SIZE);
   const fallbacks = useMemo(() => [upright, italic], [italic, upright]);
   const spec = useMemo(() => parseSimulationSpec(content), [content]);
   useFenceRefused("simulation", content, spec === null, SCENE_BODY);

@@ -38,11 +38,6 @@ jest.mock("@shopify/react-native-skia", () => {
     };
     return path;
   };
-  const font = {
-    measureText: (text: string) => ({ width: Array.from(text).length * 6.6 }),
-    getGlyphIDs: (text: string) => Array.from(text).map((char) => char.codePointAt(0)),
-    getGlyphWidths: (ids: number[]) => ids.map(() => 6.6),
-  };
   return {
     ...actual,
     Path: named("Path"),
@@ -54,8 +49,17 @@ jest.mock("@shopify/react-native-skia", () => {
       PathBuilder: { Make: makePath },
       XYWHRect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
     },
-    useFont: () => font,
   };
+});
+
+// The bundled faces, already read.
+jest.mock("@/components/rich/skia/skiaFont", () => {
+  const font = {
+    measureText: (text: string) => ({ width: Array.from(text).length * 6.6 }),
+    getGlyphIDs: (text: string) => Array.from(text).map((char) => char.codePointAt(0)),
+    getGlyphWidths: (ids: number[]) => ids.map(() => 6.6),
+  };
+  return { useSkiaFont: () => font };
 });
 
 type Fiber = {

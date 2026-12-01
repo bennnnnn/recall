@@ -15,7 +15,6 @@ import {
   RoundedRect,
   Skia,
   Text as SkiaText,
-  useFont,
   type SkFont,
 } from "@shopify/react-native-skia";
 import {
@@ -28,6 +27,7 @@ import {
 import type { DrawnSeries } from "@/hooks/useInteractiveGraph";
 import { NO_GRAPH_POINTS, type GraphPoints } from "@/components/rich/graphPoints";
 import { SkiaGraphPoints } from "@/components/rich/skia/SkiaGraphPoints";
+import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import {
   GRAPH_TICK_FONT_SIZE,
   INEQUALITY_REGION_OPACITY,
@@ -104,7 +104,7 @@ export function SkiaGraphCanvas({
   // Project copy of katex/dist/fonts/KaTeX_Main-Regular.ttf. Skia reads a
   // file, and Jest does not transform fonts inside node_modules. Keep this
   // file in sync when the katex dependency changes.
-  const font = useFont(
+  const font = useSkiaFont(
     require("../../../assets/fonts/KaTeX_Main-Regular.ttf"),
     GRAPH_TICK_FONT_SIZE,
   );

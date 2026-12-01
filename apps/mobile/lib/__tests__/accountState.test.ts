@@ -179,6 +179,8 @@ const NO_ACCOUNT_DATA = [
   "components/rich/LazyHeavyRich.tsx#simulationSizingLoad",
   // Each canvas font's digit widths, a property of the face.
   "components/rich/skia/fontRuns.ts#digitCells",
+  // The figures' bundled faces, read once a session.
+  "components/rich/skia/skiaFont.ts#faces",
   "components/markdown/LinkPreviewTrust.tsx#NO_PREVIEWS",
   "features/attachments/model/attachmentIndexStatus.ts#offline",
   "features/attachments/model/attachmentIndexStatus.ts#stopWatchingNetwork",
