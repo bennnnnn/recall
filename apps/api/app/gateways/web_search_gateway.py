@@ -15,6 +15,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from typing import Any
 
 from app.core.blocking import has_room, run_blocking
 from app.core.config import Settings
@@ -31,6 +32,8 @@ _TAVILY_OVERALL_SECONDS = 15.0
 # (up to three sequential calls) outlives the wait, so the fallback has two threads of
 # its own per machine and is skipped, not queued, when both are taken.
 _DDG_TIMEOUT_SECONDS = 8.0
+# ddgs's engine for both text and news; never "auto" (see ``_search_duckduckgo_sync``).
+_DDG_BACKEND = "duckduckgo"
 # A page's text as the provider sends it. Tavily returns up to three passages per page,
 # each the part that best matches the query, about 500 characters apiece. Cut at 600, the
 # second and third went: "what's the latest iOS version" kept endoflife.date's table up to
@@ -146,18 +149,20 @@ def _search_duckduckgo_sync(
         with ddgs_cm as ddgs:
             # Do not log the query anywhere below — it can contain private user
             # content (CodeQL py/clear-text-logging-sensitive-data).
+            # DuckDuckGo only: ddgs's "auto" also sends the query to Wikipedia,
+            # Grokipedia, Brave, Google, Yandex and others, which the privacy policy
+            # does not name.
+            only_ddg: dict[str, Any] = {"backend": _DDG_BACKEND, "max_results": max_results}
             newsish = _is_newsish_query(query)
             if newsish:
-                _try(lambda: ddgs.news(query, max_results=max_results), "news search")
+                _try(lambda: ddgs.news(query, **only_ddg), "news search")
             if not hits:
                 _try(
-                    lambda: ddgs.text(
-                        query, max_results=max_results, timelimit="y" if recent else None
-                    ),
+                    lambda: ddgs.text(query, timelimit="y" if recent else None, **only_ddg),
                     "text search",
                 )
             if not hits and not newsish:
-                _try(lambda: ddgs.news(query, max_results=max_results), "news fallback")
+                _try(lambda: ddgs.news(query, **only_ddg), "news fallback")
     except Exception as exc:
         logger.exception("DuckDuckGo search failed")
         raise WebSearchUnavailableError("DuckDuckGo failed") from exc
