@@ -29,13 +29,15 @@ from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.fact_quality import memory_command
-from app.modules.memory.ops import ACTIVE_STATUS, normalize_memory_text
+from app.modules.memory.facts import without_unasked_private
+from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
 from app.modules.memory.pass_writes import (
     forget_points_back,
     named_forget_deletes,
     named_mute_ops,
 )
 from app.modules.memory.schemas import MemoryFactOp
+from app.modules.memory.switch import sensitive_memory_on
 from app.modules.memory.topics import fact_topic
 from app.modules.memory.writes_repository import MemoryFactWrite
 
@@ -118,11 +120,16 @@ async def _remove(
     if token is None:
         return ChatMemoryDone(command=command, outcome="unavailable")
     keeper = locks.keep_memory_write_lock(user.id, token)
+    # A forget reaches a muted fact too: muting kept it saved, and "forget …" deletes it.
+    with_muted = command == "forget"
     try:
         async with SessionLocal() as session:
-            rows = await memories_repo.list_for_user(session, user.id, include_muted=False)
+            rows = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
         saved = {row.id: row.text for row in rows}
-        writes = await _model_writes(settings, line, command, rows, earlier) if use_model else []
+        # With Include sensitive topics off, the memory model reads no private fact the
+        # user did not ask Recall to keep; the user's own words can still name one.
+        shown = rows if sensitive_memory_on(user) else without_unasked_private(rows)
+        writes = await _model_writes(settings, line, command, shown, earlier) if use_model else []
         if not writes:
             writes = _named_writes(line, command, saved, chat_id=chat_id, earlier=earlier)
         if not writes:
@@ -138,12 +145,18 @@ async def _remove(
             embed_timeout_seconds=settings.memory_instruct_embed_seconds,
         )
         async with SessionLocal() as session:
-            after = await memories_repo.list_for_user(session, user.id, include_muted=False)
+            after = await memories_repo.list_for_user(
+                session, user.id, include_muted=with_muted
+            )
     finally:
         locks.stop_keeping(keeper)
         await locks.release_memory_write_lock(user.id, token)
-    # A fact still active was not removed: a stale name, or a write the snapshot refused.
-    still = {row.text for row in after if row.status == ACTIVE_STATUS}
+    # A fact still there was not removed: a stale name, or a write the snapshot refused.
+    still = {
+        row.text
+        for row in after
+        if row.status == ACTIVE_STATUS or (with_muted and row.status == MUTED_STATUS)
+    }
     named = dict.fromkeys(write.match_text or "" for write in writes)
     gone = tuple(text for text in named if text and text not in still)
     return ChatMemoryDone(command=command, outcome="removed" if gone else "nothing", facts=gone)

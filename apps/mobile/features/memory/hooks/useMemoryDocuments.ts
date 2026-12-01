@@ -81,15 +81,15 @@ function changeFailed(factId: string, error: unknown, session: number): MemoryCh
   return { ok: false, failure: memoryFailure(error) };
 }
 
-/**
- * Memory as documents (You, Topics, Areas) for the signed-in account. Writes
- * made after an account switch never land in the next account's pages.
- */
 /** What the Memory page says above its list: a first read of recent chats, a full memory. */
 function pageNotices(data: MemoryDocuments | undefined) {
   return { scanning: data?.scanning ?? false, full: data?.full ?? false };
 }
 
+/**
+ * Memory as documents (You, Topics, Areas) for the signed-in account. Writes
+ * made after an account switch never land in the next account's pages.
+ */
 export function useMemoryDocuments(token: string | null) {
   const [data, setData] = useState<MemoryDocuments | undefined>(() => getCachedMemoryDocuments());
   const [loaded, setLoaded] = useState(Boolean(data));

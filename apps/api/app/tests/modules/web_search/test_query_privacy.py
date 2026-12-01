@@ -116,3 +116,21 @@ def test_the_tool_tells_the_model_to_keep_saved_facts_out():
     assert (
         "Never put what saved memory says about the user" in WebSearchAdapter(Settings()).describe()
     )
+
+
+@pytest.mark.asyncio
+async def test_the_phones_own_location_stays_in_the_query():
+    # The city came from the phone, not memory, though a saved fact names it too.
+    from app.modules.web_search.tool import WebSearchAdapter
+
+    ctx = replace(
+        tool_context(user_query="any good concerts this weekend?"),
+        saved_facts=_FACTS,
+        user_texts=("any good concerts this weekend?",),
+        user_location="Denver, Colorado",
+    )
+    run_search = AsyncMock(return_value=([], []))
+    with patch("app.modules.web_search.tool.run_cached_search", run_search):
+        await WebSearchAdapter(Settings()).invoke({"query": "concerts this weekend Denver"}, ctx)
+    assert run_search.await_args is not None
+    assert any("Denver" in query for query in run_search.await_args.args[1])

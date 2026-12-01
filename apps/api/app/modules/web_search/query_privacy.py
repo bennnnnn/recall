@@ -7,8 +7,9 @@ tool's description forbids it (``tool.WebSearchAdapter.describe``); this holds t
 to it. A word of a saved fact that no user line of the conversation has is taken out
 before the query leaves the server; the user's own words always stay.
 
-Pure text, no IO. Live talk's tools do not read a saved-memory block, so they send the
-query as the model wrote it.
+Pure text, no IO. The turn's own words include the phone's location when it sent one.
+Live talk's web search passes no saved facts yet (its instructions do carry the memory
+block), so a live talk query is sent as the model wrote it.
 """
 
 from __future__ import annotations

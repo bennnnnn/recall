@@ -36,7 +36,7 @@ from app.modules.memory.locks import (
     release_memory_write_lock,
     stop_keeping,
 )
-from app.modules.memory.ops import normalize_memory_text
+from app.modules.memory.ops import importance_value, normalize_memory_text
 from app.modules.memory.slots import answered_slot
 from app.modules.memory.switch import memory_switch_on
 from app.modules.memory.writes_repository import MemoryFactWrite
@@ -54,6 +54,10 @@ class _Pair:
     # questions are never one fact.
     keep_slot: str | None = None
     drop_slot: str | None = None
+    # What the merged fact keeps of both: the higher importance (a "remember …" stays
+    # asked for) and a private label if either had one.
+    importance: float = 0.5
+    sensitivity: str = "normal"
 
     @property
     def exact(self) -> bool:
@@ -66,6 +70,11 @@ def _slot(fact: Memory) -> str | None:
     return answered_slot(fact.slot, fact.text)
 
 
+def _stricter(first: str | None, second: str | None) -> str:
+    """A private label (anything but "normal") wins, so a merge never unmarks a fact."""
+    return next((label for label in (first, second) if label and label != "normal"), "normal")
+
+
 def _duplicate_pairs(facts: list[Memory], distinct: frozenset[str] = frozenset()) -> list[_Pair]:
     """The pairs to merge, by the one rule (``consolidation.duplicate_pairs``), the newest kept."""
     return [
@@ -75,6 +84,10 @@ def _duplicate_pairs(facts: list[Memory], distinct: frozenset[str] = frozenset()
             memory_type=keeper.type,
             keep_slot=_slot(keeper),
             drop_slot=_slot(extra),
+            importance=max(importance_value(keeper), importance_value(extra)),
+            sensitivity=_stricter(
+                getattr(keeper, "sensitivity", None), getattr(extra, "sensitivity", None)
+            ),
         )
         for keeper, extra in duplicate_pairs(
             facts,
@@ -205,6 +218,8 @@ def _consolidation_writes(
                     type=pair.memory_type,
                     text=summary,
                     confidence=0.9,
+                    sensitivity=pair.sensitivity,
+                    importance=pair.importance,
                     match_text=pair.keep_text,
                 )
             )

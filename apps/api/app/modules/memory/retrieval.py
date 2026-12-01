@@ -316,7 +316,8 @@ async def _scoped_block(
             ),
         )
     # "What do you know about me" lists what the user told, private facts too: they are
-    # theirs, and they asked (live QA, 2026-11-22: the peanut allergy was left out).
+    # theirs, and they asked (live QA, 2026-11-22: the peanut allergy was left out). With
+    # Include sensitive topics off, only the private facts they asked Recall to keep.
     exclude_sensitive = exclude_sensitive and scope != "self"
     if scope == "self" or not (query_text and settings.semantic_memory_enabled):
         return await _cached_block(

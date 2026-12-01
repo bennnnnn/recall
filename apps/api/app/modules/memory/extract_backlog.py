@@ -237,7 +237,7 @@ async def expand_memory_extract_transcript(
     read, as in the history scan. A cursor gone (Redis lost it, or its 60 days ran out)
     read the chat's last lines again, and a fact the user had deleted came back (pre-launch
     review H4). ``own_line_id`` is the turn's own line, read even when it is older: a
-    "forget …" deleted before the reply (``chat_forget``) stamps the edit after the line
+    "forget …" deleted before the reply (``chat_command``) stamps the edit after the line
     that asked for it.
     """
     after_created_at, after_id = await _read_cursor(user_id, chat_id)

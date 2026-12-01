@@ -325,7 +325,7 @@ def writes_from_ops(
                 text=text,
                 confidence=confidence,
                 sensitivity=sensitivity,
-                # What the user asked to keep is never pushed out by the fact cap.
+                # What the user asked to keep is used even with sensitive topics off.
                 importance=EXPLICIT_IMPORTANCE
                 if explicit_remember and writes_text
                 else min(float(op.importance), MODEL_IMPORTANCE_MAX),

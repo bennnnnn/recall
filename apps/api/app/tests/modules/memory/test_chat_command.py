@@ -23,8 +23,10 @@ _NATIVE = "User builds Recall with React Native and FastAPI"
 _JOB = "User works as a nurse"
 
 
-def _row(text: str, status: str = "active") -> SimpleNamespace:
-    return SimpleNamespace(id=uuid4(), type="fact", topic="notes", text=text, status=status)
+def _row(text: str, status: str = "active", importance: float = 0.5) -> SimpleNamespace:
+    return SimpleNamespace(
+        id=uuid4(), type="fact", topic="notes", text=text, status=status, importance=importance
+    )
 
 
 def _user() -> User:
@@ -45,8 +47,9 @@ def _memory(rows, *, model=None, lock="token"):
     """The user's facts; ``apply`` removes what its writes name, as the repository does."""
     state = {"rows": list(rows)}
 
-    async def listed(*_args, **_kwargs):
-        return [row for row in state["rows"] if row.status == "active"]
+    async def listed(*_args, include_muted=True, **_kwargs):
+        shown = {"active", "muted"} if include_muted else {"active"}
+        return [row for row in state["rows"] if row.status in shown]
 
     async def apply(_settings, *, writes, **_kwargs):
         named = {write.match_text: write.op for write in writes}
@@ -165,3 +168,25 @@ def test_removal_writes_take_only_exact_names_of_the_asked_kind():
     ops = _ops(("delete", "user uses react."), ("delete", "User uses"), ("mute", _JOB)).ops
     writes = chat_command.removal_writes(ops, "delete", [_REACT, _NATIVE, _JOB])
     assert [(write.op, write.match_text) for write in writes] == [("delete", _REACT)]
+
+
+async def test_a_forget_deletes_a_muted_fact_too():
+    # Muting kept the fact saved; "forget" is asked to delete it.
+    with _memory([_row(_JOB, status="muted")], model=_ops(("delete", _JOB))) as (applied, _):
+        done = await _run("forget my job")
+    assert done is not None
+    assert (done.outcome, done.facts) == ("removed", (_JOB,))
+    assert [write.op for write in applied.await_args.kwargs["writes"]] == ["delete"]
+
+
+_ALLERGY = "User is allergic to peanuts"
+
+
+@pytest.mark.parametrize(("importance", "shown"), [(0.5, False), (1.0, True)])
+async def test_the_model_reads_no_unasked_private_fact_with_the_switch_off(importance, shown):
+    rows = [_row(_JOB), _row(_ALLERGY, importance=importance)]
+    with _memory(rows, model=_ops()) as (_, instruct):
+        await _run("stop mentioning my work")
+    texts = [fact["text"] for fact in instruct.await_args.kwargs["existing_facts"]]
+    assert (_ALLERGY in texts) is shown
+    assert _JOB in texts

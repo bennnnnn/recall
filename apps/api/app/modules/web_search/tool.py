@@ -145,7 +145,10 @@ class WebSearchAdapter:
             return ToolResult(name=self.name, content="Missing query.")
         user_query = ctx.user_query
         if ctx.saved_facts:
-            query = without_saved_facts(query, ctx.saved_facts, ctx.user_texts or (user_query,))
+            # The phone's own location is the turn's to search with ("concerts this
+            # weekend" + Denver), even when a saved fact names the same city.
+            said = (*(ctx.user_texts or (user_query,)), *filter(None, (ctx.user_location,)))
+            query = without_saved_facts(query, ctx.saved_facts, said)
         current_news = is_current_news_request(user_query)
         news_today = is_news_today_request(user_query)
         if current_news:

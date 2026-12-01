@@ -208,6 +208,41 @@ async def test_consolidate_merges_near_duplicate_pair():
     assert any(write.op == "update" and "today" in write.text for write in writes)
 
 
+async def test_a_merge_keeps_the_asked_importance_and_private_label():
+    # Two "remember …" facts of one allergy: the merged one stays asked for and private,
+    # or Include sensitive topics off would hide it from every read.
+    keep = _fact(memory_type="fact", text="User is allergic to peanuts.")
+    extra = _fact(memory_type="fact", text="User is severely allergic to peanuts.")
+    keep.importance, keep.sensitivity = 0.5, "normal"
+    extra.importance, extra.sensitivity = 1.0, "health"
+    extra.last_confirmed_at = datetime(2026, 1, 1, tzinfo=UTC)
+    keep.last_confirmed_at = datetime(2026, 6, 1, tzinfo=UTC)
+    merged = MemorySectionItem(
+        same=True, type="fact", summary="User is severely allergic to peanuts now.", confidence=0.9
+    )
+    apply = AsyncMock()
+    _, session_locals = _consolidation_sessions()
+    with (
+        patch(
+            "app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals
+        ),
+        patch(
+            "app.modules.memory.consolidation_workflow.memories_repo.list_for_user",
+            AsyncMock(return_value=[keep, extra]),
+        ),
+        patch(
+            "app.modules.memory.consolidation_workflow.memory_llm.merge_memory_section",
+            AsyncMock(return_value=merged),
+        ),
+        patch("app.modules.memory.consolidation_workflow.apply_memory_facts", apply),
+    ):
+        await consolidate_user_memory_sections(Settings(), user_id=uuid4())
+
+    writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
+    update = next(write for write in writes if write.op == "update")
+    assert (update.importance, update.sensitivity) == (1.0, "health")
+
+
 @pytest.mark.asyncio
 async def test_consolidate_keeps_both_when_merge_drops_anchors():
     """A merge that loses the names keeps both facts; it never deletes the other one."""

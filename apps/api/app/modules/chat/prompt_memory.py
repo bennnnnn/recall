@@ -96,9 +96,10 @@ MEMORY_MUTED_NOTE = (
     "it up."
 )
 MEMORY_FORGET_NOTHING_NOTE = (
-    "No saved fact is what you were asked to forget, so nothing was deleted. Say you don't "
-    "have that saved (their memory is in Settings → Memory); never say you forgot or "
-    "deleted it."
+    "No saved fact is what this message asks to forget, so nothing was deleted. If "
+    "it names something about them to forget, say you don't have that saved (their memory "
+    'is in Settings → Memory); if it only drops a topic ("forget about it"), just move on. '
+    "Never say you deleted anything."
 )
 MEMORY_MUTE_NOTHING_NOTE = (
     "No saved fact is what you were asked to stop bringing up, so nothing saved changed; "
