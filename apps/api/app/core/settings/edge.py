@@ -33,4 +33,4 @@ class EdgeSettings(BaseModel):
     # get the upload cap. 0 disables a cap.
     max_request_body_bytes: int = 1_048_576
     max_upload_request_body_bytes: int = 12 * 1024 * 1024
-    support_email: str = ""  # contact on the /legal pages; boot warns while empty
+    support_email: str = ""  # contact on the /legal pages; production boot refuses it empty

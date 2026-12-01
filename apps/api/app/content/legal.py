@@ -6,17 +6,12 @@
 from __future__ import annotations
 
 import html
-import logging
 import re
-
-from app.core.config import Settings
-
-logger = logging.getLogger(__name__)
 
 # Shown at the top of the privacy policy and terms. Change it with any edit to their text.
 LEGAL_EFFECTIVE_DATE = "November 30, 2026"
 
-# Without SUPPORT_EMAIL (local dev) the pages still render; production boot warns.
+# Without SUPPORT_EMAIL (local dev) the pages still render; production boot refuses it.
 _NO_EMAIL_CONTACT = "use the support link on Recall's app-store listing"
 # Dot-separated domain labels, none empty: one way to read each address. Anchored, though
 # it is only ever fullmatched, so CodeQL's ReDoS check does not try it from every character.
@@ -35,15 +30,6 @@ def contact_markdown(support_email: str) -> str:
     if not _PLAIN_EMAIL.fullmatch(email):
         return _NO_EMAIL_CONTACT
     return f"email [{email}](mailto:{email})"
-
-
-def warn_if_no_support_email(settings: Settings) -> None:
-    """Production boot: the store listings link pages that need a real contact address."""
-    if settings.environment == "production" and not settings.support_email.strip():
-        logger.warning(
-            "SUPPORT_EMAIL is empty: the privacy policy, terms and account-deletion pages "
-            "have no contact address. Set it before submitting to the stores."
-        )
 
 
 def _inline(raw: str) -> str:
