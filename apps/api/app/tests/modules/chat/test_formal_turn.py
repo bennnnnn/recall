@@ -282,18 +282,21 @@ async def test_no_answer_without_a_model_reply_to_check(
     assert formal_turn.start_formal(_settings(), _ctx(**({"live_read": _read()} | fields))) is None
 
 
-@pytest.mark.parametrize(
-    "settings",
-    [_settings(formal_reader_enabled=False), _settings(physics_enabled=False)],
-    ids=["formal-off", "physics-off"],
-)
-async def test_the_switches_turn_it_off(answer: list[str], settings: Settings) -> None:
+async def test_the_switch_turns_it_off(answer: list[str]) -> None:
+    settings = _settings(formal_reader_enabled=False)
     assert formal_turn.start_formal(settings, _ctx(live_read=_read())) is None
 
 
-async def test_a_turn_the_read_calls_no_physics_is_left_alone(answer: list[str]) -> None:
+async def test_physics_off_reads_no_physics(answer: list[str]) -> None:
     reply = "18 and 35\n\n**Answer**\n\n" + _card("32.4")
-    assert await _finalized(_ctx(live_read=_read("maths")), reply) == reply
+    settings = _settings(physics_enabled=False)
+    assert await _finalized(_ctx(live_read=_read()), reply, settings) == reply
+    assert answer == []
+
+
+async def test_a_turn_the_read_calls_no_subject_is_left_alone(answer: list[str]) -> None:
+    reply = "18 and 35\n\n**Answer**\n\n" + _card("32.4")
+    assert await _finalized(_ctx(live_read=_read("everyday")), reply) == reply
     assert answer == []
 
 
@@ -666,3 +669,20 @@ def test_right_working_in_display_maths_stands(working: str) -> None:
     )
     server = _value(50.0, "m/s^2", uses=(10.0, 200.0))
     assert held_to_server(reply, (server,), "Worked out again:") == reply
+
+
+async def test_a_working_that_changes_unit_on_the_way_is_no_slip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A right chain through two units ("6 kWh = 6 x 3.6 x 10^6 J") reaches its card: the
+    server's other reading is never stamped over it (review of #2641)."""
+    question = "A 2 kW heater runs for 3 h. How much energy does it use, in joules?"
+    _answered(monkeypatch, _answer(_value(7.2e6, "J", uses=(2.0, 3.0))))
+    reply = (
+        "**Given**\n$P = 2\\,\\text{kW}$, $t = 3\\,\\text{h}$\n\n**Substitution**\n"
+        "$E = 2\\,\\text{kW}\\times 3\\,\\text{h} = 6\\,\\text{kWh} = 6\\times 3.6\\times10^{6}"
+        "\\,\\text{J} = 2.16\\times10^{7}\\,\\text{J}$\n\n**Answer**\n\n"
+        + _card("2.16 \\times 10^{7}\\,\\mathrm{J}")
+    )
+    text = await _finalized(_ctx(question, live_read=_read()), reply)
+    assert "2.16 \\times 10^{7}" in text.split("**Answer**")[1]

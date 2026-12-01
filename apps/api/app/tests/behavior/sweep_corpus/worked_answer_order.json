@@ -1,0 +1,98 @@
+[
+ {
+  "id": "wa-circle",
+  "area": "worked answer last",
+  "prompt": "find the area of a circle of radius 3 and show work",
+  "history": [],
+  "reply": "The area of the circle is **28.27 square units**.\n\n**Given**\nRadius ($r$) = 3 units\n\n**Required**\nArea ($A$) of the circle\n\n**Solution**\n\n**Circle area formula**\n$A = \\pi r^2$\n\n**Substitution**\n$A = \\pi (3)^2$\n\n$A = 9\\pi \\approx 28.27433$\n\n**Answer**\n\n```answer\nverified: false\n\\approx 28.27\\ \\mathrm{units}^{2}\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-quadratic",
+  "area": "worked answer last",
+  "prompt": "Solve x² − 5x + 6 = 0 and explain",
+  "history": [],
+  "reply": "The solutions are **x = 2** and **x = 3**.\n\n### Step 1: Factor the quadratic\nWe need two numbers that multiply to 6 and add to −5: −2 and −3.\n\n$(x - 2)(x - 3) = 0$\n\n### Step 2: Set each factor to zero\n$x - 2 = 0$ or $x - 3 = 0$\n\n$x = 2$ or $x = 3$\n\n**Answer**\n\n```answer\nverified: false\nx = 2 \\text{ or } x = 3\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-quadratic-steps",
+  "area": "worked answer last",
+  "prompt": "solve x^2 - 7x + 10 = 0 by factoring and explain why it works",
+  "history": [],
+  "reply": "**x = 2** or **x = 5**.\n\n**Solution**\n\n**1. Factor**\n$(x - 2)(x - 5) = 0$\n\n**2. Zero product property**\nA product is zero when one of its factors is zero.\n\n$x = 2$ or $x = 5$\n\n**Answer**\n\n```answer\nverified: false\nx = 2 \\text{ or } x = 5\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-car",
+  "area": "worked answer last",
+  "prompt": "A car accelerates from rest at 2 m/s² for 5 s. Find its final velocity v and explain.",
+  "history": [],
+  "reply": "The car's final velocity is **10 m/s**.\n\n**Given**\n- $u = 0\\ \\text{m/s}$ (from rest)\n- $a = 2\\ \\text{m/s}^2$\n- $t = 5\\ \\text{s}$\n\n**Required**\n- $v$ (final velocity)\n\n**Solution**\n\n**Constant acceleration formula**\n$v = u + at$\n\n**Substitution**\n$v = 0 + 2 \\times 5$\n\n$v = 10\\ \\text{m/s}$\n\n**Answer**\n\n```answer\nverified: false\n10\\,\\mathrm{m/s}\n```\n\nStarting from rest, the car gains 2 m/s every second, so after 5 s it moves at 10 m/s.",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-train",
+  "area": "worked answer last",
+  "prompt": "A train travels 180 km in 3 hours. What is its average speed? Explain.",
+  "history": [],
+  "reply": "The train's average speed is **60 km/h**.\n\n**Given**\n$d = 180\\ \\text{km}$\n$t = 3\\ \\text{h}$\n\n**Required**\n$v$ (average speed)\n\n**Solution**\n\n**Average speed formula**\n$v = \\frac{d}{t}$\n\n**Substitution**\n$v = \\frac{180}{3}$\n\n$v = 60\\ \\text{km/h}$\n\n**Answer**\n\n```answer\nverified: false\n60\\,\\mathrm{km/h}\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-moles",
+  "area": "worked answer last",
+  "prompt": "How many moles are in 36 g of water? Explain.",
+  "history": [],
+  "reply": "There are **2 mol** of water in 36 g.\n\n**Given**\n$m = 36\\ \\text{g}$\n$M = 18\\ \\text{g/mol}$\n\n**Required**\n$n$ (amount of water)\n\n**Formula**\n$n = \\frac{m}{M}$\n\n**Substitution**\n$n = \\frac{36}{18}$\n\n$n = 2\\ \\text{mol}$\n\n**Answer**\n\n```answer\nverified: false\n2\\,\\mathrm{mol}\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wa-percent",
+  "area": "worked answer last",
+  "prompt": "what is 15% of 80? show your working",
+  "history": [],
+  "reply": "15% of 80 is **12**.\n\n**Given**\n$15\\%$ of $80$\n\n**Solution**\n$0.15 \\times 80 = 12$\n\n**Answer**\n\n```answer\nverified: false\nP = 12\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wl-dropped-ball",
+  "area": "worked lead kept",
+  "prompt": "A ball is dropped from a height of 20 m. How long does it take to reach the ground? Explain.",
+  "history": [],
+  "reply": "We take g = 9.81 m/s² and ignore air resistance.\n\n**Given**\n$h = 20\\ \\text{m}$\n$u = 0\\ \\text{m/s}$\n$g = 9.81\\ \\text{m/s}^2$\n\n**Required**\n$t$ (time to fall)\n\n**Solution**\n\n**Free fall formula**\n$h = \\frac{1}{2} g t^2$\n\n**Substitution**\n$t = \\sqrt{\\frac{2 \\times 20}{9.81}}$\n\n$t = 2.01928\\ \\text{s}$\n\n**Answer**\n\n```answer\nverified: false\n2.02\\,\\mathrm{s}\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wl-rectangle",
+  "area": "worked lead kept",
+  "prompt": "Find the area of a rectangle 4 cm by 6 cm and explain",
+  "history": [],
+  "reply": "A rectangle's area is its length times its width, here 4 cm and 6 cm.\n\n**Given**\n$l = 4\\ \\text{cm}$\n$w = 6\\ \\text{cm}$\n\n**Required**\n$A$ (area)\n\n**Solution**\n\n**Rectangle area formula**\n$A = l \\times w$\n\n**Substitution**\n$A = 4 \\times 6$\n\n$A = 24\\ \\text{cm}^2$\n\n**Answer**\n\n```answer\nverified: false\n24\\,\\mathrm{cm}^{2}\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wl-quadratic-concept",
+  "area": "worked lead kept",
+  "prompt": "explain what a quadratic equation is",
+  "history": [],
+  "reply": "A quadratic equation is an equation whose highest power of the unknown is **2**, written $ax^2 + bx + c = 0$ with $a \\neq 0$.\n\n## Parts of a Quadratic Equation\n1. **Quadratic term** - $ax^2$, the term that makes it quadratic.\n2. **Linear term** - $bx$.\n3. **Constant** - $c$.\n\nIt has at most two real solutions.",
+  "expect": "answer"
+ },
+ {
+  "id": "wl-photosynthesis",
+  "area": "worked lead kept",
+  "prompt": "explain photosynthesis",
+  "history": [],
+  "reply": "Photosynthesis is how plants make **sugar from light, water and carbon dioxide**, giving off oxygen.\n\n## How Photosynthesis Works\n1. **Light capture** - chlorophyll absorbs sunlight.\n2. **Water splitting** - water gives electrons and releases oxygen.\n3. **Sugar making** - carbon dioxide is built into glucose.",
+  "expect": "answer"
+ },
+ {
+  "id": "wl-exchange",
+  "area": "worked lead kept",
+  "prompt": "explain how exchange rates work, e.g. if 1 USD is 57 ETB",
+  "history": [],
+  "reply": "An exchange rate is the price of one currency in another: at 1 USD = 57 ETB, one dollar buys **57 birr**.\n\n## How Exchange Rates Work\n1. **Supply and demand** - more demand for dollars raises their price.\n2. **Central banks** - they can set or steer the rate.\n3. **Inflation** - a currency that loses value buys less abroad.",
+  "expect": "answer"
+ }
+]

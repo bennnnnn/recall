@@ -14,15 +14,7 @@ from app.modules.math.tools.extractors.readings import read
 from app.modules.math.tools.function_def import substituted_eval_expr
 from app.modules.math.tools.school.arithmetic_expression import expression_block
 from app.modules.math.tools.school.fractions import _block_fraction
-from app.modules.math.tools.school.interest import (
-    _block_interest,
-    _block_present_value,
-    _extract_interest_intent,
-    extract_present_value,
-)
 from app.modules.math.tools.school.percentages import (
-    _block_discount,
-    _block_original_before_percent,
     _block_percent,
     _block_percent_chain,
     _block_percent_change,
@@ -31,25 +23,9 @@ from app.modules.math.tools.school.percentages import (
     _extract_percent_change,
     _extract_percent_is,
     _extract_percent_of,
-    extract_discount,
-    extract_original_before_percent,
     extract_percent_change_from,
-    extract_with_percent_total,
 )
-from app.modules.math.tools.school.rates import (
-    _block_mixture,
-    _block_twice_as_many,
-    _block_work_together,
-    _extract_word_problem_intent,
-)
-from app.modules.math.tools.school.ratios import (
-    _block_proportion,
-    _block_ratio,
-    _block_ratio_split,
-    _extract_colon_ratio,
-    _extract_ratio_split,
-    extract_proportion,
-)
+from app.modules.math.tools.school.ratios import _block_ratio, _extract_colon_ratio
 from app.modules.math.tools.school.rounding import ROUNDING_OPS, extract_rounding, rounding_block
 from app.modules.math.tools.school.sequences import (
     _block_infinite_gp,
@@ -74,22 +50,14 @@ def _extract_percent_or_ratio(cleaned: str) -> MathIntent | None:
     percent_is = _extract_percent_is(cleaned, lower)
     if percent_is is not None:
         return percent_is
-    split = _extract_ratio_split(cleaned, lower)
-    if split is not None:
-        return split
     return _extract_colon_ratio(cleaned, lower)
 
 
-# Closed school formulas, tried in this order after "a% of b" and ratios.
-_FORMULA_READERS = (
-    extract_original_before_percent,
-    extract_discount,
-    extract_with_percent_total,
-    extract_percent_change_from,
-    extract_present_value,
-    extract_proportion,
-    extract_rounding,
-)
+# Closed operations on bare numbers, tried after "a% of b" and ratios. A word problem (a
+# price, a discount, a proportion, interest, a shared total) is no notation: a model writes
+# it down and the server solves it (``math.formal_read``, 2026-11-30), never a rule on its
+# words.
+_FORMULA_READERS = (extract_percent_change_from, extract_rounding)
 
 
 def extract_arithmetic_formulas(cleaned: str) -> MathIntent | None:
@@ -151,16 +119,6 @@ def _extract_arithmetic_intent(cleaned: str) -> MathIntent | None:
         return MathIntent(kind="arithmetic", school_op="eval", expr=substituted, operation="solve")
     if mtm.has_equation(cleaned):
         return None
-    from app.modules.math.tools.school.charges import extract_charge_intent
-
-    charge = read(extract_charge_intent, cleaned)
-    if charge is not None:
-        return charge
-    from app.modules.math.tools.school.price_changes import extract_price_changes_intent
-
-    changes = read(extract_price_changes_intent, cleaned)
-    if changes is not None:
-        return changes
     percent = _extract_percent_or_ratio(cleaned)
     if percent is not None:
         return percent
@@ -168,20 +126,9 @@ def _extract_arithmetic_intent(cleaned: str) -> MathIntent | None:
     if formulas is not None:
         return formulas
     lower = cleaned.lower()
-    interest = _extract_interest_intent(cleaned, lower)
-    if interest is not None:
-        return interest
-    from app.modules.math.tools.school.shopping import extract_change_intent
-
-    change = read(extract_change_intent, cleaned)
-    if change is not None:
-        return change
     sets = _extract_set_intent(cleaned, lower)
     if sets is not None:
         return sets
-    word = _extract_word_problem_intent(cleaned, lower)
-    if word is not None:
-        return word
     infinite = extract_infinite_geometric(cleaned)
     if infinite is not None:
         return infinite
@@ -216,30 +163,8 @@ def _rate_and_base(intent: MathIntent) -> bool:
     return intent.percent_rate is not None and intent.percent_base is not None
 
 
-def _rate_base_and_count(intent: MathIntent) -> bool:
-    return _rate_and_base(intent) and intent.combo_n is not None
-
-
 def _numbers(intent: MathIntent) -> bool:
     return bool(intent.stats_numbers)
-
-
-def _change_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
-    from app.modules.math.tools.school.shopping import change_block
-
-    return change_block(intent, lines)
-
-
-def _charge_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
-    from app.modules.math.tools.school.charges import charge_block
-
-    return charge_block(intent, lines)
-
-
-def _price_changes_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:
-    from app.modules.math.tools.school.price_changes import price_changes_block
-
-    return price_changes_block(intent, lines)
 
 
 # One block per school op. An intent without the fields its op's block reads goes on to
@@ -251,40 +176,21 @@ _ARITHMETIC_BLOCKS: dict[str, _OpBlock] = {
     "percent_increase": _OpBlock(_rate_and_base, _block_percent_change),
     "percent_decrease": _OpBlock(_rate_and_base, _block_percent_change),
     "percent_is": _OpBlock(_rate_and_base, _block_percent_is),
-    "discount": _OpBlock(_rate_and_base, _block_discount),
-    "original_before_decrease": _OpBlock(_always, _block_original_before_percent),
-    "original_before_increase": _OpBlock(_always, _block_original_before_percent),
     "percent_change_from": _OpBlock(_rate_and_base, _block_percent_change_from),
-    "direct_proportion": _OpBlock(_numbers, _block_proportion),
-    "inverse_proportion": _OpBlock(_numbers, _block_proportion),
     **dict.fromkeys(
         ROUNDING_OPS,
         _OpBlock(lambda i: i.percent_base is not None and i.combo_n is not None, rounding_block),
     ),
     "infinite_gp": _OpBlock(_numbers, _block_infinite_gp),
-    "present_value": _OpBlock(_rate_base_and_count, _block_present_value),
     "ratio": _OpBlock(_rate_and_base, _block_ratio),
-    "ratio_split": _OpBlock(
-        lambda i: i.percent_base is not None and _numbers(i), _block_ratio_split
-    ),
     **dict.fromkeys(
         ("sequence_nth", "sequence_sum"),
         _OpBlock(lambda i: _numbers(i) and i.combo_n is not None, _block_sequence),
     ),
     **dict.fromkeys(
-        ("simple_interest", "compound_interest", "compound_amount"),
-        _OpBlock(_rate_base_and_count, _block_interest),
-    ),
-    **dict.fromkeys(
         ("set_union", "set_intersection", "set_difference"),
         _OpBlock(lambda i: i.vec_a is not None and i.vec_b is not None, _block_sets),
     ),
-    "work_together": _OpBlock(_rate_and_base, _block_work_together),
-    "mixture": _OpBlock(lambda i: bool(i.vec_a and i.vec_b and len(i.vec_a) == 2), _block_mixture),
-    "change_from_payment": _OpBlock(_always, _change_block),
-    "percent_charge": _OpBlock(_always, _charge_block),
-    "price_changes": _OpBlock(_always, _price_changes_block),
-    "twice_as_many": _OpBlock(lambda i: i.percent_base is not None, _block_twice_as_many),
 }
 
 

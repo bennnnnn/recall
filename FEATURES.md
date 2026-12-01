@@ -457,13 +457,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   an inequality not reversed, a half-expanded bracket, a lost root, …) and
   continues from the corrected line with verified steps. “Don't finish it for me”
   / “just a hint” names the slip as a question and never shows the fix or answer.
-- ✅ **Word problems** — consecutive integers, two ages, tickets at two prices and
-  mixtures are read by the server's templates; the reply shows the setup, the verified
-  steps and the answer. Other ages, sums and prices get one structured call
-  (`title-model`, flag `math_word_problems_enabled`) that translates the problem into
-  unknowns and equations; when every number is stated and SymPy finds exactly one
-  solution in the stated domain, the model gets that setup to check against the words,
-  never as a verified card. A process that never ends gets no setup. Recall attaches geometry, graph, and
+- ✅ **Word problems** — no rule reads their words (2026-11-30). A model writes the
+  problem down beside the reply, each value held to the question's words and a sum of money
+  in the currency the question writes; the server solves it (`math/formal_read.py`, flag
+  `math_formal_reader_enabled`). A card that agrees with the server's value is checked as
+  the reply wrote it, a sum of money in its currency to the cent ($0.004 as it is); a card
+  no right working reaches gets the server's value. With the reader off, ages, sums and
+  prices get one structured call (`title-model`, flag `math_word_problems_enabled`) that
+  translates the problem into an unchecked setup for the model, never a verified card. A process that never ends gets no setup. Recall attaches geometry, graph, and
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in

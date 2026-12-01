@@ -122,7 +122,7 @@ from app.modules.chat.turn_trace import note_pass, note_pass_failed
 from app.modules.chat.untrusted_media import drop_media_lines, neutralize_untrusted_media
 from app.modules.chat.worked_again import drop_working_again_pass
 from app.modules.chat.worked_language import localize_working_pass
-from app.modules.chat.worked_lead import drop_guessed_lead
+from app.modules.chat.worked_lead import drop_guessed_lead, sent_a_picture
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
 logger = logging.getLogger(__name__)
@@ -345,6 +345,8 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
             s.text,
             laid_out=getattr(getattr(s, "ctx", None), "worked", None) is not None,
             decimal_comma=reply_writes_decimal_comma(getattr(s, "ctx", None)),
+            question=getattr(getattr(s, "ctx", None), "user_message_content", None) or "",
+            photo=sent_a_picture(getattr(s, "ctx", None)),
         ),
         kind=TEXT,
         after=frozenset({"working_check"}),

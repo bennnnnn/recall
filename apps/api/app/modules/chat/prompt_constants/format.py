@@ -117,6 +117,9 @@ NAME_LINK_RULE = (
 # together in a sentence ("including physics, chemistry, biology…"), because the rules here
 # forbade an intro, a title for one topic, numbers for kinds of things and nesting. One
 # template now, said once beside the message; the model judges which kind a message is.
+# A calculation is the exception to its short answer: told only that a working "keeps its
+# worked layout", a circle's area opened "The area of the circle is **28.27 square units**."
+# over its working and card (owner, 2026-11-30: "dont put answer before working").
 SCAN_LAYOUT = (
     "An answer that informs or explains (what something is, its kinds or parts, how it "
     "works, how to do it, tips, reasons, picks, a comparison, a history) is laid out to scan: "
@@ -133,7 +136,8 @@ SCAN_LAYOUT = (
     "End on the last point or one short takeaway line. "
     "A one-line answer (a name, a date, a number, yes or no) is that line, key part bold, "
     "plus at most one more: no title or list. "
-    "A maths, physics or chemistry working keeps its worked layout and answer card. "
+    "A maths, physics or chemistry calculation is the exception to (1): it opens with its "
+    "working, never its result, and states the answer once, at the end, in its card. "
     "A card or table this turn's rules ask for (a steps card, a comparison table, code) "
     "replaces the list, under the short answer and title. A format the user asked for (one "
     "paragraph, a draft, a poem) replaces this layout; several requests take the headings "
@@ -190,7 +194,8 @@ _FORMAT_LAYOUT = (
 # A school subject's turn: its working is laid out by its own rules, never the scan list.
 _FORMAT_SUBJECT_LAYOUT = (
     "  - Layout: a maths, physics or chemistry working keeps its worked layout and answer "
-    "card, as its subject's rules say; an explanation with no working follows the layout "
+    "card, as its subject's rules say: it opens with its working, never its result, and "
+    "states the answer once, at the end; an explanation with no working follows the layout "
     "note beside the message when there is one.\n"
 )
 _FORMAT_REST = (
