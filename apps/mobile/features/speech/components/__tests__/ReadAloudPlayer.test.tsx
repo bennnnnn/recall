@@ -27,15 +27,14 @@ it("shows nothing while no reply is read", async () => {
   expect(view.queryByTestId("read-aloud-player")).toBeNull();
 });
 
-it("says the voice is being prepared, at 0:00, before any sound", async () => {
+it("says the voice is being prepared, not a lonely 0:00, before any sound", async () => {
   const view = await render(<ReadAloudPlayer visible bottomOffset={80} />);
   await act(async () => {
     startReadAloud("m1");
   });
-  expect(view.getByLabelText(/^chat.read_aloud_preparing,/)).toBeTruthy();
-  // The time, not a title or the reply's words: those are on the screen above it.
-  expect(view.getByTestId("read-aloud-player-time")).toHaveTextContent("0:00");
-  expect(view.queryByText("chat.read_aloud_preparing")).toBeNull();
+  expect(view.getByTestId("read-aloud-player-time")).toHaveTextContent("chat.read_aloud_preparing");
+  expect(view.getByLabelText("chat.read_aloud_preparing")).toBeTruthy();
+  expect(view.queryByText("0:00")).toBeNull();
   // Nothing plays yet, so nothing to pause: only Stop.
   expect(view.queryByTestId("read-aloud-player-toggle")).toBeNull();
   expect(view.getByTestId("read-aloud-player-stop")).toBeTruthy();
@@ -97,9 +96,11 @@ it("offers no pause between clips: the clip that ended has no player left", asyn
     startReadAloud("m1");
     readAloudChunk(0, 2);
     readAloudPlaying(controls, true);
+    readAloudClipTime(1, 2);
     readAloudClipEnded();
   });
-  expect(view.getByLabelText(/^chat.read_aloud_preparing,/)).toBeTruthy();
+  // Between clips the time heard stays on show: "Preparing" is only for the first sound.
+  expect(view.getByLabelText(/^chat.read_aloud_preparing, 0:02$/)).toBeTruthy();
   expect(view.queryByTestId("read-aloud-player-toggle")).toBeNull();
   pauseReadAloud();
   expect(controls.pause).not.toHaveBeenCalled();

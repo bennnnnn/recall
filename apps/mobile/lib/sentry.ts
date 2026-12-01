@@ -430,6 +430,8 @@ export type FailureArea =
   | "launch_splash_set_options"
   /** Pause or resume of a reading aloud failed (a clip's player gone, the phone's voice refusing). */
   | "read_aloud_control"
+  /** The glass module could not say whether this phone draws Liquid Glass; the plain surface draws. */
+  | "glass_effect"
   /** A voice picked in Settings → Voice could not say its name; the pick is saved anyway. */
   | "voice_preview"
   /**

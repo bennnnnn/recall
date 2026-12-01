@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { Pressable } from "react-native-gesture-handler";
-import Animated, { type SharedValue } from "react-native-reanimated";
+import Animated, {
+  cancelAnimation,
+  type SharedValue,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -14,17 +21,21 @@ import {
 } from "@/features/speech/model/readAloudSession";
 import { tap } from "@/lib/haptics";
 import { Layer } from "@/lib/layer";
+import { Motion, useReduceMotion } from "@/lib/motion";
 import { Radius } from "@/lib/radius";
-import { shadowElevated } from "@/lib/shadow";
 import { Space } from "@/lib/space";
 import { Theme, useTheme } from "@/lib/theme";
 import { Type, Weight } from "@/lib/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
+import { GlassSurface } from "@/ui/surface/GlassSurface";
 
 /** The player's height, so what floats over the composer (the scroll button) sits above it. */
-export const READ_ALOUD_PLAYER_HEIGHT = 48;
+export const READ_ALOUD_PLAYER_HEIGHT = 40;
+/** Pause and Stop: the pill's height square, a touch target grown by its slop. */
+const BUTTON = READ_ALOUD_PLAYER_HEIGHT;
+const BUTTON_SLOP = (Space.minTouch - BUTTON) / 2;
 
 /** A reply is being read aloud: the player shows over the composer. */
 export function useReadAloudShowing(): boolean {
@@ -39,10 +50,11 @@ type Props = {
 };
 
 /**
- * The small player over the composer while a reply is read aloud: a spinner while the voice is
- * prepared, the time heard (and the whole length once known), pause and resume, Stop, and how
- * far it has got. Not the reply's words: they are on the screen above it. It takes its own
- * touches, as the scroll button does, so a slider or a graph under it never sees them.
+ * The small glass pill over the composer while a reply is read aloud: "Preparing voice…",
+ * softly pulsing, until the first sound; then pause and resume, the time heard (and the whole
+ * length once known), Stop, and how far it has got as a line along its foot. Not the reply's
+ * words: they are on the screen above it. Only the pill takes touches; beside it the chat
+ * scrolls and taps as usual, and a slider or a graph under the pill never sees its touches.
  */
 export function ReadAloudPlayer({ visible, bottomOffset, lift }: Props) {
   const { t } = useTranslation();
@@ -55,69 +67,99 @@ export function ReadAloudPlayer({ visible, bottomOffset, lift }: Props) {
   if (!visible || !session) return null;
 
   const paused = session.phase === "paused";
+  const elapsedMs = readAloudElapsedMs(session, now);
+  // Before the first sound there is no time worth showing: say what is happening instead.
+  const preparing = session.phase === "preparing" && elapsedMs === 0;
   const title = playerTitle(session, t);
-  const time = playerTime(readAloudElapsedMs(session, now), session.totalMs);
+  const time = playerTime(elapsedMs, session.totalMs);
 
   return (
     <Animated.View
       style={[s.slot, { bottom: bottomOffset }, lift ? liftStyle : null]}
+      pointerEvents="box-none"
       testID="read-aloud-player"
     >
-      {/* Not one accessible element: VoiceOver must reach Pause and Stop inside it. */}
-      <Pressable style={s.card} accessible={false}>
-        <View style={s.lead} importantForAccessibility="no-hide-descendants">
-          {session.phase === "preparing" ? (
-            <ActivityIndicator size="small" color={C.primary} />
+      <GlassSurface style={s.pill}>
+        {/* Not one accessible element: VoiceOver must reach Pause and Stop inside it. */}
+        <Pressable style={s.row} accessible={false}>
+          {session.canPause ? (
+            <Pressable
+              style={s.button}
+              hitSlop={BUTTON_SLOP}
+              onPress={() => {
+                tap();
+                if (paused) resumeReadAloud();
+                else pauseReadAloud();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t(paused ? "chat.read_aloud_resume" : "chat.read_aloud_pause")}
+              testID="read-aloud-player-toggle"
+            >
+              <Icon name={paused ? "play" : "pause"} filled size={IconSize.sm} color={C.text} />
+            </Pressable>
           ) : (
-            <Icon name="volume" filled size={IconSize.sm} color={C.primary} />
+            // Holds the place, so the time stays centred and the pill keeps its width.
+            <View style={s.button} />
           )}
-        </View>
-        {/* Centred on the whole player, not the space between the icon and the buttons. */}
-        <View style={s.timeLayer} pointerEvents="none">
-          <Text
-            style={s.time}
-            numberOfLines={1}
-            accessible
-            accessibilityLabel={`${title}, ${time}`}
-            testID="read-aloud-player-time"
-          >
-            {time}
-          </Text>
-        </View>
-        <View style={s.spacer} />
-        {session.canPause ? (
+          <PlayerLabel
+            text={preparing ? title : time}
+            pulsing={preparing}
+            accessibilityLabel={preparing ? title : `${title}, ${time}`}
+            s={s}
+          />
           <Pressable
             style={s.button}
+            hitSlop={BUTTON_SLOP}
             onPress={() => {
               tap();
-              if (paused) resumeReadAloud();
-              else pauseReadAloud();
+              stopReadAloud();
             }}
             accessibilityRole="button"
-            accessibilityLabel={t(paused ? "chat.read_aloud_resume" : "chat.read_aloud_pause")}
-            testID="read-aloud-player-toggle"
+            accessibilityLabel={t("chat.read_aloud_stop")}
+            testID="read-aloud-player-stop"
           >
-            <Icon name={paused ? "play" : "pause"} filled size={IconSize.sm} color={C.text} />
+            <Icon name="close" size={IconSize.sm} color={C.textSecondary} />
           </Pressable>
-        ) : null}
-        <Pressable
-          style={s.button}
-          onPress={() => {
-            tap();
-            stopReadAloud();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.read_aloud_stop")}
-          testID="read-aloud-player-stop"
-        >
-          <Icon name="close" size={IconSize.sm} color={C.textSecondary} />
         </Pressable>
         {session.progress !== null ? (
-          <View style={s.track} importantForAccessibility="no-hide-descendants">
+          <View style={s.track} pointerEvents="none" importantForAccessibility="no-hide-descendants">
             <View style={[s.fill, { width: `${Math.round(session.progress * 100)}%` }]} />
           </View>
         ) : null}
-      </Pressable>
+      </GlassSurface>
+    </Animated.View>
+  );
+}
+
+/** The time, or "Preparing voice…" breathing slowly (still, with Reduce Motion on). */
+function PlayerLabel({ text, pulsing, accessibilityLabel, s }: {
+  text: string;
+  pulsing: boolean;
+  accessibilityLabel: string;
+  s: Styles;
+}) {
+  const reduceMotion = useReduceMotion();
+  const opacity = useSharedValue(1);
+  useEffect(() => {
+    cancelAnimation(opacity);
+    if (!pulsing || reduceMotion) {
+      opacity.value = 1;
+      return;
+    }
+    opacity.value = withRepeat(withTiming(0.45, { duration: 800, easing: Motion.easing.inOut }), -1, true);
+  }, [opacity, pulsing, reduceMotion]);
+  const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View style={[s.labelSlot, pulse]}>
+      <Text
+        style={[s.label, pulsing ? s.labelPreparing : null]}
+        numberOfLines={1}
+        accessible
+        accessibilityLabel={accessibilityLabel}
+        testID="read-aloud-player-time"
+      >
+        {text}
+      </Text>
     </Animated.View>
   );
 }
@@ -149,6 +191,8 @@ function playerTitle(session: ReadAloud, t: (key: string) => string): string {
   return t("chat.read_aloud_playing");
 }
 
+type Styles = ReturnType<typeof makeS>;
+
 const makeS = (C: Theme) =>
   StyleSheet.create({
     slot: {
@@ -156,50 +200,51 @@ const makeS = (C: Theme) =>
       left: Space.md,
       right: Space.md,
       height: READ_ALOUD_PLAYER_HEIGHT,
+      alignItems: "center",
       zIndex: Layer.header - 5,
     },
-    card: {
+    pill: {
+      height: READ_ALOUD_PLAYER_HEIGHT,
+      // Wide enough for "Preparing voice…" and the time alike: the pill keeps its size as it starts.
+      minWidth: 208,
+      maxWidth: "100%",
+      borderRadius: Radius.full,
+    },
+    row: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
-      paddingLeft: Space.sm,
-      borderRadius: Radius.lg,
-      backgroundColor: C.surface,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: C.border,
-      overflow: "hidden",
-      ...shadowElevated(C, "banner"),
     },
-    lead: {
-      width: IconSize.md,
-      alignItems: "center",
-    },
-    timeLayer: {
-      ...StyleSheet.absoluteFill,
+    button: {
+      width: BUTTON,
+      height: BUTTON,
       alignItems: "center",
       justifyContent: "center",
     },
-    spacer: { flex: 1 },
     // Digits of one width, so the time does not jiggle as it counts.
-    time: {
+    labelSlot: { flexGrow: 1, flexShrink: 1 },
+    label: {
       ...Type.compact,
       ...Weight.semibold,
+      paddingHorizontal: Space.xs,
+      textAlign: "center",
       color: C.text,
       fontVariant: ["tabular-nums"],
     },
-    button: {
-      width: Space.minTouch,
-      height: Space.minTouch,
-      alignItems: "center",
-      justifyContent: "center",
+    labelPreparing: {
+      ...Weight.medium,
+      color: C.textSecondary,
     },
+    // Inside the pill's round ends, so it needs no clipping (the shadow stays).
     track: {
       position: "absolute",
-      left: 0,
-      right: 0,
-      bottom: 0,
+      left: READ_ALOUD_PLAYER_HEIGHT / 2,
+      right: READ_ALOUD_PLAYER_HEIGHT / 2,
+      bottom: 3,
       height: 2,
+      borderRadius: 1,
       backgroundColor: C.border,
+      overflow: "hidden",
     },
     fill: {
       height: 2,

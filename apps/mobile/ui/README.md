@@ -41,6 +41,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 | Icons and logos | `icons/Icon` (Lucide line icons; `IconSize` ladder) and `icons/brand` `BrandMark` | `@expo/vector-icons`, PNG icons |
 | Loading, empty, error | `feedback/StateView`, `feedback/SkeletonLoader` (`SkeletonList` for rows, `SkeletonGrid` for tiles) | |
 | Small counts | `feedback/CountBadge` | |
+| Floating chrome over content (the read-aloud player) | `surface/GlassSurface`: Liquid Glass on iOS 26, a solid raised surface elsewhere | a hand-made translucent fill or blur |
 
 ## Folders
 
@@ -53,6 +54,7 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 - `pickers/`: ClockDial, TimePickerDialog, DatePickerDialog, NoValueChoice. The
   geometry and calendar rules live in `lib/datetime/clockDial.ts` and `calendarGrid.ts`.
 - `share/`: useCopyText.
+- `surface/`: GlassSurface (the look of floating chrome; the caller gives its shape).
 - `icons/`: Icon, BrandMark, the icon manifest and generated glyphs, IconSize.
 - `feedback/`: ActionBanner (the toast), StateView, SkeletonLoader, CountBadge, ActionShimmer.
 - `hooks/`: useKeyboardHeight, useBottomLiftStyle (bottom chrome that rides a keyboard-lifted composer on the UI thread),
