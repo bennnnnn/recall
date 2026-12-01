@@ -40,7 +40,7 @@ from app.modules.memory import extraction_workflow as memory_extraction
 from app.modules.memory import history_scan as memory_history_scan
 from app.modules.memory import learning_progress as memory_learning
 from app.modules.notifications import transactional_email as transactional_email_service
-from app.modules.speech import dictation, live_call
+from app.modules.speech import account_calls, dictation, live_call
 from app.repositories import users as users_repo
 from app.services import quota as quota_service
 
@@ -300,8 +300,9 @@ async def _handle_message_index(settings: Settings, payload: dict[str, Any]) -> 
 
 
 async def _handle_storage_sweep(settings: Settings, payload: dict[str, Any]) -> None:
-    """GDPR residual after account wipe: sessions, leftover R2 objects, Redis keys and jobs
-    (``account.lifecycle.sweep_deleted_account``; skipped while the account exists).
+    """GDPR residual after account wipe: open live calls hung up first, then sessions,
+    leftover R2 objects, Redis keys and jobs (``account.lifecycle.sweep_deleted_account``;
+    skipped while the account exists).
 
     Must not be spend-capped — leftover blobs and cached text are a privacy
     residual, not optional enrichment. The user's finished and failed jobs
@@ -317,7 +318,13 @@ async def _handle_storage_sweep(settings: Settings, payload: dict[str, Any]) -> 
         return
     reply_ids = payload.get("reply_ids")
     replies = [str(item) for item in reply_ids] if isinstance(reply_ids, list) else []
-    await account_lifecycle.sweep_deleted_account(settings, get_redis_client(), user_id, replies)
+    await account_lifecycle.sweep_deleted_account(
+        settings,
+        get_redis_client(),
+        user_id,
+        replies,
+        hang_up_calls=account_calls.hang_up_account_calls,
+    )
 
 
 def register_all() -> None:

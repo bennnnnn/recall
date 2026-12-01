@@ -1202,18 +1202,19 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **States** — login, loading, empty chat ("How can I help?"), empty memory, drawer offline/retry.
 - ✅ **Onboarding** — a first-run welcome screen (value props + "Get started"), shown once before
   the first sign-in.
-- ✅ **AI data consent** — agreed by signing in: the sign-in page says under its buttons "By
-  continuing, you agree that your messages, files and voice are answered by outside AI and
-  search services, such as OpenAI and Anthropic through OpenRouter, and to the Terms and
-  Privacy Policy." with the Terms and Privacy links in it (owner approved naming the services
-  there, 2026-11-27; App Store 5.1.2(i)), and every
-  Google, Apple and dev sign-in sends `ai_data_consent: true`, so the server stores
-  `users.ai_data_consent_at` with the sign-in and a new account opens the chat. An account
-  without it (from before this, or signed in by a client that sends no flag) sees one
-  sentence (outside AI and search services such as OpenAI and Anthropic through OpenRouter)
-  with a privacy-policy link, which lists every service (owner, 2026-11-25: nothing to read
-  through); Agree
-  stores it (`PATCH /auth/me` `ai_data_consent`), Not now signs out to the sign-in page.
+- ✅ **AI data consent** — one explicit tap of its own, right after the first sign-in (App
+  Store 5.1.2(i); pre-launch review H13, 2026-11-30: a sign-in no longer counts as agreeing).
+  The sign-in page still says under its buttons "By continuing, you agree that your messages,
+  files and voice are answered by outside AI and search services, such as OpenAI and
+  Anthropic through OpenRouter, and to the Terms and Privacy Policy." with the Terms and
+  Privacy links in it (owner approved naming the services there, 2026-11-27), but no sign-in
+  sends `ai_data_consent`. So every new account, and any account without the agreement, sees
+  one sentence (outside AI and search services such as OpenAI and Anthropic through
+  OpenRouter) with a privacy-policy link, which lists every service (owner, 2026-11-25:
+  nothing to read through); Agree
+  stores it (`PATCH /auth/me` `ai_data_consent`, `users.ai_data_consent_at`), Not now signs
+  out to the sign-in page. An account that agreed before (by its sign-in, as accounts did
+  until then) is never asked again.
   Every signed-in screen waits on it (the root layout's
   `features/auth/components/AiConsentRedirect.tsx` sends it to `app/consent.tsx`); the web
   client keeps its own consent screen after sign-in. The server holds the same line (`core/consent.py`): a

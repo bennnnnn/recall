@@ -1,4 +1,4 @@
-/** Sign-in with Google, Apple, or dev auth, and the consent asked of an account without it.
+/** Sign-in with Google, Apple, or dev auth, and the consent each new account then gives.
  * Session refresh lives in lib/api/client.ts. */
 import {
   ApiRequestError,
@@ -23,15 +23,14 @@ import { deviceSessionFields } from "@/lib/deviceSession";
 import i18n from "@/lib/i18n";
 
 /**
- * Every sign-in starts from a button on the sign-in page, under the line saying that
- * continuing agrees that outside AI and search services answer the user's messages, files
- * and voice, and to the Terms and Privacy Policy (`login.agree_line`): the tap is the
- * account's AI-data consent, and the server records it with the sign-in, so the reply comes
- * back agreed. Only those buttons call these functions. The page's language goes with it:
- * a new account starts in it (the server keeps an existing account's own).
+ * What every sign-in sends besides its credential: the sign-in page's language, so a new
+ * account starts in it (the server keeps an existing account's own). Never the AI-data
+ * consent: a sign-in is not that agreement (App Store 5.1.2(i) asks for one explicit step).
+ * A new account agrees with one tap on the consent screen (`AiConsentScreen`), which the
+ * consent gate opens until it has; an account that agreed before keeps its agreement.
  */
-function signInFields(): { ai_data_consent: true; locale: string } {
-  return { ai_data_consent: true, locale: i18n.language || "en" };
+function signInFields(): { locale: string } {
+  return { locale: i18n.language || "en" };
 }
 
 /** A refused sign-in, read by its code: never the server's English (signInRefusal.ts). */

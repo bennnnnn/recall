@@ -1,6 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -186,9 +187,9 @@ async def delete_account(
        retry deletes it, and the backstop finds the account and leaves it alone.
     3. Committed, the account is gone. Only then what is outside the database: every
        session ends and the sweep is queued at once; the sweep (``sweep_deleted_account``)
-       deletes the stored files in the worker, under the account's prefix, so the request
-       makes no storage call. None of these fails the request: each is idempotent and the
-       sweep does it again.
+       hangs up any live call still open, then deletes the stored files in the worker,
+       under the account's prefix, so the request makes no storage call. None of these
+       fails the request: each is idempotent and the sweep does it again.
 
     The sessions and files used to go first: the database failing after them left the
     account signed out everywhere with its files deleted and every other row kept, and
@@ -256,19 +257,34 @@ def _sweep_dedupe_key(user_id: UUID) -> str:
     return f"{SWEEP_JOB}:{user_id}"
 
 
+# Hangs up every live call the account has open (live talk, live dictation): speech's
+# ``account_calls.hang_up_account_calls``, passed in by the job's handler, since speech
+# reads account and account may not import it back.
+HangUpCalls = Callable[[Redis, Settings, UUID], Awaitable[None]]
+
+
 async def sweep_deleted_account(
-    settings: Settings, redis: Redis, user_id: UUID, reply_ids: list[str]
+    settings: Settings,
+    redis: Redis,
+    user_id: UUID,
+    reply_ids: list[str],
+    *,
+    hang_up_calls: HangUpCalls,
 ) -> None:
     """Finish a committed account delete: the worker's ``storage_sweep``.
 
-    Ends every session, then drops the cached follow-up questions, every Redis key and
-    job naming the user, and every stored object left under its prefix. Each step is
-    idempotent and a failure retries the job. Raises ``JobSkipped`` while the account
-    exists: the backstop of a delete that rolled back must leave it alone.
+    First hangs up every live talk call and live dictation still open: the purge below
+    drops the keys and the jobs that would end them, and the deleted account's phone
+    cannot. Then ends every session, drops the cached follow-up questions, every Redis key
+    and job naming the user, and every stored object left under its prefix. Each step is
+    idempotent and a failure retries the job (a hang-up OpenAI does not confirm too, before
+    anything is purged). Raises ``JobSkipped`` while the account exists: the backstop of a
+    delete that rolled back must leave it alone.
     """
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
+    await hang_up_calls(redis, settings, user_id)
     await tokens_service.purge_user_sessions(redis, user_id, settings)
     await chats_service.forget_follow_up_questions(redis, reply_ids)
     await purge_user_redis_keys(redis, user_id)

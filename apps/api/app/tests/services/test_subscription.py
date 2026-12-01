@@ -469,3 +469,81 @@ async def test_a_transfer_ends_the_open_read_before_asking_revenuecat() -> None:
             session, Settings(), new_app_user_id=str(uuid4()), transferred_from=[]
         )
     assert steps == ["commit", "revenuecat"]
+
+
+def _bought(*, sandbox: bool, product: str = "recall_pro_monthly", key: str | None = None) -> dict:
+    """A subscriber whose Pro comes from *product*, bought in the sandbox or not."""
+    return {
+        "subscriber": {
+            "entitlements": {
+                "pro": {"expires_date": _rc_time(timedelta(days=3)), "product_identifier": product}
+            },
+            "subscriptions": {key or product: {"is_sandbox": sandbox, "store": "app_store"}},
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "payload, counts",
+    [
+        (_bought(sandbox=False), True),
+        (_bought(sandbox=True), False),
+        # Play: the entitlement names the base plan; the record is keyed by the product.
+        (_bought(sandbox=True, product="recall_pro:monthly", key="recall_pro"), False),
+        (_bought(sandbox=False, product="recall_pro:monthly", key="recall_pro"), True),
+    ],
+)
+def test_a_sandbox_purchase_counts_only_where_allowed(payload, counts) -> None:
+    assert revenuecat_gateway.entitlement_active(payload, "pro", allow_sandbox=False) is counts
+    assert revenuecat_gateway.entitlement_active(payload, "pro") is True
+
+
+def test_a_promotional_grant_is_no_test_purchase() -> None:
+    payload = {
+        "subscriber": {
+            "entitlements": {
+                "pro": {"expires_date": None, "product_identifier": "rc_promo_pro_lifetime"}
+            },
+            "subscriptions": {
+                "rc_promo_pro_lifetime": {"is_sandbox": False, "store": "promotional"}
+            },
+        }
+    }
+    assert revenuecat_gateway.entitlement_active(payload, "pro", allow_sandbox=False) is True
+
+
+@pytest.mark.parametrize(
+    "environment, allowed, user, counts",
+    [
+        ("production", [], "u-1", False),
+        ("production", ["u-1"], "u-1", True),
+        ("production", ["u-2"], "u-1", False),
+        # An App Review window: the reviewer's account is not known ahead.
+        ("production", ["*"], "u-1", True),
+        ("production", [""], "", False),
+        ("development", [], "u-1", True),
+    ],
+)
+def test_sandbox_purchases_count_for_allowed_accounts(environment, allowed, user, counts) -> None:
+    settings = Settings(environment=environment, revenuecat_sandbox_allowed_user_ids=allowed)
+    assert subscription_service.sandbox_purchases_count(settings, user) is counts
+
+
+@pytest.mark.asyncio
+async def test_a_testers_free_purchase_never_makes_a_production_account_pro() -> None:
+    """The phone's sync and the hourly reconcile read the same rule as the webhook."""
+    user_id = str(uuid4())
+    with patch(
+        "app.modules.billing.subscription.revenuecat_gateway.fetch_subscriber",
+        AsyncMock(return_value=_bought(sandbox=True)),
+    ):
+        production = Settings(revenuecat_secret_key="sk", environment="production")
+        assert (
+            await subscription_service.resolve_plan_from_revenuecat(production, user_id) == "free"
+        )
+        reviewer = Settings(
+            revenuecat_secret_key="sk",
+            environment="production",
+            revenuecat_sandbox_allowed_user_ids=[user_id],
+        )
+        assert await subscription_service.resolve_plan_from_revenuecat(reviewer, user_id) == "pro"

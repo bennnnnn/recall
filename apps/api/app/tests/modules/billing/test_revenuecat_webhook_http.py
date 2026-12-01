@@ -885,6 +885,43 @@ def test_revenuecat_webhook_ignores_sandbox_in_production():
     enq.assert_not_awaited()
 
 
+def test_revenuecat_webhook_processes_sandbox_for_an_allowed_reviewer_in_production():
+    """A reviewer or tester account on the allowlist gets its sandbox purchase."""
+    import fakeredis.aioredis
+
+    from app.core.deps import get_redis, get_settings_dep
+
+    uid = uuid4()
+    app = create_app()
+    app.dependency_overrides[get_settings_dep] = lambda: Settings(
+        environment="production",
+        revenuecat_webhook_auth="whsec-secret",
+        revenuecat_sandbox_allowed_user_ids=[str(uid)],
+    )
+    app.dependency_overrides[get_redis] = lambda: fakeredis.aioredis.FakeRedis(
+        decode_responses=True
+    )
+    payload = {
+        "event": {"type": "INITIAL_PURCHASE", "app_user_id": str(uid), "environment": "SANDBOX"}
+    }
+    with (
+        patch(
+            "app.modules.billing.subscription.resolve_plan_from_revenuecat",
+            AsyncMock(return_value="pro"),
+        ),
+        patch(
+            "app.modules.billing.subscription.apply_plan_for_app_user_id",
+            AsyncMock(return_value=True),
+        ) as apply_mock,
+        patch("app.modules.billing.api.enqueue_purchase_receipt", AsyncMock()),
+    ):
+        r = TestClient(app).post(
+            "/webhooks/revenuecat", json=payload, headers={"Authorization": "Bearer whsec-secret"}
+        )
+    assert r.status_code == 200
+    apply_mock.assert_awaited_once()
+
+
 def test_revenuecat_webhook_processes_sandbox_in_development():
     """Local StoreKit testing still needs the webhook path to mutate plan."""
     import fakeredis.aioredis

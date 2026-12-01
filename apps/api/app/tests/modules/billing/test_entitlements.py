@@ -124,7 +124,7 @@ def _subscriber(*active: str) -> dict:
     ],
 )
 def test_revenuecat_entitlements_map_to_a_plan(active, expected):
-    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings()) == expected
+    assert _plan_from_revenuecat_payload(_subscriber(*active), Settings(), "u") == expected
 
 
 def test_expired_entitlements_do_not_count():
@@ -135,7 +135,7 @@ def test_expired_entitlements_do_not_count():
             }
         }
     }
-    assert _plan_from_revenuecat_payload(payload, Settings()) == "free"
+    assert _plan_from_revenuecat_payload(payload, Settings(), "u") == "free"
 
 
 _EXTRAS = {

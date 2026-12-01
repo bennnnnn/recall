@@ -73,9 +73,10 @@ def event_environment(payload: dict[str, Any]) -> str | None:
 
 
 def should_ignore_sandbox(payload: dict[str, Any], settings: Settings) -> bool:
-    return (
-        event_environment(payload) == "SANDBOX"
-        and settings.environment.strip().lower() != "development"
+    """A sandbox or test purchase's event, for an account it grants nothing
+    (``subscription.sandbox_purchases_count``)."""
+    return event_environment(payload) == "SANDBOX" and not (
+        subscription_service.sandbox_purchases_count(settings, _app_user_id(payload))
     )
 
 

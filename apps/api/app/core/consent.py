@@ -1,12 +1,11 @@
 """Nothing goes to outside AI services until the account agreed to it.
 
-The phone's sign-in page says beside its buttons that continuing agrees to the
-outside AI processing, and the tap records the agreement with the sign-in itself
-(``ai_data_consent`` on ``/auth/google``, ``/auth/apple``, ``/auth/dev``). An
-account with none (one from before that, one that withdrew, a client that sends no
-flag such as the web) is asked after sign-in and agrees with ``PATCH /auth/me``
-``ai_data_consent``. Either way the agreement is
-``users.ai_data_consent_at``. The server holds the same line: a
+Every new account is asked once, right after it signs in, and agrees with one tap on
+the phone's consent screen (``PATCH /auth/me`` ``ai_data_consent``): one explicit step,
+not the sign-in (App Store 5.1.2(i)). A sign-in can still record it
+(``ai_data_consent`` on ``/auth/google``, ``/auth/apple``, ``/auth/dev``), which the phone no
+longer sends. Either way the agreement is ``users.ai_data_consent_at``.
+The server holds the same line: a
 chat turn (a scanned problem is one), speech (transcribe, read aloud, a live talk
 key or tool), a picture and the composer's picture check, and a memory edit are
 refused with ``consent_required`` until the account agrees, and again

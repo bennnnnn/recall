@@ -54,6 +54,7 @@ jest.mock("@/features/chat/model/chatListCache", () => ({ invalidateChatListCach
 jest.mock("@/lib/cache/usageCache", () => ({ invalidateUsageCache: jest.fn() }));
 jest.mock("@/components/rich/mathColumn", () => ({ clearFormulaWidthCache: jest.fn() }));
 jest.mock("@/features/billing/model/purchases", () => ({ signOutRevenueCat: jest.fn() }));
+jest.mock("@/features/billing/model/trialReminder", () => ({ cancelTrialReminder: jest.fn() }));
 jest.mock("@/features/todos/model/reminderSeen", () => ({ clearSeenReminderIds: jest.fn() }));
 jest.mock("@/features/todos/model/homeReminderNudges", () => ({ clearHomeNudgeState: jest.fn() }));
 jest.mock("expo-image", () => ({
@@ -114,6 +115,14 @@ it("lets the screen sleep: a call, take or picture of the account's keeps it on 
   await clearSignedOutAccount("user-1");
   expect(heldAwakeTags()).toEqual([]);
   expect(jest.mocked(deactivateKeepAwake).mock.calls).toEqual([["live-talk:a"], ["picture:b"]]);
+});
+
+it("takes away the reminder of this account's free trial", async () => {
+  const { cancelTrialReminder } = jest.requireMock("@/features/billing/model/trialReminder") as {
+    cancelTrialReminder: jest.Mock;
+  };
+  await clearSignedOutAccount("user-1");
+  expect(cancelTrialReminder).toHaveBeenCalledTimes(1);
 });
 
 it("draws the sign-in screen in the phone's language, as a launch with no account does", async () => {

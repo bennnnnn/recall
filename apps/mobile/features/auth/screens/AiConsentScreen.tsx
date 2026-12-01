@@ -22,11 +22,10 @@ import { IconSize } from "@/ui/icons/sizes";
 /**
  * One sentence on what Recall sends to outside AI and search services, the privacy policy
  * for the detail, and agree, sign out or delete: nothing to read through (owner,
- * 2026-11-25). A
- * sign-in agrees by its tap (the line on LoginScreen), so this asks only an account
- * without the agreement: one from before that (there is no withdraw row; owner, 2026-11-25).
- * Agreeing here keeps the user signed in; signing out leads back to the sign-in page,
- * whose tap agrees too.
+ * 2026-11-25). Every new account sees it once, right after signing in: its one explicit tap
+ * is the AI-data consent (App Store 5.1.2(i)); a sign-in no longer counts as agreeing. An
+ * account that agreed before never sees it again (there is no withdraw row; owner,
+ * 2026-11-25). Agreeing keeps the user signed in; signing out leads back to the sign-in page.
  */
 /** The AI-data consent, in the brand's indigo like the rest of sign-in. */
 export default function AiConsentScreen() {

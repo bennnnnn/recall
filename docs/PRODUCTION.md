@@ -369,6 +369,41 @@ the app shows the store's localized price from the RevenueCat offering.
    `pro` and narrows `ck_users_plan` to `free` and `pro`), deploy the API, then
    ship the app build with the new offering.
 
+### Test purchases and App Review
+
+A sandbox or test purchase costs nothing: TestFlight builds, sandbox Apple IDs and Google
+Play license testers all buy in the store's sandbox, and App Review tests its build there
+too ("App Review tests in Sandbox", RevenueCat's App Store rejections page). RevenueCat
+marks each such purchase (`is_sandbox` on the subscriber's product record, `environment:
+SANDBOX` on its webhook events) and, by default, grants its entitlement to anyone.
+
+The server counts a sandbox purchase only where it should (`subscription.sandbox_purchases_count`):
+
+- **Development** (`ENVIRONMENT=development`): always, for StoreKit and test-track work.
+- **Production**: only for an account in `REVENUECAT_SANDBOX_ALLOWED_USER_IDS` (a JSON list of
+  account ids, the same id the app gives RevenueCat). The webhook ignores every other sandbox
+  event, and the phone's sync, the TRANSFER re-read and the hourly reconcile read a sandbox
+  product's entitlement as not there. Empty (the default): no tester's free purchase makes a
+  production account Pro.
+
+How App Review gets Pro (owner, each submission):
+
+1. Before submitting a build, set `REVENUECAT_SANDBOX_ALLOWED_USER_IDS='["*"]'` on the API
+   (`fly secrets set`): the reviewer signs in with their own Apple ID, so their account id
+   is not known ahead, and every account's sandbox purchase then counts.
+2. Once the build is approved (or rejected), set it back to `[]`, or to the ids of known
+   testers (their `users.id`, found by email). While `*` is set, any TestFlight or license tester gets Pro by buying, so
+   keep the window short.
+3. **Confirm with one staging purchase** before the first submission: buy the monthly trial
+   with a sandbox Apple ID and a Play license tester against a production-mode API, once with
+   the list empty (stays Free) and once with that account's id in it (Pro). RevenueCat's
+   subscriber record is documented to carry `is_sandbox`, but the Play license tester case is
+   not spelled out in its docs.
+
+RevenueCat's own **Sandbox Testing Access** setting (Project settings) can also limit who a
+sandbox purchase grants entitlements to; it is not needed with the server's rule, and if used
+it must still let App Review's purchases through.
+
 ### Live talk minutes
 
 The phone talks to OpenAI over WebRTC after the server mints a session, so the
@@ -518,11 +553,13 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       voice are answered by outside AI and search services, such as OpenAI and
       Anthropic through OpenRouter, and to the Terms and Privacy Policy", with both
       links in it; the Privacy Policy describes the third-party AI processing of
-      chats and voice. The server records that tap as the
-      account's AI-data consent with the sign-in. Chat, memory, to-dos
+      chats and voice. Right after the first sign-in a consent screen asks for the
+      account's AI-data consent with one tap (Agree and continue). Chat, memory, to-dos
       and the maths scanner work on Free. Voice input, read-aloud and Live Talk
       need Pro: start the free trial or buy it with the sandbox account (no
-      charge) to test the microphone features.
+      charge) to test the microphone features. Before submitting, set
+      `REVENUECAT_SANDBOX_ALLOWED_USER_IDS='["*"]'` so that purchase grants Pro, and set
+      it back after review ([Test purchases and App Review](#test-purchases-and-app-review)).
 - [ ] **After the first upload**, watch App Store Connect email for
       **ITMS-91053** (the binary uses a required-reason API that no privacy
       manifest declares). If it names an API category, add it with the right
@@ -535,6 +572,48 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - [ ] Play Console → App content: the build declares no `READ_MEDIA_*` or
       foreground-service permission, so the photo and video permissions and
       foreground service declarations do not apply
+
+#### Age rating: 13+ (owner)
+
+Recall is for people 13 and older: the Terms say so (`content/terms.py`, "You must be at least
+13 years old"; under the age of majority, with a parent's or guardian's permission), and the
+privacy policy says it is not meant for children under 13. The store listings are framed for
+13+ to match: no "for kids" wording, no Kids category, no Designed for Families. Answers to
+record in each questionnaire (owner submits; change this list if an answer changes):
+
+**App Store Connect → App Information → Age Rating** (the 2025 questionnaire):
+
+| Question | Answer | Why |
+|---|---|---|
+| Parental controls | No | The app has none |
+| Age assurance | No | Age is not verified; the Terms set 13+ |
+| Unrestricted web access | No | Links open in the browser outside the app; the HTML preview is sandboxed and loads no site of the user's choosing |
+| User-generated content shared with others | No | Chats are private; Share sends the user's own copy through the OS share sheet |
+| Messaging and chat with other people | No | The user chats with an AI only |
+| Advertising | No | |
+| Gambling (simulated or real), contests | No | |
+| Violence, horror, sexual content or nudity, mature or suggestive themes | None | The app shows none of its own; AI replies follow their providers' safety rules |
+| Profanity or crude humor | Infrequent/Mild | A reply can repeat the user's own words |
+| Alcohol, tobacco or drug use or references | Infrequent/Mild | It can answer a question about them (chemistry, health) |
+| Medical or treatment information | Infrequent/Mild | It can answer health questions; the Terms say it is not professional advice |
+| Made for Kids | No | |
+
+The result must come out at **13+** (raise to 16+ only if the questionnaire insists; never
+below 13+). **Age Ratings Override**: none.
+
+**Google Play Console → App content:**
+
+- **Content rating (IARC):** category "All Other App Types" (a reference/AI assistant).
+  Violence, sexuality, language, controlled substances, crude humor: No (the app's own
+  content); interacts with other users: No; shares the user's location with other users: No;
+  digital purchases: Yes (Pro); unrestricted internet access: No. Expect Teen / PEGI 12 /
+  USK 12; the IARC certificate replaces it if it differs.
+- **Target audience and content:** age groups **13–15, 16–17 and 18 and over** only, never
+  under 13, so the app is outside the Families policy. "Appeal to children": No.
+- **AI-generated content:** Recall generates text and images with AI. Play's policy asks for
+  an in-app way to report offensive output: the thumbs-down on every reply ("Bad response")
+  is that report.
+- **News app:** No. **Government app:** No. **Health app:** No.
 
 #### App Privacy answers (draft)
 
@@ -680,14 +759,16 @@ background, and runs the new code from the next launch.
       third-party AI (OpenRouter and the model providers, OpenAI for voice, Mathpix, Tavily
       and its public-search backup)
 - [ ] Every account agrees once, before anything goes to outside AI services
-      (`users.ai_data_consent_at`, migration `0112`). On the phone it is recorded with
-      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, "By
-      continuing, you agree that your messages, files and voice are answered by outside AI
-      and search services, such as OpenAI and Anthropic through OpenRouter, and to the
-      Terms and Privacy Policy.", owner-approved 2026-11-27) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
-      without it (from before, or a client that sends no flag:
-      an older phone, web slice 1) is asked on the consent screen (phone `/consent`, the web's own) and agrees
-      with `PATCH /auth/me`. Change that line, the consent screen and the policy together.
+      (`users.ai_data_consent_at`, migration `0112`), with one explicit tap of its own: the
+      consent screen (phone `/consent`, the web's own) opens right after the first sign-in
+      and Agree sends `PATCH /auth/me` (App Store 5.1.2(i); a sign-in is not the agreement
+      and the phone's sign-ins send no `ai_data_consent`). The sign-in page's line under its
+      buttons (`login.agree_line`, "By continuing, you agree that your messages, files and
+      voice are answered by outside AI and search services, such as OpenAI and Anthropic
+      through OpenRouter, and to the Terms and Privacy Policy.", owner-approved 2026-11-27)
+      still says so beside the Terms and Privacy links. An account that agreed by signing in
+      before this change keeps its agreement. Change that line, the consent screen and the
+      policy together.
       The server refuses chat (a scanned photo is a chat turn), speech, pictures and memory edits until then (`consent_required`)
 
 ---

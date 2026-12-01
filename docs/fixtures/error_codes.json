@@ -63,6 +63,13 @@
    "message": "Confirm the deletion to delete the account."
   }
  },
+ "account_deleted": {
+  "status": 401,
+  "detail": {
+   "code": "account_deleted",
+   "message": "This account was deleted."
+  }
+ },
  "chats_delete_all_unconfirmed": {
   "status": 400,
   "detail": {

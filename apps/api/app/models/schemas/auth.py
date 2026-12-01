@@ -315,9 +315,9 @@ class DeviceSessionIn(BaseModel):
 
 
 class SignInRequest(DeviceSessionIn):
-    # true: the button tapped sits under the outside-AI disclosure (the phone's sign-in
-    # page), so the tap is the agreement and the sign-in records ``ai_data_consent_at``.
-    # Absent (an older phone, the web): consent is asked after sign-in, as before.
+    # true records ``ai_data_consent_at`` with the sign-in. The phone no longer sends it: a
+    # new account agrees with its own tap on the consent screen (``PATCH /auth/me``), one
+    # explicit step (App Store 5.1.2(i)). Absent: consent is asked after sign-in.
     ai_data_consent: bool = False
     # The language the sign-in page was shown in (the phone's own, when Recall has it).
     # Only a new account takes it; one it cannot use is dropped, never a refused sign-in.

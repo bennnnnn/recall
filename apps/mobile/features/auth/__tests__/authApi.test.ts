@@ -130,21 +130,22 @@ describe("a sign-in that gets no answer", () => {
   });
 });
 
-describe("the agreement a sign-in carries", () => {
-  // The sign-in page's line says continuing agrees; the server records it with the sign-in,
-  // so a new account no longer stops on a separate consent screen.
+describe("what a sign-in carries", () => {
+  // A sign-in is not the AI-data consent: the consent screen's own tap is (App Store 5.1.2(i)).
   it.each([
     ["/auth/google", () => loginWithGoogle("id-token")],
     ["/auth/apple", () => loginWithApple("id-token", null, "nonce")],
     ["/auth/dev", () => loginWithDev()],
-  ])("%s says the user agreed by tapping", async (path, login) => {
+  ])("%s never says the user agreed", async (path, login) => {
     jest.mocked(fetchWithTimeout).mockResolvedValueOnce(
       { ok: true, status: 200, json: async () => ({}) } as unknown as Response,
     );
     await login();
     const [url, init] = jest.mocked(fetchWithTimeout).mock.calls.at(-1) ?? [];
     expect(url).toBe(`https://api.test${path}`);
-    expect(JSON.parse(String(init?.body))).toMatchObject({ ai_data_consent: true, locale: "en" });
+    const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ locale: "en" });
+    expect(body).not.toHaveProperty("ai_data_consent");
   });
 
   it("sends the language the sign-in page is shown in, so a new account starts in it", async () => {

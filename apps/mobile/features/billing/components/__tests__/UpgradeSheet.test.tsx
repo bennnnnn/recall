@@ -65,12 +65,15 @@ jest.mock("@/features/billing/model/purchases", () => ({
     return () => mockStoreReady.listeners.delete(listener);
   },
   recheckPendingPurchase: () => mockRecheck(),
+  currentStoreTrial: () => mockStoreTrial(),
 }));
+const mockStoreTrial = jest.fn(async (): Promise<{ ends: Date } | null> => null);
 const mockCanRemind = jest.fn(async () => true);
 const mockRemind = jest.fn(async () => true);
 jest.mock("@/features/billing/model/trialReminder", () => ({
   canRemindTrialEnd: () => mockCanRemind(),
   remindBeforeTrialEnds: (...args: unknown[]) => mockRemind(...(args as [])),
+  trialAllowsReminder: (trial: { count: number; unit: string }) => trial.unit !== "day" || trial.count > 2,
 }));
 jest.mock("@/features/billing/model/heldPurchase", () => ({
   heldPurchase: () => mockPending.value,
@@ -113,6 +116,7 @@ beforeEach(() => {
   mockRecheck.mockClear();
   mockCanRemind.mockClear().mockResolvedValue(true);
   mockRemind.mockClear();
+  mockStoreTrial.mockReset().mockResolvedValue(null);
   jest.mocked(getPlanPackages).mockClear();
   jest.mocked(reportFailure).mockClear();
   mockUser = { plan: "free" };
@@ -461,6 +465,10 @@ it("offers a free trial only when the store gives this account one, named by its
   expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
   expect(screen.getByText(/^upgrade\.due_on /)).toBeOnTheScreen();
   expect(screen.getByText("upgrade.trial_reminder")).toBeOnTheScreen();
+  // What the trial then costs is the main price line; "Due today $0.00" is not.
+  expect(screen.getByTestId("upgrade-trial-price")).toHaveTextContent(
+    'upgrade.price_after_trial {"price":"$59.99upgrade.per_year_suffix","trial":"upgrade.trial_day {\\"count\\":3}"}',
+  );
   // The year's price per month, in the store's own figure.
   expect(screen.getByText('upgrade.per_month_billed_yearly {"price":"$5.00"}')).toBeOnTheScreen();
 });
@@ -473,19 +481,33 @@ it("promises no reminder where notifications are turned off", async () => {
   expect(screen.queryByText("upgrade.trial_reminder")).toBeNull();
 });
 
-it("sets the reminder as a trial starts, for the day the price is first charged", async () => {
+it("sets the reminder as a trial starts, for the end the store gives the trial", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockPurchase.mockResolvedValue("pro");
   mockSyncSubscription.mockResolvedValue(true);
-  const before = Date.now();
+  // The store's expiry, not this phone's clock plus three days.
+  const storeEnds = new Date(Date.UTC(2026, 11, 3, 15, 0));
+  mockStoreTrial.mockResolvedValue({ ends: storeEnds });
   const screen = await openSheet();
   await buy(screen);
+  await act(async () => {});
   expect(mockRemind).toHaveBeenCalledTimes(1);
-  const [ends, price] = mockRemind.mock.calls[0] as unknown as [Date, string];
-  // Three days from now, give or take a clock change.
-  expect(ends.getTime() - before).toBeGreaterThan(3 * 24 * 3600_000 - 2 * 3600_000);
-  expect(ends.getTime() - before).toBeLessThan(3 * 24 * 3600_000 + 2 * 3600_000);
-  expect(price).toBe("$59.99upgrade.per_year_suffix");
+  expect(mockRemind.mock.calls[0]).toEqual([storeEnds, "$59.99upgrade.per_year_suffix"]);
+});
+
+it("sets no reminder when the store holds no trial for the purchase", async () => {
+  jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
+  mockPurchase.mockResolvedValue("pro");
+  mockSyncSubscription.mockResolvedValue(true);
+  const screen = await openSheet();
+  await buy(screen);
+  await act(async () => {});
+  expect(mockRemind).not.toHaveBeenCalled();
+});
+
+it("shows no trial price line without a trial: the timeline's first row is the price", async () => {
+  const screen = await openSheet();
+  expect(screen.queryByTestId("upgrade-trial-price")).toBeNull();
 });
 
 it("sets no reminder it did not promise, where notifications cannot arrive", async () => {

@@ -169,6 +169,10 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
                 ? { ...prev, plan: updated.plan, features: updated.features } : prev);
             })
             .catch(() => {});
+        }, (trial) => {
+          // The trial reminder follows the store's trial (loaded only when the store speaks).
+          if (!active()) return;
+          void import("@/features/billing/model/trialReminder").then(({ followStoreTrial }) => followStoreTrial(trial));
         })) ?? undefined;
       if (!active()) {
         cleanup?.();

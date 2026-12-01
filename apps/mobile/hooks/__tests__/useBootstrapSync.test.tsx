@@ -44,6 +44,10 @@ jest.mock("@/lib/syncRecords", () => ({
     mockSyncRecords.set(kind, { account, at: Date.now() });
   }),
 }));
+const mockFollowStoreTrial = jest.fn();
+jest.mock("@/features/billing/model/trialReminder", () => ({
+  followStoreTrial: (trial: unknown) => mockFollowStoreTrial(trial),
+}));
 jest.mock("@/features/billing/model/purchases", () => ({
   configurePurchases: jest.fn(), isPurchasesConfigured: () => true,
   registerPlanChangeListener: jest.fn(),
@@ -113,6 +117,15 @@ it("a store plan change brings the plan's features with it", async () => {
   expect(applyUpdate({ ...userA, name: "Kept", features: [] })).toEqual({
     ...userA, name: "Kept", plan: "pro", features: ["image_generation"],
   });
+});
+
+it("hands the store's trial to the trial reminder on each store update", async () => {
+  await render(<Probe user={{ ...userA, timezone: userB.timezone }} token="a" />);
+  await act(async () => {});
+  const onTrial = (registerPlanChangeListener as jest.Mock).mock.calls[0][1] as (trial: unknown) => void;
+  const trial = { ends: new Date(Date.UTC(2026, 11, 3)), productId: "recall_pro", planId: null };
+  await act(async () => { onTrial(trial); });
+  expect(mockFollowStoreTrial).toHaveBeenCalledWith(trial);
 });
 
 it("announces the synced time zone, which moves every reminder's quiet hours", async () => {
