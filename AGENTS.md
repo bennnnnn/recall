@@ -1,6 +1,6 @@
 # Recall
 
-Personal AI mobile chat with persistent memory.
+Mobile learning app that helps with everything (learn any subject; questions, writing, plans, to-dos).
 
 **Docs:** [CLAUDE.md](./CLAUDE.md) — engineering map. Product: [FEATURES.md](./FEATURES.md). Security: [SECURITY.md](./SECURITY.md).
 

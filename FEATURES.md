@@ -1,8 +1,9 @@
 # Recall — Feature Coverage & Roadmap
 
 A reference of what the app does **today** versus what is **deferred** to a future version.
-Recall is a personal AI chat app: a snappy chatbot with clean formatted answers, multi-model
-support, and long-term memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
+Recall is a learning app that helps with everything: learn any subject (maths, physics and
+chemistry worked step by step), and get help with questions, writing, plans and to-dos, with clean
+formatted answers, multi-model support and, as one feature, memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
 Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 **Legend**
@@ -53,7 +54,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Share / Export** — share a conversation as a markdown transcript via the **native OS
   share sheet** (Messages, Mail, Files, …); export a chat as PDF from the in-chat `⋯` menu.
   Chat `⋯` + drawer long-press (share/pin/archive/delete);
-  no backend. Both end with "Shared from Recall, the AI chat that remembers you." and a get-the-app
+  no backend. Both end with "Shared from Recall, the app that helps you learn anything." and a get-the-app
   link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`; without it, no link), so a share brings its
   reader to the app. This is **not** a
   ChatGPT-style public `chatgpt.com/share/…` URL — anyone with that kind of link could
@@ -1760,16 +1761,17 @@ Internal product snapshot for leadership, engineering, design, GTM, and App Stor
 **Status:** pre–public launch on `main`. Supersedes one-off chat summaries when they disagree.
 
 ### Mission
-Recall is a **personal AI utility** — not a generic chatbot. It remembers who you are, helps you
-act (reminders, drafts, settings), and teaches in ordinary chat (math, physics, chemistry,
-programming, and “teach me…” lessons). One trusted assistant combining ChatGPT-grade conversation
-with durable memory and everyday productivity.
+Recall is a **learning app that helps with everything** — not a generic chatbot. It teaches in
+ordinary chat (math, physics, chemistry worked step by step, programming, and “teach me…”
+lessons) and helps with whatever else comes up (questions, writing, plans, to-dos). Memory of the
+user is one feature that makes the help more personal, not the product's identity.
 
 ### Strategic pillars
 | Pillar | Meaning |
 |--------|---------|
 | Chat that feels fast | Streaming, stop/regenerate, rich answers, status while working |
-| Memory that compounds | User facts + past-chat RAG — the namesake |
+| Learn anything | Step-by-step STEM, lessons, scanner, checked answers |
+| Memory that helps | User facts + past-chat RAG |
 | Utility beyond chat | Schedule, reminders |
 | Trust & control | Export, delete account, confirm-before-write cards, quota transparency |
 | Monetize fairly | Free tier with limits; Pro for voice and live talk |

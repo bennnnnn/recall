@@ -862,3 +862,16 @@ def test_a_renewal_is_dated_on_the_users_own_clock() -> None:
         user, event_type="RENEWAL", expiration="2026-08-01T02:00:00+00:00"
     )
     assert "Renews on: 2026-08-01" in text
+
+
+@pytest.mark.parametrize("part", ["text", "html"])
+def test_the_welcome_pitches_a_learning_app_not_a_memory_chat(part: str) -> None:
+    """Owner, 2026-11-30: Recall is a learning app that helps with everything; memory is a
+    feature, never the pitch. English is the source every locale translates."""
+    copy = TEMPLATES["welcome"]["en"][part]
+    assert "learn anything" in copy
+    assert "homework" in copy
+    for old in ("remembers", "Tell Recall about yourself", "jot down reminders"):
+        assert old not in copy
+    for locale, kinds in TEMPLATES["welcome"].items():
+        assert "remembers what" not in kinds[part], locale
