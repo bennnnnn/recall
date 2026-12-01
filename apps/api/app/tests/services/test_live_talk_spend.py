@@ -1,4 +1,5 @@
-"""Live talk spend follows reserved time, and a session's saves follow it too."""
+"""Live talk spend follows reserved time, and a session's saves follow it too. It goes to a
+counter of its own: no daily cap or user ceiling reads it (owner, 2026-12-01)."""
 
 import math
 from datetime import UTC, date, datetime, timedelta
@@ -35,7 +36,7 @@ def _micro(seconds: int) -> int:
 
 
 async def _spent(fake_redis, day: date = _MINT_DAY) -> int:
-    return int(await fake_redis.get(f"spend_musd:{day.isoformat()}") or 0)
+    return int(await fake_redis.get(f"spend_live_musd:{day.isoformat()}") or 0)
 
 
 @pytest.mark.parametrize("seconds", [60, 137, 900])
@@ -58,11 +59,15 @@ def test_live_talk_save_budget_follows_reserved_time(reserved: int, budget: int)
 async def test_record_live_talk_reservation_charges_reserved_minutes(
     fake_redis, clock, reserved: int
 ) -> None:
+    user_id = uuid4()
     await live_talk.record_live_talk_reservation(
-        fake_redis, uuid4(), "call-1", reserved_seconds=reserved
+        fake_redis, user_id, "call-1", reserved_seconds=reserved
     )
 
     assert await _spent(fake_redis) == _micro(reserved)
+    # Neither everyone's counter (the plan caps) nor the user's (their ceiling).
+    assert await fake_redis.get(f"spend_musd:{_MINT_DAY.isoformat()}") is None
+    assert await fake_redis.get(f"spendu:{user_id}:{_MINT_DAY.isoformat()}") is None
 
 
 @pytest.mark.parametrize(
@@ -140,3 +145,49 @@ async def test_take_live_talk_save_refuses_a_session_without_saves(
 
     assert await live_talk.take_live_talk_save(fake_redis, user_id, session_id) is False
     assert await fake_redis.keys("livetalk_saves:*") == []
+
+
+async def test_a_pro_user_after_30_minutes_of_live_talk_can_still_chat(fake_redis, clock) -> None:
+    """30 minutes of calls is $6 of live talk, past Pro's $5 ceiling: chat, pictures and
+    voice still run, because live talk counts toward no ceiling."""
+    from app.core.config import Settings
+    from app.core.readings import begin_turn
+    from app.core.spend_counter import Spender, spending_for
+    from app.services.quota.spend import spend_stop
+
+    user_id = uuid4()
+    for call in ("call-1", "call-2"):
+        await live_talk.record_live_talk_reservation(
+            fake_redis, user_id, call, reserved_seconds=900
+        )
+    assert await _spent(fake_redis) == 2 * _micro(900)
+    assert 2 * _micro(900) > 5 * 1_000_000
+
+    settings = Settings(daily_global_spend_usd=1.0, daily_user_spend_usd_pro=5.0)
+    with spending_for(Spender(str(user_id), "pro")):
+        begin_turn()
+        assert await spend_stop(fake_redis, settings) is None
+
+
+async def test_the_users_ceiling_never_refuses_live_talk(fake_redis) -> None:
+    """At the ceiling, voice input is refused (user_spend_cap) but a call starts, renews
+    and saves: only everyone's spend at the plan's cap stops a new call."""
+    from app.core.config import Settings
+    from app.core.readings import begin_turn
+    from app.core.spend_counter import Spender, spending_for, user_spend_key
+    from app.modules.speech.gates import (
+        SpeechRefusedError,
+        require_live_talk_spend_ok,
+        require_voice_spend_ok,
+    )
+
+    user_id = str(uuid4())
+    await fake_redis.set(user_spend_key(user_id), 6 * 1_000_000)
+    settings = Settings(daily_global_spend_usd=1.0, daily_user_spend_usd_pro=5.0)
+    with spending_for(Spender(user_id, "pro")):
+        begin_turn()
+        await require_live_talk_spend_ok(fake_redis, settings)
+        begin_turn()
+        with pytest.raises(SpeechRefusedError) as refused:
+            await require_voice_spend_ok(fake_redis, settings)
+    assert refused.value.code == "user_spend_cap"

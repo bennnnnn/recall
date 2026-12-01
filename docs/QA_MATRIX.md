@@ -27,7 +27,6 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 1.4 | Session persists after app restart | ☐ | ☐ | JWT in secure store |
 | 1.5 | Auto sign-out on expired refresh | ☐ | ☐ | Revoke refresh in Redis or wait 30d |
 | 1.6 | Sign out clears tokens + Google session | ☐ | ☐ | |
-| 1.7 | A new account's first sign-in | ☐ | ☐ | The consent screen ("Before you start") opens before the chat; nothing reaches the chat until Agree and continue. An account that agreed before opens the chat straight away. |
 
 ---
 

@@ -1,8 +1,8 @@
 /**
- * One explicit tap to agree, end to end: the real auth context, sign-in page, consent gate
- * and consent screen over a stand-in server that keeps `ai_data_consent_at` as the API does
- * (set by a sign-in that says the user agreed, or by `PATCH /auth/me`). The app's sign-in
- * says no such thing: a new account agrees on the consent screen (App Store 5.1.2(i)).
+ * Agree by signing in, end to end: the real auth context, sign-in page, consent gate and
+ * consent screen over a stand-in server that keeps `ai_data_consent_at` as the API does
+ * (set by a sign-in that says the user agreed, or by `PATCH /auth/me`). A new sign-in
+ * used to stop on the consent screen and send a second request to agree.
  */
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Text } from "react-native";
@@ -206,7 +206,7 @@ beforeEach(() => {
   mockRoute = "/";
 });
 
-it("a new sign-in stops on the consent screen: the account agrees with one tap of its own", async () => {
+it("a new sign-in opens the chat with no consent screen, and the server records the agreement", async () => {
   const view = await render(<AuthProvider><App /></AuthProvider>);
   await settle();
   expect(view.getByText("login.agree_line")).toBeOnTheScreen();
@@ -214,31 +214,10 @@ it("a new sign-in stops on the consent screen: the account agrees with one tap o
   await act(async () => fireEvent.press(view.getByText("login.google")));
   await settle();
 
-  // Signing in agreed to nothing.
-  expect(mockServer.consentAt).toBeNull();
-  expect(mockRoute).toBe("/consent");
-  expect(view.getByText("onboarding.consent_title")).toBeOnTheScreen();
-
-  await act(async () => fireEvent.press(view.getByText("onboarding.consent_agree")));
-  await settle();
-
-  expect(view.getByText("chat")).toBeOnTheScreen();
-  expect(mockServer.consentAt).toBe(AGREED_AT);
-  expect(mockSent.map((r) => `${r.method} ${r.path} ${JSON.stringify(r.body)}`)).toEqual([
-    'POST /auth/google {"id_token":"google-id-token","locale":"en","platform":"ios"}',
-    'PATCH /auth/me {"ai_data_consent":true}',
-  ]);
-});
-
-it("an account that agreed before signs in straight to the chat", async () => {
-  mockServer.consentAt = AGREED_AT;
-  const view = await render(<AuthProvider><App /></AuthProvider>);
-  await settle();
-  await act(async () => fireEvent.press(view.getByText("login.google")));
-  await settle();
-
   expect(view.getByText("chat")).toBeOnTheScreen();
   expect(view.queryByText("onboarding.consent_title")).toBeNull();
+  expect(mockServer.consentAt).toBe(AGREED_AT);
+  // One request: the sign-in itself. The consent screen's PATCH /auth/me is gone.
   expect(mockSent.map((r) => `${r.method} ${r.path}`)).toEqual(["POST /auth/google"]);
 });
 
@@ -259,7 +238,8 @@ it("an account without the agreement (from before, or a client that sends no fla
   ]);
 });
 
-it("signing out from the consent screen and in again asks again: only the tap agrees", async () => {
+it("an account from before sign-in agreed: signing out from the consent screen and in again agrees by the tap", async () => {
+  // The server holds no agreement (an account from before), and the gate asks.
   mockStoredToken = "access-a";
   const view = await render(<AuthProvider><App /></AuthProvider>);
   await settle();
@@ -274,7 +254,7 @@ it("signing out from the consent screen and in again asks again: only the tap ag
   await act(async () => fireEvent.press(view.getByText("login.google")));
   await settle();
 
-  expect(mockServer.consentAt).toBeNull();
-  expect(view.getByText("onboarding.consent_title")).toBeOnTheScreen();
-  expect(mockSent.at(-1)).toMatchObject({ method: "POST", path: "/auth/google", body: { locale: "en" } });
+  expect(view.getByText("chat")).toBeOnTheScreen();
+  expect(mockServer.consentAt).toBe(AGREED_AT);
+  expect(mockSent.at(-1)).toMatchObject({ method: "POST", path: "/auth/google", body: { ai_data_consent: true } });
 });

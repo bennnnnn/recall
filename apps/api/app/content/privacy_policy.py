@@ -17,7 +17,7 @@ _PRIVACY_POLICY_MD = """# Privacy Policy
 
 **Effective date: {effective_date}**
 
-This policy explains what Recall collects, who receives it, how long it is kept, and how you control it. Recall is an AI chat app: to answer you, parts of your data must be sent to the outside AI and search services named below. Nothing is sent to them until you agree: the app asks once, right after you first sign in, and you agree with one tap.
+This policy explains what Recall collects, who receives it, how long it is kept, and how you control it. Recall is an AI chat app: to answer you, parts of your data must be sent to the outside AI and search services named below. Nothing is sent to them until you agree. In the phone app, the sign-in page says this next to its sign-in buttons, and signing in is your agreement; the web app asks after you sign in.
 
 ## What We Collect
 

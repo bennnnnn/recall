@@ -97,8 +97,8 @@ class PlanAllowanceSettings(BaseModel):
     # (None: three times Free's, ``entitlements.PRO_SPEND_CAP_TIMES_FREE``).
     daily_global_spend_usd: float = 0.0
     daily_global_spend_usd_pro: float | None = None
-    # What one user may cost a UTC day, every feature together (the same estimates the
-    # global counter adds). Past it that user's paid work stops until midnight UTC, and
-    # nobody else's. 0 = no ceiling.
+    # What one user may cost a UTC day, every feature together but live talk, whose only
+    # limit is its minutes (the same estimates the global counter adds). Past it that
+    # user's paid work stops until midnight UTC, and nobody else's. 0 = no ceiling.
     daily_user_spend_usd: float = 0.50
     daily_user_spend_usd_pro: float = 5.0

@@ -80,7 +80,7 @@ CHAT_SPEND_CAP_MESSAGE = (
     "Recall is at capacity for today, so new messages are paused. Try again after midnight UTC."
 )
 
-# The user's own daily dollar ceiling (every feature together): their paid work stops,
+# The user's own daily dollar ceiling (every feature together but live talk): their paid work stops,
 # nobody else's. Code ``user_spend_cap`` on every surface, which the phone words itself.
 USER_SPEND_CAP_MESSAGE = (
     "You've reached today's usage limit for your account. It resets after midnight UTC."

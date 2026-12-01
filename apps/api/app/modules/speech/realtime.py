@@ -23,9 +23,9 @@ from app.modules.speech import live_call
 from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech.gates import (
     SpeechRefusedError,
+    require_live_talk_spend_ok,
     require_plan_feature,
     require_speech_rate,
-    require_voice_spend_ok,
 )
 from app.modules.speech.schemas import SpeechLiveStatusOut
 from app.services import quota as quota_service
@@ -150,7 +150,7 @@ async def _reserve_realtime_or_raise(
         f"speech_realtime_rl:{user.id}",
         quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
     )
-    await require_voice_spend_ok(redis, settings)
+    await require_live_talk_spend_ok(redis, settings)
 
     cycle = quota_service.live_talk_cycle(user, settings)
     left = cycle.allowance_seconds - await quota_service.live_talk_used_seconds(
@@ -242,8 +242,8 @@ async def renew_realtime_session(
     settings: Settings = Depends(get_settings_dep),
 ) -> RealtimeRenewOut:
     """The phone's call is still running: top its lease back up (``live_call.renew``).
-    Refused when the plan or a spend limit no longer allows it; the call then ends when
-    its lease runs out."""
+    Refused when the plan no longer allows it (or its minutes are used); the call then
+    ends when its lease runs out. No spend limit ends a running call (owner, 2026-12-01)."""
     if not settings.speech_live_talk_enabled or not settings.speech_realtime_voice_enabled:
         raise SpeechRefusedError(
             "Not available", status_code=status.HTTP_404_NOT_FOUND, code="not_available"
@@ -256,7 +256,6 @@ async def renew_realtime_session(
         f"speech_realtime_renew_rl:{user.id}",
         quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
     )
-    await require_voice_spend_ok(redis, settings)
     left = await live_call.renew(redis, settings, user, body.call_id)
     return RealtimeRenewOut(seconds_left=left)
 
@@ -342,7 +341,7 @@ async def persist_realtime_turn(
     _require_live_talk_plan(user, settings)
 
     redis = get_redis_client()
-    await require_voice_spend_ok(redis, settings)
+    await require_live_talk_spend_ok(redis, settings)
     # The session key lives for the reserved minutes (plus a short tail), so
     # this also ends saving once the session's time is up.
     bound_chat_id = await live_talk_service.realtime_session_bound_chat_id(

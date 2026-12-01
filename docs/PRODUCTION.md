@@ -285,7 +285,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `REVENUECAT_ENTITLEMENT_ID` | no (default `pro`) | Pro's entitlement; the monthly and the yearly product both grant it |
 | `TAVILY_API_KEY` | if web search | |
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
-| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice, live talk); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
+| `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice; not live talk, whose only limit is its minutes); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
 | R2 vars | yes | See §3 |
 | `RESEND_API_KEY` | if email | Without it nothing is emailed (§8) |
 
@@ -650,8 +650,8 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
       voice are answered by outside AI and search services, such as OpenAI and
       Anthropic through OpenRouter, and to the Terms and Privacy Policy", with both
       links in it; the Privacy Policy describes the third-party AI processing of
-      chats and voice. Right after the first sign-in a consent screen asks for the
-      account's AI-data consent with one tap (Agree and continue). Chat, memory, to-dos
+      chats and voice. The server records that tap as the
+      account's AI-data consent with the sign-in. Chat, memory, to-dos
       and the maths scanner work on Free. Voice input, read-aloud and Live Talk
       need Pro: start the free trial or buy it with the sandbox account (no
       charge) to test the microphone features. Before submitting, set
@@ -905,16 +905,14 @@ background, and runs the new code from the next launch.
       third-party AI (OpenRouter and the model providers, OpenAI for voice, Mathpix, Tavily
       and its public-search backup)
 - [ ] Every account agrees once, before anything goes to outside AI services
-      (`users.ai_data_consent_at`, migration `0112`), with one explicit tap of its own: the
-      consent screen (phone `/consent`, the web's own) opens right after the first sign-in
-      and Agree sends `PATCH /auth/me` (App Store 5.1.2(i); a sign-in is not the agreement
-      and the phone's sign-ins send no `ai_data_consent`). The sign-in page's line under its
-      buttons (`login.agree_line`, "By continuing, you agree that your messages, files and
-      voice are answered by outside AI and search services, such as OpenAI and Anthropic
-      through OpenRouter, and to the Terms and Privacy Policy.", owner-approved 2026-11-27)
-      still says so beside the Terms and Privacy links. An account that agreed by signing in
-      before this change keeps its agreement. Change that line, the consent screen and the
-      policy together.
+      (`users.ai_data_consent_at`, migration `0112`). On the phone it is recorded with
+      the sign-in: the sign-in page's line under its buttons (`login.agree_line`, "By
+      continuing, you agree that your messages, files and voice are answered by outside AI
+      and search services, such as OpenAI and Anthropic through OpenRouter, and to the
+      Terms and Privacy Policy.", owner-approved 2026-11-27) with the Terms and Privacy links, and every sign-in sends `ai_data_consent: true`. An account
+      without it (from before, or a client that sends no flag:
+      an older phone, web slice 1) is asked on the consent screen (phone `/consent`, the web's own) and agrees
+      with `PATCH /auth/me`. Change that line, the consent screen and the policy together.
       The server refuses chat (a scanned photo is a chat turn), speech, pictures and memory edits until then (`consent_required`)
 
 ### Shared links (`modules/sharing/`)
@@ -1132,8 +1130,13 @@ touched. What adds to them:
 - Listen (read aloud) per clip by its characters, at its model's catalog price
   (`ChatModel.usd_per_m_chars`: Kokoro $4 per 1M, tts-1 $15 per 1M;
   `modules/speech/service.synthesize_speech`);
-- live talk by time: each lease as it is reserved, settled at
-  `POST /speech/live/end` ([§4b](#live-talk-minutes)).
+
+Live talk adds to neither (owner, 2026-12-01): its only limit is its minutes, 60 a paid
+billing month and 10 for a trial ([§4b](#live-talk-minutes)). Its estimate, by time (each
+lease as it is reserved, settled at `POST /speech/live/end`), goes to a counter of its own,
+`spend_live_musd:<date>`, for the numbers: no limit reads it, so a call never ends for the
+user's ceiling and never stops their chat, pictures or voice. A new call or a saved turn is
+still refused while everyone's spend is at the plan's cap; a running call's renewal is not.
 
 **Alerts.** When everyone's spend reaches 50, 80 and 100 % of Free's cap and of Pro's
 hard cap, the API logs a warning and sends a Sentry event ("Spend alert: free cap at
@@ -1187,8 +1190,9 @@ Each finalized chat turn logs `turn_cost … est_cost_usd=…` and accumulates
 `usage_daily.est_cost_usd` from catalog prices × **raw** input/output tokens
 (not quota-weighted). Apply migration `0061_usage_daily_est_cost_usd` before
 relying on the column. It holds chat turns only: background model calls,
-images, voice and live talk count on the Redis spend counter
-([Spend and daily tokens](#spend-and-daily-tokens)), not here.
+images and voice count on the Redis spend counter
+([Spend and daily tokens](#spend-and-daily-tokens)), and live talk on its own
+(`spend_live_musd:<day>`, read by no limit), not here.
 
 **Spend for one user in the current UTC month:**
 

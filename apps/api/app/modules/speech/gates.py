@@ -60,6 +60,19 @@ async def require_voice_spend_ok(redis: Redis, settings: Settings) -> None:
         )
 
 
+async def require_live_talk_spend_ok(redis: Redis, settings: Settings) -> None:
+    """Live talk's spend gate: only everyone's spend at the plan's cap (``voice_spend_cap``)
+    refuses a new call or a save. The user's own daily ceiling never does: live talk's
+    only limit is its minutes, and its spend counts toward no ceiling (owner, 2026-12-01)."""
+    capped = await quota_service.global_spend_exceeded(redis, settings)
+    if capped and not quota_service.user_spend_reached():
+        raise SpeechRefusedError(
+            quota_service.VOICE_SPEND_CAP_MESSAGE,
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            code="voice_spend_cap",
+        )
+
+
 async def require_speech_rate(redis: Redis, settings: Settings, key: str, message: str) -> None:
     """At most ``speech_rate_limit_per_minute`` requests a minute under *key* (0 is off).
 
