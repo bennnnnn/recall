@@ -78,8 +78,8 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
           icon="shield"
           title={t("settings.memory_include_sensitive")}
           subtitle={t("settings.memory_include_sensitive_desc")}
-          // On for a new account (the owner's call, 2026-11-11), as the server's default.
-          value={user?.memory_include_sensitive ?? true}
+          // Off for a new account (since 2026-11-30), as the server's default.
+          value={user?.memory_include_sensitive ?? false}
           onValueChange={toggleSensitive}
         />
         <SettingsLinkRow

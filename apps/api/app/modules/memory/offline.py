@@ -51,6 +51,8 @@ async def offline_section_merge(section_type: str, prior_text: str) -> MemorySec
     if summary and not summary.endswith("."):
         summary += "."
     return MemorySectionItem(
+        # One sentence left: the two said it word for word. Anything else may be two facts.
+        same=len(unique) <= 1,
         type=cast(
             MemoryType,
             section_type if section_type in valid_memory_types else "fact",

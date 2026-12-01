@@ -29,12 +29,12 @@ _DECAY_DAYS = {
     "fact": 365.0,
     "focus": 45.0,
 }
-_CAP_EVICT_ORDER = ("focus", "fact", "project", "preference", "profile")
-_PROTECTED_PROFILE_IMPORTANCE = 0.75
-# A fact the user asked for ("remember that …", a hand edit) is stored at this
-# importance and never pushed out by the active-fact cap. The memory model's own
-# importance stays below it.
+# A fact the user asked for ("remember that …", a plain-words edit, a hand edit) is
+# stored at this importance; with Include sensitive topics off, a private one is still
+# used (``facts.without_unasked_private``). The memory model's own importance stays below.
 EXPLICIT_IMPORTANCE = 1.0
+# What an add the active-fact cap refused notes in ``applied`` (``grows_past_cap``).
+MEMORY_FULL = "full"
 MODEL_IMPORTANCE_MAX = 0.95
 _WS_RE = re.compile(r"\s+")
 
@@ -99,31 +99,20 @@ def match_fact(
     return None
 
 
-def evict_for_cap(facts: list[Memory], cap: int) -> list[Memory]:
-    """Return active facts that should be superseded to stay at ``cap``."""
+def grows_past_cap(facts: list[Memory], slot: str | None, cap: int) -> bool:
+    """Whether a new active fact would take memory past ``cap`` active facts.
+
+    At the cap nothing new is saved, learned or asked for, and nothing saved is pushed
+    out to make room: a fact that quietly left memory surprised the user more than one
+    that was never kept (pre-launch review). The Memory page says memory is full
+    (``MemoryDocumentsOut.full``), and a "remember …" turn's reply says it can't be
+    saved. A fact that answers a slot replaces the active one there, so it never grows
+    memory.
+    """
     active = [fact for fact in facts if is_active_memory(fact)]
-    overflow = len(active) - cap
-    if overflow <= 0:
-        return []
-    ranked = sorted(
-        active,
-        key=lambda fact: (
-            0 if fact.type in _CAP_EVICT_ORDER[:3] else 1,
-            _CAP_EVICT_ORDER.index(fact.type) if fact.type in _CAP_EVICT_ORDER else 9,
-            importance_value(fact),
-            recency_score(fact),
-        ),
-    )
-    evict: list[Memory] = []
-    for fact in ranked:
-        if len(evict) >= overflow:
-            break
-        if importance_value(fact) >= EXPLICIT_IMPORTANCE:
-            continue
-        if fact.type == "profile" and importance_value(fact) >= _PROTECTED_PROFILE_IMPORTANCE:
-            continue
-        evict.append(fact)
-    return evict
+    if len(active) < cap:
+        return False
+    return slot is None or not any(fact.slot == slot for fact in active)
 
 
 def exact_fact(facts: list[Memory], text: str) -> Memory | None:

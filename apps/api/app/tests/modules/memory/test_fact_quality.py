@@ -459,6 +459,7 @@ def test_near_duplicate_pairs_keep_the_newest_and_their_order() -> None:
             status="active",
             last_confirmed_at=None,
             updated_at=_NOW.replace(minute=minute),
+            slot=None,
         )
 
     facts = [

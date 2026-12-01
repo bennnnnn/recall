@@ -103,18 +103,21 @@ async def list_user_contents_since(
     after_created_at: datetime | None = None,
     after_id: UUID | None = None,
     newer_than: datetime | None = None,
+    keep_id: UUID | None = None,
     limit: int = 20,
 ) -> list[Message]:
     """User messages in a chat after an extract cursor, oldest first.
 
     With no cursor, returns the most recent ``limit`` user lines (still oldest
     first) so a first pass or Redis miss still covers skipped turns.
-    ``newer_than`` leaves out every line written at or before that time.
+    ``newer_than`` leaves out every line written at or before that time, but for
+    ``keep_id``: the line that made the edit ("forget …", whose delete came first).
     """
     page_size = max(limit, 1)
     scope = [Message.chat_id == chat_id, Message.role == "user"]
     if newer_than is not None:
-        scope.append(Message.created_at > newer_than)
+        after_edit = Message.created_at > newer_than
+        scope.append(after_edit if keep_id is None else or_(after_edit, Message.id == keep_id))
     if after_created_at is not None and after_id is not None:
         result = await session.execute(
             select(Message)

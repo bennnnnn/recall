@@ -11,18 +11,16 @@ from app.modules.memory.ops import (
     ACTIVE_STATUS as ACTIVE_STATUS,
 )
 from app.modules.memory.ops import (
+    EXPLICIT_IMPORTANCE,
+    importance_value,
+    normalize_memory_text,
+    recency_score,
+)
+from app.modules.memory.ops import (
     MUTED_STATUS as MUTED_STATUS,
 )
 from app.modules.memory.ops import (
     SUPERSEDED_STATUS as SUPERSEDED_STATUS,
-)
-from app.modules.memory.ops import (
-    evict_for_cap as evict_for_cap,
-)
-from app.modules.memory.ops import (
-    importance_value,
-    normalize_memory_text,
-    recency_score,
 )
 from app.modules.memory.ops import (
     is_active_memory as is_active_memory,
@@ -157,6 +155,21 @@ def is_private_memory(memory: Any) -> bool:
     if isinstance(sensitivity, str) and sensitivity and sensitivity != "normal":
         return True
     return is_sensitive_memory_text(str(getattr(memory, "text", "") or ""))
+
+
+def without_unasked_private[M](memories: list[M]) -> list[M]:
+    """The facts a user who keeps sensitive topics out may have used: none that is private
+    (``is_private_memory``) unless they asked for it, by "remember …", a plain-words edit
+    on the Memory page or their own hand (``EXPLICIT_IMPORTANCE``).
+
+    Turning Include sensitive topics off stops using what was saved while it was on, as
+    its switch says; what the user asked Recall to keep stays theirs to use.
+    """
+    return [
+        memory
+        for memory in memories
+        if not is_private_memory(memory) or importance_value(memory) >= EXPLICIT_IMPORTANCE
+    ]
 
 
 def _fact_line(memory: Any) -> str:

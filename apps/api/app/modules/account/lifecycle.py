@@ -48,10 +48,12 @@ async def update_account(
             fields["enabled_models"],
             settings,
         )
-    # A rename changes which saved name facts the memory block keeps (memory.user_name).
-    memory_changed = (
-        "memory_enabled" in fields and fields["memory_enabled"] != user.memory_enabled
-    ) or ("name" in fields and fields["name"] != user.name)
+    # A rename changes which saved name facts the memory block keeps (memory.user_name),
+    # and Include sensitive topics which private facts it may use (memory.retrieval).
+    memory_changed = any(
+        field in fields and fields[field] != getattr(user, field)
+        for field in ("memory_enabled", "memory_include_sensitive", "name")
+    )
     # Only a PATCH that names a zone reads the old one.
     new_zone = fields.get("timezone")
     zones = (user.timezone, new_zone) if isinstance(new_zone, str) and new_zone else None

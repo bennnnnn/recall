@@ -9,6 +9,7 @@ const mockFeedback = { error: jest.fn(), success: jest.fn(), warning: jest.fn() 
 const mockRouter = { push: jest.fn(), replace: jest.fn() };
 let mockDocuments: MemoryDocument[] = [];
 let mockScanning = false;
+let mockFull = false;
 let mockLoading = false;
 let mockError = false;
 
@@ -65,6 +66,7 @@ jest.mock("@/features/memory/hooks/useMemoryDocuments", () => ({
   useMemoryDocuments: () => ({
     documents: mockDocuments,
     scanning: mockScanning,
+    full: mockFull,
     loading: mockLoading,
     error: mockError,
     load: mockLoad,
@@ -79,6 +81,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockToken = "token-a";
   mockScanning = false;
+  mockFull = false;
   mockLoading = false;
   mockError = false;
   mockDocuments = [
@@ -125,6 +128,8 @@ describe("MemoryScreen", () => {
     // No group headings.
     expect(ui.queryByText(/^memory\.group\./)).toBeNull();
     expect(ui.queryByTestId(/^memory-group-/)).toBeNull();
+    // Memory has room: no "full" notice.
+    expect(ui.queryByTestId("memory-full")).toBeNull();
     // No composer on the list.
     expect(ui.queryByTestId("memory-composer-input")).toBeNull();
   });
@@ -144,6 +149,13 @@ describe("MemoryScreen", () => {
     const ui = await render(<MemoryScreen />);
     expect(ui.getByTestId("memory-scanning")).toBeTruthy();
     expect(ui.queryByText("memory.empty_title")).toBeNull();
+  });
+
+  it("says when memory is full", async () => {
+    mockFull = true;
+    const ui = await render(<MemoryScreen />);
+    expect(ui.getByTestId("memory-full")).toBeTruthy();
+    expect(ui.getByText("memory.full")).toBeTruthy();
   });
 
   it("shows the empty state and starts a chat from it", async () => {

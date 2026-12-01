@@ -99,7 +99,9 @@ STATED_RULES = (
     "useful in a later chat. Facts come only from the User lines of the new conversation; "
     "the earlier chat is context.\n"
     "- quote: the user's own words that state the fact, copied exactly from one User line "
-    "(the shortest part that says it). Every op that writes text has one.\n"
+    "(the shortest part that says it). Every op has one: a delete or mute quotes the "
+    "words that ask for it or say the fact is no longer true ('forget that I use React', "
+    "'I sold my car').\n"
     "- stated_as: how the user said it.\n"
     "  own_life: they plainly state it about their own real life ('I'm a nurse', 'I moved "
     "to Lyon', 'call me Sam'), say how the assistant should work for them from now on "
@@ -335,7 +337,7 @@ async def revise_memory_facts(
                 "and adds Google as a career goal; it must not claim the user works at Google.\n"
                 "- If the User line explicitly asks to remember a fact, add it.\n"
                 "- If the User line explicitly asks to forget a fact, op=delete with "
-                "match_text of that fact (empty the fact if nothing remains). A bare "
+                "match_text of that fact, copied exactly from the existing facts. A bare "
                 "'forget that' means the fact the exchange just before stated or used.\n"
                 "- If the User line asks you to stop using or mentioning a saved fact "
                 "('stop mentioning my job', 'don't bring up my divorce again'), op=mute "
@@ -383,8 +385,14 @@ async def instruct_memory(
     *,
     existing_facts: list[dict[str, Any]],
     focus_topic: str | None = None,
+    earlier: str = "",
+    budget_seconds: float | None = None,
 ) -> MemoryFactUpdateResult | None:
-    """Turn the user's own edit ("keep lists under five things") into memory ops."""
+    """Turn the user's own edit ("keep lists under five things") into memory ops.
+
+    ``earlier``: the chat's exchange before a chat line's "forget that" (``chat_command``),
+    what "that" points at. ``budget_seconds``: the call's deadline when a reply waits on
+    it; the Memory page's own (``memory_instruct_model_seconds``) otherwise."""
     if mock_llm.should_mock_llm(settings):
         return MemoryFactUpdateResult(ops=[], reply="Memory editing needs a live model.")
 
@@ -392,6 +400,12 @@ async def instruct_memory(
         f"The user is looking at the {focus_topic} document; prefer it for new facts and "
         "edits unless the instruction clearly belongs elsewhere.\n"
         if focus_topic
+        else ""
+    )
+    context = (
+        "Earlier in the chat (context only: what 'that' or 'it' points at):\n"
+        f"{wrap_untrusted('earlier exchange', earlier)}\n\n"
+        if earlier
         else ""
     )
     messages = [
@@ -409,6 +423,7 @@ async def instruct_memory(
                 "- How they want replies ('you can disagree with me more', 'keep lists under "
                 "five things') is a preferences fact.\n"
                 f"{INSTRUCT_SETTING_RULE}\n"
+                "- match_text is an existing fact's text, copied exactly.\n"
                 "- To correct a fact, op=update with match_text of that fact. To remove one, "
                 "op=delete with match_text. To stop using one without deleting it, op=mute "
                 "with match_text. To move one to another document, op=update with the new "
@@ -425,11 +440,12 @@ async def instruct_memory(
             "content": (
                 "Existing facts JSON:\n"
                 f"{_compact_json(existing_facts)}\n\n"
+                f"{context}"
                 f"{wrap_untrusted('memory instruction', instruction)}"
             ),
         },
     ]
-    budget = settings.memory_instruct_model_seconds
+    budget = budget_seconds or settings.memory_instruct_model_seconds
     try:
         # One deadline for the call and its fallback: the user is waiting on the answer.
         async with asyncio.timeout(budget):
@@ -465,9 +481,14 @@ async def merge_memory_section(
             "content": (
                 "You merge two near-duplicate memory facts into one canonical fact. "
                 "Return ONLY JSON (no markdown): "
-                '{"type": "profile|preference|project|fact|focus", '
+                '{"same": true|false, "type": "profile|preference|project|fact|focus", '
                 '"summary": "one sentence in third person", "confidence": 0.0-1.0}. '
                 "Rules:\n"
+                "- same: true only when the two facts say one thing about the user, one "
+                "perhaps in more words or newer ('prefers brief replies' and 'wants short "
+                "answers'). false when they are two things, however alike they read: an "
+                "allergy to peanuts and one to shellfish, playing guitar and playing piano, "
+                "a son and a daughter. When unsure, false: both facts stay.\n"
                 "- Preserve EVERY distinct fact from the draft — do not drop names, orgs, "
                 "emails, numbers, or preferences.\n"
                 "- Deduplicate near-duplicate sentences.\n"

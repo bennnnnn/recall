@@ -81,15 +81,18 @@ async def user_lines_since(
     after_created_at: datetime | None = None,
     after_id: UUID | None = None,
     newer_than: datetime | None = None,
+    keep_id: UUID | None = None,
     limit: int = 20,
 ) -> list[Message]:
-    """The user's messages after an extract cursor, oldest first (memory's backlog)."""
+    """The user's messages after an extract cursor, oldest first (memory's backlog);
+    none written at or before ``newer_than`` but ``keep_id``."""
     return await _messages.list_user_contents_since(
         session,
         chat_id,
         after_created_at=after_created_at,
         after_id=after_id,
         newer_than=newer_than,
+        keep_id=keep_id,
         limit=limit,
     )
 

@@ -36,6 +36,7 @@ def _fact(
         updated_at=datetime.now(UTC),
         embedding=None,
         embedding_text_hash=None,
+        slot=None,
     )
 
 
@@ -176,6 +177,7 @@ async def test_consolidate_merges_near_duplicate_pair():
     extra.last_confirmed_at = datetime(2026, 1, 1, tzinfo=UTC)
     keep.last_confirmed_at = datetime(2026, 6, 1, tzinfo=UTC)
     merged = MemorySectionItem(
+        same=True,
         type="profile",
         summary="Bini is a developer at Hooh today.",
         confidence=0.9,
@@ -206,12 +208,46 @@ async def test_consolidate_merges_near_duplicate_pair():
     assert any(write.op == "update" and "today" in write.text for write in writes)
 
 
+async def test_a_merge_keeps_the_asked_importance_and_private_label():
+    # Two "remember …" facts of one allergy: the merged one stays asked for and private,
+    # or Include sensitive topics off would hide it from every read.
+    keep = _fact(memory_type="fact", text="User is allergic to peanuts.")
+    extra = _fact(memory_type="fact", text="User is severely allergic to peanuts.")
+    keep.importance, keep.sensitivity = 0.5, "normal"
+    extra.importance, extra.sensitivity = 1.0, "health"
+    extra.last_confirmed_at = datetime(2026, 1, 1, tzinfo=UTC)
+    keep.last_confirmed_at = datetime(2026, 6, 1, tzinfo=UTC)
+    merged = MemorySectionItem(
+        same=True, type="fact", summary="User is severely allergic to peanuts now.", confidence=0.9
+    )
+    apply = AsyncMock()
+    _, session_locals = _consolidation_sessions()
+    with (
+        patch("app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals),
+        patch(
+            "app.modules.memory.consolidation_workflow.memories_repo.list_for_user",
+            AsyncMock(return_value=[keep, extra]),
+        ),
+        patch(
+            "app.modules.memory.consolidation_workflow.memory_llm.merge_memory_section",
+            AsyncMock(return_value=merged),
+        ),
+        patch("app.modules.memory.consolidation_workflow.apply_memory_facts", apply),
+    ):
+        await consolidate_user_memory_sections(Settings(), user_id=uuid4())
+
+    writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
+    update = next(write for write in writes if write.op == "update")
+    assert (update.importance, update.sensitivity) == (1.0, "health")
+
+
 @pytest.mark.asyncio
-async def test_consolidate_keeps_keeper_when_merge_drops_anchors():
+async def test_consolidate_keeps_both_when_merge_drops_anchors():
+    """A merge that loses the names keeps both facts; it never deletes the other one."""
     user_id = uuid4()
-    keep = _fact(text="Bini works at Hooh and lives in Oakland.")
-    extra = _fact(text="Bini works at Hooh and lives in Oakland now.")
-    merged = MemorySectionItem(type="profile", summary="Bini.", confidence=0.9)
+    keep = _fact(text="Bini works at Hooh as a designer on the Atlas team.")
+    extra = _fact(text="Bini works at Hooh as a designer on the Atlas team now.")
+    merged = MemorySectionItem(same=True, type="profile", summary="Bini.", confidence=0.9)
     apply = AsyncMock()
     _, session_locals = _consolidation_sessions()
     with (
@@ -231,9 +267,8 @@ async def test_consolidate_keeps_keeper_when_merge_drops_anchors():
     ):
         changed = await consolidate_user_memory_sections(Settings(), user_id=user_id)
 
-    assert changed is True
-    writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
-    assert all(write.op == "delete" for write in writes)
+    assert changed is False
+    apply.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -354,7 +389,8 @@ async def test_consolidate_releases_db_before_llm():
     ):
         changed = await consolidate_user_memory_sections(Settings(), user_id=user_id)
 
-    assert changed is True
+    # No merge: both facts stay, nothing written.
+    assert changed is False
     assert db_open_during_merge == [False]
     session.commit.assert_not_awaited()
 
@@ -392,3 +428,95 @@ async def test_a_merge_is_told_which_fact_is_newer(monkeypatch):
     system, user = captured["messages"]
     assert "The first fact in the draft is the newer one" in system["content"]
     assert user["content"].index("engineer now") < user["content"].index("engineer.")
+
+
+# Look-alikes: facts that read alike but say two things are never merged; the model decides
+# whether two facts say one thing, the server checks the slots and the names of both.
+_PEANUT = "User has a severe allergy to peanuts and always carries an EpiPen"
+_SHELLFISH = "User has a severe allergy to shellfish and always carries an EpiPen"
+
+
+def _merge(*, same: bool, summary: str) -> MemorySectionItem:
+    return MemorySectionItem(same=same, type="fact", summary=summary, confidence=0.9)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("keep_text", "drop_text", "merged", "slots", "kept"),
+    [
+        # The model says two things: both stay.
+        (_PEANUT, _SHELLFISH, _merge(same=False, summary=_PEANUT), (None, None), "both"),
+        # The model failed or gave nothing: both stay (the old fallback deleted one).
+        (_PEANUT, _SHELLFISH, None, (None, None), "both"),
+        # It said one thing but dropped the other's name: both stay.
+        (
+            "User plays guitar in a band called Neon Owls every Friday night",
+            "User plays guitar in a band called Neon Foxes every Friday night",
+            _merge(
+                same=True, summary="User plays guitar in a band called Neon Owls every Friday night"
+            ),
+            (None, None),
+            "both",
+        ),
+        # Answers to two different questions are never one fact; no model is asked.
+        (
+            "User lives in Lyon and works there as a maths teacher at a public secondary school",
+            "User grew up in Lyon and works there as a maths teacher at a public secondary school",
+            _merge(same=True, summary="x"),
+            ("home", "hometown"),
+            "both",
+        ),
+        # One thing in other words: merged.
+        (
+            "User wants short replies with no long introductions at all please",
+            "User wants short replies with no long introductions at all",
+            _merge(same=True, summary="User wants short replies with no long introductions"),
+            (None, None),
+            "merged",
+        ),
+    ],
+)
+async def test_consolidation_never_merges_two_different_facts(
+    keep_text, drop_text, merged, slots, kept
+):
+    keep = _fact(memory_type="fact", text=keep_text)
+    drop = _fact(memory_type="fact", text=drop_text)
+    keep.slot, drop.slot = slots
+    keep.last_confirmed_at = datetime(2026, 6, 1, tzinfo=UTC)
+    drop.last_confirmed_at = datetime(2026, 1, 1, tzinfo=UTC)
+    merge = AsyncMock(return_value=merged)
+    apply = AsyncMock()
+    remember = AsyncMock()
+    _, session_locals = _consolidation_sessions()
+    with (
+        patch("app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals),
+        patch(
+            "app.modules.memory.consolidation_workflow.memories_repo.list_for_user",
+            AsyncMock(return_value=[keep, drop]),
+        ),
+        patch("app.modules.memory.consolidation_workflow.memory_llm.merge_memory_section", merge),
+        patch("app.modules.memory.consolidation_workflow.apply_memory_facts", apply),
+        patch("app.modules.memory.distinct_pairs.read", AsyncMock(return_value=frozenset())),
+        patch("app.modules.memory.distinct_pairs.remember", remember),
+    ):
+        changed = await consolidate_user_memory_sections(Settings(), user_id=uuid4())
+
+    if kept == "both":
+        assert changed is False
+        apply.assert_not_awaited()
+        # Recorded, so the pair is not asked about again.
+        assert len(list(remember.await_args.args[1])) == 1
+    else:
+        writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
+        assert [write.op for write in writes] == ["update", "delete"]
+        assert writes[1].match_text == drop_text
+    if slots[0] != slots[1]:
+        merge.assert_not_awaited()
+
+
+def test_a_pair_judged_two_things_is_no_pair_again():
+    from app.modules.memory.consolidation import duplicate_pairs, pair_key
+
+    facts = [_fact(memory_type="fact", text=_PEANUT), _fact(memory_type="fact", text=_SHELLFISH)]
+    assert len(duplicate_pairs(facts)) == 1
+    assert duplicate_pairs(facts, distinct={pair_key(_SHELLFISH, _PEANUT)}) == []

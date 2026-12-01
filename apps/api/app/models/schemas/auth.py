@@ -59,7 +59,7 @@ class UserOut(BaseModel):
     emoji_use: str = "more"
     memory_enabled: bool
     follow_up_suggestions_enabled: bool = True
-    memory_include_sensitive: bool = True
+    memory_include_sensitive: bool = False
     web_search_enabled: bool = True
     # When the user agreed to what is sent to outside AI services; null until then.
     ai_data_consent_at: datetime | None = None

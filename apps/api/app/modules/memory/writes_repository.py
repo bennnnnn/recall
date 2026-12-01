@@ -15,15 +15,19 @@ from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
+    MEMORY_FULL,
     MUTED_STATUS,
     SUPERSEDED_STATUS,
-    evict_for_cap,
     exact_fact,
+    grows_past_cap,
     match_fact,
     normalize_memory_text,
 )
 from app.modules.memory.slots import answered_slot
 from app.modules.memory.topics import LEGACY_AREA_PREFIX, TYPE_DEFAULT_TOPIC, fact_topic
+
+# The ops that take a fact away; each names it exactly (``_matched``).
+_REMOVING_OPS = frozenset({"delete", "mute"})
 
 
 @dataclass(frozen=True)
@@ -37,6 +41,8 @@ class MemoryFactWrite:
     match_text: str | None = None
     source_chat_id: UUID | None = None
     source_message_id: UUID | None = None
+    # The user's words in that message that state the fact (``Memory.source_quote``).
+    source_quote: str | None = None
     # Memory document; None keeps a matched fact's topic, or the type's default.
     topic: str | None = None
     # The one thing a single-valued fact sets; other active facts in it are retired.
@@ -75,7 +81,8 @@ async def apply_fact_ops(
 
     The caller owns commit and rollback. When ``expected_facts`` is set, a
     late background write is skipped if the matched row's text changed.
-    ``applied`` collects the op of every write that took effect.
+    ``applied`` collects the op of every write that took effect, and ``MEMORY_FULL`` for
+    an add the active-fact cap refused (``ops.grows_past_cap``).
     ``purge_history``: the user removed these facts (``_remove_fact``).
     """
     if not writes:
@@ -106,6 +113,9 @@ async def apply_fact_ops(
                 touched.append(existing.id)
                 _note(applied, op)
                 continue
+            if grows_past_cap(facts, answered_slot(write.slot, clean), active_cap):
+                _note(applied, MEMORY_FULL)
+                continue
             row = _new_fact(user_id, write, clean, _write_topic(write))
             session.add(row)
             await session.flush()
@@ -116,9 +126,7 @@ async def apply_fact_ops(
             continue
 
         needle = write.match_text or write.text
-        matched = match_fact(facts, memory_type=write.type, match_text=needle) or match_fact(
-            facts, memory_type=None, match_text=needle
-        )
+        matched = _matched(facts, write, needle)
         if matched is None or not _snapshot_ok(matched, expected_facts):
             continue
         if op in {"delete", "mute"}:
@@ -151,11 +159,18 @@ async def apply_fact_ops(
             _retire_same_slot(facts, replacement)
             touched.append(replacement.id)
             _note(applied, op)
-
-    # A fact the cap pushes out is deleted, history and all, not kept out of sight.
-    for stale in evict_for_cap(facts, active_cap):
-        await erase.delete_fact_rows(session, user_id, stale.id, purge=False)
     return list(dict.fromkeys(touched))
+
+
+def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory | None:
+    """The fact a write names. A delete or mute names one exactly: "User uses React" must
+    never remove "User uses React Native and FastAPI", as a match inside its text did
+    (pre-launch review). A change may name it by part of its text, its own type first."""
+    if write.op in _REMOVING_OPS:
+        return exact_fact(facts, needle)
+    return match_fact(facts, memory_type=write.type, match_text=needle) or match_fact(
+        facts, memory_type=None, match_text=needle
+    )
 
 
 async def _remove_fact(
@@ -188,6 +203,7 @@ def _new_fact(user_id: UUID, write: MemoryFactWrite, clean: str, topic: str) -> 
         last_confirmed_at=datetime.now(UTC),
         source_chat_id=write.source_chat_id,
         source_message_id=write.source_message_id,
+        source_quote=write.source_quote,
         slot=answered_slot(write.slot, clean),
     )
 
@@ -248,6 +264,7 @@ def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:
         fact.source_chat_id = write.source_chat_id
     if write.source_message_id is not None:
         fact.source_message_id = write.source_message_id
+        fact.source_quote = write.source_quote
     # A slot the new text does not answer is cleared: "User earns 200k" filed under name
     # before the check keeps no name slot once it is reworded (review, #2539).
     fact.slot = answered_slot(write.slot or fact.slot, clean)

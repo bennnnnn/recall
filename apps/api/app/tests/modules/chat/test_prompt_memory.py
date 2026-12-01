@@ -20,6 +20,7 @@ from app.modules.chat import prompt_memory
 from app.modules.chat.prompt_builder import _context_plan, build_prompt_messages
 from app.modules.chat.prompt_constants import PROFILE_FACT_HINT
 from app.modules.chat.prompt_context import _PromptContextBlocks
+from app.modules.memory.chat_command import ChatMemoryDone
 from app.modules.memory.switch import memory_switch_on
 from app.tests.modules.chat.chat_test_support import system_prompt
 
@@ -141,6 +142,10 @@ async def _system_prompt(
     block: str = "",
     recent: list[SimpleNamespace] | None = None,
     holds_attachment: bool = False,
+    done: object = None,
+    apply: AsyncMock | None = None,
+    capped: bool = False,
+    saved_rows: list[SimpleNamespace] | None = None,
 ):
     user = _user(memory=memory)
     chat = Chat(id=uuid4(), user_id=user.id, title=None)
@@ -157,7 +162,17 @@ async def _system_prompt(
 
     with (
         patch("app.modules.chat.prompt_builder._load_context_blocks", blocks),
-        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=capped)),
+        # What a forget or mute did before the reply (``memory.chat_command``).
+        patch(
+            "app.modules.memory.chat_command.apply_chat_command",
+            apply or AsyncMock(return_value=done),
+        ),
+        # The exchange before the line, as the database gives it.
+        patch(
+            "app.modules.conversation.history.recent_messages",
+            AsyncMock(return_value=saved_rows or []),
+        ),
     ):
         messages = await build_prompt_messages(
             user,
@@ -233,8 +248,6 @@ async def test_a_remember_turn_is_told_recall_saves_it():
 @pytest.mark.parametrize(
     ("line", "command"),
     [
-        ("Forget my favorite drink", "forget"),
-        ("stop mentioning my job", "mute"),
         ("Actually I live in Lisbon now, not Nairobi", "correct"),
         ("remember that I want to try cacio e pepe again", "keep"),
     ],
@@ -408,3 +421,77 @@ async def test_asking_which_option_i_picked_reads_memory_and_earlier_chats():
     plan = await _plan("which option did I pick for the database?")
     assert plan.load_memory is True
     assert plan.history_rag is True
+
+
+_DRINK = "User's favorite drink is mango juice"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "done", "says", "never"),
+    [
+        (
+            "Forget my favorite drink",
+            ChatMemoryDone(command="forget", outcome="removed", facts=(_DRINK,)),
+            [_DRINK, "you've forgotten it"],
+            [],
+        ),
+        (
+            "stop mentioning my job",
+            ChatMemoryDone(command="mute", outcome="removed", facts=("User works as a nurse",)),
+            ["stopped using", "won't bring it up"],
+            [],
+        ),
+        (
+            "Forget that I live in Paris",
+            ChatMemoryDone(command="forget", outcome="nothing"),
+            ["nothing was deleted"],
+            ["you've forgotten it"],
+        ),
+        (
+            "Forget my favorite drink",
+            ChatMemoryDone(command="forget", outcome="unavailable"),
+            ["couldn't change their saved memory just now"],
+            ["you've forgotten it"],
+        ),
+        (
+            "remember that I'm vegetarian",
+            ChatMemoryDone(command="keep", outcome="full"),
+            ["memory is full"],
+            [_SAVING],
+        ),
+    ],
+)
+async def test_a_memory_command_reply_says_only_what_was_done(line, done, says, never):
+    """H6: "Forget X" was answered "done" before anything was deleted. The forget runs
+    first, and the reply is told what it removed, or that nothing matched or changed."""
+    system = await _system_prompt(line, done=done)
+    assert prompt_memory.memory_done_note(done) in system
+    for words in says:
+        assert words in system
+    for words in never:
+        assert words not in system
+
+
+@pytest.mark.asyncio
+async def test_a_forget_under_the_spend_cap_still_forgets_and_says_so():
+    """H6: under the spend cap the post-turn pass never ran, so nothing was deleted. The
+    forget runs before the reply without the model, and no "paused" note stands in."""
+    done = ChatMemoryDone(command="forget", outcome="removed", facts=(_DRINK,))
+    apply = AsyncMock(return_value=done)
+    system = await _system_prompt(
+        "forget my favorite drink",
+        apply=apply,
+        capped=True,
+        saved_rows=[
+            SimpleNamespace(role="user", content="my favorite drink is mango juice"),
+            SimpleNamespace(role="assistant", content="Noted!"),
+            SimpleNamespace(role="user", content="forget my favorite drink"),
+        ],
+    )
+    assert apply.await_args.kwargs["spend_capped"] is True
+    assert apply.await_args.kwargs["earlier"] == (
+        "User: my favorite drink is mango juice\nAssistant: Noted!"
+    )
+    assert prompt_memory.memory_done_note(done) in system
+    assert prompt_memory.MEMORY_PAUSED_HINT not in system
