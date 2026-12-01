@@ -19,8 +19,8 @@
  * the source view and Copy keep the diagram as the model wrote it.
  */
 
-const EMOJI =
-  /(?:[0-9#*]️?⃣|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}️)(?:️|‍(?:\p{Extended_Pictographic}️?)?|\p{Emoji_Modifier})*)/gu;
+import { EMOJI } from "@/lib/emoji";
+
 /** A quoted label: its opening brackets (`>` opens the flag shape), its text (any lines), and the closing bracket after it. */
 const QUOTED_LABEL = /([[({|]+[/\\]?|>)"([\s\S]*?)"(?=[/\\]?[\])}|])/g;
 /** An unquoted label: its opening brackets (a name's `>` opens the flag shape), its text on one line (no quote, no bracket), and the closing bracket after it. */

@@ -328,8 +328,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   script; Hindi, a clip with no language, and any clip a route before failed go to
   `gpt-4o-mini-transcribe` (`speech-stt-openai-model`, ~$0.003 a minute) as before. Whisper
   wrote Amharic as garbage and misspelt Hindi, and mini wrote Amharic in Latin letters, on
-  2026-11-24. Both pass the app's language; a code OpenAI refuses (Amharic's `am`) is sent as
-  the language's name in the prompt instead. Pro, **100/day**; on Free the mic opens
+  2026-11-24. The app's language only picks the transcriber: the transcript is in the language
+  spoken. Whisper is told no language (told the app's, it translated Russian and Spanish clips
+  into English, 2026-12-01); OpenAI's transcribers get it as `language`, a hint they never
+  translated to, and a code OpenAI refuses (Amharic's `am`) is sent as nothing: a prompt naming
+  Amharic wrote spoken English in Amharic. Live dictation keeps the app's language as its hint
+  (`gpt-live-transcribe` wrote other languages as spoken). Pro, **100/day**; on Free the mic opens
   the plans (the server refuses Free with 403).
 - ✅ **Live talk (Pro)** — waveform on the composer opens a **WebRTC**
   speech-to-speech session (OpenAI Realtime `gpt-realtime-2.1`). Server VAD
@@ -365,7 +369,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   any text that is mixed: a letter of another script (symbols such as θ, Ω or º aside), or
   words of another listed language contesting it. A lead too plain to name its language by
   its words ("Divide both sides by 3.") plays in the app's language (the phone's `language`)
-  when nothing contests it. Both answer MP3. The phone sends a reply in clips (`POST
+  when nothing contests it. No voice is given an emoji (Kokoro read 🎉 as "party popper"):
+  the phone's read-aloud text drops them (`lib/emoji.ts`) and the server again before any
+  provider (`modules/speech/spoken_text.py`), sentence stops kept; a digit keycap reads as its
+  digit. Both answer MP3. The phone sends a reply in clips (`POST
   /speech/tts` lead then rest, rest bound to the lead hash so it cannot steal another
   utterance's unbilled quota): the lead is the first sentence (60-140 characters), so playback
   starts sooner, and each later clip ~120-160 characters, fetched while the one before plays.
