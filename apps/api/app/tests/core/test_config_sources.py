@@ -31,6 +31,7 @@ _DEPLOY_ONLY = {
     "STORAGE_BACKEND": "R2 in production, local disk in development",
     "R2_BUCKET": "the deployment's own bucket",
     "DAILY_GLOBAL_SPEND_USD": "production caps outside-AI spend; 0, no cap, in development",
+    "SUPPORT_EMAIL": "the deployment's own contact address, required in production",
 }
 
 

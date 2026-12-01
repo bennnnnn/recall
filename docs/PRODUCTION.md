@@ -17,14 +17,14 @@ or alert on every usage-billed account.
 |---------|--------------|-----------------|--------|-------|
 | Neon | Postgres + pgvector | Paid, usage-based, for the whole org | AWS `us-east-1` | No production database. Development uses a throwaway free database in `us-east-1`; its data does not matter. The paid one is created fresh on deploy day, and it is the first data we keep. |
 | Upstash | Redis (jobs, quota, rate limits, sign-out) | Pay as you go | `us-east-1` | No production database yet; local dev uses Homebrew Redis. |
-| Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | Not deployed. `recall-api.fly.dev` answers as an unrelated app, so the name `recall-api` may be taken: pick a free name and update `fly.toml` and the app's `EXPO_PUBLIC_API_URL`. |
+| Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | Not deployed. `recall-api.fly.dev` answers as an unrelated app, so that name is taken. `fly.toml` holds a marked placeholder, `app = "change-me-recall-api"`, the one place the name is set: create the app under a free name and put it there, and point the app's `EXPO_PUBLIC_API_URL` at it (§4). Every deploy script and the Deploy workflow refuse to run while it is the placeholder. |
 | Cloudflare R2 | Attachments | Pay as you go | Location hint: Eastern North America | Not created. |
 | OpenRouter | Chat models; Listen (Kokoro) in English, Spanish, French, Hindi, Portuguese | Prepaid credits with auto top-up | — | Dev key in `apps/api/.env`. |
 | OpenAI | Speech to text, live talk, Listen (tts-1) in Russian, Turkish, Amharic and when Kokoro fails | Pay as you go with a monthly limit | — | |
 | Tavily | Web search, reference photos | A plan sized to search volume | — | |
 | Resend | Transactional email | Free tier until volume needs more; verify the sending domain | — | |
 | RevenueCat | Pro subscription (monthly and yearly) | Free until its revenue threshold | — | |
-| Sentry | Errors (optional) | Free tier to start | — | |
+| Sentry | Errors; production boot refuses to start without `SENTRY_DSN` | Free tier to start | — | |
 | Expo EAS | Store builds, over-the-air updates | Paid only if build or update volume needs it | — | |
 | Apple Developer, Google Play | Store accounts | Apple yearly, Google once | — | |
 
@@ -47,7 +47,8 @@ or alert on every usage-billed account.
    `us-east-1`, run the migrations and confirm it shows `alembic heads` (§1).
 2. Upstash: create the production database in `us-east-1`; take its `rediss://` URL (§2).
 3. R2: bucket and token (§3).
-4. Fly: install `flyctl`, choose the app name, deploy, set every secret (§4).
+4. Fly: install `flyctl`, create the app and put its name in `fly.toml`'s `app =` line,
+   deploy, set every secret (§4).
 5. Then §4b to §8, and the owner actions at the end.
 
 ### OpenRouter privacy (owner, before launch)
@@ -129,8 +130,37 @@ from the write-ahead log); nothing in this repository takes backups.
       it, then either repoint `DATABASE_URL` (`fly secrets set`) or use
       Neon's restore of the root branch (it keeps a backup branch of the state
       it replaced). Both lose the writes made after that time.
-- [ ] Optional: a nightly `pg_dump` of the direct endpoint to storage outside
-      Neon, for a window longer than the plan's or an account-level disaster.
+- [ ] Rehearse the restore runbook ([ROLLBACK.md](ROLLBACK.md#restoring-data))
+      once before launch and then every quarter, and write the date and the time
+      it took in the table there. A restore nobody has run is a guess.
+- [ ] A copy outside Neon (plan below), for a window longer than the plan's
+      restore window or an account-level disaster (a deleted project, a locked
+      account, a provider outage). Point-in-time restore lives inside the same
+      project it protects.
+
+**Backup outside Neon (plan; nothing runs it yet).** Once a day, a job outside
+Fly and Neon dumps the production database and stores it with another provider:
+
+1. A read-only Postgres role for the dump (`CREATE ROLE backup LOGIN PASSWORD …;
+   GRANT pg_read_all_data TO backup;`), its URL kept only as the job's secret, on
+   the **direct** endpoint (`pg_dump` needs session state the pooler does not keep).
+2. A scheduled job (a GitHub Actions workflow on a cron, in the `production`
+   environment so only it reads the secret) runs `pg_dump --format=custom
+   --no-owner --no-privileges "$BACKUP_DATABASE_URL" > recall-$(date -u +%F).dump`
+   with the `pg_dump` of the server's major version, encrypts the file
+   (`age -r <public key>`; the private key lives offline with the owner, never in
+   the repository or CI), and uploads it to a bucket in a **separate account**
+   (a second Cloudflare account's R2, or Backblaze B2), never the attachments
+   bucket. The upload key may write but not delete.
+3. The bucket keeps 30 daily copies (a lifecycle rule deletes older objects).
+   That is also how long a deleted account's rows survive in backups: the privacy
+   policy and the account-deletion page must say so before this is turned on.
+4. A failed run alerts (the workflow's failure email, or a heartbeat monitor that
+   expects one ping a day: §8).
+5. The quarterly rehearsal restores the newest dump too: `pg_restore
+   --no-owner --dbname <scratch database>` into a scratch Neon branch or a local
+   Postgres with `vector` installed, then the checks in the runbook. R2
+   attachments are not in the dump (§3).
 
 ---
 
@@ -147,6 +177,20 @@ from the write-ahead log); nothing in this repository takes backups.
 - [ ] Redis holds the job stream, quota counters, rate limits and sign-out
       state. Nothing here backs it up; if Redis is lost or flushed, the worker
       recreates its consumer group by itself and queued jobs are gone
+- [ ] **Eviction off (`noeviction`).** An evicting Redis drops keys when it is
+      full, and under the `volatile-*` policies the keys with a TTL go first:
+      revoked sessions (`revoked:jti:`, `revoked:sid:`) among them, so a
+      signed-out session would work again; quota counters and chat locks too.
+      With eviction off, a full Redis refuses writes, which every caller treats
+      as Redis down (fail closed). In the Upstash console: the database →
+      Details/Configuration → **Eviction** must be **off** (it is off by
+      default; do not turn it on to "fix" a full database, raise the plan's
+      size instead). On a self-managed Redis set `maxmemory-policy noeviction`.
+      At boot each process reads the policy with `CONFIG GET
+      maxmemory-policy` (`core/redis_policy.py`): an evicting one stops a
+      production boot and warns elsewhere. Upstash may refuse `CONFIG GET`;
+      then boot logs "Redis eviction policy not readable" and the console
+      setting is the only guard, so check it when the database is created
 
 **Cached user rows.** Each API machine keeps the user rows it has read for up to
 5 minutes and checks each one, on every request and chat frame, against the
@@ -210,8 +254,9 @@ exact production web origin and only the headers used by presigned uploads.
 ## 4. Fly.io API
 
 - [ ] `fly launch` (or connect existing app to repo root; uses `apps/api/Dockerfile`)
-- [ ] Scale processes: `fly scale count app=1 worker=1` (worker is not
-      covered by `min_machines_running`; pin it or jobs stop silently)
+- [ ] Scale processes: `fly scale count app=2 worker=1`. Two app Machines
+      (`min_machines_running = 2`), so one host failure is not an outage; the
+      worker is not covered by `min_machines_running`; pin it or jobs stop silently
 - [ ] Confirm worker health:
   `fly ssh console --process-group worker -C 'curl -sf http://127.0.0.1:8001/health/ready'`
   (or check worker logs show the jobs consumer started). The worker retries
@@ -229,9 +274,11 @@ exact production web origin and only the headers used by presigned uploads.
 | `DATABASE_URL` | yes | asyncpg URL, direct Neon endpoint; not localhost |
 | `REDIS_URL` | yes | `rediss://`; not localhost |
 | `GOOGLE_CLIENT_ID` | yes | Google Sign-In (ID-token audience) |
-| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | for App Review 5.1.1(v) | A Sign in with Apple key (Apple Developer → Keys); `APPLE_PRIVATE_KEY` is the `.p8` contents. Account delete revokes the user's Apple grant with it. Unset: delete still works, boot logs a warning |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | yes (App Review 5.1.1(v)) | A Sign in with Apple key (Apple Developer → Keys); `APPLE_PRIVATE_KEY` is the `.p8` contents. Account delete revokes the user's Apple grant with it. Production boot refuses to start without all three |
 | `OPENROUTER_API_KEY` | yes | Chat + the recorded voice clip's STT in en/es/fr/pt/ru/tr (`openai/whisper-large-v3-turbo`) |
-| `OPENAI_API_KEY` | voice | Live dictation, Live Talk (WebRTC Realtime; OpenRouter has none), read-aloud, and the recorded clip in other languages or when Whisper fails (`gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` otherwise) |
+| `OPENAI_API_KEY` | yes, while voice is on | Live dictation, Live Talk (WebRTC Realtime; OpenRouter has none), read-aloud, and the recorded clip in other languages or when Whisper fails (`gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` otherwise). Production boot refuses to start without it while any of `SPEECH_LIVE_TALK_ENABLED`, `SPEECH_LIVE_DICTATION_ENABLED`, `SPEECH_TTS_ENABLED`, `SPEECH_TRANSCRIPTION_ENABLED` is on (all are by default) |
+| `SENTRY_DSN` | yes | Server errors (§8). Production boot refuses to start without it |
+| `SUPPORT_EMAIL` | yes | The contact on the legal pages (§7). Production boot refuses to start without it |
 | `CORS_ORIGINS` | yes | Explicit origins, never `*` |
 | `REVENUECAT_WEBHOOK_AUTH` | yes | Shared secret for the webhook |
 | `REVENUECAT_SECRET_KEY` | yes | REST API; every access change, TRANSFER, plan sync, hourly reconcile |
@@ -261,7 +308,7 @@ an up-to-date `main` unless `--force`.
       `main` only, and move `FLY_API_TOKEN` and `EXPO_TOKEN` there as
       environment secrets (delete the repository-level copies) so no other
       job can read them. `FLY_API_TOKEN` should be a deploy token for this app
-      (`fly tokens create deploy --app recall-api`), not a personal token.
+      (`fly tokens create deploy --app "$(./scripts/fly-app-name.sh)"`), not a personal token.
       GitHub offers environments in private repositories on Pro, Team and
       Enterprise plans, and required reviewers there only on Enterprise; on a
       plan without them the gate job and the main-only checks still apply,
@@ -279,16 +326,17 @@ What one deploy does (`fly.toml`):
 2. `strategy = "bluegreen"`: a new Machine boots next to each old one (app and
    worker), traffic moves only after the new Machines pass their health checks,
    then the old ones are stopped. The org needs room for one extra Machine per
-   group during the deploy. For a moment two workers run; job leases, dedupe
+   running Machine during the deploy (two app, one worker). For a moment two workers run; job leases, dedupe
    keys and scheduler locks make that safe.
-3. An old Machine gets Fly's stop signal (SIGINT), then `kill_timeout = 45`
-   seconds: uvicorn's `--timeout-graceful-shutdown 30` lets in-flight requests
-   and chat turns finish or stop and save, and lifespan shutdown drains
-   background work for up to 10s. The worker leaves unfinished jobs pending for
+3. An old Machine gets Fly's stop signal (`kill_signal = "SIGINT"`), then
+   `kill_timeout = 45` seconds: uvicorn's `--timeout-graceful-shutdown 30` lets
+   in-flight requests finish, chat turns get 20 s to finish and the rest are
+   stopped and saved ([Deploys and in-flight replies](#load-and-abuse-limits)),
+   and lifespan shutdown drains background work for up to 10s. The worker leaves unfinished jobs pending for
    the new worker. Keep these numbers in step in `fly.toml` and
    `apps/api/Dockerfile` (`app/tests/test_deploy_config.py` checks them).
-4. The workflow smoke-checks `https://recall-api.fly.dev` (readiness must
-   report `"redis": "ok"`). The image is labelled `git-<sha>`
+4. The workflow smoke-checks `https://<app>.fly.dev`, the name `fly.toml` sets
+   (readiness must report `"redis": "ok"`). The image is labelled `git-<sha>`
    (`fly releases --image` maps a release back to its commit).
 
 ```bash
@@ -300,14 +348,15 @@ API_URL=https://<your-api> ./scripts/verify-production.sh --live
 - [ ] Health monitor: `GET /health` (liveness) and `GET /health/ready` (Postgres;
       Redis may report `degraded` without 503 — alert on that too, §8).
       `GET /health/dependencies` answers 503 (with `Retry-After`) when either
-      Postgres or Redis is down: the phone's connection check reads it, and Fly's
-      checks never do
+      Postgres or Redis is down: the phone's connection check and the outside
+      uptime monitor (§8) read it, and Fly's checks never do
 - [ ] **Measure before launch:** `[http_service.concurrency]` is `type =
       "requests"`, `soft_limit = 150`, `hard_limit = 200` per Machine. Whether
       Fly's proxy counts each open chat WebSocket as one in-flight request for
       its whole life (so 200 idle sockets would fill the Machine and queue
       every REST call) was not confirmed from Fly's docs here. Load-test one
-      Machine with ~200 open `/ws/chat` sockets plus REST traffic and watch
+      Machine with ~200 open `/ws/chats/{id}` sockets plus REST traffic
+      (`scripts/loadtest/chat_ws.js` against staging, [SCALING.md](SCALING.md#load-test)) and watch
       Fly's proxy concurrency metrics and any 503s or queueing. If sockets count, use
       `type = "connections"` with limits sized to sockets plus REST
       connections, or scale out on `soft_limit`; do not leave it to launch day.
@@ -756,8 +805,8 @@ background, and runs the new code from the next launch.
 - [ ] Landing page live
 - [ ] Support URL for store listings
 - [ ] `SUPPORT_EMAIL` (Fly secret) set to `support@recall.com`, a mailbox you read. The privacy
-      policy, terms and account-deletion pages show it as the contact; production boot logs a
-      warning while it is empty
+      policy, terms and account-deletion pages show it as the contact; production boot refuses
+      to start while it is empty
 - [ ] `EXPO_PUBLIC_SUPPORT_EMAIL` (EAS environment variable) set to `support@recall.com` too.
       Settings → Help's Contact support emails it; a build
       without it hides that row and says support is not set up
@@ -791,8 +840,12 @@ background, and runs the new code from the next launch.
 
 ## 8. Observability and email
 
-- [ ] `SENTRY_DSN` on the API; mobile: `EXPO_PUBLIC_SENTRY_DSN` plus the upload
-      variables in [§5](#5-mobile-eas). The API traces 10% of requests
+- [ ] `SENTRY_DSN` on the API (required: production boot refuses to start
+      without it); mobile: `EXPO_PUBLIC_SENTRY_DSN` plus the upload variables in
+      [§5](#5-mobile-eas). In Sentry, add an alert rule on the API project: "a
+      new issue is created" and "an issue is seen more than 50 times in 1 hour",
+      sent to the owner's email and phone (Sentry's mobile app), so a server error
+      reaches a person and not only the dashboard. The API traces 10% of requests
       (`SENTRY_TRACES_SAMPLE_RATE`, default `0.1`; the phone also 10%). A trace is
       scrubbed like an error: no request body is read (`max_request_body_size="never"`),
       no query string, cookie or auth header is kept, and an outgoing call names only its
@@ -804,11 +857,35 @@ background, and runs the new code from the next launch.
       DuckDuckGo answered a development machine with its bot check, so a failed Tavily
       search found nothing there. If production gets the same, the fallback is no help:
       say so to the owner rather than widening the engines.
-- [ ] External uptime on the API's `/health/dependencies`, alerting on anything
-      but 200. It answers 503 when Postgres or Redis is down, which sign-in, chat
-      and quota all need. (`/health/ready`, Fly's routing check, answers 200 with
-      `"redis": "degraded"` on purpose so a Redis blip does not drain the fleet.)
-      `scripts/qa-smoke.sh --live` checks both.
+- [ ] **Outside uptime monitor** on `https://<app>.fly.dev/health/dependencies`.
+      Fly's own checks run inside Fly and alert nobody; this one runs outside and
+      pages. The endpoint answers `200 {"status":"ok"}` only when Postgres and
+      Redis both answer (sign-in, chat and quota need both), 503 with
+      `Retry-After` otherwise. It needs no token, is not rate-limited, and each
+      Machine probes its dependencies at most once per 5 s however often it is
+      asked. (`/health/ready`, Fly's routing check, answers 200 with
+      `"redis": "degraded"` on purpose so a Redis blip does not drain the fleet,
+      so it is the wrong URL to watch.) `scripts/qa-smoke.sh --live` checks both.
+      Set it up with one of:
+  - **Better Stack (Uptime)**: Monitors → Create monitor → "Alert us when the
+    URL becomes unavailable" → URL `https://<app>.fly.dev/health/dependencies`;
+    check frequency 1 minute (3 minutes on the free plan); Advanced settings →
+    request timeout 15 s, "Expected status codes" 200, recovery period 3
+    minutes, confirmation period 1 minute (one failed check alone does not
+    page); regions: at least two in North America plus one more. On-call: the
+    owner by email, push (Better Stack's app) and SMS or call.
+  - **UptimeRobot**: Add New Monitor → type **HTTP(s)** (or **Keyword**, keyword
+    `"status":"ok"`, alert when it does not exist) → URL as above; monitoring
+    interval 1 minute (5 minutes on the free plan); request timeout 15 s; alert
+    contacts: the owner's email and the UptimeRobot app's push; "notify after 2
+    failures" if the plan offers it.
+  - Then test it once: point a second, temporary monitor at
+    `https://<app>.fly.dev/health/does-not-exist` (404), confirm the page reaches
+    the phone, and delete that monitor. Add `/health` too only if you want to
+    tell "machines down" from "Postgres or Redis down" in the alert.
+  - The worker has no public URL: its health shows in Fly (next item). For a
+    page when it stops, Better Stack's heartbeat monitor can expect a ping; the
+    worker sends none today.
 - [ ] Alert on the worker's `worker-health` check (Fly metrics / Grafana). A
       failing check never restarts a Machine; the worker exits by itself (and
       `[[restart]]` brings it back) only when its jobs loop or a scheduler dies.
@@ -842,7 +919,7 @@ API_URL=https://your-api.fly.dev ./scripts/verify-production.sh --live
 
 ## Load and abuse limits
 
-Defaults are sized for one shared-CPU `app` machine. Override with Fly secrets
+Defaults are sized per shared-CPU `app` machine (two run). Override with Fly secrets
 or `[env]` only when you have a measured reason.
 
 **Memory:** the API warms `SYMPY_MAX_WORKERS` (3) SymPy workers at boot, each
@@ -882,16 +959,22 @@ index jobs at once than it has of them.
 | `ANALYTICS_EVENT_RETENTION_DAYS` | `90` | Product events older than this are counted into `product_event_daily` and deleted by an hourly worker cycle (`ANALYTICS_RETENTION_DELETE_BATCH` 5,000 rows a statement, `ANALYTICS_RETENTION_MAX_DELETES_PER_CYCLE` 200,000 a run). `0` keeps them. |
 | `JOB_TIMEOUT_SECONDS` | `900` | Deadline for one attempt of one background job. An attempt that runs out goes to the DLQ without retry. Any other failure retries later (15 s, 1 min, 4 min, 16 min, 30 min, ±20%) and goes to the DLQ after the sixth attempt. An entry delivered more than 5 times without an ack (it keeps killing the worker) also goes to the DLQ on reclaim. |
 
-**Deploys and in-flight replies.** On SIGINT/SIGTERM the API stops every chat
-turn still running the way the user's Stop does, before uvicorn's graceful wait
-(`core/shutdown.py` chains uvicorn's signal handlers; uvicorn itself runs the
-app's shutdown only after that wait). Each partial reply is saved (`completion:
-"interrupted"`) and its chat's prepare lock and finalize marker are released in
-a second or two, well inside `--timeout-graceful-shutdown` (30s) and Fly's
-`kill_timeout` (45s). A turn sent during the stop is refused with "The server is
-restarting" (`user_message_saved: false`, so the phone offers Retry). WebSockets
-close with 1012; the phone reconnects to the new machine and reloads the chat
-to pick up the saved reply. If a machine dies without the signal (OOM, host
+**Deploys and in-flight replies.** On SIGINT/SIGTERM the API drains its chat
+turns before uvicorn's graceful wait ends (`core/shutdown.py` chains uvicorn's
+signal handlers and starts `modules/chat/shutdown_drain.py`; uvicorn itself runs
+the app's shutdown only after that wait). Each turn still running gets 20 s to
+finish on its own and save in full. uvicorn closes chat WebSockets with 1012 at
+the signal, which is no Stop: the turn goes on and saves, and the phone
+reconnects to the new machine and reloads the chat until the reply lands (it
+polls for about 30 s); an SSE stream stays open and finishes on screen. A turn
+still running after 20 s is stopped the way the user's Stop does: its partial
+reply is saved (`completion: "interrupted"`) and its chat's prepare lock and
+finalize marker are released within the 8 s left before
+`--timeout-graceful-shutdown` (30s); Fly's `kill_timeout` (45s) leaves room for
+the lifespan shutdown after it. A turn sent during the stop is refused with
+"The server is restarting" (`user_message_saved: false`, so the phone offers
+Retry). Before, every turn was stopped at the signal, so every deploy cut every
+reply in progress. If a machine dies without the signal (OOM, host
 failure), the prepare lock (`chatprep:{chat}`, TTL 30s, refreshed every 10s)
 and the finalize marker (`chatfinal:{chat}`, TTL 30s) expire on their own: the
 chat answers `busy` for at most 30 seconds.
@@ -1041,12 +1124,17 @@ These cannot be finished in a PR. Track them in the app under Lists → **Launch
 4. Cloudflare R2 bucket + Fly secrets: `STORAGE_BACKEND=r2` + `R2_*`
 5. Remaining Fly secrets (JWT, OpenRouter, Google, CORS, OAuth encryption key, RevenueCat,
    `ENVIRONMENT=production`, `DEV_AUTH_ENABLED=false`, `MOCK_LLM_ENABLED=false`)
-6. `fly scale count app=1 worker=1` → `fly deploy` → `GET /health/ready`
+6. Put the Fly app's name in `fly.toml` (`app =`), then `fly scale count app=2 worker=1` →
+   deploy (Actions → Deploy) → `GET /health/ready`
 7. EAS production builds (iOS + Android) with `EXPO_PUBLIC_API_URL=https://<api>`
 8. On-device QA — [`docs/QA_MATRIX.md`](./docs/QA_MATRIX.md)
 9. Google OAuth consent screen published (sign-in only)
 10. Landing page + support URL + privacy/terms for store listings
-11. Optional: `SENTRY_DSN` on API + mobile EAS secrets
+11. `SENTRY_DSN` on the API (required) + mobile EAS secrets; Sentry alert rules and the
+    outside uptime monitor (§8)
+12. Redis eviction off in the Upstash console (§2)
+13. Rehearse the database restore and write it down ([ROLLBACK.md](ROLLBACK.md#restoring-data));
+    decide on the backup outside Neon (§1)
 
 ---
 

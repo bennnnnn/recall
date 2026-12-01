@@ -28,6 +28,7 @@ async def test_initialize_process_warms_sympy_only_for_api_roles(
         patch("app.process_bootstrap.setup_logging"),
         patch("app.process_bootstrap.init_sentry"),
         patch("app.process_bootstrap.validate_production_settings"),
+        patch("app.process_bootstrap.check_eviction_policy", AsyncMock()) as eviction,
         patch("app.process_bootstrap.setup_mcp_adapters"),
         patch("app.process_bootstrap.warmup_db_pool", AsyncMock()),
         patch("app.process_bootstrap.warm_sympy_pool", warm_sympy),
@@ -37,10 +38,12 @@ async def test_initialize_process_warms_sympy_only_for_api_roles(
         )
 
     assert warm_sympy.await_count == expected_warmups
-    # Only a process that serves chat stops its turns at the signal.
-    from app.modules.chat.finalize_registry import stop_inflight_streams
+    # Both roles read Redis's eviction policy; only a process that serves chat drains its
+    # turns at the signal.
+    eviction.assert_awaited_once()
+    from app.modules.chat.shutdown_drain import begin_stream_drain
 
-    assert (stop_inflight_streams in shutdown._callbacks) is bool(expected_warmups)
+    assert (begin_stream_drain in shutdown._callbacks) is bool(expected_warmups)
     if expected_warmups:
         from app.modules.chat.turn_prep.reading import warm_pool_worker
 
@@ -61,6 +64,7 @@ async def test_a_lane_naming_a_model_the_catalog_dropped_stops_the_process_start
         patch("app.process_bootstrap.setup_logging"),
         patch("app.process_bootstrap.init_sentry"),
         patch("app.process_bootstrap.validate_production_settings"),
+        patch("app.process_bootstrap.check_eviction_policy", AsyncMock()),
         patch("app.process_bootstrap.warmup_db_pool", warmup),
         pytest.raises(RuntimeError, match=r"ROUTING\.tool_selectors\[0\] names 'gpt-6-luna'"),
     ):
@@ -208,3 +212,29 @@ async def test_shutdown_process_one_failed_step_still_closes_the_rest():
     engine.dispose.assert_awaited_once()
     redis.aclose.assert_awaited_once()
     close_http.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_shutdown_process_waits_for_chat_streams_before_closing_pools():
+    # A turn finishing in the deploy drain still saves: the pools close after it.
+    order: list[str] = []
+    redis = redis_mock()
+    redis.aclose = AsyncMock(side_effect=lambda: order.append("redis"))
+    engine = MagicMock()
+    engine.dispose = AsyncMock(side_effect=lambda: order.append("db"))
+    with (
+        patch(
+            "app.process_bootstrap.wait_for_stream_drain",
+            AsyncMock(side_effect=lambda: order.append("streams")),
+        ),
+        patch("app.process_bootstrap.drain_background_tasks", AsyncMock()),
+        patch("app.process_bootstrap.stop_worker_runtime", AsyncMock()),
+        patch("app.process_bootstrap.engine", engine),
+        patch("app.process_bootstrap.get_redis_client", return_value=redis),
+        patch("app.process_bootstrap.aclose_pooled_clients", AsyncMock()),
+        patch("app.process_bootstrap.shutdown_sympy_executor"),
+        patch("app.process_bootstrap.shutdown.begin_stop"),
+    ):
+        await process_bootstrap.shutdown_process(stop_worker=False)
+
+    assert order == ["streams", "db", "redis"]

@@ -202,26 +202,3 @@ def test_markdown_to_html_escapes_and_only_links_safe_schemes() -> None:
     assert '<a href="mailto:x@example.com">mail</a>' in page
     assert '<a href="javascript' not in page
     assert "&lt;script&gt;" in page
-
-
-@pytest.mark.parametrize(
-    "environment, support_email, warns",
-    [
-        ("production", "", True),
-        ("production", "  ", True),
-        ("production", _SUPPORT, False),
-        ("development", "", False),
-    ],
-)
-def test_production_boot_warns_without_a_support_email(
-    caplog: pytest.LogCaptureFixture, environment: str, support_email: str, warns: bool
-) -> None:
-    """A missing contact address warns but never blocks boot."""
-    import logging
-
-    from app.content.legal import warn_if_no_support_email
-
-    settings = Settings(environment=environment, support_email=support_email)
-    with caplog.at_level(logging.WARNING, logger="app.content.legal"):
-        warn_if_no_support_email(settings)
-    assert any("SUPPORT_EMAIL" in r.getMessage() for r in caplog.records) is warns

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Iterator
 from contextlib import ExitStack
 from datetime import datetime
@@ -15,6 +14,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings, validate_production_settings
 from app.main import create_app
 from app.modules.account import lifecycle
+from app.tests.production_settings import production_settings
 
 
 def _user(*, apple_sub: str | None) -> MagicMock:
@@ -170,39 +170,9 @@ def test_user_out_says_whether_apple_signs_in():
     assert UserOut(**base, google_sub="g").model_dump()["apple_linked"] is False
 
 
-def _production(**overrides: str) -> Settings:
-    production = Settings(
-        environment="production",
-        dev_auth_enabled=False,
-        mock_llm_enabled=False,
-        jwt_secret="super-secret-key-that-is-at-least-32-chars!!",
-        google_client_id="client-id",
-        cors_origins="https://app.recall.app",
-        openrouter_api_key="sk-or-xxx",
-        revenuecat_webhook_auth="whsec-xxx",
-        revenuecat_secret_key="sk_rc_xxx",
-        storage_backend="r2",
-        r2_account_id="acct",
-        r2_access_key_id="key",
-        r2_secret_access_key="secret",
-        r2_bucket="recall",
-        daily_global_spend_usd=100.0,
-        process_role="api",
-        database_url="postgresql+asyncpg://u:pw@ep-recall.us-east-2.aws.neon.tech/recall",
-        redis_url="rediss://default:pw@relaxed-1.upstash.io:6379",
-    )
-    return production.model_copy(update=overrides)
-
-
-def test_production_boot_warns_without_the_apple_key(caplog):
-    with caplog.at_level(logging.WARNING):
-        validate_production_settings(_production())
-    assert "cannot revoke Sign in with Apple tokens" in caplog.text
-
-
-def test_production_boot_is_quiet_with_the_apple_key(caplog):
-    with caplog.at_level(logging.WARNING):
-        validate_production_settings(
-            _production(apple_team_id="T", apple_key_id="K", apple_private_key="P")
-        )
-    assert "Sign in with Apple" not in caplog.text
+def test_production_boot_refuses_without_the_apple_key():
+    """App Review 5.1.1(v): an account delete must revoke the Apple grant, so production
+    never boots without the key that does it (it only warned before)."""
+    with pytest.raises(RuntimeError, match="APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY"):
+        validate_production_settings(production_settings(apple_private_key=""))
+    validate_production_settings(production_settings())

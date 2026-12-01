@@ -13,9 +13,9 @@ is a new text of the measured size.
 
 ``logs`` reads ``turn_cost`` lines (the API log) and prints, per model, the tokens sent,
 the share the provider read from its cache and wrote to it, and the app's estimate
-against the provider's count.
+against the provider's count (FLY_APP: ``scripts/fly-app-name.sh``).
 
-    fly logs -a recall-api | uv run python -m app.tests.behavior.context_cache_eval logs
+    fly logs -a "$FLY_APP" | uv run python -m app.tests.behavior.context_cache_eval logs
     uv run python -m app.tests.behavior.context_cache_eval logs tmp/api.log
 """
 
