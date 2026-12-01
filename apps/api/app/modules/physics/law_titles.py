@@ -12,8 +12,12 @@ formula with (``services.workout.formula_heading``): "Kinetic energy formula".
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
 from app.services.workout import formula_heading, math_line
+
+if TYPE_CHECKING:
+    from app.services.law_binding.spec import FormulaSpec
 
 # Where the rule below reads wrong: a pair of quantities is not one compound noun
 # ("Frequency-period relation" is frequency and period, not a frequency period).
@@ -72,3 +76,14 @@ def laws_over(
         return rows, law_heading(law_name)
     named = zip(formulas, formula_laws, strict=True)
     return [math_line(row, law_title(law)) for row, law in named], None
+
+
+def verified_law(spec: FormulaSpec | None, formulas: tuple[str, ...]) -> str | None:
+    """The law a verified solve names for the reply's model: one heading, or, for formulas
+    that are several laws' (a network's resistance, then Ohm's law), each over its own."""
+    if spec is None:
+        return None
+    if not spec.formula_laws or len(spec.formula_laws) != len(formulas):
+        return law_heading(spec.law_name)
+    named = zip(spec.formula_laws, formulas, strict=True)
+    return "; ".join(f"{law_title(name)} over ${row}$" for name, row in named)
