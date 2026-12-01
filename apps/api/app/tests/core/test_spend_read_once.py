@@ -32,6 +32,10 @@ class _CountingRedis:
             raise RedisConnectionError("down")
         return str(self.spent)
 
+    async def set(self, *_args: Any, **_kwargs: Any) -> bool:
+        # A capped day's spend alert, once per level (``spend_alerts``): no read of spend.
+        return True
+
 
 async def _in_a_turn(redis: _CountingRedis) -> list[bool]:
     readings.begin_turn()

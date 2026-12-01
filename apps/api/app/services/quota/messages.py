@@ -110,7 +110,10 @@ def said_on_their_clock(message: str, user: User | None) -> str:
     """*message* with its "midnight UTC" on *user*'s clock (``reset_on_their_clock``)."""
     if _UTC_RESET not in message:
         return message
-    zone = user.timezone if user is not None else None
+    try:
+        zone = user.timezone if user is not None else None
+    except AttributeError:  # a caller's stand-in user with no zone: the server's words
+        zone = None
     return message.replace(_UTC_RESET, reset_on_their_clock(zone))
 
 
