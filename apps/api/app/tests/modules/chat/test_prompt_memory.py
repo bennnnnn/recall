@@ -143,6 +143,9 @@ async def _system_prompt(
     recent: list[SimpleNamespace] | None = None,
     holds_attachment: bool = False,
     done: object = None,
+    apply: AsyncMock | None = None,
+    capped: bool = False,
+    saved_rows: list[SimpleNamespace] | None = None,
 ):
     user = _user(memory=memory)
     chat = Chat(id=uuid4(), user_id=user.id, title=None)
@@ -159,9 +162,17 @@ async def _system_prompt(
 
     with (
         patch("app.modules.chat.prompt_builder._load_context_blocks", blocks),
-        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=capped)),
         # What a forget or mute did before the reply (``memory.chat_command``).
-        patch("app.modules.memory.chat_command.apply_chat_command", AsyncMock(return_value=done)),
+        patch(
+            "app.modules.memory.chat_command.apply_chat_command",
+            apply or AsyncMock(return_value=done),
+        ),
+        # The exchange before the line, as the database gives it.
+        patch(
+            "app.modules.conversation.history.recent_messages",
+            AsyncMock(return_value=saved_rows or []),
+        ),
     ):
         messages = await build_prompt_messages(
             user,
@@ -440,7 +451,7 @@ _DRINK = "User's favorite drink is mango juice"
         (
             "Forget my favorite drink",
             ChatMemoryDone(command="forget", outcome="unavailable"),
-            ["couldn't be changed just now"],
+            ["couldn't change their saved memory just now"],
             ["you've forgotten it"],
         ),
         (
@@ -466,35 +477,21 @@ async def test_a_memory_command_reply_says_only_what_was_done(line, done, says, 
 async def test_a_forget_under_the_spend_cap_still_forgets_and_says_so():
     """H6: under the spend cap the post-turn pass never ran, so nothing was deleted. The
     forget runs before the reply without the model, and no "paused" note stands in."""
-    user = _user()
-    chat = Chat(id=uuid4(), user_id=user.id, title=None)
     done = ChatMemoryDone(command="forget", outcome="removed", facts=(_DRINK,))
     apply = AsyncMock(return_value=done)
-
-    async def blocks(*_args, **_kwargs):
-        return _PromptContextBlocks("", None, [], "", chat)
-
-    with (
-        patch("app.modules.chat.prompt_builder._load_context_blocks", blocks),
-        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=True)),
-        patch("app.modules.memory.chat_command.apply_chat_command", apply),
-    ):
-        messages = await build_prompt_messages(
-            user,
-            chat.id,
-            Settings(),
-            chat=chat,
-            query_text="forget my favorite drink",
-            recent_messages=[
-                SimpleNamespace(role="user", content="my favorite drink is mango juice"),
-                SimpleNamespace(role="assistant", content="Noted!"),
-                SimpleNamespace(role="user", content="forget my favorite drink"),
-            ],
-        )
+    system = await _system_prompt(
+        "forget my favorite drink",
+        apply=apply,
+        capped=True,
+        saved_rows=[
+            SimpleNamespace(role="user", content="my favorite drink is mango juice"),
+            SimpleNamespace(role="assistant", content="Noted!"),
+            SimpleNamespace(role="user", content="forget my favorite drink"),
+        ],
+    )
     assert apply.await_args.kwargs["spend_capped"] is True
     assert apply.await_args.kwargs["earlier"] == (
         "User: my favorite drink is mango juice\nAssistant: Noted!"
     )
-    system = system_prompt(messages)
     assert prompt_memory.memory_done_note(done) in system
     assert prompt_memory.MEMORY_PAUSED_HINT not in system

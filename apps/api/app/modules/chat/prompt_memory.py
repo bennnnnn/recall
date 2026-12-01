@@ -96,18 +96,17 @@ MEMORY_MUTED_NOTE = (
     "it up."
 )
 MEMORY_FORGET_NOTHING_NOTE = (
-    "This message asks you to forget something, but no saved fact is what it names, so "
-    "nothing was deleted. Say you don't have that saved (their memory is in Settings → "
-    "Memory); never say you forgot or deleted it."
+    "No saved fact is what you were asked to forget, so nothing was deleted. Say you don't "
+    "have that saved (their memory is in Settings → Memory); never say you forgot or "
+    "deleted it."
 )
 MEMORY_MUTE_NOTHING_NOTE = (
-    "This message asks you to stop bringing something up. No saved fact is what it names, "
-    "so nothing saved changed; say in a few words that you won't bring it up."
+    "No saved fact is what you were asked to stop bringing up, so nothing saved changed; "
+    "say in a few words that you won't bring it up."
 )
 MEMORY_CHANGE_UNAVAILABLE_NOTE = (
-    "This message asks to change their saved memory, but it couldn't be changed just now. "
-    "Say so in a few words, and that they can do it in Settings → Memory; never say it was "
-    "forgotten or changed."
+    "Recall couldn't change their saved memory just now, as asked. Say so in a few words, "
+    "and that they can do it in Settings → Memory; never say it was forgotten or changed."
 )
 MEMORY_FULL_NOTE = (
     "Their memory is full, so what this message asks you to remember can't be saved. Say so "
@@ -291,7 +290,7 @@ async def _spend_capped(settings: Settings) -> bool:
     try:
         return bool(await quota_service.global_spend_exceeded(get_redis_client(), settings))
     except Exception:
-        logger.debug("spend-cap read for a memory command failed", exc_info=True)
+        logger.info("spend-cap read for a memory command failed", exc_info=True)
         return False
 
 
@@ -309,7 +308,7 @@ async def _earlier_exchange(chat_id: UUID, recent: Sequence[Any] | None) -> str:
             async with SessionLocal() as session:
                 recent = await conversation_history.recent_messages(session, chat_id, limit=3)
         except Exception:
-            logger.debug("earlier exchange read failed chat_id=%s", chat_id, exc_info=True)
+            logger.info("earlier exchange read failed chat_id=%s", chat_id, exc_info=True)
             return ""
     said = [
         (str(getattr(m, "role", "")), str(getattr(m, "content", "") or ""))

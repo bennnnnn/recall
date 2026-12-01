@@ -47,8 +47,8 @@ logger = logging.getLogger(__name__)
 ChatMemoryOutcome = Literal["removed", "nothing", "unavailable", "full"]
 
 # How long a chat line waits for another memory write (the last turn's pass) to finish.
-_LOCK_TRIES = 12
-_LOCK_WAIT_SECONDS = 0.25
+LOCK_TRIES = 12
+LOCK_WAIT_SECONDS = 0.25
 
 
 @dataclass(frozen=True)
@@ -97,7 +97,7 @@ async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:
         async with SessionLocal() as session:
             rows = await memories_repo.list_for_user(session, user.id, include_muted=False)
     except Exception:
-        logger.debug("Memory cap read failed user_id=%s", user.id, exc_info=True)
+        logger.info("Memory cap read failed user_id=%s", user.id, exc_info=True)
         return None
     if len(rows) < settings.memory_active_fact_cap:
         return None
@@ -150,15 +150,15 @@ async def _remove(
 
 
 async def _lock(user_id: UUID) -> str | None:
-    for attempt in range(_LOCK_TRIES):
+    for attempt in range(LOCK_TRIES):
         try:
             token = await locks.take_memory_write_lock(user_id)
         except RedisUnavailableError:
             return None
         if token:
             return token
-        if attempt < _LOCK_TRIES - 1:
-            await asyncio.sleep(_LOCK_WAIT_SECONDS)
+        if attempt < LOCK_TRIES - 1:
+            await asyncio.sleep(LOCK_WAIT_SECONDS)
     return None
 
 

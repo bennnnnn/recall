@@ -203,6 +203,10 @@ HINTS: dict[str, str] = {
     "broad_self": pc.BROAD_SELF_ANSWER_HINT,
     # What Recall does after the reply with a remember, forget, mute or correction line.
     **{f"memory_{command}": note for command, note in prompt_memory.MEMORY_COMMAND_NOTES.items()},
+    # A forget or mute is done before the reply; the harness's store is empty, so its note
+    # says nothing saved matched (``prompt_memory.memory_done_note``).
+    "memory_forget": prompt_memory.MEMORY_FORGET_NOTHING_NOTE,
+    "memory_mute": prompt_memory.MEMORY_MUTE_NOTHING_NOTE,
 }
 
 USER_NAME = "Bini"

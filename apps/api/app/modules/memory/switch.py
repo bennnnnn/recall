@@ -30,4 +30,4 @@ def sensitive_memory_on(user: User | None) -> bool:
     A row built in code and not saved yet has ``None``, which takes the column's default:
     off. So does an account the turn has not loaded.
     """
-    return user is not None and getattr(user, "memory_include_sensitive", None) is True
+    return user is not None and user.memory_include_sensitive is True

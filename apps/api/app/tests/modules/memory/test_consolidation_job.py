@@ -36,6 +36,7 @@ def _fact(
         updated_at=datetime.now(UTC),
         embedding=None,
         embedding_text_hash=None,
+        slot=None,
     )
 
 
@@ -211,7 +212,7 @@ async def test_consolidate_merges_near_duplicate_pair():
 async def test_consolidate_keeps_both_when_merge_drops_anchors():
     """A merge that loses the names keeps both facts; it never deletes the other one."""
     user_id = uuid4()
-    keep = _fact(text="Bini works at Hooh as a designer on the Atlas team today.")
+    keep = _fact(text="Bini works at Hooh as a designer on the Atlas team.")
     extra = _fact(text="Bini works at Hooh as a designer on the Atlas team now.")
     merged = MemorySectionItem(same=True, type="profile", summary="Bini.", confidence=0.9)
     apply = AsyncMock()

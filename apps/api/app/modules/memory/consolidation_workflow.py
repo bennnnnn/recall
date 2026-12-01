@@ -63,7 +63,7 @@ class _Pair:
 
 
 def _slot(fact: Memory) -> str | None:
-    return answered_slot(getattr(fact, "slot", None), fact.text)
+    return answered_slot(fact.slot, fact.text)
 
 
 def _duplicate_pairs(facts: list[Memory], distinct: frozenset[str] = frozenset()) -> list[_Pair]:

@@ -70,7 +70,7 @@ def _memory(rows, *, model=None, lock="token"):
         patch.object(chat_command, "apply_memory_facts", AsyncMock(side_effect=apply)) as applied,
         patch.object(chat_command.locks, "take_memory_write_lock", take),
         patch.object(chat_command.locks, "release_memory_write_lock", AsyncMock()),
-        patch.object(chat_command, "_LOCK_WAIT_SECONDS", 0),
+        patch.object(chat_command, "LOCK_WAIT_SECONDS", 0),
         patch.object(
             chat_command.memory_llm, "instruct_memory", AsyncMock(return_value=model)
         ) as instruct,
