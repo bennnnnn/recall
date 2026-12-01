@@ -1,7 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 from uuid import UUID
 
@@ -15,7 +15,7 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
 from app.core.validation import normalize_avatar_url
-from app.exceptions import AuthenticationError, RedisUnavailableError
+from app.exceptions import AuthenticationError, OpenCallsUnconfirmedError, RedisUnavailableError
 from app.gateways import apple_revoke
 from app.models.orm import User
 from app.modules import memory as memory_service
@@ -279,19 +279,31 @@ async def sweep_deleted_account(
     drops the keys and the jobs that would end them, and the deleted account's phone
     cannot. Then ends every session, drops the cached follow-up questions, every Redis key
     and job naming the user, and every stored object left under its prefix. Each step is
-    idempotent and a failure retries the job (a hang-up OpenAI does not confirm too, before
-    anything is purged). Raises ``JobSkipped`` while the account exists: the backstop of a
-    delete that rolled back must leave it alone.
+    idempotent and a failure retries the job. A hang-up OpenAI does not confirm purges the
+    rest anyway, keeps what ends that call, and retries. Raises ``JobSkipped`` while the
+    account exists: the backstop of a delete that rolled back must leave it alone.
     """
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
-    await hang_up_calls(redis, settings, user_id)
+    open_calls: OpenCallsUnconfirmedError | None = None
+    try:
+        await hang_up_calls(redis, settings, user_id)
+    except OpenCallsUnconfirmedError as exc:
+        # The purge still runs: only the keys that find those calls and the jobs that
+        # hang them up stay, so OpenAI refusing a hang-up never keeps the account's data.
+        open_calls = exc
+    keep_keys = open_calls.keys if open_calls else ()
+    keep_jobs = open_calls.job_types if open_calls else frozenset()
     await tokens_service.purge_user_sessions(redis, user_id, settings)
     await chats_service.forget_follow_up_questions(redis, reply_ids)
-    await purge_user_redis_keys(redis, user_id)
-    await purge_user_jobs(redis, user_id, keep_types=frozenset({SWEEP_JOB, SWEEP_BACKSTOP_JOB}))
+    await purge_user_redis_keys(redis, user_id, keep=keep_keys)
+    await purge_user_jobs(
+        redis, user_id, keep_types=frozenset({SWEEP_JOB, SWEEP_BACKSTOP_JOB, *keep_jobs})
+    )
     await attachments_service.sweep_account_storage(settings, user_id)
+    if open_calls is not None:
+        raise open_calls
 
 
 # Kept after a delete: the cutoff that keeps the deleted account's already
@@ -318,8 +330,9 @@ async def erase_user_rows(
     return storage_keys
 
 
-async def purge_user_redis_keys(redis: Redis, user_id: UUID) -> int:
-    """Delete every Redis key that names a deleted user. Returns the count.
+async def purge_user_redis_keys(redis: Redis, user_id: UUID, *, keep: Collection[str] = ()) -> int:
+    """Delete every Redis key that names a deleted user, but those in ``keep``. Returns
+    the count.
 
     Memory caches, reminder and settings cards, web-search and voice
     lookups, usage counters and history-scan state are all keyed by user id.
@@ -332,7 +345,7 @@ async def purge_user_redis_keys(redis: Redis, user_id: UUID) -> int:
     removed = 0
     async for raw in redis.scan_iter(match=f"*{needle}*", count=_PURGE_SCAN_COUNT):
         key = raw.decode() if isinstance(raw, bytes) else str(raw)
-        if key.startswith(_KEEP_AFTER_DELETE_PREFIXES) or needle not in key:
+        if key.startswith(_KEEP_AFTER_DELETE_PREFIXES) or needle not in key or key in keep:
             continue
         batch.append(key)
         if len(batch) >= _PURGE_BATCH:

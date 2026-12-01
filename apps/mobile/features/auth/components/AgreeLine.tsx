@@ -4,7 +4,8 @@
  * and Privacy Policy", with the two names as links in the sentence. It is one translated
  * string whose links are marked `<terms>…</terms>` and `<privacy>…</privacy>`, so each
  * language keeps its own word order; the pieces wrap centred, and each link is a 44pt
- * target. The sign-in tap above it is the account's AI-data consent (`features/auth/api.ts`).
+ * target. A new account then gives its AI-data consent with one tap on the consent screen
+ * (`AiConsentScreen`, `features/auth/api.ts`).
  */
 import {
   Pressable,

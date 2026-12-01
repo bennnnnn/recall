@@ -15,9 +15,10 @@ import fakeredis.aioredis
 import pytest
 
 from app.core.config import Settings
+from app.exceptions import OpenCallsUnconfirmedError
 from app.modules.account import lifecycle
 from app.modules.speech import account_calls
-from app.modules.speech.account_calls import OpenCallsUnconfirmedError, hang_up_account_calls
+from app.modules.speech.account_calls import hang_up_account_calls
 from app.tests.fakes import FakeSessionCM, fake_session
 
 _SETTINGS = Settings(openai_api_key="sk-test")
@@ -53,10 +54,12 @@ async def test_an_unconfirmed_hang_up_raises_and_keeps_the_call_for_the_retry() 
     await redis.set(f"livetalk_call:{user_id}:sess-a", "rtc_talk")
     with (
         patch(_GATEWAY, AsyncMock(return_value="failed")),
-        pytest.raises(OpenCallsUnconfirmedError),
+        pytest.raises(OpenCallsUnconfirmedError) as unconfirmed,
     ):
         await hang_up_account_calls(redis, _SETTINGS, user_id)
     assert await redis.get(f"livetalk_call:{user_id}:sess-a") == "rtc_talk"
+    assert unconfirmed.value.keys == (f"livetalk_call:{user_id}:sess-a",)
+    assert unconfirmed.value.job_types == {"live_talk_hangup", "dictation_hangup"}
 
 
 @pytest.mark.asyncio
@@ -92,23 +95,33 @@ async def test_the_sweep_hangs_up_before_it_purges_anything() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_sweep_whose_hang_up_is_unconfirmed_purges_nothing_and_retries() -> None:
+async def test_a_sweep_whose_hang_up_is_unconfirmed_still_purges_and_keeps_the_call() -> None:
+    """OpenAI refusing a hang-up never keeps a deleted account's data: everything is purged
+    but the key that finds the call and the jobs that hang it up, and the sweep retries."""
     session = fake_session()
-    purge = AsyncMock()
+    user_id = uuid4()
+    redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
+    call_key = f"livetalk_call:{user_id}:sess-a"
+    await redis.set(call_key, "rtc_talk")
+    await redis.set(f"memory_block:{user_id}", "secret facts")
+    jobs = AsyncMock()
+    unconfirmed = OpenCallsUnconfirmedError((call_key,), frozenset({"live_talk_hangup"}))
     with (
         patch.object(lifecycle, "SessionLocal", lambda: FakeSessionCM(session)),
         patch.object(lifecycle.users_repo, "get_by_id", AsyncMock(return_value=None)),
-        patch.object(lifecycle, "purge_user_redis_keys", purge),
+        patch.object(lifecycle.tokens_service, "purge_user_sessions", AsyncMock()),
+        patch.object(lifecycle, "purge_user_jobs", jobs),
+        patch.object(lifecycle.attachments_service, "sweep_account_storage", AsyncMock()) as files,
         pytest.raises(OpenCallsUnconfirmedError),
     ):
         await lifecycle.sweep_deleted_account(
-            _SETTINGS,
-            AsyncMock(),
-            uuid4(),
-            [],
-            hang_up_calls=AsyncMock(side_effect=OpenCallsUnconfirmedError("1")),
+            _SETTINGS, redis, user_id, [], hang_up_calls=AsyncMock(side_effect=unconfirmed)
         )
-    purge.assert_not_awaited()
+    assert await redis.get(call_key) == "rtc_talk"
+    assert await redis.get(f"memory_block:{user_id}") is None
+    assert jobs.await_args is not None
+    assert "live_talk_hangup" in jobs.await_args.kwargs["keep_types"]
+    files.assert_awaited_once()
 
 
 @pytest.mark.asyncio

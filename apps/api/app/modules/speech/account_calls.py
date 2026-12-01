@@ -16,6 +16,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 
 from app.core.config import Settings
+from app.exceptions import OpenCallsUnconfirmedError
 from app.modules.speech import dictation, live_call
 
 _SCAN_COUNT = 500
@@ -23,15 +24,12 @@ _SCAN_COUNT = 500
 HangUp = Callable[[Redis, Settings, UUID, str], Awaitable[bool]]
 
 
-class OpenCallsUnconfirmedError(Exception):
-    """OpenAI did not confirm a hang-up; the sweep retries before it purges anything."""
-
-
 async def hang_up_account_calls(redis: Redis, settings: Settings, user_id: UUID) -> None:
     """Hang up every live talk call and live dictation the account has open.
 
-    Raises ``OpenCallsUnconfirmedError`` while OpenAI does not confirm one, so the job
-    retries (each hang-up is idempotent) and the keys that find the call stay meanwhile.
+    Raises ``OpenCallsUnconfirmedError`` while OpenAI does not confirm one, naming the keys
+    that find those calls and the jobs that end them: the sweep keeps both and purges the
+    rest, and the job retries (each hang-up is idempotent).
     """
     unconfirmed: list[str] = []
     kinds: tuple[tuple[str, HangUp], ...] = (
@@ -43,6 +41,8 @@ async def hang_up_account_calls(redis: Redis, settings: Settings, user_id: UUID)
             key = raw.decode() if isinstance(raw, bytes | bytearray) else str(raw)
             session_id = key.rsplit(":", 1)[-1]
             if not await hang_up(redis, settings, user_id, session_id):
-                unconfirmed.append(session_id)
+                unconfirmed.append(key)
     if unconfirmed:
-        raise OpenCallsUnconfirmedError(f"{len(unconfirmed)} call(s) not confirmed over")
+        raise OpenCallsUnconfirmedError(
+            tuple(unconfirmed), frozenset({live_call.HANGUP_JOB, dictation.HANGUP_JOB})
+        )

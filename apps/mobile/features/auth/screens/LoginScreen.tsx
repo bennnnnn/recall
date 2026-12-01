@@ -215,8 +215,8 @@ function SignInActions({ s, theme }: { s: Styles; theme: Theme }) {
         </>
       )}
 
-      {/* A tap agrees to what this line says: outside AI services answer, and the Terms and
-          Privacy Policy (features/auth/api.ts sends it with the sign-in). */}
+      {/* What signing in agrees to: outside AI services answer, and the Terms and Privacy
+          Policy. A new account's AI-data consent is its own tap on the consent screen. */}
       <AgreeLine style={s.consentLine} linkStyle={s.link} />
     </View>
   );

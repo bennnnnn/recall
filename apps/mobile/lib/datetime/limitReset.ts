@@ -10,9 +10,15 @@ export function nextLimitReset(now: Date = new Date()): Date {
   return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
 }
 
-/** The next renewal on the user's clock ("7:00 PM", "19:00"). */
+/**
+ * The next renewal on the user's clock: its time when that is later today ("7:00 PM"), and
+ * the day too when it falls on the user's next day ("Tue 7:00 PM"). New York at 8:30 PM
+ * read "after 7:00 PM", a time already past.
+ */
 export function limitResetTime(now: Date = new Date()): string {
-  return formatDate(nextLimitReset(now), "time");
+  const reset = nextLimitReset(now);
+  const today = formatDate(reset, "weekdayDate") === formatDate(now, "weekdayDate");
+  return formatDate(reset, today ? "time" : "weekdayTime");
 }
 
 /**
