@@ -201,10 +201,17 @@ async def renew(redis: Redis, settings: Settings, user: User, session_id: str) -
     if not left:
         raise _ended()
     await live_talk_service.keep_realtime_session(redis, user.id, session_id, seconds_left=left)
-    if await redis.get(_call_key(user.id, session_id)) is not None:
+    call_id = await redis.get(_call_key(user.id, session_id))
+    if call_id is not None:
         await redis.expire(_call_key(user.id, session_id), _call_id_ttl(left))
-        # The connect's job finds time left and leaves the call to this one.
-        await _schedule_lease_end(redis, user.id, session_id, left)
+        try:
+            # The connect's job finds time left and leaves the call to this one.
+            await _schedule_lease_end(redis, user.id, session_id, left)
+        except Exception:
+            # Without this job nothing ends the call once the phone goes silent.
+            logger.exception("live_talk_hangup could not be moved; ending the call")
+            await _hang_up_now(settings, _text(call_id))
+            raise _ended() from None
     return left
 
 

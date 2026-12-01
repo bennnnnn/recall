@@ -374,7 +374,8 @@ the app shows the store's localized price from the RevenueCat offering.
 
 Minutes count per **billing month**: the month that starts on the day the paid period
 started (`users.plan_period_started_at`, the entitlement's `purchase_date` from RevenueCat's
-subscriber record, saved by the webhook, the app-open sync and the hourly reconcile; every
+subscriber record, saved by the webhook, the sync after a purchase or restore, and the hourly
+reconcile, which also catches a renewal whose webhook was lost; every
 month of a yearly plan too), 60 a month (`MONTHLY_LIVE_TALK_MINUTES_PRO`). A free trial
 (`period_type` `trial`, `users.plan_trial`) gets `LIVE_TALK_TRIAL_MINUTES` (10) for the whole
 trial; its first paid month starts fresh. An account the store named no period for falls

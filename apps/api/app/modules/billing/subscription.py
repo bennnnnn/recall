@@ -147,6 +147,20 @@ async def sync_user_plan_from_revenuecat(
     return updated
 
 
+async def save_plan_period(session: AsyncSession, user_id: UUID, period: PlanPeriod) -> bool:
+    """Save an unchanged plan's new period (a renewal, a trial that converted) when the
+    row does not hold it; True when it changed. The reconcile's catch-up for a lost
+    webhook: without it a paying user kept a trial's allowance."""
+    user = await users_repo.get_by_id(session, user_id)
+    if user is None:
+        return False
+    changes = _period_changes(user, period)
+    if not changes:
+        return False
+    await users_repo.update(session, user, **changes)
+    return True
+
+
 async def apply_plan_for_app_user_id(
     session: AsyncSession,
     app_user_id: str,

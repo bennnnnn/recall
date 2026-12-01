@@ -176,6 +176,13 @@
    "message": "Voice is temporarily unavailable. Try again later."
   }
  },
+ "user_spend_cap": {
+  "status": 429,
+  "detail": {
+   "code": "user_spend_cap",
+   "message": "You've reached today's usage limit for your account. It resets after midnight UTC."
+  }
+ },
  "live_talk_not_configured": {
   "status": 503,
   "detail": {

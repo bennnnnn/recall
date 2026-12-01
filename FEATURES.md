@@ -1816,7 +1816,7 @@ drawer FTS search ✅.
 |---------|----------|
 | Live dictation: WebRTC → OpenAI Realtime transcription (`gpt-live-transcribe`) → words in the composer as spoken; server-minted secret, one daily slot a take, server hang-up at 45 s + 15 s. Fallback: record → Whisper Large V3 Turbo on OpenRouter for en/es/fr/pt/ru/tr, `gpt-4o-transcribe` for Amharic, `gpt-4o-mini-transcribe` for Hindi, no language and failures (app-language hint, no-speech gate) | Real-phone check of the live path (dev build); Amharic quality on real speech |
 | Live Talk WebRTC + OpenAI `gpt-realtime-2.1` (Pro, 60 min/month; server VAD, physical-device barge-in, bounded read-only tools; Schedule snapshot + clocked reminder persist off audio path). Needs `OPENAI_API_KEY`. | Physical-device echo/interruption checks; heard-word transcript alignment |
-| Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip charged to the day's tokens by length) | — |
+| Device TTS + cloud TTS (`POST /speech/tts` lead/rest JSON; each clip counted by its characters against the day's read-aloud allowance, `daily_speech_tts`) | — |
 
 ### Cost guards (recent)
 | Guard | Free | Pro |

@@ -348,7 +348,7 @@ def register_all() -> None:
     register(
         account_lifecycle.SWEEP_BACKSTOP_JOB, _handle_storage_sweep, done_ttl_seconds=_ONCE_A_DAY
     )
-    # Ends a live talk call when its reserved minutes run out, or after /live/end could
+    # Ends a live talk call when its lease runs out unrenewed, or after /live/end could
     # not confirm the hang-up; it retries until OpenAI does (speech.live_call).
     register(live_call.HANGUP_JOB, live_call.handle_hangup_job)
     # Ends a live dictation at its time limit, or after the phone's stop could not confirm

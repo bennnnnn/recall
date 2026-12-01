@@ -232,3 +232,27 @@ async def test_renew_of_an_ended_call_is_refused(fake_redis) -> None:
     with pytest.raises(live_call.SpeechRefusedError) as refused:
         await live_call.renew(fake_redis, _SETTINGS, _user("pro"), "gone")
     assert refused.value.code == "live_talk_session_ended"
+
+
+@pytest.mark.asyncio
+async def test_a_renewal_whose_hangup_cannot_be_queued_ends_the_call(
+    fake_redis, monkeypatch
+) -> None:
+    # The lease was extended: with no job for its new end, a silent phone's call would run.
+    clock = _Clock()
+    monkeypatch.setattr(live_talk, "now_ms", clock)
+    user = _user("pro")
+    await _mint(fake_redis, user.id)
+    await fake_redis.set(f"livetalk_call:{user.id}:call-1", "rtc_1")
+    clock.advance(60)
+    hang_up = AsyncMock(return_value="ended")
+    with (
+        patch.object(live_call.jobs, "schedule_job", AsyncMock(side_effect=ConnectionError)),
+        patch.object(live_call.quota_service, "live_talk_cycle") as cycle,
+        patch.object(live_call.openai_speech_gateway, "hangup_realtime_call", hang_up),
+    ):
+        cycle.return_value = SimpleNamespace(allowance_seconds=600)
+        with pytest.raises(live_call.SpeechRefusedError) as refused:
+            await live_call.renew(fake_redis, _SETTINGS, user, "call-1")
+    assert refused.value.code == "live_talk_session_ended"
+    hang_up.assert_awaited_once_with(_SETTINGS, "rtc_1")

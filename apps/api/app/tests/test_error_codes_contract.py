@@ -30,7 +30,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from app.core.config import Settings
 from app.core.db import get_db
 from app.core.deps import get_current_user, get_settings_dep
-from app.core.spend_counter import MICRO_USD_PER_USD, spend_key
+from app.core.spend_counter import MICRO_USD_PER_USD, bind_spender, spend_key, user_spend_key
 from app.gateways.openai_speech_gateway import RealtimeClientSecretResult
 from app.main import create_app
 from app.models.orm import User
@@ -43,12 +43,17 @@ FIXTURE = Path(__file__).resolve().parents[4] / "docs" / "fixtures" / "error_cod
 _AUTH = {"Authorization": "Bearer tok"}
 
 
-def _client(user: Any, settings: Settings | None = None) -> TestClient:
+def _client(user: Any, settings: Settings | None = None, *, spender: bool = False) -> TestClient:
     async def db() -> Any:
         yield SimpleNamespace(refresh=AsyncMock(), commit=AsyncMock())
 
+    async def signed_in() -> Any:
+        # As ``get_current_user`` does: the request's costs are this user's.
+        bind_spender(user.id, user.plan)
+        return user
+
     app = create_app()
-    app.dependency_overrides[get_current_user] = lambda: user
+    app.dependency_overrides[get_current_user] = signed_in if spender else lambda: user
     app.dependency_overrides[get_db] = db
     app.dependency_overrides[get_settings_dep] = lambda: settings or Settings()
     return TestClient(app)
@@ -112,10 +117,14 @@ def _presign(
 
 
 def _transcribe(
-    *, at_daily_cap: bool = False, allowed: bool = True, spend_capped: bool = False
+    *,
+    at_daily_cap: bool = False,
+    allowed: bool = True,
+    spend_capped: bool = False,
+    user_capped: bool = False,
 ) -> Any:
     """POST /speech/transcribe for a Pro user, at the day's cap or past the minute's rate,
-    or with the day's global spend cap reached."""
+    with the day's global spend cap reached, or at the user's own daily ceiling."""
     user = _user()
     user.plan = "pro"
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -125,6 +134,8 @@ def _transcribe(
         asyncio.run(_seed(fake_redis, key, cap))
     if spend_capped:
         asyncio.run(_seed(fake_redis, spend_key(), 2 * MICRO_USD_PER_USD))
+    if user_capped:
+        asyncio.run(_seed(fake_redis, user_spend_key(user.id), 6 * MICRO_USD_PER_USD))
     with (
         patch("app.modules.speech.api.get_redis_client", return_value=fake_redis),
         patch(
@@ -133,7 +144,7 @@ def _transcribe(
         ),
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
     ):
-        return _client(user, Settings(daily_global_spend_usd=1.0)).post(
+        return _client(user, Settings(daily_global_spend_usd=1.0), spender=user_capped).post(
             "/speech/transcribe",
             headers=_AUTH,
             json={"audio_base64": base64.b64encode(b"audio").decode(), "filename": "a.m4a"},
@@ -527,6 +538,8 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "dictation_rate_limited": _refusal(_transcribe(allowed=False)),
         # Every voice request at the day's spend cap: dictation, live talk's session and saves.
         "voice_spend_cap": _refusal(_transcribe(spend_capped=True)),
+        # The user's own day's ceiling (Pro $5): theirs alone, said as their limit.
+        "user_spend_cap": _refusal(_transcribe(user_capped=True)),
         "live_talk_not_configured": _refusal(_live_talk_unconfigured()),
         "live_talk_minutes_used": _refusal(_live_talk("/speech/live/session", minutes_used=True)),
         "live_talk_rate_limited": _refusal(_live_talk("/speech/live/session", rate_limited=True)),
