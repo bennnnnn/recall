@@ -129,6 +129,10 @@ LIMITS: dict[str, _Limit] = {
         over="rate_limited",
         redis_at=("app.modules.images.api.get_redis_client",),
     ),
+    "shared links": _Limit(
+        send=lambda c: c.post(f"/chats/{_CHAT_ID}/share", headers=_AUTH),
+        over="rate_limited",
+    ),
     "product analytics": _Limit(
         send=lambda c: c.post(
             "/analytics/events",
@@ -218,6 +222,7 @@ def test_every_route_limit_is_listed() -> None:
         "modules/images/api.py",  # the composer's image intent
         "modules/link_preview/api.py",
         "modules/memory/api.py",
+        "modules/sharing/api.py",  # shared links made, per hour
         "modules/speech/gates.py",  # dictation, speech, live talk's session
         "modules/speech/realtime.py",  # live talk saves and lookups
     ]

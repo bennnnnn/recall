@@ -23,6 +23,10 @@ jest.mock("@/features/chat/model/exportMessagePdf", () => ({
   exportConversationAsPdf: (title: string | null, messages: unknown[], onSharing?: () => void) => mockPdf(title, messages, onSharing),
 }));
 jest.mock("@/features/chat/drawer/drawer", () => ({ abandonActiveChatIfDeleted: jest.fn() }));
+const mockShareChatLink = jest.fn(async () => {});
+jest.mock("@/features/sharing/model/shareChatLink", () => ({
+  shareChatLink: (...args: unknown[]) => mockShareChatLink(...(args as [])),
+}));
 jest.mock("@/lib/haptics", () => ({
   ...jest.requireActual("@/lib/haptics"),
   notifyDestructive: (...args: unknown[]) => mockDestructive(...args),
@@ -79,12 +83,25 @@ it("ignores failed rename completion after account switch", async () => {
   expect(current.renameVisible).toBe(false);
 });
 
-it("shares the long-pressed chat as text straight through the OS share menu", async () => {
+it("shares a link to the long-pressed chat", async () => {
+  await render(<Probe />);
+  await act(async () => { current.showRowMenu(chat); });
+  await act(async () => { current.openShareChat(); });
+  expect(current.menuChat).toBeNull();
+  expect(mockShareChatLink).toHaveBeenCalledWith(
+    "token",
+    { id: "one", title: "Original" },
+    expect.objectContaining({ current: expect.any(Function) }),
+  );
+  expect(mockShare).not.toHaveBeenCalled();
+});
+
+it("exports the long-pressed chat as text straight through the OS share menu", async () => {
   // The user wants the share sheet with contacts and apps, not one of Recall's first (2026-11-07).
   (api.listAllMessages as jest.Mock).mockResolvedValueOnce([]);
   await render(<Probe />);
   await act(async () => { current.showRowMenu(chat); });
-  await act(async () => { current.openShareChat(); });
+  await act(async () => { current.exportChatText(); });
   expect(current.menuChat).toBeNull();
   expect(api.listAllMessages).toHaveBeenCalledWith("token", "one");
   expect(mockShare).toHaveBeenCalledTimes(1);
@@ -127,7 +144,7 @@ it.each([
   (api.listAllMessages as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
   const view = await render(<Probe />);
   await act(async () => { current.showRowMenu(chat); });
-  await act(async () => { current.openShareChat(); });
+  await act(async () => { current.exportChatText(); });
   await change(view);
   await act(async () => { finish([{ content: "private" }]); });
   expect(mockShare).not.toHaveBeenCalled();

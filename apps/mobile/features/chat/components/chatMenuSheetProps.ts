@@ -5,6 +5,7 @@ type MenuActions = {
   menuVisible: boolean;
   setMenuVisible: (visible: boolean) => void;
   onShareFromMenu: () => void;
+  onExportTextFromMenu: () => void;
   onExportPdfFromMenu: () => void;
   onRenameFromMenu: () => void;
   onTogglePinFromMenu: () => void;
@@ -28,6 +29,7 @@ export function chatMenuSheetProps(
     menuVisible: actions.menuVisible,
     onCloseMenu: () => actions.setMenuVisible(false),
     onShare: actions.onShareFromMenu,
+    onExportText: actions.onExportTextFromMenu,
     onExportPdf: actions.onExportPdfFromMenu,
     onRename: actions.onRenameFromMenu,
     onTogglePin: actions.onTogglePinFromMenu,

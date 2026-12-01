@@ -13,6 +13,7 @@ export type ChatScreenMenuSheetsProps = {
   archived: boolean;
   onCloseMenu: () => void;
   onShare: () => void;
+  onExportText: () => void;
   onExportPdf: () => void;
   onRename: () => void;
   onTogglePin: () => void;
@@ -33,6 +34,7 @@ export function ChatScreenMenuSheets({
   archived,
   onCloseMenu,
   onShare,
+  onExportText,
   onExportPdf,
   onRename,
   onTogglePin,
@@ -54,6 +56,7 @@ export function ChatScreenMenuSheets({
         archived={archived}
         onClose={onCloseMenu}
         onShare={onShare}
+        onExportText={onExportText}
         onExportPdf={onExportPdf}
         onRename={onRename}
         onTogglePin={onTogglePin}

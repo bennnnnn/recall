@@ -47,6 +47,10 @@ jest.mock("@/lib/share/text", () => ({ presentShareSheet: (options: { message: s
 jest.mock("@/lib/haptics", () => ({
   tap: jest.fn(),
 }));
+const mockShareChatLink = jest.fn(async () => {});
+jest.mock("@/features/sharing/model/shareChatLink", () => ({
+  shareChatLink: (...args: unknown[]) => mockShareChatLink(...(args as [])),
+}));
 
 const mockReportFailure = jest.fn();
 jest.mock("@/lib/sentry", () => ({
@@ -135,9 +139,7 @@ describe("useChatActions", () => {
     );
   });
 
-  it("shares the chat as text straight through the OS share menu from ⋮", async () => {
-    // The user wants the share sheet with contacts and apps, not one of Recall's first (2026-11-07).
-    (api.listAllMessages as jest.Mock).mockResolvedValueOnce([{ id: "m1", role: "user", content: "hi" }]);
+  it("shares a link to the chat from ⋮ Share", async () => {
     await act(async () => {
       render(<Probe />);
     });
@@ -149,8 +151,31 @@ describe("useChatActions", () => {
     });
 
     expect(actions.menuVisible).toBe(false);
+    expect(mockShareChatLink).toHaveBeenCalledWith(
+      "tok",
+      { id: "chat-1", title: "Old title" },
+      expect.objectContaining({ creating: expect.any(Function), failed: expect.any(Function) }),
+    );
+    expect(mockShare).not.toHaveBeenCalled();
+  });
+
+  it("exports the chat as text straight through the OS share menu from ⋮", async () => {
+    // The user wants the share sheet with contacts and apps, not one of Recall's first (2026-11-07).
+    (api.listAllMessages as jest.Mock).mockResolvedValueOnce([{ id: "m1", role: "user", content: "hi" }]);
+    await act(async () => {
+      render(<Probe />);
+    });
+    await act(async () => {
+      actions.setMenuVisible(true);
+    });
+    await act(async () => {
+      actions.onExportTextFromMenu();
+    });
+
+    expect(actions.menuVisible).toBe(false);
     expect(mockShare).toHaveBeenCalledTimes(1);
     expect(mockShare.mock.calls[0][0].message).toContain("hi");
+    expect(mockShareChatLink).not.toHaveBeenCalled();
   });
 
   it("exports the whole chat as a PDF through the module it loads on demand", async () => {
