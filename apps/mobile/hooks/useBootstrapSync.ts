@@ -2,7 +2,12 @@ import { useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction 
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { getDeviceTimezone } from "@/lib/deviceTimezone";
-import { configurePurchases, isPurchasesConfigured, registerPlanChangeListener } from "@/features/billing/model/purchases";
+import {
+  configurePurchases,
+  isPurchasesConfigured,
+  registerPlanChangeListener,
+  type StoreTrialEnd,
+} from "@/features/billing/model/purchases";
 import { getSessionGeneration } from "@/lib/auth";
 import { api, type User } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
@@ -12,6 +17,12 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { trackZoneReport } from "@/lib/zoneReport";
 import { useLatestRef } from "@/lib/latestRef";
 import { useLocationSync } from "@/hooks/useLocationSync";
+
+/** The trial reminder follows the store's trial, loaded only once the store speaks. After a
+ * sign-out the store's next update is the anonymous user's, with no trial: it is taken away. */
+function followTrial(trial: StoreTrialEnd | null): void {
+  void import("@/features/billing/model/trialReminder").then(({ followStoreTrial }) => followStoreTrial(trial));
+}
 
 type Options = {
   token: string | null;
@@ -169,11 +180,7 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
                 ? { ...prev, plan: updated.plan, features: updated.features } : prev);
             })
             .catch(() => {});
-        }, (trial) => {
-          // The trial reminder follows the store's trial (loaded only when the store speaks).
-          if (!active()) return;
-          void import("@/features/billing/model/trialReminder").then(({ followStoreTrial }) => followStoreTrial(trial));
-        })) ?? undefined;
+        }, followTrial)) ?? undefined;
       if (!active()) {
         cleanup?.();
         cleanup = undefined;
