@@ -132,7 +132,8 @@ async def save_on_delete(redis: Redis, settings: Settings, user: User) -> None:
     if not keys:
         return
     try:
-        carried = await quota_service.read_carried_usage(redis, user.id)
+        cycle = quota_service.live_talk_cycle(user, settings).id
+        carried = await quota_service.read_carried_usage(redis, user.id, live_talk_cycle=cycle)
         if carried.is_empty():
             return
         payload = carried.model_dump_json()

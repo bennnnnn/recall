@@ -15,7 +15,12 @@ from typing import Any
 from uuid import UUID
 
 from app.core.config import Settings
-from app.exceptions import ChatServiceError, SpendCapReachedError, TurnRefusedError
+from app.exceptions import (
+    ChatServiceError,
+    SpendCapReachedError,
+    TurnRefusedError,
+    UserSpendCapReachedError,
+)
 from app.models.orm import Message, User
 from app.modules.attachments.markers import strip_attachment_from_content
 from app.modules.chat.drawn_picture import read_paints_none, read_picture
@@ -195,8 +200,10 @@ async def try_image_gen_for_turn(
             reference_attachment_ids=reference_ids,
         )
     except ImageGenerationError as exc:
+        if exc.code == "user_spend_cap":
+            raise UserSpendCapReachedError(exc.message, feature="image_generation") from exc
         if exc.code == "spend_cap":
-            # The picture's own line on the phone, not "new messages are paused for everyone".
+            # The picture's own line on the phone, not "new messages are paused".
             raise SpendCapReachedError(exc.message, feature="image_generation") from exc
         if exc.status_code in (403, 404):
             return False

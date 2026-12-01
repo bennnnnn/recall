@@ -19,6 +19,7 @@ from app.exceptions import (
     QuotaExceededError,
     RedisUnavailableError,
     SpendCapReachedError,
+    UserSpendCapReachedError,
 )
 from app.models import model_catalog
 from app.models.orm import Attachment, User
@@ -29,7 +30,12 @@ from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.web_search import TurnTavilyBudget, turn_search_budget
-from app.services.quota import CHAT_SPEND_CAP_MESSAGE, counters, quota_exceeded_message
+from app.services.quota import (
+    CHAT_SPEND_CAP_MESSAGE,
+    USER_SPEND_CAP_MESSAGE,
+    counters,
+    quota_exceeded_message,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -412,7 +418,8 @@ async def reserve_turn_quota(
     vision_extra: int = 0,
     day: date | None = None,
 ) -> int:
-    """Refuse a turn the global spend cap or today's token budget cannot cover.
+    """Refuse a turn a spend limit (the plan's cap, the user's ceiling) or today's token
+    budget cannot cover.
 
     Returns the tokens reserved: this turn's estimate (the message plus the
     turn's max output, weighted by the model's multiplier) or, near the cap,
@@ -427,6 +434,8 @@ async def reserve_turn_quota(
     loaded (``turn_load``).
     """
     if await deps.quota.global_spend_exceeded(redis, settings):
+        if deps.quota.user_spend_reached():
+            raise UserSpendCapReachedError(USER_SPEND_CAP_MESSAGE)
         raise SpendCapReachedError(CHAT_SPEND_CAP_MESSAGE)
     if daily_limit is None:
         daily_limit = deps.quota.daily_limit_for_user(user, settings)

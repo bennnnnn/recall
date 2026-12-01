@@ -21,12 +21,15 @@ export function refusalCode(code: string | undefined, feature: unknown): string 
 }
 
 /**
- * Today's global spend cap (modules/chat/turn_resources.py; a picture's in
- * modules/images/generation.py): its English showed in every language.
+ * The spend limits (modules/chat/turn_resources.py; a picture's in
+ * modules/images/generation.py): the plan's share of today's spend, a picture's, and the
+ * account's own daily usage limit (`user_spend_cap`, a message's or a picture's alike). Their
+ * English showed in every language.
  */
 const SPEND_CAP_KEYS: Readonly<Record<string, string>> = {
   spend_cap: "chat.spend_cap",
   image_spend_cap: "chat.image_spend_cap",
+  user_spend_cap: "chat.user_spend_cap",
 };
 
 /**

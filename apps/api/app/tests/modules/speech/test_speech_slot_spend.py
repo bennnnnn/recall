@@ -22,10 +22,10 @@ from app.modules.speech import service as speech_service
 from app.tests.api_support import api_user, app_with_user
 
 # Route -> its service call, the day's counter it takes from, and what one request takes:
-# a transcription one slot; read-aloud its text's tokens ("hello": 2), from the day's budget.
+# a transcription one slot; read-aloud its text's characters ("hello": 5).
 _ROUTES = {
     "transcribe": ("transcribe_audio", "speech", "1"),
-    "tts": ("synthesize_speech", "usage", "2"),
+    "tts": ("synthesize_speech", "tts", "5"),
 }
 
 

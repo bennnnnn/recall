@@ -55,13 +55,22 @@ async def _reconcile_plan(settings: Settings, lock: CycleLock, current_plan: str
         if not ids:
             return True
         for user_id in ids:
-            plan = await subscription_service.resolve_plan_from_revenuecat(settings, str(user_id))
-            if plan is not None and plan != current_plan:
+            resolved = await subscription_service.resolve_plan_from_revenuecat(
+                settings, str(user_id)
+            )
+            if resolved is not None and resolved.plan != current_plan:
                 async with SessionLocal() as session:
                     await subscription_service.apply_plan_for_app_user_id(
-                        session, str(user_id), plan=plan
+                        session, str(user_id), plan=resolved.plan, period=resolved.period
                     )
-                    logger.info("Billing reconcile set plan=%s user=%s", plan, user_id)
+                    logger.info("Billing reconcile set plan=%s user=%s", resolved.plan, user_id)
+            elif resolved is not None:
+                # Same plan, maybe a new period a lost webhook never brought.
+                async with SessionLocal() as session:
+                    if await subscription_service.save_plan_period(
+                        session, user_id, resolved.period
+                    ):
+                        logger.info("Billing reconcile saved the period of user=%s", user_id)
             if not await lock.refresh():
                 logger.warning("Billing reconcile lock lost; stopping cycle")
                 return False

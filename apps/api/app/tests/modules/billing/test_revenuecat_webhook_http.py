@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.billing.subscription import FREE_PERIOD, SubscriberPlan
 
 # ── webhooks / transactional email ────────────────────────────────────────────
 
@@ -40,7 +41,7 @@ def test_revenuecat_webhook_enqueues_receipt_on_purchase():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -80,7 +81,7 @@ def test_revenuecat_webhook_skips_receipt_when_plan_not_applied():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -115,7 +116,7 @@ def test_revenuecat_webhook_free_event_does_not_enqueue_receipt():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -192,7 +193,7 @@ def test_revenuecat_webhook_cancellation_with_past_expiry_downgrades():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="free"),
+            AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -270,7 +271,7 @@ def test_revenuecat_webhook_customer_support_refund_rechecks_entitlement():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="free"),
+            AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -312,7 +313,7 @@ def test_revenuecat_webhook_customer_support_keeps_pro_when_entitlement_active()
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -376,7 +377,7 @@ def test_revenuecat_webhook_expiration_still_downgrades():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="free"),
+            AsyncMock(return_value=SubscriberPlan("free", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -428,7 +429,7 @@ def test_revenuecat_webhook_ignores_stale_expiration_after_purchase():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -489,7 +490,12 @@ def test_revenuecat_webhook_newer_expiration_still_applies_after_purchase():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(side_effect=["pro", "free"]),
+            AsyncMock(
+                side_effect=[
+                    SubscriberPlan("pro", FREE_PERIOD),
+                    SubscriberPlan("free", FREE_PERIOD),
+                ]
+            ),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -548,7 +554,7 @@ def test_revenuecat_webhook_huge_expiration_still_succeeds():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -589,7 +595,7 @@ def test_revenuecat_webhook_dedups_replay_by_event_id():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -631,7 +637,7 @@ def test_revenuecat_webhook_missing_event_id_hashes_payload_for_dedupe():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -725,7 +731,7 @@ async def test_revenuecat_webhook_concurrent_deliveries_process_once():
         if len(resolved) == 1:  # only the first delivery is held
             first_holds_claim.set()
             await finish_first.wait()
-        return "pro"
+        return SubscriberPlan("pro", FREE_PERIOD)
 
     with (
         patch("app.modules.billing.subscription.resolve_plan_from_revenuecat", resolve),
@@ -779,7 +785,7 @@ def test_revenuecat_webhook_failed_processing_does_not_burn_dedup_key():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -817,7 +823,7 @@ def test_revenuecat_webhook_requires_auth_in_production():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -865,7 +871,7 @@ def test_revenuecat_webhook_ignores_sandbox_in_production():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -913,7 +919,7 @@ def test_revenuecat_webhook_processes_sandbox_in_development():
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",
@@ -1082,7 +1088,7 @@ def test_revenuecat_webhook_subscriber_lock_busy_returns_503():
         patch.object(webhooks_mod, "acquire_lock", AsyncMock(return_value=None)),
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",

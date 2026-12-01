@@ -30,6 +30,7 @@ const TOOL_PHASES = new Set([
 const ERROR_CODES = new Set([
   "quota_exceeded",
   "spend_cap",
+  "user_spend_cap",
   "model_unavailable",
   "unavailable",
   "busy",

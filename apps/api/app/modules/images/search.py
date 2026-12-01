@@ -271,6 +271,20 @@ async def _take_lookup(
     return give_back
 
 
+async def _refuse_past_a_spend_limit(redis: Redis, settings: Settings) -> None:
+    """429 when a spend limit stops the lookup: the plan's share of today's spend
+    (``spend_cap``) or the user's own daily ceiling (``user_spend_cap``)."""
+    if not await quota_service.global_spend_exceeded(redis, settings):
+        return
+    if quota_service.user_spend_reached():
+        raise ImageSearchError(
+            quota_service.USER_SPEND_CAP_MESSAGE, status_code=429, code="user_spend_cap"
+        )
+    raise ImageSearchError(
+        quota_service.IMAGE_SEARCH_SPEND_CAP_MESSAGE, status_code=429, code="spend_cap"
+    )
+
+
 async def search_and_attach_for_chat(
     settings: Settings,
     *,
@@ -310,12 +324,7 @@ async def search_and_attach_for_chat(
         raise ImageSearchError("Attachment storage is not configured", status_code=503)
 
     redis = get_redis_client()
-    if await quota_service.global_spend_exceeded(redis, settings):
-        raise ImageSearchError(
-            quota_service.IMAGE_SEARCH_SPEND_CAP_MESSAGE,
-            status_code=429,
-            code="spend_cap",
-        )
+    await _refuse_past_a_spend_limit(redis, settings)
     give_back = await _take_lookup(redis, user, settings, takes_message=takes_message)
 
     written_keys: list[str] = []

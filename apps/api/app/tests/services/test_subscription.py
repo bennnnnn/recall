@@ -8,6 +8,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways import revenuecat_gateway
 from app.modules.billing import subscription as subscription_service
+from app.modules.billing.subscription import FREE_PERIOD, SubscriberPlan
 from app.tests.fakes import fake_session, make_user
 
 
@@ -72,10 +73,10 @@ async def test_reconcile_keeps_a_grace_period_subscriber_paid():
         "fetch_subscriber",
         AsyncMock(return_value=payload),
     ):
-        plan = await subscription_service.resolve_plan_from_revenuecat(
+        resolved = await subscription_service.resolve_plan_from_revenuecat(
             Settings(revenuecat_secret_key="sk_test"), str(uuid4())
         )
-    assert plan == "pro"
+    assert resolved is not None and resolved.plan == "pro"
 
 
 @pytest.mark.asyncio
@@ -230,7 +231,10 @@ async def test_handle_revenuecat_transfer_downgrades_old_and_syncs_new():
     session = AsyncMock()
     settings = Settings(revenuecat_secret_key="sk_test", revenuecat_entitlement_id="pro")
 
-    plans = {str(new_id): "pro", str(old_id): "free"}
+    plans = {
+        str(new_id): SubscriberPlan("pro", FREE_PERIOD),
+        str(old_id): SubscriberPlan("free", FREE_PERIOD),
+    }
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
@@ -259,8 +263,8 @@ async def test_handle_revenuecat_transfer_downgrades_old_and_syncs_new():
     assert ok is True
     update.assert_not_awaited()
     assert apply_mock.await_count == 2
-    apply_mock.assert_any_await(session, str(new_id), plan="pro")
-    apply_mock.assert_any_await(session, str(old_id), plan="free")
+    apply_mock.assert_any_await(session, str(new_id), plan="pro", period=FREE_PERIOD)
+    apply_mock.assert_any_await(session, str(old_id), plan="free", period=FREE_PERIOD)
     # The target is read before any write; then each source is re-read.
     assert [call.args[1] for call in resolve_mock.await_args_list] == [str(new_id), str(old_id)]
 
@@ -280,7 +284,10 @@ async def test_handle_revenuecat_transfer_rereads_each_source(
     old_id, new_id = str(uuid4()), str(uuid4())
     target = MagicMock()
     target.plan = "pro"
-    plans = {new_id: "pro", old_id: source_reads}
+    plans = {
+        new_id: SubscriberPlan("pro", FREE_PERIOD),
+        old_id: None if source_reads is None else SubscriberPlan(source_reads, FREE_PERIOD),
+    }
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
@@ -454,9 +461,9 @@ async def test_a_transfer_ends_the_open_read_before_asking_revenuecat() -> None:
     steps: list[str] = []
     session = fake_session(commit=AsyncMock(side_effect=lambda: steps.append("commit")))
 
-    async def resolve(_settings: Settings, _app_user_id: str) -> str:
+    async def resolve(_settings: Settings, _app_user_id: str) -> SubscriberPlan:
         steps.append("revenuecat")
-        return "free"
+        return SubscriberPlan("free", FREE_PERIOD)
 
     with (
         patch("app.modules.billing.subscription.resolve_plan_from_revenuecat", resolve),

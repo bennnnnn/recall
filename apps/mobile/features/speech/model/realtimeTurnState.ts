@@ -7,6 +7,7 @@ import {
   liveTalkLocalMicEnabled,
   liveTalkShouldCreateResponse,
   liveTalkTranscriptText,
+  type LiveTalkGate,
 } from "@/features/speech/model/liveTalkLogic";
 import {
   realtimeFunctionCalls,
@@ -30,7 +31,8 @@ export type RealtimeVoiceEvent =
   /** The reply's audio started or stopped playing on the phone (WebRTC output buffer events). */
   | { type: "output_audio"; playing: boolean }
   /** ``fatal``: the connection itself is gone (peer or channel failed); the session must close. */
-  | { type: "error"; message: string; fatal?: boolean }
+  /** `gate`: the server ended the call (its lease refused, `liveTalkLease.ts`), in that gate's words. */
+  | { type: "error"; message: string; fatal?: boolean; gate?: LiveTalkGate }
   /** A phone call or another app took the phone's audio (Android's call-audio module): hang up. */
   | { type: "interrupted" };
 

@@ -55,8 +55,10 @@ class SpeechTtsOut(BaseModel):
 
 
 class SpeechLiveStatusOut(BaseModel):
-    """Live talk for this user. ``remaining`` / ``limit`` are whole minutes this
-    UTC month; the ``*_seconds`` fields are exact."""
+    """Live talk for this user. ``remaining`` / ``limit`` are whole minutes of this
+    billing month (a trial's, or the UTC month with no paid period); the ``*_seconds``
+    fields are exact. ``resets_at``: when the next month's minutes start (None in a
+    trial, whose minutes end with it)."""
 
     enabled: bool
     entitled: bool

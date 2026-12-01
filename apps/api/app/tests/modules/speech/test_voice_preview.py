@@ -140,7 +140,7 @@ def _post(client: TestClient, **body: str) -> Any:
     return client.post("/speech/voice-preview", headers={"Authorization": "Bearer tok"}, json=body)
 
 
-def test_the_endpoint_answers_mp3_and_takes_no_listen_tokens() -> None:
+def test_the_endpoint_answers_mp3_and_takes_no_listen_characters() -> None:
     client = _client(api_user(plan="pro", locale="en"))
     redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     spend = AsyncMock()
@@ -149,7 +149,7 @@ def test_the_endpoint_answers_mp3_and_takes_no_listen_tokens() -> None:
         patch("app.modules.speech.api.get_redis_client", return_value=redis),
         patch(_KOKORO, AsyncMock(return_value=(b"ID3heart", "audio/mpeg"))),
         patch("app.modules.speech.api.quota_service.record_voice_spend", spend),
-        patch("app.modules.speech.api.charge_tts_tokens", tokens),
+        patch("app.modules.speech.api.charge_tts_characters", tokens),
     ):
         first = _post(client, voice="af_heart", kind="reply")
         again = _post(client, voice="af_heart", kind="reply")

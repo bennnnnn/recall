@@ -11,20 +11,37 @@
  */
 
 import { requestRaw } from "@/lib/api/client";
+import { readErrorBody } from "@/lib/api/errorBody";
 import { readAloudPart } from "@/features/speech/model/readAloudLength";
 import { splitTtsChunks } from "@/features/speech/model/ttsLead";
 
 const TTS_JSON_TIMEOUT_MS = 60_000;
 
 /**
- * The server refused the clip (4xx): the day's read-aloud budget is spent (429) or the plan
- * has no cloud voice (403). Asking again gets the same answer, so the reading says why.
+ * The server refused the clip (4xx): the day's natural voice is used or paused (429, its
+ * `code` says which: `deviceVoiceReads`) or the plan has no cloud voice (403). Asking again
+ * gets the same answer, so the reading says why, or the phone's own voice reads.
  */
 export class ClipRefusedError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly code: string | null = null,
+  ) {
     super(`TTS clip refused (${status})`);
     this.name = "ClipRefusedError";
   }
+}
+
+/**
+ * The refusals after which the phone's own voice reads: today's natural-voice characters used
+ * (`read_aloud_limit`, apps/api modules/speech/gates.py), the account's daily usage limit
+ * (`user_spend_cap`), or voice paused while spend is capped (`voice_spend_cap`). Its voice
+ * costs nothing, so a reply is still read, with one line saying why it sounds different.
+ */
+const DEVICE_VOICE_CODES: ReadonlySet<string> = new Set(["read_aloud_limit", "user_spend_cap", "voice_spend_cap"]);
+
+export function deviceVoiceReads(error: unknown): boolean {
+  return error instanceof ClipRefusedError && error.code !== null && DEVICE_VOICE_CODES.has(error.code);
 }
 
 /** The voice a reading plays in, as the server named it (`ListenReading`). */
@@ -102,7 +119,7 @@ async function fetchCloudTtsClip(
     TTS_JSON_TIMEOUT_MS,
   );
   if (response.status >= 400 && response.status < 500 && response.status !== 408) {
-    throw new ClipRefusedError(response.status);
+    throw new ClipRefusedError(response.status, readErrorBody(await response.text()).code);
   }
   if (!response.ok) return null;
   const data = (await response.json()) as {

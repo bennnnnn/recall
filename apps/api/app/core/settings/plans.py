@@ -1,4 +1,4 @@
-"""What each plan allows per day, per month or in total, and the global daily spend cap."""
+"""What each plan allows per day, per month or in total, and the daily dollar limits."""
 
 from pydantic import BaseModel
 
@@ -8,9 +8,9 @@ class PlanAllowanceSettings(BaseModel):
 
     ``modules/billing/entitlements.py`` (the one place plan policy lives) reads
     them by that name. 0 = not part of that plan; None = no cap of its own (Pro's
-    messages; read-aloud, which the token budget meters instead). A new allowance
-    is two fields here and one ``Allowance`` entry there. Owner's limits,
-    2026-11-24: Free counts only its messages; Pro's are below.
+    messages). A new allowance is two fields here and one ``Allowance`` entry there.
+    Owner's limits, 2026-11-24: Free counts only its messages; Pro's are below.
+    Read-aloud, live talk and the dollar limits: owner, 2026-11-30.
     """
 
     # The allowances a plan counts as part of its messages: no daily slots of their
@@ -47,16 +47,21 @@ class PlanAllowanceSettings(BaseModel):
     # Tavily itself fails.
     daily_tavily_searches: int = 10
     daily_tavily_searches_pro: int = 40
-    # Voice input per UTC day. Read-aloud has no count of its own: each request is
-    # charged to the day's token budget by its text's length (``speech/tts_tokens``);
-    # 0 leaves it out of a plan.
+    # Voice input per UTC day; 0 leaves it out of a plan.
     daily_speech_transcriptions: int = 0
     daily_speech_transcriptions_pro: int = 100
-    daily_speech_tts: int | None = 0
-    daily_speech_tts_pro: int | None = None
-    # Live talk minutes per UTC calendar month.
+    # Read-aloud in the natural (cloud) voice: characters per UTC day, counted at the
+    # server per clip it serves (``speech/gates.charge_tts_characters``). Past them the
+    # phone's own voice reads. Free has none: its phone's voice always reads.
+    daily_speech_tts: int = 0
+    daily_speech_tts_pro: int = 100_000
+    # Live talk minutes per billing month: the month that starts on the day the paid
+    # period started (``users.plan_period_started_at``, from RevenueCat), every month of a
+    # yearly plan too; the UTC calendar month when the store said none. A free trial gets
+    # ``live_talk_trial_minutes`` for the whole trial instead.
     monthly_live_talk_minutes: int = 0
     monthly_live_talk_minutes_pro: int = 60
+    live_talk_trial_minutes: int = 10
     # AI pictures and reference-photo lookups per UTC day.
     daily_image_generations: int = 3
     daily_image_generations_pro: int = 30
@@ -85,6 +90,15 @@ class PlanAllowanceSettings(BaseModel):
     # unlimited plan, the only daily stop).
     daily_token_limit: int = 400_000
     daily_token_limit_pro: int = 15_000_000
-    # UTC-day OpenRouter spend ceiling (foreground + background). 0 = unlimited
-    # (dev/tests). Production boot requires a positive value.
+    # The UTC day's provider spend, everyone's (foreground and background: models,
+    # images, voice, live talk, search, OCR), at which Free's paid work stops: the guard
+    # against a runaway bill. 0 = unlimited (dev/tests); production boot requires a
+    # positive value. Pro stops at its own higher hard cap, ``daily_global_spend_usd_pro``
+    # (None: three times Free's, ``entitlements.PRO_SPEND_CAP_TIMES_FREE``).
     daily_global_spend_usd: float = 0.0
+    daily_global_spend_usd_pro: float | None = None
+    # What one user may cost a UTC day, every feature together (the same estimates the
+    # global counter adds). Past it that user's paid work stops until midnight UTC, and
+    # nobody else's. 0 = no ceiling.
+    daily_user_spend_usd: float = 0.50
+    daily_user_spend_usd_pro: float = 5.0

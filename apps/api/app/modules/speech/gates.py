@@ -1,5 +1,5 @@
-"""The gates a paid speech request passes before it spends: plan, spend cap, rate, day
-(read-aloud: its tokens).
+"""The gates a paid speech request passes before it spends: plan, spend limits, rate, day
+(read-aloud: its characters).
 
 Each raises a ``SpeechRefusedError`` (a ``DomainError``): 403 opens the paywall, 429
 says which limit it hit. Callers keep their own order of checks.
@@ -26,11 +26,9 @@ from app.services import quota as quota_service
 from app.services.quota import counters
 from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE
 
-# Speech's per-day counter in ``services/quota/counters.COUNTERS``: read-aloud has none,
-# its tokens are charged instead (``charge_tts_tokens``).
+# Speech's per-day slot counter in ``services/quota/counters.COUNTERS``: read-aloud counts
+# characters instead (``charge_tts_characters``).
 SpeechCounter = Literal["speech_transcription"]
-
-_CHARS_PER_TOKEN = 4
 
 _RATE_WINDOW_SECONDS = 60
 
@@ -46,8 +44,15 @@ def require_plan_feature(user: User, settings: Settings, feature: Feature, messa
 
 
 async def require_voice_spend_ok(redis: Redis, settings: Settings) -> None:
-    """Refuse while the global provider-spend breaker is open."""
+    """Refuse while a spend limit stops the user's paid work: the plan's share of today's
+    spend (``voice_spend_cap``), or their own ceiling (``user_spend_cap``)."""
     if await quota_service.global_spend_exceeded(redis, settings):
+        if quota_service.user_spend_reached():
+            raise SpeechRefusedError(
+                quota_service.USER_SPEND_CAP_MESSAGE,
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                code="user_spend_cap",
+            )
         raise SpeechRefusedError(
             quota_service.VOICE_SPEND_CAP_MESSAGE,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -90,7 +95,7 @@ async def reserve_day_or_raise(
 
 
 class RefundOnFailure:
-    """``async with``: give back what a request took (a day's slot, read-aloud's tokens)
+    """``async with``: give back what a request took (a day's slot, read-aloud's characters)
     when the block fails.
 
     A 429 refusal keeps it (a cap refusal is not a failed request), and so does any
@@ -137,35 +142,22 @@ def refund_day_on_failure(
     return RefundOnFailure(lambda: counters.refund(counter, redis, user_id, day=day))
 
 
-def tts_tokens(text: str) -> int:
-    """What read-aloud charges to the day's token budget: the text's tokens, about four
-    characters each (the same reckoning a prompt's estimate uses), at least one."""
-    return max(1, -(-len(text) // _CHARS_PER_TOKEN))
-
-
-async def charge_tts_tokens(
+async def charge_tts_characters(
     redis: Redis, user: User, settings: Settings, text: str
 ) -> RefundOnFailure:
-    """Take read-aloud's tokens from today's budget (it has no daily count of its own);
-    429 ``daily_limit`` when what is left cannot cover them. The returned guard gives
+    """Take a clip's characters from today's natural-voice allowance (``daily_speech_tts``,
+    counted here, where the clip is served); 429 ``read_aloud_limit`` when what is left
+    cannot cover them, and the phone's own voice reads instead. The returned guard gives
     them back if the request fails before the provider is asked."""
-    wanted = tts_tokens(text)
-    owner = str(user.id)
-    # The day charged, so a refund after UTC midnight gives back to it, not the new day.
-    day = counters.utc_today()
-    granted = await quota_service.reserve_usage_up_to(
-        redis,
-        owner,
-        wanted,
-        daily_limit=quota_service.daily_limit_for_user(user, settings),
-        day=day,
-    )
-    if granted < wanted:
-        await quota_service.refund_usage(redis, owner, granted, day=day)
+    characters = max(1, len(text))
+    day = await counters.reserve("speech_tts", redis, user, settings, amount=characters)
+    if not day:
         raise SpeechRefusedError(
             SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            code="daily_limit",
+            code="read_aloud_limit",
             feature="speech_tts",
         )
-    return RefundOnFailure(lambda: quota_service.refund_usage(redis, owner, granted, day=day))
+    return RefundOnFailure(
+        lambda: counters.refund("speech_tts", redis, user.id, day=day, amount=characters)
+    )
