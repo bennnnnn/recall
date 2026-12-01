@@ -216,7 +216,10 @@ def _drawn_figure(verified: VerifiedMathBlock, user_text: str) -> str | None:
         language = "graph"
     else:
         return None
-    return f"```{language}\n{json.dumps(fences[0], separators=(',', ':'))}\n```\n"
+    drawn = f"```{language}\n{json.dumps(fences[0], separators=(',', ':'))}\n```\n"
+    # A curve's line from SymPy's values comes with it, as with the request that named it.
+    caption = verified.graph_caption if language == "graph" else None
+    return f"{caption}\n\n{drawn}" if caption else drawn
 
 
 def nonmeasurement_geometry_reply(verified: VerifiedMathBlock, user_text: str) -> str | None:

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import GraphBlockSpec, GraphSampleInput, MathIntent
+from app.modules.math.solve.graph_frame import framed_window, graph_caption, polynomial_graph
 from app.modules.math.solve.inequality_graph import affine_inequality_graph_spec
 from app.modules.math.tools.block.canonical import _diagram_block
 from app.services.solving import VerifiedMathBlock
@@ -132,6 +135,16 @@ def _verified_block_graph(
     x_min = intent.graph_x_min if intent.graph_x_min is not None else -10
     x_max = intent.graph_x_max if intent.graph_x_max is not None else 10
     domain_explicit = intent.graph_x_min is not None and intent.graph_x_max is not None
+    # A polynomial with no stated window is framed on its roots and turning points, and
+    # said in a line from SymPy's values (``graph_frame``).
+    polynomial = (
+        None
+        if intent.graph_x_min is not None or intent.graph_x_max is not None
+        else polynomial_graph(intent.expr, intent.variable or "x")
+    )
+    framed = framed_window(polynomial) if polynomial is not None else None
+    if framed is not None:
+        x_min, x_max = framed
     region = affine_inequality_graph_spec(intent.expr, x_min=x_min, x_max=x_max)
     if region is not None:
         boundary = (
@@ -168,6 +181,9 @@ def _verified_block_graph(
         holes=sample.holes,
     )
     lines.append(f"Function samples for {sample.expr}: {len(sample.points)} points.")
+    caption = graph_caption(polynomial) if polynomial is not None else None
+    if caption is not None:
+        lines.append(f"Verified graph facts (SymPy): {caption}")
     if has_discontinuity:
         lines.append(
             f"NOTE: {sample.expr} has a discontinuity in this range (e.g. a vertical "
@@ -175,7 +191,7 @@ def _verified_block_graph(
             f"{len(sample.segments)} segments; do not describe it as a single "
             "continuous curve."
         )
-    return _diagram_block(lines, graph_spec)
+    return replace(_diagram_block(lines, graph_spec), graph_caption=caption)
 
 
 def _verified_block_graph_pair(

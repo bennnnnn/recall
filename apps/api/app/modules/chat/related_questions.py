@@ -18,6 +18,8 @@ from app.modules.chat.follow_up_latex import MATH_SPAN, plain_follow_up
 from app.modules.chat.follow_up_repeats import changes_a_kept_symbol, repeats_earlier
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
 from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topic_words
+from app.modules.chat.maths_words import upright_words
+from app.modules.chat.tex_form import well_formed
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
@@ -204,9 +206,12 @@ def _prepare_question(candidate: str) -> str | None:
         return None
 
     def _spaced(match: re.Match[str]) -> str:
-        return f"${_space_math_span(match.group(1))}$"
+        return f"${upright_words(_space_math_span(match.group(1)))}$"
 
-    return MATH_SPAN.sub(_spaced, cleaned)
+    # A chip's maths is held to the reply's rules: its words upright (``maths_words``), and
+    # TeX the renderer refuses never shown (``tex_form``): such a chip is left out.
+    shown = MATH_SPAN.sub(_spaced, cleaned)
+    return shown if all(well_formed(span) == span for span in MATH_SPAN.findall(shown)) else None
 
 
 # "What if it took 10 s?" and "Why does that work?" point back at the

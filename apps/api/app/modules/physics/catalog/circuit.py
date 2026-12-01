@@ -179,6 +179,8 @@ SPECS: tuple[FormulaSpec, ...] = (
     # Ohm's law across a whole network: its equivalent resistance first, then
     # I = V/R. Two 3 Ω in parallel across 9 V draw 6 A, and the schematic keeps
     # both resistors instead of one 1.5 Ω stand-in.
+    # Each formula under its own law: "Ohm's law" over 1/R_p = 1/R_1 + 1/R_2 named the
+    # wrong law (2026-12-01).
     *(
         formula(
             operation,
@@ -186,8 +188,12 @@ SPECS: tuple[FormulaSpec, ...] = (
             "Ohm's law",
             "I",
             variables=(*_NETWORK, var("V", "V", "volt")),
+            formula_laws=(network, "Ohm's law"),
         )
-        for operation in ("series_current", "parallel_current")
+        for operation, network in (
+            ("series_current", "Series-resistance law"),
+            ("parallel_current", "Parallel-resistance law"),
+        )
     ),
     # One resistor in series with a parallel group (``extractors/series_parallel.py``):
     # R = R₁ + R_p, where 1/R_p sums the group. 4 Ω with 6 Ω ∥ 12 Ω is 8 Ω.
@@ -204,6 +210,7 @@ SPECS: tuple[FormulaSpec, ...] = (
         "Series-parallel network",
         "I",
         variables=(*_NETWORK, var("V", "V", "volt")),
+        formula_laws=("Parallel-resistance law", "Series-resistance law", "Ohm's law"),
     ),
     formula(
         "charge",

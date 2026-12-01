@@ -162,6 +162,10 @@ class FormulaSpec:
     # The arithmetic of the law for an expression operation; a variant's
     # expression replaces it for that variant's givens.
     expression: str | None = None
+    # One law per formula the solve writes, in order, when they are several laws' (a
+    # network's resistance, then Ohm's law): each heads its own formula. Empty: ``law_name``
+    # heads them all.
+    formula_laws: tuple[str, ...] = ()
 
 
 def var(
@@ -228,6 +232,7 @@ def formula(
     solve_for: tuple[tuple[str, str], ...] = (),
     binding: Binding | None = None,
     expression: str | None = None,
+    formula_laws: tuple[str, ...] = (),
 ) -> FormulaSpec:
     return FormulaSpec(
         id=operation,
@@ -242,6 +247,7 @@ def formula(
         solve_for=solve_for,
         binding=binding,
         expression=expression,
+        formula_laws=formula_laws,
     )
 
 

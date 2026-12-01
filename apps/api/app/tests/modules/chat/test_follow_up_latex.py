@@ -47,3 +47,47 @@ def test_a_follow_up_chip_never_shows_latex_source() -> None:
     )
     assert kept[0] == "What if θ was 45° instead?"
     assert not any("\\" in question for question in kept)
+
+
+_SHIRT = (
+    "A shirt costs $40 and is on sale for 25% off. Then 8% sales tax is added. "
+    "What is the final price?"
+)
+
+
+@pytest.mark.parametrize(
+    ("written", "shown"),
+    [
+        # A backslash the model typed as a character before a command's own (2026-12-01).
+        (
+            r"What if $discount_{rate} = 30\text{\textbackslash}\text%$?",
+            r"What if $discount_{rate} = 30\%$?",
+        ),
+        (r"What if $price = 50\text{\textbackslash}\text USD$?", "What if price = 50 USD?"),
+        (r"What if $r = 5\textbackslash{}\%$?", "What if r = 5%?"),
+        (r"What if $m = 3\text kg$?", "What if m = 3 kg?"),
+    ],
+)
+def test_plain_follow_up_repairs_a_typed_backslash(written: str, shown: str) -> None:
+    assert plain_follow_up(written) == shown
+
+
+def test_a_chip_gets_the_reply_body_s_treatment() -> None:
+    """The chips under Free's shirt reply read ``What if $discount_{rate} =
+    30\\text{\\textbackslash}\\text%$?``: repaired, its word symbol upright as in the reply,
+    and a chip whose maths TeX refuses is left out."""
+    kept = accepted_questions(
+        _SHIRT,
+        [
+            r"What if $discount_{rate} = 30\text{\textbackslash}\text%$?",
+            "How does tax apply to the discounted price?",
+            r"What if $price = 50\text{\textbackslash}\text USD$?",
+            r"What if $\frac{1}{2$ of the price was taken off?",
+        ],
+    )
+    assert kept == [
+        r"What if $\text{discount}_{\text{rate}} = 30\%$?",
+        "How does tax apply to the discounted price?",
+        "What if price = 50 USD?",
+    ]
+    assert not any("textbackslash" in question for question in kept)

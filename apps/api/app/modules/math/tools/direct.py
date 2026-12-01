@@ -309,7 +309,10 @@ def _format_direct_math_body(
         graph_reply = f"```graph\n{json.dumps(fences[0], separators=(',', ':'))}\n```\n"
         if answer:
             return f"```answer\n{display_answer}\n```\n\n{graph_reply}"
-        return graph_reply
+        # A graph alone came with no word: its line says what it shows, SymPy's values.
+        return (
+            f"{verified.graph_caption}\n\n{graph_reply}" if verified.graph_caption else graph_reply
+        )
     if len(fences) == 1 and fences[0].get("type") in PLANE_SHAPES:
         from app.modules.math.tools.direct_geometry_working import (
             format_direct_geometry_working,

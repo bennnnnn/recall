@@ -17,6 +17,7 @@ from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.formula_fences import unfence_formulas, unwrap_code_maths
 from app.modules.chat.math_padding import without_math_padding
 from app.modules.chat.maths_money import money_out_of_maths
+from app.modules.chat.maths_words import upright_words_in_reply
 from app.modules.chat.mermaid_sanitize import sanitize_mermaid_fences
 from app.modules.chat.presentation import drop_orphan_leading_answer, present_assistant_markdown
 from app.modules.chat.proper_case import restore_proper_case
@@ -118,9 +119,11 @@ def strip_recipient_placeholders(state: FinalizeState) -> str:
 def normalize_prose(state: FinalizeState) -> str:
     """Prose artifact cleanup, after the fence passes so it never interferes with
     fence parsing: orphan colon lines go, 3+ blank lines collapse, inline maths loses a
-    space inside its dollars ("$2x $"), and a sum of money set in a bold group inside maths
-    leaves it (``maths_money``)."""
+    space inside its dollars ("$2x $"), a sum of money set in a bold group inside maths
+    leaves it (``maths_money``), and a word set as maths letters is set upright
+    (``maths_words``: ``$discount_{rate}$``)."""
     normalized = without_math_padding(money_out_of_maths(normalize_prose_artifacts(state.text)))
+    normalized = upright_words_in_reply(normalized)
     return normalized if prose_changed(state.text, normalized) else state.text
 
 

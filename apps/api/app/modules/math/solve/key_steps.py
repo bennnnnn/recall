@@ -563,9 +563,11 @@ def _factor_trace(lhs: Any, rhs: Any, var: Any, expr: Any, factored: Any) -> lis
         branch = str(piece)
         indep = _independent(piece, var)
         cur_l, cur_r = piece, 0
+        coeff = piece.coeff(var) if hasattr(piece, "coeff") else 1
         if indep != 0:
             steps.append(_remove_term_step(cur_l, cur_r, indep, which=which, branch=branch))
-        coeff = piece.coeff(var) if hasattr(piece, "coeff") else 1
+            # Each move ends on what it leaves: "2x - 1 + 1 = 0 + 1", then "2x = 1".
+            steps.append(_branch_result(simplify(piece - indep), -indep, branch))
         if coeff not in (0, 1, -1):
             steps.append(
                 _divide_both_sides_step(
@@ -580,6 +582,7 @@ def _factor_trace(lhs: Any, rhs: Any, var: Any, expr: Any, factored: Any) -> lis
                     branch=branch,
                 )
             )
+            steps.append(_branch_result(var, simplify(-indep / coeff), branch))
     solutions = solve(Eq(expr, 0), var)
     if len(solutions) == 2 and expr_equal(solutions[0] + solutions[1], 0):
         positive = simplify(Abs(solutions[0]))
@@ -589,6 +592,12 @@ def _factor_trace(lhs: Any, rhs: Any, var: Any, expr: Any, factored: Any) -> lis
     if final:
         steps.append(KeyStep(label="Simplify", formula=final))
     return steps
+
+
+def _branch_result(left: Any, right: Any, branch: str) -> KeyStep:
+    """The equation one factor's move leaves (``2x = 1``, then ``x = \\frac{1}{2}``): the
+    line that ends that move, in that factor's branch. The roots together close the trace."""
+    return KeyStep(label="Simplify", formula=equation_tex(left, right), branch=branch)
 
 
 def _quadratic_formula_steps(var: Any, c2: Any, c1: Any, c0: Any) -> list[KeyStep]:

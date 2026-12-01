@@ -97,5 +97,8 @@ async def test_plot_after_the_x_squared_key_graphs_x_squared(prompt: str) -> Non
     assert route.solved
     assert "Function samples for x^2" in route.verified_text
     # Answered with the graph itself: the model, handed the samples, wrote out its reasoning.
+    # Its line above it is the server's, from SymPy's values (``graph_frame``).
     assert route.instant == "solver"
-    assert route.instant_text.startswith("```graph")
+    caption, graph = route.instant_text.split("\n\n", 1)
+    assert caption.startswith("The vertex of $y = x^{2}$ is at $(0, 0)$.")
+    assert graph.startswith("```graph")

@@ -226,6 +226,12 @@ def _build_physics_block(
         )
     spec = formula_spec(intent.physics_op or "")
     law = law_heading(spec.law_name) if spec is not None else None
+    if spec is not None and spec.formula_laws and len(spec.formula_laws) == len(result.formulas):
+        # Several laws' formulas (a network's resistance, then Ohm's law): each its own.
+        law = "; ".join(
+            f"{law_title(name)} over ${row}$"
+            for name, row in zip(spec.formula_laws, result.formulas, strict=True)
+        )
     lines.append(
         "Use this user-visible layout for this verified physics solution: "
         f"{PHYSICS_WORKOUT_PROMPT_RULE} Put every equation on its own line. Under Given, list "

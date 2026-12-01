@@ -560,39 +560,72 @@ def _subject_interval(facts: GraphFacts | None, letters: set[str]) -> tuple[Inte
 
 
 def _question_texts(
-    texts: Sequence[str], facts: GraphFactReader | None
+    texts: Sequence[str], facts: GraphFactReader | None, onto_earlier: bool = False
 ) -> tuple[list[str], GraphFacts | None]:
     """The messages a graph is read from, and the subject's facts read from the same ones:
-    the last message when it writes a curve; else the first, newest first, whose words give
+    the last message when it writes a curve (with ``onto_earlier``, the earlier messages
+    that drew the graph it adds to too); else the first, newest first, whose words give
     the subject's facts, with the last message's bounds ("Now draw the v-t graph from t = 0
     to t = 5." after the motion, never mixed with an older "Sketch y = x²"); else every
     message ("now draw it")."""
     if not texts:
         return [], None
-    if _writes_a_curve(texts[0]):
-        return list(texts[:1]), facts(texts[0]) if facts is not None else None
+    if writes_a_curve(texts[0]):
+        own = [texts[0], *graph_before(texts[1:])] if onto_earlier else [texts[0]]
+        return own, facts(texts[0]) if facts is not None else None
     if facts is not None:
         for text in texts:
             found = facts(text)
             if found.formulas or found.interval is not None:
                 return list(dict.fromkeys([texts[0], text])), found
-            if _writes_a_curve(text):
+            if writes_a_curve(text):
                 break
     return list(texts), None
 
 
-def _writes_a_curve(text: str) -> bool:
+def writes_a_curve(text: str) -> bool:
     """A formula of a curve, never a bound alone ("from t = 0 to t = 5")."""
     return any(w.defines or w.expr.free_symbols for w in _formulas(plain(text)))
 
 
-def read_plot_question(texts: Sequence[str], facts: GraphFactReader | None = None) -> PlotQuestion:
+# A message that puts its curve on the graph an earlier one drew: "now add y = x - 1 on the
+# same graph" drew the line alone, the parabola gone (pre-launch test, 2026-12-01). "Graph
+# y = x³ instead" draws a new graph.
+_ONTO_A_GRAPH = re.compile(
+    r"\b(?:same|one|that|this|existing|previous|earlier)\s+(?:graph|plot|axes|grid|diagram|"
+    r"set of axes|coordinate (?:plane|grid|axes))\b|\b(?:add|adds|adding|overlay|superimpose|"
+    r"also|too|as well|alongside|together)\b",
+    re.IGNORECASE,
+)
+
+
+def adds_onto_a_graph(text: str) -> bool:
+    """The message asks its curve onto the graph drawn before it."""
+    return _ONTO_A_GRAPH.search(text) is not None
+
+
+def graph_before(texts: Sequence[str]) -> list[str]:
+    """The earlier messages (newest first) whose curves are on the graph the last one adds
+    to: back to the one that started it, a message that adds to none."""
+    kept: list[str] = []
+    for text in texts:
+        if writes_a_curve(text):
+            kept.append(text)
+            if not adds_onto_a_graph(text):
+                break
+    return kept
+
+
+def read_plot_question(
+    texts: Sequence[str], facts: GraphFactReader | None = None, *, onto_earlier: bool = False
+) -> PlotQuestion:
     """What ``texts`` (the last user message first) state for a graph: the last message's,
     or the earlier ones' when it writes no formula ("now draw it"). ``facts``: the turn's
     subject's reader of its words (a particle's v(t) and s(t), physics'), whose formulas are
     held as ones it writes, and the stretch it asks about; read from the same message as
-    the formulas (``_question_texts``)."""
-    own, known = _question_texts(texts, facts)
+    the formulas (``_question_texts``). ``onto_earlier``: the last message adds its curve to
+    the graph earlier ones drew, whose formulas are the question's too."""
+    own, known = _question_texts(texts, facts, onto_earlier)
     readable = [plain(text) for text in own]
     formulas = tuple(w for text in readable for w in _formulas(text))
     formulas += _subject_formulas(known)
