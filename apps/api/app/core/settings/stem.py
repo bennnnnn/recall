@@ -82,6 +82,10 @@ class StemSettings(BaseModel):
     # and finalize waits at most ``formal_wait_seconds`` for it. A reply whose final value
     # differs gets the server's (docs/FORMAL_READER.md). Off: the reply stands as written.
     formal_reader_enabled: bool = True
+    # A maths word problem (prices, proportions, rates, percents of an amount, ages): the
+    # same reading, with maths' prompt (``math.formal_read``), in place of the rules on its
+    # words; a card that agrees with the server's value is checked. Off: the reply stands.
+    math_formal_reader_enabled: bool = True
     formal_read_timeout_seconds: float = 6.0
     formal_wait_seconds: float = 2.0
     # A physics turn a solver did answer is read the same way, and the solver's answer is

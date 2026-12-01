@@ -1,7 +1,8 @@
-"""The one authority for a physics answer the solvers did not check: the server, held to
-the reply's own reading.
+"""The one authority for a physics answer the solvers did not check, and for a maths word
+problem: the server, held to the reply's own reading.
 
-On a physics turn the solvers did not answer (the reply is the model's alone), a model
+On a physics turn the solvers did not answer, or a maths word problem (no rule reads its
+words, 2026-11-30: ``math.formal_read``), the reply is the model's alone, and a model
 writes the question down as maths beside the reply, in any wording and any language: its
 givens, what each part asks, the equations, and the relations the values must keep. The
 server solves it (``physics.formal_read``); a part whose setup answer is not the server's
@@ -25,7 +26,9 @@ answers are its cards, and then:
   added: a second "Answer" card under an identical first one (50 Ω twice, G8 round) is gone.
 
 A replaced card is marked ``verified: false``: the server did the arithmetic, the reading
-is the model's.
+is the model's. On a maths word problem a card that agrees with the server's value is marked
+checked, as written (a sum of money in its currency to the cent): the reply's own answer,
+never swapped for the server's.
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_decision import TurnDecision
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.rounding_rule import asked_precision, data_precision
+from app.services.solving import SubjectName
 from app.services.subjects.registry import subject_adapter
 
 if TYPE_CHECKING:
@@ -83,27 +87,56 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     """The server's answer's task, on a turn whose reply is the model's alone: never when a
     solver answered (``verified_subject``) or the server wrote the reply itself."""
     line = ctx.user_message_content or ""
+    maths = _maths_left(ctx)
     if (
-        not (settings.formal_reader_enabled and settings.physics_enabled)
-        or ctx.live_read is None
+        not settings.formal_reader_enabled
+        or (ctx.live_read is None and not maths)
         or ctx.verified_subject is not None
         or ctx.instant_reply is not None
         or not line.strip()
     ):
         return None
-    return asyncio.create_task(_work_out(settings, ctx.live_read, line))
+    return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
 
 
-def _physics(read: asyncio.Task[TurnDecision | None]) -> bool:
-    decision = settled_result(read)
-    return decision is not None and decision.subject == "physics"
+# The subjects a model's setup is read for, by the read's name for them: physics, and a
+# maths word problem (``math.formal_read``, 2026-11-30).
+_SUBJECTS: dict[str, SubjectName] = {"physics": "physics", "maths": "math"}
 
 
-async def _work_out(settings: Settings, read: asyncio.Task[TurnDecision | None], line: str) -> Any:
-    # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
-    await asyncio.wait([read])
-    formal = subject_adapter("physics").formal
-    if not _physics(read) or formal is None:
+def _maths_left(ctx: StreamContext) -> bool:
+    """Maths left the turn to the model (no reader of notation read it): a word problem
+    asks no model before the reply (``math.tools.prompt``), so it is read here whatever the
+    turn's read says, or when it says nothing (review of #2641)."""
+    return getattr(ctx, "unverified_subject", None) == "math"
+
+
+def _subject(
+    read: asyncio.Task[TurnDecision | None] | None, settings: Settings, *, maths: bool = False
+) -> SubjectName | None:
+    """The subject the turn's read names, when its reading is on; maths when maths left the
+    turn to the model and the read names no subject of a reading (``_maths_left``)."""
+    decision = settled_result(read) if read is not None else None
+    read_subject = decision.subject if decision is not None else None
+    subject = _SUBJECTS.get(read_subject) if read_subject is not None else None
+    if subject is None and maths:
+        subject = "math"
+    if subject == "physics" and settings.physics_enabled:
+        return subject
+    if subject == "math" and settings.math_tools_enabled and settings.math_formal_reader_enabled:
+        return subject
+    return None
+
+
+async def _work_out(
+    settings: Settings, read: asyncio.Task[TurnDecision | None] | None, line: str, *, maths: bool
+) -> Any:
+    if read is not None:
+        # Waited on, never awaited: the reply may cancel the read when it stops waiting.
+        await asyncio.wait([read])
+    subject = _subject(read, settings, maths=maths)
+    formal = subject_adapter(subject).formal if subject is not None else None
+    if formal is None:
         return None
     return await formal.answer(line, settings)
 
@@ -127,6 +160,7 @@ async def _waited(state: FinalizeState) -> FormalAnswer | None:
         )
         return None
     answer: FormalAnswer | None = settled_result(task)
+    logger.info("formal answer: finalize waited %.2f s", time.monotonic() - started)
     return answer
 
 
@@ -147,7 +181,8 @@ async def attach_formal(state: FinalizeState) -> str:
     ctx = state.ctx
     if ctx.formal is None:
         return state.text
-    if state.was_cancelled or ctx.live_read is None or not _physics(ctx.live_read):
+    subject = _subject(ctx.live_read, state.settings, maths=_maths_left(ctx))
+    if state.was_cancelled or subject is None:
         stop_formal(ctx)
         return state.text
     answer = await _waited(state)
@@ -163,7 +198,8 @@ async def attach_formal(state: FinalizeState) -> str:
         line = _LINES.get(language, _LINES["en"])
         # No solver read the question's values: the data's figures are unknown here.
         asked = data_precision(asked_precision(ctx.user_message_content or ""), 0)
-        text = held_to_server(state.text, answer.values, line, asked)
+        # A maths card the server's value agrees with is checked (2026-11-30).
+        text = held_to_server(state.text, answer.values, line, asked, check=subject == "math")
     if text != state.text:
         # Committed, so a later pass that falls back keeps the server's value.
         state.committed = fallback_text(text, server_text=state.server_text)

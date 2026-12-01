@@ -38,6 +38,7 @@ from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
+    from app.services.formal.answer import FormalAnswer
     from app.services.solving import VerifiedSolveBlock
     from app.services.subjects.registry import SubjectRequest
 
@@ -379,6 +380,18 @@ class MathFigure:
 
 
 @dataclass(frozen=True)
+class MathFormal:
+    """A word problem no reader of notation read: a model writes it down as maths and the
+    server solves it (``math.formal_read``): each part whose setup answer agrees with the
+    server's; None with none."""
+
+    async def answer(self, question: str, settings: Settings) -> FormalAnswer | None:
+        from app.modules.math import formal_read
+
+        return await formal_read.formal_answer(question, settings)
+
+
+@dataclass(frozen=True)
 class MathSubject:
     name: Literal["math"] = "math"
     hints: SubjectHints = _HINTS
@@ -389,8 +402,9 @@ class MathSubject:
     photo: MathPhoto = MathPhoto()
     tool: MathTool = MathTool()
     figure: MathFigure = MathFigure()
-    # No worked answer of a model's setup yet (docs/FORMAL_READER.md).
-    formal: None = None
+    # A word problem's answer, worked out by the server from a model's setup
+    # (docs/FORMAL_READER.md).
+    formal: MathFormal = MathFormal()
     graph_facts: None = None
 
     def enabled(self, settings: Settings) -> bool:

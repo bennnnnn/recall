@@ -14,6 +14,10 @@ def get_unit_registry() -> UnitRegistry:
     global _unit_registry
     if _unit_registry is None:
         _unit_registry = UnitRegistry()
+        # A sum of money, in whatever currency the question writes (``formal.money``): a
+        # kind of its own, so a price never adds to a length and two currencies are one kind
+        # only within a setup that names one.
+        _unit_registry.define("currency = [currency]")
     return _unit_registry
 
 
