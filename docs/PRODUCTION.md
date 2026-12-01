@@ -297,7 +297,7 @@ What one deploy does (`fly.toml`):
 2. `strategy = "bluegreen"`: a new Machine boots next to each old one (app and
    worker), traffic moves only after the new Machines pass their health checks,
    then the old ones are stopped. The org needs room for one extra Machine per
-   group during the deploy. For a moment two workers run; job leases, dedupe
+   running Machine during the deploy (two app, one worker). For a moment two workers run; job leases, dedupe
    keys and scheduler locks make that safe.
 3. An old Machine gets Fly's stop signal (`kill_signal = "SIGINT"`), then
    `kill_timeout = 45` seconds: uvicorn's `--timeout-graceful-shutdown 30` lets

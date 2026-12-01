@@ -46,7 +46,7 @@ kill_timeout = 45
   # move traffic, then stop the old ones with kill_signal/kill_timeout. With
   # one app Machine, the rolling default stopped it before its replacement
   # was healthy: every deploy was an outage. Needs no volumes (none here) and
-  # room for a second Machine per group during the deploy. For a moment two
+  # room for one extra Machine per running Machine (two app, one worker). For a moment two
   # workers run; jobs are leased and deduped, schedulers hold Redis locks.
   strategy = "bluegreen"
 

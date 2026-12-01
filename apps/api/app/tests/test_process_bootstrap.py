@@ -212,3 +212,29 @@ async def test_shutdown_process_one_failed_step_still_closes_the_rest():
     engine.dispose.assert_awaited_once()
     redis.aclose.assert_awaited_once()
     close_http.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_shutdown_process_waits_for_chat_streams_before_closing_pools():
+    # A turn finishing in the deploy drain still saves: the pools close after it.
+    order: list[str] = []
+    redis = redis_mock()
+    redis.aclose = AsyncMock(side_effect=lambda: order.append("redis"))
+    engine = MagicMock()
+    engine.dispose = AsyncMock(side_effect=lambda: order.append("db"))
+    with (
+        patch(
+            "app.process_bootstrap.wait_for_stream_drain",
+            AsyncMock(side_effect=lambda: order.append("streams")),
+        ),
+        patch("app.process_bootstrap.drain_background_tasks", AsyncMock()),
+        patch("app.process_bootstrap.stop_worker_runtime", AsyncMock()),
+        patch("app.process_bootstrap.engine", engine),
+        patch("app.process_bootstrap.get_redis_client", return_value=redis),
+        patch("app.process_bootstrap.aclose_pooled_clients", AsyncMock()),
+        patch("app.process_bootstrap.shutdown_sympy_executor"),
+        patch("app.process_bootstrap.shutdown.begin_stop"),
+    ):
+        await process_bootstrap.shutdown_process(stop_worker=False)
+
+    assert order == ["streams", "db", "redis"]
