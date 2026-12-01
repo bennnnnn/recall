@@ -35,8 +35,6 @@ def _trig(**fields: Any) -> tuple[Any, list[str]]:
     "fields",
     [
         {"school_op": "percent"},
-        {"school_op": "ratio_split", "percent_base": 10},
-        {"school_op": "mixture", "vec_a": [1.0], "vec_b": [2.0]},
         {"school_op": "sequence_sum", "stats_numbers": [1.0, 2.0]},
         {"school_op": "column_addition", "arithmetic_operands": ["2"]},
         {"school_op": "fraction_add"},
@@ -55,7 +53,7 @@ def test_arithmetic_op_with_its_fields_answers_alone() -> None:
     assert block.canonical_answer == "10"
     assert lines == ["20% of 50 = 10", "Verified result: 10"]
     # A block that declines is the answer: the expression is not tried.
-    assert _arithmetic(school_op="change_from_payment", expr="2+3") == (None, [])
+    assert _arithmetic(school_op="percent_chain", expr="2+3") == (None, [])
     assert _arithmetic(school_op="percent") == (None, [])
 
 

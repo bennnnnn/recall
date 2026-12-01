@@ -326,8 +326,10 @@ CASES: tuple[Case, ...] = (
         "math-proportion-recipe",
         "math",
         "A recipe needs 3 cups of flour for 12 cookies. How many cups for 30 cookies?",
-        Expect(subject="math", solved=True, search="no", no_hints=("advice",)),
-        "7.5 cups (3/12 of a cup per cookie, times 30). A proportion, not a recipe pick.",
+        # Unsolved maths goes to the tool loop, whose model may search (as any unsolved maths).
+        Expect(subject="math", solved=False, search="ask", no_hints=("advice",)),
+        "7.5 cups (3/12 of a cup per cookie, times 30). A proportion, not a recipe pick: a word "
+        "problem, written down by a model beside the reply (math.formal_read), no rule's card.",
     ),
     Case(
         "math-triangle-area",

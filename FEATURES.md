@@ -1,8 +1,9 @@
 # Recall — Feature Coverage & Roadmap
 
 A reference of what the app does **today** versus what is **deferred** to a future version.
-Recall is a personal AI chat app: a snappy chatbot with clean formatted answers, multi-model
-support, and long-term memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
+Recall is a learning app that helps with everything: learn any subject (maths, physics and
+chemistry worked step by step), and get help with questions, writing, plans and to-dos, with clean
+formatted answers, multi-model support and, as one feature, memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
 Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 **Legend**
@@ -53,7 +54,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Share / Export** — share a conversation as a markdown transcript via the **native OS
   share sheet** (Messages, Mail, Files, …); export a chat as PDF from the in-chat `⋯` menu.
   Chat `⋯` + drawer long-press (share/pin/archive/delete);
-  no backend. Both end with "Shared from Recall, the AI chat that remembers you." and a get-the-app
+  no backend. Both end with "Shared from Recall, the app that helps you learn anything." and a get-the-app
   link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`; without it, no link), so a share brings its
   reader to the app. This is **not** a
   ChatGPT-style public `chatgpt.com/share/…` URL — anyone with that kind of link could
@@ -457,13 +458,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   an inequality not reversed, a half-expanded bracket, a lost root, …) and
   continues from the corrected line with verified steps. “Don't finish it for me”
   / “just a hint” names the slip as a question and never shows the fix or answer.
-- ✅ **Word problems** — consecutive integers, two ages, tickets at two prices and
-  mixtures are read by the server's templates; the reply shows the setup, the verified
-  steps and the answer. Other ages, sums and prices get one structured call
-  (`title-model`, flag `math_word_problems_enabled`) that translates the problem into
-  unknowns and equations; when every number is stated and SymPy finds exactly one
-  solution in the stated domain, the model gets that setup to check against the words,
-  never as a verified card. A process that never ends gets no setup. Recall attaches geometry, graph, and
+- ✅ **Word problems** — no rule reads their words (2026-11-30). A model writes the
+  problem down beside the reply, each value held to the question's words and a sum of money
+  in the currency the question writes; the server solves it (`math/formal_read.py`, flag
+  `math_formal_reader_enabled`). A card that agrees with the server's value is checked as
+  the reply wrote it, a sum of money in its currency to the cent ($0.004 as it is); a card
+  no right working reaches gets the server's value. With the reader off, ages, sums and
+  prices get one structured call (`title-model`, flag `math_word_problems_enabled`) that
+  translates the problem into an unchecked setup for the model, never a verified card. A process that never ends gets no setup. Recall attaches geometry, graph, and
   algebra ` ```answer ` after the stream when the model did write. The composer **math keypad** inserts
   LaTeX on one 6 × 6 grid per page: Basics (digits, the four operations, x and y, fractions,
   roots, powers), Symbols (relations, sets, geometry), Trig, Calc and Greek, each ending in
@@ -1762,16 +1764,17 @@ Internal product snapshot for leadership, engineering, design, GTM, and App Stor
 **Status:** pre–public launch on `main`. Supersedes one-off chat summaries when they disagree.
 
 ### Mission
-Recall is a **personal AI utility** — not a generic chatbot. It remembers who you are, helps you
-act (reminders, drafts, settings), and teaches in ordinary chat (math, physics, chemistry,
-programming, and “teach me…” lessons). One trusted assistant combining ChatGPT-grade conversation
-with durable memory and everyday productivity.
+Recall is a **learning app that helps with everything** — not a generic chatbot. It teaches in
+ordinary chat (math, physics, chemistry worked step by step, programming, and “teach me…”
+lessons) and helps with whatever else comes up (questions, writing, plans, to-dos). Memory of the
+user is one feature that makes the help more personal, not the product's identity.
 
 ### Strategic pillars
 | Pillar | Meaning |
 |--------|---------|
 | Chat that feels fast | Streaming, stop/regenerate, rich answers, status while working |
-| Memory that compounds | User facts + past-chat RAG — the namesake |
+| Learn anything | Step-by-step STEM, lessons, scanner, checked answers |
+| Memory that helps | User facts + past-chat RAG |
 | Utility beyond chat | Schedule, reminders |
 | Trust & control | Export, delete account, confirm-before-write cards, quota transparency |
 | Monetize fairly | Free tier with limits; Pro for voice and live talk |

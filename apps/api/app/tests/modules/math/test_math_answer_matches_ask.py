@@ -27,47 +27,23 @@ async def _verified(text: str) -> Any:  # a VerifiedMathBlock or None
 
 
 @pytest.mark.parametrize(
-    ("text", "answer"),
-    [
-        (
-            "a jacket costs 2400 shillings, its on sale for 15% off and then theres 16% vat "
-            "added on the sale price. how much do i pay",
-            r"2366.40\ \text{shillings}",
-        ),
-        (
-            "a $80 pair of shoes is 25% off, then 8% sales tax is added. what is the final price",
-            r"\$64.80",
-        ),
-        (
-            "a 50 dollar meal, 10% discount then a 15% tip on the discounted price. how much "
-            "do i pay",
-            r"\$51.75",
-        ),
-    ],
-)
-async def test_percent_changes_in_turn_are_worked_on_the_price(text: str, answer: str) -> None:
-    verified = await _verified(text)
-    assert verified is not None and verified.canonical_answer == answer
-    assert verified.read_from_words
-
-
-@pytest.mark.parametrize(
     "text",
     [
-        # Whether the VAT is on the sale price or the list price is not said.
-        "a jacket costs 2400 shillings with 15% off and 16% vat. how much do i pay",
-        "a phone costs 300 dollars, 20% off, then a 10 dollar coupon. how much do i pay",
-        "a jacket costs 2400 shillings, 15% off and 16% vat. how much is the vat",
+        "a jacket costs 2400 shillings, its on sale for 15% off and then theres 16% vat "
+        "added on the sale price. how much do i pay",
+        "a $80 pair of shoes is 25% off, then 8% sales tax is added. what is the final price",
+        "a 50 dollar meal, 10% discount then a 15% tip on the discounted price. how much do i pay",
+        "3 pens cost 12 dollars, how much do 5 pens cost",
+        "3 pencils cost $1.20. How many pencils can I buy for $4?",
     ],
 )
-def test_percents_are_never_terms_of_a_proportion(text: str) -> None:
+async def test_a_word_problem_is_no_rule_on_its_words(text: str) -> None:
+    """Read as three numbers of a proportion, "how many pencils for $4" was a checked 1.6,
+    and every new wording needed a new rule (owner, 2026-11-30): a word problem gets no
+    card before the reply; a model writes it down beside it (``math.formal_read``)."""
     intent = extract_math_intent(text)
     assert intent is None or intent.school_op not in {"direct_proportion", "price_changes"}
-
-
-def test_a_proportion_of_three_quantities_still_reads() -> None:
-    intent = extract_math_intent("3 pens cost 12 dollars, how much do 5 pens cost")
-    assert intent is not None and intent.school_op == "direct_proportion"
+    assert await _verified(text) is None
 
 
 async def test_a_card_read_from_words_that_the_working_contradicts_gets_no_check() -> None:

@@ -1003,7 +1003,7 @@
   "settings.your_job": "आपका काम",
   "share.copy_failed": "कॉपी नहीं हो सका। फिर से कोशिश करें।",
   "share.default_title": "चैट",
-  "share.footer_from": "{{app}} से शेयर किया गया, वह AI चैट जो आपको याद रखती है।",
+  "share.footer_from": "{{app}} से शेयर किया गया, वह ऐप जो आपको कुछ भी सीखने में मदद करता है।",
   "share.footer_get": "ऐप पाएँ: {{url}}",
   "share.role_user": "आप",
   "share.attachment_photo": "[फ़ोटो]",

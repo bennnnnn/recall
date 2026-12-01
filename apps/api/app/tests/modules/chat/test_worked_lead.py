@@ -348,3 +348,135 @@ def test_a_bold_summary_kept_after_a_recap_is_no_heading() -> None:
     summary = "**Car 20 m/s, train 30 m/s**"
     text = f"{_CAR_AND_TRAIN}\n\n{recap}\n\n{summary}\n"
     assert drop_recap_tail(text, _CAR_AND_TRAIN_ASKED).rstrip().endswith(summary)
+
+
+# The answer comes once, at the end, whatever words state it first (owner, 2026-11-30: "dont
+# put answer before working"): a lead stating a number a card shows, one the question and
+# its Given do not hold, is the result said before it is worked.
+_CIRCLE = (
+    "**Given**\nRadius ($r$) = 3 units\n\n**Required**\nArea ($A$)\n\n**Solution**\n\n"
+    "**Substitution**\n$A = \\pi (3)^2 \\approx 28.27433$\n\n**Answer**\n\n"
+    "```answer\nverified: true\n\\approx 28.27\\ \\mathrm{units}^{2}\n```\n"
+)
+_CIRCLE_ASKED = "find the area of a circle of radius 3 and show work"
+_ROOTS = (
+    "### Step 1: Factor the quadratic\n$x^2 - 5x + 6 = (x - 2)(x - 3) = 0$\n\n### Step 2: Each factor is "
+    "zero\n$x = 2$ or $x = 3$\n\n**Answer**\n\n"
+    "```answer\nverified: true\nx = 2 \\text{ or } x = 3\n```\n"
+)
+_ROOTS_ASKED = "Solve x² − 5x + 6 = 0 and explain"
+
+
+@pytest.mark.parametrize(
+    ("lead", "worked", "asked"),
+    [
+        ("The area of the circle is **28.27 square units**.", _CIRCLE, _CIRCLE_ASKED),
+        ("It comes to about 28.27, as worked below.", _CIRCLE, _CIRCLE_ASKED),
+        ("The solutions are **x = 2** and **x = 3**.", _ROOTS, _ROOTS_ASKED),
+        ("**x = 2 or x = 3**", _ROOTS, _ROOTS_ASKED),
+        ("- x = 2\n- x = 3", _ROOTS, _ROOTS_ASKED),
+        ("Note: the area is about 28.27.", _CIRCLE, _CIRCLE_ASKED),
+    ],
+)
+def test_the_result_said_above_the_working_goes_in_any_words(
+    lead: str, worked: str, asked: str
+) -> None:
+    assert drop_guessed_lead(f"{lead}\n\n{worked}", question=asked) == worked
+
+
+@pytest.mark.parametrize(
+    ("lead", "worked", "asked"),
+    [
+        # Only the question's numbers: what is asked, not what was found.
+        ("A circle of radius 3 has area $\\pi r^2$.", _CIRCLE, _CIRCLE_ASKED),
+        ("Let's factor $x^2 - 5x + 6$.", _ROOTS, _ROOTS_ASKED),
+        # No number at all, a note, a picture.
+        ("A quadratic is solved by factoring.", _ROOTS, _ROOTS_ASKED),
+        ("Note: π is taken as 3.14159.", _CIRCLE, _CIRCLE_ASKED),
+        ("![circle](https://x/1.png)", _CIRCLE, _CIRCLE_ASKED),
+    ],
+)
+def test_a_lead_stating_no_result_stays(lead: str, worked: str, asked: str) -> None:
+    text = f"{lead}\n\n{worked}"
+    assert drop_guessed_lead(text, question=asked) == text
+
+
+def test_a_shared_number_from_the_givens_is_no_result() -> None:
+    """With no question to read, the Given's own numbers are the data: "5x - 3 = 12" holds
+    the 3 a card of x = 3 shows."""
+    worked = (
+        "**Given**\n$5x - 3 = 12$\n\n**Solution**\n$5x = 15$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nx = 3\n```\n"
+    )
+    text = f"Let's solve 5x - 3 = 12 for x.\n\n{worked}"
+    assert drop_guessed_lead(text) == text
+    assert drop_guessed_lead(f"So **x = 3**.\n\n{worked}") == worked
+
+
+def test_the_pass_reads_the_question() -> None:
+    """The question's own numbers are data, not a result: the lead stays only because the
+    pass hands the question in (review of #2641)."""
+    step = next(item for item in FINALIZE_PASSES if item.name == "worked_lead")
+    reply = (
+        "Let's solve 5x - 3 = 12.\n\n**Solution**\n$5x = 15$\n\n$x = 3$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nx = 3\n```\n"
+    )
+
+    def ran(question: str) -> str:
+        ctx = SimpleNamespace(worked=None, user_message_content=question)
+        out = step.run(SimpleNamespace(text=reply, ctx=ctx))  # type: ignore[arg-type]
+        assert isinstance(out, str)
+        return out
+
+    assert ran("solve 5x - 3 = 12") == reply
+    assert ran("") != reply
+
+
+@pytest.mark.parametrize(
+    ("lead", "worked", "asked"),
+    [
+        # A power of ten's 10 and a formula's 1/2 state no result (review of #2641).
+        (
+            "Using $G = 6.67 \\times 10^{-11}$.",
+            "**Given**\n$m = 5$\n\n**Solution**\n$F = 6.67 \\times 10^{-11} \\times 25 = "
+            "1.67 \\times 10^{-9}$\n\n**Answer**\n\n```answer\nverified: false\n"
+            "1.67 \\times 10^{-9}\\,\\mathrm{N}\n```\n",
+            "two 5 kg balls 1 m apart: the force?",
+        ),
+        (
+            "We use $s = ut + \\frac{1}{2}at^2$.",
+            "**Given**\n$a = 1$, $t = 2$\n\n**Solution**\n$s = \\frac{1}{2} \\times 1 \\times "
+            "2^2 = 2$\n\n**Answer**\n\n```answer\nverified: false\ns = 2\\,\\mathrm{m}\n```\n",
+            "from rest at 1 m/s^2 for 2 s, how far?",
+        ),
+        # A photo's turn: no numbers to tell the problem from its result.
+        (
+            "The image shows $2x + 3 = 7$.",
+            "### Step 1: Subtract 3\n$2x = 4$\n\n**Answer**\n\n```answer\nverified: false\n"
+            "x = 2\n```\n",
+            "Solve the math problem in this image step by step.",
+        ),
+    ],
+)
+def test_a_method_or_a_read_problem_is_no_result(lead: str, worked: str, asked: str) -> None:
+    text = f"{lead}\n\n{worked}"
+    assert drop_guessed_lead(text, question=asked) == text
+
+
+def test_the_question_s_exponent_is_its_data() -> None:
+    """ "x^2 + x - 6" holds a 2: "has 2 solutions" states no result (review of #2641)."""
+    text = (
+        "This quadratic has 2 solutions.\n\n### Step 1: Factor\n$(x + 3)(x - 2) = 0$\n\n"
+        "**Answer**\n\n```answer\nverified: false\nx = 2 \\text{ or } x = -3\n```\n"
+    )
+    assert drop_guessed_lead(text, question="solve x^2 + x - 6 = 0") == text
+
+
+def test_a_photo_s_caption_is_no_data() -> None:
+    """ "Solve question 4 in this photo": its 4 is no problem's number, so a lead stating
+    the problem read from the photo stays (review of #2641)."""
+    text = (
+        "The image shows $2x + 3 = 7$.\n\n### Step 1: Subtract 3\n$2x = 4$\n\n**Answer**\n\n"
+        "```answer\nverified: false\nx = 2\n```\n"
+    )
+    assert drop_guessed_lead(text, question="Solve question 4 in this photo", photo=True) == text

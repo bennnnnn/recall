@@ -44,14 +44,14 @@ def _has_ordinal_term_cue(lower: str) -> bool:
     return False
 
 
-def percent_cue(cleaned: str, lower: str) -> bool:
-    """A percentage of, a change, interest, a mixture, a tax or a discount."""
+def word_problem_cue(cleaned: str, lower: str) -> bool:
+    """A worded calculation: interest, a mixture, a charge, tax, tip or discount on a price,
+    a total split in a ratio, two doing a job together, a proportion, a cost, a present
+    value. These say only that the turn is maths, for routing: no rule reads what they ask.
+    A model writes the problem down beside the reply (``math.formal_read``), so the turn
+    asks no model before its first word (``tools.prompt``)."""
     if not has_digit(cleaned):
         return False
-    if "% of " in lower or "what percent" in lower or "what percentage" in lower:
-        return True
-    if "%" in cleaned and has_any_word(lower, ("increase", "increased", "decrease", "decreased")):
-        return True
     if "%" in cleaned and (
         "compound interest" in lower
         or "simple interest" in lower
@@ -62,17 +62,12 @@ def percent_cue(cleaned: str, lower: str) -> bool:
         return True
     if cleaned.count("%") == 2 and has_any_word(lower, ("mix", "mixed", "mixture")):
         return True
-    # The charges ``tools/school/charges.py`` reads: "20% VAT on £50", "a 15% gratuity".
+    # A charge on a bill: "20% VAT on £50", "a 15% gratuity".
     charge = has_any_word(lower, ("vat", "gratuity")) or "service charge" in lower
-    return "%" in cleaned and (
+    if "%" in cleaned and (
         charge or has_any_word(lower, ("tax", "tip", "discount", "off", "markup"))
-    )
-
-
-def everyday_cue(cleaned: str, lower: str) -> bool:
-    """Ratios, work rates, proportion, cost, rounding, present value and conversions."""
-    if not has_digit(cleaned):
-        return False
+    ):
+        return True
     if "ratio" in lower and ":" in cleaned and has_any_word(lower, ("split", "share", "divide")):
         return True
     together = word_index(lower, "together") != -1
@@ -82,9 +77,29 @@ def everyday_cue(cleaned: str, lower: str) -> bool:
         return True
     if word_index(lower, "cost") != -1 and word_index(lower, "if") != -1:
         return True
+    return "present value" in lower
+
+
+def percent_cue(cleaned: str, lower: str) -> bool:
+    """A percentage of, a change, or a worded calculation with one (``word_problem_cue``)."""
+    if not has_digit(cleaned):
+        return False
+    if "% of " in lower or "what percent" in lower or "what percentage" in lower:
+        return True
+    if "%" in cleaned and has_any_word(lower, ("increase", "increased", "decrease", "decreased")):
+        return True
+    return "%" in cleaned and word_problem_cue(cleaned, lower)
+
+
+def everyday_cue(cleaned: str, lower: str) -> bool:
+    """Rounding, conversions, and worded calculations (``word_problem_cue``)."""
+    if not has_digit(cleaned):
+        return False
+    if word_problem_cue(cleaned, lower):
+        return True
     if word_index(lower, "round") != -1 and ("decimal" in lower or "significant" in lower):
         return True
-    if "present value" in lower or ("convert" in lower and " to " in lower):
+    if "convert" in lower and " to " in lower:
         return True
     from app.modules.math.match.units import asked_conversion
 
