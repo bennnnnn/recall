@@ -40,6 +40,7 @@ jest.mock("@/features/chat/model/messageCache", () => ({
   patchCachedChatMessage: jest.fn(async () => undefined),
 }));
 jest.mock("@/features/chat/model/exportMessagePdf", () => ({ exportConversationAsPdf: jest.fn() }));
+jest.mock("@/features/sharing/model/shareChatLink", () => ({ shareChatLink: jest.fn(async () => undefined) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 
 // The drawer: only the row menu is real.
@@ -118,6 +119,7 @@ function HeaderMenu() {
         archived={false}
         onClose={jest.fn()}
         onShare={result.onShareFromMenu}
+        onExportText={result.onExportTextFromMenu}
         onExportPdf={result.onExportPdfFromMenu}
         onRename={result.onRenameFromMenu}
         onTogglePin={result.onTogglePinFromMenu}
@@ -135,7 +137,7 @@ beforeEach(() => {
   jest.mocked(api.setArchive).mockResolvedValue({ ...chat, archived: true });
 });
 
-const ROWS = ["common.share", "chat.export_pdf", "chat.rename", "chat.pin", "chat.archive", "common.delete"];
+const ROWS = ["common.share", "chat.export_text", "chat.export_pdf", "chat.rename", "chat.pin", "chat.archive", "common.delete"];
 
 it.each(ROWS)("the chat header's ⋮ %s plays one haptic", async (row) => {
   const view = await render(<HeaderMenu />);
@@ -147,7 +149,7 @@ it.each(ROWS)("the chat header's ⋮ %s plays one haptic", async (row) => {
   expect(selection).toHaveBeenCalledTimes(1);
 });
 
-it.each([...ROWS.filter((row) => row !== "chat.export_pdf"), "drawer.select"])(
+it.each([...ROWS.filter((row) => !row.startsWith("chat.export_")), "drawer.select"])(
   "the drawer row's long-press menu %s plays one haptic",
   async (row) => {
     const view = await render(<ConversationList />);

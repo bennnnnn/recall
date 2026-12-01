@@ -4,6 +4,7 @@ import { chatsApi } from "@/features/chat/api";
 import { imagesApi } from "@/features/images/api";
 import { memoriesApi } from "@/features/memory/api";
 import { searchApi } from "@/features/search/api";
+import { sharingApi } from "@/features/sharing/api";
 import { speechApi } from "@/features/speech/api";
 import { todosApi } from "@/features/todos/api";
 import { analyticsApi } from "@/lib/api/analytics";
@@ -35,6 +36,7 @@ export const api = {
   ...chatsApi,
   ...memoriesApi,
   ...searchApi,
+  ...sharingApi,
   ...discoverApi,
   ...todosApi,
   ...pushApi,

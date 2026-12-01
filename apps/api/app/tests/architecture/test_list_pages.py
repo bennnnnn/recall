@@ -22,6 +22,8 @@ _NOT_PAGED = {
     "/auth/sessions": "the user's signed-in devices",
     "/chats": "the drawer's groups by recency; `next_cursor` pages the dated chats",
     "/chats/{chat_id}/messages": "a window around one message, read older and newer by id",
+    "/chats/shares": "the user's shared links on one screen; an account holds at most 200",
+    "/shares/{share_id}": "one shared link's copy of a chat, made whole when it was shared",
     "/memories": "the user's facts on one screen; at most 150 are active",
     "/memories/documents": "one entry per memory document",
     "/models": "the model catalog",

@@ -52,3 +52,25 @@ export async function presentShareSheet(options: {
     throw error;
   }
 }
+
+/**
+ * Open the OS share sheet with a link: the title as its message and the link beside it. iOS
+ * takes the link as its own item (Messages and Mail show its preview); Android has one text
+ * field, so the link goes on the line after the title.
+ */
+export async function presentLinkShareSheet(options: { url: string; title?: string | null }): Promise<void> {
+  const title = options.title?.trim() || undefined;
+  try {
+    if (Platform.OS === "ios") {
+      await Share.share({ url: options.url, ...(title ? { message: title } : {}) }, { subject: title });
+    } else {
+      await Share.share(
+        { message: title ? `${title}\n${options.url}` : options.url, ...(title ? { title } : {}) },
+        { dialogTitle: title },
+      );
+    }
+  } catch (error) {
+    if (isShareCancelled(error)) return;
+    throw error;
+  }
+}

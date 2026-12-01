@@ -26,6 +26,27 @@ function simulatorOmits(plugin: NonNullable<ExpoConfig["plugins"]>[number]): boo
   return typeof name === "string" && SIMULATOR_OMITS.includes(name);
 }
 
+/**
+ * The host a shared chat's link names (`https://{host}/s/{id}`, EXPO_PUBLIC_SHARE_HOST): with
+ * it, the phone opens such a link in Recall when it is installed (iOS universal links, Android
+ * app links, verified by the files the API serves from that host's `/.well-known/`). Without
+ * it, or with anything but a host name, a link opens in the browser. A native change: a new
+ * build (docs/PRODUCTION.md, Shared links).
+ */
+export function shareLinkHost(value: string | undefined): string | null {
+  const host = (value ?? "").trim().toLowerCase();
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) ? host : null;
+}
+
+function shareLinkIntentFilter(host: string): NonNullable<NonNullable<ExpoConfig["android"]>["intentFilters"]>[number] {
+  return {
+    action: "VIEW",
+    autoVerify: true,
+    category: ["BROWSABLE", "DEFAULT"],
+    data: [{ scheme: "https", host, pathPrefix: "/s/" }],
+  };
+}
+
 export default ({ config }: ConfigContext): ExpoConfig => {
   const base = appJson.expo as ExpoConfig;
   const buildProfile = releaseProfile(process.env);
@@ -70,6 +91,8 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     iosInfoPlist.NSAppTransportSecurity = { NSAllowsLocalNetworking: true };
   }
 
+  const shareHost = shareLinkHost(process.env.EXPO_PUBLIC_SHARE_HOST);
+
   const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID;
   const updatesFrom = updatesUrl(projectId);
 
@@ -85,6 +108,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       ...base.ios,
       usesAppleSignIn: appleSignIn,
       infoPlist: iosInfoPlist,
+      ...(shareHost ? { associatedDomains: [`applinks:${shareHost}`] } : {}),
+    },
+    android: {
+      ...base.android,
+      intentFilters: [
+        ...(base.android?.intentFilters ?? []),
+        ...(shareHost ? [shareLinkIntentFilter(shareHost)] : []),
+      ],
     },
     extra: {
       ...base.extra,

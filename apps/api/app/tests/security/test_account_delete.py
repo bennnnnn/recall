@@ -11,6 +11,7 @@ from app.core.db import SessionLocal
 from app.models.orm import (
     Attachment,
     Chat,
+    ChatShare,
     Memory,
     MemoryArea,
     Message,
@@ -28,6 +29,7 @@ async def _rows_owned_by(user_id) -> dict[str, int]:
         for model in (
             Attachment,
             Chat,
+            ChatShare,
             Memory,
             MemoryArea,
             Message,
@@ -74,6 +76,9 @@ async def test_delete_account_leaves_nothing_of_the_user_behind(world: World) ->
     await redis.set(f"memblock2:{b.id}", "0\nB's memory")
     # Finished and failed jobs keep the turn's text in the jobs streams.
     a_job = {"user_id": str(a.id), "chat_id": str(data.chat_id), "transcript": data.secret_word}
+    # A public link to A's chat: its copy goes with the account.
+    shared = await c.post(f"/chats/{data.chat_id}/share", headers=a.headers)
+    assert shared.status_code == 201
     b_job = {"user_id": str(b.id), "chat_id": str(world.b_chat_id), "transcript": "B's turn"}
     await jobs.enqueue(redis, "memory", a_job)
     await jobs.enqueue(redis, "memory", b_job)
@@ -94,6 +99,7 @@ async def test_delete_account_leaves_nothing_of_the_user_behind(world: World) ->
     await _handle_storage_sweep(world.settings, sweeps[0])
 
     assert set((await _rows_owned_by(a.id)).values()) == {0}
+    assert (await c.get(f"/s/{shared.json()['id']}")).status_code == 404
     assert not (world.storage_root / data.attachment_key).exists()
     assert await redis.exists(related_key) == 0
     leftover = await _keys_naming(redis, a.id)

@@ -126,6 +126,14 @@ describe("Android", () => {
 
   it("is not a browser target: a web page cannot hand Recall a PDF intent", () => {
     for (const filter of renderedFilters()) {
+      if (filter.data?.some((entry) => entry["android:mimeType"])) {
+        expect(filter.category ?? []).not.toContain("android.intent.category.BROWSABLE");
+      }
+    }
+  });
+
+  it("opens no web link without a share host", () => {
+    for (const filter of renderedFilters()) {
       expect(filter.category ?? []).not.toContain("android.intent.category.BROWSABLE");
     }
   });

@@ -68,6 +68,17 @@ export function AppStack({ signedIn }: Props) {
           }}
         />
         <Stack.Screen
+          name="s/[id]"
+          options={{
+            ...stackUtilityTransition(reduceMotion),
+            ...header,
+            headerShown: true,
+            title: t("shared_chat.title"),
+            headerBackVisible: false,
+            ...stackBackOptions(),
+          }}
+        />
+        <Stack.Screen
           name="gallery"
           options={{
             ...stackUtilityTransition(reduceMotion),

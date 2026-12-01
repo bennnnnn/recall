@@ -171,6 +171,7 @@ export default function DataControlsScreen() {
           title={t("settings.archived_chats")}
           href="/settings/archived-chats"
         />
+        <SettingsLinkRow title={t("settings.shared_links")} href="/settings/shared-links" />
         <SettingsLinkRow
           title={t("settings.archive_all_chats")}
           busy={action.busy === "archive"}

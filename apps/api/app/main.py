@@ -24,6 +24,8 @@ from app.modules.link_preview import api as link_preview
 from app.modules.memory import api as memories
 from app.modules.notifications import api as users
 from app.modules.search import api as search
+from app.modules.sharing import api as sharing
+from app.modules.sharing import public_api as sharing_page
 from app.modules.speech import api as speech
 from app.modules.speech import dictation_api as speech_dictation
 from app.modules.speech import realtime as speech_realtime
@@ -117,6 +119,9 @@ def create_app() -> FastAPI:
     app.include_router(webhooks.router)
     app.include_router(users.router)
     app.include_router(link_preview.router)
+    # Before chats: ``/chats/shares`` is no chat id.
+    app.include_router(sharing.router)
+    app.include_router(sharing_page.router)
     app.include_router(chats.router)
     app.include_router(chat_stream.router)
     app.include_router(memories.router)

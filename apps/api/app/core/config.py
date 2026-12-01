@@ -17,6 +17,7 @@ from app.core.settings.money import MoneySettings
 from app.core.settings.notifications import NotificationSettings
 from app.core.settings.plans import PlanAllowanceSettings
 from app.core.settings.search import SearchSettings
+from app.core.settings.sharing import SharingSettings
 from app.core.settings.stem import StemSettings
 from app.core.settings.worker import WorkerSettings
 
@@ -39,6 +40,7 @@ class Settings(
     WorkerSettings,
     NotificationSettings,
     BillingSettings,
+    SharingSettings,
     BaseSettings,
 ):
     """Every setting, each read from the environment (or ``.env``) by its upper-case name.

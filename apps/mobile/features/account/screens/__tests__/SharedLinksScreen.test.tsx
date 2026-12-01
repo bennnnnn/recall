@@ -1,0 +1,128 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+import { Alert } from "react-native";
+
+import SharedLinksScreen from "@/features/account/screens/SharedLinksScreen";
+
+const mockList = jest.fn();
+const mockDelete = jest.fn();
+const mockDeleteAll = jest.fn();
+const mockLinkSheet = jest.fn(async (_options: { url: string; title?: string | null }) => {});
+
+jest.mock("expo-router", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  return { useFocusEffect: (callback: () => void) => React.useEffect(callback, [callback]) };
+});
+jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token" }) }));
+jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
+jest.mock("@shopify/flash-list", () => {
+  const React = jest.requireActual<typeof import("react")>("react");
+  return {
+    FlashList: (props: {
+      data: unknown[];
+      renderItem: (args: { item: unknown; index: number }) => React.ReactNode;
+      keyExtractor: (item: unknown, index: number) => string;
+      ListFooterComponent?: React.ReactElement;
+    }) =>
+      React.createElement(
+        React.Fragment,
+        null,
+        ...props.data.map((item, index) =>
+          React.createElement(React.Fragment, { key: props.keyExtractor(item, index) }, props.renderItem({ item, index })),
+        ),
+        props.ListFooterComponent ?? null,
+      ),
+  };
+});
+jest.mock("@/lib/api", () => ({
+  api: {
+    listShareLinks: (...args: unknown[]) => mockList(...args),
+    deleteShareLink: (...args: unknown[]) => mockDelete(...args),
+    deleteAllShareLinks: (...args: unknown[]) => mockDeleteAll(...args),
+  },
+}));
+jest.mock("@/lib/share/text", () => ({
+  presentLinkShareSheet: (options: { url: string; title?: string | null }) => mockLinkSheet(options),
+}));
+jest.mock("@/lib/haptics", () => ({ ...jest.requireActual("@/lib/haptics"), notifyDestructive: jest.fn() }));
+
+const link = (id: string, title: string | null) => ({
+  id,
+  url: `https://recall.example/s/${id}`,
+  chat_id: `chat-${id}`,
+  title,
+  created_at: "2026-11-30T10:00:00Z",
+});
+
+/** Presses the confirm dialog's destructive button. */
+async function confirmLastDialog() {
+  const buttons = (Alert.alert as jest.Mock).mock.calls.at(-1)[2];
+  const confirm = buttons.find((button: { style?: string }) => button.style === "destructive").onPress;
+  await act(async () => { await confirm(); });
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(Alert, "alert").mockImplementation(() => {});
+});
+afterEach(() => jest.restoreAllMocks());
+
+it("lists each shared link by title and date", async () => {
+  mockList.mockResolvedValue([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics"), link("bbbbbbbbbbbbbbbbbbbbbb", null)]);
+  const ui = await render(<SharedLinksScreen />);
+
+  expect(ui.getByText("Quadratics")).toBeTruthy();
+  expect(ui.getByText("common.untitled")).toBeTruthy();
+  expect(ui.getAllByText(/2026/).length).toBe(2);
+  expect(ui.getByText("settings.shared_links_delete_all")).toBeTruthy();
+});
+
+it("says there are none when the user shared nothing, and offers a retry when the read fails", async () => {
+  mockList.mockResolvedValueOnce([]);
+  const empty = await render(<SharedLinksScreen />);
+  expect(empty.getByText("settings.shared_links_empty")).toBeTruthy();
+  empty.unmount();
+
+  mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([]);
+  const failed = await render(<SharedLinksScreen />);
+  expect(failed.getByText("common.error")).toBeTruthy();
+  await fireEvent.press(failed.getByText("common.retry"));
+  expect(mockList).toHaveBeenCalledTimes(3);
+});
+
+it("deletes one link after its confirmation", async () => {
+  mockList.mockResolvedValue([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics"), link("bbbbbbbbbbbbbbbbbbbbbb", "Essay")]);
+  mockDelete.mockResolvedValue(undefined);
+  const ui = await render(<SharedLinksScreen />);
+
+  await fireEvent.press(ui.getByLabelText("common.delete, Quadratics"));
+  expect(mockDelete).not.toHaveBeenCalled();
+  await confirmLastDialog();
+
+  expect(mockDelete).toHaveBeenCalledWith("token", "aaaaaaaaaaaaaaaaaaaaaa");
+  expect(ui.queryByText("Quadratics")).toBeNull();
+  expect(ui.getByText("Essay")).toBeTruthy();
+});
+
+it("deletes every link after one confirmation", async () => {
+  mockList.mockResolvedValue([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")]);
+  mockDeleteAll.mockResolvedValue(undefined);
+  const ui = await render(<SharedLinksScreen />);
+
+  await fireEvent.press(ui.getByText("settings.shared_links_delete_all"));
+  await confirmLastDialog();
+
+  expect(mockDeleteAll).toHaveBeenCalledWith("token");
+  expect(ui.getByText("settings.shared_links_empty")).toBeTruthy();
+});
+
+it("sends a link again through the share sheet", async () => {
+  mockList.mockResolvedValue([link("aaaaaaaaaaaaaaaaaaaaaa", "Quadratics")]);
+  const ui = await render(<SharedLinksScreen />);
+
+  await fireEvent.press(ui.getByLabelText("common.share, Quadratics"));
+
+  expect(mockLinkSheet).toHaveBeenCalledWith({
+    url: "https://recall.example/s/aaaaaaaaaaaaaaaaaaaaaa",
+    title: "Quadratics",
+  });
+});

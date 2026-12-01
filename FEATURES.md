@@ -50,16 +50,28 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   **Pinned** section at the top of the drawer. At most 20 pinned chats per account
   (`modules/conversation/pins.py`); one more is refused with `pin_limit`, which the phone
   words with the server's number.
-- ✅ **Share / Export** — share a conversation as a markdown transcript via the **native OS
-  share sheet** (Messages, Mail, Files, …); export a chat as PDF from the in-chat `⋯` menu.
-  Chat `⋯` + drawer long-press (share/pin/archive/delete);
-  no backend. Both end with "Shared from Recall, the AI chat that remembers you." and a get-the-app
-  link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`; without it, no link), so a share brings its
-  reader to the app. This is **not** a
-  ChatGPT-style public `chatgpt.com/share/…` URL — anyone with that kind of link could
-  read the thread without signing in. Public web links are a separate privacy feature
-  (not started; do not assume we have them).
-- ✅ **Manage from the drawer** — long-press any chat for **Pin/Unpin · Share · Archive · Delete**.
+- ✅ **Share / Export** — the chat `⋯` menu and the drawer long-press have **Share**, **Export
+  as text** and **Export as PDF**. **Share** makes a public link, ChatGPT-style
+  (`{PUBLIC_SHARE_BASE_URL}/s/{id}`, an unguessable id), to a copy of the whole chat at that
+  moment: later messages are not in it. The copy keeps the user and assistant messages as
+  their reader sees them (no system rows, control cards or web sources; a photo or file is a
+  `[photo]` / `[file]` line) with the title and the sharer's language (`modules/sharing/`).
+  The link opens in the OS share sheet; the first share on a phone says "Anyone with the link
+  can read this chat. Your memory, files and other chats are not included." A link that
+  cannot be made is a toast with Retry. Anyone holding the link reads it without signing in:
+  in a browser as a server-rendered page (`GET /s/{id}`: markdown, tables, code and KaTeX
+  maths; a card the page cannot draw, such as a chart, graph, simulation, molecule, calculator
+  or quiz, says "Open in Recall to see this"; a sticky **Get Recall** button to the App Store
+  on an iPhone, else Google Play, `?ref=share_page`; Open Graph preview; `noindex`, a strict
+  CSP, no cookies), or in the app when it is installed (universal / app links for `/s/*`,
+  the read-only `app/s/[id].tsx`). **Settings → Data controls → Shared links** lists them
+  (title, date) with Share again, Delete, and Delete all shared links. Deleting the chat or
+  the account deletes its links; the data export lists them. `share_links_enabled` turns it
+  off (every route answers 404). **Export as text** is the old transcript through the share
+  sheet; it and the PDF end with "Shared from Recall: learn anything, get help with
+  everything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`;
+  without it, no link).
+- ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
   (generated images, uploaded images, and files — not web lookup / reference photos,
   which stay on the chat). Tabs: All / Generated / Uploaded / Files. Each account keeps

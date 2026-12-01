@@ -114,6 +114,7 @@ export function ConversationList() {
     closeMenu,
     showRowMenu,
     openShareChat,
+    exportChatText,
     exportChatPdf,
     openRenameFromMenu,
     confirmRename,
@@ -284,6 +285,7 @@ export function ConversationList() {
         archived={menuChat?.archived ?? false}
         onClose={closeMenu}
         onShare={openShareChat}
+        onExportText={exportChatText}
         onExportPdf={exportChatPdf}
         onRename={openRenameFromMenu}
         onTogglePin={() => void togglePinChat()}

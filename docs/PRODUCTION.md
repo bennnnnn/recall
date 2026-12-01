@@ -690,6 +690,41 @@ background, and runs the new code from the next launch.
       with `PATCH /auth/me`. Change that line, the consent screen and the policy together.
       The server refuses chat (a scanned photo is a chat turn), speech, pictures and memory edits until then (`consent_required`)
 
+### Shared links (`modules/sharing/`)
+
+Share in a chat's menu makes `https://<share host>/s/<id>`: a web page anyone holding it can
+read, which opens in Recall instead when the app is installed. The API serves everything the
+host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
+`/.well-known/assetlinks.json`); the host only has to reach it.
+
+- [ ] Pick the share host. The API's own host works (`https://<api-host>`); a short domain of
+      our own (for example `https://recall.com`) needs its `/s/*` and `/.well-known/*` paths
+      proxied to the API, without redirects (Apple fetches the association file directly).
+- [ ] `PUBLIC_SHARE_BASE_URL` (Fly secret) set to that host's origin (`https://recall.com`, no
+      trailing slash). Empty, a link names the API as the request reached it: fine locally,
+      wrong behind a proxy.
+- [ ] `SHARE_APP_STORE_URL` and `SHARE_PLAY_STORE_URL` (Fly secrets) set to the store listings:
+      the page's **Get Recall** goes to the App Store on an iPhone or iPad, Google Play
+      elsewhere, with `?ref=share_page` added. Neither set: the page has no button.
+- [ ] `APPLE_TEAM_ID` (Fly secret, Apple Developer → Membership) and, if the bundle id is not
+      `com.recall.app`, `IOS_BUNDLE_ID`: the association file is served only with a team id.
+      Check `https://<share host>/.well-known/apple-app-site-association` answers JSON with
+      `<TEAM>.com.recall.app` and `/s/*`.
+- [ ] `ANDROID_CERT_SHA256` (Fly secret): the SHA-256 fingerprint of the **app signing key**
+      from Play Console → Setup → App signing (and the upload key's, comma-separated, to test
+      a sideloaded build), and `ANDROID_PACKAGE` if not `com.recall.app`. Check
+      `https://<share host>/.well-known/assetlinks.json`, then Play Console → Deep links
+      shows the host verified.
+- [ ] `EXPO_PUBLIC_SHARE_HOST` (EAS environment variable) set to the bare host (`recall.com`):
+      the build adds `applinks:recall.com` (iOS Associated Domains) and a verified Android
+      app link for `https://recall.com/s/*`. Native: a new store build, not an OTA update.
+      Apple: the App ID needs the Associated Domains capability (EAS turns it on when it
+      syncs capabilities).
+- [ ] Open a link on a phone with the app (opens the read-only chat) and without it (the
+      page, with Get Recall), and paste one in Messages and WhatsApp (the preview card).
+- [ ] `SHARE_LINKS_ENABLED=false` is the kill switch: every sharing route answers 404 and
+      existing links show the "not available" page.
+
 ---
 
 ## 8. Observability and email
@@ -918,7 +953,9 @@ These cannot be finished in a PR. Track them in the app under Lists → **Launch
 8. On-device QA — [`docs/QA_MATRIX.md`](./docs/QA_MATRIX.md)
 9. Google OAuth consent screen published (sign-in only)
 10. Landing page + support URL + privacy/terms for store listings
-11. Optional: `SENTRY_DSN` on API + mobile EAS secrets
+11. Shared links: share host, `PUBLIC_SHARE_BASE_URL`, store URLs, `APPLE_TEAM_ID`,
+    `ANDROID_CERT_SHA256`, `EXPO_PUBLIC_SHARE_HOST` (§7, Shared links)
+12. Optional: `SENTRY_DSN` on API + mobile EAS secrets
 
 ---
 

@@ -1,7 +1,7 @@
 """Assemble a user's data export: everything Recall stores about them.
 
 Profile and settings, chats and messages, every memory row and memory area,
-to-dos, attachments, daily usage, push devices (no token) and
+to-dos, shared links, attachments, daily usage, push devices (no token) and
 product events (the newest, when capped). Every query is scoped to the caller's
 user id. Lists page by key, not offset. The file is streamed from the request; an
 export built by a background job into storage is a later change.
@@ -35,6 +35,7 @@ from app.models.orm import (
 from app.modules import memory as memory_service
 from app.modules.attachments import service as attachments_service
 from app.modules.conversation import history as chat_history
+from app.modules.sharing import service as sharing_service
 from app.modules.todos import service as todos_service
 from app.repositories import product_events as product_events_repo
 from app.repositories import push_tokens as push_tokens_repo
@@ -192,6 +193,16 @@ def _todo_payload(todo: TodoItem) -> dict[str, Any]:
         ],
         "created_at": todo.created_at.isoformat(),
         "updated_at": todo.updated_at.isoformat(),
+    }
+
+
+def _shared_link_payload(row: Any, settings: Settings) -> dict[str, Any]:
+    # The link's copy of the chat is the chat above, as it was then: its address names it.
+    return {
+        "url": sharing_service.share_url(settings.public_share_base_url, row.id),
+        "chat_id": str(row.chat_id),
+        "title": row.title,
+        "created_at": row.created_at.isoformat(),
     }
 
 
@@ -417,6 +428,14 @@ async def _iter_export_json(
         on_cut=lambda cut: _note_cut(truncated, "todos", cut),
     ):
         yield chunk
+
+    yield '],"shared_links":['
+    async with session_factory() as session:
+        link_chunks = [
+            json.dumps(_shared_link_payload(row, settings))
+            for row in await sharing_service.list_shares(session, user.id)
+        ]
+    yield ",".join(link_chunks)
 
     yield '],"attachments":['
     async with session_factory() as session:
