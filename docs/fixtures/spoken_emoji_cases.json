@@ -1,0 +1,170 @@
+{
+  "about": "A text read aloud and what a voice is given: no emoji (apps/api/app/modules/speech/spoken_text.py, apps/mobile/lib/emoji.ts). Each side's test reads every case.",
+  "cases": [
+    {
+      "id": "emoji after a word, before the stop",
+      "text": "Done 🎉.",
+      "spoken": "Done."
+    },
+    {
+      "id": "the live check's sentence",
+      "text": "Great job 🎉. Next, try 🌱 planting.",
+      "spoken": "Great job. Next, try planting."
+    },
+    {
+      "id": "a sentence of emoji alone",
+      "text": "Great job. 🎉 Next one.",
+      "spoken": "Great job. Next one."
+    },
+    {
+      "id": "a sentence of emoji alone, with its own stop",
+      "text": "Great job. 🎉. Next one.",
+      "spoken": "Great job. Next one."
+    },
+    {
+      "id": "only emoji",
+      "text": "🎉🎈",
+      "spoken": ""
+    },
+    {
+      "id": "emoji between words, no spaces",
+      "text": "Great🎉job",
+      "spoken": "Great job"
+    },
+    {
+      "id": "emoji between words, with spaces",
+      "text": "Plant 🌱 seeds",
+      "spoken": "Plant seeds"
+    },
+    {
+      "id": "a run of emoji with spaces",
+      "text": "Party 🎉 🎈 🥳 time",
+      "spoken": "Party time"
+    },
+    {
+      "id": "a list of things led by emoji",
+      "text": "🍅 Tomato\n🎯 Direct hit\n📵 No phones\n🌀 Spiral",
+      "spoken": "Tomato\nDirect hit\nNo phones\nSpiral"
+    },
+    {
+      "id": "Spanish with its seedling",
+      "text": "Es fascinante, planta 🌱.",
+      "spoken": "Es fascinante, planta."
+    },
+    {
+      "id": "an emoji before a comma",
+      "text": "Hello 👋, world",
+      "spoken": "Hello, world"
+    },
+    {
+      "id": "an exclamation keeps its stop",
+      "text": "¡Hola 👋!",
+      "spoken": "¡Hola!"
+    },
+    {
+      "id": "flags",
+      "text": "We ship to 🇺🇸 and 🇪🇹 today.",
+      "spoken": "We ship to and today."
+    },
+    {
+      "id": "a tag flag",
+      "text": "Go 🏴󠁧󠁢󠁥󠁮󠁧󠁿 team",
+      "spoken": "Go team"
+    },
+    {
+      "id": "a ZWJ family",
+      "text": "Family 👨‍👩‍👧‍👦 time.",
+      "spoken": "Family time."
+    },
+    {
+      "id": "a skin tone",
+      "text": "Thumbs 👍🏽 up",
+      "spoken": "Thumbs up"
+    },
+    {
+      "id": "a heart asked as emoji",
+      "text": "I ❤️ maths",
+      "spoken": "I maths"
+    },
+    {
+      "id": "a text-style heart and check",
+      "text": "Love ❤ it ✔ done",
+      "spoken": "Love it done"
+    },
+    {
+      "id": "a symbol asked as emoji",
+      "text": "A ↔️ B",
+      "spoken": "A B"
+    },
+    {
+      "id": "keycap digits read as digits",
+      "text": "1️⃣ Mix 2️⃣ Bake",
+      "spoken": "1 Mix 2 Bake"
+    },
+    {
+      "id": "a keycap without its selector",
+      "text": "Step 3⃣ now",
+      "spoken": "Step 3 now"
+    },
+    {
+      "id": "a hash keycap goes",
+      "text": "Tag #️⃣ here",
+      "spoken": "Tag here"
+    },
+    {
+      "id": "keycap ten",
+      "text": "Rate it 🔟.",
+      "spoken": "Rate it 10."
+    },
+    {
+      "id": "an emoji at a line's end keeps the line",
+      "text": "First line ✨\nSecond line",
+      "spoken": "First line\nSecond line"
+    },
+    {
+      "id": "brackets close up",
+      "text": "Fun (🎉) stuff",
+      "spoken": "Fun () stuff"
+    },
+    {
+      "id": "an ellipsis stays",
+      "text": "Wait 🤔...",
+      "spoken": "Wait..."
+    },
+    {
+      "id": "Amharic untouched",
+      "text": "ሰላም፣ እንዴት ነህ? ጥሩ ነው።",
+      "spoken": "ሰላም፣ እንዴት ነህ? ጥሩ ነው።"
+    },
+    {
+      "id": "Amharic with an emoji before its stop",
+      "text": "ጥሩ ነው 🎉።",
+      "spoken": "ጥሩ ነው።"
+    },
+    {
+      "id": "Devanagari untouched",
+      "text": "नमस्ते, कल मैं रसायन विज्ञान पढ़ूँगा।",
+      "spoken": "नमस्ते, कल मैं रसायन विज्ञान पढ़ूँगा।"
+    },
+    {
+      "id": "Russian untouched",
+      "text": "Привет! Как дела?",
+      "spoken": "Привет! Как дела?"
+    },
+    {
+      "id": "symbols a voice reads stay",
+      "text": "It is 25 °C, 40% ± 3 → x ≥ 2, A ↔ B, © 2026 Recall™",
+      "spoken": "It is 25 °C, 40% ± 3 → x ≥ 2, A ↔ B, © 2026 Recall™"
+    },
+    {
+      "id": "dingbat digits stay",
+      "text": "❶ First",
+      "spoken": "❶ First"
+    },
+    {
+      "id": "no emoji, no change",
+      "text": "Plain text, with stops. And more!",
+      "spoken": "Plain text, with stops. And more!"
+    }
+  ]
+}

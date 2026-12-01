@@ -14,7 +14,7 @@ from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
 from app.gateways.openrouter_privacy import provider_preferences
-from app.gateways.speech_gateway import audio_format_from_filename, stt_language_code
+from app.gateways.speech_gateway import audio_format_from_filename
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +34,13 @@ def can_transcribe_with(model: str) -> bool:
     return model.strip() in _WHISPER_MODELS
 
 
-def _payload(
-    model: str, audio_bytes: bytes, audio_format: str, code: str | None
-) -> dict[str, object]:
-    payload: dict[str, object] = {
+def _payload(model: str, audio_bytes: bytes, audio_format: str) -> dict[str, object]:
+    # No ``language``: Whisper writes the clip in the language it is told, so a code that is
+    # not the one spoken translates it. Russian told "en" came back as English, and a Spanish
+    # reply's audio too; told nothing, Whisper wrote Spanish, Russian, Turkish, Hindi and
+    # one-word English ("Good.", "Yes.") as spoken (2026-12-01). The app's language only
+    # chooses Whisper for the clip (``speech.service.STT_ROUTES``).
+    return {
         "model": model,
         "input_audio": {
             "data": base64.b64encode(audio_bytes).decode("ascii"),
@@ -45,9 +48,6 @@ def _payload(
         },
         "provider": provider_preferences(),
     }
-    if code:
-        payload["language"] = code
-    return payload
 
 
 async def transcribe_via_openrouter(
@@ -56,14 +56,10 @@ async def transcribe_via_openrouter(
     *,
     filename: str,
     model: str,
-    language: str | None = None,
 ) -> str | None:
-    """The clip's transcript ("" for silence), or None when the provider failed.
-
-    ``language`` (the app's locale) goes as its ISO-639-1 code. Only the languages
-    ``speech.service.STT_ROUTES`` gives Whisper come here, and it takes each of them."""
+    """The clip's transcript, in the language spoken ("" for silence), or None when the
+    provider failed. Whisper detects the language itself (``_payload``)."""
     audio_format = audio_format_from_filename(filename)
-    code = stt_language_code(language)
     try:
         client = get_pooled_client(_TRANSCRIBE_TIMEOUT)
 
@@ -73,7 +69,7 @@ async def transcribe_via_openrouter(
                 "Authorization": f"Bearer {settings.openrouter_api_key}",
                 "Content-Type": "application/json",
             },
-            json=_payload(model, audio_bytes, audio_format, code),
+            json=_payload(model, audio_bytes, audio_format),
         )
         if response.status_code >= 400:
             logger.warning(

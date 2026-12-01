@@ -495,6 +495,37 @@ async def test_without_an_openrouter_key_kokoro_languages_play_through_tts1() ->
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text, spoken",
+    [
+        ("Great job 🎉. Next, try 🌱 planting.", "Great job. Next, try planting."),
+        ("🍅 Tomato\n🎯 Direct hit\n📵 No phones", "Tomato Direct hit No phones"),
+        ("Es fascinante, planta 🌱. ¡Sigue así! 💪", "Es fascinante, planta. ¡Sigue así!"),
+    ],
+)
+async def test_no_voice_is_given_an_emoji(text: str, spoken: str) -> None:
+    """Kokoro reads an emoji by its name ("party popper", "planta joven"): none reaches a voice."""
+    openrouter = _client(_response(b"ID3kokoro", "audio/mpeg"))
+    openai = _client(_response(b"ID3tts1", "audio/mpeg"))
+    played: list[ListenClip] = []
+    with patch(_OPENROUTER, return_value=openrouter), patch(_OPENAI, return_value=openai):
+        await synthesize_speech(_keys(), text, language="en", on_played=played.append)
+    (asked,) = [client.post for client in (openrouter, openai) if client.post.called]
+    assert asked.call_args.kwargs["json"]["input"] == spoken
+    (clip,) = played
+    price = model_catalog.get(clip.alias).usd_per_m_chars or 0.0
+    assert clip.usd == pytest.approx(len(spoken) * price / 1_000_000)
+
+
+@pytest.mark.asyncio
+async def test_a_clip_of_emoji_alone_asks_no_voice() -> None:
+    with patch(_OPENROUTER) as openrouter, patch(_OPENAI) as openai:
+        assert await synthesize_speech(_keys(), "🎉 🎈🥳") is None
+    openrouter.assert_not_called()
+    openai.assert_not_called()
+
+
+@pytest.mark.asyncio
 async def test_without_any_key_kokoro_languages_get_no_audio() -> None:
     settings = Settings(openai_api_key="", openrouter_api_key="", mock_llm_enabled=False)
     with patch(_OPENROUTER) as openrouter, patch(_OPENAI) as openai:

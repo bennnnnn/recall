@@ -20,6 +20,7 @@ from app.models import model_catalog
 from app.models.model_catalog import openrouter_slug
 from app.models.voice_catalog import voice_for
 from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES, ListenReading
+from app.modules.speech.spoken_text import without_emoji
 from app.modules.speech.text_language import lead_language
 from app.modules.speech.transcript_validation import sanitize_transcript
 from app.services import model_health
@@ -126,7 +127,9 @@ STT_ROUTES: tuple[SttRoute, ...] = (
 
 
 def stt_routes_for(language: str | None) -> tuple[SttRoute, ...]:
-    """The routes a clip in ``language`` (the app's locale) is offered to, in order."""
+    """The routes a clip is offered to, in order, by ``language`` (the app's locale): the
+    language its user most likely speaks, which picks the transcriber that reads it best.
+    The transcript is in whatever language the clip is spoken in (``_transcribe_with``)."""
     code = speech_gateway.stt_language_code(language)
     return tuple(
         route for route in STT_ROUTES if route.languages is None or code in route.languages
@@ -146,19 +149,19 @@ def resolve_stt_model(settings: Settings, alias: str = _STT_ALIAS) -> str:
 async def _transcribe_with(
     settings: Settings, route: SttRoute, audio_bytes: bytes, filename: str, language: str | None
 ) -> str | None:
-    entry = model_catalog.get(route.alias)
+    """One route's transcript of the clip, in the language spoken.
+
+    ``language`` is the app's, never the clip's: a user may speak another one. It chose this
+    route (``stt_routes_for``); Whisper is not told it, OpenAI's transcribers only as a hint
+    they do not translate to (each gateway's payload says what was measured)."""
+    model = resolve_stt_model(settings, route.alias)
     # The catalog entry's key names the provider, and so the gateway that calls it.
-    call = (
-        transcription_gateway.transcribe_via_openrouter
-        if entry.api_key_field == model_catalog.OPENROUTER_KEY
-        else speech_gateway.transcribe_via_openai
-    )
-    return await call(
-        settings,
-        audio_bytes,
-        filename=filename,
-        model=resolve_stt_model(settings, route.alias),
-        language=language,
+    if model_catalog.get(route.alias).api_key_field == model_catalog.OPENROUTER_KEY:
+        return await transcription_gateway.transcribe_via_openrouter(
+            settings, audio_bytes, filename=filename, model=model
+        )
+    return await speech_gateway.transcribe_via_openai(
+        settings, audio_bytes, filename=filename, model=model, language=language
     )
 
 
@@ -268,7 +271,8 @@ async def synthesize_speech(
     ``on_played`` with what played the clip (``ListenClip``)."""
     if not settings.speech_tts_enabled:
         return None
-    plain = " ".join((text or "").split()).strip()
+    # Kokoro reads an emoji by its name ("party popper"): no voice is given one.
+    plain = " ".join(without_emoji(text or "").split()).strip()
     if not plain:
         return None
     if len(plain) > _MAX_TTS_CHARS:

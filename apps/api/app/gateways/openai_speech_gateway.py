@@ -268,8 +268,11 @@ def can_stream_transcribe_with(model: str) -> bool:
 
 def transcription_session_config(model: str, language: str | None) -> dict[str, object]:
     """A transcription-only Realtime session: the user's words come back as text, and no
-    model ever answers. The app's language is the hint, as the recorded dictation's is; a
-    code OpenAI refused for it is named in the prompt instead."""
+    model ever answers. The app's language is the hint; a code OpenAI refused for it is
+    named in the prompt instead. Neither forces it: gpt-live-transcribe wrote Spanish and
+    Russian told ``["en"]``, English told ``["ru"]`` or ``["hi"]``, and English with Amharic
+    named in the prompt, each as spoken (2026-12-01), unlike Whisper, which translates to
+    the code it is told (``transcription_gateway``)."""
     bare = model.removeprefix("openai/")
     streams = bare in _STREAMING_TRANSCRIBERS
     code, named = stt_language_hint(language)

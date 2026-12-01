@@ -134,12 +134,21 @@ def mark_stt_language_refused(code: str) -> None:
 
 
 def _transcription_payload(model: str, language: str | None) -> dict[str, str]:
+    """The recorded clip's request: the app's language as ``language``, a hint and never a
+    forced one, and no prompt naming a language.
+
+    gpt-4o-mini-transcribe told the app's code wrote what was spoken: Spanish, Russian and
+    English clips each told a wrong code ("en", "hi", "es", "ru") came back as spoken, never
+    translated, and one-word English told nothing once came back as Chinese ("Good." as
+    "好的"), told "en" as "Good." (2026-12-01). A prompt naming the language does translate:
+    gpt-4o-transcribe prompted to write Amharic in Ethiopic wrote spoken "Yes, please" in
+    Amharic, and told nothing wrote Amharic in Ethiopic itself. So a code OpenAI refused
+    (``am``) is sent as nothing, where live dictation and live talk name it in their prompt
+    (``stt_language_hint``)."""
     payload: dict[str, str] = {"model": model.removeprefix("openai/"), "response_format": "json"}
-    code, prompt = stt_language_hint(language)
+    code, _named = stt_language_hint(language)
     if code:
         payload["language"] = code
-    elif prompt:
-        payload["prompt"] = prompt
     return payload
 
 
@@ -169,7 +178,7 @@ async def transcribe_via_openai(
         if response.status_code == 400 and refused and "language" in response.text:
             # Amharic's "am" came back 400 and every Amharic dictation failed.
             # The code is never logged: it came from the phone.
-            logger.warning("OpenAI transcription refused the language; naming it instead")
+            logger.warning("OpenAI transcription refused the language; sending none")
             mark_stt_language_refused(refused)
             response = await post(_transcription_payload(model, language))
         if response.status_code >= 400:

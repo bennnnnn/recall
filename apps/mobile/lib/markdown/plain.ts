@@ -1,6 +1,7 @@
 /** Copy vs speech conversion of assistant markdown (do not import printDocument). */
 
 import { splitAnswerNotation } from "@/lib/answerNotation";
+import { spokenWithoutEmoji } from "@/lib/emoji";
 import { spokenAnswerValue } from "@/lib/math/answerLayout";
 import { closesFence, readFenceMarker } from "@/lib/fence/scan";
 import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
@@ -402,9 +403,13 @@ export function markdownToCopyText(markdown: string): string {
   return convertMarkdown(markdown, "copy");
 }
 
-/** Read-aloud: speak prose and results; label visuals; skip control JSON. */
+/**
+ * Read-aloud: speak prose and results; label visuals; skip control JSON; say no emoji (a
+ * voice reads one by its name, `spokenWithoutEmoji`), so the clips and the length read aloud
+ * are of the text the voice is given.
+ */
 export function markdownToSpeechText(markdown: string): string {
-  return convertMarkdown(markdown, "speech");
+  return spokenWithoutEmoji(convertMarkdown(markdown, "speech")).replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /** A command with its braced arguments, one level of nesting deep (`\frac{\sqrt{3}}{2}`). */

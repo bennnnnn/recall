@@ -129,7 +129,11 @@ export const speechApi = {
 export type VoicePreviewKind = "reply" | "live";
 export type VoicePreviewClip = { audio_base64: string; content_type: string };
 
-/** The app's language, as the transcription's hint (`pt`, `am`). */
+/**
+ * The app's language (`pt`, `am`), the language its user most likely speaks: the server picks
+ * the transcriber that reads it best by it. Never the transcript's language: a user may speak
+ * another one, and the server tells no transcriber to write the app's (Whisper translated to it).
+ */
 export function speechLanguageHint(): string | undefined {
   const language = (i18n.resolvedLanguage || i18n.language || "").trim().toLowerCase();
   if (!language) return undefined;

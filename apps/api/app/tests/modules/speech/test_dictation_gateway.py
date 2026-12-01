@@ -130,7 +130,8 @@ async def test_no_key_mints_nothing():
 
 
 @pytest.mark.asyncio
-async def test_the_recorded_path_names_a_refused_language_in_the_prompt():
+async def test_the_recorded_path_sends_a_refused_language_as_nothing():
+    """A prompt naming the language made gpt-4o-transcribe write spoken English in Amharic."""
     client = MagicMock()
     client.post = AsyncMock(
         side_effect=[
@@ -151,8 +152,7 @@ async def test_the_recorded_path_names_a_refused_language_in_the_prompt():
     assert text == "ሰላም"
     first, second = (call.kwargs["data"] for call in client.post.call_args_list)
     assert first["language"] == "am"
-    assert "language" not in second
-    assert "Amharic" in second["prompt"]
+    assert "language" not in second and "prompt" not in second
 
 
 @pytest.mark.asyncio
@@ -202,7 +202,8 @@ async def test_a_mint_racing_another_still_retries_without_the_refused_language(
 
 
 def test_every_voice_path_names_a_language_one_of_them_saw_refused():
-    """One memory: the recorded clip's refusal reaches live dictation and live talk."""
+    """One memory: the recorded clip's refusal reaches live dictation and live talk, which
+    name it in their prompt; the recorded clip itself sends neither code nor name."""
     speech_gateway.mark_stt_language_refused("am")
 
     dictation = _input(
@@ -214,4 +215,4 @@ def test_every_voice_path_names_a_language_one_of_them_saw_refused():
     for transcription in (dictation["transcription"], _input(live_talk)["transcription"]):
         assert "language" not in transcription and "languages" not in transcription
         assert "Amharic" in transcription["prompt"]
-    assert "language" not in recorded and "Amharic" in recorded["prompt"]
+    assert "language" not in recorded and "prompt" not in recorded

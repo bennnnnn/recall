@@ -3,8 +3,10 @@
 Whisper Large V3 Turbo on OpenRouter takes English, Spanish, French, Portuguese, Russian
 and Turkish; gpt-4o-transcribe on OpenAI takes Amharic; gpt-4o-mini-transcribe takes
 Hindi, any other language, a clip with no language, and any clip the routes before it
-failed (``speech.service.STT_ROUTES``). Live dictation has its own tests
-(``test_dictation_gateway.py``).
+failed (``speech.service.STT_ROUTES``). The app's language only picks the route: the
+transcript is in the language spoken, so Whisper is never told a language (told the app's,
+it translated a clip in another one) and OpenAI only gets it as a hint. Live dictation has
+its own tests (``test_dictation_gateway.py``).
 """
 
 from __future__ import annotations
@@ -87,7 +89,7 @@ def test_a_clip_is_offered_to_the_transcribers_of_its_language(language, aliases
 
 
 @pytest.mark.asyncio
-async def test_a_whisper_language_posts_base64_json_to_openrouter():
+async def test_a_whisper_language_posts_base64_json_to_openrouter_and_names_no_language():
     whisper = _client(_response(200, {"text": "hello there", "usage": {"seconds": 1.2}}))
     openai = _client()
     spent: list[float] = []
@@ -107,7 +109,9 @@ async def test_a_whisper_language_posts_base64_json_to_openrouter():
     assert call.kwargs["headers"]["Authorization"] == "Bearer or-test"
     body = call.kwargs["json"]
     assert body["model"] == "openai/whisper-large-v3-turbo"
-    assert body["language"] == "en"
+    # Whisper writes the language it is told: a Spanish clip in an English app came back
+    # in English. Told nothing, it writes what was spoken.
+    assert "language" not in body and "prompt" not in body
     assert body["input_audio"] == {
         "data": base64.b64encode(b"audio-bytes").decode("ascii"),
         "format": "m4a",
@@ -138,7 +142,9 @@ async def test_hindi_or_no_language_goes_to_openai(language, code):
 
 
 @pytest.mark.asyncio
-async def test_amharic_goes_to_gpt_4o_transcribe_with_its_refused_code_named_in_the_prompt():
+async def test_amharic_goes_to_gpt_4o_transcribe_and_its_refused_code_is_sent_as_nothing():
+    """A prompt naming Amharic wrote spoken English in Amharic; told nothing, gpt-4o-transcribe
+    wrote Amharic in Ethiopic itself."""
     openai = _client(
         _response(400, text="Language code 'am' is not recognized: param language"),
         _response(200, {"text": "ሰላም"}),
@@ -154,8 +160,22 @@ async def test_amharic_goes_to_gpt_4o_transcribe_with_its_refused_code_named_in_
     first, second = (call.kwargs["data"] for call in openai.post.call_args_list)
     assert first["model"] == second["model"] == "gpt-4o-transcribe"
     assert first["language"] == "am"
-    assert "language" not in second and "Amharic" in second["prompt"]
+    assert "language" not in second and "prompt" not in second
     assert spent == [spend.STT_OPENAI_LARGE_SPEND_USD]
+
+
+@pytest.mark.asyncio
+async def test_a_code_openai_refused_before_is_sent_as_nothing_and_never_as_a_prompt():
+    speech_gateway.mark_stt_language_refused("am")
+    openai = _client(_response(200, {"text": "Yes, please."}))
+
+    with patch(_WHISPER_CLIENT, return_value=_client()), patch(_OPENAI_CLIENT, return_value=openai):
+        text = await transcribe_audio(_settings(), b"audio-bytes", language="am")
+
+    assert text == "Yes, please."
+    sent = openai.post.call_args.kwargs["data"]
+    assert openai.post.await_count == 1
+    assert "language" not in sent and "prompt" not in sent
 
 
 @pytest.mark.asyncio
@@ -379,22 +399,19 @@ def test_the_endpoint_records_only_the_route_that_answered():
 
 @pytest.mark.asyncio
 async def test_a_code_live_dictation_saw_refused_still_goes_to_whisper():
-    """The refused-language memory is OpenAI's; Whisper takes every code it routes."""
+    """The refused-language memory is OpenAI's; it never moves a clip off Whisper's route."""
     speech_gateway.mark_stt_language_refused("es")
-    client = _client(_response(200, {"text": "hola"}))
+    whisper = _client(_response(200, {"text": "hola"}))
 
-    with patch(_WHISPER_CLIENT, return_value=client):
-        text = await transcription_gateway.transcribe_via_openrouter(
-            _settings(),
-            b"audio",
-            filename="a.m4a",
-            model="openai/whisper-large-v3-turbo",
-            language="es",
-        )
+    with (
+        patch(_WHISPER_CLIENT, return_value=whisper),
+        patch(_OPENAI_CLIENT, return_value=_client()),
+    ):
+        text = await transcribe_audio(_settings(), b"audio", language="es")
 
     assert text == "hola"
-    body = client.post.call_args.kwargs["json"]
-    assert body["language"] == "es" and "prompt" not in body
+    body = whisper.post.call_args.kwargs["json"]
+    assert "language" not in body and "prompt" not in body
 
 
 @pytest.mark.parametrize(
@@ -415,13 +432,12 @@ def test_the_gateway_names_the_whisper_models_it_sends(model: str, takes: bool):
 
 @pytest.mark.asyncio
 async def test_a_400_is_a_failure_asked_once():
-    """Whisper takes every language its route sends: a 400 is not retried here, and the
-    route loop asks OpenAI next."""
+    """A 400 is not retried here: the route loop asks OpenAI next."""
     client = _client(_response(400, text='{"error": {"message": "Unsupported language"}}'))
 
     with patch(_WHISPER_CLIENT, return_value=client):
         text = await transcription_gateway.transcribe_via_openrouter(
-            _settings(), b"audio", filename="a.m4a", model="m/x", language="en"
+            _settings(), b"audio", filename="a.m4a", model="m/x"
         )
 
     assert text is None
