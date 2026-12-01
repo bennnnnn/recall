@@ -190,8 +190,13 @@ async def test_no_nudge(db_session, fake_redis, columns):
 @pytest.mark.parametrize(
     "idle_days, columns, read",
     [
-        # Long quiet is no stop: only three unanswered pushes stop the nudges.
+        # Long quiet is no stop for a user never nudged since their last turn.
         (90, {}, True),
+        # Nudged since the last turn and past any nudge that could follow: out of the scan.
+        (90, {"nudge_kind": "pick_up", "nudge_pushed_at": NOW - timedelta(days=88)}, False),
+        (7, {"nudge_kind": "pick_up", "nudge_pushed_at": NOW - timedelta(days=5)}, False),
+        # Still inside the window where a follow-up may come after the pick-up.
+        (5, {"nudge_kind": "pick_up", "nudge_pushed_at": NOW - timedelta(days=3)}, True),
         (1, {}, False),  # not quiet long enough for any nudge
         # A follow-up question went since the last turn: nothing new until the next turn.
         (6, {"nudge_kind": "follow_up", "nudge_pushed_at": NOW - timedelta(days=1)}, False),

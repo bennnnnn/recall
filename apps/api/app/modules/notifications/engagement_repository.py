@@ -15,6 +15,7 @@ from sqlalchemy.sql import func
 
 from app.models.orm import Chat, PushToken, User
 from app.modules.notifications.engagement_rules import (
+    NEW_NUDGE_HORIZON,
     NUDGE_WEEK,
     SHORTEST_NUDGE_IDLE,
     UNANSWERED_STOP,
@@ -29,9 +30,11 @@ async def nudge_candidates(
 
     The cheap rules are read here: push and engagement pushes on, a device, quiet long
     enough for the shortest nudge, under two nudges this week, not stopped by three
-    unanswered pushes (no quiet is too long: that stop is what ends the nudges to a user
-    who left), and not done by a follow-up question since the last turn. The hour, the
-    day and the nudge itself are the caller's.
+    unanswered pushes, and not done: a user never nudged since their last turn is read
+    however long quiet; one already nudged since it only while a later nudge could still
+    follow (``NEW_NUDGE_HORIZON``) and not after a follow-up question. So a user who left
+    drops out of the scan until their next turn. The hour, the day and the nudge itself
+    are the caller's.
     """
     last_turn = (
         select(func.max(Chat.updated_at))
@@ -62,6 +65,12 @@ async def nudge_candidates(
                 User.nudge_kind.is_distinct_from("follow_up"),
                 User.nudge_pushed_at.is_(None),
                 last_turn > User.nudge_pushed_at,
+            ),
+            # Nudged since the last turn and past the last nudge that could follow it.
+            or_(
+                User.nudge_pushed_at.is_(None),
+                last_turn > User.nudge_pushed_at,
+                last_turn > now - NEW_NUDGE_HORIZON,
             ),
         )
         .order_by(User.id)

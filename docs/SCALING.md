@@ -129,8 +129,8 @@ plugs in.
     `core/settings/attachments.py`.
 11. **Shard the push scans** once a minute's due reminders pass one cycle's pages (about
     10,000 a minute), or once the half-hourly nudge scan (`engagement_repository.nudge_candidates`:
-    one indexed max per quiet user with a device, however long quiet: no idle cap, three
-    unanswered pushes stop a user's nudges; 500 a page for up to 120 s) no longer covers
+    one indexed max per quiet user with a device; a user already nudged since their last
+    turn drops out once no later nudge can follow, so users who left do not pile up; 500 a page for up to 120 s) no longer covers
     every quiet user in a cycle. A cycle runs once per interval however many workers there
     are, so adding workers no longer adds throughput by accident: split the scan by user-id
     hash across workers, or page on while a backlog remains. Seams:
