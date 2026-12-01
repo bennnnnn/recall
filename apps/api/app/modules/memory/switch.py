@@ -20,3 +20,14 @@ def memory_switch_on(user: User | None) -> bool:
     default, on.
     """
     return user is None or user.memory_enabled is not False
+
+
+def sensitive_memory_on(user: User | None) -> bool:
+    """Settings → Memory → Include sensitive topics. Off (every account's default since
+    2026-11-30), health, money, legal and similar facts are neither saved nor used unless
+    the user asked Recall to keep one (``facts.without_unasked_private``).
+
+    A row built in code and not saved yet has ``None``, which takes the column's default:
+    off. So does an account the turn has not loaded.
+    """
+    return user is not None and getattr(user, "memory_include_sensitive", None) is True

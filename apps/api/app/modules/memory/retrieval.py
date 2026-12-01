@@ -22,8 +22,9 @@ from app.core.config import Settings
 from app.core.redis import get_redis_client
 from app.models.orm import Memory, User
 from app.modules.memory import cache, selection
+from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.profile_name import without_conflicting_names
-from app.modules.memory.switch import memory_switch_on
+from app.modules.memory.switch import memory_switch_on, sensitive_memory_on
 from app.modules.memory.text import (
     is_diet_health_memory_text,
     is_food_or_diet_query,
@@ -61,6 +62,14 @@ class MemoryLoadReport:
             self.status = status
 
 
+def usable_facts(user: User, rows: list[Memory]) -> list[Memory]:
+    """The saved facts a prompt may read: with Include sensitive topics off, no private
+    fact the user did not ask Recall to keep (``facts.without_unasked_private``). Every
+    read below takes its rows through here: the whole store, the cached scopes and the
+    question's, and live talk, which reads the same blocks."""
+    return rows if sensitive_memory_on(user) else without_unasked_private(rows)
+
+
 def _log_inject(user_id: UUID, block: str) -> str:
     logger.info(
         "memory_inject user_id=%s facts=%s packed_chars=%s",
@@ -83,6 +92,8 @@ async def semantic_memories_from_vec(
     from app.modules.memory import repository as memories_repo
 
     scored = await memories_repo.list_scored_for_user(session, user.id, query_vec)
+    usable = {id(memory) for memory in usable_facts(user, [memory for memory, _ in scored])}
+    scored = [(memory, score) for memory, score in scored if id(memory) in usable]
     # Nothing near the question means nothing to add: never the whole store.
     return selection.select_memories_semantic(
         scored,
@@ -119,7 +130,9 @@ async def load_relevant_memories(
                 query_text=query_text,
                 with_profile=with_profile,
             )
-        all_memories = await memories_repo.list_for_user(session, user.id, include_muted=False)
+        all_memories = usable_facts(
+            user, await memories_repo.list_for_user(session, user.id, include_muted=False)
+        )
         if lexical:
             return selection.select_memories_lexical(
                 all_memories,
@@ -350,7 +363,9 @@ async def _whole_store_block(
     from app.modules.memory import repository as memories_repo
 
     try:
-        rows = await memories_repo.list_for_user(session, user.id, include_muted=False)
+        rows = usable_facts(
+            user, await memories_repo.list_for_user(session, user.id, include_muted=False)
+        )
     except Exception:
         logger.warning("Memory retrieval failed for user_id=%s", user.id, exc_info=True)
         report.degrade("unavailable")
@@ -499,7 +514,10 @@ async def _cached_block(
 
         try:
             memories = select(
-                await memories_repo.list_for_user(session, user.id, include_muted=False)
+                usable_facts(
+                    user,
+                    await memories_repo.list_for_user(session, user.id, include_muted=False),
+                )
             )
         except Exception:
             logger.warning("Memory retrieval failed for user_id=%s", user.id, exc_info=True)
