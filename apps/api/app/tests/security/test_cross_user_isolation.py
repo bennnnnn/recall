@@ -19,7 +19,6 @@ from app.models.orm import (
     Attachment,
     Chat,
     Memory,
-    MemoryArea,
     Message,
     PushToken,
     TodoItem,
@@ -174,7 +173,6 @@ async def test_memory_routes_answer_404_for_another_users_memory(world: World) -
 
     row = await _get(Memory, mem)
     assert row is not None and row.text.endswith(data.secret_word) and row.status == "active"
-    assert await _count(MemoryArea, MemoryArea.user_id == a.id) == 1
     a_docs = (await c.get("/memories/documents", headers=a.headers)).json()
     assert data.secret_word in json.dumps(a_docs)
 

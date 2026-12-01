@@ -9,7 +9,7 @@ from app.models.orm.push_tokens import PushToken
 from app.models.orm.usage import ProductEvent, ProductEventDaily, ProductEventRollupDay, UsageDaily
 from app.models.orm.user import User
 from app.modules.attachments.models import Attachment, AttachmentChunk
-from app.modules.memory.models import Memory, MemoryArea
+from app.modules.memory.models import Memory
 from app.modules.todos.models import TodoItem
 
 __all__ = [
@@ -17,7 +17,6 @@ __all__ = [
     "AttachmentChunk",
     "Chat",
     "Memory",
-    "MemoryArea",
     "Message",
     "MessageChunk",
     "ProductEvent",

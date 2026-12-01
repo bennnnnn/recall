@@ -1,12 +1,11 @@
 """PostgreSQL behaviour of memory documents: the fixed topics on facts, and the old area
-facts and title rows left from before areas went (2026-11-28)."""
+facts left from before areas went (2026-11-28)."""
 
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
 
-from app.models.orm import Memory, MemoryArea
+from app.models.orm import Memory
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
 from app.repositories import users as users_repo
@@ -39,7 +38,7 @@ async def test_a_fact_saved_without_a_topic_gets_its_types_document(db_session):
 
 
 @pytest.mark.asyncio
-async def test_writes_store_fixed_topics_and_no_area_rows(db_session):
+async def test_writes_store_fixed_topics(db_session):
     user = await _make_user(db_session)
     await apply_fact_ops(
         db_session,
@@ -61,7 +60,6 @@ async def test_writes_store_fixed_topics_and_no_area_rows(db_session):
         "User uses FastAPI": "tech-stack",
         "User likes chess": "notes",
     }
-    assert await memories_repo.list_areas(db_session, user.id) == []
 
 
 @pytest.mark.asyncio
@@ -177,24 +175,6 @@ async def test_deleting_other_deletes_the_old_area_facts_it_shows(db_session):
 
 
 @pytest.mark.asyncio
-async def test_clearing_other_removes_the_old_area_titles_with_their_facts(db_session):
-    user = await _make_user(db_session)
-    other = await _make_user(db_session)
-    for owner in (user, other):
-        db_session.add(_old_area_fact(owner.id, "User builds Recall"))
-        db_session.add(MemoryArea(user_id=owner.id, key="area:recall", title="Recall"))
-    await db_session.flush()
-
-    await memories_repo.delete_topic(db_session, user.id, "notes")
-
-    def areas(owner):
-        return select(MemoryArea).where(MemoryArea.user_id == owner.id)
-
-    assert (await db_session.execute(areas(user))).scalars().all() == []
-    assert len((await db_session.execute(areas(other))).scalars().all()) == 1
-
-
-@pytest.mark.asyncio
 async def test_a_superseded_area_fact_is_filed_by_its_type(db_session):
     user = await _make_user(db_session)
     db_session.add(_old_area_fact(user.id, "User builds Recall with Expo"))
@@ -221,20 +201,6 @@ async def test_a_superseded_area_fact_is_filed_by_its_type(db_session):
     assert [(fact.text, fact.topic, fact.type) for fact in facts] == [
         ("User builds Recall with Expo and FastAPI", "side-projects", "project")
     ]
-
-
-@pytest.mark.asyncio
-async def test_clearing_all_memory_removes_old_area_titles(db_session):
-    user = await _make_user(db_session)
-    db_session.add(_old_area_fact(user.id, "User builds Recall"))
-    db_session.add(MemoryArea(user_id=user.id, key="area:recall", title="Recall"))
-    await db_session.flush()
-    areas = select(MemoryArea).where(MemoryArea.user_id == user.id)
-    assert (await db_session.execute(areas)).scalars().all() != []
-
-    await memories_repo.delete_all_for_user(db_session, user.id)
-
-    assert (await db_session.execute(areas)).scalars().all() == []
 
 
 @pytest.mark.asyncio
