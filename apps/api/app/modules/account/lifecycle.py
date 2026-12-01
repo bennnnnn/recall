@@ -1,6 +1,7 @@
 """Authenticated account update, logout, and deletion workflows."""
 
 import logging
+from collections.abc import Awaitable, Callable, Collection
 from typing import Any
 from uuid import UUID
 
@@ -14,7 +15,7 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.core.jobs import JobSkipped, enqueue, purge_user_jobs, schedule_job
 from app.core.validation import normalize_avatar_url
-from app.exceptions import AuthenticationError, RedisUnavailableError
+from app.exceptions import AuthenticationError, OpenCallsUnconfirmedError, RedisUnavailableError
 from app.gateways import apple_revoke
 from app.models.orm import User
 from app.modules import memory as memory_service
@@ -189,9 +190,9 @@ async def delete_account(
        retry deletes it, and the backstop finds the account and leaves it alone.
     3. Committed, the account is gone. Only then what is outside the database: every
        session ends and the sweep is queued at once; the sweep (``sweep_deleted_account``)
-       deletes the stored files in the worker, under the account's prefix, so the request
-       makes no storage call. None of these fails the request: each is idempotent and the
-       sweep does it again.
+       hangs up any live call still open, then deletes the stored files in the worker,
+       under the account's prefix, so the request makes no storage call. None of these
+       fails the request: each is idempotent and the sweep does it again.
 
     The sessions and files used to go first: the database failing after them left the
     account signed out everywhere with its files deleted and every other row kept, and
@@ -259,24 +260,51 @@ def _sweep_dedupe_key(user_id: UUID) -> str:
     return f"{SWEEP_JOB}:{user_id}"
 
 
+# Hangs up every live call the account has open (live talk, live dictation): speech's
+# ``account_calls.hang_up_account_calls``, passed in by the job's handler, since speech
+# reads account and account may not import it back.
+HangUpCalls = Callable[[Redis, Settings, UUID], Awaitable[None]]
+
+
 async def sweep_deleted_account(
-    settings: Settings, redis: Redis, user_id: UUID, reply_ids: list[str]
+    settings: Settings,
+    redis: Redis,
+    user_id: UUID,
+    reply_ids: list[str],
+    *,
+    hang_up_calls: HangUpCalls,
 ) -> None:
     """Finish a committed account delete: the worker's ``storage_sweep``.
 
-    Ends every session, then drops the cached follow-up questions, every Redis key and
-    job naming the user, and every stored object left under its prefix. Each step is
-    idempotent and a failure retries the job. Raises ``JobSkipped`` while the account
-    exists: the backstop of a delete that rolled back must leave it alone.
+    First hangs up every live talk call and live dictation still open: the purge below
+    drops the keys and the jobs that would end them, and the deleted account's phone
+    cannot. Then ends every session, drops the cached follow-up questions, every Redis key
+    and job naming the user, and every stored object left under its prefix. Each step is
+    idempotent and a failure retries the job. A hang-up OpenAI does not confirm purges the
+    rest anyway, keeps what ends that call, and retries. Raises ``JobSkipped`` while the
+    account exists: the backstop of a delete that rolled back must leave it alone.
     """
     async with SessionLocal() as session:
         if await users_repo.get_by_id(session, user_id) is not None:
             raise JobSkipped("account still exists")
+    open_calls: OpenCallsUnconfirmedError | None = None
+    try:
+        await hang_up_calls(redis, settings, user_id)
+    except OpenCallsUnconfirmedError as exc:
+        # The purge still runs: only the keys that find those calls and the jobs that
+        # hang them up stay, so OpenAI refusing a hang-up never keeps the account's data.
+        open_calls = exc
+    keep_keys = open_calls.keys if open_calls else ()
+    keep_jobs = open_calls.job_types if open_calls else frozenset()
     await tokens_service.purge_user_sessions(redis, user_id, settings)
     await chats_service.forget_follow_up_questions(redis, reply_ids)
-    await purge_user_redis_keys(redis, user_id)
-    await purge_user_jobs(redis, user_id, keep_types=frozenset({SWEEP_JOB, SWEEP_BACKSTOP_JOB}))
+    await purge_user_redis_keys(redis, user_id, keep=keep_keys)
+    await purge_user_jobs(
+        redis, user_id, keep_types=frozenset({SWEEP_JOB, SWEEP_BACKSTOP_JOB, *keep_jobs})
+    )
     await attachments_service.sweep_account_storage(settings, user_id)
+    if open_calls is not None:
+        raise open_calls
 
 
 # Kept after a delete: the cutoff that keeps the deleted account's already
@@ -307,8 +335,9 @@ async def erase_user_rows(
     return storage_keys
 
 
-async def purge_user_redis_keys(redis: Redis, user_id: UUID) -> int:
-    """Delete every Redis key that names a deleted user. Returns the count.
+async def purge_user_redis_keys(redis: Redis, user_id: UUID, *, keep: Collection[str] = ()) -> int:
+    """Delete every Redis key that names a deleted user, but those in ``keep``. Returns
+    the count.
 
     Memory caches, reminder and settings cards, web-search and voice
     lookups, usage counters and history-scan state are all keyed by user id.
@@ -321,7 +350,7 @@ async def purge_user_redis_keys(redis: Redis, user_id: UUID) -> int:
     removed = 0
     async for raw in redis.scan_iter(match=f"*{needle}*", count=_PURGE_SCAN_COUNT):
         key = raw.decode() if isinstance(raw, bytes) else str(raw)
-        if key.startswith(_KEEP_AFTER_DELETE_PREFIXES) or needle not in key:
+        if key.startswith(_KEEP_AFTER_DELETE_PREFIXES) or needle not in key or key in keep:
             continue
         batch.append(key)
         if len(batch) >= _PURGE_BATCH:

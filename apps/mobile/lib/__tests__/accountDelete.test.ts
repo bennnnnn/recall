@@ -1,9 +1,15 @@
 import { accountDeleteFailureKey, isAccountDeleteComplete } from "@/lib/accountDelete";
 
 describe("isAccountDeleteComplete", () => {
-  it("treats 401/404 as the account already gone", () => {
-    expect(isAccountDeleteComplete({ status: 401 })).toBe(true);
-    expect(isAccountDeleteComplete({ status: 404 })).toBe(true);
+  it("treats the server's account_deleted as the account already gone", () => {
+    expect(isAccountDeleteComplete({ status: 401, code: "account_deleted" })).toBe(true);
+  });
+
+  it("never reads any other 401 or a 404 as deleted: the account may still be there", () => {
+    // A session ended on another phone, a token expired with its refresh.
+    expect(isAccountDeleteComplete({ status: 401, code: null })).toBe(false);
+    expect(isAccountDeleteComplete({ status: 401 })).toBe(false);
+    expect(isAccountDeleteComplete({ status: 404, code: "not_found" })).toBe(false);
   });
 
   it("does not treat a failed wipe as done", () => {

@@ -17,9 +17,11 @@ that never reports its end costs at most one lease; it reserved the whole 15-min
 session up front. The end settles to the time that actually passed (never refunding past
 what was reserved), but only once the server has hung the OpenAI call up.
 
-The spend counters follow the reservations (``LIVE_TALK_SPEND_USD_PER_MINUTE``, everyone's
-and the user's), and a session may save one turn per ``LIVE_TALK_SECONDS_PER_SAVE``
-reserved seconds: the phone posts the turns, so neither cost nor rows follow its count.
+Its spend estimate follows the reservations (``LIVE_TALK_SPEND_USD_PER_MINUTE``) into a
+counter of its own (``spend.record_live_talk_spend``): live talk counts toward no daily cap
+or user ceiling, its only limit being these minutes (owner, 2026-12-01). A session may
+save one turn per ``LIVE_TALK_SECONDS_PER_SAVE`` reserved seconds: the phone posts the
+turns, so neither cost nor rows follow its count.
 OpenAI reports a realtime call's token usage only on the call's own event channel (each
 ``response.done``), which the phone holds and the server does not, so the cost stays this
 per-minute estimate (docs/PRODUCTION.md).
@@ -43,8 +45,8 @@ from app.modules.billing.entitlements import is_paid, live_talk_minutes
 from app.services.quota.counters import refund_daily
 from app.services.quota.spend import (
     live_talk_spend_usd,
-    record_global_spend,
-    release_global_spend,
+    record_live_talk_spend,
+    release_live_talk_spend,
 )
 
 logger = logging.getLogger(__name__)
@@ -232,7 +234,7 @@ async def record_live_talk_reservation(
 async def _record_spend(redis: Redis, user_id: UUID, seconds: int, started_ms: int) -> None:
     try:
         spend = live_talk_spend_usd(seconds)
-        await record_global_spend(redis, spend, day=_utc_day(started_ms), user_id=user_id)
+        await record_live_talk_spend(redis, spend, day=_utc_day(started_ms))
     except Exception:
         logger.exception("Live talk spend not recorded user=%s", user_id)
 
@@ -339,11 +341,8 @@ async def settle_live_talk_session(redis: Redis, user_id: UUID, session_id: str)
     unused = reservation.reserved - charged
     await release_live_talk_seconds(redis, user_id, seconds=unused, cycle=reservation.cycle)
     try:
-        await release_global_spend(
-            redis,
-            live_talk_spend_usd(unused),
-            day=_utc_day(reservation.started_ms),
-            user_id=user_id,
+        await release_live_talk_spend(
+            redis, live_talk_spend_usd(unused), day=_utc_day(reservation.started_ms)
         )
     except Exception:
         logger.exception("Live talk spend not released user=%s", user_id)

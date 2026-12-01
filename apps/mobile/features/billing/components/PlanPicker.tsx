@@ -110,8 +110,9 @@ export function BenefitsLink({ open, label, onPress }: { open: boolean; label: s
   );
 }
 
-/** What is paid when: today (nothing, in a free trial) and the next payment's day. */
-export function PlanTimeline({ rows }: { rows: readonly [TimelineRow, TimelineRow] }) {
+/** What is paid when: today (nothing, in a free trial) and the next payment's day. `quiet`: a
+ * price line above says what the trial then costs, so "Due today" is not drawn as the price. */
+export function PlanTimeline({ rows, quiet = false }: { rows: readonly [TimelineRow, TimelineRow]; quiet?: boolean }) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   return (
@@ -124,7 +125,7 @@ export function PlanTimeline({ rows }: { rows: readonly [TimelineRow, TimelineRo
       <View style={s.timelineRows}>
         {rows.map((row, index) => (
           <View key={row.label} style={s.timelineRow}>
-            <Text style={[s.timelineLabel, index === 0 && s.timelineLabelFirst]} numberOfLines={2} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
+            <Text style={[s.timelineLabel, index === 0 && !quiet && s.timelineLabelFirst]} numberOfLines={2} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
               {row.label}
             </Text>
             {row.chip ? (
@@ -134,7 +135,7 @@ export function PlanTimeline({ rows }: { rows: readonly [TimelineRow, TimelineRo
                 </Text>
               </View>
             ) : null}
-            <Text style={[s.amount, index === 0 && s.amountFirst]} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
+            <Text style={[s.amount, index === 0 && !quiet && s.amountFirst]} maxFontSizeMultiplier={PLANS_FONT_SCALE}>
               {row.amount}
             </Text>
           </View>

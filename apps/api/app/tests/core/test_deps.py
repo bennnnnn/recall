@@ -63,3 +63,72 @@ async def test_get_current_user_rereads_a_row_another_machine_changed(fake_redis
         assert load.await_count == 1
     finally:
         user_cache.forget_user(user_id)
+
+
+async def _refused(fake_redis, token: str, settings: Settings, load: AsyncMock) -> dict:
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as caught:
+        await _current_user(fake_redis, token, settings, load)
+    assert caught.value.status_code == 401
+    return {"detail": caught.value.detail}
+
+
+@pytest.mark.asyncio
+async def test_a_deleted_accounts_refused_token_says_the_account_is_gone(fake_redis):
+    """The delete ended every session, so its retry is refused: the phone reads this code,
+    and only this, as the delete done (``lib/accountDelete.ts``)."""
+    import time
+    from uuid import uuid4
+
+    from app.core.access_tokens import create_access_token, revoked_since_key
+
+    settings = Settings(jwt_secret="x" * 32)
+    user_id = uuid4()
+    token = create_access_token(user_id, settings)
+    await fake_redis.set(revoked_since_key(user_id), str(time.time() + 5))
+    refused = await _refused(fake_redis, token, settings, AsyncMock(return_value=None))
+    assert refused["detail"]["code"] == "account_deleted"
+
+
+@pytest.mark.asyncio
+async def test_a_live_accounts_ended_session_is_a_plain_401(fake_redis):
+    """A session signed out elsewhere: the account is still there, never "deleted"."""
+    import time
+    from uuid import uuid4
+
+    from app.core.access_tokens import create_access_token, revoked_since_key
+    from app.models.orm import User
+
+    settings = Settings(jwt_secret="x" * 32)
+    user_id = uuid4()
+    token = create_access_token(user_id, settings)
+    await fake_redis.set(revoked_since_key(user_id), str(time.time() + 5))
+    live = AsyncMock(return_value=User(id=user_id, email="a@example.com", plan="free"))
+    refused = await _refused(fake_redis, token, settings, live)
+    assert refused["detail"] == "Token revoked"
+
+
+@pytest.mark.asyncio
+async def test_a_token_we_did_not_sign_reads_no_row(fake_redis):
+    settings = Settings(jwt_secret="x" * 32)
+    load = AsyncMock(return_value=None)
+    refused = await _refused(fake_redis, "not.a.token", settings, load)
+    assert refused["detail"] == "Invalid access token"
+    load.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_live_token_whose_row_is_gone_says_the_account_is_gone(fake_redis):
+    """A retry that lands after the delete committed and before its sessions ended."""
+    from uuid import uuid4
+
+    from app.core import user_cache
+    from app.core.access_tokens import create_access_token
+
+    settings = Settings(jwt_secret="x" * 32)
+    user_id = uuid4()
+    user_cache.forget_user(user_id)
+    token = create_access_token(user_id, settings)
+    refused = await _refused(fake_redis, token, settings, AsyncMock(return_value=None))
+    assert refused["detail"]["code"] == "account_deleted"

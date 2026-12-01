@@ -78,6 +78,21 @@ def decode_access_token(token: str, settings: Settings) -> UUID:
         raise AccessTokenError("Invalid access token") from exc
 
 
+def signed_token_user(token: str, settings: Settings) -> UUID | None:
+    """The user a token we signed names, expired or not; None for any other token.
+
+    Only to tell a deleted account's refused token from a live account's: never to accept
+    a request (``check_access`` does that).
+    """
+    try:
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=["HS256"], options={"verify_exp": False}
+        )
+        return UUID(payload["sub"])
+    except (jwt.PyJWTError, ValueError, KeyError, TypeError):
+        return None
+
+
 def _revocation_keys(payload: dict[str, Any], user_id: UUID) -> tuple[list[str], str | None]:
     """The keys that revoke this token when set, and its user's revoked-since cutoff key.
 

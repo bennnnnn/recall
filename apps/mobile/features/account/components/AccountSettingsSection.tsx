@@ -13,10 +13,19 @@ import { useLibraryStorage } from "@/features/account/hooks/useLibraryStorage";
 import { storageUsedOfTotal } from "@/features/account/model/storageSize";
 import { planNameKey, planOf } from "@/lib/plan";
 
-function manageSubscriptionUrl(): string {
+/** This platform's subscriptions page: where a subscription is managed when the store names
+ * no page of its own. */
+function platformSubscriptionsUrl(): string {
   return Platform.OS === "ios"
     ? "https://apps.apple.com/account/subscriptions"
     : "https://play.google.com/store/account/subscriptions";
+}
+
+/** Opens the page of the store that billed the subscription (RevenueCat's `managementURL`: a
+ * plan bought on Android is managed in Google Play, even from an iPhone), else this platform's. */
+async function openSubscriptionManagement(): Promise<void> {
+  const { subscriptionManagementUrl } = await import("@/features/billing/model/purchases");
+  await Linking.openURL((await subscriptionManagementUrl()) ?? platformSubscriptionsUrl());
 }
 
 /**
@@ -43,7 +52,7 @@ export function AccountSettingsSection() {
             <SettingsLinkRow
               icon="external-link"
               title={t("settings.manage_subscription")}
-              onPress={() => void Linking.openURL(manageSubscriptionUrl())}
+              onPress={() => void openSubscriptionManagement()}
             />
           </>
         ) : (

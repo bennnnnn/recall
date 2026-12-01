@@ -2,6 +2,7 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 
 import { DATE_FORMAT_CHANGED } from "@/lib/datetime/format";
+import { LIMIT_RESET_VARIABLES } from "@/lib/datetime/limitReset";
 import { readMathSpeechWords, setMathSpeechWords } from "@/lib/math/speechWords";
 
 import { deviceLanguage } from "./deviceLanguage";
@@ -92,7 +93,8 @@ i18n.use(initReactI18next).init({
     hi: ["en"],
     default: ["en"],
   },
-  interpolation: { escapeValue: false },
+  // `{{reset_time}}`: when the daily limits renew, on the user's clock (`limitReset.ts`).
+  interpolation: { escapeValue: false, defaultVariables: LIMIT_RESET_VARIABLES },
   // A date follows the phone's zone and clock as it follows the language.
   react: { bindI18n: `languageChanged ${DATE_FORMAT_CHANGED}` },
 });

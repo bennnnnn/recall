@@ -1287,7 +1287,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Plans page** — a full screen: Free sees Pro, monthly or yearly (Monthly to start;
   Yearly shows the saving from the store's two prices), two benefits with "See all Pro
   benefits" under the button, what is paid today and on which day, a 3-day free trial
-  where the store gives one (with a reminder the day before it ends). A purchase whose server
+  where the store gives one (with a reminder two days before it ends). A purchase whose server
   refresh fails says the plan will update (never "purchase failed"). Settings → Account shows
   the email, the plan and its own Manage subscription row (paid); Usage shows only the
   messages left today (2026-11-24).

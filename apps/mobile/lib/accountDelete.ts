@@ -1,15 +1,19 @@
 import { isServiceUnavailable } from "@/lib/api/errorBody";
 
+/** The server's word that the account no longer exists (`core/deps.py`). */
+const ACCOUNT_DELETED_CODE = "account_deleted";
+
 /**
- * The server ends the sessions only once the account's rows are deleted, so a 401/404 here (a
- * retry after a reply that never arrived) means the account is already gone.
+ * Whether the delete is done: the retry after a reply that never arrived finds the account
+ * gone. Only the server's own `account_deleted` says so. Any 401 used to: a session ended
+ * on another phone, or a token that expired with its refresh, said "deleted" and signed the
+ * user out of an account that was still there.
  */
 export function isAccountDeleteComplete(error: unknown): boolean {
-  if (typeof error !== "object" || error === null || !("status" in error)) {
+  if (typeof error !== "object" || error === null || !("status" in error) || !("code" in error)) {
     return false;
   }
-  const status = error.status;
-  return status === 401 || status === 404;
+  return error.status === 401 && error.code === ACCOUNT_DELETED_CODE;
 }
 
 /** Why a delete did not happen. */

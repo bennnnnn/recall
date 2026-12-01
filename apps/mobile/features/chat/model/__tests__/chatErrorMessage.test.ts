@@ -113,7 +113,10 @@ describe("chatErrorMessage", () => {
     ] as const)("says the %s frame (feature %s) in Hindi", (code, feature, english, key) => {
       const hindi = i18n.getFixedT("hi");
       const resolved = resolveChatError({ message: english, code: refusalCode(code, feature), isPaid: false, t: hindi });
-      expect(resolved.message).toBe(hi[key]);
+      // The Hindi line, its reset time filled in on the phone's clock.
+      expect(resolved.message).toBe(hindi(key));
+      expect(resolved.message.startsWith(hi[key].split("{{")[0])).toBe(true);
+      expect(resolved.message).not.toContain("{{");
       expect(resolved.message).not.toBe(english);
     });
   });

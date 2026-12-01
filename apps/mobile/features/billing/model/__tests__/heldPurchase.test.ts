@@ -86,16 +86,34 @@ describe("on Android", () => {
     expect(mockDisk.size).toBe(0);
   });
 
-  it.each([
-    ["another account's hold", "user-2", T0 + MINUTE],
-    ["a hold past its week", "user-1", T0 + 8 * DAY],
-  ])("deletes %s instead of loading it", async (_case, account, now) => {
+  it("deletes a hold past its week instead of loading it", async () => {
     launch().holdPurchase("user-1", "pro", T0);
     await settle();
     const relaunched = launch();
-    await relaunched.loadHeldPurchase(account, now);
+    await relaunched.loadHeldPurchase("user-1", T0 + 8 * DAY);
     expect(relaunched.heldPurchase()).toBeNull();
     expect(mockDisk.size).toBe(0);
+  });
+
+  it("never loads another account's hold, and keeps it on disk for that account", async () => {
+    launch().holdPurchase("user-1", "pro", T0);
+    await settle();
+    const other = launch();
+    await other.loadHeldPurchase("user-2", T0 + MINUTE);
+    expect(other.heldPurchase()).toBeNull();
+    expect([...mockDisk]).toEqual([["recall-held-purchase.txt", `user-1|pro|${T0}`]]);
+    await other.loadHeldPurchase("user-1", T0 + 2 * MINUTE);
+    expect(other.heldPurchase()).toBe("pro");
+  });
+
+  it("keeps the payment's hold through a sign-out: signing back in still cannot buy twice", async () => {
+    const held = launch();
+    held.holdPurchase("user-1", "pro", T0);
+    await settle();
+    held.forgetHeldPurchase();
+    expect(held.heldPurchase()).toBeNull();
+    await held.loadHeldPurchase("user-1", T0 + DAY);
+    expect(held.heldPurchase()).toBe("pro");
   });
 
   it("lets go once the store grants the plan, and not while it says free", async () => {
@@ -109,7 +127,7 @@ describe("on Android", () => {
     expect(mockDisk.size).toBe(0);
   });
 
-  it("forgets the hold, here and on disk, when released (a restore or a sign-out)", async () => {
+  it("forgets the hold, here and on disk, when released (a restore)", async () => {
     const held = launch();
     held.holdPurchase("user-1", "pro", T0);
     await held.releaseHeldPurchase();
