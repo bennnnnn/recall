@@ -18,6 +18,7 @@ from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt_context import _load_context_blocks
 from app.modules.chat.prompt_inject import append_after_history, inject_before_last_user
 from app.modules.chat.prompt_memory import (
+    apply_memory_command,
     is_work_turn,
     memory_saving_paused,
     memory_scope_for,
@@ -443,6 +444,11 @@ async def build_prompt_messages(
         advice_memory=advice_memory,
         probe_attachment_rag=probe_attachment_rag,
     )
+    # A forget or mute is done first: the memory read below no longer holds the fact, and
+    # the reply is told what was removed (``memory_done_note``).
+    memory_done = await apply_memory_command(
+        user, settings, query_text, chat_id=chat_id, recent_messages=recent_messages
+    )
     blocks = await _load_context_blocks(
         user,
         chat_id,
@@ -497,6 +503,7 @@ async def build_prompt_messages(
         plan=turn_plan,
         memory_status=blocks.memory_status,
         memory_paused=await _memory_paused(user, settings, query_text),
+        memory_done=memory_done,
         recalls_shared_past=plan.recalls_shared_past,
         holds_attachment=holds_attachment,
         asked_practice=asked_practice,

@@ -9,7 +9,9 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import TYPE_CHECKING
+from collections.abc import Sequence
+from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from app.core.config import Settings
 from app.modules import memory as memory_service
@@ -29,8 +31,9 @@ from app.modules.turn_reading.routing import is_broad_self_question
 from app.services.subject_scan import without_photo_reading
 
 if TYPE_CHECKING:
+    from app.models.orm import User
     from app.modules.chat.prompt_sections import PromptTurn
-    from app.modules.memory import MemoryCommand, MemoryScope
+    from app.modules.memory import ChatMemoryDone, MemoryCommand, MemoryScope
 
 logger = logging.getLogger(__name__)
 
@@ -44,22 +47,13 @@ MEMORY_OFF_HINT = (
 # Nothing told the model: "Remember that I want to try cacio e pepe again" was saved, and
 # the reply called it a to-do (live chat, 2026-10-25); "Forget my favorite drink" was
 # deleted, and the reply said it couldn't remove saved memories from chat (2026-11-02).
-# Each is (what the message asks, what Recall does, what the reply confirms).
+# Each is (what the message asks, what Recall does, what the reply confirms). A forget or
+# mute is done before the reply, which is told what it did (``memory_done_note``).
 _MEMORY_COMMAND_DOES: dict[MemoryCommand, tuple[str, str, str]] = {
     "keep": (
         "what this message asks you to remember",
         "saves it to their memory",
         "you'll remember it",
-    ),
-    "forget": (
-        "what this message asks you to forget",
-        "deletes it from their saved memory",
-        "you've forgotten it",
-    ),
-    "mute": (
-        "what this message asks you to stop bringing up",
-        "keeps it saved but stops using it",
-        "you won't bring it up",
     ),
     # Correction words ("actually I", "not anymore") are loose: this note is conditional.
     "correct": (
@@ -86,6 +80,40 @@ def _memory_command_note(command: MemoryCommand) -> str:
 MEMORY_COMMAND_NOTES: dict[MemoryCommand, str] = {
     command: _memory_command_note(command) for command in _MEMORY_COMMAND_DOES
 }
+# What a forget, mute or remember did before the reply (``memory.chat_command``): the
+# reply confirms only that. "Forget …" was answered "done" before anything was deleted,
+# and under the spend cap nothing ever was (pre-launch review H6).
+_FACTS_SHOWN = 5
+_FACT_CHARS = 200
+MEMORY_REMOVED_NOTE = (
+    "Recall has just deleted these saved facts, as this message asked: {facts}. Say in a "
+    "few words that you've forgotten it. Never say you can't change their memory from "
+    "this chat."
+)
+MEMORY_MUTED_NOTE = (
+    "Recall has just stopped using these saved facts, as this message asked (they stay "
+    "saved, muted, in Settings → Memory): {facts}. Say in a few words that you won't bring "
+    "it up."
+)
+MEMORY_FORGET_NOTHING_NOTE = (
+    "This message asks you to forget something, but no saved fact is what it names, so "
+    "nothing was deleted. Say you don't have that saved (their memory is in Settings → "
+    "Memory); never say you forgot or deleted it."
+)
+MEMORY_MUTE_NOTHING_NOTE = (
+    "This message asks you to stop bringing something up. No saved fact is what it names, "
+    "so nothing saved changed; say in a few words that you won't bring it up."
+)
+MEMORY_CHANGE_UNAVAILABLE_NOTE = (
+    "This message asks to change their saved memory, but it couldn't be changed just now. "
+    "Say so in a few words, and that they can do it in Settings → Memory; never say it was "
+    "forgotten or changed."
+)
+MEMORY_FULL_NOTE = (
+    "Their memory is full, so what this message asks you to remember can't be saved. Say so "
+    "in a few words, and that removing some facts in Settings → Memory makes room. Never "
+    "say you'll remember it."
+)
 MEMORY_PAUSED_HINT = (
     "Saving to memory is paused right now. If the user asks you to remember something, say "
     "it can't be saved at the moment; never say you will remember it."
@@ -229,6 +257,88 @@ async def memory_saving_paused(settings: Settings, query_text: str | None) -> bo
         return False
 
 
+async def apply_memory_command(
+    user: User,
+    settings: Settings,
+    query_text: str | None,
+    *,
+    chat_id: UUID,
+    recent_messages: Sequence[Any] | None,
+) -> ChatMemoryDone | None:
+    """A forget, mute or remember in the user's own words, done before the reply so the
+    reply says what happened (``memory.chat_command``). None for any other line, with
+    memory off, or for a line that also asks for a reminder (its card answers it)."""
+    said = without_photo_reading(query_text or "")
+    if not said or not memory_switch_on(user) or query_implies_todos(said):
+        return None
+    command = memory_service.memory_command(said)
+    if command not in ("forget", "mute", "keep"):
+        return None
+    capped = await _spend_capped(settings)
+    if capped and command == "keep":
+        # Saving is paused: the paused note says so (``MEMORY_PAUSED_HINT``).
+        return None
+    earlier = await _earlier_exchange(chat_id, recent_messages)
+    return await memory_service.apply_chat_command(
+        settings, user, said, chat_id=chat_id, earlier=earlier, spend_capped=capped
+    )
+
+
+async def _spend_capped(settings: Settings) -> bool:
+    from app.core.redis import get_redis_client
+    from app.services import quota as quota_service
+
+    try:
+        return bool(await quota_service.global_spend_exceeded(get_redis_client(), settings))
+    except Exception:
+        logger.debug("spend-cap read for a memory command failed", exc_info=True)
+        return False
+
+
+_EARLIER_CHARS = 400
+
+
+async def _earlier_exchange(chat_id: UUID, recent: Sequence[Any] | None) -> str:
+    """The two messages before this line, "User: …" and "Assistant: …": what a bare
+    "forget that" points at."""
+    if recent is None:
+        from app.core.db import SessionLocal
+        from app.modules.conversation import history as conversation_history
+
+        try:
+            async with SessionLocal() as session:
+                recent = await conversation_history.recent_messages(session, chat_id, limit=3)
+        except Exception:
+            logger.debug("earlier exchange read failed chat_id=%s", chat_id, exc_info=True)
+            return ""
+    said = [
+        (str(getattr(m, "role", "")), str(getattr(m, "content", "") or ""))
+        for m in recent
+        if getattr(m, "role", "") in ("user", "assistant")
+    ]
+    if said and said[-1][0] == "user":
+        said = said[:-1]  # this turn's own line
+    return "\n".join(
+        f"{role.capitalize()}: {' '.join(text.split())[:_EARLIER_CHARS]}"
+        for role, text in said[-2:]
+    )
+
+
+def memory_done_note(done: ChatMemoryDone) -> str:
+    """The reply's note for what a chat line's memory command did."""
+    if done.outcome == "unavailable":
+        return MEMORY_CHANGE_UNAVAILABLE_NOTE
+    if done.outcome == "full":
+        return MEMORY_FULL_NOTE
+    if done.outcome == "nothing":
+        return MEMORY_FORGET_NOTHING_NOTE if done.command == "forget" else MEMORY_MUTE_NOTHING_NOTE
+    facts = "; ".join(
+        f'"{" ".join(fact.split())[:_FACT_CHARS]}"' for fact in done.facts[:_FACTS_SHOWN]
+    )
+    note = MEMORY_REMOVED_NOTE if done.command == "forget" else MEMORY_MUTED_NOTE
+    return note.format(facts=facts)
+
+
 def memory_status_note(turn: PromptTurn) -> str | None:
     """Unavailable on any memory turn; partial only when the user asks what is saved."""
     if turn.memory_status == "unavailable":
@@ -248,13 +358,16 @@ def memory_notes(turn: PromptTurn) -> list[str]:
             return [MEMORY_OFF_HINT]
         return []
     notes: list[str] = []
-    if turn.memory_paused:
+    if turn.memory_done is not None:
+        notes.append(memory_done_note(turn.memory_done))
+    elif turn.memory_paused:
         notes.append(MEMORY_PAUSED_HINT)
     # A line that also asks for a reminder gets its card; memory drops one-off dated items.
     elif query and not query_implies_todos(query):
         command = memory_service.memory_command(query)
-        if command is not None:
-            notes.append(MEMORY_COMMAND_NOTES[command])
+        note = MEMORY_COMMAND_NOTES.get(command) if command is not None else None
+        if note is not None:
+            notes.append(note)
     status = memory_status_note(turn)
     if status:
         notes.append(status)

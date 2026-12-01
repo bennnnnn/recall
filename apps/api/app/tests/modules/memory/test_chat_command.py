@@ -1,0 +1,167 @@
+"""A forget or mute in chat is done before the reply, which is told only what was
+removed; it works under the spend cap; a "remember" at the cap says memory is full
+(pre-launch review H6 and the cap medium)."""
+
+from __future__ import annotations
+
+from contextlib import contextmanager
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, patch
+from uuid import uuid4
+
+import pytest
+
+from app.core.config import Settings
+from app.exceptions import RedisUnavailableError
+from app.models.orm import User
+from app.modules.memory import chat_command
+from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
+from app.tests.fakes import FakeSessionCM, fake_session
+
+_REACT = "User uses React"
+_NATIVE = "User builds Recall with React Native and FastAPI"
+_JOB = "User works as a nurse"
+
+
+def _row(text: str, status: str = "active") -> SimpleNamespace:
+    return SimpleNamespace(id=uuid4(), type="fact", topic="notes", text=text, status=status)
+
+
+def _user() -> User:
+    return User(id=uuid4(), email="u@example.com", memory_enabled=True)
+
+
+def _ops(*pairs: tuple[str, str]) -> MemoryFactUpdateResult:
+    return MemoryFactUpdateResult(
+        ops=[
+            MemoryFactOp.model_validate({"op": op, "confidence": 1.0, "match_text": match})
+            for op, match in pairs
+        ]
+    )
+
+
+@contextmanager
+def _memory(rows, *, model=None, lock="token"):
+    """The user's facts; ``apply`` removes what its writes name, as the repository does."""
+    state = {"rows": list(rows)}
+
+    async def listed(*_args, **_kwargs):
+        return [row for row in state["rows"] if row.status == "active"]
+
+    async def apply(_settings, *, writes, **_kwargs):
+        named = {write.match_text: write.op for write in writes}
+        state["rows"] = [
+            row
+            if row.text not in named
+            else SimpleNamespace(**{**vars(row), "status": "muted"})
+            if named[row.text] == "mute"
+            else SimpleNamespace(**{**vars(row), "status": "deleted"})
+            for row in state["rows"]
+        ]
+
+    take = (
+        AsyncMock(side_effect=RedisUnavailableError())
+        if lock == "down"
+        else AsyncMock(return_value=lock)
+    )
+    with (
+        patch.object(chat_command, "SessionLocal", lambda: FakeSessionCM(fake_session())),
+        patch.object(chat_command.memories_repo, "list_for_user", listed),
+        patch.object(chat_command, "apply_memory_facts", AsyncMock(side_effect=apply)) as applied,
+        patch.object(chat_command.locks, "take_memory_write_lock", take),
+        patch.object(chat_command.locks, "release_memory_write_lock", AsyncMock()),
+        patch.object(chat_command, "_LOCK_WAIT_SECONDS", 0),
+        patch.object(
+            chat_command.memory_llm, "instruct_memory", AsyncMock(return_value=model)
+        ) as instruct,
+    ):
+        yield applied, instruct
+
+
+async def _run(line: str, **kwargs):
+    return await chat_command.apply_chat_command(
+        Settings(), _user(), line, chat_id=uuid4(), **kwargs
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "model", "facts"),
+    [
+        # The model names the fact exactly.
+        ("Forget that I use React", _ops(("delete", _REACT)), (_REACT,)),
+        # A model guess that is no saved fact, or only part of one, is not applied; the
+        # user's own words then name the fact.
+        ("Forget that I use React", _ops(("delete", "User uses React Native")), (_REACT,)),
+        ("Forget that I use React", None, (_REACT,)),
+        ("forget my job", _ops(("delete", _JOB)), (_JOB,)),
+    ],
+)
+async def test_a_forget_is_done_before_the_reply_and_says_what_went(line, model, facts):
+    with _memory([_row(_REACT), _row(_NATIVE), _row(_JOB)], model=model) as (applied, _):
+        done = await _run(line)
+    assert done is not None
+    assert (done.command, done.outcome, done.facts) == ("forget", "removed", facts)
+    assert applied.await_args.kwargs["manual_edit"] is True
+
+
+async def test_a_forget_under_the_spend_cap_asks_no_model_and_still_forgets():
+    with _memory([_row(_REACT), _row(_NATIVE)], model=_ops(("delete", _REACT))) as (
+        _,
+        instruct,
+    ):
+        done = await _run("Please forget that I use React", spend_capped=True)
+    instruct.assert_not_awaited()
+    assert done is not None and done.facts == (_REACT,)
+
+
+async def test_a_forget_that_names_no_saved_fact_removes_nothing_and_says_so():
+    with _memory([_row(_JOB)], model=_ops()) as (applied, _):
+        done = await _run("forget that I live in Paris")
+    applied.assert_not_awaited()
+    assert done is not None and (done.outcome, done.facts) == ("nothing", ())
+
+
+async def test_a_mute_keeps_the_fact_and_says_it_stopped():
+    with _memory([_row(_JOB)], model=_ops(("mute", _JOB))) as (applied, _):
+        done = await _run("stop mentioning my job")
+    assert done is not None
+    assert (done.command, done.outcome, done.facts) == ("mute", "removed", (_JOB,))
+    assert [write.op for write in applied.await_args.kwargs["writes"]] == ["mute"]
+
+
+@pytest.mark.parametrize("lock", [None, "down"])
+async def test_memory_that_cant_be_changed_is_unavailable_not_done(lock):
+    with _memory([_row(_REACT)], model=_ops(("delete", _REACT)), lock=lock) as (applied, _):
+        done = await _run("forget that I use React")
+    applied.assert_not_awaited()
+    assert done is not None and done.outcome == "unavailable"
+
+
+async def test_a_failure_is_unavailable_and_never_raises():
+    with (
+        _memory([_row(_REACT)], model=_ops(("delete", _REACT))) as (applied, _),
+    ):
+        applied.side_effect = RuntimeError("db down")
+        done = await _run("forget that I use React")
+    assert done is not None and done.outcome == "unavailable"
+
+
+@pytest.mark.parametrize(("count", "full"), [(149, False), (150, True)])
+async def test_a_remember_at_the_cap_says_memory_is_full(count, full):
+    with _memory([_row(f"User likes thing {n}") for n in range(count)]):
+        done = await _run("Remember that I'm vegetarian")
+    assert (done is not None and done.outcome == "full") is full
+
+
+@pytest.mark.parametrize("line", ["what's the capital of France?", "actually I moved to Lyon"])
+async def test_other_lines_do_nothing_before_the_reply(line):
+    with _memory([_row(_JOB)]) as (applied, instruct):
+        assert await _run(line) is None
+    applied.assert_not_awaited()
+    instruct.assert_not_awaited()
+
+
+def test_removal_writes_take_only_exact_names_of_the_asked_kind():
+    ops = _ops(("delete", "user uses react."), ("delete", "User uses"), ("mute", _JOB)).ops
+    writes = chat_command.removal_writes(ops, "delete", [_REACT, _NATIVE, _JOB])
+    assert [(write.op, write.match_text) for write in writes] == [("delete", _REACT)]

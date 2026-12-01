@@ -226,10 +226,19 @@ async def expand_memory_extract_transcript(
     user_id: UUID,
     chat_id: UUID,
     fallback_transcript: str,
+    newer_than: datetime | None = None,
+    own_line_id: UUID | None = None,
 ) -> PassLines:
     """The unread lines, and the cursor the caller stamps once the model pass succeeds.
 
     The fallback transcript (Redis or Neon down) has no messages to point at.
+
+    ``newer_than`` is the user's last hand edit to memory: no line written before it is
+    read, as in the history scan. A cursor gone (Redis lost it, or its 60 days ran out)
+    read the chat's last lines again, and a fact the user had deleted came back (pre-launch
+    review H4). ``own_line_id`` is the turn's own line, read even when it is older: a
+    "forget …" deleted before the reply (``chat_forget``) stamps the edit after the line
+    that asked for it.
     """
     after_created_at, after_id = await _read_cursor(user_id, chat_id)
     try:
@@ -238,6 +247,8 @@ async def expand_memory_extract_transcript(
             chat_id,
             after_created_at=after_created_at,
             after_id=after_id,
+            newer_than=newer_than,
+            keep_id=own_line_id,
             limit=_MEMORY_EXTRACT_BACKLOG,
         )
     except Exception:
@@ -247,8 +258,9 @@ async def expand_memory_extract_transcript(
     if not rows:
         # Past a cursor, no rows means an earlier pass (another turn's job, or this
         # one's first try) already read every line: reading the payload's transcript
-        # again would re-add a fact the user has since told memory to forget.
-        if after_created_at is not None:
+        # again would re-add a fact the user has since told memory to forget. After a
+        # hand edit, none means the payload's line came before it.
+        if after_created_at is not None or newer_than is not None:
             return PassLines(transcript="")
         return _fallback_lines(fallback_transcript)
     last = rows[-1]

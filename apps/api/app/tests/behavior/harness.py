@@ -533,6 +533,10 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             AsyncMock(return_value=list(rows)),
         )
         stub("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[]))
+        # A forget or mute runs before the reply (``memory.chat_command``): its write lock
+        # is not Redis's here, and the store above is empty.
+        stub("app.modules.memory.locks.take_memory_write_lock", AsyncMock(return_value="sweep"))
+        stub("app.modules.memory.locks.release_memory_write_lock", AsyncMock())
         stub("app.services.model_health.enrich_models_health", AsyncMock(return_value={}))
         stub("app.modules.billing.plan.chat_fallback_models", lambda *_a, **_k: [])
         stub("app.modules.web_search.search_cache.run_cached_search", run_search)
