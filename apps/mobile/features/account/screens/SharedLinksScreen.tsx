@@ -15,17 +15,10 @@ import {
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
+import { useSharedLinkActions } from "@/features/account/hooks/useSharedLinkActions";
 import type { ShareLink } from "@/features/sharing/types";
 import { api } from "@/lib/api";
-import { isGone } from "@/lib/api/gone";
 import { formatDate } from "@/lib/datetime/format";
-import { notifyDestructive } from "@/lib/haptics";
-import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { isShareCancelled } from "@/lib/share/cancelled";
-import { shareOneAtATime } from "@/lib/share/file";
-import { presentLinkShareSheet } from "@/lib/share/text";
-import { shareFailureKey } from "@/lib/share/unavailable";
-import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { Radius } from "@/lib/radius";
 import { Space } from "@/lib/space";
 import { useTheme } from "@/lib/theme";
@@ -42,66 +35,11 @@ export default function SharedLinksScreen() {
   const { token } = useAuth();
   const { t } = useTranslation();
   const theme = useTheme();
-  const feedback = useActionFeedbackOptional();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
   const { items: links, setItems: setLinks, loading, loadError, load } = useFocusedList(token, readShareLinks);
 
-  const remove = (link: ShareLink) => {
-    if (!token) return;
-    void action.run(
-      `delete:${link.id}`,
-      async () => {
-        try {
-          await api.deleteShareLink(token, link.id);
-        } catch (error) {
-          // Already gone (another device deleted it): it is deleted.
-          if (!isGone(error)) throw error;
-        }
-        notifyDestructive();
-        setLinks((rows) => rows.filter((row) => row.id !== link.id));
-      },
-      {
-        errorKey: "settings.shared_link_delete_failed",
-        confirm: {
-          title: t("settings.shared_link_delete_title"),
-          message: t("settings.shared_link_delete_body"),
-          cancelLabel: t("common.cancel"),
-          confirmLabel: t("common.delete"),
-          destructive: true,
-        },
-      },
-    );
-  };
-
-  const shareAgain = (link: ShareLink) => {
-    const title = link.title?.trim() || t("share.default_title");
-    void shareOneAtATime(() => presentLinkShareSheet({ url: link.url, title })).catch((error: unknown) => {
-      if (!isShareCancelled(error)) reportRecoverableError(feedback, t(shareFailureKey(error, "chat.share_failed")));
-    });
-  };
-
-  const removeAll = () => {
-    if (!token) return;
-    void action.run(
-      "delete-all",
-      async () => {
-        await api.deleteAllShareLinks(token);
-        notifyDestructive();
-        setLinks([]);
-      },
-      {
-        errorKey: "settings.shared_link_delete_failed",
-        confirm: {
-          title: t("settings.shared_links_delete_all"),
-          message: t("settings.shared_links_delete_all_body"),
-          cancelLabel: t("common.cancel"),
-          confirmLabel: t("common.delete"),
-          destructive: true,
-        },
-      },
-    );
-  };
+  const { remove, removeAll, shareAgain } = useSharedLinkActions(token, action, setLinks);
 
   if (!token) return null;
 
@@ -126,6 +64,7 @@ export default function SharedLinksScreen() {
 
   return (
     <FlashList
+      keyboardShouldPersistTaps="handled"
       data={links}
       keyExtractor={(link) => link.id}
       style={{ flex: 1, backgroundColor: theme.bg }}

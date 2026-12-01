@@ -74,6 +74,10 @@ def _empty_product_events_for_exports():
             "app.modules.account.export.push_tokens_repo.list_for_user",
             AsyncMock(return_value=[]),
         ),
+        patch(
+            "app.modules.account.export.sharing_service.list_shares",
+            AsyncMock(return_value=[]),
+        ),
     ):
         yield list_events
 

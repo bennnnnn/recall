@@ -15,8 +15,8 @@ class SharingSettings(BaseModel):
     share_app_store_url: str = ""
     share_play_store_url: str = ""
     # Universal links (iOS): ``/.well-known/apple-app-site-association`` names
-    # ``{apple_team_id}.{ios_bundle_id}``; without a team id it is not served.
-    apple_team_id: str = ""
+    # ``{apple_team_id}.{ios_bundle_id}`` (the team id is the auth section's, the one Sign in
+    # with Apple uses); without a team id it is not served.
     ios_bundle_id: str = "com.recall.app"
     # App links (Android): ``/.well-known/assetlinks.json`` names the package and the
     # SHA-256 fingerprints of its signing certificates (comma-separated, Play's app signing

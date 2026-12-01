@@ -2,7 +2,6 @@ import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { shareChatLink } from "@/features/sharing/model/shareChatLink";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import type { IconName } from "@/ui/icons/names";
 
@@ -27,16 +26,25 @@ export function useShareChatLink({ token, showBanner, dismissBanner, current }: 
   return useCallback(
     (chat: { id: string; title: string | null }) => {
       if (!token) return;
-      void shareChatLink(token, chat, {
-        creating: () => showBanner(t("share.link_creating"), "link"),
-        settled: dismissBanner,
-        failed: (key, retry) => {
-          if (!feedback) return reportRecoverableError(null, t(key));
-          const action = retry ? { action: { label: t("common.retry"), onPress: retry } } : undefined;
-          feedback.error(t(key), action);
-        },
-        current,
-      });
+      const failed = (key: string, retry: (() => void) | null) => {
+        if (!feedback) return reportRecoverableError(null, t(key));
+        const action = retry ? { action: { label: t("common.retry"), onPress: retry } } : undefined;
+        feedback.error(t(key), action);
+      };
+      // Loaded when a link is asked for, not with the chat (it reads the phone's files).
+      void import("@/features/sharing/model/shareChatLink")
+        .then(({ shareChatLink }) =>
+          shareChatLink(token, chat, {
+            creating: () => showBanner(t("share.link_creating"), "link"),
+            settled: dismissBanner,
+            failed,
+            current,
+          }),
+        )
+        .catch((error: unknown) => {
+          console.warn("[shareLink]", { stage: "load", error: error instanceof Error ? error.name : typeof error });
+          failed("share.link_failed", null);
+        });
     },
     [token, showBanner, dismissBanner, current, feedback, t],
   );

@@ -5,10 +5,12 @@ const mockLinkSheet = jest.fn(async (_options: { url: string; title?: string | n
 const mockConfirm = jest.fn(async (_options: { title: string; message?: string }) => true);
 let mockExplained: boolean | null = null;
 
+jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("@/lib/api", () => ({ api: { createShareLink: (...args: unknown[]) => mockCreate(...args) } }));
 jest.mock("@/lib/share/text", () => ({
   presentLinkShareSheet: (options: { url: string; title?: string | null }) => mockLinkSheet(options),
 }));
+jest.mock("@/lib/share/file", () => ({ shareOneAtATime: (share: () => Promise<void>) => share() }));
 jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (options: { title: string; message?: string }) => mockConfirm(options),
 }));
@@ -84,7 +86,9 @@ it("says a link could not be made, and its Retry makes it again", async () => {
 
   const retry = (failing.failed as jest.Mock).mock.calls[0][1] as () => void;
   retry();
-  await new Promise((resolve) => setImmediate(resolve));
+  await new Promise<void>((resolve) => {
+    setImmediate(() => resolve());
+  });
   expect(mockCreate).toHaveBeenCalledTimes(2);
   expect(mockLinkSheet).toHaveBeenCalledWith({ url: URL, title: "T" });
 });

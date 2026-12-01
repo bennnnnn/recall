@@ -706,7 +706,8 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
 - [ ] `SHARE_APP_STORE_URL` and `SHARE_PLAY_STORE_URL` (Fly secrets) set to the store listings:
       the page's **Get Recall** goes to the App Store on an iPhone or iPad, Google Play
       elsewhere, with `?ref=share_page` added. Neither set: the page has no button.
-- [ ] `APPLE_TEAM_ID` (Fly secret, Apple Developer → Membership) and, if the bundle id is not
+- [ ] `APPLE_TEAM_ID` (Fly secret, Apple Developer → Membership; the same one Sign in with Apple's
+      revoke uses, §4) and, if the bundle id is not
       `com.recall.app`, `IOS_BUNDLE_ID`: the association file is served only with a team id.
       Check `https://<share host>/.well-known/apple-app-site-association` answers JSON with
       `<TEAM>.com.recall.app` and `/s/*`.

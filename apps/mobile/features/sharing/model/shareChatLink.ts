@@ -8,6 +8,7 @@
  */
 import i18n from "@/lib/i18n";
 import { api } from "@/lib/api";
+import { isGone } from "@/lib/api/gone";
 import { createFilePref } from "@/lib/filePrefs";
 import { isShareCancelled } from "@/lib/share/cancelled";
 import { shareOneAtATime } from "@/lib/share/file";
@@ -58,9 +59,12 @@ export async function shareChatLink(
     let url: string;
     try {
       url = (await api.createShareLink(token, chat.id)).url;
-    } catch {
+    } catch (error) {
       report.settled();
-      if (report.current()) report.failed("share.link_failed", () => void attempt());
+      if (!report.current()) return;
+      // A chat deleted on another device has nothing to link to: no Retry.
+      if (isGone(error)) report.failed("chat.gone_toast", null);
+      else report.failed("share.link_failed", () => void attempt());
       return;
     }
     report.settled();

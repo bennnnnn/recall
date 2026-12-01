@@ -90,7 +90,7 @@ def test_gone_page_has_no_chat_and_no_preview() -> None:
     page = gone_page_html("fr-FR,fr;q=0.9", _LINKS)
 
     assert PAGE_COPY["fr"]["not_found_title"] in page
-    assert "og:image" not in page and "katex" not in page
+    assert "og:image" not in page and "katex.min.js" not in page
 
 
 def test_every_language_has_every_word() -> None:

@@ -337,6 +337,22 @@ async def _paged_json(
         on_cut(bool(await read(session, after, 1)))
 
 
+async def _push_device_chunks(user_id: UUID, session_factory: SessionFactory) -> list[str]:
+    """The user's push devices (no token), as JSON objects."""
+    async with session_factory() as session:
+        rows = await push_tokens_repo.list_for_user(session, user_id)
+    return [json.dumps(_push_device_payload(row)) for row in rows]
+
+
+async def _shared_link_chunks(
+    user_id: UUID, settings: Settings, session_factory: SessionFactory
+) -> list[str]:
+    """The user's shared links, newest first, as JSON objects."""
+    async with session_factory() as session:
+        rows = await sharing_service.list_shares(session, user_id)
+    return [json.dumps(_shared_link_payload(row, settings)) for row in rows]
+
+
 async def _product_event_chunks(
     user_id: UUID, session_factory: SessionFactory, truncated: list[str]
 ) -> list[str]:
@@ -430,12 +446,7 @@ async def _iter_export_json(
         yield chunk
 
     yield '],"shared_links":['
-    async with session_factory() as session:
-        link_chunks = [
-            json.dumps(_shared_link_payload(row, settings))
-            for row in await sharing_service.list_shares(session, user.id)
-        ]
-    yield ",".join(link_chunks)
+    yield ",".join(await _shared_link_chunks(user.id, settings, session_factory))
 
     yield '],"attachments":['
     async with session_factory() as session:
@@ -475,12 +486,7 @@ async def _iter_export_json(
     yield ",".join(usage_chunks)
 
     yield '],"push_devices":['
-    async with session_factory() as session:
-        device_chunks = [
-            json.dumps(_push_device_payload(row))
-            for row in await push_tokens_repo.list_for_user(session, user.id)
-        ]
-    yield ",".join(device_chunks)
+    yield ",".join(await _push_device_chunks(user.id, session_factory))
 
     yield '],"product_events":['
     yield ",".join(await _product_event_chunks(user.id, session_factory, truncated))

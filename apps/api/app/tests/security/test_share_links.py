@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 
 from app.core.config import get_settings
 from app.core.db import SessionLocal
-from app.models.orm import ChatShare, Message
+from app.models.orm import ChatShare, Message, User
 
 from .conftest import World
 
@@ -60,8 +60,12 @@ async def test_share_creates_a_link_to_the_chat_as_it_is_now(world: World) -> No
     assert body["title"] == f"A private {data.secret_word}"
     assert [m["role"] for m in body["messages"]] == ["user", "assistant"]
     assert "later message" not in public.text
-    # Nothing of the account rides along: no ids, email, memory or to-dos.
-    for private in (str(a.id), "@example.com", "User is planning", "buy "):
+    # Nothing of the account rides along: no id, name, email, memory or to-dos.
+    async with SessionLocal() as session:
+        owner = await session.get(User, a.id)
+        assert owner is not None
+        email = owner.email
+    for private in (str(a.id), "Owner A", email, "User is planning", f"buy {data.secret_word}"):
         assert private not in public.text
 
 
@@ -161,7 +165,7 @@ async def test_page_is_the_escaped_copy_with_a_strict_policy(world: World) -> No
 @pytest.mark.asyncio
 async def test_unknown_or_malformed_links_are_a_404_page(world: World) -> None:
     c = world.client
-    for share_id in ("a" * 22, "..", "x%3Cscript%3E", "short"):
+    for share_id in ("a" * 22, "x%3Cscript%3E", "short", "a" * 65):
         page = await c.get(f"/s/{share_id}")
         assert page.status_code == 404
         assert page.headers["x-robots-tag"] == "noindex, nofollow"

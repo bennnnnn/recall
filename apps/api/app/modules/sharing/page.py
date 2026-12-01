@@ -75,6 +75,7 @@ th{background:var(--card)}
 .answer{border:1.5px solid var(--accent);border-radius:12px;padding:8px 14px;margin:.8em 0}
 .answer-label{font-size:.8rem;font-weight:700;color:var(--accent)}
 .answer .math-display{margin:.2em 0}
+.math-display .katex-display{margin:0}
 .in-app{border:1px dashed var(--line);border-radius:12px;padding:12px 14px;margin:.8em 0;color:var(--muted);font-size:.92rem}
 .attachment{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:.85rem;color:var(--muted)}
 .note{max-width:46rem;margin:8px auto 0;padding:0 16px;color:var(--muted);font-size:.85rem}
@@ -190,11 +191,13 @@ def shared_page_html(page: SharedPage, links: PageLinks) -> str:
     copy = page_copy(lang)
     words = PageWords.of(copy)
     title = (page.title or "").strip() or copy["default_title"]
+    # The reader's browser writes the day in its own zone and language (``share.js``).
     stamp = page.created_at.date().isoformat()
+    instant = page.created_at.isoformat()
     messages = "\n".join(_message_html(message, copy, words) for message in page.messages)
     body = (
         f"<main>\n<h1>{html.escape(title)}</h1>\n"
-        f'<p class="meta"><time datetime="{stamp}" data-local>{stamp}</time></p>\n'
+        f'<p class="meta"><time datetime="{instant}" data-local>{stamp}</time></p>\n'
         f"{messages}\n</main>\n"
         f'<p class="note">{html.escape(copy["shared_note"])}</p>\n'
         f"{_cta(copy, links)}"

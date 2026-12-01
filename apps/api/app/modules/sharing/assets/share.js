@@ -28,7 +28,7 @@
     var nodes = document.querySelectorAll("time[data-local]");
     for (var i = 0; i < nodes.length; i += 1) {
       var node = nodes[i];
-      var when = new Date(node.getAttribute("datetime") + "T12:00:00Z");
+      var when = new Date(node.getAttribute("datetime") || "");
       if (isNaN(when.getTime())) continue;
       try {
         node.textContent = when.toLocaleDateString(lang, { year: "numeric", month: "long", day: "numeric" });

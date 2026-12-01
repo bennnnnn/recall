@@ -5,9 +5,8 @@ import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 
 import { api, type Message } from "@/lib/api";
 import { patchCachedChatMessage } from "@/features/chat/model/messageCache";
-import { exportChatAsPdf, shareChatAsText } from "@/features/chat/model/chatExport";
 import { useChatManagementActions } from "@/features/chat/hooks/useChatManagementActions";
-import { useShareChatLink } from "@/features/sharing/hooks/useShareChatLink";
+import { useChatShareMenu } from "@/features/chat/hooks/useChatShareMenu";
 import { useMessageFeedback } from "@/features/chat/hooks/useMessageFeedback";
 import { fullEmailText } from "@/features/drafts/model/emailCompose";
 import { replaceFirstClosedFenceBody } from "@/lib/fence/scan";
@@ -110,25 +109,8 @@ export function useChatActions({
     [token, chatId, editThread, feedback, t, messagesRef],
   );
 
-  /**
-   * Every message in the chat. A failed read throws: the loaded page is not the whole
-   * chat, and a PDF or share of it would pass for one (code-health audit CLAR-08).
-   */
-  const loadTranscriptMessages = useCallback(async () => {
-    if (!token || !chatId) return messages;
-    return api.listAllMessages(token, chatId);
-  }, [token, chatId, messages]);
-
-  const failWith = useCallback((key: string) => reportRecoverableError(feedback, t(key)), [feedback, t]);
-  const handleExportPdf = useCallback(
-    () =>
-      exportChatAsPdf(chatTitle, loadTranscriptMessages, {
-        preparing: () => showActionBanner(t("chat.status.preparing"), "file-text"),
-        ready: dismissActionBanner,
-        fail: failWith,
-      }),
-    [chatTitle, dismissActionBanner, loadTranscriptMessages, showActionBanner, failWith, t],
-  );
+  const { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportTextFromMenu, onExportPdfFromMenu } =
+    useChatShareMenu({ token, chatId, chatTitle, messages, closeMenu, showActionBanner, dismissActionBanner, t });
 
   const {
     renameVisible, setRenameVisible, renameText, setRenameText,
@@ -139,34 +121,6 @@ export function useChatActions({
   });
 
   // The menu row plays the haptic; these handlers add none (one per tap).
-  // A link made after the user moved to another chat opens no share sheet over it.
-  const chatIdRef = useLatestRef(chatId);
-  const sameChatShown = useCallback(() => chatIdRef.current === chatId, [chatIdRef, chatId]);
-  const shareLink = useShareChatLink({
-    token,
-    showBanner: showActionBanner,
-    dismissBanner: dismissActionBanner,
-    current: sameChatShown,
-  });
-
-  /** ⋮ Share makes the chat's public link and opens the OS share menu with it. */
-  const onShareFromMenu = useCallback(() => {
-    closeMenu();
-    if (chatId) shareLink({ id: chatId, title: chatTitle });
-    else failWith("share.link_failed");
-  }, [closeMenu, chatId, chatTitle, shareLink, failWith]);
-
-  /** ⋮ Export as text opens the OS share menu with the chat as text. */
-  const onExportTextFromMenu = useCallback(() => {
-    closeMenu();
-    void shareChatAsText(chatTitle, loadTranscriptMessages, failWith);
-  }, [closeMenu, chatTitle, loadTranscriptMessages, failWith]);
-
-  const onExportPdfFromMenu = useCallback(() => {
-    closeMenu();
-    void handleExportPdf();
-  }, [closeMenu, handleExportPdf]);
-
   const onRenameFromMenu = useCallback(() => {
     closeMenu();
     openRename();

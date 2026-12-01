@@ -1,1 +1,1 @@
-export { default } from "@/features/sharing/screens/SharedChatScreen";
+export { default, ErrorBoundary } from "@/features/sharing/screens/SharedChatScreen";

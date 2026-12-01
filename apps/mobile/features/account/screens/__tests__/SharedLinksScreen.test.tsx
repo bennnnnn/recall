@@ -62,6 +62,7 @@ async function confirmLastDialog() {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockList.mockReset();
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 afterEach(() => jest.restoreAllMocks());
@@ -76,17 +77,19 @@ it("lists each shared link by title and date", async () => {
   expect(ui.getByText("settings.shared_links_delete_all")).toBeTruthy();
 });
 
-it("says there are none when the user shared nothing, and offers a retry when the read fails", async () => {
-  mockList.mockResolvedValueOnce([]);
-  const empty = await render(<SharedLinksScreen />);
-  expect(empty.getByText("settings.shared_links_empty")).toBeTruthy();
-  empty.unmount();
+it("says there are none when the user shared nothing", async () => {
+  mockList.mockResolvedValue([]);
+  const ui = await render(<SharedLinksScreen />);
+  expect(await ui.findByText("settings.shared_links_empty")).toBeTruthy();
+});
 
-  mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([]);
-  const failed = await render(<SharedLinksScreen />);
-  expect(failed.getByText("common.error")).toBeTruthy();
-  await fireEvent.press(failed.getByText("common.retry"));
-  expect(mockList).toHaveBeenCalledTimes(3);
+it("offers a retry when the read fails, never an empty list", async () => {
+  mockList.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([]);
+  const ui = await render(<SharedLinksScreen />);
+  expect(await ui.findByText("common.error")).toBeTruthy();
+  expect(ui.queryByText("settings.shared_links_empty")).toBeNull();
+  await fireEvent.press(ui.getByText("common.retry"));
+  expect(await ui.findByText("settings.shared_links_empty")).toBeTruthy();
 });
 
 it("deletes one link after its confirmation", async () => {

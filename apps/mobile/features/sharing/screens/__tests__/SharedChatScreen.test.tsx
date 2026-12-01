@@ -1,5 +1,4 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { Text } from "react-native";
 
 import SharedChatScreen from "@/features/sharing/screens/SharedChatScreen";
 import { routeShareId, sharedMessageMarkdown } from "@/features/sharing/model/sharedMessage";
@@ -15,12 +14,18 @@ jest.mock("@/hooks/useAccountViewOwner", () => ({
 }));
 jest.mock("@/lib/api", () => ({ api: { getSharedChat: (...args: unknown[]) => mockGet(...args) } }));
 // The chat's renderers, as plain text: what each message is handed is what is asserted.
-jest.mock("@/components/MarkdownContent", () => ({
-  MarkdownContent: ({ content }: { content: string }) => <Text testID="user-markdown">{content}</Text>,
-}));
-jest.mock("@/components/markdown/ReplyMarkdown", () => ({
-  ReplyMarkdown: ({ content }: { content: string }) => <Text testID="reply-markdown">{content}</Text>,
-}));
+jest.mock("@/components/MarkdownContent", () => {
+  const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    MarkdownContent: ({ content }: { content: string }) => <MockText testID="user-markdown">{content}</MockText>,
+  };
+});
+jest.mock("@/components/markdown/ReplyMarkdown", () => {
+  const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
+  return {
+    ReplyMarkdown: ({ content }: { content: string }) => <MockText testID="reply-markdown">{content}</MockText>,
+  };
+});
 
 const ID = "aaaaaaaaaaaaaaaaaaaaaa";
 

@@ -29,6 +29,9 @@ type Load =
  * was when it was shared, drawn as the chat draws it, read-only. The header's Back leaves it.
  * A deleted link, or any text that is no link's id, says the link is not available.
  */
+/** A crash here shows the shared error view on this screen, not the whole app's. */
+export { ScreenErrorBoundary as ErrorBoundary } from "@/components/ScreenErrorBoundary";
+
 export default function SharedChatScreen() {
   const view = useAccountViewOwner();
   return <SharedChatContent key={view.key} isCurrentView={view.isCurrent} />;
@@ -75,7 +78,7 @@ function SharedChatContent({ isCurrentView }: { isCurrentView: () => boolean }) 
 
   const { chat } = load;
   return (
-    <ScrollView style={s.root} contentContainerStyle={s.content} testID="shared-chat">
+    <ScrollView style={s.root} contentContainerStyle={s.content} keyboardShouldPersistTaps="handled" testID="shared-chat">
       <Text style={s.title} accessibilityRole="header">
         {chat.title?.trim() || t("shared_chat.title")}
       </Text>
