@@ -128,7 +128,8 @@ def _scrub_outgoing_data(data: object) -> None:
 
 def _scrub_spans(event: Event) -> None:
     """Outgoing HTTP spans name only their host; every span loses a request body."""
-    for span in event.get("spans") or []:
+    spans = event.get("spans")
+    for span in spans if isinstance(spans, list) else []:
         if not isinstance(span, dict):
             continue
         if str(span.get("op") or "").startswith("http.client"):
