@@ -1,6 +1,6 @@
 # Recall
 
-Personal AI mobile chat that remembers who you are, what you prefer, and what you're working on.
+A mobile learning app that helps with everything: learn any subject (maths, physics and chemistry worked step by step), and get help with questions, writing, plans and to-dos.
 
 **Stack:** Expo React Native · FastAPI · Neon Postgres · Upstash Redis · LiteLLM
 
@@ -88,7 +88,7 @@ The API needs a long-running process (WebSockets + background jobs), so deploy t
 host that keeps the process alive — not a serverless function platform. A Dockerfile
 + `fly.toml` are included with **two Fly processes**: `app` (HTTP/WebSocket,
 `PROCESS_ROLE=api`) and `worker` (Redis-stream jobs + schedulers,
-`PROCESS_ROLE=worker`). Scale them independently (`fly scale count app=1 worker=1`).
+`PROCESS_ROLE=worker`). Scale them independently (`fly scale count app=2 worker=1`).
 
 1. **Provision:** `fly launch` (uses `apps/api/Dockerfile`), or point an
    existing Fly app at this directory. Provision a Fly Postgres cluster **with

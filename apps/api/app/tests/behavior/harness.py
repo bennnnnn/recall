@@ -203,6 +203,10 @@ HINTS: dict[str, str] = {
     "broad_self": pc.BROAD_SELF_ANSWER_HINT,
     # What Recall does after the reply with a remember, forget, mute or correction line.
     **{f"memory_{command}": note for command, note in prompt_memory.MEMORY_COMMAND_NOTES.items()},
+    # A forget or mute is done before the reply; the harness's store is empty, so its note
+    # says nothing saved matched (``prompt_memory.memory_done_note``).
+    "memory_forget": prompt_memory.MEMORY_FORGET_NOTHING_NOTE,
+    "memory_mute": prompt_memory.MEMORY_MUTE_NOTHING_NOTE,
 }
 
 USER_NAME = "Bini"
@@ -533,6 +537,10 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
             AsyncMock(return_value=list(rows)),
         )
         stub("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[]))
+        # A forget or mute runs before the reply (``memory.chat_command``): its write lock
+        # is not Redis's here, and the store above is empty.
+        stub("app.modules.memory.locks.take_memory_write_lock", AsyncMock(return_value="sweep"))
+        stub("app.modules.memory.locks.release_memory_write_lock", AsyncMock())
         stub("app.services.model_health.enrich_models_health", AsyncMock(return_value={}))
         stub("app.modules.billing.plan.chat_fallback_models", lambda *_a, **_k: [])
         stub("app.modules.web_search.search_cache.run_cached_search", run_search)

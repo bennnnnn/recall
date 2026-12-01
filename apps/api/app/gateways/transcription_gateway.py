@@ -13,6 +13,7 @@ import logging
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
+from app.gateways.openrouter_privacy import provider_preferences
 from app.gateways.speech_gateway import audio_format_from_filename, stt_language_code
 
 logger = logging.getLogger(__name__)
@@ -42,6 +43,7 @@ def _payload(
             "data": base64.b64encode(audio_bytes).decode("ascii"),
             "format": audio_format,
         },
+        "provider": provider_preferences(),
     }
     if code:
         payload["language"] = code

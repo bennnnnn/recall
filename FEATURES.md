@@ -1,8 +1,9 @@
 # Recall — Feature Coverage & Roadmap
 
 A reference of what the app does **today** versus what is **deferred** to a future version.
-Recall is a personal AI chat app: a snappy chatbot with clean formatted answers, multi-model
-support, and long-term memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
+Recall is a learning app that helps with everything: learn any subject (maths, physics and
+chemistry worked step by step), and get help with questions, writing, plans and to-dos, with clean
+formatted answers, multi-model support and, as one feature, memory of the user. Mobile = Expo (React Native). Backend = FastAPI +
 Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 
 **Legend**
@@ -68,8 +69,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (title, date) with Share again, Delete, and Delete all shared links. Deleting the chat or
   the account deletes its links; the data export lists them. `share_links_enabled` turns it
   off (every route answers 404). **Export as text** is the old transcript through the share
-  sheet; it and the PDF end with "Shared from Recall: learn anything, get help with
-  everything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`;
+  sheet; it and the PDF end with "Shared from Recall, the app that helps you learn
+  anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`;
   without it, no link).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
@@ -871,8 +872,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   "don't bring up my divorce again" **mutes** the fact (kept, never injected, its past-chat
   snippets dropped); a do-not-mention preference is kept even when sensitive. "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. Explicit facts and hand edits are
-  never evicted by the 150 cap. "Never mind, forget I asked" drops the request, not a fact:
+  pointing to Settings → Memory: chat changes no setting but the theme. A forget or mute is done
+  before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
+  server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
+  and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing
+  new is saved and nothing is pushed out: the Memory page and a "remember" reply say memory is full. "Never mind, forget I asked" drops the request, not a fact:
   asking states nothing to save, while "forget I said I'm vegetarian" still forgets. Sweep
   look-alikes: `sweep_corpus/memory_controls.json`, `memory_recall.json`.
 - ✅ **Extraction hygiene** — only what the user's own lines state or clearly show (the
@@ -916,7 +920,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   menu's Edit).
 - ✅ **Typed memories** — `profile` · `preference` · `project` · `fact` · `focus` (grouping
   categories, not a 20-type taxonomy). Each row is one atomic fact (the old one-paragraph-per-type
-  unique constraint is gone). Cap **150 active** facts per user.
+  unique constraint is gone). Cap **150 active** facts per user; at the cap a new fact is not saved.
 - ✅ **Quality controls** — confidence threshold, de-duplication / pair-merge (newer fact
   wins), score-and-pack packing (never mid-fact prefix cut), identity core (the name and reply
   preferences). An add matches by exact text only.
@@ -959,7 +963,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   chat-history recall cannot bring a deleted fact back.
 - ✅ **Memory toggle** — off means no personal recall: no new learning, no saved facts in
   replies, no chat-history retrieval or indexing, no instant profile answers (saved facts
-  remain until deleted). **Include sensitive topics**, on for a new account since 2026-11-11. **Delete and turn off** is one
+  remain until deleted). **Include sensitive topics**, off for every account (owner, 2026-11-30): off, health, money, legal and similar facts are neither saved nor used, those saved while it was on included, unless the user asked Recall to remember one. **Delete and turn off** is one
   API.
 - 🔜 **Temporary Chat** — a thread that does not extract or inject long-term memory. Deferred;
   do not implement until this line is promoted.
@@ -1307,8 +1311,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   entry left unacked by a crash is reclaimed on the next startup (at-least-once).
 - ✅ **Dedicated worker process** — Fly `app` (`PROCESS_ROLE=api`) + `worker` (`python -m
   app.worker_main`); local/dev default `process_role=all` keeps a single process. Scale with
-  `fly scale count app=1 worker=1`. Multi-instance worker fleets remain a later ops concern.
-- ✅ **Sentry** — optional DSN init on API + mobile (no-op when unset).
+  `fly scale count app=2 worker=1` (two app Machines, `min_machines_running = 2`). Multi-instance worker fleets remain a later ops concern.
+- ✅ **Sentry** — DSN init on API + mobile (no-op when unset); production API boot refuses to start without `SENTRY_DSN`.
 - ✅ **Sentry / request logs** — `before_send` drops `WebSocketDisconnect` /
   `ClientDisconnect`, strips request bodies and auth headers, tags `request_id`.
   One structured access line per HTTP request (`event=http_request`; JSON in
@@ -1772,16 +1776,17 @@ Internal product snapshot for leadership, engineering, design, GTM, and App Stor
 **Status:** pre–public launch on `main`. Supersedes one-off chat summaries when they disagree.
 
 ### Mission
-Recall is a **personal AI utility** — not a generic chatbot. It remembers who you are, helps you
-act (reminders, drafts, settings), and teaches in ordinary chat (math, physics, chemistry,
-programming, and “teach me…” lessons). One trusted assistant combining ChatGPT-grade conversation
-with durable memory and everyday productivity.
+Recall is a **learning app that helps with everything** — not a generic chatbot. It teaches in
+ordinary chat (math, physics, chemistry worked step by step, programming, and “teach me…”
+lessons) and helps with whatever else comes up (questions, writing, plans, to-dos). Memory of the
+user is one feature that makes the help more personal, not the product's identity.
 
 ### Strategic pillars
 | Pillar | Meaning |
 |--------|---------|
 | Chat that feels fast | Streaming, stop/regenerate, rich answers, status while working |
-| Memory that compounds | User facts + past-chat RAG — the namesake |
+| Learn anything | Step-by-step STEM, lessons, scanner, checked answers |
+| Memory that helps | User facts + past-chat RAG |
 | Utility beyond chat | Schedule, reminders |
 | Trust & control | Export, delete account, confirm-before-write cards, quota transparency |
 | Monetize fairly | Free tier with limits; Pro for voice and live talk |

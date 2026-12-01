@@ -5,7 +5,7 @@ jest.mock("@/lib/config", () => ({ config: { shareUrl: null } }));
 describe("share footer", () => {
   it("names the app and links to it, marked as a share", () => {
     expect(shareFooterLines("https://example.com/get")).toEqual([
-      "Shared from Recall: learn anything, get help with everything.",
+      "Shared from Recall, the app that helps you learn anything.",
       "Get the app: https://example.com/get?ref=share",
     ]);
   });
@@ -15,7 +15,7 @@ describe("share footer", () => {
   });
 
   it("names the app only when the build has no link, or no https link", () => {
-    expect(shareFooterLines(null)).toEqual(["Shared from Recall: learn anything, get help with everything."]);
+    expect(shareFooterLines(null)).toEqual(["Shared from Recall, the app that helps you learn anything."]);
     expect(shareLink("javascript:alert(1)")).toBeNull();
     expect(shareLink("recall.com/get")).toBeNull();
     expect(shareLink("http://example.com/get")).toBeNull();
@@ -33,7 +33,7 @@ describe("share footer", () => {
 
   it("ends a transcript after a rule", () => {
     expect(withShareFooter("# Chat\n\nYou: hi\n\n", "https://example.com/get")).toBe(
-      "# Chat\n\nYou: hi\n\n—\nShared from Recall: learn anything, get help with everything.\n" +
+      "# Chat\n\nYou: hi\n\n—\nShared from Recall, the app that helps you learn anything.\n" +
         "Get the app: https://example.com/get?ref=share",
     );
   });

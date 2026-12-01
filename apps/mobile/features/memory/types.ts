@@ -20,5 +20,7 @@ export type MemoryDocuments = {
   documents: MemoryDocument[];
   /** True while Recall reads the user's recent chats for the first time. */
   scanning: boolean;
+  /** True at the saved-fact cap: nothing new is saved until the user removes some. */
+  full?: boolean;
 };
 

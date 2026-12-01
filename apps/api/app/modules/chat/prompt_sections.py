@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.models.orm import User
@@ -121,6 +121,9 @@ from app.services.day_planning import is_day_planning_question
 from app.services.prompt_safety import wrap_saved_memory, wrap_untrusted
 from app.services.subjects.registry import SUBJECTS, SubjectName
 
+if TYPE_CHECKING:
+    from app.modules.memory import ChatMemoryDone
+
 
 @dataclass(frozen=True)
 class PromptTurn:
@@ -152,6 +155,9 @@ class PromptTurn:
     memory_status: str = "ok"
     # Saving to memory is paused (spend cap) on a "remember …" turn.
     memory_paused: bool = False
+    # What this line's forget, mute or remember did before the reply
+    # (``prompt_memory.apply_memory_command``); None when it holds none of them.
+    memory_done: ChatMemoryDone | None = None
     # "What did we decide last time": an earlier chat may answer this turn.
     recalls_shared_past: bool = False
     # The message carries its own file or photo: "the pdf I attached" names it, not the past.

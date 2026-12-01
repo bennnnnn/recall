@@ -38,7 +38,7 @@ def test_privacy_policy_html() -> None:
         "OpenAI",
         "Mathpix",
         "Tavily",
-        "public search engines",
+        "DuckDuckGo",
         "PubChem",
         "RevenueCat",
         "Sentry",
@@ -97,6 +97,33 @@ def test_privacy_policy_says_what_the_decider_reads() -> None:
     page = _client().get("/legal/privacy").text
     assert "Decider model" in page and "Perplexity, to decide how a message is handled" in page
     assert "up to four earlier messages" in page  # safety phrase: what the Decider receives
+
+
+def test_privacy_policy_says_what_the_server_does_with_telemetry_and_routing() -> None:
+    """Each line matches the code it describes (pre-launch review, 2026-11-30)."""
+    from app.content.privacy_policy import privacy_policy_markdown
+
+    page = privacy_policy_markdown(_SUPPORT)
+    # gateways/openrouter_privacy.py: every OpenRouter request denies data collection.
+    assert (
+        "do not train on your data or keep it beyond handling the request" in page
+    )  # safety phrase: no-data routing
+    # The phone saves a place name only (features/chat/model/resolveClientGeoForQuery.ts).
+    assert "rounded coordinates" not in page and "never saves your coordinates" in page
+    # core/settings/worker.py: analytics_event_retention_days, usage_daily_retention_days.
+    assert "Product events** are kept for 90 days" in page  # safety phrase: retention
+    assert "Daily usage counts** are kept for 400 days" in page  # safety phrase: retention
+    # modules/speech/live_call.py, dictation.py: the server mints the secret and keeps it.
+    assert (
+        "short-lived key that it keeps, so no key reaches your phone" in page
+    )  # safety phrase: key
+    assert "connects to OpenAI directly with a short-lived key" not in page
+    # gateways/web_search_gateway.py pins ddgs to DuckDuckGo.
+    assert "Bing" not in page and "public search engines" not in page
+    # modules/notifications/push.py: a reminder's title passes through Expo, APNs and FCM.
+    assert "Expo's push service to Apple's" in page  # safety phrase: push route
+    # core/log_context.py tags a server error with the account id.
+    assert "can carry your account id" in page  # safety phrase: linked diagnostics
 
 
 def test_privacy_policy_says_where_a_scanned_photo_goes() -> None:
@@ -178,26 +205,3 @@ def test_markdown_to_html_escapes_and_only_links_safe_schemes() -> None:
     assert '<a href="mailto:x@example.com">mail</a>' in page
     assert '<a href="javascript' not in page
     assert "&lt;script&gt;" in page
-
-
-@pytest.mark.parametrize(
-    "environment, support_email, warns",
-    [
-        ("production", "", True),
-        ("production", "  ", True),
-        ("production", _SUPPORT, False),
-        ("development", "", False),
-    ],
-)
-def test_production_boot_warns_without_a_support_email(
-    caplog: pytest.LogCaptureFixture, environment: str, support_email: str, warns: bool
-) -> None:
-    """A missing contact address warns but never blocks boot."""
-    import logging
-
-    from app.content.legal import warn_if_no_support_email
-
-    settings = Settings(environment=environment, support_email=support_email)
-    with caplog.at_level(logging.WARNING, logger="app.content.legal"):
-        warn_if_no_support_email(settings)
-    assert any("SUPPORT_EMAIL" in r.getMessage() for r in caplog.records) is warns

@@ -72,12 +72,17 @@ jobs:
     if: inputs.deploy_api
     runs-on: ubuntu-latest
     environment: production
-    env:
-      FLY_APP: recall-api
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - name: App name from fly.toml
+        # fly.toml's app = line is the one place the name is set; this fails while it
+        # is still the placeholder (docs/PRODUCTION.md §4).
+        run: |
+          name="$(scripts/fly-app-name.sh)"
+          echo "FLY_APP=$name" >> "$GITHUB_ENV"
 
       # Third-party code in a job that holds FLY_API_TOKEN: pinned to a commit
       # (superfly/flyctl-actions 1.6), and flyctl itself to a release.

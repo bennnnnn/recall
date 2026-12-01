@@ -81,6 +81,42 @@ def _warn_proxy_trust_misconfig(settings: Settings) -> None:
         )
 
 
+def _openai_voice_switches(settings: Settings) -> list[str]:
+    """The voice switches that are on and call OpenAI directly (live talk, dictation,
+    read-aloud's tts-1, the recorded clip's fallback transcription)."""
+    switches = {
+        "SPEECH_LIVE_TALK_ENABLED": settings.speech_live_talk_enabled,
+        "SPEECH_LIVE_DICTATION_ENABLED": settings.speech_live_dictation_enabled,
+        "SPEECH_TTS_ENABLED": settings.speech_tts_enabled,
+        "SPEECH_TRANSCRIPTION_ENABLED": settings.speech_transcription_enabled,
+    }
+    return [name for name, on in switches.items() if on]
+
+
+def _required_service_errors(settings: Settings) -> list[str]:
+    """Keys a production process must have, each one a feature that would fail quietly."""
+    errors: list[str] = []
+    # Without it every server error stays in the logs and nobody is told.
+    if not settings.sentry_dsn.strip():
+        errors.append("SENTRY_DSN is required in production (server errors report there)")
+    # App Review 5.1.1(v): account delete revokes the user's Sign in with Apple grant.
+    if not apple_revoke_configured(settings):
+        errors.append(
+            "APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY are required in production "
+            "(account delete revokes Sign in with Apple tokens)"
+        )
+    voice = _openai_voice_switches(settings)
+    if voice and not settings.openai_api_key.strip():
+        errors.append(
+            "OPENAI_API_KEY is required in production while voice is on "
+            f"({', '.join(voice)}); set it, or turn those switches off"
+        )
+    # The privacy policy, terms and account-deletion pages name it as the contact.
+    if not settings.support_email.strip():
+        errors.append("SUPPORT_EMAIL is required in production (the /legal pages' contact)")
+    return errors
+
+
 def validate_production_settings(settings: Settings) -> None:
     if settings.environment == "development":
         # Don't fully fail-closed in dev, but surface dangerous combos so a
@@ -102,10 +138,8 @@ def validate_production_settings(settings: Settings) -> None:
         return
 
     _warn_proxy_trust_misconfig(settings)
-    if not apple_revoke_configured(settings):  # delete still works; the grant outlives it
-        logger.warning("APPLE_* key unset: account delete cannot revoke Sign in with Apple tokens")
 
-    errors: list[str] = []
+    errors: list[str] = _required_service_errors(settings)
     if settings.dev_auth_enabled:
         errors.append("DEV_AUTH_ENABLED must be false in production")
     if settings.mock_llm_enabled:

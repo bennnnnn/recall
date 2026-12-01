@@ -232,3 +232,21 @@ async def test_a_stalled_embedding_leaves_the_vectors_for_a_later_pass() -> None
         )
     assert vectors is None
     assert time.monotonic() - started < 2
+
+
+@pytest.mark.parametrize(
+    ("applied", "reply"),
+    [
+        (["full"], "Memory is full, so nothing new was saved. Remove some facts to make room."),
+        (
+            ["delete", "full"],
+            "Memory updated: 1 removed. Memory is full, so nothing new was saved. Remove some "
+            "facts to make room.",
+        ),
+        (["add"], "Added it."),
+    ],
+)
+def test_a_full_memory_is_said_never_added(applied, reply):
+    from app.modules.memory.instruct import instruction_reply
+
+    assert instruction_reply("Added it.", proposed=len(applied), applied=applied) == reply

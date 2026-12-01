@@ -5,17 +5,17 @@
 #
 # Usage:
 #   ./scripts/verify-production.sh
-#   API_URL=https://recall-api.fly.dev ./scripts/verify-production.sh --live
+#   API_URL=https://<app>.fly.dev ./scripts/verify-production.sh --live
 #
 # --live also checks, through flyctl (`fly auth login` first; FLY_APP, default
-# recall-api), that the worker answers its health check and that the database
+# the app fly.toml names), that the worker answers its health check and that the database
 # is at the repository's migration head. A check that cannot run is not a pass:
 # with --live it fails the run, and the report lists it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 API_URL="${API_URL:-}"
-FLY_APP="${FLY_APP:-recall-api}"
+FLY_APP="${FLY_APP:-}"
 LIVE=0
 [[ "${1:-}" == "--live" ]] && LIVE=1
 
@@ -92,6 +92,9 @@ fly_exec() {
 
 if [[ "$LIVE" -eq 1 ]]; then
   FLY="$(fly_cli)"
+  if [[ -z "$FLY_APP" ]] && ! FLY_APP="$("$ROOT/scripts/fly-app-name.sh")"; then
+    exit 1
+  fi
 
   echo ""
   echo "==> Worker health (process group worker, http://127.0.0.1:8001/health/ready)"
@@ -144,8 +147,8 @@ fi
 echo ""
 echo "=== Manual steps remaining ==="
 echo "  • Install flyctl and authenticate: https://fly.io/docs/hands-on/install-flyctl/"
-echo "  • Set Fly secrets (see docs/PRODUCTION.md §4) — app name: $FLY_APP"
-echo "  • fly scale count app=1 worker=1 && deploy (GitHub Actions → Deploy, from main)"
+echo "  • Set Fly secrets (see docs/PRODUCTION.md §4) — app name: ${FLY_APP:-fly.toml's app = line}"
+echo "  • fly scale count app=2 worker=1 && deploy (GitHub Actions → Deploy, from main)"
 echo "  • Provision R2 and set STORAGE_BACKEND=r2 (+ R2_* secrets)"
 echo "  • Confirm Neon's restore window and test one restore (docs/PRODUCTION.md §1)"
 echo "  • EAS production builds + store submission"

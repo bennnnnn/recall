@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import app.modules.memory.erase as erase
 from app.models.orm import Memory, User
-from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
+from app.modules.memory.ops import (
+    ACTIVE_STATUS,
+    EXPLICIT_IMPORTANCE,
+    MUTED_STATUS,
+    normalize_memory_text,
+)
 from app.modules.memory.topics import FALLBACK_TOPIC, STANDARD_BY_KEY
 from app.modules.memory.writes_repository import MemoryFactWrite as MemoryFactWrite
 from app.modules.memory.writes_repository import apply_fact_ops as apply_fact_ops
@@ -228,6 +233,8 @@ async def update_text(
     memory.embedding = None
     memory.embedding_text_hash = None
     memory.last_confirmed_at = func_now()
+    # The user wrote it by hand: theirs to keep, as a "remember …" is (``EXPLICIT_IMPORTANCE``).
+    memory.importance = EXPLICIT_IMPORTANCE
     if commit:
         await session.commit()
     else:
@@ -256,13 +263,15 @@ async def update_text_and_embedding(
     commit: bool = True,
 ) -> Memory | None:
     """Update text and its embedding together so semantic recall doesn't rank
-    on a stale vector after a fact delete/edit."""
+    on a stale vector after a fact delete/edit. A hand edit: the fact is the user's own
+    (``EXPLICIT_IMPORTANCE``)."""
     memory = await get_by_id(session, user_id, memory_id)
     if memory is None:
         return None
     memory.text = normalize_memory_text(text)
     memory.embedding = embedding
     memory.last_confirmed_at = func_now()
+    memory.importance = EXPLICIT_IMPORTANCE
     if embedding_text_hash is not None:
         memory.embedding_text_hash = embedding_text_hash
     if commit:

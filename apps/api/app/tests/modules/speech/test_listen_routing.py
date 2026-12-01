@@ -326,6 +326,7 @@ async def test_a_kokoro_language_plays_through_openrouter_as_mp3(text: str, voic
     assert body["voice"] == voice  # af_bella's gender in the text's own language
     assert body["response_format"] == "mp3"
     assert body["provider"]["order"] == ["deepinfra"]
+    assert body["provider"]["data_collection"] == "deny"
     (clip,) = played
     assert clip.alias == "speech-tts-kokoro-model"
     assert clip.usd == pytest.approx(len(" ".join(text.split())) * 4.0 / 1_000_000)

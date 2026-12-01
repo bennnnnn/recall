@@ -3,6 +3,13 @@
 Use this runbook when a release passes deployment but causes production errors.
 Rollback is an incident action, not a substitute for the pre-launch gate.
 
+The commands below name the Fly app as `$FLY_APP`. Its name is set in one place,
+`fly.toml`'s `app =` line; from the repository root:
+
+```bash
+export FLY_APP="$(./scripts/fly-app-name.sh)"
+```
+
 ## Before every deploy
 
 1. Merge to `main` and let API CI (and Mobile CI) pass on that commit. The
@@ -15,8 +22,8 @@ Rollback is an incident action, not a substitute for the pre-launch gate.
    secret or `fly.toml` changes in the release notes. Deploys label the image
    `git-<sha>`, so `fly releases --image` shows which commit each release ran.
 4. Keep the previous production environment file in secure storage. Never commit it.
-5. Know the database restore window and that a restore was rehearsed
-   ([PRODUCTION.md §1](PRODUCTION.md#backups-and-restore-owner-before-launch)).
+5. Know the database restore window and that a restore was rehearsed this
+   quarter ([Restoring data](#restoring-data)).
 
 ## Schema changes: expand, then contract
 
@@ -66,11 +73,11 @@ Fly rollback means redeploying a known-good image; it does not revert secrets,
 configuration, or database data.
 
 ```bash
-fly releases --app recall-api --image
+fly releases --app "$FLY_APP" --image
 # --skip-release-command: the database is already at the newer release's head,
 # which the older image's alembic does not know ("Can't locate revision"), so
 # its `alembic upgrade head` would fail the rollback.
-fly deploy --app recall-api --image <known-good-image-reference> --skip-release-command
+fly deploy --app "$FLY_APP" --image <known-good-image-reference> --skip-release-command
 ```
 
 Before redeploying an image, check that it runs on the current schema: it must
@@ -106,8 +113,8 @@ After redeploy:
 
 ```bash
 API_URL=https://<api-host> ./scripts/verify-production.sh --live
-fly status --app recall-api
-fly logs --app recall-api
+fly status --app "$FLY_APP"
+fly logs --app "$FLY_APP"
 ```
 
 `verify-production.sh --live` fails unless API readiness reports Redis `ok`,
@@ -125,8 +132,8 @@ A secret applies to both process groups (`app` and `worker`, one Fly app), and s
 restarts the Machines as a new release of the same image:
 
 ```bash
-fly secrets set MCP_TOOL_LOOP_ENABLED=false --app recall-api   # off
-fly secrets unset MCP_TOOL_LOOP_ENABLED --app recall-api       # back to the default
+fly secrets set MCP_TOOL_LOOP_ENABLED=false --app "$FLY_APP"   # off
+fly secrets unset MCP_TOOL_LOOP_ENABLED --app "$FLY_APP"       # back to the default
 ```
 
 The switches built for a chat turn's riskiest steps: `mcp_tool_loop_enabled` (the tool
@@ -157,29 +164,80 @@ is schema-compatible before redeploying it. Otherwise ship a forward-compatible 
 
 ## Restoring data
 
-For lost or corrupted rows (a bad migration, a bad job, an operator mistake):
+For lost or corrupted rows (a bad migration, a bad job, an operator mistake). Neon
+restores from its history inside the project's restore window
+([PRODUCTION.md §1](PRODUCTION.md#backups-and-restore-owner-before-launch)); the
+`neon` CLI is `neonctl` in older installs. `production` below is the Neon
+project's production branch.
 
-1. Note the last good time (UTC) from logs or the release list.
-2. In Neon, create a branch from that point in time, inside the restore window.
-3. Point a local API or `psql` at the branch and confirm the data is right.
-4. Either copy the needed rows back into production, or, for a wider loss,
-   restore the production branch to that time with Neon's restore (it keeps a
-   backup branch of the state it replaced) or repoint `DATABASE_URL` at the
-   restored branch (`fly secrets set`, which restarts the Machines). Writes after
-   that time are lost; say so to affected users.
+1. Note the last good time (UTC, RFC 3339) from logs, Sentry or the release list
+   (`fly releases --app "$FLY_APP" --image`).
+2. Make a branch of production as it was then (it does not touch production):
+
+   ```bash
+   neon branches create --project-id <project> --name restore-<date> \
+     --parent 2026-12-01T09:30:00Z --no-secrets
+   neon connection-string restore-<date> --project-id <project>
+   ```
+
+   A timestamp as `--parent` branches the project's default branch at that time.
+3. Check the branch is the state you want: `cd apps/api && DATABASE_URL=<branch URL,
+   postgresql+asyncpg://…> uv run alembic current`, then the rows you lost with
+   `psql "<branch URL>"` (count them, read a known one).
+4. Bring the data back, the smallest way that covers the loss:
+   - **A few rows or one table:** copy them from the branch into production
+     (`pg_dump --data-only --table=<table> "<branch URL>"`, filtered, then
+     `psql "<production URL>"`, in one transaction). Nothing else changes and
+     no writes are lost.
+   - **The whole database:** stop writes first (`fly scale count app=0 worker=0
+     --app "$FLY_APP"`; the phone shows the server as unreachable), then restore
+     production to the time, keeping the replaced state:
+
+     ```bash
+     neon branches restore production ^self@2026-12-01T09:30:00Z \
+       --project-id <project> --preserve-under-name production-before-restore-<date>
+     ```
+
+     The connection string stays the same, so no secret changes. (Repointing
+     `DATABASE_URL` at the restore branch with `fly secrets set` works too, but
+     moves production onto a branch.) Then `fly scale count app=2 worker=1 --app
+     "$FLY_APP"`. Every write after that time is lost; say so to affected users.
 5. Run `alembic current` against the restored database: a restore to before a
    migration needs the matching image (or `alembic upgrade head`) next.
+6. Clear the cached user rows: `redis-cli --scan --pattern 'usergen:*' | xargs
+   redis-cli del` against production Redis ([PRODUCTION.md §2](PRODUCTION.md#2-redis-upstash)).
+   Redis itself is not restored: quota counters and queued jobs stay as they are.
+7. Delete the restore branch once production is confirmed (`neon branches delete
+   restore-<date>`); keep `production-before-restore-<date>` for a week.
 
 R2 attachments are not versioned: deleted objects do not come back with a
 database restore ([PRODUCTION.md §3](PRODUCTION.md#3-object-storage-cloudflare-r2)).
+
+### Rehearsal (before launch, then every quarter)
+
+A restore nobody has run is a guess. Run steps 1 to 3 against production with
+a time an hour ago, never step 4, and time it:
+
+1. Make the branch at a timestamp an hour back (step 2).
+2. Point a local API at it (`DATABASE_URL=<branch URL> uv run alembic current`
+   must print the repository's head) and read one row you know changed since:
+   it must show the old value.
+3. Restore the newest dump from the backup outside Neon too, once it exists
+   (`pg_restore --no-owner --dbname <scratch database>`, then the same checks),
+   so the copy outside Neon is known to open.
+4. Delete the branch and write the result here.
+
+| Date | Who | Restore window seen | Branch ready in | Dump restored | Notes |
+|------|-----|---------------------|-----------------|---------------|-------|
+| — | — | — | — | — | Not rehearsed yet (owner, before launch) |
 
 ## Worker and job recovery
 
 Confirm the worker is present and healthy:
 
 ```bash
-fly scale count app=1 worker=1 --app recall-api
-fly ssh console --app recall-api --process-group worker -C 'curl -sf http://127.0.0.1:8001/health/ready'
+fly scale count app=2 worker=1 --app "$FLY_APP"
+fly ssh console --app "$FLY_APP" --process-group worker -C 'curl -sf http://127.0.0.1:8001/health/ready'
 ```
 
 The worker restarts itself: it exits with status 1 when its jobs consumer or a
