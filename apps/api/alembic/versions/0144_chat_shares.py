@@ -1,7 +1,7 @@
 """Shared links: a chat's public read-only copy.
 
-Revision ID: 0143_chat_shares
-Revises: 0142_memory_private_off
+Revision ID: 0144_chat_shares
+Revises: 0143_plan_period
 
 Share in a chat's menu now makes a link (``/s/{id}``) that anyone holding it can read
 without signing in. Each row keeps the chat's title, the sharer's language and its user
@@ -18,8 +18,8 @@ from sqlalchemy.dialects import postgresql
 
 from alembic import op
 
-revision: str = "0143_chat_shares"
-down_revision: Union[str, None] = "0142_memory_private_off"
+revision: str = "0144_chat_shares"
+down_revision: Union[str, None] = "0143_plan_period"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
