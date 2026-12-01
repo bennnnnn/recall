@@ -187,7 +187,7 @@
   "status": 429,
   "detail": {
    "code": "live_talk_minutes_used",
-   "message": "You've used this month's live talk minutes. They renew on the 1st (UTC)."
+   "message": "You've used your live talk minutes. They renew with your plan's next month."
   }
  },
  "live_talk_rate_limited": {

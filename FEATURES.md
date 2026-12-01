@@ -322,11 +322,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   speech-to-speech session (OpenAI Realtime `gpt-realtime-2.1`). Server VAD
   ends your turn; the orb never shows “Transcribing…”. Physical devices enable
   echo cancellation and barge-in; iOS Simulator retains half-duplex. Free opens
-  the plans. Pro: **60 minutes per UTC calendar month**. Each session reserves up to
-  15 minutes at mint (refused under 1 minute left). The phone's offer goes through
+  the plans. Pro: **60 minutes per billing month** (from the day the paid period started;
+  a free trial gets 10 minutes in all). A call runs up to 15 minutes on a 150 s lease the
+  phone renews every minute (`POST /speech/live/renew`; refused under 1 minute left at the
+  start), so an end never reported costs one lease at most. The phone's offer goes through
   `POST /speech/live/connect`, so the server knows the OpenAI call and hangs it up itself:
   on `POST /speech/live/end`, which then settles the reservation to the time the server
-  measured, and when the reservation runs out. Unused minutes come back only once OpenAI
+  measured, and when a lease runs out unrenewed. Unused minutes come back only once OpenAI
   confirms the hang-up (a session that never reports keeps the whole reservation). Settings → Account shows the
   minutes left. Tap the mic (next to close) to mute so Recall
   cannot hear you; it turns red. Playback is not paused. No Listening/Speaking
@@ -1248,9 +1250,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the retired `plus` to `pro`). Free: every model in the free pool, 10 messages a day (its
   uploads, searches and lookups part of them), 3 AI images a day, no voice input, no
   natural Listen voice, no live talk. Pro: every model, unlimited messages, voice input and
-  Listen, 30 images a day and 60 live talk minutes a month (numbers: §9). Pro is billed monthly or
-  yearly, with a 3-day free trial set up in the stores; the period stays in the store and
-  the server never sees it. Prices live in the stores; the app shows the offering's
+  Listen, 30 images a day and 60 live talk minutes a billing month (a trial: 10 minutes; numbers:
+  §9). Pro is billed monthly or yearly, with a 3-day free trial set up in the stores; the
+  server keeps only when the current paid period started and whether it is a trial
+  (`users.plan_period_started_at`, `plan_trial`, from RevenueCat), for live talk's months. Prices live in the stores; the app shows the offering's
   localized price. One place decides: `modules/billing/entitlements.py`.
 - ✅ **Subscriptions (RevenueCat)** — mobile purchase flow via lazy-loaded `react-native-purchases`
   (dev/production builds only; skipped in Expo Go). One entitlement (`pro`) that the monthly
@@ -1818,13 +1821,15 @@ drawer FTS search ✅.
 | Daily messages | 10 | unlimited |
 | Daily tokens | 400k | 15M |
 | Speech transcriptions/day | 0 (not included) | 100 |
-| Speech TTS (Listen) | 0 (phone voice only) | no count; tokens by length |
+| Speech TTS (Listen) | 0 (phone voice only) | 100,000 characters/day, then the phone's voice |
 | AI images/day | 3 | 30 |
 | Photo lookups/day | follow messages | 30 |
 | Photo / document uploads/day | follow messages | follow messages / 100 |
-| Live talk | not included | 60 min/month |
+| Live talk | not included | 60 min/billing month (trial: 10 min) |
 | Tavily searches/day | follow messages (one a turn) | 40, then none (no DDG) |
 | R1 / smart-chat quota weight | 3.5× token charge | Same |
+| Provider $ / user / day (all features) | $0.50 | $5 |
+| Global daily spend cap | pauses Free | Pro's own hard cap (3× unless set) |
 
 ### Integrations
 | Shipped | Not done |

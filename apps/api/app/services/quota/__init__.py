@@ -2,9 +2,10 @@
 
 ``chat_messages`` is the day's chat messages (what a plan offers), ``tokens`` the
 daily token budget behind it (a cost guardrail), ``counters`` the per-feature daily caps
-(``counters.reserve("image_search", ...)``), ``live_talk`` the monthly live talk
-seconds, ``carryover`` what account delete hands to a new account for the same
-sign-in or email address, and ``spend`` the global daily spend breaker (its counter is
+(``counters.reserve("image_search", ...)``), ``live_talk`` the live talk seconds of a
+billing month, ``carryover`` what account delete hands to a new account for the same
+sign-in or email address, and ``spend`` the daily dollar limits (everyone's spend against
+the plan's cap, the user's against their ceiling; the counters are
 ``core/spend_counter``). ``messages`` is the copy a refused request shows.
 """
 
@@ -25,7 +26,9 @@ from app.services.quota.chat_messages import (
 from app.services.quota.counters import utc_today
 from app.services.quota.live_talk import (
     LIVE_TALK_SAVES_PER_MINUTE,
-    live_talk_allowance_seconds,
+    LiveTalkCycle,
+    extend_live_talk_lease,
+    live_talk_cycle,
     live_talk_seconds_left,
     live_talk_used_seconds,
     next_month_start,
@@ -49,6 +52,7 @@ from app.services.quota.messages import (
     SPEECH_RATE_LIMIT_MESSAGE,
     SPEECH_TTS_NOT_IN_PLAN_MESSAGE,
     SPEECH_TTS_RATE_LIMIT_MESSAGE,
+    USER_SPEND_CAP_MESSAGE,
     VOICE_SPEND_CAP_MESSAGE,
     quota_exceeded_message,
 )
@@ -59,11 +63,15 @@ from app.services.quota.spend import (
     STT_OPENAI_LARGE_SPEND_USD,
     STT_OPENAI_SPEND_USD,
     STT_WHISPER_SPEND_USD,
+    TAVILY_SEARCH_SPEND_USD,
+    SpendStop,
     get_global_spend_micro_usd,
     global_spend_exceeded,
     record_global_spend,
     record_voice_spend,
     spend_pause_reason,
+    spend_stop,
+    user_spend_reached,
 )
 from app.services.quota.tokens import (
     adjust_usage,
@@ -101,21 +109,26 @@ __all__ = [
     "STT_OPENAI_LARGE_SPEND_USD",
     "STT_OPENAI_SPEND_USD",
     "STT_WHISPER_SPEND_USD",
+    "TAVILY_SEARCH_SPEND_USD",
+    "USER_SPEND_CAP_MESSAGE",
     "VOICE_SPEND_CAP_MESSAGE",
     "CarriedUsage",
+    "LiveTalkCycle",
+    "SpendStop",
     "adjust_usage",
     "apply_carried_usage",
     "clear_usage_needs_heal",
     "counters",
     "daily_limit_for_user",
     "daily_message_limit",
+    "extend_live_talk_lease",
     "get_daily_usage",
     "get_global_spend_micro_usd",
     "global_spend_exceeded",
     "has_daily_usage_key",
     "has_turn_left",
     "heal_usage_drift",
-    "live_talk_allowance_seconds",
+    "live_talk_cycle",
     "live_talk_seconds_left",
     "live_talk_used_seconds",
     "mark_usage_needs_heal",
@@ -137,9 +150,11 @@ __all__ = [
     "seed_usage_if_missing",
     "settle_live_talk_session",
     "spend_pause_reason",
+    "spend_stop",
     "take_live_talk_save",
     "unlimited_messages",
     "usage_needs_heal",
+    "user_spend_reached",
     "utc_month",
     "utc_today",
 ]

@@ -301,7 +301,7 @@ server only knows the ids `free` and `pro`.
 | Chat messages / day | 10 | unlimited |
 | Tokens / day (cost guardrail) | 400k | 15M (Pro's only daily stop) |
 | Voice input / day | — | 100 |
-| Natural read-aloud | — (phone voice only) | no count: each clip takes its text's tokens (about 4 characters each) from the day's tokens |
+| Natural read-aloud | — (phone voice only) | 100,000 characters / day, counted per clip served; past them the phone's own voice reads (with a one-line note) |
 | AI images / day | 3 | 30 |
 | Reference-photo lookups / day | follow messages | 30 |
 | Web searches (Tavily) / day | follow messages (one a turn) | 40, then none (no DuckDuckGo) |
@@ -310,7 +310,8 @@ server only knows the ids `free` and `pro`.
 | Scanned PDFs OCR'd / day | follow messages | 100 (each copy a resend makes counts) |
 | File size (every upload) | 10 MB | 10 MB |
 | Library storage | 400 MiB | 4 GiB |
-| Live talk | — | 60 min / UTC calendar month |
+| Live talk | — | 60 min / billing month (from the paid period's start day); a free trial 10 min in all |
+| Provider dollars / day (every feature together) | $0.50 | $5 |
 
 Owner's limits, 2026-11-24. "Follow messages" (`FOLLOW_MESSAGES` / `_PRO`, a list of
 allowances per plan) means no daily count of its own: an upload is allowed while the
@@ -371,10 +372,24 @@ the app shows the store's localized price from the RevenueCat offering.
 
 ### Live talk minutes
 
+Minutes count per **billing month**: the month that starts on the day the paid period
+started (`users.plan_period_started_at`, the entitlement's `purchase_date` from RevenueCat's
+subscriber record, saved by the webhook, the app-open sync and the hourly reconcile; every
+month of a yearly plan too), 60 a month (`MONTHLY_LIVE_TALK_MINUTES_PRO`). A free trial
+(`period_type` `trial`, `users.plan_trial`) gets `LIVE_TALK_TRIAL_MINUTES` (10) for the whole
+trial; its first paid month starts fresh. An account the store named no period for falls
+back to the UTC calendar month (`services/quota/live_talk.live_talk_cycle`).
+
 The phone talks to OpenAI over WebRTC after the server mints a session, so the
-server meters at its own edges: a mint reserves `min(minutes left,
-LIVE_TALK_MAX_SESSION_SECONDS)` (refused under `LIVE_TALK_MIN_SESSION_SECONDS`)
-and keeps the session's OpenAI client secret; the phone sends its WebRTC offer
+server meters at its own edges, in **leases**: a mint reserves one lease of
+`LIVE_TALK_LEASE_SECONDS` (150) of the month's minutes (refused when fewer than
+`LIVE_TALK_MIN_SESSION_SECONDS` are left), answers the call's cap (`min(minutes left,
+LIVE_TALK_MAX_SESSION_SECONDS)`), and keeps the session's OpenAI client secret; while the
+call runs the phone renews the lease every 60 s (`POST /speech/live/renew`), each renewal
+topping it back up to 150 s from now within the cap and the month's minutes, and moving
+the hang-up job to the new end. A refused renewal (the plan ended, a spend limit) ends the
+call when its lease runs out. A phone that never reports its end (killed, out of signal)
+therefore costs at most one lease, not the whole 15-minute session it reserved before; the phone sends its WebRTC offer
 to `POST /speech/live/connect`, and the server opens the call and keeps its id
 (`modules/speech/live_call.py`). The session may save turns and use voice tools
 only for that reservation. The server hangs the call up on `POST /speech/live/end`
@@ -382,10 +397,13 @@ and, by a delayed `live_talk_hangup` job, when the reservation runs out; once
 OpenAI confirms the hang-up, the end settles to the time the server measured
 (never refunding more than was reserved). Until it confirms, the session keeps
 its whole reservation and the job retries. A phone that never reports keeps the
-whole reservation charged. The global spend counter
-follows the same reservation: a mint adds the reserved minutes at
+whole reservation charged. The spend counters (everyone's and the user's)
+follow the same reservation: a mint and each renewal add the reserved seconds at
 `LIVE_TALK_SPEND_USD_PER_MINUTE` ($0.20, `services/quota/spend.py`) and the
-end report gives back the unused part, so saved turns add no spend. A session
+end report gives back the unused part, so saved turns add no spend. The estimate stays:
+OpenAI reports a realtime call's token usage only on the call's own event channel
+(`response.done` on the data channel), which the phone holds and the server does not, and
+a usage figure the phone reported would be the client's word. A session
 may save one turn per 5 reserved seconds (at least 12) and a user 20 turns a
 minute; past either, `POST /speech/live/persist` answers 429. The expiry hang-up
 needs the worker: while it is down, a call may run past its reservation until
@@ -799,7 +817,17 @@ phones ask, a machine probes Postgres and Redis at most once per 5s.
 ### Spend and daily tokens
 
 **`DAILY_GLOBAL_SPEND_USD`** is a kill-switch on estimated provider dollars per
-UTC day (Redis `spend_musd:<date>`, `core/spend_counter.py`). What adds to it:
+UTC day (Redis `spend_musd:<date>`, `core/spend_counter.py`), the guard against a runaway
+bill. It stops **Free**; Pro keeps working until everyone's spend reaches Pro's own hard cap,
+`DAILY_GLOBAL_SPEND_USD_PRO` (unset: three times the global cap,
+`entitlements.PRO_SPEND_CAP_TIMES_FREE`). Beside it each user has a **daily ceiling**
+across every feature, `DAILY_USER_SPEND_USD` (Free $0.50) / `_PRO` ($5), on their own
+counter (`spendu:<user>:<date>`): every cost below is added to the global counter and to
+the counter of the user it was spent for (the signed-in user of the request or turn, or
+the user a background job was queued for; `core/spend_counter.bind_spender`, carried on
+job entries). A user at their ceiling gets `user_spend_cap` on every paid action (the
+phone words it: "You've reached today's usage limit for your account…"); nobody else is
+touched. What adds to them:
 
 - every model call, priced from its own tokens at its own model's price by the gateway
   that makes it, whether or not a reply saves (`gateways/llm_spend.py`): a chat turn's
@@ -809,17 +837,27 @@ UTC day (Redis `spend_musd:<date>`, `core/spend_counter.py`). What adds to it:
   the reference resolver, maths extraction;
 - a fixed price per call for images, photo lookup, scan reads and voice input
   (`services/quota/spend.py`);
+- every web search that reached Tavily, $0.008 (`TAVILY_SEARCH_SPEND_USD`, one basic
+  credit; `web_search.search_cache`); DuckDuckGo costs nothing;
 - Listen (read aloud) per clip by its characters, at its model's catalog price
   (`ChatModel.usd_per_m_chars`: Kokoro $4 per 1M, tts-1 $15 per 1M;
   `modules/speech/service.synthesize_speech`);
-- live talk by time: the reserved minutes at mint, settled at
+- live talk by time: each lease as it is reserved, settled at
   `POST /speech/live/end` ([§4b](#live-talk-minutes)).
 
-Once the day's total reaches the cap, until 00:00 UTC:
+**Alerts.** When everyone's spend reaches 50, 80 and 100 % of Free's cap and of Pro's
+hard cap, the API logs a warning and sends a Sentry event ("Spend alert: free cap at
+80%"), each level once a UTC day across all machines (a `SET NX` per level and day;
+`services/quota/spend_alerts.py`); a user reaching their own ceiling raises one event a
+day ("a user reached their daily ceiling", the user id only in the log line). Route
+these Sentry events to the owner's phone (an alert rule on the message prefix
+`Spend alert:`).
+
+Once the day's total reaches a plan's cap, until 00:00 UTC, for that plan's users:
 
 - a new chat message or regenerate is refused before any model call. Both
-  transports send `{"type": "error", "message": "Recall is at capacity for
-  today, so new messages are paused for everyone. Try again after midnight
+  transports send `{"type": "error", "code": "spend_cap", "message": "Recall is at
+  capacity for today, so new messages are paused. Try again after midnight
   UTC."}`. It has no `quota_exceeded` code, so the phone shows that text and
   not its upgrade prompt (the user's own allowance is not used up);
 - image generation, photo lookup, voice, live talk and scan reads answer 429

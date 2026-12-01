@@ -59,6 +59,12 @@ class User(Base):
     # repositories/users.update rewrites this from it (schemas/auth.chosen_model_id).
     default_model: Mapped[str] = mapped_column(String, default="auto")
     plan: Mapped[str] = mapped_column(String, default="free", server_default="free")
+    # The paid period RevenueCat says the plan is in (``billing/subscription``): when it
+    # started (live talk's billing months count from it) and whether it is a free trial.
+    plan_period_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    plan_trial: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Last processed RevenueCat webhook event_timestamp_ms — ignore older events.
     rc_last_event_at_ms: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     enabled_models: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)

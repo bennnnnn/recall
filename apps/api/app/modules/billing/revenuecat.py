@@ -198,16 +198,18 @@ async def _recheck_plan(
     # The stale check read the user row: end that transaction before RevenueCat is asked,
     # so no pooled connection waits on its answer.
     await session.commit()
-    plan = await subscription_service.resolve_plan_from_revenuecat(settings, app_user_id)
-    if plan is None:
+    resolved = await subscription_service.resolve_plan_from_revenuecat(settings, app_user_id)
+    if resolved is None:
         logger.warning(
             "RevenueCat %s deferred; subscriber fetch failed app_user_id=%s",
             log_safe(event_type),
             log_safe(app_user_id),
         )
         raise SubscriberFetchError(app_user_id)
-    applied = await subscription_service.apply_plan_for_app_user_id(session, app_user_id, plan=plan)
-    return applied, plan
+    applied = await subscription_service.apply_plan_for_app_user_id(
+        session, app_user_id, plan=resolved.plan, period=resolved.period
+    )
+    return applied, resolved.plan
 
 
 async def _dispatch_transfer(

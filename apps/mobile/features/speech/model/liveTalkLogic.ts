@@ -16,6 +16,8 @@ export type LiveTalkGate =
   | "rate_limited"
   /** Voice is paused while provider spend is capped (`voice_spend_cap`). */
   | "paused"
+  /** The account reached its own daily usage limit (`user_spend_cap`): until midnight UTC. */
+  | "spent"
   /** This call saved every turn it may (`live_talk_saves_used`): start a new one. */
   | "saves_used"
   /** A save named no live session (`live_talk_session_ended`): the call is over. */
@@ -196,6 +198,7 @@ const LIVE_TALK_429S: ReadonlyMap<unknown, LiveTalkGate> = new Map<unknown, Live
   ["speech_rate_limited", "rate_limited"],
   ["rate_limited", "rate_limited"],
   ["voice_spend_cap", "paused"],
+  ["user_spend_cap", "spent"],
   ["live_talk_saves_used", "saves_used"],
 ]);
 
@@ -243,6 +246,7 @@ const GATE_MESSAGE_KEYS: Readonly<Record<SaidGate, string>> = {
   limit: "chat.live_talk_limit_body",
   rate_limited: "chat.live_talk_rate_limited",
   paused: "chat.live_talk_paused",
+  spent: "chat.user_spend_cap",
   saves_used: "chat.live_talk_saves_used",
   session_ended: "chat.live_talk_session_ended",
   unavailable: "chat.live_talk_unavailable_body",
@@ -262,7 +266,7 @@ export function liveTalkGateMessageKey(gate: LiveTalkGate): string {
 }
 
 /** What a call says from inside it that may end it: an error, or the phone taking its audio. */
-type LiveTalkCallTrouble = { type: "error"; fatal?: boolean } | { type: "interrupted" };
+type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
 
 /**
  * An error during a call, in the phone's words: it showed the provider's English ("Realtime
@@ -271,6 +275,8 @@ type LiveTalkCallTrouble = { type: "error"; fatal?: boolean } | { type: "interru
  */
 export function liveTalkCallErrorKey(trouble: LiveTalkCallTrouble): string {
   if (trouble.type === "interrupted") return "chat.live_talk_interrupted";
+  // The server would not renew the call's lease: why, in that refusal's own words.
+  if (trouble.gate) return liveTalkGateMessageKey(trouble.gate);
   return trouble.fatal ? liveTalkGateMessageKey("connect_failed") : "chat.error_generic";
 }
 
@@ -288,7 +294,7 @@ export function liveTalkCallEnds(trouble: LiveTalkCallTrouble): boolean {
  * running (and charging) until the reserved minutes ran out, while no turn saved.
  */
 const SAVE_ENDS_CALL: ReadonlySet<LiveTalkGate> = new Set<LiveTalkGate>([
-  "limit", "rate_limited", "paused", "saves_used", "upgrade", "consent", "session_ended", "off",
+  "limit", "rate_limited", "paused", "spent", "saves_used", "upgrade", "consent", "session_ended", "off",
 ]);
 
 export function liveTalkSaveEndsCall(gate: LiveTalkGate): boolean {

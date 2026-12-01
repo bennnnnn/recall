@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -14,7 +16,7 @@ from app.core.log_text import log_safe
 from app.exceptions import DomainError
 from app.gateways import revenuecat_gateway
 from app.models.orm import User
-from app.modules.billing.entitlements import PLANS, plan_from_entitlements
+from app.modules.billing.entitlements import PAID_PLANS, PLANS, plan_from_entitlements
 from app.repositories import users as users_repo
 
 logger = logging.getLogger(__name__)
@@ -54,20 +56,46 @@ async def advance_rc_event_watermark(
     await users_repo.update(session, user, rc_last_event_at_ms=event_timestamp_ms)
 
 
-def _plan_from_revenuecat_payload(payload: dict[str, Any], settings: Settings) -> str:
+@dataclass(frozen=True, slots=True)
+class PlanPeriod:
+    """The paid period a plan is in: when it started (live talk's billing months count
+    from it) and whether it is a free trial. ``FREE_PERIOD`` for no paid plan."""
+
+    started_at: datetime | None
+    trial: bool
+
+
+FREE_PERIOD = PlanPeriod(started_at=None, trial=False)
+
+
+@dataclass(frozen=True, slots=True)
+class SubscriberPlan:
+    """What RevenueCat's subscriber record grants now: the plan, and its period."""
+
+    plan: str
+    period: PlanPeriod
+
+
+def _plan_from_revenuecat_payload(payload: dict[str, Any], settings: Settings) -> SubscriberPlan:
     entitlement_id = settings.revenuecat_entitlement_id
     active = (
         {entitlement_id}
         if entitlement_id and revenuecat_gateway.entitlement_active(payload, entitlement_id)
         else set()
     )
-    return plan_from_entitlements(active, settings)
+    plan = plan_from_entitlements(active, settings)
+    if plan not in PAID_PLANS:
+        return SubscriberPlan(plan=plan, period=FREE_PERIOD)
+    started_at, trial = revenuecat_gateway.entitlement_period(payload, entitlement_id)
+    return SubscriberPlan(plan=plan, period=PlanPeriod(started_at=started_at, trial=trial))
 
 
-async def resolve_plan_from_revenuecat(settings: Settings, app_user_id: str) -> str | None:
-    """HTTP-only: the plan (``pro`` / ``free``) the subscriber API
-    grants now, or None if the secret is missing or the fetch failed. Never
-    defaults to a paid plan."""
+async def resolve_plan_from_revenuecat(
+    settings: Settings, app_user_id: str
+) -> SubscriberPlan | None:
+    """HTTP-only: the plan (``pro`` / ``free``) the subscriber API grants now, with its
+    period, or None if the secret is missing or the fetch failed. Never defaults to a
+    paid plan."""
     if not settings.revenuecat_secret_key.strip():
         return None
     payload = await revenuecat_gateway.fetch_subscriber(
@@ -77,6 +105,16 @@ async def resolve_plan_from_revenuecat(settings: Settings, app_user_id: str) -> 
     if payload is None:
         return None
     return _plan_from_revenuecat_payload(payload, settings)
+
+
+def _period_changes(user: User, period: PlanPeriod) -> dict[str, Any]:
+    """The period columns *period* changes on *user*'s row (none when they hold it)."""
+    changes: dict[str, Any] = {}
+    if user.plan_period_started_at != period.started_at:
+        changes["plan_period_started_at"] = period.started_at
+    if user.plan_trial != period.trial:
+        changes["plan_trial"] = period.trial
+    return changes
 
 
 class StoreUnreachableError(DomainError):
@@ -96,13 +134,16 @@ async def sync_user_plan_from_revenuecat(
     A store that does not answer is a 503, not the unchanged user: after a purchase
     the phone then says the plan will update shortly instead of closing on "Free".
     """
-    plan = await resolve_plan_from_revenuecat(settings, str(user.id))
-    if plan is None:
+    resolved = await resolve_plan_from_revenuecat(settings, str(user.id))
+    if resolved is None:
         raise StoreUnreachableError("Couldn't reach the store to check your plan. Try again.")
-    if plan == user.plan:
+    changes = _period_changes(user, resolved.period)
+    if resolved.plan != user.plan:
+        changes["plan"] = resolved.plan
+    if not changes:
         return user
-    updated = await users_repo.update(session, user, plan=plan)
-    logger.info("Updated plan from RevenueCat user=%s plan=%s", user.id, plan)
+    updated = await users_repo.update(session, user, **changes)
+    logger.info("Updated plan from RevenueCat user=%s plan=%s", user.id, resolved.plan)
     return updated
 
 
@@ -111,7 +152,12 @@ async def apply_plan_for_app_user_id(
     app_user_id: str,
     *,
     plan: str,
+    period: PlanPeriod | None = None,
 ) -> bool:
+    """Write *plan* (and *period*, when known; a free plan has none) to the account.
+    True only when the plan itself changed: a new period alone (a renewal, a trial that
+    converted) is saved but sends no receipt. Nothing to change publishes the row again
+    (a webhook replay may follow a lost publish)."""
     if plan not in PLANS:
         raise ValueError(f"Unknown plan {plan!r}")
     try:
@@ -123,13 +169,19 @@ async def apply_plan_for_app_user_id(
     if user is None:
         logger.warning("RevenueCat webhook user not found id=%s", log_safe(app_user_id))
         return False
+    if period is None and plan not in PAID_PLANS:
+        period = FREE_PERIOD
+    changes = _period_changes(user, period) if period is not None else {}
     if user.plan == plan:
-        # No change — return False so the caller doesn't fire a duplicate
+        # No plan change — return False so the caller doesn't fire a duplicate
         # receipt email on every RENEWAL/replay of an already-Pro user. A replay
         # may follow a change whose publish failed: publish it (core/user_cache).
-        await user_cache.publish_change(user.id)
+        if changes:
+            await users_repo.update(session, user, **changes)
+        else:
+            await user_cache.publish_change(user.id)
         return False
-    await users_repo.update(session, user, plan=plan)
+    await users_repo.update(session, user, plan=plan, **changes)
     logger.info("RevenueCat webhook set plan=%s user=%s", plan, user_id)
     return True
 
@@ -160,8 +212,8 @@ async def handle_revenuecat_transfer(
     # End the caller's read (the stale check, a previous target's write) before the
     # RevenueCat call: an open transaction held a pooled connection across it.
     await session.commit()
-    plan = await resolve_plan_from_revenuecat(settings, cleaned_new)
-    if plan is None:
+    resolved = await resolve_plan_from_revenuecat(settings, cleaned_new)
+    if resolved is None:
         logger.warning(
             "RevenueCat TRANSFER deferred; subscriber fetch failed app_user_id=%s",
             log_safe(cleaned_new),
@@ -172,9 +224,11 @@ async def handle_revenuecat_transfer(
     if user is None:
         logger.warning("RevenueCat TRANSFER user not found id=%s", log_safe(cleaned_new))
         return False
-    if user.plan != plan:
-        await apply_plan_for_app_user_id(session, cleaned_new, plan=plan)
-        logger.info("RevenueCat TRANSFER set plan=%s user=%s", plan, user_id)
+    if user.plan != resolved.plan:
+        await apply_plan_for_app_user_id(
+            session, cleaned_new, plan=resolved.plan, period=resolved.period
+        )
+        logger.info("RevenueCat TRANSFER set plan=%s user=%s", resolved.plan, user_id)
 
     for old_id in transferred_from:
         cleaned = old_id.strip()
@@ -195,10 +249,12 @@ async def _resync_transfer_source(
     """
     # The previous write re-read its row; end that transaction before the RevenueCat call.
     await session.commit()
-    plan = await resolve_plan_from_revenuecat(settings, app_user_id)
-    if plan is None:
+    resolved = await resolve_plan_from_revenuecat(settings, app_user_id)
+    if resolved is None:
         logger.warning(
             "RevenueCat TRANSFER source unreadable; free app_user_id=%s", log_safe(app_user_id)
         )
-        plan = "free"
-    await apply_plan_for_app_user_id(session, app_user_id, plan=plan)
+        resolved = SubscriberPlan(plan="free", period=FREE_PERIOD)
+    await apply_plan_for_app_user_id(
+        session, app_user_id, plan=resolved.plan, period=resolved.period
+    )

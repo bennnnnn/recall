@@ -46,8 +46,18 @@ class RealtimeSessionOut(BaseModel):
     expires_at: int
     call_id: str
     model: str
-    # Seconds reserved from this month's live talk minutes; the server hangs up here.
+    # The longest this call may run, renewed: the session's cap or the billing month's
+    # minutes left, whichever is less. The phone hangs up here.
     max_duration_seconds: int
+    # The lease reserved now; the phone renews it (``/live/renew``) while the call runs,
+    # and the server hangs up when one runs out unrenewed.
+    lease_seconds: int
+
+
+class RealtimeRenewOut(BaseModel):
+    """A renewed lease: the seconds until the server hangs up unless renewed again."""
+
+    seconds_left: int
 
 
 class RealtimeConnectIn(BaseModel):
@@ -115,8 +125,11 @@ def _require_live_talk_plan(user: User, settings: Settings) -> None:
     require_plan_feature(user, settings, "live_talk", quota_service.LIVE_TALK_NOT_IN_PLAN_MESSAGE)
 
 
-async def _reserve_realtime_or_raise(user: User, settings: Settings):
-    """Gate a mint and reserve its session length. Returns (redis, seconds)."""
+async def _reserve_realtime_or_raise(
+    user: User, settings: Settings
+) -> tuple[Redis, quota_service.LiveTalkCycle, int, int]:
+    """Gate a mint and reserve its first lease. Returns (redis, cycle, the lease's seconds,
+    the call's cap: the session's or the cycle's minutes left)."""
     if not settings.speech_live_talk_enabled or not settings.speech_realtime_voice_enabled:
         raise SpeechRefusedError(
             "Not available", status_code=status.HTTP_404_NOT_FOUND, code="not_available"
@@ -139,20 +152,28 @@ async def _reserve_realtime_or_raise(user: User, settings: Settings):
     )
     await require_voice_spend_ok(redis, settings)
 
-    reserved = await quota_service.reserve_live_talk_seconds(
-        redis,
-        user.id,
-        allowance_seconds=quota_service.live_talk_allowance_seconds(user, settings),
-        max_session_seconds=settings.live_talk_max_session_seconds,
-        min_session_seconds=settings.live_talk_min_session_seconds,
+    cycle = quota_service.live_talk_cycle(user, settings)
+    left = cycle.allowance_seconds - await quota_service.live_talk_used_seconds(
+        redis, user.id, cycle=cycle.id
     )
+    cap = min(settings.live_talk_max_session_seconds, left)
+    reserved = 0
+    if cap >= max(1, settings.live_talk_min_session_seconds):
+        reserved = await quota_service.reserve_live_talk_seconds(
+            redis,
+            user.id,
+            allowance_seconds=cycle.allowance_seconds,
+            max_session_seconds=min(settings.live_talk_lease_seconds, cap),
+            min_session_seconds=1,
+            cycle=cycle.id,
+        )
     if reserved <= 0:
         raise SpeechRefusedError(
             quota_service.LIVE_TALK_MINUTES_USED_MESSAGE,
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             code="live_talk_minutes_used",
         )
-    return redis, reserved
+    return redis, cycle, reserved, cap
 
 
 @router.post("/live/session", response_model=RealtimeSessionOut)
@@ -164,7 +185,7 @@ async def create_realtime_session(
     """Mint a session: reserve its minutes and a short-lived OpenAI secret the server
     keeps. The phone then connects through ``/live/connect``."""
     ctx = await _load_session_context_or_404(body.chat_id, user, settings)
-    redis, reserved = await _reserve_realtime_or_raise(user, settings)
+    redis, cycle, reserved, cap = await _reserve_realtime_or_raise(user, settings)
 
     try:
         result = await openai_speech_gateway.create_realtime_client_secret(
@@ -183,10 +204,14 @@ async def create_realtime_session(
             language=user.locale,
         )
     except BaseException:
-        await quota_service.release_live_talk_seconds(redis, user.id, seconds=reserved)
+        await quota_service.release_live_talk_seconds(
+            redis, user.id, seconds=reserved, cycle=cycle.id
+        )
         raise
     if result is None:
-        await quota_service.release_live_talk_seconds(redis, user.id, seconds=reserved)
+        await quota_service.release_live_talk_seconds(
+            redis, user.id, seconds=reserved, cycle=cycle.id
+        )
         raise SpeechRefusedError(
             "Could not start realtime voice", status_code=status.HTTP_502_BAD_GATEWAY
         )
@@ -194,9 +219,9 @@ async def create_realtime_session(
     session_id = await live_talk_service.issue_realtime_session(
         redis, user.id, body.chat_id, reserved_seconds=reserved
     )
-    # Also charges the reserved minutes to the global spend; /live/end settles both.
+    # Also charges the lease to the spend counters; /live/end settles both.
     await quota_service.record_live_talk_reservation(
-        redis, user.id, session_id, reserved_seconds=reserved
+        redis, user.id, session_id, reserved_seconds=reserved, cycle=cycle.id
     )
     await live_call.keep_client_secret(
         redis, user.id, session_id, result.value, reserved_seconds=reserved
@@ -205,8 +230,35 @@ async def create_realtime_session(
         expires_at=result.expires_at,
         call_id=session_id,
         model=openai_speech_gateway.realtime_model(settings),
-        max_duration_seconds=reserved,
+        max_duration_seconds=cap,
+        lease_seconds=reserved,
     )
+
+
+@router.post("/live/renew", response_model=RealtimeRenewOut)
+async def renew_realtime_session(
+    body: RealtimeEndIn,
+    user: User = Depends(get_consented_user),
+    settings: Settings = Depends(get_settings_dep),
+) -> RealtimeRenewOut:
+    """The phone's call is still running: top its lease back up (``live_call.renew``).
+    Refused when the plan or a spend limit no longer allows it; the call then ends when
+    its lease runs out."""
+    if not settings.speech_live_talk_enabled or not settings.speech_realtime_voice_enabled:
+        raise SpeechRefusedError(
+            "Not available", status_code=status.HTTP_404_NOT_FOUND, code="not_available"
+        )
+    _require_live_talk_plan(user, settings)
+    redis = get_redis_client()
+    await require_speech_rate(
+        redis,
+        settings,
+        f"speech_realtime_renew_rl:{user.id}",
+        quota_service.LIVE_TALK_RATE_LIMIT_MESSAGE,
+    )
+    await require_voice_spend_ok(redis, settings)
+    left = await live_call.renew(redis, settings, user, body.call_id)
+    return RealtimeRenewOut(seconds_left=left)
 
 
 @router.post("/live/connect", response_model=RealtimeConnectOut)

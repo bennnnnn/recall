@@ -350,13 +350,48 @@ describe("the read-aloud player", () => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     requestRaw
       .mockImplementationOnce(async () => ok("QUJD"))
-      .mockImplementation(async () => ({ ok: false, status, json: async () => ({}) }));
+      .mockImplementation(async () => ({ ok: false, status, text: async () => "{}", json: async () => ({}) }));
     const rest = `refused rest ${status}`;
     const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
     await flush();
     mockPlayers[0].emit({ didJustFinish: true });
     await expect(reading).resolves.toEqual({ ok: false, reason });
     expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(1);
+  });
+
+  // Past the day's natural voice (Pro: 100,000 characters), a spend limit or voice paused, the
+  // phone's own voice reads, once it is said why: the whole reply, or the rest of it.
+  it.each([
+    ["read_aloud_limit", 0, "first part second part"],
+    ["user_spend_cap", 0, "first part second part"],
+    ["voice_spend_cap", 0, "first part second part"],
+    ["read_aloud_limit", 1, "second part"],
+  ])("a %s refusal at clip %i hands the reading to the phone's voice", async (code, at, spoken) => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    const refused = async () => ({
+      ok: false,
+      status: 429,
+      text: async () => JSON.stringify({ detail: { code, message: "used" } }),
+    });
+    if (at > 0) requestRaw.mockImplementationOnce(async () => ok("QUJD"));
+    requestRaw.mockImplementation(refused);
+    const onDeviceVoice = jest.fn();
+    const reading = readReplyAloud("m1", "first part|second part", "en-US", {
+      token: "tok",
+      preferCloud: true,
+      onDeviceVoice,
+    });
+    await flush();
+    if (at > 0) {
+      mockPlayers[0].emit({ didJustFinish: true });
+      await flush();
+    }
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(onDeviceVoice).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith(spoken, expect.anything());
   });
 
   it("reads the whole reply once in the phone's voice when no cloud clip could play", async () => {

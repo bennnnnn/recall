@@ -388,7 +388,7 @@ def test_speech_tts_cancelled_refunds():
         patch("app.modules.speech.api.get_redis_client", return_value=fake_redis),
         patch("app.modules.speech.api.speech_service.synthesize_speech", boom),
         patch(
-            "app.services.quota.refund_usage",
+            "app.services.quota.counters.refund",
             AsyncMock(),
         ) as refund,
     ):
@@ -401,8 +401,9 @@ def test_speech_tts_cancelled_refunds():
     refund.assert_awaited()
 
 
-def test_speech_tts_stops_at_the_days_tokens():
-    """Read-aloud has no daily count: a clip the day's token budget cannot cover is refused."""
+def test_speech_tts_stops_at_the_days_characters():
+    """A clip the day's natural-voice characters cannot cover is refused (the phone's own
+    voice reads it)."""
     import fakeredis.aioredis
 
     from app.core.deps import get_current_user, get_settings_dep
@@ -410,7 +411,7 @@ def test_speech_tts_stops_at_the_days_tokens():
     user = api_user(plan="pro")
     app = create_app()
     app.dependency_overrides[get_current_user] = lambda: user
-    app.dependency_overrides[get_settings_dep] = lambda: Settings(daily_token_limit_pro=1)
+    app.dependency_overrides[get_settings_dep] = lambda: Settings(daily_speech_tts_pro=4)
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
     client = TestClient(app)
     with (
@@ -437,7 +438,7 @@ def test_speech_tts_stops_at_the_days_tokens():
 
 def test_speech_tts_lead_allows_multiple_rest_followups():
     """The rest of a lead's utterance shares its request (no second rate-limit charge);
-    every clip still pays its own tokens."""
+    every clip still pays its own characters."""
     import asyncio
 
     import fakeredis.aioredis
@@ -478,15 +479,15 @@ def test_speech_tts_lead_allows_multiple_rest_followups():
             headers={"Authorization": "Bearer tok"},
             json={"text": "another page", "part": "full"},
         )
-        tokens = [
-            asyncio.run(fake_redis.get(key)) for key in asyncio.run(fake_redis.keys("usage:*"))
+        characters = [
+            asyncio.run(fake_redis.get(key)) for key in asyncio.run(fake_redis.keys("tts:*"))
         ]
     assert lead.status_code == 200
     assert rest_one.status_code == 200
     assert rest_two.status_code == 200
     assert extra_full.status_code == 429
-    # "first clip", "second clip", "third clip": 3 tokens each; the refused page none.
-    assert tokens == ["9"]
+    # "first clip", "second clip", "third clip": 10 + 11 + 10 characters; the refused page none.
+    assert characters == ["31"]
 
 
 def test_speech_tts_rest_wrong_lead_hash_is_billed():
@@ -627,8 +628,8 @@ def test_speech_tts_disabled():
     "path, provider, prefix, status_code",
     [
         ("/speech/transcribe", "transcribe_audio", "speech", 502),
-        # Read-aloud's tokens go back to the day they were charged to.
-        ("/speech/tts", "synthesize_speech", "usage", 502),
+        # Read-aloud's characters go back to the day they were charged to.
+        ("/speech/tts", "synthesize_speech", "tts", 502),
     ],
 )
 def test_speech_refunds_the_day_it_reserved(quota_clock, path, provider, prefix, status_code):

@@ -39,6 +39,8 @@ DAILY_PREFIXES = (
     "tavily",
     "imggen",
     "imgsearch",
+    "tts",
+    "spendu",
 )
 
 
@@ -97,6 +99,9 @@ async def _use_quota(redis: Any, user_id: UUID) -> None:
     assert await counters.reserve("image_generation", redis, user, caps)
     for _ in range(2):
         assert await counters.reserve("image_search", redis, user, caps)
+    # Read-aloud's characters, and the day's dollars on the user's own counter.
+    assert await counters.reserve("speech_tts", redis, user, _pro_caps(2000), amount=1200)
+    await quota.record_global_spend(redis, 0.25, user_id=user_id)
     granted = await quota.reserve_live_talk_seconds(
         redis,
         user_id,
@@ -117,6 +122,8 @@ _USED = {
     "tavily": 4,
     "imggen": 1,
     "imgsearch": 2,
+    "tts": 1200,
+    "spendu": 250_000,
 }
 
 
@@ -237,7 +244,7 @@ async def test_quota_carryover_next_day_starts_fresh(world: World) -> None:
     try:
         assert await _daily_counts(redis, new_id, tomorrow) == dict.fromkeys(DAILY_PREFIXES, 0)
         # Still the same month: live talk minutes are monthly, so they carry.
-        assert await quota.live_talk_used_seconds(redis, new_id, month=month) == 300
+        assert await quota.live_talk_used_seconds(redis, new_id, cycle=month) == 300
     finally:
         await delete_accounts(new_id)
 
@@ -258,7 +265,7 @@ async def test_quota_carryover_next_month_starts_live_talk_fresh(world: World) -
     ):
         new_id = await _sign_in_google(world, sub=sub, email=f"again-{uuid4()}@example.com")
     try:
-        assert await quota.live_talk_used_seconds(redis, new_id, month="2999-01") == 0
+        assert await quota.live_talk_used_seconds(redis, new_id, cycle="2999-01") == 0
     finally:
         await delete_accounts(new_id)
 
@@ -286,7 +293,7 @@ async def test_quota_carryover_snapshot_holds_no_raw_sub(world: World) -> None:
         # Counts only: the same snapshot under each key.
         assert set(json.loads(await redis.get(key))) == {
             "day",
-            "month",
+            "live_talk_cycle",
             "daily",
             "live_talk_seconds",
         }

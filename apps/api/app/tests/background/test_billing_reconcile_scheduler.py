@@ -7,6 +7,7 @@ import pytest
 
 from app.background import billing_reconcile_scheduler
 from app.core.config import Settings
+from app.modules.billing.subscription import FREE_PERIOD, SubscriberPlan
 from app.tests.fakes import FakeSessionCM
 
 
@@ -30,7 +31,8 @@ async def _run(by_plan: dict[str, list[UUID]], resolved: dict[str, str | None]):
     )
 
     async def resolve(_settings, app_user_id):
-        return resolved[app_user_id]
+        plan = resolved[app_user_id]
+        return None if plan is None else SubscriberPlan(plan, FREE_PERIOD)
 
     with (
         patch(

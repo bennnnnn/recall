@@ -150,6 +150,7 @@ function useReadAloud(messageId: string, markdown: string) {
       // The server plays the account's voices; a change of either must not replay a cached clip.
       voice: listenVoiceKey(user),
       resume,
+      onDeviceVoice: () => feedbackApi?.info(t("chat.read_aloud_device_voice")),
     });
     if (result.ok) return;
     if (result.reason === "cut") {

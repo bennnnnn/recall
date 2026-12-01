@@ -30,6 +30,7 @@ from app.exceptions import (
     SpendCapReachedError,
     TurnRefusedError,
     UnknownModelOverrideError,
+    UserSpendCapReachedError,
 )
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.modules.chat.late_photo import answer_photo_event
@@ -498,6 +499,8 @@ def error_payload_for_exception(exc: BaseException) -> dict[str, Any]:
         return {"type": "error", "code": "attachment_rejected", "message": exc.message}
     if isinstance(exc, UnknownModelOverrideError):
         return {"type": "error", "code": "unknown_model", "message": exc.message}
+    if isinstance(exc, UserSpendCapReachedError):
+        return {"type": "error", "code": "user_spend_cap", "message": exc.message, **exc.fields}
     if isinstance(exc, SpendCapReachedError):
         return {"type": "error", "code": "spend_cap", "message": exc.message, **exc.fields}
     if isinstance(exc, ConsentRequiredError):
