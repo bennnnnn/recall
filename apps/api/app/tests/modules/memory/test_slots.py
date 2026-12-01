@@ -96,6 +96,7 @@ def _ground(fact: str, quote: str, line: str, slot: str | None, english: bool = 
         quote=quote,
         fact=fact,
         stated_as="own_life",
+        about="user",
         lines=_lines(line),
         explicit_remember=False,
         english=english,
@@ -201,7 +202,6 @@ def _snapshot(*facts: dict[str, str], include_sensitive: bool = True) -> MemoryS
         include_sensitive=include_sensitive,
         existing_facts={uuid4(): fact["text"] for fact in facts},
         prompt_facts=list(facts),
-        prompt_areas=[],
     )
 
 
@@ -213,7 +213,7 @@ def _compose(said: list[str], ops: list[dict], *existing: dict[str, str], histor
         Asks.of(lines),
         [
             MemoryFactOp.model_validate(
-                {"op": "add", "confidence": 0.9, "stated_as": "own_life", **op}
+                {"op": "add", "confidence": 0.9, "stated_as": "own_life", "about": "user", **op}
             )
             for op in ops
         ],
@@ -290,7 +290,7 @@ def test_recheck_mutes_the_owners_name_and_gender_rows_and_clears_the_income_slo
     lines = _lines("Why did you write my name in lower case", "With female", "0 debt, 200k a year")
 
     def read(fact: SavedFact, quote: str, slot: str | None):
-        reading = _Reading(fact=1, quote=quote, stated_as="own_life", slot=slot)
+        reading = _Reading(fact=1, quote=quote, stated_as="own_life", about="user", slot=slot)
         return judge(fact, reading, story=False, lines=lines, english=True)
 
     name = read(_saved("User's name is Binne", "name"), "my name", "name")
@@ -311,7 +311,7 @@ def test_recheck_keeps_a_saved_slot_the_reading_left_out():
     fact = _saved("User lives in Denver", "home")
     verdict = judge(
         fact,
-        _Reading(fact=1, quote="I live in Denver", stated_as="own_life"),
+        _Reading(fact=1, quote="I live in Denver", stated_as="own_life", about="user"),
         story=False,
         lines=lines,
         english=True,
@@ -367,6 +367,7 @@ def test_remember_stands_for_the_first_person_on_its_line():
         quote="married, two kids",
         fact="User is married with two kids",
         stated_as="own_life",
+        about="user",
         lines=_lines("Please remember: married, two kids"),
         explicit_remember=True,
         slot="relationship_status",
@@ -409,6 +410,7 @@ def test_a_short_answer_to_their_own_question_is_said_about_themselves(fact, sai
         quote=said,
         fact=fact,
         stated_as="own_life",
+        about="user",
         lines=[SourceLine(text=said, message_id=uuid4(), asked=asked)],
         explicit_remember=False,
     )
@@ -476,7 +478,7 @@ def test_a_lagging_pass_reads_its_second_line_with_the_question_before_it():
     (``extract_backlog`` fills each line's ``asked``), so the bare answer stands (#2539)."""
     lines = "User: Hi\nUser: 34"
     op = MemoryFactOp.model_validate(
-        {"op": "add", "confidence": 0.9, "stated_as": "own_life", "slot": "age",
+        {"op": "add", "confidence": 0.9, "stated_as": "own_life", "about": "user", "slot": "age",
          "text": "User is 34 years old", "quote": "34"}
     )  # fmt: skip
     hi, answer = _lines("Hi", "34")

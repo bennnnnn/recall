@@ -317,4 +317,5 @@ def _stream_context(
         user, settings
     ) and not plan_service.is_explicit_pick(turn.model_alias)
     ctx.cooling_models = turn.unhealthy or frozenset()
+    ctx.chat_title = turn.chat.title
     return ctx

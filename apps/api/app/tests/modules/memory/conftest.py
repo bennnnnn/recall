@@ -1,16 +1,6 @@
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
-
-
-@pytest.fixture(autouse=True)
-def _no_memory_areas(request: pytest.FixtureRequest):
-    """Unit tests drive the workflow with mock sessions; real-DB tests keep the query."""
-    if "db_session" in request.fixturenames:
-        yield
-        return
-    with patch("app.modules.memory.repository.list_areas", AsyncMock(return_value=[])):
-        yield
 
 
 @pytest.fixture
@@ -32,6 +22,7 @@ def quoting_model():
                     quote=line.text,
                     fact=op.text,
                     stated_as="own_life",
+                    about="user",
                     lines=sources,
                     explicit_remember=False,
                 ):
@@ -41,7 +32,9 @@ def quoting_model():
         ops = [
             op
             if op.quote or op.op in {"delete", "mute"}
-            else op.model_copy(update={"quote": line_for(op), "stated_as": "own_life"})
+            else op.model_copy(
+                update={"quote": line_for(op), "stated_as": "own_life", "about": "user"}
+            )
             for op in ops
         ]
         return compose(snapshot, lines, asks, ops, **kwargs)

@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     )
     from app.modules.memory.commands import memory_reset_request as memory_reset_request
     from app.modules.memory.crud import active_fact_texts as active_fact_texts
-    from app.modules.memory.crud import areas_for_export as areas_for_export
     from app.modules.memory.crud import delete_all_memories as delete_all_memories
     from app.modules.memory.crud import facts_for_export as facts_for_export
     from app.modules.memory.fact_quality import asks_to_keep as asks_to_keep
@@ -45,7 +44,6 @@ _EXPORTS = {
     "MemoryScope": "retrieval",
     "SECTION_LABELS": "facts",
     "active_fact_texts": "crud",
-    "areas_for_export": "crud",
     "asks_to_keep": "fact_quality",
     "asks_to_remember": "commands",
     "delete_all_memories": "crud",

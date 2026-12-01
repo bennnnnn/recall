@@ -13,7 +13,7 @@ One home per job. The repo-root `CLAUDE.md` (Mobile map, Seams) and `docs/ARCHIT
 | --- | --- | --- |
 | `api.ts` | the API slice (below) | `features/memory/api.ts` |
 | `screens/` | one default-export screen per route | `features/memory/screens/MemoryScreen.tsx` |
-| `components/` | views only this feature draws | `features/memory/components/MemoryComposer.tsx` |
+| `components/` | views only this feature draws | `features/memory/components/MemoryHeaderMenu.tsx` |
 | `hooks/` | state and effects a screen uses; the screen stays thin | `features/memory/hooks/useMemoryDocuments.ts` |
 | `model/` | pure logic, caches and module stores; no React | `features/memory/model/memoryDocuments.ts` |
 | `types.ts` | shapes the feature's API returns | `features/memory/types.ts` |

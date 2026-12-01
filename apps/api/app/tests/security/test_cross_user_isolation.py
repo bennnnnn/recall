@@ -19,7 +19,6 @@ from app.models.orm import (
     Attachment,
     Chat,
     Memory,
-    MemoryArea,
     Message,
     PushToken,
     TodoItem,
@@ -159,7 +158,8 @@ async def test_memory_routes_answer_404_for_another_users_memory(world: World) -
         ("PATCH", f"/memories/{mem}", {"text": "pwned"}),
         ("PATCH", f"/memories/{mem}", {"status": "muted"}),
         ("DELETE", f"/memories/{mem}", None),
-        ("DELETE", f"/memories/documents/{data.area_key}", None),
+        # Other shows (and clears) the facts an old area page held: only the caller's own.
+        ("DELETE", "/memories/documents/notes", None),
     ]:
         response = await c.request(method, path, json=body, headers=b.headers)
         assert response.status_code == 404, (method, path, response.text)
@@ -173,7 +173,6 @@ async def test_memory_routes_answer_404_for_another_users_memory(world: World) -
 
     row = await _get(Memory, mem)
     assert row is not None and row.text.endswith(data.secret_word) and row.status == "active"
-    assert await _count(MemoryArea, MemoryArea.user_id == a.id) == 1
     a_docs = (await c.get("/memories/documents", headers=a.headers)).json()
     assert data.secret_word in json.dumps(a_docs)
 

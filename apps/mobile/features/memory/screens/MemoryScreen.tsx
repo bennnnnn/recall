@@ -4,20 +4,12 @@ import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { MemoryComposer } from "@/features/memory/components/MemoryComposer";
 import { MemoryHeaderMenu } from "@/features/memory/components/MemoryHeaderMenu";
 import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories";
 import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
-import { useSubmitInstruction } from "@/features/memory/hooks/useSubmitInstruction";
-import {
-  documentSummary,
-  documentTitle,
-  groupDocuments,
-  parseMemoryDate,
-} from "@/features/memory/model/memoryDocuments";
+import { documentTitle, groupDocuments } from "@/features/memory/model/memoryDocuments";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
 import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
-import { formatDate } from "@/lib/datetime/format";
 import { Radius } from "@/lib/radius";
 import { Space } from "@/lib/space";
 import { type Theme, useTheme } from "@/lib/theme";
@@ -43,7 +35,7 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   const theme = useTheme();
   const router = useRouter();
   const s = useMemo(() => makeStyles(theme), [theme]);
-  const { documents, scanning, loading, error, load, readAt, instruct } = useMemoryDocuments(token);
+  const { documents, scanning, loading, error, load, readAt } = useMemoryDocuments(token);
   const { clearAll } = useClearAllMemories(isCurrentView);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
@@ -69,8 +61,6 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
   }, [scanning, load, isCurrentView]);
 
   const sections = useMemo(() => groupDocuments(documents, t, locale), [documents, t, locale]);
-
-  const submit = useSubmitInstruction(instruct, isCurrentView);
 
   const refresh = useCallback(async () => {
     if (!isCurrentView() || refreshingRef.current) return;
@@ -132,37 +122,25 @@ function MemoryContent({ isCurrentView }: { isCurrentView: () => boolean }) {
             retryLabel={t("chat.new_chat")}
           />
         ) : null}
-        {sections.map((section) => (
-          <ListGroup
-            key={section.group}
-            label={t(`memory.group.${section.group}`)}
-            style={s.group}
-            testID={`memory-group-${section.group}`}
-          >
-            {section.documents.map((document) => {
-              const title = documentTitle(document, t);
-              const updated = parseMemoryDate(document.updated_at);
-              const date = updated ? formatDate(updated, "monthDay") : undefined;
-              return (
-                <ListRow
-                  key={document.key}
-                  title={title}
-                  subtitle={documentSummary(document, t) || undefined}
-                  detail={date}
-                  accessory="chevron"
-                  onPress={() => router.push({
-                    pathname: "/memory/[key]",
-                    params: { key: document.key },
-                  })}
-                  accessibilityLabel={date ? `${title}, ${t("memory.updated", { date })}` : title}
-                  testID={`memory-document-${document.key}`}
-                />
-              );
-            })}
-          </ListGroup>
-        ))}
+        {/* Each page its own card, the groups kept in order (You, Topics, Areas). */}
+        {sections.flatMap((section) => section.documents).map((document) => {
+          const title = documentTitle(document, t);
+          return (
+            <ListGroup key={document.key} style={s.page} testID={`memory-page-${document.key}`}>
+              <ListRow
+                title={title}
+                accessory="chevron"
+                onPress={() => router.push({
+                  pathname: "/memory/[key]",
+                  params: { key: document.key },
+                })}
+                accessibilityLabel={title}
+                testID={`memory-document-${document.key}`}
+              />
+            </ListGroup>
+          );
+        })}
       </ScrollView>
-      <MemoryComposer placeholder={t("memory.composer_placeholder")} onSubmit={submit} />
     </View>
   );
 }
@@ -178,7 +156,7 @@ function makeStyles(theme: Theme) {
     root: { flex: 1, backgroundColor: theme.bg },
     scroll: { flex: 1 },
     content: { padding: Space.md, paddingBottom: Space.lg },
-    group: { marginBottom: Space.lg },
+    page: { marginBottom: Space.sm },
     scanning: {
       flexDirection: "row",
       alignItems: "center",

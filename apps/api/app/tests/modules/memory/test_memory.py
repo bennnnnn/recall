@@ -1234,8 +1234,8 @@ def _store() -> list:
         _fact("fact", "Bini has a cat named Mimi", topic="interests"),
         _fact("fact", "Bini is training for a marathon", topic="goals"),
         _fact("fact", "Bini uses React Native and FastAPI", topic="tech-stack"),
-        _fact("project", "Bini builds Recall with React Native and FastAPI", topic="area:recall"),
-        _fact("project", "Bini's wedding is planned for June", topic="area:wedding"),
+        _fact("project", "Bini builds Recall with React Native and FastAPI", topic="side-projects"),
+        _fact("project", "Bini's wedding is planned for June", topic="side-projects"),
         _fact("fact", "Bini wants auth tokens kept off the device logs", topic="notes"),
     ]
 
@@ -1342,7 +1342,7 @@ async def test_a_failed_read_is_reported_and_never_cached(fake_redis, semantic):
 
 
 def test_work_scope_reads_the_stack_and_what_the_user_builds():
-    """M2/M5: a programming turn gets the stack and the software areas, nothing else."""
+    """M2/M5: a programming turn gets the stack and the software it builds, nothing else."""
     from app.modules.memory.selection import select_work_memories
 
     settings = Settings(memory_min_confidence=0.0)
@@ -1353,6 +1353,23 @@ def test_work_scope_reads_the_stack_and_what_the_user_builds():
     assert "Bini builds Recall with React Native and FastAPI" in texts
     for unrelated in ("nurse", "Addis Ababa", "Mimi", "marathon", "wedding"):
         assert not any(unrelated in text for text in texts)
+
+
+def test_work_scope_reads_a_project_an_old_area_page_still_holds():
+    """Until the re-file runs, a fact under ``area:recall`` reads under Other: it is still
+    what the user builds."""
+    from app.modules.memory.selection import select_work_memories
+
+    store = [
+        *_store(),
+        _fact("project", "Bini builds Ledger with Expo and FastAPI", topic="area:ledger"),
+        _fact("fact", "Bini's Lake Tana trip is in June", topic="area:lake-tana"),
+    ]
+    texts = [
+        memory.text for memory in select_work_memories(store, Settings(memory_min_confidence=0.0))
+    ]
+    assert "Bini builds Ledger with Expo and FastAPI" in texts
+    assert not any("Lake Tana" in text for text in texts)
 
 
 def test_profile_scope_keeps_the_profile_document():

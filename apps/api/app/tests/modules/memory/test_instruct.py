@@ -22,7 +22,6 @@ def _snapshot(*, enabled: bool = True) -> MemorySnapshot:
         prompt_facts=[
             {"id": str(fact_id), "type": "fact", "topic": "notes", "text": "User likes tea"}
         ],
-        prompt_areas=[{"topic": "area:recall", "title": "Recall", "summary": ""}],
     )
 
 
@@ -105,7 +104,7 @@ async def test_an_instruction_is_saved_like_remember_this():
         apply.await_args.kwargs["embed_timeout_seconds"] == Settings().memory_instruct_embed_seconds
     )
     assert instruct.await_args.kwargs["focus_topic"] == "preferences"
-    assert instruct.await_args.kwargs["existing_areas"][0]["topic"] == "area:recall"
+    assert "existing_areas" not in instruct.await_args.kwargs
     release.assert_awaited_once()
 
 
@@ -206,25 +205,10 @@ async def test_the_instruction_model_has_one_deadline_its_fallback_included() ->
         patch("app.modules.memory.llm.mock_llm.should_mock_llm", return_value=False),
         patch("app.modules.memory.llm.litellm_gateway.complete_structured", slow),
     ):
-        result = await memory_llm.instruct_memory(
-            settings, "keep lists short", existing_facts=[], existing_areas=[]
-        )
+        result = await memory_llm.instruct_memory(settings, "keep lists short", existing_facts=[])
     assert result is None  # the endpoint answers memory_edit_failed; the lock is released
     assert time.monotonic() - started < 3
     assert seen["timeout_seconds"] == 1
-
-
-def test_the_phone_waits_longer_than_the_server_may_work() -> None:
-    import re
-    from pathlib import Path
-
-    api_ts = Path(__file__).parents[5] / "mobile/features/memory/api.ts"
-    found = re.search(r"INSTRUCT_TIMEOUT_MS = ([\d_]+)", api_ts.read_text())
-    assert found is not None
-    # The model's budget, the embeddings' own deadline, then the writes.
-    settings = Settings()
-    budget = settings.memory_instruct_model_seconds + settings.memory_instruct_embed_seconds
-    assert int(found[1].replace("_", "")) >= (budget + 20) * 1000
 
 
 @pytest.mark.wall_clock

@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat.titles import ChatTitle
 from app.tests.fakes import FakeSessionCM
 
 # ── topic service ──────────────────────────────────────────────────────────────
@@ -46,7 +47,7 @@ async def test_topic_service_scopes_chat_by_user_id():
         patch.object(
             topic_service,
             "generate_title",
-            AsyncMock(return_value="Fresh title"),
+            AsyncMock(return_value=ChatTitle("Fresh title")),
         ),
         patch("app.modules.conversation.chats_repository.set_title_if_empty", mock_set),
     ):
@@ -72,7 +73,7 @@ async def test_topic_service_saves_when_title_returned():
         patch.object(
             topic_service,
             "generate_title",
-            AsyncMock(return_value="Cool chat title"),
+            AsyncMock(return_value=ChatTitle("Cool chat title")),
         ),
         patch("app.modules.conversation.chats_repository.set_title_if_empty", mock_set),
     ):
@@ -91,7 +92,7 @@ async def test_topic_service_rejects_boring_title():
         patch.object(
             topic_service,
             "generate_title",
-            AsyncMock(return_value="New chat"),
+            AsyncMock(return_value=ChatTitle("New chat")),
         ),
         patch("app.modules.conversation.chats_repository.set_title_if_empty", mock_set),
     ):
@@ -106,7 +107,7 @@ async def test_topic_service_skips_empty_messages():
     with patch.object(
         topic_service,
         "generate_title",
-        AsyncMock(return_value="Valid title here"),
+        AsyncMock(return_value=ChatTitle("Valid title here")),
     ) as mock_gen:
         await topic_service.generate_chat_title(Settings(), uuid4(), "  ", "hello", user_id=_OWNER)
     mock_gen.assert_not_awaited()
@@ -124,7 +125,7 @@ async def test_topic_service_skips_when_chat_already_titled():
         patch.object(
             topic_service,
             "generate_title",
-            AsyncMock(return_value="Fresh title"),
+            AsyncMock(return_value=ChatTitle("Fresh title")),
         ) as mock_gen,
         patch("app.modules.conversation.chats_repository.set_title_if_empty", mock_set),
     ):
@@ -160,9 +161,9 @@ async def test_topic_generate_chat_title_releases_db_before_llm():
 
     apply_cm = _TrackingSessionCM()
 
-    async def fake_generate(*_args: object, **_kwargs: object) -> str:
+    async def fake_generate(*_args: object, **_kwargs: object) -> ChatTitle:
         db_open_during_generate.append(apply_cm.open)
-        return "Generated title"
+        return ChatTitle("Generated title")
 
     with (
         patch.object(topic_service, "SessionLocal", side_effect=[apply_cm]),

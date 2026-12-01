@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.exceptions import DomainError
 from app.gateways import embedding_gateway
-from app.models.orm import Memory, MemoryArea
+from app.models.orm import Memory
 from app.modules.memory import cache, locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.ops import normalize_memory_text
@@ -146,7 +146,7 @@ async def delete_memory(session: AsyncSession, user_id: UUID, memory_id: UUID) -
 
 
 async def delete_memory_document(session: AsyncSession, user_id: UUID, topic: str) -> bool:
-    """Delete every fact in one document (and an area's title row)."""
+    """Delete every fact in one document."""
     async with _write_locked(user_id):
         removed = await _commit_hand_delete(
             session,
@@ -181,13 +181,8 @@ async def facts_for_export(
     return await memories_repo.list_after_id(session, user_id, after_id=after_id, limit=limit)
 
 
-async def areas_for_export(session: AsyncSession, user_id: UUID) -> list[MemoryArea]:
-    """The user's areas, by title (the data export)."""
-    return await memories_repo.list_areas(session, user_id)
-
-
 async def delete_user_rows(session: AsyncSession, user_id: UUID) -> None:
-    """Every fact, area and past-chat index row of a deleted account; no commit.
+    """Every fact and past-chat index row of a deleted account; no commit.
 
     ``account.lifecycle`` calls it under the user's row lock, the order memory's writers
     take, before the user row goes.

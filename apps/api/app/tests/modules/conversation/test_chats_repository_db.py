@@ -283,3 +283,28 @@ async def test_bulk_archive_and_delete_change_only_the_users_own_chats(db_sessio
     assert set(deleted) == {chat.id for chat in mine}
     assert await chats_repo.get_by_id(db_session, theirs.id, other.id) is not None
     assert await chats_repo.get_by_id(db_session, mine[1].id, owner.id) is None
+
+
+@pytest.mark.asyncio
+async def test_replace_title_lands_only_on_the_placeholder_it_replaces(db_session):
+    """A later turn's name replaces "Greeting", never a name the user gave in between."""
+    user = await _make_user(db_session)
+    chat = await _make_chat_with_message(db_session, user.id)
+    await chats_repo.set_title_if_empty(db_session, chat.id, "Greeting", user_id=user.id)
+
+    other = uuid4()
+    assert not await chats_repo.replace_title(
+        db_session, chat.id, "Greeting", "Fishing on Lake Tana", user_id=other
+    )
+    assert await chats_repo.replace_title(
+        db_session, chat.id, "Greeting", "Fishing on Lake Tana", user_id=user.id
+    )
+    await db_session.refresh(chat)
+    assert chat.title == "Fishing on Lake Tana"
+
+    await chats_repo.set_title(db_session, chat, "My plan")
+    assert not await chats_repo.replace_title(
+        db_session, chat.id, "Fishing on Lake Tana", "Something else", user_id=user.id
+    )
+    await db_session.refresh(chat)
+    assert chat.title == "My plan"

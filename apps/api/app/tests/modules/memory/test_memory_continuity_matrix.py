@@ -360,7 +360,6 @@ async def test_instruct_prompt_names_the_open_document_and_asks_for_a_reply(
         Settings(),
         "Keep lists under five things",
         existing_facts=[],
-        existing_areas=[{"topic": "area:recall", "title": "Recall", "summary": ""}],
         focus_topic="preferences",
     )
 
@@ -371,7 +370,8 @@ async def test_instruct_prompt_names_the_open_document_and_asks_for_a_reply(
     assert "looking at the preferences document" in system_prompt
     assert '"reply": "one short sentence to the user"' in system_prompt
     assert "is a preferences fact" in system_prompt
-    assert "area:recall" in user_prompt
+    # No page per subject (2026-11-28): the model is offered only the fixed topics.
+    assert "area:" not in system_prompt + user_prompt
     assert "Keep lists under five things" in user_prompt
 
 

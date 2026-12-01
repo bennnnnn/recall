@@ -21,8 +21,9 @@ from app.core import jobs
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.models.orm import Message, User
+from app.modules.chat import title_placeholder
 from app.modules.chat.context_window import FoldRule, estimate_tokens, total_tokens
-from app.modules.chat.titles import title_job_key, title_job_payload
+from app.modules.chat.titles import may_be_placeholder, title_job_key, title_job_payload
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.memory import (
     memory_extract_user_text,
@@ -79,6 +80,8 @@ class SavedTurn:
     title_message: str | None = None
     # The row of ``user_message``; None when the path that saved it did not say.
     user_message_id: UUID | None = None
+    # The chat's title as the turn loaded it; None when the path did not load it.
+    chat_title: str | None = None
 
     @classmethod
     def from_context(cls, ctx: StreamContext, assistant_text: str) -> "SavedTurn":
@@ -96,6 +99,7 @@ class SavedTurn:
             history_size=ctx.history_size,
             title_message=ctx.stored_user_message,
             user_message_id=ctx.user_message_id,
+            chat_title=ctx.chat_title,
         )
 
 
@@ -112,6 +116,9 @@ class FinishedTurn:
     turn_key: str
     # Jobs that call a model wait while the global spend cap is reached.
     spend_capped: bool
+    # The chat's title, made from a turn with nothing to name, that this turn may replace
+    # (``title_placeholder``); None for every other chat.
+    title_placeholder: str | None = None
 
 
 async def _memory_job(turn: FinishedTurn) -> list[PostTurnJob]:
@@ -178,21 +185,30 @@ async def _topic_job(turn: FinishedTurn) -> list[PostTurnJob]:
     assistant_message = saved.assistant_text or saved.user_message
     # A title is a model call: while spending is paused it waits, as the other jobs do
     # (its handler skipped it, after the job was queued and read the spend again).
-    if turn.spend_capped or not saved.run_title or not (user_message and assistant_message):
+    # "hi" named nothing, so a later turn may (``title_placeholder``).
+    placeholder = None if saved.run_title else turn.title_placeholder
+    if (
+        turn.spend_capped
+        or not (saved.run_title or placeholder)
+        or not (user_message and assistant_message)
+    ):
         return []
-    return [
-        PostTurnJob(
-            "topic",
-            title_job_payload(
-                chat_id=saved.chat_id,
-                user_id=saved.user_id,
-                user_message=user_message,
-                assistant_message=assistant_message,
-                locale=saved.user.locale if saved.user is not None else None,
-            ),
-            title_job_key(saved.chat_id),
-        )
-    ]
+    payload = title_job_payload(
+        chat_id=saved.chat_id,
+        user_id=saved.user_id,
+        user_message=user_message,
+        assistant_message=assistant_message,
+        locale=saved.user.locale if saved.user is not None else None,
+    )
+    if placeholder is not None:
+        return [
+            PostTurnJob(
+                "topic",
+                {**payload, "replaces": placeholder},
+                title_placeholder.retitle_job_key(saved.chat_id, turn.turn_key),
+            )
+        ]
+    return [PostTurnJob("topic", payload, title_job_key(saved.chat_id))]
 
 
 async def _compress_job(turn: FinishedTurn) -> list[PostTurnJob]:
@@ -305,6 +321,16 @@ async def _spend_capped(redis: Redis, settings: Settings, saved: SavedTurn) -> b
 async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: SavedTurn) -> None:
     """The jobs for any committed turn, in ``POST_TURN_JOBS`` order."""
     spend_capped = await _spend_capped(redis, settings, saved)
+    # Only a chat past its first title whose title may be the job's placeholder, while
+    # spending runs: one read, no model call. The note decides; the title only spares
+    # every other chat the read. A turn saved without its chat's title (live talk, a
+    # picture, a send before the first title landed) reads the note too.
+    unknown_or_placeholder = saved.chat_title is None or may_be_placeholder(saved.chat_title)
+    placeholder = (
+        await title_placeholder.placeholder_title(redis, saved.chat_id)
+        if not (saved.run_title or spend_capped) and unknown_or_placeholder
+        else None
+    )
     turn = FinishedTurn(
         settings=settings,
         saved=saved,
@@ -319,6 +345,7 @@ async def enqueue_saved_turn_jobs(redis: Redis, settings: Settings, saved: Saved
             else f"prior{saved.prior_count}"
         ),
         spend_capped=spend_capped,
+        title_placeholder=placeholder,
     )
     queued = [job for build in POST_TURN_JOBS for job in await build(turn)]
     # One round trip for all of them; one rejected XADD loses only its own job.

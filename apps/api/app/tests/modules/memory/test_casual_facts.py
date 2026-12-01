@@ -26,6 +26,7 @@ def _op(text: str, quote: str, **extra: object) -> MemoryFactOp:
         "text": text,
         "quote": quote,
         "stated_as": "own_life",
+        "about": "user",
         "confidence": 1.0,
         "importance": 0.5,
     }
@@ -39,7 +40,6 @@ def _saved(line: str, ops: list[MemoryFactOp]) -> list[str]:
         include_sensitive=True,
         existing_facts={},
         prompt_facts=[],
-        prompt_areas=[],
     )
     writes, _ = compose_writes(
         snapshot,

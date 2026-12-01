@@ -64,14 +64,13 @@ async def load_memory_snapshot(
             include_sensitive=False,
             existing_facts={},
             prompt_facts=[],
-            prompt_areas=[],
         )
     return await _snapshot(session, user)
 
 
 async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) -> MemorySnapshot:
     """What the pass reads of the user's memory; ``facts`` False leaves the saved facts
-    and areas unread (lines no pass sends to the model need neither)."""
+    unread (lines no pass sends to the model need none)."""
     existing = (
         await memories_repo.list_for_user(
             session, user.id, include_muted=False, include_superseded=False
@@ -79,7 +78,6 @@ async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) ->
         if facts
         else []
     )
-    areas = await memories_repo.list_areas(session, user.id) if facts else []
     return MemorySnapshot(
         memory_enabled=True,
         include_sensitive=user.memory_include_sensitive,
@@ -96,9 +94,6 @@ async def _snapshot(session: AsyncSession, user: User, *, facts: bool = True) ->
                 **({"slot": slot} if (slot := answered_slot(memory.slot, memory.text)) else {}),
             }
             for memory in existing
-        ],
-        prompt_areas=[
-            {"topic": area.key, "title": area.title, "summary": area.summary} for area in areas
         ],
         edited_at=user.memory_edited_at,
         profile_name=user.name,
@@ -273,7 +268,7 @@ async def _read_pass_input(
     """The snapshot and the lines to read; None when memory is off.
 
     The saved facts are read only for lines the model will see: a "thanks" or an "ok"
-    read the user's every fact (up to 150) and area for nothing.
+    read the user's every fact (up to 150) for nothing.
     """
     async with SessionLocal() as session:
         user = await users_repo.get_by_id(session, user_id)
@@ -306,7 +301,6 @@ async def _ask_model(
         settings,
         read.lines,
         existing_facts=read.snapshot.prompt_facts,
-        existing_areas=read.snapshot.prompt_areas,
         from_history=from_history,
         earlier=read.context,
         # An earlier chat's "next Friday" was said on another day: no date places it.

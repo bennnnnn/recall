@@ -1,11 +1,11 @@
-"""PostgreSQL behaviour of memory documents: topics on facts and area rows."""
+"""PostgreSQL behaviour of memory documents: the fixed topics on facts, and the old area
+facts left from before areas went (2026-11-28)."""
 
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
 
-from app.models.orm import Memory, MemoryArea
+from app.models.orm import Memory
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.writes_repository import MemoryFactWrite, apply_fact_ops
 from app.repositories import users as users_repo
@@ -38,19 +38,13 @@ async def test_a_fact_saved_without_a_topic_gets_its_types_document(db_session):
 
 
 @pytest.mark.asyncio
-async def test_writes_store_topics_and_create_area_rows(db_session):
+async def test_writes_store_fixed_topics(db_session):
     user = await _make_user(db_session)
     await apply_fact_ops(
         db_session,
         user.id,
         [
-            _add(
-                "User is building Recall",
-                memory_type="project",
-                topic="area:recall",
-                area_title="Recall",
-                area_summary="Personal AI chat app",
-            ),
+            _add("User is building Garden Planner", memory_type="project"),
             _add("User uses FastAPI", topic="tech-stack"),
             _add("User likes chess"),
         ],
@@ -62,30 +56,10 @@ async def test_writes_store_topics_and_create_area_rows(db_session):
     facts = await memories_repo.list_for_user(db_session, user.id)
     topics = {fact.text: fact.topic for fact in facts}
     assert topics == {
-        "User is building Recall": "area:recall",
+        "User is building Garden Planner": "side-projects",
         "User uses FastAPI": "tech-stack",
         "User likes chess": "notes",
     }
-    areas = await memories_repo.list_areas(db_session, user.id)
-    assert [(area.key, area.title, area.summary) for area in areas] == [
-        ("area:recall", "Recall", "Personal AI chat app")
-    ]
-
-
-@pytest.mark.asyncio
-async def test_a_second_title_for_an_area_keeps_the_first(db_session):
-    user = await _make_user(db_session)
-    for title in ["Recall", "Recall app (renamed)"]:
-        await apply_fact_ops(
-            db_session,
-            user.id,
-            [_add(f"Fact under {title}", topic="area:recall", area_title=title)],
-            None,
-            active_cap=150,
-        )
-    await db_session.flush()
-    areas = await memories_repo.list_areas(db_session, user.id)
-    assert [area.title for area in areas] == ["Recall"]
 
 
 @pytest.mark.asyncio
@@ -171,51 +145,62 @@ async def test_an_update_without_a_topic_keeps_the_facts_document(db_session):
     assert [(fact.text, fact.topic) for fact in facts] == [("User uses Neovim", "tech-stack")]
 
 
+def _old_area_fact(user_id, text: str) -> Memory:
+    return Memory(user_id=user_id, type="project", topic="area:recall", text=text)
+
+
 @pytest.mark.asyncio
-async def test_delete_topic_removes_the_document_and_its_area(db_session):
+async def test_deleting_other_deletes_the_old_area_facts_it_shows(db_session):
     user = await _make_user(db_session)
     other = await _make_user(db_session)
     for owner in (user, other):
+        db_session.add(_old_area_fact(owner.id, "User builds Recall"))
         await apply_fact_ops(
             db_session,
             owner.id,
-            [
-                _add("User builds Recall", topic="area:recall", area_title="Recall"),
-                _add("User likes chess", topic="interests"),
-            ],
+            [_add("User likes chess", topic="interests"), _add("User has a red bike")],
             None,
             active_cap=150,
         )
     await db_session.flush()
 
-    deleted = await memories_repo.delete_topic(db_session, user.id, "area:recall")
+    deleted = await memories_repo.delete_topic(db_session, user.id, "notes")
 
-    assert deleted == 1
+    assert deleted == 2
     assert [fact.topic for fact in await memories_repo.list_for_user(db_session, user.id)] == [
         "interests"
     ]
-    assert await memories_repo.list_areas(db_session, user.id) == []
-    # Another user's document of the same name is untouched.
-    assert len(await memories_repo.list_areas(db_session, other.id)) == 1
+    # Another user's facts are untouched.
+    assert len(await memories_repo.list_for_user(db_session, other.id)) == 3
 
 
 @pytest.mark.asyncio
-async def test_clearing_all_memory_removes_area_titles(db_session):
+async def test_a_superseded_area_fact_is_filed_by_its_type(db_session):
     user = await _make_user(db_session)
+    db_session.add(_old_area_fact(user.id, "User builds Recall with Expo"))
+    await db_session.flush()
+
     await apply_fact_ops(
         db_session,
         user.id,
-        [_add("User builds Recall", topic="area:recall", area_title="Recall")],
+        [
+            MemoryFactWrite(
+                op="supersede",
+                type="project",
+                text="User builds Recall with Expo and FastAPI",
+                confidence=0.9,
+                match_text="User builds Recall with Expo",
+            )
+        ],
         None,
         active_cap=150,
     )
     await db_session.flush()
-    areas = select(MemoryArea).where(MemoryArea.user_id == user.id)
-    assert (await db_session.execute(areas)).scalars().all() != []
 
-    await memories_repo.delete_all_for_user(db_session, user.id)
-
-    assert (await db_session.execute(areas)).scalars().all() == []
+    facts = await memories_repo.list_for_user(db_session, user.id)
+    assert [(fact.text, fact.topic, fact.type) for fact in facts] == [
+        ("User builds Recall with Expo and FastAPI", "side-projects", "project")
+    ]
 
 
 @pytest.mark.asyncio

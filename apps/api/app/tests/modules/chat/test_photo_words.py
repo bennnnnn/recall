@@ -68,7 +68,6 @@ def test_photo_words_memory_reads_none_of_the_photo(caption: str, reading: str) 
         include_sensitive=True,
         existing_facts={uuid.uuid4(): "User is vegetarian"},
         prompt_facts=[{"type": "preference", "text": "User is vegetarian"}],
-        prompt_areas=[],
     )
     writes, _ = compose_writes(
         snapshot,

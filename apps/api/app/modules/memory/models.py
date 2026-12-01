@@ -13,7 +13,6 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
-    UniqueConstraint,
     func,
 )
 from sqlalchemy import text as sql_text
@@ -24,8 +23,6 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.db import Base
 from app.core.vectors import EMBEDDING_DIM
 from app.modules.memory.topics import (
-    AREA_SUMMARY_MAX,
-    AREA_TITLE_MAX,
     TOPIC_KEY_MAX,
     TYPE_DEFAULT_TOPIC,
 )
@@ -141,24 +138,3 @@ class Memory(Base):
     )
 
     user: Mapped[User] = relationship(back_populates="memories")
-
-
-class MemoryArea(Base):
-    """Title and summary of one area document (``area:<slug>`` facts)."""
-
-    __tablename__ = "memory_areas"
-    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_memory_areas_user_key"),)
-
-    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
-    )
-    key: Mapped[str] = mapped_column(String(TOPIC_KEY_MAX), nullable=False)
-    title: Mapped[str] = mapped_column(String(AREA_TITLE_MAX), nullable=False)
-    summary: Mapped[str] = mapped_column(
-        String(AREA_SUMMARY_MAX), nullable=False, default="", server_default=""
-    )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
-    )

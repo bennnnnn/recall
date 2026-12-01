@@ -28,8 +28,8 @@ export function memoryDocumentsReadAt(): number | undefined {
   return resource.fetchedAt(PAGES);
 }
 
-/** Replace the pages, unless the account changed since the caller's request began. */
-export function setMemoryDocuments(data: MemoryDocuments, expectedSession: number): void {
+/** Replace the pages (tests seed the cache with it), unless the account changed since the request began. */
+export function setMemoryDocumentsForTest(data: MemoryDocuments, expectedSession: number): void {
   resource.set(PAGES, data, expectedSession);
 }
 

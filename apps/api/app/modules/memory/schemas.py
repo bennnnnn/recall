@@ -78,10 +78,31 @@ _STATED_AS = frozenset(("own_life", "story", "question", "request", "someone_els
 _SLOT_CHARS = re.compile(r"[^a-z0-9]+")
 
 
-def _stated_as(raw: object) -> str | None:
+def _label(raw: object, labels: frozenset[str]) -> str | None:
     """A label the model wrote, or None for an unknown one (the fact is then not kept)."""
     word = raw.strip().casefold().replace(" ", "_") if isinstance(raw, str) else ""
-    return word if word in _STATED_AS else None
+    return word if word in labels else None
+
+
+def _stated_as(raw: object) -> str | None:
+    return _label(raw, _STATED_AS)
+
+
+# What a fact is about: the user (or something of theirs), or the world (``grounding``).
+_ABOUT = frozenset(("user", "world"))
+# What each ``about`` label means: one definition, read by the extraction (``llm``) and the
+# gentle recheck (``world_facts``), so both judge a fact by the same rule.
+ABOUT_USER = (
+    "the user or something of theirs: their life, body, likes and views, how they want "
+    "replies, languages, plans, work, history, things they own, their family and pets, the "
+    "place they live or grew up"
+)
+ABOUT_WORLD = "a place, thing, animal, people or truth in general, with no part of the user in it"
+
+
+def fact_about(raw: object) -> str | None:
+    """The model's ``about`` label as stored, or None (the fact is then not kept)."""
+    return _label(raw, _ABOUT)
 
 
 # The questions about the user that have one answer at a time; a "favorite_<thing>"
@@ -126,14 +147,15 @@ class MemoryFactOp(BaseModel):
     sensitivity: MemorySensitivity = "normal"
     importance: float = Field(default=0.5, ge=0.0, le=1.0)
     match_text: str | None = Field(default=None, max_length=MEMORY_TEXT_MAX_LENGTH)
-    # The memory document (topics.py). Unknown keys fall back to the type's
-    # default, and long titles are trimmed, so neither fails the whole op.
+    # The memory document: one of the fixed topics (topics.py). Anything else, an old
+    # area's ``area:<slug>`` included, is none: the fact keeps its document or gets its
+    # type's, so it never fails the whole op.
     topic: str | None = None
-    topic_title: str | None = None
-    topic_summary: str | None = None
-    # The user's own words that state the fact, and how they said them (``grounding``).
+    # The user's own words that state the fact, how they said them, and whether they are
+    # about the user or the world (``grounding``).
     quote: str | None = Field(default=None, max_length=MEMORY_QUOTE_MAX_LENGTH)
     stated_as: str | None = None
+    about: str | None = None
     # The one thing a single-valued fact sets ("home", "job"): a newer one replaces it.
     slot: str | None = None
 
@@ -144,7 +166,9 @@ class MemoryFactOp(BaseModel):
             return {
                 **data,
                 "type": _op_type(data.get("type"), data.get("topic")),
+                "topic": parse_topic(raw) if isinstance(raw := data.get("topic"), str) else None,
                 "stated_as": _stated_as(data.get("stated_as")),
+                "about": fact_about(data.get("about")),
                 "slot": memory_slot(data.get("slot")),
                 "quote": _quote(data.get("quote")),
             }
@@ -203,7 +227,7 @@ class MemoryDocumentOut(BaseModel):
     """One memory document: every fact with the same topic."""
 
     key: str
-    group: Literal["you", "topics", "areas"]
+    group: Literal["you", "topics"]
     title: str
     summary: str
     updated_at: datetime | None
