@@ -24,7 +24,7 @@ from app.modules.billing import can_use
 from app.modules.billing.entitlements import Feature
 from app.services import quota as quota_service
 from app.services.quota import counters
-from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE
+from app.services.quota.messages import SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE, said_on_their_clock
 
 # Speech's per-day slot counter in ``services/quota/counters.COUNTERS``: read-aloud counts
 # characters instead (``charge_tts_characters``).
@@ -153,7 +153,7 @@ async def charge_tts_characters(
     day = await counters.reserve("speech_tts", redis, user, settings, amount=characters)
     if not day:
         raise SpeechRefusedError(
-            SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE,
+            said_on_their_clock(SPEECH_TTS_LIMIT_EXCEEDED_MESSAGE, user),
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             code="read_aloud_limit",
             feature="speech_tts",

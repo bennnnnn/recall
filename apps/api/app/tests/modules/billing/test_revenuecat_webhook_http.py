@@ -913,7 +913,7 @@ def test_revenuecat_webhook_processes_sandbox_for_an_allowed_reviewer_in_product
     with (
         patch(
             "app.modules.billing.subscription.resolve_plan_from_revenuecat",
-            AsyncMock(return_value="pro"),
+            AsyncMock(return_value=SubscriberPlan("pro", FREE_PERIOD)),
         ),
         patch(
             "app.modules.billing.subscription.apply_plan_for_app_user_id",

@@ -545,12 +545,12 @@ async def test_a_testers_free_purchase_never_makes_a_production_account_pro() ->
         AsyncMock(return_value=_bought(sandbox=True)),
     ):
         production = Settings(revenuecat_secret_key="sk", environment="production")
-        assert (
-            await subscription_service.resolve_plan_from_revenuecat(production, user_id) == "free"
-        )
+        resolved = await subscription_service.resolve_plan_from_revenuecat(production, user_id)
+        assert resolved is not None and resolved.plan == "free"
         reviewer = Settings(
             revenuecat_secret_key="sk",
             environment="production",
             revenuecat_sandbox_allowed_user_ids=[user_id],
         )
-        assert await subscription_service.resolve_plan_from_revenuecat(reviewer, user_id) == "pro"
+        resolved = await subscription_service.resolve_plan_from_revenuecat(reviewer, user_id)
+        assert resolved is not None and resolved.plan == "pro"
