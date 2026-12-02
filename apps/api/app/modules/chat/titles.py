@@ -167,13 +167,19 @@ def _title_source(user_message: str) -> str:
 # "Arsenal beats Chelsea 2-1") or in stacked nouns ("User Name Inquiry"), and answered
 # Spanish and Amharic chats in English. The reply now comes as context inside one turn.
 # Every word here is paid on every chat: the whole prompt stays near 500 tokens.
+# "Remind me to submit my essay…" was titled "Reminder to submit essay…" and "Remember that
+# I'm allergic to penicillin" "Penicillin allergy reminder", though no reminder was made and
+# the home card offered the chat back as one (QA walk, 2026-12-02).
+REMIND_BY_SUBJECT = (
+    "A remind or remember request is named by its subject, never as a reminder or a note: "
+    "'Essay due Friday 3pm', 'Penicillin allergy'.\n"
+)
 _TITLE_RULES = (
     "Name this chat for a history list. Reply with only the name.\n"
     "Name what the user asked, sent or is doing, never the answer: nothing the reply "
     "concluded (a result, yes or no, a winner, 'no solution', 'not found'). The reply only "
     "shows what the message means (what a photo shows).\n"
-    "A remind or remember request is named by its subject, never as a reminder or a note: "
-    "'Essay due Friday 3pm', 'Penicillin allergy'.\n"
+    f"{REMIND_BY_SUBJECT}"
     "Write it in the language and script of the user's message, never translated into "
     "English.\n"
     "2-6 natural words in sentence case, from the user's side: 'Learning Spanish', never "
