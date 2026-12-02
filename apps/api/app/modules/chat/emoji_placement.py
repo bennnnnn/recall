@@ -212,12 +212,17 @@ def _is_worked_solution(text: str) -> bool:
 # read "1⃣ **Differentiate the first part**" (maths QA round, 2026-12-02). It numbers an
 # item, so at a line's start it is the item's number ("1. "), and elsewhere its character.
 _KEYCAP = re.compile(r"([0-9#*])\ufe0f?\u20e3")
-_KEYCAP_LEAD = re.compile(r"^([ \t]*)([0-9])\ufe0f?\u20e3[ \t]*")
+# A number in keycaps at a line's start, one digit or more ("1️⃣", "1️⃣0️⃣").
+_KEYCAP_LEAD = re.compile(r"^([ \t]*)((?:[0-9]\ufe0f?\u20e3)+)[ \t]*")
+# "#️⃣" or "*️⃣" leading a line is a decoration: as its character it would start a heading
+# or a bullet.
+_SIGN_KEYCAP_LEAD = re.compile(r"^([ \t]*)[#*]\ufe0f?\u20e3[ \t]*")
 
 
 def _keycaps_as_numbers(line: str) -> str:
     """``line`` with each keycap as the number or character it shows."""
-    return _KEYCAP.sub(r"\1", _KEYCAP_LEAD.sub(r"\1\2. ", line))
+    line = _KEYCAP_LEAD.sub(lambda m: f"{m[1]}{_KEYCAP.sub(r'\1', m[2])}. ", line)
+    return _KEYCAP.sub(r"\1", _SIGN_KEYCAP_LEAD.sub(r"\1", line))
 
 
 def place_emoji(

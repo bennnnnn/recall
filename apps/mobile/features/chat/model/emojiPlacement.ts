@@ -158,10 +158,16 @@ function leadingEmoji(line: string): string {
 // (the server's `_keycaps_as_numbers`).
 const KEYCAP = /([0-9#*])\uFE0F?\u20E3/g;
 const KEYCAP_ANY = /[0-9#*]\uFE0F?\u20E3/;
-const KEYCAP_LEAD = /^([ \t]*)([0-9])\uFE0F?\u20E3[ \t]*/;
+// A number in keycaps at a line's start, one digit or more ("1️⃣", "1️⃣0️⃣").
+const KEYCAP_LEAD = /^([ \t]*)((?:[0-9]\uFE0F?\u20E3)+)[ \t]*/;
+// "#️⃣" or "*️⃣" leading a line is a decoration: as its character it would start a heading.
+const SIGN_KEYCAP_LEAD = /^([ \t]*)[#*]\uFE0F?\u20E3[ \t]*/;
 
 function keycapsAsNumbers(line: string): string {
-  return line.replace(KEYCAP_LEAD, "$1$2. ").replace(KEYCAP, "$1");
+  return line
+    .replace(KEYCAP_LEAD, (_m, indent: string, digits: string) => `${indent}${digits.replace(KEYCAP, "$1")}. `)
+    .replace(SIGN_KEYCAP_LEAD, "$1")
+    .replace(KEYCAP, "$1");
 }
 
 /** One line placed: a fenced line, a table row and a line with no emoji stay as they are. */

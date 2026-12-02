@@ -210,5 +210,12 @@
     "user_wrote_emoji": false,
     "text": "Press #️⃣ and then 5️⃣.",
     "expected": "Press # and then 5."
+  },
+  {
+    "name": "a keycap hash leading a line is no heading",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "#️⃣ Hashtags to use\n1️⃣0️⃣ points",
+    "expected": "Hashtags to use\n10. points"
   }
 ]
