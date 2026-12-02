@@ -108,3 +108,16 @@ def test_a_precision_asked_or_a_server_value_keeps_the_card() -> None:
 def test_a_decimal_comma_or_a_scale_word_keeps_the_amount(body: str) -> None:
     """Review (#2702): their digits are no cents."""
     assert money_to_the_cent(body) == body
+
+
+def test_the_writer_card_reads_back() -> None:
+    """Review (#2702): a card in the writer's TeX form is read as its number."""
+    from app.services.answer_check import read_verified_value
+
+    read = read_verified_value("verified: false\n10{,}440.13\\,\\mathrm{USD}")
+    assert read is not None and float(read.numbers[0].value) == 10440.13
+
+
+@pytest.mark.parametrize("body", ["verified: false\n€3,50", "verified: false\nR\\$ 3,50"])
+def test_a_whole_amount_before_a_decimal_comma_is_kept(body: str) -> None:
+    assert money_to_the_cent(body) == body
