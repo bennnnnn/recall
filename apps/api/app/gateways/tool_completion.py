@@ -61,13 +61,19 @@ _TOOL_SELECTION_INSTRUCTION = (
 
 
 def _tool_choice_unsupported(exc: Exception) -> bool:
-    """Retry only an explicit parameter rejection, never an ambiguous outage."""
+    """Retry only an explicit parameter rejection, never an ambiguous outage.
+
+    OpenRouter with ``require_parameters`` answers 404 "No endpoints found that
+    support the provided 'tool_choice' value" when no provider of the model takes
+    ``required`` (Claude Haiku, checked 2026-12-01); that is the same rejection.
+    """
     message = str(exc).lower()
-    return (
-        getattr(exc, "status_code", None) in (400, 422)
-        and "tool_choice" in message
-        and any(term in message for term in ("unsupported", "not supported", "does not support"))
-    )
+    status = getattr(exc, "status_code", None)
+    if "tool_choice" not in message:
+        return False
+    if status in (400, 422):
+        return any(term in message for term in ("unsupported", "not supported", "does not support"))
+    return status == 404 and "no endpoints found that support" in message
 
 
 async def _await_tool_selection(
