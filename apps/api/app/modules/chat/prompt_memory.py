@@ -38,11 +38,15 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Said on every turn with memory off, not only when word rules read a memory ask: "What do
+# you know about me? List everything." read as none, the reply had no note, and it said no
+# memory was saved and it would "hold onto" what they told it, with 26 facts saved and memory
+# off (QA walk, 2026-12-02).
 MEMORY_OFF_HINT = (
-    "Memory is off in the user's settings: you see nothing from their earlier chats, and "
-    "nothing from this one is saved. If they ask you to remember something, or what you "
-    "know about them, say memory is off and that they can turn it on in Settings → Memory. "
-    "Never say you will remember it."
+    "Memory is off in the user's settings: you can't see what they saved or their earlier "
+    "chats, and nothing from this one is saved. If they ask you to remember something, or "
+    "what you know about them, say memory is off and that they can turn it on in Settings → "
+    "Memory; never say nothing is saved, and never say you will remember anything."
 )
 # What Recall does after the reply with each memory command (``memory.memory_command``).
 # Nothing told the model: "Remember that I want to try cacio e pepe again" was saved, and
@@ -378,9 +382,7 @@ def memory_notes(turn: PromptTurn) -> list[str]:
     is the photo's text, and its note would have the reply say it was forgotten."""
     query = without_photo_reading(turn.query) if turn.query else turn.query
     if not memory_switch_on(turn.user):
-        if query and (memory_service.is_explicit_memory_command(query) or asks_about_saved(query)):
-            return [MEMORY_OFF_HINT]
-        return []
+        return [MEMORY_OFF_HINT]
     notes: list[str] = []
     if turn.memory_done is not None:
         notes.append(memory_done_note(turn.memory_done))

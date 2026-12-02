@@ -362,7 +362,7 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
     if allowed:
         card = next((c for body in bodies if (c := read_card(body))), None)
         if card is not None:
-            prose = _fit_lead_in(prose, len(card.questions))
+            prose = _fit_lead_in(_without_card_questions(prose, card), len(card.questions))
             return f"{prose}\n\n{card.fence()}" if prose else card.fence()
     if after_card:
         return _without_card_intro(prose)
@@ -370,6 +370,24 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
         return prose
     asked = next((q for body in bodies if (q := _questions_only(body))), "")
     return "\n\n".join(part for part in (prose, asked) if part)
+
+
+def _asked_words(line: str) -> str:
+    """A line as the question it asks: no markdown marks, emoji or end punctuation."""
+    plain = re.sub(r"^\s*(?:[#>]+|[-*+]|\d+[.)])\s*", "", line)
+    plain = option_value(plain.replace("*", "").replace("_", "").strip())
+    return " ".join(plain.casefold().split()).rstrip("?.:!").strip()
+
+
+def _without_card_questions(prose: str, card: ClarifyCard) -> str:
+    """The prose without a line that only asks one of the card's questions: "What will you
+    mostly use it for?" stood above the card and again as its first question (QA walk,
+    2026-12-02). A line that says more stays."""
+    asked = {_asked_words(question.question) for question in card.questions}
+    lines = [
+        line for line in prose.split("\n") if _asked_words(line) not in asked or not line.strip()
+    ]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
 def _without_card_intro(prose: str) -> str:
