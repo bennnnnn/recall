@@ -30,6 +30,16 @@ from app.modules.chemistry.condensed import condensed_smiles
         ("CH3CH2NH2", "CCN"),
         ("CH3CH2Cl", "CCCl"),
         ("CH3OCH3", "COC"),
+        # A counted CH2 bracket is the chain's own links (review of #2708).
+        ("CH3(CH2)2CH3", "CCCC"),
+        ("CH3(CH2)3OH", "CCCCO"),
+        # An OH or NH2 written mid-chain hangs on the carbon before it, never a link.
+        ("CH2OHCH3", "CCO"),
+        ("CH2OHCH2OH", "OCCO"),
+        ("CH2NH2COOH", "NCC(=O)O"),
+        ("CH3-CH2-OH", "CCO"),
+        ("HCOOH", "O=CO"),
+        ("CH3NHCH3", "CNC"),
     ],
 )
 def test_a_condensed_formula_is_its_molecule(written: str, smiles: str) -> None:

@@ -24,7 +24,7 @@ from app.models.routing_lanes import ROUTING
 
 # The structure PubChem gives a name; a miss or an outage draws nothing.
 from app.modules.chemistry.compound_lookup import structure_by_name as pubchem_structure
-from app.modules.chemistry.condensed import condensed_smiles
+from app.modules.chemistry.condensed import condensed_smiles, may_be_condensed
 from app.services.solving import VerifiedSolveBlock
 from app.services.text_normalize import collapse_ws
 
@@ -223,6 +223,8 @@ async def _condensed(name: str, settings: Settings) -> str | None:
     """The molecule a condensed formula writes, read in the SymPy pool (RDKit); None."""
     from app.core import sympy_executor
 
+    if not may_be_condensed(name):
+        return None
     try:
         return await sympy_executor.run_sympy(
             condensed_smiles, name, timeout=settings.stem_solve_timeout_seconds

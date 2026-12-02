@@ -8,15 +8,17 @@ group on the carbon before it ("CH(CH3)", "(CH3)3C" on the carbon after), "=" an
 "≡" for a double or triple bond, and the carbonyls a chain writes in line: "CO" between two
 carbons is a ketone's C=O, "CHO" an aldehyde's, "COOH" an acid's, "COO" an ester's.
 
-The reading is held to what was written: RDKit must accept the molecule, and every atom
-the formula writes, hydrogens included, must be in it, no more and no fewer. Anything else
+The reading is held to what was written: each atom carries exactly the hydrogens written on
+it (in brackets, so RDKit adds none), and RDKit must accept the molecule with every atom's
+bonds filled. A bracket of CH2 counted n times is the chain n links long (CH3(CH2)3CH3 is
+pentane), any other counted bracket that many branches ((CH3)3C), and an OH, NH2 or halogen
+hangs on the atom before it (CH2OHCH3 is ethanol). Anything else
 ("C6H5OH", a ring, a charge, an atom the grammar does not know) is None, never a guess.
 """
 
 from __future__ import annotations
 
 import re
-from collections import Counter
 
 # One piece of a chain, longest first: a carbonyl written in line, a carbon with its
 # hydrogens, a heteroatom with its hydrogens, a halogen, a bond, a bracket and its count.
@@ -25,27 +27,32 @@ _PART = re.compile(
     r"|=|#|≡|\(|\)\d*|H"
 )
 _SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
-# The atoms each in-line piece writes, as SMILES and as atoms counted.
-_PIECES: dict[str, tuple[str, dict[str, int]]] = {
-    "CH3": ("C", {"C": 1, "H": 3}),
-    "CH2": ("C", {"C": 1, "H": 2}),
-    "CH": ("C", {"C": 1, "H": 1}),
-    "C": ("C", {"C": 1}),
-    "CO": ("C(=O)", {"C": 1, "O": 1}),
-    "CHO": ("C(=O)", {"C": 1, "H": 1, "O": 1}),
-    "COOH": ("C(=O)O", {"C": 1, "O": 2, "H": 1}),
-    "COO": ("C(=O)O", {"C": 1, "O": 2}),
-    "OH": ("O", {"O": 1, "H": 1}),
-    "O": ("O", {"O": 1}),
-    "NH2": ("N", {"N": 1, "H": 2}),
-    "NH": ("N", {"N": 1, "H": 1}),
-    "N": ("N", {"N": 1}),
-    "Cl": ("Cl", {"Cl": 1}),
-    "Br": ("Br", {"Br": 1}),
-    "F": ("F", {"F": 1}),
-    "I": ("I", {"I": 1}),
-    "H": ("", {"H": 1}),
+# Each in-line piece: its atom, the hydrogens written on it, and what it carries in line
+# (a carbonyl's =O, an acid's OH). Every atom is written with its hydrogens in brackets, so
+# RDKit adds none: an atom whose bonds and written hydrogens do not fill it is refused.
+_PIECES: dict[str, tuple[str, int, str]] = {
+    "CH3": ("C", 3, ""),
+    "CH2": ("C", 2, ""),
+    "CH": ("C", 1, ""),
+    "C": ("C", 0, ""),
+    "CO": ("C", 0, "(=[O])"),
+    "CHO": ("C", 1, "(=[O])"),
+    "COOH": ("C", 0, "(=[O])[OH]"),
+    "COO": ("C", 0, "(=[O])[O]"),
+    "OH": ("O", 1, ""),
+    "O": ("O", 0, ""),
+    "NH2": ("N", 2, ""),
+    "NH": ("N", 1, ""),
+    "N": ("N", 0, ""),
+    "Cl": ("Cl", 0, ""),
+    "Br": ("Br", 0, ""),
+    "F": ("F", 0, ""),
+    "I": ("I", 0, ""),
 }
+# A piece that ends where it is written: hung on the atom before it, never a link.
+_ENDS = frozenset({"OH", "NH2", "Cl", "Br", "F", "I"})
+# A bracket of this link counted n times is the chain n links long: CH3(CH2)3CH3 is pentane.
+_LINK = "CH2"
 _BONDS = {"=": "=", "#": "#", "≡": "#"}
 _MOST_CHARS = 60
 
@@ -75,10 +82,19 @@ def _group_end(parts: list[str], start: int) -> int:
     return -1
 
 
-def _chain(parts: list[str], atoms: Counter[str]) -> str | None:
-    """The SMILES of a run of pieces, counting the atoms each writes; None if unread."""
+def _atom(part: str, hydrogens: int = 0) -> str:
+    element, own, carried = _PIECES[part]
+    count = own + hydrogens
+    shown = f"H{count}" if count > 1 else "H" if count else ""
+    return f"[{element}{shown}]{carried}"
+
+
+def _chain(parts: list[str]) -> str | None:
+    """The SMILES of a run of pieces, every atom with its written hydrogens; None if
+    unread."""
     out: list[str] = []
     leading: list[str] = []  # groups written before the carbon they are on: (CH3)3C
+    hydrogens = 0  # a hydrogen written before its atom: HC≡CH, HCOOH
     index = 0
     while index < len(parts):
         part = parts[index]
@@ -91,59 +107,59 @@ def _chain(parts: list[str], atoms: Counter[str]) -> str | None:
             if end < 0:
                 return None
             times = int(parts[end][1:] or "1")
-            inner = Counter[str]()
-            group = _chain(parts[index + 1 : end], inner)
+            inner = parts[index + 1 : end]
+            group = _chain(inner)
             if group is None or not 1 <= times <= 4:
                 return None
-            for _ in range(times):
-                atoms.update(inner)
-            branches = f"({group})" * times
-            if out:
-                out.append(branches)
+            if inner == [_LINK] and out:
+                out.append(group * times)  # the chain's own links, one after another
+            elif out:
+                out.append(f"({group})" * times)
             else:
-                leading.append(branches)
+                leading.append(f"({group})" * times)
             index = end
         elif part.startswith(")"):
             return None
+        elif part == "H":
+            if out or leading:
+                return None  # a hydrogen is written before its atom, never after
+            hydrogens += 1
+        elif part in _ENDS and out and out[-1] not in _BONDS.values():
+            out.append(f"({_atom(part, hydrogens)})")
+            hydrogens = 0
         else:
-            smiles, written = _PIECES[part]
-            atoms.update(written)
-            if part == "H" and out:
-                return None  # a hydrogen is written before its carbon (HC≡CH), never after
-            if smiles:
-                out.append(smiles + "".join(leading))
-                leading = []
+            out.append(_atom(part, hydrogens) + "".join(leading))
+            leading, hydrogens = [], 0
         index += 1
-    if leading or not out:
+    if leading or hydrogens or not out:
         return None
     return "".join(out)
+
+
+def may_be_condensed(written: str) -> bool:
+    """Whether ``written`` is written in pieces this module reads at all: no name, no word
+    ("ethanol" is PubChem's). Cheap, on the event loop, before the pool is asked."""
+    text = re.sub(r"[\s\-\u2013\u2014]", "", written.strip().translate(_SUBSCRIPTS))
+    return bool(text) and len(text) <= _MOST_CHARS and "C" in text and _split(text) is not None
 
 
 def condensed_smiles(written: str) -> str | None:
     """The SMILES of a condensed structural formula, held to every atom it writes; None
     for anything else (the module docstring)."""
     from rdkit import Chem
-    from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
-    text = written.strip().translate(_SUBSCRIPTS).replace(" ", "").replace("\u2013", "")
+    text = written.strip().translate(_SUBSCRIPTS)
+    text = re.sub(r"[\s\-\u2013\u2014]", "", text)  # spaces and single bonds drawn as dashes
     if not text or len(text) > _MOST_CHARS or "C" not in text:
         return None
     parts = _split(text)
     if parts is None:
         return None
-    atoms: Counter[str] = Counter()
-    smiles = _chain(parts, atoms)
+    smiles = _chain(parts)
     if smiles is None:
         return None
     molecule = Chem.MolFromSmiles(smiles)
-    if molecule is None:
-        return None
-    built = Counter(
-        {
-            element: int(count or 1)
-            for element, count in re.findall(r"([A-Z][a-z]?)(\d*)", CalcMolFormula(molecule))
-        }
-    )
-    if built != atoms:
+    # An atom its bonds and written hydrogens leave short is a radical: no molecule written.
+    if molecule is None or any(atom.GetNumRadicalElectrons() for atom in molecule.GetAtoms()):
         return None
     return str(Chem.MolToSmiles(molecule))
