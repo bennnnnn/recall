@@ -189,11 +189,12 @@ def test_no_claim_is_named_where_the_working_bears_it_out(reply: str) -> None:
 
 
 def test_a_card_under_an_equation_solved_for_one_name_is_its_solution() -> None:
-    """21250 / 241.67 is 87.93, carded 87.80 (u8-28, live 2026-11-27)."""
+    """21250 / 241.67 is 87.93, carded 87.80 (u8-28, live 2026-11-27). No line shows 87.80
+    once the card is put right, so no note names it (2026-12-02)."""
     reply = "$20000 + 1250 = 200\\theta + 41.67\\theta$  \n$21250 = 241.67\\theta$" + _card("87.80")
     text, notes = held_to_chains(reply, "")
     assert _card_of(text) == "87.93"
-    assert notes.corrected is not None
+    assert notes.corrected is None
 
 
 def test_a_stated_value_a_power_of_ten_off_its_own_working_stands_for_the_worked_one() -> None:
@@ -434,3 +435,37 @@ def test_a_wrong_form_never_matches_the_start_of_a_longer_number() -> None:
     reply = "$x = \\frac{6.54}{2} \\times 2 = \\frac{3.27}{1} \\times 2$  \n$y = 3.27 \\times 25$"
     chains = {chain.name: chain for chain in read_chains(reply, "").chains}
     assert abs(chains["y"].value - 81.75) < 1e-9
+
+
+def test_a_rounding_carried_into_a_card_no_line_shows_is_put_right_without_a_note() -> None:
+    """The working ends "T = 92.4 min" and the card said 92.40: set to the chain's 92.42, the
+    note "not 92.40 min" named a number the student never saw (physics round g03 and the
+    CaCO₃ walkthrough, 2026-12-02)."""
+    reply = (
+        "$T = \\frac{2\\pi(6.77 \\times 10^{6})}{7671}$  \n$T = 5545\\,\\mathrm{s}$  \n"
+        "$T = \\frac{5545}{60}\\,\\mathrm{min}$  \n$T = 92.4\\,\\mathrm{min}$"
+        + _card("92.40\\,\\mathrm{min}")
+    )
+    text, notes = held_to_chains(reply, "")
+    assert _card_of(text) == "92.42\\,\\mathrm{min}"
+    assert notes.corrected is None
+    assert "92.40" not in text
+
+
+def test_a_slip_is_named_but_never_the_card_value_the_student_no_longer_sees() -> None:
+    text, notes = held_to_chains(_HEAT + _card("2.41 \\times 10^{-4}\\,\\mathrm{W}"), "")
+    assert _card_of(text) == "0.24\\,\\mathrm{W}"
+    assert notes.corrected is not None and "slips at" in notes.corrected
+    assert ", not $" not in notes.corrected
+
+
+def test_a_corrected_value_the_student_still_reads_is_named() -> None:
+    """The old value said again in a table row the closing lines keep as written: the note
+    says what it was."""
+    reply = (
+        "$T = \\frac{5545}{60}\\,\\mathrm{min}$  \n$T = 92.4\\,\\mathrm{min}$"
+        + _card("92.40\\,\\mathrm{min}")
+        + "\n\n| quantity | value |\n|---|---|\n| T | 92.40 min |"
+    )
+    _text, notes = held_to_chains(reply, "")
+    assert notes.corrected is not None and "not $92.40" in notes.corrected

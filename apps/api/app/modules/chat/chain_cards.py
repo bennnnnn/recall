@@ -11,6 +11,12 @@ than the rule shows it (56.6 for 56.58) takes the value too, with no note, so th
 it once (``card_numbers``): only when the chain knows the value more finely than the card,
 and only under the rule's own precision, never one the question asks for.
 
+A note names a card's old value only where the student still sees it: once the card is set
+to the chain's value, and the closing lines with it, "not 250.20 g" named a number written
+nowhere on the screen (feature walkthrough and the physics round, 2026-12-02). A slip is
+named still, since its step is in the working; a rounding carried that no line shows says
+nothing.
+
 When in doubt, nothing changes. A card and its chain are compared only when the card writes
 exactly the unit its chain last wrote (the same unit, the same prefix), read for certain, or
 neither writes one: a card in kJ under a chain in J, in °C under one in K, or in rad/s, %
@@ -41,6 +47,8 @@ from app.modules.chat.working_chain import (
 from app.modules.chat.working_claims import Claim
 from app.modules.chat.working_numbers import shown_like, shown_number
 from app.modules.chat.working_units import quantity_unit, unit_after
+from app.services.answer_fence import ANSWER_FENCE_LANGS
+from app.services.md_fence_scan import iter_fences
 from app.services.rounding_rule import RULE, Precision, number_latex
 
 # Why a card changed: a slip carried into it, or rounding carried.
@@ -89,7 +97,7 @@ def held_to_chains(
     for fix in reversed(fixes):
         text = _applied(text, fix)
     notes = ChainNotes(
-        _corrected_note(fixes), _slip_note(reading.chains), _claim_note(reading.claims)
+        _corrected_note(fixes, text), _slip_note(reading.chains), _claim_note(reading.claims)
     )
     return text, notes
 
@@ -225,13 +233,36 @@ def _applied(text: str, fix: Corrected) -> str:
     return f"{text[:body_end]}{tail}{text[closing:]}"
 
 
-def _corrected_note(fixes: list[Corrected]) -> str | None:
-    """One closing line naming each corrected card and the slip it carried, if any."""
-    said = [fix for fix in fixes if fix.kind]
+def _still_shown(text: str, said: str) -> bool:
+    """Whether the student still reads ``said`` in ``text``: in its prose or a card, as
+    written, never in a picture's data."""
+    plain = plain_arithmetic(said.replace("−", "-")) or said
+    wrong = repeats({said, plain})
+    shown = [
+        fence for fence in iter_fences(text) if fence.opener.lang.lower() not in ANSWER_FENCE_LANGS
+    ]
+    start = 0
+    for fence in shown:
+        if wrong.search(text[start : fence.start]):
+            return True
+        start = fence.end
+    return wrong.search(text[start:]) is not None
+
+
+def _corrected_note(fixes: list[Corrected], text: str) -> str | None:
+    """One closing line naming each corrected card and the slip it carried, if any; the card's
+    old value only when the student still sees it (the module docstring)."""
+    said = [
+        fix
+        for fix in fixes
+        if fix.kind == SLIP or (fix.kind == DRIFT and _still_shown(text, fix.said))
+    ]
     if not said:
         return None
     values = "; ".join(
-        f"${fix.name} = {fix.shown}{fix.unit_tex}$, not ${fix.said}{fix.unit_tex}$" for fix in said
+        f"${fix.name} = {fix.shown}{fix.unit_tex}$"
+        + (f", not ${fix.said}{fix.unit_tex}$" if _still_shown(text, fix.said) else "")
+        for fix in said
     )
     slips = list(dict.fromkeys(f"${fix.slip}$" for fix in said if fix.kind == SLIP and fix.slip))
     if slips:
