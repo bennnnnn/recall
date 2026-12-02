@@ -25,7 +25,7 @@ import {
   SCANNER_SHUTTER_PX,
   SCANNER_SUBJECT_SWITCHER_PX,
   SCANNER_TOP_CONTROL_PX,
-} from "@/lib/math/scannerRegion";
+} from "@/features/scanner/model/scannerRegion";
 import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
 import { Radius } from "@/lib/theme/radius";
 import type { ScannerCameraStatus } from "@/features/scanner/model/cameraStatus";

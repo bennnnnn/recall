@@ -1,6 +1,6 @@
 import { Image, StyleSheet, View } from "react-native";
 
-import type { ScanRegion } from "@/lib/math/scannerRegion";
+import type { ScanRegion } from "@/features/scanner/model/scannerRegion";
 import { useTheme } from "@/lib/theme/colors";
 
 type Props = {

@@ -26,7 +26,7 @@ jest.mock("@/lib/share/file", () => ({ ...jest.requireActual("@/lib/share/file")
 
 import { Platform, Share } from "react-native";
 
-import { presentShareSheet } from "@/lib/share/text";
+import { presentLinkShareSheet, presentShareSheet } from "@/lib/share/text";
 
 const { writeAsStringAsync } = jest.requireMock<{ writeAsStringAsync: jest.Mock }>("expo-file-system/legacy");
 const { shareLocalFile } = jest.requireMock<{ shareLocalFile: jest.Mock }>("@/lib/share/file");
@@ -86,6 +86,23 @@ describe("share sheet", () => {
     await presentShareSheet({ message: "x".repeat(length), title: "Long chat" });
     expect(Share.share).toHaveBeenCalledTimes(1);
     expect(shareLocalFile).not.toHaveBeenCalled();
+  });
+
+  it("shares a link on iOS as the one item, so Copy copies the link", async () => {
+    await presentLinkShareSheet({ url: "https://recall.example/s/abc", title: "My chat" });
+    expect(Share.share).toHaveBeenCalledWith(
+      { url: "https://recall.example/s/abc" },
+      { subject: "My chat" },
+    );
+  });
+
+  it("puts a link under its title on Android, which has one text field", async () => {
+    platform.OS = "android";
+    await presentLinkShareSheet({ url: "https://recall.example/s/abc", title: "My chat" });
+    expect(Share.share).toHaveBeenCalledWith(
+      { message: "My chat\nhttps://recall.example/s/abc", title: "My chat" },
+      { dialogTitle: "My chat" },
+    );
   });
 
   it("rejects an empty payload instead of opening a blank sheet", async () => {

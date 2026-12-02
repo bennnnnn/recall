@@ -4,7 +4,7 @@ import { useState } from "react";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
 import { isPadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboardSymbols";
+import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
 import { clipboardIsImageOnly } from "@/lib/clipboard";
 
 jest.mock("@/lib/clipboard", () => ({

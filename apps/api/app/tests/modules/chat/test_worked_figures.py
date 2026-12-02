@@ -2,9 +2,10 @@
 
 phys30 (2026-11-16): "29.008 N" on a card. Review of the first fix: rounding from the
 working rewrote exact values on every worked block ("6185 students" became 6190, "3 groups
-of 40 from 130" became 3.25): a whole number stays whole, and nothing is ever replaced by the
-working's value. The owner's standard (2026-11-18): two decimal places, zeros kept, at
-least three figures, every subject.
+of 40 from 130" became 3.25): a whole number stays whole. The owner's standard (2026-11-18):
+two decimal places, zeros kept, at least three figures, every subject; a decimal card the
+working's last line writes more finely takes that value first, so the zeros are never padding
+over digits the working has (physics QA round, 2026-12-01).
 """
 
 from __future__ import annotations
@@ -13,7 +14,8 @@ import re
 
 import pytest
 
-from app.modules.chat.worked_figures import card_answer
+from app.modules.chat.worked_asks import fitted
+from app.modules.chat.worked_figures import card_answer, finer_answer
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import Answer, assemble, read_record
 
@@ -81,11 +83,80 @@ def test_a_card_outside_physics_follows_the_rule_and_keeps_its_counts(
     assert re.search(rf"(?<![\d.]){re.escape(shown)}(?![\d.])", card), card
 
 
-def test_a_physics_card_never_takes_the_working_s_value() -> None:
+def test_a_physics_card_rounds_its_working_s_value_once() -> None:
+    """Under the two-places rule a card of 3.2 N padded to 3.20 N gave figures the working
+    contradicts; the card rounds the working's 3.2439 once, as ``card_numbers`` does for any
+    card it can still read as a rounding (physics QA round, 2026-12-01: "ω ≈ 31.416 rad/s"
+    carded 31.40 rad/s, and "T = 5547.1 s" carded 92.50 min for 92.45)."""
     text = _rendered(
         ["substitution: T = 3.2439\\,\\mathrm{N}", "answer: T | 3.2 | N"], physics=True
     )
-    assert "3.24" not in text.split("**Answer**")[-1]
+    assert "3.24" in text.split("**Answer**")[-1]
+
+
+@pytest.mark.parametrize(
+    ("last", "value", "unit", "card"),
+    [
+        ("\\omega \\approx 31.416\\,\\text{rad/s}", "31.4", "rad/s", "31.416"),
+        ("T = 5547.1\\,\\mathrm{s}", "92.5", "min", "92.4517"),
+        ("v \\approx 12.566\\,\\text{m/s}", "12.6", "m/s", "12.566"),
+        # Review of #2679: the value after the last relation, never an earlier one's; a value
+        # of 10⁴ or more keeps every digit before the point.
+        (
+            "v = r\\omega = 0.40 \\times 31.416 \\approx 12.566\\,\\text{m/s}",
+            "12.6",
+            "m/s",
+            "12.566",
+        ),
+        ("T = 2 \\times 3.1416 \\times 883 \\approx 5547.6\\,\\mathrm{s}", "92.5", "min", "92.46"),
+        ("E = 45678.27\\,\\mathrm{J}", "45678.3", "J", "45678.27"),
+        ("E = 45678.25\\,\\mathrm{J}", "45678.3", "J", "45678.25"),
+        ("E = 1234567.89\\,\\mathrm{J}", "1234567.9", "J", "1234567.89"),
+        ("t = 761300.4\\,\\mathrm{s}", "12688.3", "min", "12688.34"),
+        # As written: a value the working does not round to, another kind, a count, an
+        # exact form, money, the same value.
+        ("x = 4.6\\,\\mathrm{m}", "4.0", "m", "4.0"),
+        ("x = 3.512\\,\\mathrm{s}", "3.5", "m", "3.5"),
+        ("n = 4.6", "5", "", "5"),
+        ("\\omega = 10\\pi", "31.4", "rad/s", "31.4"),
+        ("C = 12.344", "12.3", "dollars", "12.3"),
+        ("C = 12.344\\,\\text{dollars}", "12.34", "dollars", "12.34"),
+        ("C = 12.344\\,\\text{USD}", "12.34", "USD", "12.34"),
+        ("a = 2.5\\,\\mathrm{m/s^2}", "2.5", "m/s^2", "2.5"),
+    ],
+)
+def test_a_card_takes_the_value_its_working_ends_on_more_finely(
+    last: str, value: str, unit: str, card: str
+) -> None:
+    assert finer_answer(Answer(symbol="x", value=value, unit=unit), [last]).value == card
+
+
+def test_a_ph_keeps_its_concentration_s_figures() -> None:
+    """A pH's decimals are the figures of the concentration it came from: the working's
+    2.8761 never replaces a card of 2.88 (review of #2679)."""
+    answer = Answer(symbol="pH", value="2.88", unit="")
+    assert finer_answer(answer, ["pH = -\\log(1.33\\times10^{-3}) = 2.8761"]) == answer
+
+
+def test_a_part_worked_in_stages_rounds_its_last_stage_s_value() -> None:
+    """Review of #2679: a part whose working runs in stages (a circumference, then the
+    period from it) padded 92.5 min to 92.50 for a working of 5547.6 s (92.46 min)."""
+    block = [
+        "required: v | orbital speed",
+        "required: T | period",
+        "formula: Orbital speed | v = \\sqrt{\\frac{GM}{r}}",
+        "substitution: v = \\sqrt{\\frac{3.98\\times10^{14}}{6.77\\times10^{6}}} = 7667.6\\,\\mathrm{m/s}",
+        "answer: v | 7667.6 | m/s",
+        "formula: Circumference | C = 2\\pi r",
+        "substitution: C = 2\\pi(6.77\\times10^{6}) = 4.2537\\times10^{7}\\,\\mathrm{m}",
+        "formula: Period | T = \\frac{C}{v}",
+        "substitution: T = \\frac{4.2537\\times10^{7}}{7667.6} = 5547.6\\,\\mathrm{s}",
+        "answer: T | 92.5 | min",
+    ]
+    solution = fitted([record for line in block if (record := read_record(line)) is not None])
+    assert solution.parts[-1].then, "the period's part is worked in stages"
+    text = render_worked(solution, WorkedLayout(law_heading=True))
+    assert "92.46" in text and "92.50" not in text
 
 
 @pytest.mark.parametrize("unit", ["$", "dollars", "USD", "€", "£", "cents", "\\$"])
@@ -151,6 +222,24 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
     answer = Answer(symbol="F", value="1.23456789", unit="N")
     assert card_answer(answer, (0, 30)) == answer
     assert card_answer(answer, (40, -1)) == answer
+
+
+def test_a_card_in_parts_rounds_its_part_s_working_too() -> None:
+    """Review of #2679: the two live repros were questions in parts, which render each
+    part's card apart from the one-part path."""
+    text = _rendered(
+        [
+            "part: a | Angular speed",
+            "substitution: \\omega \\approx 31.416\\,\\text{rad/s}",
+            "answer: \\omega | 31.4 | rad/s",
+            "part: b | Linear speed",
+            "substitution: v \\approx 12.566\\,\\text{m/s}",
+            "answer: v | 12.6 | m/s",
+        ],
+        physics=True,
+    )
+    assert "31.42" in text and "12.57" in text
+    assert "31.40" not in text and "12.60" not in text
 
 
 @pytest.mark.parametrize(

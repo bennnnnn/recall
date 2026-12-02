@@ -2,7 +2,7 @@ import { isMathLike } from "@/lib/math/normalizeImplicit";
 import {
   isMostlyProsePaste,
   pastedDeltaLooksLikeMath,
-} from "@/lib/math/pasteNormalize";
+} from "@/lib/math/keyboard/pasteNormalize";
 
 const MATH_FENCE = /```(?:math|geometry|graph|answer)\b/i;
 const MATH_MARKERS = /\$|\\(?:frac|sqrt|sum|int|lim|pi|times|div|leq|geq|neq|sin|cos|tan)|[√π∞≤≥≠×÷]/;

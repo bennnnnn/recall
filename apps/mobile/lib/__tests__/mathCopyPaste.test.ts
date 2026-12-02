@@ -1,5 +1,5 @@
 import { extractPrimaryCopyText } from "@/lib/copyBlock";
-import { normalizePastedMath } from "@/lib/math/pasteNormalize";
+import { normalizePastedMath } from "@/lib/math/keyboard/pasteNormalize";
 import { formatAssistantMathExpr, formatMathExpr } from "@/lib/math/formatInput";
 
 function copyPaste(latex: string): { copied: string; pasted: string } {

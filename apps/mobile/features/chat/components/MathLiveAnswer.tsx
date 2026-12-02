@@ -8,7 +8,7 @@ import { MathText, mathHeight } from "@/components/rich/MathText";
 import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/MathDraftPreview";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { ACCENTS } from "@/lib/theme/accent";
-import { DRAFT_TEXT_SIZE } from "@/lib/math/draftText";
+import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 import { liveAnswer } from "@/lib/math/live/answer";
 import { MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
 import { Space } from "@/lib/theme/space";

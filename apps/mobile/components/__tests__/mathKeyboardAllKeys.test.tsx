@@ -3,9 +3,9 @@ import { createRoot, type JsonNode } from "test-renderer";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { MathKeyboardBar } from "@/features/chat/components/MathKeyboardBar";
-import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboardSymbols";
-import { MATH_PAD_KEYS } from "@/lib/math/keyboardCatalog";
-import { spliceMathBackspace } from "@/lib/math/draftSlots";
+import { MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, autoAdvanceNextEmptySlot, caretStepRight, spliceMathInsert, tapAdvancesToNextSlot, type MathKeyboardSymbol } from "@/lib/math/keyboard/symbols";
+import { MATH_PAD_KEYS } from "@/lib/math/keyboard/catalog";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { appendConverterDigit, CONVERTER_DEFAULT_DIGITS } from "@/features/chat/model/unitConverter";
 
 // A command glued to its argument (`mathbbN`, `mathrmi`) is a leak too: no trailing \b.

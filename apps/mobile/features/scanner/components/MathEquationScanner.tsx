@@ -41,7 +41,7 @@ import {
   regionsClose,
   scanChromeInset,
   type ScanRegion,
-} from "@/lib/math/scannerRegion";
+} from "@/features/scanner/model/scannerRegion";
 import {
   cropScanImage,
   measureScanImage,

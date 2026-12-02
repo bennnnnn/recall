@@ -3,7 +3,7 @@
  * and read here: the phone's evaluator must give the server's number for every case.
  */
 import fixture from "../../../../../docs/fixtures/formula_tree_cases.json";
-import { compileFormula, evaluateFormula } from "@/lib/formula/tree";
+import { compileFormula, evaluateFormula } from "@/lib/money/formulaTree";
 
 type Case = { id: string; tree: unknown; values: Record<string, number>; expected: number | null };
 

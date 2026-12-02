@@ -8,7 +8,7 @@ import { ChatMessageImage } from "@/features/attachments/components/ChatMessageI
 import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
-import { sentMessageShowsMathPreview } from "@/lib/math/draftText";
+import { sentMessageShowsMathPreview } from "@/lib/math/keyboard/draftText";
 import { useAttachmentIndexed } from "@/features/attachments/hooks/useAttachmentIndexed";
 import { attachmentDisplayName, PASTED_TEXT_FILE_NAME } from "@/features/attachments/model/pastedText";
 import { Message } from "@/lib/api";

@@ -3,8 +3,8 @@ import { AccessibilityInfo, Keyboard, Platform, type TextInputInstance } from "r
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useMathPadField } from "@/features/chat/hooks/useMathPadField";
-import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboardSymbols";
-import { symbolA11yLabel } from "@/lib/math/keyboardCatalog";
+import { MATH_KEYBOARD_SYMBOLS } from "@/lib/math/keyboard/symbols";
+import { symbolA11yLabel } from "@/lib/math/keyboard/catalog";
 
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
