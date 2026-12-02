@@ -137,6 +137,10 @@ _ABOUT = re.compile(
 _EQUATION = re.compile(r"^[^{}]*?(?<![<>!\\])=")
 
 
+# A value that opens with a number, or sets or approximates something itself.
+_SAYS_ITSELF = re.compile(r"^\s*-?\d|=|\\approx|≈")
+
+
 def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     """The value with its unit in maths, and a note after it in brackets: a short label
     ("east") stays on the card, and a remark ("about 1.20√(gh); option A gives …") goes
@@ -171,7 +175,10 @@ def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     # Physics' card holds the value its law heads (``law_heading``), but a value in symbols is
     # a result only beside what it is: "u^2 + 2as" alone carded a derivation of v² = u² + 2as
     # (physics QA round, 2026-12-01).
-    bare = layout.law_heading and not in_symbols(tex)
+    # A number with a unit or a side ("20 N", "12.5 east") or a value that already says
+    # what it is ("v_{f} = 12", "v \\approx 3.2") stays as it was.
+    expression = in_symbols(tex) and not _SAYS_ITSELF.search(tex)
+    bare = layout.law_heading and not expression
     shown = value if bare or not symbol or equation else f"{symbol} = {value}"
     if about is not None:
         shown = f"{shown} \\approx {about['number']}{unit_tex(about['unit'] or answer.unit)}"

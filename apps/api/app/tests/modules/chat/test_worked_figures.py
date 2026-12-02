@@ -159,6 +159,11 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
         ("v^2 | u^2 + 2as |", "$v^2 = u^2 + 2as$"),
         ("I | \\frac{1}{2}MR^2 |", "$I = \\frac{1}{2}MR^2$"),
         ("a | 2.5 | m/s^2", "$2.50\\,\\mathrm{m/s²}$"),
+        # Review of #2681: a value that already says what it is, or a number with its own
+        # unit, is never given its symbol again.
+        ("F_{net} | F_{net} = ma |", "$F_{net} = ma$"),
+        ("v | v \\approx 3.2 | m/s", "$v \\approx 3.2$"),
+        ("F | 20 N |", "$20 N$"),
     ],
 )
 def test_a_physics_card_in_symbols_keeps_what_it_is(answer: str, card: str) -> None:
