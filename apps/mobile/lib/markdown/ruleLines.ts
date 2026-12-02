@@ -16,6 +16,11 @@ import { fencedLines } from "@/lib/fence/scan";
  */
 const DASH_LINE = /^ {0,3}-{3,}[ \t]*$/;
 
+/** Whether `line`, under `above`, is dashes that would underline it as a heading. */
+export function isRuleUnderText(above: string, line: string): boolean {
+  return Boolean(above.trim()) && DASH_LINE.test(line);
+}
+
 export function dashesAreRules(content: string): string {
   if (!content.includes("-")) return content;
   const lines = content.split("\n");
@@ -23,9 +28,7 @@ export function dashesAreRules(content: string): string {
   const out: string[] = [];
   for (const [index, line] of lines.entries()) {
     const before = index > 0 ? lines[index - 1]! : "";
-    if (!fenced[index] && !fenced[index - 1] && DASH_LINE.test(line) && before.trim()) {
-      out.push("");
-    }
+    if (!fenced[index] && !fenced[index - 1] && isRuleUnderText(before, line)) out.push("");
     out.push(line);
   }
   return out.join("\n");

@@ -5,6 +5,7 @@ import { parseFenceLang } from "@/lib/codeHighlight";
 import { fenceIdForLang, isMathFenceLang } from "@/lib/fence/registry";
 import { fenceAfterLine, readFenceMarker } from "@/lib/fence/scan";
 import { preprocessMarkdown, splitInlineMath } from "@/lib/markdown/preprocess";
+import { lawHeading, workoutHeading } from "@/lib/markdown/workoutSection";
 import { fenceToCopyText } from "@/lib/markdown/plain";
 import { looksLikePipeRow } from "@/lib/markdown/streamTableHold";
 import { latexToHtmlSvg } from "@/lib/math/svgMath";
@@ -112,11 +113,19 @@ export async function markdownToStructuredPrintHtml(title: string, markdown: str
   return wrapPrintDocument(title, body);
 }
 
+/** A bold heading alone on its line ("**Substitution**", "**Formula:**"). */
+const BOLD_LINE = /^\*\*([^*\n]+)\*\*\s*$/;
+
 /**
- * A worked section's heading alone on its line ("**Substitution**", "**Formula:**"): the app
- * draws each line under it as a row of its own (`workoutSectionParts`).
+ * Whether a paragraph opens with a worked section's heading, whose lines the app draws as
+ * rows of their own (`workoutSectionParts`): a section's fixed name, or a law's name over a
+ * line of maths, by the app's own rule.
  */
-const SECTION_HEADING_LINE = /^\*\*[^*\n]+\*\*:?\s*$/;
+function isWorkedSection(lines: string[]): boolean {
+  const title = BOLD_LINE.exec(lines[0]?.trim() ?? "")?.[1];
+  if (!title || lines.length < 2) return false;
+  return workoutHeading(title) != null || lawHeading(title, lines[1] ?? "") != null;
+}
 
 /**
  * A paragraph's lines as one `<p>`: soft breaks join with a space; a line ending in two spaces
@@ -126,7 +135,7 @@ const SECTION_HEADING_LINE = /^\*\*[^*\n]+\*\*:?\s*$/;
  * 2026-12-02).
  */
 function paragraphHtml(lines: string[]): string {
-  const section = lines.length > 1 && SECTION_HEADING_LINE.test(lines[0]?.trim() ?? "");
+  const section = isWorkedSection(lines);
   const runs: string[][] = [[]];
   for (const line of lines) {
     const hardBreak = section || / {2,}$|\\$/.test(line);

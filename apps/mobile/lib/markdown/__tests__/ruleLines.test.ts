@@ -1,5 +1,6 @@
 import { markdownItInstance } from "@/lib/markdown/parser";
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
+import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
 import { dashesAreRules } from "@/lib/markdown/ruleLines";
 
 /** The block tokens markdown-it reads the text as, after the phone's preprocessing. */
@@ -32,7 +33,21 @@ describe("dashesAreRules", () => {
     expect(dashesAreRules("Total\n===")).toBe("Total\n===");
   });
 
-  it("keeps a table whole when its divider row is dashes", () => {
-    expect(blocks("| a | b |\n| --- | --- |\n| 1 | 2 |")).toEqual([]);
+  it("runs after the tables, so a dash line between two table rows stays their debris", () => {
+    const tokens = markdownItInstance.parse(preprocessMarkdown("| a | b |\n---\n| 1 | 2 |"), {});
+    expect(tokens.some((token) => token.type === "table_open")).toBe(true);
+    expect(tokens.some((token) => token.type === "hr")).toBe(false);
+  });
+
+  it("draws a streamed dash line as a rule before its next line arrives", () => {
+    // The tail's first line is the dashes; the closed text's last line is the working.
+    const reply = "The current through R1:\n\n$I_1 = 3\\,\\text{A}$\n---";
+    let cache: Parameters<typeof preprocessMarkdownForStream>[1] = null;
+    let prepared = "";
+    for (let end = 1; end <= reply.length; end += 1) {
+      ({ prepared, cache } = preprocessMarkdownForStream(reply.slice(0, end), cache));
+    }
+    const types = markdownItInstance.parse(prepared, {}).map((token) => token.type);
+    expect(types).not.toContain("heading_open");
   });
 });

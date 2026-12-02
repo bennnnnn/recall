@@ -15,6 +15,7 @@ import { displayDollarPairEnd, displayDollarsMayOpen } from "@/lib/markdown/disp
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { readInlineMathSpan, startsPriceRange } from "@/lib/markdown/inlineMath";
 import { breaksBefore, separateLeadLines } from "@/lib/markdown/leadLines";
+import { isRuleUnderText } from "@/lib/markdown/ruleLines";
 import { codeNotation } from "@/lib/markdown/notationSpans";
 import { fenceReplTranscripts } from "@/lib/markdown/replTranscript";
 import { holdBackPendingTableHeader } from "@/lib/markdown/streamTableHold";
@@ -188,7 +189,11 @@ export function presentStreamTail(
   above = "",
 ): string {
   if (!tail) return tail;
-  const gap = !presented && breaksBefore(above, tail.split("\n", 1)[0]!, workedAbove) ? "\n" : "";
+  const first = tail.split("\n", 1)[0]!;
+  // Dashes under the closed text's last line are a rule, as `dashesAreRules` makes them once
+  // they close: streamed, the working above them showed as a heading until the next line.
+  const rule = isRuleUnderText(above, first);
+  const gap = rule || (!presented && breaksBefore(above, first, workedAbove)) ? "\n" : "";
   return gap + presentOpenTail(tail, presented, workedAbove);
 }
 
