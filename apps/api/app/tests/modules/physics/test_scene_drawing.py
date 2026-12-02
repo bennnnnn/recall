@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
+from app.modules.physics.scene_drawing import figure_read
 from app.modules.physics.scene_drawing.build import physics_fences, scene_fences
 
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")
@@ -296,3 +298,37 @@ def test_a_statement_not_asked_to_be_seen_is_not_read_with_a_question() -> None:
     described = _scene(scene="projectile", values={"speed": "25 m/s", "angle": "60°"})
     assert scene_fences([described], [question], asked=False) == []
     assert _types(scene_fences([described], [question], asked=True)) == ["projectile_motion"]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    ("question", "block", "drawn"),
+    [
+        (
+            "A ball is thrown at 25 m/s at 60° above the horizontal.",
+            {"kind": "scene", "scene": "projectile", "values": {"speed": "25 m/s", "angle": "60°"}},
+            "projectile_motion",
+        ),
+        (
+            "A double pendulum with 1 m arms swings.",
+            {"kind": "scene", "scene": "pendulum", "values": {"length": "1 m"}},
+            "pendulum",
+        ),
+    ],
+)
+async def test_the_figure_read_reads_a_setup_with_its_question_only_when_asked_to_see(
+    monkeypatch: pytest.MonkeyPatch, question: str, block: dict[str, Any], drawn: str
+) -> None:
+    """The figure read's teaching picture (``asked=False``) is built under every contract
+    but was never asked for: its statement is not read with the scene's question, so a
+    setup the readers misread with one (a double pendulum read as a simple one) is drawn
+    only on the student's own request (review of #2677)."""
+
+    async def read(settings: Settings, text: str, earlier: Any, *, asked: bool) -> Any:
+        return [block]
+
+    monkeypatch.setattr(figure_read, "read_physics_picture", read)
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert await figure_read.draw_physics_figure(question, [], settings, asked=False) is None
+    fence = await figure_read.draw_physics_figure(question, [], settings, asked=True)
+    assert fence is not None and _types([fence]) == [drawn]
