@@ -78,6 +78,19 @@ def test_a_calculation_nothing_verified_gets_the_block(
         ("I have 3 meetings today, can you help me plan?", None, {}),
         # Taught: the lesson lays itself out.
         ("Teach me Ohm's law with an example: 2 A through 5 ohms", "physics", {}),
+        # A choice between options: its options are no parts (maths QA round, 2026-12-02).
+        (
+            "An angle at the centre of a circle is 110°. The angle at the circumference "
+            "standing on the same arc is:\nA) 55°\nB) 110°\nC) 220°\nD) 70°",
+            "math",
+            {},
+        ),
+        (
+            "A car speeds up from 0 to 20 m/s in 4 s. What is its acceleration?\n"
+            "A) 4 m/s²\nB) 5 m/s²\nC) 80 m/s²\nD) 16 m/s²",
+            "physics",
+            {},
+        ),
     ],
 )
 def test_other_turns_get_no_block(

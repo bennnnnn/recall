@@ -10,6 +10,9 @@ still answers a question that asks no calculation in prose; the contract says so
 
 Physics lays the block out as its verified replies are laid out (``WorkedLayout``).
 
+A question with options to choose one of (``school_question.option_choice``) asks for a
+choice, not a value: it gets no block, and its options are never laid out as its parts.
+
 A message that only states the student's own results and asks whether they are right ("My
 answers: 1) 1 mol 2) 110 g. Did I get them right?") asks for no new value: it gets no block,
 and the reply compares each result with the right one (``RESULT_CHECK_CONTRACT``). A new
@@ -35,7 +38,7 @@ from app.modules.chat.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.turn_reading.question_kinds import is_science_question
-from app.modules.turn_reading.school_question import is_school_exercise
+from app.modules.turn_reading.school_question import is_school_exercise, option_choice
 from app.modules.turn_reading.turn import current_turn_reading, teaching_of
 from app.modules.turn_reading.vector_notation import writes_column_vectors
 from app.services.question_parts import labelled_part_texts
@@ -68,6 +71,11 @@ def worked_layout(
     if not settings.worked_layout_enabled or answered or lightweight or several_requests:
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
+        return None
+    if option_choice(content):
+        # A question with options to choose from asks for a choice, which the block's
+        # contract answers as usual: its options were laid out as four lettered parts, each
+        # worked to 55° and none named as the answer (maths QA round, 2026-12-02).
         return None
     figures, places, _ = asked_rounding(content)
     _stem, parts = labelled_part_texts(content)
