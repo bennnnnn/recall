@@ -114,20 +114,34 @@ export function QuizCard({ content }: Props) {
         disabled={attempt.picked === null || attempt.checked}
       />
       {shown !== null ? (
-        <View
-          style={[s.result, stale && s.stale]}
-          accessibilityLiveRegion="polite"
-          // The faded result is of an earlier pick: a screen reader skips it.
-          accessibilityElementsHidden={stale}
-          importantForAccessibility={stale ? "no-hide-descendants" : "auto"}
-          testID="quiz-result"
-        >
-          <Text style={s.verdict}>
-            {correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}
-          </Text>
-          <Explanation text={quiz.explanation} s={s} />
-        </View>
+        <QuizResult correct={correct} stale={stale} explanation={quiz.explanation} s={s} />
       ) : null}
+    </View>
+  );
+}
+
+/** The verdict and why; faded, and hidden from screen readers, when it is an earlier pick's. */
+function QuizResult({
+  correct,
+  stale,
+  explanation,
+  s,
+}: {
+  correct: boolean;
+  stale: boolean;
+  explanation: string;
+  s: Styles;
+}) {
+  return (
+    <View
+      style={[s.result, stale && s.stale]}
+      accessibilityLiveRegion="polite"
+      accessibilityElementsHidden={stale}
+      importantForAccessibility={stale ? "no-hide-descendants" : "auto"}
+      testID="quiz-result"
+    >
+      <Text style={s.verdict}>{correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}</Text>
+      <Explanation text={explanation} s={s} />
     </View>
   );
 }

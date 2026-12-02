@@ -105,10 +105,7 @@ export function MermaidBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              scrollEnabled={clipped || wide}
-              nestedScrollEnabled={clipped || wide}
-              showsVerticalScrollIndicator={clipped}
-              showsHorizontalScrollIndicator={wide}
+              {...scrollProps(clipped, wide)}
               bounces={false}
               overScrollMode="never"
               style={s.webview}
@@ -132,6 +129,16 @@ export function MermaidBlock({ content }: Props) {
       )}
     </VisualCard>
   );
+}
+
+/** A taller diagram scrolls down and a wider one, kept readable, sideways. */
+function scrollProps(clipped: boolean, wide: boolean) {
+  return {
+    scrollEnabled: clipped || wide,
+    nestedScrollEnabled: clipped || wide,
+    showsVerticalScrollIndicator: clipped,
+    showsHorizontalScrollIndicator: wide,
+  };
 }
 
 /** The diagram as written (source view, Copy), and as the card draws it (`displayLabels`). */

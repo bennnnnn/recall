@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import {
-  AccessibilityInfo,
-  findNodeHandle,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,7 +7,6 @@ import {
   useWindowDimensions,
   View,
   type HostInstance,
-  type ScrollViewInstance,
 } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
@@ -27,6 +24,7 @@ import type { IconName } from "../icons/names";
 import { IconSize } from "../icons/sizes";
 import { Overlay, useOverlayProgress } from "./Overlay";
 import { placePopover, type Rect } from "./placement";
+import { useMenuOpening } from "./useMenuOpening";
 
 type MenuItem = {
   key: string;
@@ -107,9 +105,6 @@ function MenuCard({
   const [anchor, setAnchor] = useState<Rect | null>(null);
   const [waitedForAnchor, setWaitedForAnchor] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
-  const firstRowRef = useRef<HostInstance>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const selectedY = useRef<number | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -127,15 +122,6 @@ function MenuCard({
   const hasAnchor = anchorPoint != null || anchorRef != null;
   const ready = !hasAnchor || anchor != null || waitedForAnchor;
 
-  useEffect(() => {
-    if (!visible || !ready) return;
-    const frame = requestAnimationFrame(() => {
-      const tag = findNodeHandle(firstRowRef.current);
-      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, ready]);
-
   const estimatedHeight =
     items.reduce((sum, entry) => sum + (entry === "separator" ? Space.xs + 1 : ROW_HEIGHT), 0) +
     (title ? ROW_HEIGHT - Space.xs : 0) +
@@ -148,20 +134,9 @@ function MenuCard({
     insets,
   });
 
-  // Rows that still scroll (a card taller than the screen) say so: the bar shows, flashes
-  // once, and the current choice is scrolled into view.
-  const scrolls = contentHeight != null && contentHeight > placement.maxHeight + 1;
-  useEffect(() => {
-    if (!visible || !ready || !scrolls) return;
-    const frame = requestAnimationFrame(() => {
-      const y = selectedY.current;
-      if (y != null && y + ROW_HEIGHT > placement.maxHeight) {
-        scrollRef.current?.scrollTo({ y: Math.max(0, y - placement.maxHeight / 2), animated: false });
-      }
-      scrollRef.current?.flashScrollIndicators?.();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, ready, scrolls, placement.maxHeight]);
+  const { firstRowRef, scrollRef, scrolls, onSelectedLayout } = useMenuOpening({
+    visible, ready, contentHeight, maxHeight: placement.maxHeight, rowHeight: ROW_HEIGHT,
+  });
 
   const cardStyle = useAnimatedStyle(() => {
     const p = Math.max(0, progress.value);
@@ -190,13 +165,7 @@ function MenuCard({
           entry.onPress();
         }}
         accessibilityLabel={entry.label}
-        onLayout={
-          entry.selected
-            ? (e) => {
-                selectedY.current = e.nativeEvent.layout.y;
-              }
-            : undefined
-        }
+        onLayout={entry.selected ? onSelectedLayout : undefined}
         {...rowAccessibility(entry, selectable)}
         testID={entry.testID}
       >

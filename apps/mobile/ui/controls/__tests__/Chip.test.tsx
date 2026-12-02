@@ -82,10 +82,8 @@ describe("Chip", () => {
     expect(selection).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a compact chip's touch target at 44 with its slop", async () => {
+  it("keeps a compact chip 44 tall with tighter sides", async () => {
     const view = await render(<Chip accessibilityRole="tab" label="Trig" compact onPress={jest.fn()} />);
-    const chip = view.getByLabelText("Trig");
-    expect(chip).toHaveStyle({ minHeight: 36 });
-    expect(chip.props.hitSlop).toBe(4);
+    expect(view.getByLabelText("Trig")).toHaveStyle({ minHeight: 44, paddingHorizontal: 12 });
   });
 });

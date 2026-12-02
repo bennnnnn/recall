@@ -19,9 +19,10 @@ function fakeSubscription(): EmitterSubscription {
   return { remove: jest.fn() } as Partial<EmitterSubscription> as EmitterSubscription;
 }
 
-let mockInsetBottom = 34;
+// A home indicator's inset, which a test sets to none (an SE).
+const mockInsets = { top: 0, bottom: 34, left: 0, right: 0 };
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: mockInsetBottom, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ ...mockInsets }),
 }));
 
 jest.mock("@/lib/theme/reduceMotion", () => ({
@@ -34,7 +35,7 @@ describe("Sheet", () => {
   });
 
   it("keeps room under its last row on a phone with no home indicator", async () => {
-    mockInsetBottom = 0;
+    mockInsets.bottom = 0;
     try {
       const { getByTestId } = await render(
         <Sheet visible onClose={jest.fn()}>
@@ -43,7 +44,7 @@ describe("Sheet", () => {
       );
       expect(getByTestId("app-sheet-dialog")).toHaveStyle({ paddingBottom: Space.sm });
     } finally {
-      mockInsetBottom = 34;
+      mockInsets.bottom = 34;
     }
     const { getByTestId } = await render(
       <Sheet visible onClose={jest.fn()}>
