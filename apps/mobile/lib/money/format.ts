@@ -33,23 +33,13 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
  */
 function money(value: number, { locale, currency }: FormatContext): string {
   const rounded = (Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value)) / 100;
-  const digits = currencyDigits(locale, currency);
-  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
-  if (!currency) return numberFormat(locale, options).format(rounded);
+  const plain = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  if (!currency) return numberFormat(locale, plain).format(rounded);
   try {
-    return numberFormat(locale, { ...options, style: "currency", currency }).format(rounded);
+    // The currency's own minor digits: 2 for dollars, 0 for yen.
+    return numberFormat(locale, { style: "currency", currency }).format(rounded);
   } catch {
-    return `${currency} ${numberFormat(locale, options).format(rounded)}`;
-  }
-}
-
-/** How many decimals the currency writes (2 for dollars, 0 for yen); 2 when unknown. */
-function currencyDigits(locale: string, currency: string | null): number {
-  if (!currency) return 2;
-  try {
-    return numberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
+    return `${currency} ${numberFormat(locale, plain).format(rounded)}`;
   }
 }
 
