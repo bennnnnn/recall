@@ -288,3 +288,13 @@ async def test_the_ambiguous_house_line_is_no_money_turn(monkeypatch) -> None:
         "150k at 6 percent", Settings(), None, user=None, location=None, earlier=[(HOUSE,)]
     )
     assert turn is None
+
+
+def test_a_yen_reading_is_written_whole() -> None:
+    """Review (#2702): every money line takes the request's currency, so yen has no cents."""
+    from dataclasses import replace
+
+    request = purchase_request("60k at 6 percent", (HOUSE,))
+    assert request is not None
+    note = reading_note(replace(request, currency="JPY"))
+    assert note is not None and "60,000 is the down payment" in note and ".00" not in note

@@ -17,8 +17,8 @@ import re
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
 from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
-from app.services.rounding_rule import PLACES, SMALL_BELOW
-from app.services.school_rounding import money_amount
+from app.services.rounding_rule import SMALL_BELOW
+from app.services.school_rounding import money_amount, sign_currency
 
 
 def is_money(unit: str) -> bool:
@@ -33,10 +33,10 @@ _GROUP = re.compile(r"\{,\}|\\,|,")
 
 
 def _shown(amount: float, written: str, currency: str = "") -> str:
-    """``amount`` as the money writer shows it, or ``written`` for a price of a fraction of
-    a cent (0.004 keeps its figures). ``currency``: its code or sign (yen is written whole)."""
-    places = len(written.partition(".")[2])
-    if abs(amount) < SMALL_BELOW and places > PLACES:
+    """``amount`` as the money writer shows it, or ``written`` below ten cents, a price of a
+    fraction of a cent (0.004 and 4 \\times 10^{-3} keep their figures). ``currency``: its code,
+    sign or name (yen is written whole)."""
+    if abs(amount) < SMALL_BELOW:
         return written
     return money_amount(amount, thousands="{,}", currency=currency)
 
@@ -51,7 +51,7 @@ def _to_the_cent(number: Number) -> bool:
 
 # A price per thing or a rate ("0.125 USD/pen", "3.459 USD per gallon") keeps its figures: two
 # unit prices to compare are no sums to round alike; nor does a power of ten.
-_RATE = re.compile(r"/|\bper\b|\\(?:times|cdot)\s*10\s*\^", re.IGNORECASE)
+_RATE = re.compile(r"/|\bper\b|(?:\\(?:times|cdot)|[\u00d7\u00b7])\s*10\s*\^", re.IGNORECASE)
 
 
 # An amount after its currency's sign: "\\$32.4", "€7.125" (the sign before the number).
@@ -60,12 +60,18 @@ _SIGNED_AMOUNT = re.compile(
     r"(?P<sign>\\\$|\u2063|[€£¥₹])[ \t]*"
     r"(?P<amount>\d{1,3}(?:(?:\{,\}|\\,|,)\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     # The amount ends here: a trailing ellipsis said it goes on, and a rounding ends it.
-    r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.])"
+    r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.A-Za-z])"
     # Never an amount with a decimal comma ("€3,50", "€ 1.234,56"), nor one a scale word
-    # multiplies ("\\$1.234 million", "\\$2.345k"): their digits are no cents.
-    r"(?!,\d|\{,\}\d|[ \t]*(?:\\[,;! ][ \t]*)?(?:\\text\{[ \t]*)?"
-    r"(?i:k|m|bn|thousand|million|billion)\b)"
+    # multiplies ("\\$1.234 million", "\\$3\\,\\mathrm{M}", "\\$7 \\text{ trillion}", "2
+    # millones"): their digits are no cents. A letter after it is a coefficient (\\$2x).
+    r"(?!,\d|\{,\}\d|[ \t~]*(?:\\[,;! ][ \t~]*)?(?:\\(?:text|mathrm|textrm)\{[ \t]*)?"
+    r"(?i:k|m|b|bn|tn|thousands?|millions?|billions?|trillions?|mil\w*|milh\w*|lakhs?|crores?)"
+    r"(?![A-Za-z]))"
 )
+
+
+# An amount that multiplies a letter: a cost formula ("C(x) = \\$2x + \\$15"), no sum.
+_COEFFICIENT = re.compile(r"(?:\\\$|\$|[€£¥₹])[ \t]*\d+(?:\.\d+)?[ \t]*[A-Za-z](?![A-Za-z])")
 
 
 # A dollar sign no backslash escapes, before an amount; and every unescaped "$" in a card.
@@ -75,10 +81,10 @@ _MATH_DELIMITER = re.compile(r"(?<!\\)\$")
 
 def _amount_to_the_cent(match: re.Match[str]) -> str:
     amount = _GROUP.sub("", match["amount"])
-    shown = _shown(float(amount), amount, match["sign"])
-    if shown == amount:
+    if abs(float(amount)) < SMALL_BELOW:
         return match.group(0)  # a price of a fraction of a cent, its "…" kept
-    return f"{match['sign']}{shown}"
+    currency = sign_currency(match["sign"], "." not in amount)
+    return f"{match['sign']}{_shown(float(amount), amount, currency)}"
 
 
 def money_to_the_cent(body: str) -> str:
@@ -88,6 +94,8 @@ def money_to_the_cent(body: str) -> str:
     # A checked card is its solver's, in the form it chose; only the model's own is held.
     if not value or "\n" in value or VERIFIED_ANSWER_MARKER in headers or _RATE.search(value):
         return body
+    if _COEFFICIENT.search(value):
+        return body  # a formula's card is left as written
     bare = _DOLLAR_SIGN.search(value) is not None and len(_MATH_DELIMITER.findall(value)) % 2
     if bare:
         # "T = $43.2": one bare dollar is the currency's sign, no maths delimiter; it is read

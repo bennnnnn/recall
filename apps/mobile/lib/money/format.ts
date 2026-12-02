@@ -32,16 +32,24 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
  * ($23,761.44, $300,000.00). A currency with no minor unit (yen) keeps none.
  */
 function money(value: number, { locale, currency }: FormatContext): string {
-  // "+ 0": a 0% loan's interest of -1e-12 reads $0.00, never -$0.00.
-  const rounded = (Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value)) / 100 + 0;
   const plain = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  if (!currency) return numberFormat(locale, plain).format(rounded);
+  if (!currency) return numberFormat(locale, plain).format(halfUp(value, 2));
   try {
-    // The currency's own minor digits: 2 for dollars, 0 for yen.
-    return numberFormat(locale, { style: "currency", currency }).format(rounded);
+    // The currency's own minor digits (2 for dollars, 0 for yen), rounded once to them.
+    const format = numberFormat(locale, { style: "currency", currency });
+    return format.format(halfUp(value, format.resolvedOptions().maximumFractionDigits ?? 2));
   } catch {
-    return `${currency} ${numberFormat(locale, plain).format(rounded)}`;
+    return `${currency} ${numberFormat(locale, plain).format(halfUp(value, 2))}`;
   }
+}
+
+/**
+ * `value` to `digits` places, a 5 up as the server's `money_amount` rounds it. "+ 0": a 0%
+ * loan's interest of -1e-12 reads 0.00, never -0.00.
+ */
+function halfUp(value: number, digits: number): number {
+  const scale = 10 ** digits;
+  return (Math.round(Math.abs(value) * scale + 1e-9) * Math.sign(value)) / scale + 0;
 }
 
 /** A rate as written, at most two decimals: "6.27%", "1%". */

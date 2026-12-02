@@ -23,6 +23,9 @@ describe("formatCalculatorValue", () => {
     expect(formatCalculatorValue(1234.995, "money", en)).toBe("$1,235.00");
     // Yen has no minor unit.
     expect(formatCalculatorValue(98765.43, "money", { ...en, currency: "JPY" })).toBe("¥98,765");
+    // Rounded once, to the yen: never to the cent first (91962.4965 is ¥91,962; review, #2702).
+    expect(formatCalculatorValue(91962.4965, "money", { ...en, currency: "JPY" })).toBe("¥91,962");
+    expect(formatCalculatorValue(1500.4999, "money", { ...en, currency: "JPY" })).toBe("¥1,500");
     expect(formatCalculatorValue(500, "money", en)).toBe("$500.00");
     // A 0% loan's interest of -1e-12 (review, #2702).
     expect(formatCalculatorValue(-1e-12, "money", en)).toBe("$0.00");

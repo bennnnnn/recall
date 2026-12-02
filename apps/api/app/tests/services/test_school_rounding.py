@@ -119,7 +119,7 @@ def test_every_money_writer_rounds_a_tie_up_to_the_cent(value: float | Decimal, 
     ("value", "currency", "shown"),
     [
         (30_000_000, "JPY", "30,000,000"),
-        (1500.5, "¥", "1,501"),
+        (1500.5, "JPY", "1,501"),
         (1500.5, "USD", "1,500.50"),
         (-1e-12, "", "0.00"),  # never "-0.00"
     ],
@@ -128,3 +128,21 @@ def test_money_amount_by_currency(value: float, currency: str, shown: str) -> No
     from app.services.school_rounding import money_amount
 
     assert money_amount(value, currency=currency) == shown
+
+
+@pytest.mark.parametrize(
+    ("currency", "places"),
+    [("JPY", 0), ("yen", 0), ("\\text{yen}", 0), ("₩", 0), ("USD", 2), ("¥", 2), ("", 2)],
+)
+def test_minor_places(currency: str, places: int) -> None:
+    from app.services.school_rounding import minor_places
+
+    assert minor_places(currency) == places
+
+
+def test_sign_currency_reads_yen_by_its_amount() -> None:
+    from app.services.school_rounding import sign_currency
+
+    assert sign_currency("¥", written_whole=True) == "JPY"
+    assert sign_currency("¥", written_whole=False) == "CNY"
+    assert sign_currency("€", written_whole=True) == "€"

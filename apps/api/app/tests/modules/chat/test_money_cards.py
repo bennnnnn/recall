@@ -136,3 +136,19 @@ def test_a_whole_amount_before_a_decimal_comma_is_kept(body: str) -> None:
 )
 def test_review_2702_round_2(body: str, card: str) -> None:
     assert money_to_the_cent(body).split("\n")[1] == card
+
+
+@pytest.mark.parametrize(
+    ("body", "card"),
+    [
+        ("verified: false\n\\$3\\,\\mathrm{million}", "\\$3\\,\\mathrm{million}"),
+        ("verified: false\n\\$7 \\text{ trillion}", "\\$7 \\text{ trillion}"),
+        ("verified: false\n\\$2~millones", "\\$2~millones"),
+        ("verified: false\n¥7.50", "¥7.50"),  # the yuan's sign too: its cents kept
+        ("verified: false\nV = 4 × 10^{-3}\\,\\mathrm{USD}", "V = 4 × 10^{-3}\\,\\mathrm{USD}"),
+        ("verified: false\nC(x) = \\$2x + \\$15", "C(x) = \\$2x + \\$15"),  # a formula
+        ("verified: false\nV = 1500\\,\\text{yen}", "V = 1{,}500\\,\\text{yen}"),
+    ],
+)
+def test_review_2702_round_3(body: str, card: str) -> None:
+    assert money_to_the_cent(body).split("\n")[1] == card

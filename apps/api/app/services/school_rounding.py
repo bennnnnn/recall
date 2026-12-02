@@ -92,13 +92,29 @@ WHOLE_CURRENCIES = frozenset(
     }
 )
 # Their signs, where a card writes the sign and no code.
-WHOLE_CURRENCY_SIGNS = frozenset({"¥", "₩", "₫"})
+# ("¥" is not one: it is the yuan's sign too, which has cents; ``sign_currency``.)
+WHOLE_CURRENCY_SIGNS = frozenset({"₩", "₫"})
+_WHOLE_CURRENCY_WORDS = frozenset({"yen", "won", "dong"})
 
 
 def minor_places(currency: str) -> int:
-    """How many decimals ``currency`` (an ISO code or a sign) is written to: 2, or 0 for yen."""
-    whole = currency.upper() in WHOLE_CURRENCIES or currency in WHOLE_CURRENCY_SIGNS
+    """How many decimals ``currency`` (an ISO code, a sign or a name) is written to: 2, or
+    0 for yen (JPY, "yen") and won."""
+    name = currency.strip().strip("{}").removeprefix("\\text").strip("{} ")
+    whole = (
+        name.upper() in WHOLE_CURRENCIES
+        or name in WHOLE_CURRENCY_SIGNS
+        or name.casefold() in _WHOLE_CURRENCY_WORDS
+    )
     return 0 if whole else CENT_PLACES
+
+
+def sign_currency(sign: str, written_whole: bool) -> str:
+    """The currency to write an amount after ``sign`` in: "¥" is yen (no cents) when the
+    amount is written whole (¥1500) and the yuan's (cents kept) when it is not (¥7.50)."""
+    if sign == "¥":
+        return "JPY" if written_whole else "CNY"
+    return sign
 
 
 def money_amount(

@@ -16,7 +16,7 @@ import unicodedata
 from decimal import Decimal
 
 from app.services.rounding_rule import SMALL_BELOW
-from app.services.school_rounding import money_amount
+from app.services.school_rounding import minor_places, money_amount, sign_currency
 
 PREFIX = "currency:"
 UNIT = "currency"
@@ -66,11 +66,13 @@ def money_latex(value: float, mark: str) -> str:
     from app.services.rounding_rule import number_latex
 
     value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
-    if whole_cents(value):
-        amount, approx = money_amount(value, thousands="{,}"), ""
-    elif abs(value) >= SMALL_BELOW:
+    currency = sign_currency(mark, value == round(value))
+    places = minor_places(currency)  # 0 for yen, which has no cents
+    if whole_cents(value) if places else value == round(value):
+        amount, approx = money_amount(value, thousands="{,}", currency=currency), ""
+    elif abs(value) >= SMALL_BELOW or not places:
         # To the cent, thousands grouped (owner, 2026-12-02): $10,440.125 is ≈ $10,440.13.
-        amount, approx = money_amount(value, thousands="{,}"), "\\approx "
+        amount, approx = money_amount(value, thousands="{,}", currency=currency), "\\approx "
     elif _places(value) <= _MOST_PLACES:
         amount, approx = f"{Decimal(repr(value)).normalize():f}", ""  # $0.004 as it is
     else:
