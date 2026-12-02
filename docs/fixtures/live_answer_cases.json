@@ -80,6 +80,72 @@
       "value": "9"
     },
     {
+      "id": "divide-typed-fractions",
+      "draft": "$3/4\\div 9/16$",
+      "sympy": "(3/4)/(9/16)",
+      "value": "4/3"
+    },
+    {
+      "id": "divide-by-typed-fraction",
+      "draft": "2÷1/4",
+      "sympy": "2/(1/4)",
+      "value": "8"
+    },
+    {
+      "id": "divide-spaced-slash",
+      "draft": "12÷3 / 4",
+      "sympy": "12/3/4",
+      "value": "1"
+    },
+    {
+      "id": "divide-typed-fraction-no-space",
+      "draft": "$3/4\\div9/16$",
+      "sympy": "(3/4)/(9/16)",
+      "value": "4/3"
+    },
+    {
+      "id": "divide-power-keeps-order",
+      "draft": "1/2^3÷2",
+      "sympy": "1/2**3/2",
+      "value": "1/16"
+    },
+    {
+      "id": "divide-decimal-keeps-order",
+      "draft": "0.5/2÷2",
+      "sympy": "0.5/2/2",
+      "value": "1/8"
+    },
+    {
+      "id": "divide-pi-keeps-order",
+      "draft": "2÷1/4π",
+      "sympy": "2/1/4*pi",
+      "value": "1.57079632679490"
+    },
+    {
+      "id": "divide-typed-fraction-then-times",
+      "draft": "$2\\div 1/4\\times 2$",
+      "sympy": "2/(1/4)*2",
+      "value": "16"
+    },
+    {
+      "id": "divide-two-typed-fractions-keys",
+      "draft": "$1\\div 1/2\\div 1/4$",
+      "sympy": "1/(1/2)/(1/4)",
+      "value": "8"
+    },
+    {
+      "id": "divide-typed-fraction-then-pi-key",
+      "draft": "$2\\div 1/4\\pi $",
+      "sympy": "2/1/4*pi",
+      "value": "1.57079632679490"
+    },
+    {
+      "id": "divide-power-before-typed-slash",
+      "draft": "2 ^ 1/2÷4",
+      "sympy": "2**1/2/4",
+      "value": "1/4"
+    },
+    {
       "id": "bracket-product",
       "draft": "$2(3+4)$",
       "sympy": "2*(3+4)",

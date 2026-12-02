@@ -1,3 +1,5 @@
+import { ruleNumberText } from "@/lib/math/roundingRule";
+
 /**
  * Which angle-related elements a rectangle diagram should render. A
  * rectangle's own corners are always 90° — the right-angle bracket glyph is
@@ -90,13 +92,24 @@ function closestPointOnRect(
   };
 }
 
-/** School-diagram degree label: `90°` / `36.9°`. */
+/** A figure's degree label, by the rounding rule: `90°`, `36.87°`, `60.50°`. */
 export function formatAngleDeg(deg: number): string {
-  const rounded = Math.round(deg * 10) / 10;
-  if (Math.abs(rounded - Math.round(rounded)) < 0.05) {
-    return `${Math.round(rounded)}°`;
-  }
-  return `${rounded.toFixed(1)}°`;
+  const text = ruleNumberText(deg);
+  return text ? `${text}°` : "";
+}
+
+/** Within this of a whole degree the server writes the whole number (`_ANGLE_INT_TOL_DEG`). */
+const SERVER_WHOLE_DEGREE_TOLERANCE = 0.11;
+
+/**
+ * The text the server draws at a vertex (`modules/math/solve/geometry.format_degree_label`:
+ * one decimal place, a near-whole angle whole), so the label's backdrop is sized for the
+ * words it holds. The phone draws the server's own label there; this only measures it.
+ */
+function serverDegreeText(deg: number): string {
+  const nearest = Math.round(deg);
+  if (Math.abs(deg - nearest) < SERVER_WHOLE_DEGREE_TOLERANCE) return `${nearest}°`;
+  return `${(Math.round(deg * 10) / 10).toFixed(1)}°`;
 }
 
 export function isRightAngleDeg(deg: number, tolerance = 0.6): boolean {
@@ -129,7 +142,7 @@ function vertexAngleMark(
   const y2 = by + r * Math.sin(a1 + delta);
   const sweep = delta > 0 ? 1 : 0;
   const mid = a1 + delta / 2;
-  const text = formatAngleDeg(deg);
+  const text = serverDegreeText(deg);
   const { width: labelWidth, height: labelHeight } = estimateAngleLabelSize(text);
   const half = Math.abs(delta) / 2;
   const fromWedge = (labelWidth / 2 + 5) / Math.sin(Math.max(half, 1e-3));
