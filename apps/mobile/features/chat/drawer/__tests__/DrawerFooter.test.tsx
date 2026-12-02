@@ -3,7 +3,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { DrawerFooter } from "@/features/chat/drawer/DrawerFooter";
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 let mockUser: { name: string; avatar_url: string | null };
 let mockToken: string;

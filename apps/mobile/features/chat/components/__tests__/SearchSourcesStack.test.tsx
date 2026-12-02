@@ -9,7 +9,7 @@ jest.mock("react-i18next", () => ({
   }),
 }));
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

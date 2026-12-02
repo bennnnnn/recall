@@ -12,14 +12,14 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
-import { Theme, useTheme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
 import type { Chat } from "@/lib/api";
 import { displayChatTitle } from "@/features/chat/model/title";
 import { isChatRowAction, type ChatRowAction } from "@/features/chat/model/chatRowActions";
 import { IconSize } from "@/ui/icons/sizes";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 
 type ConversationRowStyles = {
   row: ViewStyle;

@@ -10,7 +10,7 @@ import {
   type ChatScreenBodyProps,
 } from "@/features/chat/components/ChatScreenBody";
 import type { Message } from "@/lib/api";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 const mockChatMessageList = jest.fn();
 const mockChatComposer = jest.fn();

@@ -11,7 +11,7 @@ import { parsePhysicsDiagram, physicsDiagramCanvasHeight } from "@/components/ri
 import { diagramTextWidth, measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import { layoutCircuit } from "@/lib/physics/circuit";
 import { worldViewportHeight } from "@/lib/physics/optics";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 const CIRCUIT = {
   type: "circuit",

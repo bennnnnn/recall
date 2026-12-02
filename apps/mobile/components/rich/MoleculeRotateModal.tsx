@@ -8,9 +8,9 @@ import { StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 import { useLatestRef } from "@/lib/latestRef";

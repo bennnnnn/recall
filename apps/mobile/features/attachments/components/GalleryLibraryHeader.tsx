@@ -5,8 +5,8 @@ import { IconButton } from "@/ui/controls/IconButton";
 import { SearchField } from "@/ui/controls/SearchField";
 import { type GalleryFilter } from "@/features/attachments/model/gallery";
 import { type GalleryLayout } from "@/features/attachments/model/galleryLayout";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 import { Chip } from "@/ui/controls/Chip";
 

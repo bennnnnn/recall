@@ -6,7 +6,7 @@
 import { renderHook, waitFor } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 
-import { useReduceMotion, useReduceMotionSetting } from "@/lib/reduceMotion";
+import { useReduceMotion, useReduceMotionSetting } from "@/lib/theme/reduceMotion";
 
 describe("useReduceMotionSetting", () => {
   it("is unknown on the first mount, then remembered for every later one", async () => {

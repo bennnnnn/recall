@@ -3,9 +3,9 @@ import { StyleSheet } from "react-native";
 
 import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
-import { lightTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Weight } from "@/lib/type";
+import { lightTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Weight } from "@/lib/theme/type";
 
 const mockFormula = jest.fn((_props: Record<string, unknown>) => null);
 

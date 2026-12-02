@@ -9,8 +9,8 @@ import {
   type HostInstance,
 } from "react-native";
 
-import { Space } from "@/lib/space";
-import { type Theme, useTheme, withAlpha } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/names";

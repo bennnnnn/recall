@@ -3,7 +3,7 @@ import { View } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 
 import { makeVerifyCheckStyles } from "@/components/markdown/markdownContentStyles";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 
 export function VerifyCheckmark() {

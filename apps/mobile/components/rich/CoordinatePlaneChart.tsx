@@ -8,8 +8,8 @@ import { GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
 import { mapGraphPoint } from "@/lib/math/graphBlock";
 import { pointLabelAt } from "@/lib/math/planeMarks";
 import { pointsChartHeight, quadrantNumerals, type PointsGraph } from "@/lib/math/pointsGraph";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 const DOT = 4;
 const LABEL_FONT = 12;

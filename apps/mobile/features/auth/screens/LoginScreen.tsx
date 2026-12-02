@@ -23,13 +23,13 @@ import { AgreeLine } from "@/features/auth/components/AgreeLine";
 import { shouldShowAppleSignInButton } from "@/lib/apple-auth";
 import { config, isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
 import { isExpoGo } from "@/lib/google-auth";
-import { Space } from "@/lib/space";
-import { shadowGlow } from "@/lib/shadow";
-import { BrandAccent } from "@/lib/accentRuntime";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { shadowGlow } from "@/lib/theme/shadow";
+import { BrandAccent } from "@/lib/theme/accentRuntime";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
-import { Radius } from "@/lib/radius";
+import { Radius } from "@/lib/theme/radius";
 
 /** Frosted-glass tint over the hero gradient — deliberately theme-invariant
  * white, unlike the primary-tinted border below (which DOES follow theme). */

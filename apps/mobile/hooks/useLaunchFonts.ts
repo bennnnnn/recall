@@ -1,7 +1,7 @@
 import { useFonts } from "expo-font";
 import { useEffect, useState } from "react";
 
-import { APP_FONT_FACES } from "@/lib/appFonts";
+import { APP_FONT_FACES } from "@/lib/theme/appFonts";
 import {
   launchDeadlinePassed,
   markLaunchReady,
@@ -9,7 +9,7 @@ import {
 } from "@/lib/launchSplash";
 
 /**
- * The faces the app draws with (`lib/appFonts.ts`). True once they are in, or
+ * The faces the app draws with (`lib/theme/appFonts.ts`). True once they are in, or
  * failed, or slower than the launch may wait (a dev server): text laid out
  * before its font is registered keeps the system face, so the root layout
  * draws the app only after this.

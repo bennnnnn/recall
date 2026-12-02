@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 
 import { stackPushTransition } from "@/lib/stackTransitions";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /** Shared stack header options — keeps back chevron and title styling consistent. */
 function stackHeaderOptions(theme: Theme) {

@@ -28,7 +28,7 @@ import type { PendingAttachment } from "@/features/attachments/model/attachments
 import type { ScannerSubject } from "@/lib/scanner/subjects";
 import type { ResolvedChatError } from "@/features/chat/model/errorMessage";
 import type { IconName } from "@/ui/icons/names";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";

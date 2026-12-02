@@ -10,9 +10,9 @@ import Animated, {
 } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { Theme, useTheme } from "@/lib/theme";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { PULSE_PROFILES, typingPulseKindForPhase } from "@/lib/typingPulse";
 
 type Props = {

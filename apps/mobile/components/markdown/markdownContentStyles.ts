@@ -1,10 +1,10 @@
 import { StyleSheet, type TextStyle } from "react-native";
 
-import { CODE_FACE } from "@/lib/fonts";
-import type { Theme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { CODE_FACE } from "@/lib/theme/fonts";
+import type { Theme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 
 /**
  * Inline code: monospace on a tinted pill, so `total` stands out from the

@@ -6,7 +6,7 @@ import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/Web
 import { AttachmentPdfViewer } from "@/features/attachments/components/AttachmentPdfViewer";
 import { MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { ensureLocalAttachmentFile } from "@/features/attachments/model/downloadChatAttachment";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 
 // One object, as the provider keeps it: a new getter per render re-runs every effect.
@@ -32,8 +32,8 @@ jest.mock("expo-file-system/legacy", () => ({
   getInfoAsync: jest.fn(),
   readAsStringAsync: jest.fn(async () => "QUJD"),
 }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

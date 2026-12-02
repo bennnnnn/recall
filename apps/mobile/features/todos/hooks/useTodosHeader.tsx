@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { TodosHeaderTitle } from "@/features/todos/components/TodosHeaderTitle";
 import { useLatestRef } from "@/lib/latestRef";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { plainHeaderItems, StackBackButton } from "@/ui/controls/StackBackButton";
 import { SheetCover } from "@/ui/overlay/Sheet";

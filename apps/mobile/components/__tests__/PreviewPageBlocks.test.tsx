@@ -31,8 +31,8 @@ jest.mock("@/lib/preview/previewPageFile", () => ({
 }));
 
 const mockTheme = { dark: false };
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => (mockTheme.dark ? actual.darkTheme : actual.lightTheme) };
 });
 

@@ -21,10 +21,10 @@ import {
   smilesDrawerConfig,
   type SmilesDrawerError,
 } from "@/lib/chemistry/smilesDrawerHtml";
-import { CODE_FACE } from "@/lib/fonts";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { CODE_FACE } from "@/lib/theme/fonts";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import { getPreviewWebView } from "@/lib/webView";

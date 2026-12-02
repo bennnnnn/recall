@@ -17,10 +17,10 @@ import {
   type ClockParts,
 } from "@/lib/clockTime";
 import { subscribeClockTick } from "@/lib/clockTick";
-import { useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 type Props = { content: string };
 

@@ -2,10 +2,10 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
-import { Layer } from "@/lib/layer";
-import { Space } from "@/lib/space";
+import { Layer } from "@/lib/theme/layer";
+import { Space } from "@/lib/theme/space";
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

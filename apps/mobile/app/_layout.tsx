@@ -41,7 +41,7 @@ import { LaunchReveal } from "@/components/LaunchReveal";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { reportUnknownLatexCommandName } from "@/lib/sentry";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 // Before the first render: the user's appearance, accent and language.
 void restoreLaunchPrefs().then(() => markLaunchReady("prefs"));

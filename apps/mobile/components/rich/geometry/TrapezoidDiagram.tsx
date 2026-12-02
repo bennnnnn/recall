@@ -11,8 +11,8 @@ import {
   type TrapezoidSpec,
 } from "@/lib/math/geometryBlock";
 import i18n from "@/lib/i18n";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 export function TrapezoidDiagram({
   spec,
