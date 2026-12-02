@@ -29,8 +29,8 @@ jest.mock("react-i18next", () => {
 jest.mock("@/features/attachments/components/ChatMessageImage", () => ({
   useThumbnailSize: () => ({ width: 148, height: 189 }),
 }));
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => mockUseReduceMotion(),
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), selection: jest.fn() }));

@@ -9,7 +9,7 @@
  * column's start showing at the edge so it reads as one that scrolls.
  */
 import { type AstNode, astSource, astText } from "@/components/markdown/markdownAstHelpers";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /**
  * What one column holds, in Latin letters' widths: a Latin letter is 1, a CJK or

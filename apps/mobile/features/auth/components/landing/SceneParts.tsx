@@ -14,11 +14,11 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 /** The time between one step of a scene and the next. */
 const SCENE_STEP_MS = 700;

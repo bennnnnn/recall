@@ -27,7 +27,7 @@ import type { RayDiagramSpec } from "@/components/rich/diagrams/spec";
 import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import { describeOptics, focalPoints, RAY_HEAD, worldViewportHeight } from "@/lib/physics/optics";
 import { layoutRayScene, LENS_HEAD, type RayScene, type StandingArrow } from "@/lib/physics/rayScene";
-import { useTheme, withAlpha, type Theme } from "@/lib/theme";
+import { useTheme, withAlpha, type Theme } from "@/lib/theme/colors";
 
 const ELEMENT_STROKE = 2;
 const RAY_STROKE = 1.5;

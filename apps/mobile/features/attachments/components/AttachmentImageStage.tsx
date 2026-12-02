@@ -37,8 +37,8 @@ import {
 } from "@/features/attachments/model/imageZoom";
 import { getSessionGeneration } from "@/lib/auth";
 import { fitImageToStage } from "@/lib/fitImageToStage";
-import { useReduceMotion } from "@/lib/reduceMotion";
-import { useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
+import { useTheme } from "@/lib/theme/colors";
 import { useLatestRef } from "@/lib/latestRef";
 
 /** Settles without bounce, so a released photo never shows the stage edge. */

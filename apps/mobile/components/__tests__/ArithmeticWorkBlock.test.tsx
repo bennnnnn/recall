@@ -2,7 +2,7 @@ import { render, within } from "@testing-library/react-native";
 
 import { nestedAccessibleElements } from "@/components/__tests__/a11yTree";
 import { ArithmeticWorkBlock } from "@/components/rich/ArithmeticWorkBlock";
-import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/type";
+import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/theme/type";
 
 const BASE = {
   type: "arithmetic",

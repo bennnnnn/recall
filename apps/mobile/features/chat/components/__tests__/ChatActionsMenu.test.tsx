@@ -7,7 +7,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

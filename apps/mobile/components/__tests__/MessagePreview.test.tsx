@@ -2,7 +2,7 @@ import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { MessagePreview } from "@/components/rich/MessagePreview";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("react-native-svg", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");

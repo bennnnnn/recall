@@ -5,8 +5,8 @@ import { useHaptics } from "@/contexts/AppearanceContext";
 import { setHapticsEnabledSnapshot } from "@/lib/haptics";
 import { ListRow } from "@/ui/list/ListRow";
 
-jest.mock("@/lib/appearancePrefs", () => ({}));
-jest.mock("@/lib/accentPrefs", () => ({}));
+jest.mock("@/lib/theme/appearancePrefs", () => ({}));
+jest.mock("@/lib/theme/accentPrefs", () => ({}));
 jest.mock("@/lib/hapticsPrefs", () => ({
   getHapticsPreference: jest.fn(async () => true),
   setHapticsPreference: jest.fn(async () => undefined),

@@ -4,10 +4,10 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@/ui/icons/Icon";
 import { SkeletonList } from "@/ui/feedback/SkeletonLoader";
 import { StateView } from "@/ui/feedback/StateView";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import type { SearchResult } from "@/lib/api";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 
 import { matchParts } from "../model/matchParts";

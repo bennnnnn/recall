@@ -8,9 +8,9 @@ import { act } from "react";
 import { render, fireEvent } from "@testing-library/react-native";
 
 import LoginScreen from "@/features/auth/screens/LoginScreen";
-import { DEFAULT_ACCENT } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
-import { lightTheme } from "@/lib/theme";
+import { DEFAULT_ACCENT } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { lightTheme } from "@/lib/theme/colors";
 import { touchTargetHeight } from "@/lib/__tests__/support/touchTarget";
 
 // The agreement line's links are marked inside its one translated sentence: the real English.

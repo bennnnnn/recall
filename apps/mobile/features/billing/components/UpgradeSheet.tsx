@@ -35,12 +35,12 @@ import { BILLING_PERIODS, type BillingPeriod, type PlanPackage } from "@/feature
 import { heldPurchase, subscribeHeldPurchase } from "@/features/billing/model/heldPurchase";
 import { DEV_PREVIEW_OFFER } from "@/features/billing/model/devPreviewOffer";
 import { trialAllowsReminder } from "@/features/billing/model/trialReminder";
-import { BrandAccent } from "@/lib/accentRuntime";
+import { BrandAccent } from "@/lib/theme/accentRuntime";
 import { type PaidPlanId, planNameKey, planOf, upgradeTargets } from "@/lib/plan";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import { trackProductEvent } from "@/lib/productAnalytics";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import type { Translate } from "@/lib/i18n/translate";
 
 /** Where the sheet was opened from: "welcome" is the offer after the first sign-in, "nudge"

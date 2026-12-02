@@ -20,7 +20,7 @@ jest.mock("react-i18next", () => ({
   }),
 }));
 
-jest.mock("@/lib/theme", () => ({
+jest.mock("@/lib/theme/colors", () => ({
   useTheme: () => ({
     isDark: false,
     surface: "#fff",

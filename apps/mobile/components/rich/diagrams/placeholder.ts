@@ -6,7 +6,7 @@
  */
 import { FIGURE_TITLE_HEIGHT, figureWidth } from "@/components/rich/figure";
 import { diagramKind } from "@/lib/physics/diagramKind";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import {
   parsePhysicsDiagram,
   physicsDiagramCanvasHeight,

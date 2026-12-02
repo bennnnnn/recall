@@ -16,7 +16,7 @@ import {
   simulationIsAnimated,
   simulationViewportHeight,
 } from "@/lib/physics/simulation";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /**
  * The height the scene will take once loaded — title, canvas sized to the

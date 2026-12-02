@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Sheet } from "@/ui/overlay/Sheet";
 import { SheetFormHeader } from "@/ui/overlay/SheetFormHeader";
 import { TextField } from "@/ui/controls/TextField";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   visible: boolean;

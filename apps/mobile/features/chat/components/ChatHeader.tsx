@@ -9,9 +9,9 @@ import {
   TOP_CHROME_FADE_LOCATIONS,
   topChromeFadeColors,
 } from "@/features/chat/components/chromeFade";
-import { Theme, useTheme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   paddingTop: number;

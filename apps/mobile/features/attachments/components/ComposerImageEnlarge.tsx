@@ -5,8 +5,8 @@ import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { Overlay, useOverlayProgress } from "@/ui/overlay/Overlay";
 
 type Size = { width: number; height: number };

@@ -20,11 +20,11 @@ import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
 import { useWindowInsets, WindowInsetsScope } from "../hooks/useWindowInsets";
 import { useAndroidBack } from "./useAndroidBack";
 import { useSheetPanDismiss } from "./useSheetPanDismiss";
-import { useReduceMotion } from "@/lib/reduceMotion";
-import { Layer } from "@/lib/layer";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
+import { Layer } from "@/lib/theme/layer";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 type Props = {
   visible: boolean;

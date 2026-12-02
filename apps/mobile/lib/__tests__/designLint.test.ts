@@ -60,7 +60,7 @@ describe("design lint: raw colors", () => {
   });
 
   it("lets palettes and masks keep their colors, and still holds them to the spacing scale", () => {
-    expect(flagged('export const PRIMARY = "#4F56E5";', "lib/accent.ts")).toEqual([]);
+    expect(flagged('export const PRIMARY = "#4F56E5";', "lib/theme/accent.ts")).toEqual([]);
     expect(flagged('const keep = <Rect fill="white" />;', "ui/icons/custom.tsx")).toEqual([]);
     expect(flagged("const s = { padding: 6 };", "lib/codeHighlight.ts")).toEqual([1]);
   });

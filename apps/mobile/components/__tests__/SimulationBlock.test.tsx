@@ -17,14 +17,14 @@ import { Dimensions, StyleSheet } from "react-native";
 import { simulationPlaceholderHeight } from "@/components/rich/simulationPlaceholder";
 import { RESOLVED } from "@/lib/__tests__/fixtures/stagedScenes";
 import { SimulationBlock } from "@/components/rich/SimulationBlock";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 const HIDDEN = { includeHiddenElements: true };
 
 /** The OS setting: `null` while it is still being read. */
 const mockUseReduceMotion = jest.fn<boolean | null, []>(() => false);
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => mockUseReduceMotion() ?? false,
   useReduceMotionSetting: () => mockUseReduceMotion(),
 }));

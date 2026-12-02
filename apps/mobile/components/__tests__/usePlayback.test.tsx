@@ -32,8 +32,8 @@ jest.mock("react-native-reanimated", () => {
 });
 
 const mockSetting = jest.fn<boolean | null, []>(() => false);
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotionSetting: () => mockSetting(),
 }));
 
