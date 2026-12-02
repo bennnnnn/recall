@@ -1,8 +1,8 @@
-import { parseFenceLang } from "@/lib/codeHighlight";
 import {
   collectClosedFenceBodies,
   dropFences,
   mapUnlabeledClosedFences,
+  parseFenceLang,
 } from "@/lib/fence/scan";
 
 export type SearchSource = {

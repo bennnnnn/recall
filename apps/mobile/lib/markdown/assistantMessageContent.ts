@@ -7,8 +7,7 @@ import type { SearchSource } from "@/lib/api";
 import { isLocationQuestion } from "@/lib/places/localPlacesQuery";
 import { resolveSearchSources, stripSearchSourcesFromContent } from "@/lib/searchSources";
 import { parseMessageImages, stripLookupSourceCaption, type ParsedMessageImage } from "@/lib/messageAttachments";
-import { parseFenceLang } from "@/lib/codeHighlight";
-import { mapClosedFences } from "@/lib/fence/scan";
+import { mapClosedFences, parseFenceLang } from "@/lib/fence/scan";
 import {
   assistantReplyIsTimeAnswer,
   extractClockTimezone,

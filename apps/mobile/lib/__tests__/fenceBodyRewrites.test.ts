@@ -6,9 +6,8 @@
  */
 import cases from "../../../../docs/fixtures/fence_body_rewrites.json";
 import { classifyFence } from "@/lib/fence/dispatch";
-import { openerBacktickRun, replaceFirstClosedFenceBody } from "@/lib/fence/scan";
+import { openerBacktickRun, parseFenceLang, replaceFirstClosedFenceBody } from "@/lib/fence/scan";
 import { markdownItInstance } from "@/lib/markdown/parser";
-import { parseFenceLang } from "@/lib/codeHighlight";
 
 type Rewrite = { name: string; text: string; lang: string; body: string; expected: string };
 

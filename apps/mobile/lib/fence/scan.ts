@@ -1,6 +1,16 @@
 /** Linear markdown-fence scan — no nested regex on assistant text. */
 
-import { parseFenceLang } from "@/lib/codeHighlight";
+/**
+ * A fence's language: the info string's first word, lower-cased, cut at `{`, `:` or `[`
+ * (```js {highlight} and ```math{x} read as `js` and `math`). Every reader of a fence's
+ * language asks this one function.
+ */
+export function parseFenceLang(info: string): string {
+  const raw = info.trim();
+  if (!raw) return "";
+  const first = raw.split(/\s+/)[0] ?? "";
+  return first.replace(/[{:[].*$/, "").toLowerCase();
+}
 
 /**
  * CommonMark fence opener/closer: 3+ backticks or tildes, up to 3 leading spaces. A backtick
