@@ -168,7 +168,11 @@ def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     # A value that is an equation ("3x + 4y = 25", "x = -4") is the card whole: "y = 3x + 4y
     # = 25" and "D = x = -4" set its symbol before another (2026-11-21).
     equation = _EQUATION.search(tex) is not None
-    shown = value if layout.law_heading or not symbol or equation else f"{symbol} = {value}"
+    # Physics' card holds the value its law heads (``law_heading``), but a value in symbols is
+    # a result only beside what it is: "u^2 + 2as" alone carded a derivation of v² = u² + 2as
+    # (physics QA round, 2026-12-01).
+    bare = layout.law_heading and not in_symbols(tex)
+    shown = value if bare or not symbol or equation else f"{symbol} = {value}"
     if about is not None:
         shown = f"{shown} \\approx {about['number']}{unit_tex(about['unit'] or answer.unit)}"
     note = prose_maths(answer.note)

@@ -151,3 +151,18 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
     answer = Answer(symbol="F", value="1.23456789", unit="N")
     assert card_answer(answer, (0, 30)) == answer
     assert card_answer(answer, (40, -1)) == answer
+
+
+@pytest.mark.parametrize(
+    ("answer", "card"),
+    [
+        ("v^2 | u^2 + 2as |", "$v^2 = u^2 + 2as$"),
+        ("I | \\frac{1}{2}MR^2 |", "$I = \\frac{1}{2}MR^2$"),
+        ("a | 2.5 | m/s^2", "$2.50\\,\\mathrm{m/s²}$"),
+    ],
+)
+def test_a_physics_card_in_symbols_keeps_what_it_is(answer: str, card: str) -> None:
+    """A derivation's card read "u^2 + 2as" for v² = u² + 2as (physics QA round,
+    2026-12-01): a value in symbols keeps its symbol; a number stays bare under its law."""
+    text = _rendered(["step: v^2 = u^2 + 2as", f"answer: {answer}"], physics=True)
+    assert text.split("**Answer**")[-1].strip() == card
