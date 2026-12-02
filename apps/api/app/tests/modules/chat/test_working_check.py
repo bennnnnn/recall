@@ -274,6 +274,21 @@ _KIRCHHOFF = (
 )
 
 
+def test_parts_under_their_own_headings_are_held_apart() -> None:
+    """Review (#2685): the multi-part contract heads each request with ``###``; part (a)'s
+    formula in two forms is no system with part (b)'s value."""
+    reply = (
+        "### 150° in radians\n\n$\\frac{r}{d} = \\frac{\\pi}{180}$\n$r = d \\times \\frac{\\pi}{180}$\n"
+        "$r = \\frac{5\\pi}{6}$\n\n---\n\n### 5π/4 in degrees\n\n$d = r \\times \\frac{180}{\\pi}$\n"
+        "$d = 225$\n"
+    )
+    assert unheld_equations(reply) == []
+    assert (
+        unheld_equations(reply.replace("### ", "**Part (a)** ", 1).replace("### ", "**Part (b)** "))
+        == []
+    )
+
+
 def test_a_rule_before_the_answer_keeps_the_system_whole() -> None:
     """Review: a reply may rule a line before its Answer; that is no new part."""
     reply = _KIRCHHOFF.replace("$I_1 =", "\n---\n\n$I_1 =", 1)
@@ -310,8 +325,9 @@ def test_values_that_do_not_satisfy_the_reply_s_own_equations_are_named() -> Non
         "$r = \\frac{5\\pi}{6}$\n\n---\n\n**(b) Equivalent in degrees**\n\n"
         "$d = r \\times \\frac{180}{\\pi}$\nSolve for $d$\n$d = r \\times \\frac{180}{\\pi}$\n\n"
         "**Substitution**\n$d = \\frac{5\\pi}{4} \\times \\frac{180}{\\pi}$\n$d = 225$",
-        # One formula written twice is no system of two equations.
-        "$A = l w$\n$A = l w$\n$l = 3$\n$w = 4$\n$A = 12$",
+        # One formula written twice, its spacing aside, is no system of two equations: only
+        # the dedupe keeps this one quiet (review, #2685).
+        "$x + y = 5$\n$x+y = 5$\n$x = 4$\n$y = 2$",
     ],
 )
 def test_values_that_hold_or_cannot_be_held_say_nothing(reply: str) -> None:

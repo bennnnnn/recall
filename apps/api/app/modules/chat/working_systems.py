@@ -44,9 +44,14 @@ class UnheldEquation:
     values: dict[str, float]
 
 
-# "**(b) Equivalent in degrees**": where a part of the reply begins.
+# Where a part of the reply begins: its label ("**(b) Equivalent in degrees**", "**Part (b)**"),
+# or a request's own heading ("### 5π/4 in degrees", the multi-part contract's sections).
 _PART_START = re.compile(
-    r"^[^\S\n]*(?:#{1,4}[^\S\n]+)?\*\*\((?:[a-h]|i{1,3}|iv|vi{0,3})\)", re.MULTILINE
+    r"^[^\S\n]*(?:"
+    r"(?:#{1,4}[^\S\n]+)?\*\*(?:Part[^\S\n]+)?\(?(?:[a-h]|i{1,3}|iv|vi{0,3})\)"
+    r"|#{1,4}[^\S\n]+\S"
+    r")",
+    re.MULTILINE | re.IGNORECASE,
 )
 
 
