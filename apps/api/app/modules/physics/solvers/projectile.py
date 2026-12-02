@@ -16,6 +16,13 @@ from app.modules.physics.solvers.si import gravity_of, params_in_si
 from app.services.solving import SolveServiceError
 
 
+def _peak(v0: float, theta: float, h0: float, g: float) -> float:
+    """The solved top a picture labels, to nine places: sin's last bit differs between
+    platforms' maths libraries (a stored reply read 5.096839959225278 on one, …279 on
+    another)."""
+    return round(h0 + max(v0 * math.sin(theta), 0.0) ** 2 / (2 * g), 9)
+
+
 def _flight_from_a_height(
     v0: float, theta: float, h0: float, g: float
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
@@ -204,9 +211,7 @@ def solve_projectile(intent: PhysicsIntent) -> PhysicsResult:
 
     # One picture: the arc with its range, height and launch angle on it. A
     # trajectory graph beside it plotted the same samples a second time.
-    scene = projectile_scene(
-        points, v0, theta, h0, t_flight, peak=h0 + max(v0 * math.sin(theta), 0.0) ** 2 / (2 * g)
-    )
+    scene = projectile_scene(points, v0, theta, h0, t_flight, peak=_peak(v0, theta, h0, g))
     return PhysicsResult(
         answer=answer_latex,
         quantities=(quantity,),

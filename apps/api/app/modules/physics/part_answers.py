@@ -104,6 +104,12 @@ def parts_conflict(text: str, cards: Sequence[str]) -> bool:
     one, unseen (review, 2026-10-29)."""
     lines = text.split("\n")
     _headings, regions = _answer_regions(lines)
+    lettered = any(_PART_ANSWER.match(line) for line in lines)
+    if not lettered and len(regions) != len(cards):
+        # Sections by request that are not the server's parts one for one ("convert 15 cm to
+        # inches, then …"): a position names no part, so none is held to a card (review of
+        # #2696).
+        return False
     return any(
         _states(lines, region, card) == "conflict"
         for region, card in zip(regions, cards, strict=False)
@@ -142,3 +148,21 @@ def land_part_cards(text: str, cards: Sequence[str]) -> str | None:
             out.append("")
     # Each part has its card: a closing Answer heading left empty says nothing more.
     return _EMPTY_CLOSING_ANSWER.sub("", "\n".join(out))
+
+
+def place_in_section(text: str, index: int, picture: str) -> str | None:
+    """``text`` with ``picture`` at the end of the ``index``-th section of a reply set out by
+    request, after its card and its Answer's sentence, before the rule or heading that opens
+    the next (owner, 2026-11-21: each picture right after its own part; review of #2696).
+    None when the reply is not set out by request or has no such section."""
+    lines = text.split("\n")
+    if any(_PART_ANSWER.match(line) for line in lines):
+        return None
+    headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
+    if len(headings) < 2 or index >= len(headings):
+        return None
+    end = _answer_end(lines, headings[index] + 1)
+    before = "\n".join(lines[:end]).rstrip()
+    after = "\n".join(lines[end:]).lstrip("\n")
+    middle = f"{before}\n\n{picture.strip()}"
+    return f"{middle}\n\n{after}" if after.strip() else middle

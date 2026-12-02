@@ -18,7 +18,12 @@ import logging
 import re
 
 from app.modules.physics.notation import solved_formula
-from app.modules.physics.part_answers import land_one_part_card, land_part_cards, parts_conflict
+from app.modules.physics.part_answers import (
+    land_one_part_card,
+    land_part_cards,
+    parts_conflict,
+    place_in_section,
+)
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.sketches import without_model_drawings
 from app.services.answer_check import asks_without_answering, correction_line, stated_verdict
@@ -197,7 +202,12 @@ def _part_pictures(text: str, verified: VerifiedPhysicsBlock) -> tuple[str, list
             owners.setdefault(scene_fence(spec), []).append(letter)
     placed: list[str] = []
     for fence, letters in owners.items():
-        moved = place_after_part(text, letters[0], fence) if len(letters) == 1 else None
+        moved = None
+        if len(letters) == 1:
+            # By its letter, or, set out by request, by its section (review of #2696).
+            moved = place_after_part(text, letters[0], fence) or place_in_section(
+                text, "abcdefgh".index(letters[0]), fence
+            )
         if moved is not None:
             text, placed = moved, [*placed, fence]
     return text, placed
