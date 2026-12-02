@@ -373,7 +373,8 @@ SymPy pool):
   one: the reply's own method with the arithmetic redone, never another law.
 - **A card** states the chain it names, or the working's last maths before it. One that misses
   the chain by more than its rounding takes the chain's value and a closing "Corrected: …"
-  line. One that holds it more coarsely (56.6 for 56.58) takes it with no line, so the rule
+  line, which names the card's old value only where the student still reads it: a slip is
+  named, a rounding carried that no line shows says nothing (2026-12-02). One that holds it more coarsely (56.6 for 56.58) takes it with no line, so the rule
   rounds it once, but only under the rule's own precision and when the chain knows the value
   more finely than the card. A card stands when it states another value of its part (the
   largest of several), its size without the sign, a count, the server's value, or a value
