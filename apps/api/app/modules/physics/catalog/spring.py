@@ -98,14 +98,31 @@ SPECS: tuple[FormulaSpec, ...] = (
             _EXTENSION,
         ),
     ),
+    # Bound by its own name, so "elastic potential energy" is never mgh's "potential energy"
+    # with a spring's compression as a height (physics QA round, 2026-12-01: a 0.10 m
+    # compression and the next part's 0.050 kg ball gave a checked 0.0491 J for 1.0 J).
     formula(
         "spring_energy",
         "spring",
         "Elastic potential-energy formula",
         "E_p",
+        base_latex=r"E_p = \tfrac{1}{2} k x^2",
+        expression="k*x**2/2",
         variables=(
             var("k", "k", "newton / meter"),
             _EXTENSION,
+        ),
+        binding=Binding(
+            asks=(
+                "elastic potential energy",
+                "elastic energy",
+                "spring potential energy",
+                "energy stored in the spring",
+            ),
+            result=("joule",),
+            inputs=(frozenset({"k", "x"}),),
+            cues=("spring", "elastic"),
+            nonnegative=True,
         ),
     ),
     formula(

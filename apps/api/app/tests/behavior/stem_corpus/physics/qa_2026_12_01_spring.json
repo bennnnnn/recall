@@ -1,0 +1,36 @@
+[
+ {
+  "id": "qa1201-spring-01",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with spring constant 200 N/m is compressed by 0.10 m. (a) How much elastic potential energy does it store? (b) If it launches a 0.050 kg ball horizontally with no friction, how fast does the ball leave?",
+  "expect": "answer",
+  "parts": [
+   [
+    1.0,
+    "J"
+   ],
+   [
+    6.32456,
+    "m/s"
+   ]
+  ],
+  "note": "(a) ½kx² = 1.0 J; (b) v = x√(k/m) = 6.32 m/s. Live it was a checked 0.0491 J: mgh with the compression as a height and part (b)'s mass."
+ },
+ {
+  "id": "qa1201-spring-02",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring of constant 400 N/m is stretched by 0.20 m. (a) Find the elastic potential energy stored. (b) Find the force needed to hold it there.",
+  "expect": "answer",
+  "parts": [
+   [
+    8.0,
+    "J"
+   ],
+   [
+    80.0,
+    "N"
+   ]
+  ],
+  "note": "½kx² = 8 J; F = kx = 80 N."
+ }
+]
