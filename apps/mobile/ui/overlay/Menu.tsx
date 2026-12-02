@@ -9,6 +9,7 @@ import {
   useWindowDimensions,
   View,
   type HostInstance,
+  type ScrollViewInstance,
 } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
@@ -107,6 +108,8 @@ function MenuCard({
   const [waitedForAnchor, setWaitedForAnchor] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const firstRowRef = useRef<HostInstance>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
+  const selectedY = useRef<number | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -145,6 +148,21 @@ function MenuCard({
     insets,
   });
 
+  // Rows that still scroll (a card taller than the screen) say so: the bar shows, flashes
+  // once, and the current choice is scrolled into view.
+  const scrolls = contentHeight != null && contentHeight > placement.maxHeight + 1;
+  useEffect(() => {
+    if (!visible || !ready || !scrolls) return;
+    const frame = requestAnimationFrame(() => {
+      const y = selectedY.current;
+      if (y != null && y + ROW_HEIGHT > placement.maxHeight) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, y - placement.maxHeight / 2), animated: false });
+      }
+      scrollRef.current?.flashScrollIndicators?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [visible, ready, scrolls, placement.maxHeight]);
+
   const cardStyle = useAnimatedStyle(() => {
     const p = Math.max(0, progress.value);
     return {
@@ -172,6 +190,13 @@ function MenuCard({
           entry.onPress();
         }}
         accessibilityLabel={entry.label}
+        onLayout={
+          entry.selected
+            ? (e) => {
+                selectedY.current = e.nativeEvent.layout.y;
+              }
+            : undefined
+        }
         {...rowAccessibility(entry, selectable)}
         testID={entry.testID}
       >
@@ -224,8 +249,10 @@ function MenuCard({
           left a white menu flat on a white page. */}
       <View style={[s.clip, { maxHeight: placement.maxHeight }]}>
         <ScrollView keyboardShouldPersistTaps="handled"
+          ref={scrollRef}
           bounces={false}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={scrolls}
+          persistentScrollbar={scrolls}
           contentContainerStyle={s.content}
           onContentSizeChange={(_w, h) => {
             const next = Math.round(h);

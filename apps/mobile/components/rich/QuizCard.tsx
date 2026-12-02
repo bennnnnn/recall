@@ -40,6 +40,12 @@ export function QuizCard({ content }: Props) {
   );
   // The verdict of a check made here, not one restored when the card scrolls back in.
   const [verdict, setVerdict] = useState<string | null>(null);
+  // The pick last checked here. A new pick after a check keeps that result on the card, faded,
+  // until the next check: taken away, the card shrank about 185 pt and the list moved under
+  // the finger, so the next tap landed on another option (QA walk, 2026-12-02).
+  const [lastChecked, setLastChecked] = useState<number | null>(() =>
+    attempt.checked ? attempt.picked : null,
+  );
   useLiveAnnouncement(verdict);
 
   if (!quiz) {
@@ -66,9 +72,12 @@ export function QuizCard({ content }: Props) {
     if (attempt.picked === quiz.answer) notifySuccess();
     else notifyWarning();
     save({ ...attempt, checked: true });
+    setLastChecked(attempt.picked);
     setVerdict(i18n.t(attempt.picked === quiz.answer ? "rich.quiz_correct" : "rich.quiz_wrong"));
   };
-  const correct = attempt.picked === quiz.answer;
+  const shown = attempt.checked ? attempt.picked : lastChecked;
+  const correct = shown === quiz.answer;
+  const stale = !attempt.checked && shown !== null;
 
   return (
     <View style={s.card} testID="quiz-card">
@@ -104,8 +113,15 @@ export function QuizCard({ content }: Props) {
         onPress={check}
         disabled={attempt.picked === null || attempt.checked}
       />
-      {attempt.checked ? (
-        <View style={s.result} accessibilityLiveRegion="polite">
+      {shown !== null ? (
+        <View
+          style={[s.result, stale && s.stale]}
+          accessibilityLiveRegion="polite"
+          // The faded result is of an earlier pick: a screen reader skips it.
+          accessibilityElementsHidden={stale}
+          importantForAccessibility={stale ? "no-hide-descendants" : "auto"}
+          testID="quiz-result"
+        >
           <Text style={s.verdict}>
             {correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}
           </Text>
@@ -248,6 +264,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.xl,
       backgroundColor: t.surface,
     },
+    stale: { opacity: 0.4 },
     verdict: { ...Type.body, ...Weight.bold, color: t.text },
     explanation: { ...Type.body, color: t.text },
     plain: { marginBottom: PARAGRAPH_GAP },

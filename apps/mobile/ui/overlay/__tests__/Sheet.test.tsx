@@ -19,8 +19,9 @@ function fakeSubscription(): EmitterSubscription {
   return { remove: jest.fn() } as Partial<EmitterSubscription> as EmitterSubscription;
 }
 
+let mockInsetBottom = 34;
 jest.mock("react-native-safe-area-context", () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
+  useSafeAreaInsets: () => ({ top: 0, bottom: mockInsetBottom, left: 0, right: 0 }),
 }));
 
 jest.mock("@/lib/theme/reduceMotion", () => ({
@@ -30,6 +31,26 @@ jest.mock("@/lib/theme/reduceMotion", () => ({
 describe("Sheet", () => {
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it("keeps room under its last row on a phone with no home indicator", async () => {
+    mockInsetBottom = 0;
+    try {
+      const { getByTestId } = await render(
+        <Sheet visible onClose={jest.fn()}>
+          <Text>body</Text>
+        </Sheet>,
+      );
+      expect(getByTestId("app-sheet-dialog")).toHaveStyle({ paddingBottom: Space.sm });
+    } finally {
+      mockInsetBottom = 34;
+    }
+    const { getByTestId } = await render(
+      <Sheet visible onClose={jest.fn()}>
+        <Text>body</Text>
+      </Sheet>,
+    );
+    expect(getByTestId("app-sheet-dialog")).toHaveStyle({ paddingBottom: 34 });
   });
 
   it("renders its children when visible", async () => {

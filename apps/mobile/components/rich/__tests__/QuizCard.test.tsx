@@ -57,6 +57,21 @@ describe("QuizCard", () => {
     announce.mockRestore();
   });
 
+  it("keeps the last result on the card, faded, while a new pick waits for its check", async () => {
+    // Taken away, the card shrank and the options moved under the finger (QA walk, 2026-12-02).
+    const view = await render(<QuizCard content={quiz("Kept in place.")} />);
+    await fireEvent.press(view.getByText("[2, 4, 6, 8]"));
+    await fireEvent.press(view.getByText("rich.quiz_check"));
+    expect(view.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(view.getByText("[12, 16]"));
+    const stale = view.getByTestId("quiz-result", { includeHiddenElements: true });
+    expect(stale).toHaveStyle({ opacity: 0.4 });
+    expect(stale.props.accessibilityElementsHidden).toBe(true);
+    await fireEvent.press(view.getByText("rich.quiz_check"));
+    expect(view.getByText("rich.quiz_correct")).toBeTruthy();
+    expect(view.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
+  });
+
   it("shows the exercise pill and the code inside the card", async () => {
     const content = JSON.stringify({
       label: "Exercise 1",

@@ -81,4 +81,11 @@ describe("Chip", () => {
     await fireEvent.press(on);
     expect(selection).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps a compact chip's touch target at 44 with its slop", async () => {
+    const view = await render(<Chip accessibilityRole="tab" label="Trig" compact onPress={jest.fn()} />);
+    const chip = view.getByLabelText("Trig");
+    expect(chip).toHaveStyle({ minHeight: 36 });
+    expect(chip.props.hitSlop).toBe(4);
+  });
 });

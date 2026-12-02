@@ -31,12 +31,21 @@ type Props = {
   accessibilityLabel?: string;
   /** Off, a grey fill with no outline: a switch not on yet (a calendar's No date). */
   muted?: boolean;
+  /**
+   * Tighter sides and height, its touch target kept by a slop: a row of many chips beside
+   * other controls (the math keyboard's groups showed under three on a 375 pt screen).
+   */
+  compact?: boolean;
   testID?: string;
 };
 
+/** A compact chip's height; the slop brings its touch target back to `Space.minTouch`. */
+const COMPACT_HEIGHT = 36;
+const COMPACT_SLOP = (Space.minTouch - COMPACT_HEIGHT) / 2;
+
 /** One filter chip for the whole app: one choice among several, as Library's and the math keyboard's. */
 export function Chip({
-  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, testID,
+  label, selected = false, onPress, accessibilityRole, icon, accessibilityLabel, muted = false, compact = false, testID,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
@@ -52,7 +61,8 @@ export function Chip({
   return (
     <Pressable
       onPress={press}
-      style={({ pressed }) => [s.chip, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      style={({ pressed }) => [s.chip, compact && s.compact, icon && s.withIcon, muted && !selected && s.muted, selected && s.on, pressed && s.pressed]}
+      hitSlop={compact ? COMPACT_SLOP : undefined}
       accessibilityRole={accessibilityRole === "tab" ? tabRole() : accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={
@@ -84,6 +94,7 @@ function makeStyles(t: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: t.border,
     },
+    compact: { minHeight: COMPACT_HEIGHT, paddingHorizontal: Space.sm, paddingVertical: Space.xxs },
     withIcon: { gap: Space.xxs, paddingLeft: Space.sm },
     muted: { backgroundColor: t.control, borderColor: t.control },
     on: { backgroundColor: t.primaryLight, borderColor: t.primary },

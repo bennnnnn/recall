@@ -203,6 +203,7 @@ function GroupTabs({
           selected={id === group}
           onPress={() => onGroupChange(id)}
           accessibilityRole="tab"
+          compact
           testID={`math-keyboard-tab-${id}`}
         />
       ))}
