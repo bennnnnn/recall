@@ -15,8 +15,8 @@ import {
   trajectoryOriginLabelPosition,
   trajectoryPointAt,
 } from "@/lib/math/trajectory";
-import { Motion } from "@/lib/motion";
-import { Theme } from "@/lib/theme";
+import { Motion } from "@/lib/theme/motion";
+import { Theme } from "@/lib/theme/colors";
 import { TRAJECTORY_CHART_HEIGHT } from "@/components/rich/graphPlaceholder";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { usePlayback } from "@/components/rich/usePlayback";

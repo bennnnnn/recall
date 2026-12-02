@@ -2,7 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { GalleryItemActionsMenu } from "@/features/attachments/components/GalleryItemActionsMenu";
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

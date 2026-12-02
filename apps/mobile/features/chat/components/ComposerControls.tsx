@@ -6,9 +6,9 @@ import { COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic"
 import { MESSAGE_MAX_CHARS, messageChars } from "@/features/chat/model/messageLimit";
 import { useHomeOnScreen } from "@/features/home/model/homeOnScreen";
 import { selection as hapticSelection } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX, Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

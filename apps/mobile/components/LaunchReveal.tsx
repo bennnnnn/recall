@@ -20,7 +20,7 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { launchSplashHidden, subscribeLaunchSplashHidden } from "@/lib/launchSplash";
-import { useReduceMotionSetting } from "@/lib/motion";
+import { useReduceMotionSetting } from "@/lib/theme/motion";
 
 const SPLASH_ICON = require("@/assets/images/splash-icon.png");
 

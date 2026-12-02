@@ -7,7 +7,7 @@ import {
   SCANNER_SUBJECT_SWITCHER_PX,
   SCANNER_SUBJECT_TAB_PX,
 } from "@/lib/math/scannerRegion";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 const INSETS = { top: 47, bottom: 34, left: 0, right: 0 };
 /** The chrome's own bottom padding: the safe area, then a little air. */

@@ -3,10 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 
 import { RichBodyText } from "@/components/rich/RichBodyText";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 import { PARAGRAPH_GAP, TRIM_TRAILING_GAP } from "@/components/markdown/markdownContentStyles";
 

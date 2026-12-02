@@ -10,7 +10,7 @@ import {
   pdfPreviewColors,
   type PdfSources,
 } from "@/features/attachments/model/pdfPreviewHtml";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { readVendorLibraries } from "@/lib/vendorAssets";
 import { allowPdfPageNavigation, PDF_PAGE_ORIGIN_WHITELIST } from "@/lib/webView";
 

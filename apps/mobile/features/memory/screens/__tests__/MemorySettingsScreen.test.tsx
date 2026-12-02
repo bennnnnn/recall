@@ -25,7 +25,7 @@ jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken, user: { id: "user-a", memory_enabled: true }, updateUser: mockUpdate }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: mockT }) }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/feedback/StateView", () => ({ StateView: ({ onRetry }: { onRetry: () => void }) => { mockRetry = onRetry; return null; } }));
 jest.mock("@/features/account/components/settingsUi", () => ({
   // The real save: it calls the account's updateUser and reports a failure.

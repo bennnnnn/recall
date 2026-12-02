@@ -5,7 +5,7 @@ import { fireEvent, render, within } from "@testing-library/react-native";
 import { ScrollView, StyleSheet } from "react-native";
 
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
-import { MATH_VARIABLE_FONT } from "@/lib/fonts";
+import { MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
 import { answerReadsAsProse } from "@/lib/math/answerLayout";
 
 jest.mock("@/components/rich/MathSvgView", () => ({ MathSvgView: () => null }));

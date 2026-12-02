@@ -4,8 +4,8 @@ import { Text, type TextProps } from "react-native";
 import { InlineCode } from "@/components/markdown/InlineCode";
 import { inlineCodeTextStyle } from "@/components/markdown/markdownContentStyles";
 import { parseInlineMarkdown } from "@/lib/markdown/inlineMarkdown";
-import { useTheme } from "@/lib/theme";
-import { Italic, Weight } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Italic, Weight } from "@/lib/theme/type";
 
 /**
  * Renders a rich-fence body string with minimal inline markdown (bold, italic,

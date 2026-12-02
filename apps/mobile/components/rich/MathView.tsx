@@ -7,9 +7,9 @@ import { MathSvgView } from "@/components/rich/MathSvgView";
 import { restoreMathEscapes, splitMathLines } from "@/lib/math/text";
 import { rewriteSolutionSeparatorBars } from "@/lib/math/solutionBars";
 import { stripEmbeddedDollarWraps, stripRedundantDollarWrap } from "@/lib/math/fenceRetag";
-import { useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 /**
  * A display equation. `indent` is a reply's own ```math / `$$` block: working, so it starts

@@ -28,7 +28,7 @@ import {
   stepDotSnake,
 } from "@/features/images/model/dotSnake";
 import { selection } from "@/lib/haptics";
-import { withAlpha } from "@/lib/theme";
+import { withAlpha } from "@/lib/theme/colors";
 
 import { DotGridPattern } from "./DotGridSvg";
 import { type DotFieldPalette, PLAY_GRID_DOT_RADIUS, playPitch } from "./dotField";

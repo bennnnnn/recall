@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View, useWindowDimensions } from "react-native"
 
 import { LazyAttachmentImageViewer } from "@/features/attachments/components/LazyAttachmentImageViewer";
 import { ChatMessageImage } from "@/features/attachments/components/ChatMessageImage";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /** Matches MessageBubble row `paddingHorizontal`. */
 const CHAT_ROW_GUTTER = Space.md;

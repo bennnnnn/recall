@@ -5,7 +5,7 @@ import { DashPathEffect, Path, Skia, type SkFont, type SkPath } from "@shopify/r
 import { HaloText } from "@/components/rich/skia/HaloText";
 import { arrowHeadPath, arrowShaftPath } from "@/components/rich/skia/paths";
 import type { LabelPlacement, MeasureLayout } from "@/lib/physics/optics";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const MEASURE_STROKE = 1.5;
 const MEASURE_TICK = 8;

@@ -19,9 +19,9 @@ import { useSharedLinkActions } from "@/features/account/hooks/useSharedLinkActi
 import type { ShareLink } from "@/features/sharing/types";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/datetime/format";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 const readShareLinks = (token: string) => api.listShareLinks(token);
 

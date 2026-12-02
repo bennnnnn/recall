@@ -10,12 +10,12 @@ import { Dimensions, StyleSheet } from "react-native";
 import { readLine, type Element } from "@/components/__tests__/support/mathInk";
 import { UserMessageContent } from "@/features/chat/components/UserMessageContent";
 import { AA, contrastRatio, SCHEME_ACCENTS } from "@/lib/__tests__/support/contrast";
-import { DEFAULT_ACCENT } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
+import { DEFAULT_ACCENT } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
 import type { Message } from "@/lib/api/types";
 
 let mockScheme: "light" | "dark" = "light";
-jest.mock("@/lib/colorScheme", () => ({
+jest.mock("@/lib/theme/colorScheme", () => ({
   useResolvedColorScheme: () => mockScheme,
 }));
 

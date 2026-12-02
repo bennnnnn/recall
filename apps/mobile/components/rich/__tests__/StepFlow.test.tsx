@@ -5,7 +5,7 @@ import { MarkdownContent } from "@/components/MarkdownContent";
 import { StepFlow } from "@/components/rich/StepFlow";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { parseSteps } from "@/lib/richBlocks";
-import { Weight } from "@/lib/type";
+import { Weight } from "@/lib/theme/type";
 
 jest.mock("@/lib/i18n", () => ({
   __esModule: true,

@@ -6,7 +6,7 @@ import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { LiveTalkButton } from "@/features/speech/components/LiveTalkButton";
 import { VoiceMicButton } from "@/features/speech/components/VoiceMicButton";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

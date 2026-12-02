@@ -9,7 +9,7 @@ jest.mock("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
   ensureLocale: jest.fn(),
 }));
-jest.mock("@/lib/reduceMotion", () => ({ useReduceMotion: () => false }));
+jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn(), selection: jest.fn() }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }) }));
 jest.mock("@/ui/overlay/Sheet", () => {

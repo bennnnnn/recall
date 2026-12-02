@@ -4,7 +4,7 @@ import { render } from "@testing-library/react-native";
 
 import { VoiceComposerWaveform } from "@/features/speech/components/VoiceComposerWaveform";
 import { hideLiveDictation, showLiveDictation } from "@/features/speech/model/liveDictationView";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");

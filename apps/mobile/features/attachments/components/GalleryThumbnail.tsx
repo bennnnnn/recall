@@ -11,9 +11,9 @@ import {
   attachmentThumbWidth,
   resolveAttachmentUri,
 } from "@/features/attachments/model/attachmentUri";
-import { Theme, useTheme } from "@/lib/theme";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
-import { Radius } from "@/lib/radius";
+import { Radius } from "@/lib/theme/radius";
 import { useLatestRef } from "@/lib/latestRef";
 
 type Props = {

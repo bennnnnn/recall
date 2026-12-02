@@ -8,7 +8,7 @@
 import {
   normalizeAppearancePreference,
   type AppearancePreference,
-} from "@/lib/appearance";
+} from "@/lib/theme/appearance";
 import { createFilePref } from "@/lib/filePrefs";
 
 const appearancePref = createFilePref<AppearancePreference>(
