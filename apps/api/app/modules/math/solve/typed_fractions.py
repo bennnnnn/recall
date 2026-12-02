@@ -1,0 +1,40 @@
+"""A fraction typed with a slash beside a division sign is one number.
+
+A student writes ``3/4 ÷ 9/16`` for three quarters divided by nine sixteenths, the way the
+book prints two fractions. Read with the slash as one more division, left to right, it
+was ``3 ÷ 4 ÷ 9 ÷ 16``, a checked 1/192 for 4/3 (maths QA round, 2026-12-02); ``2 ÷ 1/4``
+was a checked 1/2 for 8. A vulgar fraction (``½``) was already one number
+(``unicode_normalize``); a typed one is now too, wherever a division sign, ``\\div`` or
+"divided by" says the slash is not the operation. A mixed number (``2 1/2``) is one
+number with it. A slash that only joins letters or brackets (``x/2``, ``(x+1)/3``) or
+starts a power (``1/2^3``) is left to the parser's own order.
+"""
+
+from __future__ import annotations
+
+import re
+
+# The division the question writes in words or as the school sign.
+_DIVISION = re.compile(r"÷|\\div(?![A-Za-z])|\bdivided\s+by\b", re.IGNORECASE)
+# Whole numbers either side of the slash, an optional whole part before them; not a
+# piece of a decimal, a power, a name or a longer slash chain.
+_TYPED_FRACTION = re.compile(
+    r"(?<![\w.^/)])(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)[ \t]*/[ \t]*(?P<den>\d+)(?![\w.^(/])"
+)
+
+
+def group_divided_fractions(text: str) -> str:
+    """``text`` with each typed fraction bracketed when it writes a division sign:
+    ``3/4 ÷ 9/16`` is ``(3/4) ÷ (9/16)`` and ``2 ÷ 1 1/2`` is ``2 ÷ (1+1/2)``."""
+    if _DIVISION.search(text) is None:
+        return text
+
+    def bracket(match: re.Match[str]) -> str:
+        before, after = text[: match.start()].rstrip()[-1:], text[match.end() :].lstrip()[:1]
+        if (before, after) == ("(", ")"):
+            return match.group(0)  # already one number: "(3/4)"
+        fraction = f"{match['num']}/{match['den']}"
+        whole = match["whole"]
+        return f"({whole}+{fraction})" if whole else f"({fraction})"
+
+    return _TYPED_FRACTION.sub(bracket, text)
