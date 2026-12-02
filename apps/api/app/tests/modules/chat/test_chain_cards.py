@@ -469,3 +469,37 @@ def test_a_corrected_value_the_student_still_reads_is_named() -> None:
     )
     _text, notes = held_to_chains(reply, "")
     assert notes.corrected is not None and "not $92.40" in notes.corrected
+
+
+_ROUNDED_ON = "$T = \\frac{5545}{60}\\,\\mathrm{min}$  \n$T = 92.4\\,\\mathrm{min}$" + _card(
+    "92.40\\,\\mathrm{min}"
+)
+
+
+@pytest.mark.parametrize(
+    ("after", "named"),
+    [
+        # Lines in a plain block are read: the old value is still on the screen.
+        ("\n\n```\nT | 92.40 min\n```", True),
+        # A picture's data is not: a graph's label is drawn from its own value.
+        ('\n\n```graph\n{"label": "92.40"}\n```', False),
+    ],
+)
+def test_only_a_pictures_data_is_unseen(after: str, named: bool) -> None:
+    notes = held_to_chains(_ROUNDED_ON + after, "")[1]
+    assert notes.changed
+    assert (notes.corrected is not None and "not $92.40" in notes.corrected) is named
+
+
+def test_a_card_set_right_takes_no_steps_note_naming_its_old_value() -> None:
+    """The step's "Check the answer: …, not 92.40 min" stood in for the dropped correction
+    (review of #2705): a card the chain set right says nothing more."""
+    from app.modules.chat.working_pass import checked_working
+
+    reply = (
+        "**Solution**\n\n$T = 5545\\,\\mathrm{s}$  \n$T = \\frac{5545}{60}\\,\\mathrm{min}$"
+        + _card("92.40\\,\\mathrm{min}")
+    )
+    text = checked_working(reply, "", school=True, laid_out=False, decimal_comma=False)
+    assert "verified: false\n92.42\\,\\mathrm{min}" in text
+    assert "92.40" not in text

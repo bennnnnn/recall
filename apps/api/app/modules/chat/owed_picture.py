@@ -30,6 +30,7 @@ from app.modules.chat.decider_read import READ_SUBJECTS
 from app.modules.chat.drawn_picture import DRAWN_PICTURES, answered_read
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.picture_talk import Kind as TalkKind
 from app.modules.chat.picture_talk import without_picture_talk
 from app.modules.chat.reply_language import line_language
@@ -43,12 +44,6 @@ if TYPE_CHECKING:
 
 Kind = Literal["graph", "diagram", "molecule"]
 
-# The fences the app draws a picture from: a curve, a figure, a scene or schematic, a chart,
-# a molecule (the phone's fence registry, ``lib/fence/registry.ts``).
-APP_PICTURES = frozenset(
-    {"graph", "geometry", "simulation", "chart", "vega", "vega-lite", "plot", "smiles",
-     "chemistry", "chem_scene", "molecule", "molecule3d", "mol3d", "3dmol"}
-)  # fmt: skip
 _MERMAID = "mermaid"
 
 _NOT_DRAWN: dict[str, dict[Kind, str]] = {

@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.tex_arithmetic import plain_arithmetic
 from app.modules.chat.working_cards import closing_end, counted, repeats, said_again
 from app.modules.chat.working_chain import (
@@ -47,9 +48,12 @@ from app.modules.chat.working_chain import (
 from app.modules.chat.working_claims import Claim
 from app.modules.chat.working_numbers import shown_like, shown_number
 from app.modules.chat.working_units import quantity_unit, unit_after
-from app.services.answer_fence import ANSWER_FENCE_LANGS
 from app.services.md_fence_scan import iter_fences
 from app.services.rounding_rule import RULE, Precision, number_latex
+
+# The fences whose text is a picture's data, not lines the student reads: the app's
+# pictures, a Mermaid chart's source and a described drawing.
+_PICTURES = APP_PICTURES | {"mermaid", "draw"}
 
 # Why a card changed: a slip carried into it, or rounding carried.
 SLIP, DRIFT = "slip", "drift"
@@ -85,6 +89,9 @@ class ChainNotes:
     corrected: str | None
     slip: str | None
     claim: str | None
+    # A card was set to its chain's value for a slip or a rounding carried: no step's note
+    # about it stands, whether or not ``corrected`` names it.
+    changed: bool = False
 
 
 def held_to_chains(
@@ -97,7 +104,10 @@ def held_to_chains(
     for fix in reversed(fixes):
         text = _applied(text, fix)
     notes = ChainNotes(
-        _corrected_note(fixes, text), _slip_note(reading.chains), _claim_note(reading.claims)
+        _corrected_note(fixes, text),
+        _slip_note(reading.chains),
+        _claim_note(reading.claims),
+        changed=any(fix.kind for fix in fixes),
     )
     return text, notes
 
@@ -234,15 +244,13 @@ def _applied(text: str, fix: Corrected) -> str:
 
 
 def _still_shown(text: str, said: str) -> bool:
-    """Whether the student still reads ``said`` in ``text``: in its prose or a card, as
-    written, never in a picture's data."""
+    """Whether the student still reads ``said`` in ``text``: anywhere but a picture's data
+    (a graph's points, a molecule's coordinates)."""
     plain = plain_arithmetic(said.replace("−", "-")) or said
     wrong = repeats({said, plain})
-    shown = [
-        fence for fence in iter_fences(text) if fence.opener.lang.lower() not in ANSWER_FENCE_LANGS
-    ]
+    pictures = [fence for fence in iter_fences(text) if fence.opener.lang.lower() in _PICTURES]
     start = 0
-    for fence in shown:
+    for fence in pictures:
         if wrong.search(text[start : fence.start]):
             return True
         start = fence.end
@@ -252,16 +260,13 @@ def _still_shown(text: str, said: str) -> bool:
 def _corrected_note(fixes: list[Corrected], text: str) -> str | None:
     """One closing line naming each corrected card and the slip it carried, if any; the card's
     old value only when the student still sees it (the module docstring)."""
-    said = [
-        fix
-        for fix in fixes
-        if fix.kind == SLIP or (fix.kind == DRIFT and _still_shown(text, fix.said))
-    ]
+    seen = {fix.start: _still_shown(text, fix.said) for fix in fixes if fix.kind}
+    said = [fix for fix in fixes if fix.kind == SLIP or (fix.kind == DRIFT and seen[fix.start])]
     if not said:
         return None
     values = "; ".join(
         f"${fix.name} = {fix.shown}{fix.unit_tex}$"
-        + (f", not ${fix.said}{fix.unit_tex}$" if _still_shown(text, fix.said) else "")
+        + (f", not ${fix.said}{fix.unit_tex}$" if seen[fix.start] else "")
         for fix in said
     )
     slips = list(dict.fromkeys(f"${fix.slip}$" for fix in said if fix.kind == SLIP and fix.slip))
