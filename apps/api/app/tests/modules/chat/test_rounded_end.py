@@ -239,17 +239,36 @@ def test_a_card_in_powers_of_ten_ends_the_line_only_in_tex(card: str, ended: str
             "The mass of $2.5$ moles of calcium carbonate is **$250.225$ grams**.",
             "The mass of $2.5$ moles of calcium carbonate is **$250$ grams**.",
         ),
-        # A value said more finely in prose: the card's number, as the card writes it.
         ("So about 250.2 g of it.", "So about 250 g of it."),
-        # Another value (the 2.5 mol, a 100.09 molar mass) is no saying of the card.
+        # Another value (the 2.5 mol, a 100.09 molar mass, 250.4 g that is no rounding of
+        # the working's 250.225) is no saying of the card (review of #2710).
         (
-            "From 2.5 mol at 100.09 g/mol.",
-            "From 2.5 mol at 100.09 g/mol.",
+            "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
+            "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
         ),
-        # Said as the card says it, or more coarsely: left as written.
+        # A power of ten, a table row: left as written.
+        ("About $2.50225 \\times 10^{2}$ g.", "About $2.50225 \\times 10^{2}$ g."),
+        ("| m | 250.225 g |", "| m | 250.225 g |"),
+        # Said as the card says it: left as written.
         ("That is 250 g.", "That is 250 g."),
     ],
 )
 def test_the_closing_lines_say_the_last_card_s_number(closing: str, said: str) -> None:
+    head = "$m = 250.225\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 250\\,\\mathrm{g}", "false")
+    shown = rounded_ends(f"{head}\n\n{closing}")
+    assert shown.endswith(f"\n\n{said}")
+
+
+def test_with_no_working_value_the_closing_lines_stand() -> None:
     head = "$m = 2.5 \\times 100.09$\n\n**Answer**\n\n" + _card("m = 250\\,\\mathrm{g}", "false")
-    assert rounded_ends(f"{head}\n\n{closing}") == f"{head}\n\n{said}"
+    text = f"{head}\n\nIt is 250.225 g."
+    assert rounded_ends(text) == text
+
+
+def test_a_negative_card_s_closing_value_keeps_its_sign() -> None:
+    head = "$q = -54.34\\,\\mathrm{kJ/mol}$\n\n**Answer**\n\n" + _card(
+        "-54\\,\\mathrm{kJ/mol}", "false"
+    )
+    assert rounded_ends(f"{head}\n\nAbout -54.3 kJ/mol, or 54.3 kJ released.").endswith(
+        "About -54 kJ/mol, or 54.3 kJ released."
+    )
