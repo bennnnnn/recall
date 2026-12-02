@@ -37,7 +37,7 @@ jest.mock("@/lib/cachedUser", () => ({
   readCachedUser: jest.fn(async () => null), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
   mergeCachedUser: (value: User) => value,
 }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));

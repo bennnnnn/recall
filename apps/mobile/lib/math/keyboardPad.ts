@@ -1,4 +1,4 @@
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import { PAD_ROWS } from "@/lib/math/keyboardPages";
 
 /** Vertical padding inside the gray pad (8 top + 12 bottom). */

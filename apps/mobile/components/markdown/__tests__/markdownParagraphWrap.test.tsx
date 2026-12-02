@@ -8,7 +8,7 @@ import { MarkdownContent } from "@/components/MarkdownContent";
 import { makeMdMath } from "@/components/markdown/markdownContentStyles";
 import { makeRenderRules } from "@/components/markdown/markdownRenderRules";
 import { runRule } from "@/components/markdown/__tests__/support/runRule";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/components/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",

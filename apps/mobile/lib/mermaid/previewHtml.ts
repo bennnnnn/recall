@@ -5,7 +5,7 @@
  */
 import { previewPageStartScript, type PreviewPage } from "@/lib/preview/previewPage";
 import { injectPreviewCsp, inlineScript } from "@/lib/preview/previewSandbox";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 type MermaidPreviewTheme = Pick<Theme, "bg" | "danger" | "isDark">;
 

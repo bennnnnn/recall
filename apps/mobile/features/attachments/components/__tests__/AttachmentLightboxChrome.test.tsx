@@ -2,11 +2,11 @@ import { StyleSheet } from "react-native";
 import { fireEvent, render, within } from "@testing-library/react-native";
 
 import { AttachmentLightboxChrome } from "@/features/attachments/components/AttachmentLightboxChrome";
-import { lightTheme as mockLightTheme, withAlpha } from "@/lib/theme";
+import { lightTheme as mockLightTheme, withAlpha } from "@/lib/theme/colors";
 import { menuItemRole } from "@/ui/controls/a11yRoles";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

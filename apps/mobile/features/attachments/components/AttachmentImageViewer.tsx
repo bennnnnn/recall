@@ -33,10 +33,10 @@ import {
   viewerImageKey,
   type AttachmentViewerImage,
 } from "@/features/attachments/model/imageViewer";
-import { useReduceMotion } from "@/lib/reduceMotion";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
 import { shareOneAtATime } from "@/lib/share/file";
 import { shareFailureKey } from "@/lib/share/unavailable";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 type Props = {

@@ -2,14 +2,14 @@ import { useMemo } from "react";
 import { ScrollView, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
 import RenderHtml, { defaultSystemFonts, type MixedStyleDeclaration } from "react-native-render-html";
 
-import { CODE_FONT } from "@/lib/fonts";
+import { CODE_FONT } from "@/lib/theme/fonts";
 import { htmlForInlinePreview } from "@/lib/preview/htmlForInlinePreview";
 import { stripScripts } from "@/lib/preview/htmlScriptStrip";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import type { Theme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
-import { UI_FONT_FAMILY } from "@/lib/uiFont";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import type { Theme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
+import { UI_FONT_FAMILY } from "@/lib/theme/uiFont";
 
 /**
  * The HTML preview where react-native-webview is missing: Expo Go. Development

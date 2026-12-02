@@ -1,8 +1,8 @@
 import { StyleSheet } from "react-native";
 
-import { MATH_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT, mathFace } from "@/lib/fonts";
+import { MATH_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT, mathFace } from "@/lib/theme/fonts";
 import { BODY_LINE_AT_16, FRAC_LINE_AT_16, SQRT_LINE_AT_16 } from "@/lib/math/layout";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 export const makeStyles = (theme: Theme, textColor?: string, compact = false, fontSize = 16, fontScale = 1) => {
   const color = textColor ?? theme.text;

@@ -12,10 +12,10 @@ import { categoryText } from "@/features/todos/model/todoCategories";
 import { dueOfTodo, isDateOnly } from "@/features/todos/model/dueDate";
 import type { TodoSection } from "@/features/todos/model/todoListRows";
 import { subtaskProgress } from "@/features/todos/model/subtasks";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 import { selection } from "@/lib/haptics";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import type { Translate } from "@/lib/i18n/translate";
 import { IconSize } from "@/ui/icons/sizes";
 

@@ -1,8 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { ACCENTS } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
+import { ACCENTS } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
 
 import { LiveTalkButton } from "../LiveTalkButton";
 

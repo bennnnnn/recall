@@ -28,9 +28,9 @@ import {
   type ClockMode,
 } from "@/lib/datetime/clockDial";
 import { selection } from "@/lib/haptics";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { type Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_PICKER_MAX, Type } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_PICKER_MAX, Type } from "@/lib/theme/type";
 
 /** Material clock: a 256 face, 48 handle, and labels 24 in from the rim. */
 export const CLOCK_DIAL_SIZE = 256;

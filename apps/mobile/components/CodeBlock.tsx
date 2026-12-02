@@ -15,14 +15,14 @@ import {
 } from "@/lib/codeHighlight";
 import { parseFenceLang } from "@/lib/fence/scan";
 import type * as CodeTokenizeModule from "@/lib/codeTokenize";
-import { Radius } from "@/lib/radius";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 
 import { CopyButton } from "@/components/CopyButton";
 
-import { CODE_FACE } from "@/lib/fonts";
-import { Space } from "@/lib/space";
-import { Type, Weight } from "@/lib/type";
+import { CODE_FACE } from "@/lib/theme/fonts";
+import { Space } from "@/lib/theme/space";
+import { Type, Weight } from "@/lib/theme/type";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 const CODE_FONT_SIZE = 13;
 const CODE_LINE_HEIGHT = 20;

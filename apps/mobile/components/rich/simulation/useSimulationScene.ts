@@ -25,8 +25,8 @@ import {
 } from "@/lib/physics/simulation";
 import { DIAGRAM_KINDS } from "@/lib/physics/diagramKind";
 import { SCENE_KINDS } from "@/lib/physics/simulation/parse";
-import { Motion } from "@/lib/motion";
-import { useTheme } from "@/lib/theme";
+import { Motion } from "@/lib/theme/motion";
+import { useTheme } from "@/lib/theme/colors";
 import { makeFigureFrameStyles } from "@/components/rich/diagrams/DiagramFrame";
 import { figureWidth } from "@/components/rich/figure";
 import { useFigureFont } from "@/components/rich/skia/figureFont";

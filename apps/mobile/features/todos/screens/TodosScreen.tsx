@@ -25,7 +25,7 @@ import { useTodos } from "@/features/todos/context/TodosContext";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";
 import type { Todo } from "@/lib/api";
 import { routeServerId } from "@/lib/serverId";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { SheetCover } from "@/ui/overlay/Sheet";
 

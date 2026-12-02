@@ -30,8 +30,8 @@ import { FenceErrorBoundary } from "@/components/markdown/FenceErrorBoundary";
 import { PARAGRAPH_GAP, type StyleMap } from "@/components/markdown/markdownContentStyles";
 import { parentHasType } from "@/components/markdown/markdownAstHelpers";
 import { useReplyStreaming } from "@/components/markdown/ReplyStreaming";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 // `tokenIndex` (and `index`) come from react-native-markdown-display's AST
 // (tokensToAST.js) — unlike `key` (a never-reset getUniqueID counter that

@@ -19,7 +19,7 @@ import {
 } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 
-import { useTheme, withAlpha } from "@/lib/theme";
+import { useTheme, withAlpha } from "@/lib/theme/colors";
 
 const SCROLL_FADE_WIDTH = 28;
 /** Offsets this close to an edge count as being at it (sub-pixel rounding). */

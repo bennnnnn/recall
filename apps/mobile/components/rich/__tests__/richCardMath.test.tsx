@@ -8,7 +8,7 @@ import { QuizCard } from "@/components/rich/QuizCard";
 import { richTextLabel } from "@/components/rich/RichMathBody";
 import { StepList } from "@/components/rich/StepList";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
-import { DYNAMIC_TYPE_MAX, Weight } from "@/lib/type";
+import { DYNAMIC_TYPE_MAX, Weight } from "@/lib/theme/type";
 
 jest.mock("@/lib/i18n", () => ({
   __esModule: true,

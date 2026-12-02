@@ -20,7 +20,7 @@ import type { FieldDiagramSpec } from "@/components/rich/diagrams/spec";
 import { DIAGRAM_FONT_SIZE, measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import { fieldTitle, layoutFieldScene, type FieldScene } from "@/lib/physics/field";
 import { worldViewportHeight } from "@/lib/physics/optics";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 const LINE_STROKE = 1.5;
 const HEAD = 7;

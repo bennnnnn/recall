@@ -13,9 +13,9 @@ import Animated, {
 import { useTranslation } from "react-i18next";
 
 import type { ScanHandle } from "@/lib/math/scannerRegion";
-import { Radius } from "@/lib/radius";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 
 type AnimStyle = AnimatedStyle<Record<string, unknown>>;
 type DetectorGesture = GestureType | LegacyComposedGesture;

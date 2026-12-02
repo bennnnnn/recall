@@ -18,8 +18,8 @@ const HIDDEN = { includeHiddenElements: true };
 
 const mockLoadData = jest.fn<Promise<unknown>, [unknown]>();
 
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => true,
   useReduceMotionSetting: () => true,
 }));

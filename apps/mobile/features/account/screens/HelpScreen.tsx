@@ -13,8 +13,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import { appVersion, supportVersionText } from "@/lib/appVersion";
 import { planNameKey, planOf } from "@/lib/plan";
 import { config } from "@/lib/config";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { useCopyText } from "@/ui/share/useCopyText";
 

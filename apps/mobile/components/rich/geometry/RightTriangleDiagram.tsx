@@ -8,8 +8,8 @@ import {
   scaleToFit,
   type RightTriangleSpec,
 } from "@/lib/math/geometryBlock";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 export function RightTriangleDiagram({
   spec,

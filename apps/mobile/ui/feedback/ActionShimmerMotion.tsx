@@ -16,8 +16,8 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { useTheme, withAlpha } from "@/lib/theme";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { useTheme, withAlpha } from "@/lib/theme/colors";
 import { makeActionShimmerStyles, SHIMMER_BAND_WIDTH } from "./actionShimmerStyles";
 
 const DEFAULT_DELAY_MS = 220;

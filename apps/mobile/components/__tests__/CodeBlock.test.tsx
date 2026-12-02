@@ -3,11 +3,11 @@ import { StyleSheet, Text } from "react-native";
 
 import { CodeBlock } from "@/components/CodeBlock";
 import { AA, compositeOver, contrastRatio } from "@/lib/__tests__/support/contrast";
-import { darkTheme, lightTheme, withAlpha } from "@/lib/theme";
+import { darkTheme, lightTheme, withAlpha } from "@/lib/theme/colors";
 
 const mockTheme = { dark: false };
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => (mockTheme.dark ? actual.darkTheme : actual.lightTheme) };
 });
 

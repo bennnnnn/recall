@@ -25,7 +25,7 @@ import type { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
 import { useSheetsProps } from "@/features/chat/hooks/useSheetsProps";
 import type { Message } from "@/lib/api";
 import { openDrawer } from "@/features/chat/drawer/drawer";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import type { ComposerKeyboard } from "@/hooks/useKeyboardInset";
 
 type Scroll = ReturnType<typeof useChatScroll>;
