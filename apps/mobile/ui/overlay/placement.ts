@@ -10,7 +10,7 @@ type PopoverPlacement = {
   maxHeight: number;
   /** Point inside the card nearest the anchor — the card grows from here. */
   origin: { x: number; y: number };
-  side: "below" | "above" | "center";
+  side: "below" | "above" | "over" | "center";
 };
 
 /** Space kept between the card and the screen edges. */
@@ -20,8 +20,11 @@ export const POPOVER_GAP = 6;
 
 /**
  * Where a popover card sits next to the control (or touch point) that opened
- * it: below when it fits, otherwise above, otherwise on whichever side has
- * more room with its rows scrolling. The card keeps the anchor's nearer edge
+ * it: below when it fits, otherwise above, otherwise over the control, as near it as the
+ * screen allows, when the whole card fits on the screen: on a 667 pt screen the eight
+ * languages ran past the bottom edge with the current one hidden and no sign the card
+ * scrolled (QA walk, 2026-12-02). Only a card taller than the screen takes the roomier side
+ * with its rows scrolling. The card keeps the anchor's nearer edge
  * (a ⋮ on the right opens leftward) and never leaves the safe area. With no
  * anchor it centers, like a dialog.
  */
@@ -73,7 +76,19 @@ export function placePopover({
   let side: "below" | "above";
   if (height <= spaceBelow) side = "below";
   else if (height <= spaceAbove) side = "above";
-  else side = spaceBelow >= spaceAbove ? "below" : "above";
+  else if (height <= maxBottom - minTop) {
+    const top = clamp(anchor.y, minTop, maxBottom - height);
+    return {
+      left: Math.round(left),
+      top: Math.round(top),
+      maxHeight: maxBottom - top,
+      origin: {
+        x: clamp(anchorCenterX - left, 0, cardWidth),
+        y: clamp(anchor.y + anchor.height / 2 - top, 0, height),
+      },
+      side: "over",
+    };
+  } else side = spaceBelow >= spaceAbove ? "below" : "above";
 
   const maxHeight = Math.max(0, side === "below" ? spaceBelow : spaceAbove);
   const cardHeight = Math.min(height, maxHeight);

@@ -1141,7 +1141,7 @@
   "upgrade.benefit_more_images": "ज़्यादा AI इमेज",
   "upgrade.benefit_lookups": "ज़्यादा फ़ोटो खोज",
   "upgrade.benefit_documents": "ज़्यादा दस्तावेज़ अपलोड",
-  "upgrade.benefit_read_aloud": "जवाब पढ़कर सुनाना",
+  "upgrade.benefit_read_aloud": "जवाब प्राकृतिक आवाज़ में सुनाना",
   "upgrade.benefit_storage": "लाइब्रेरी में ज़्यादा जगह",
   "upgrade.benefit_transcription": "आवाज़ से टेक्स्ट",
   "upgrade.start_trial_day_one": "{{count, number}} दिन का मुफ़्त ट्रायल शुरू करें",

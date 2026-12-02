@@ -1179,7 +1179,7 @@
   "upgrade.benefit_more_images": "Больше изображений от ИИ",
   "upgrade.benefit_lookups": "Больше поиска фото",
   "upgrade.benefit_documents": "Больше загрузок документов",
-  "upgrade.benefit_read_aloud": "Ответы вслух",
+  "upgrade.benefit_read_aloud": "Ответы вслух естественным голосом",
   "upgrade.benefit_storage": "Больше места в библиотеке",
   "upgrade.benefit_transcription": "Расшифровка речи",
   "upgrade.start_trial_day_one": "Начать: {{count, number}} день бесплатно",

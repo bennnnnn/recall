@@ -1,7 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import {
-  AccessibilityInfo,
-  findNodeHandle,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -26,6 +24,7 @@ import type { IconName } from "../icons/names";
 import { IconSize } from "../icons/sizes";
 import { Overlay, useOverlayProgress } from "./Overlay";
 import { placePopover, type Rect } from "./placement";
+import { useMenuOpening } from "./useMenuOpening";
 
 type MenuItem = {
   key: string;
@@ -106,7 +105,6 @@ function MenuCard({
   const [anchor, setAnchor] = useState<Rect | null>(null);
   const [waitedForAnchor, setWaitedForAnchor] = useState(false);
   const [contentHeight, setContentHeight] = useState<number | null>(null);
-  const firstRowRef = useRef<HostInstance>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -124,15 +122,6 @@ function MenuCard({
   const hasAnchor = anchorPoint != null || anchorRef != null;
   const ready = !hasAnchor || anchor != null || waitedForAnchor;
 
-  useEffect(() => {
-    if (!visible || !ready) return;
-    const frame = requestAnimationFrame(() => {
-      const tag = findNodeHandle(firstRowRef.current);
-      if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [visible, ready]);
-
   const estimatedHeight =
     items.reduce((sum, entry) => sum + (entry === "separator" ? Space.xs + 1 : ROW_HEIGHT), 0) +
     (title ? ROW_HEIGHT - Space.xs : 0) +
@@ -143,6 +132,10 @@ function MenuCard({
     height: contentHeight ?? estimatedHeight,
     screen,
     insets,
+  });
+
+  const { firstRowRef, scrollRef, scrolls, onSelectedLayout } = useMenuOpening({
+    visible, ready, contentHeight, maxHeight: placement.maxHeight, rowHeight: ROW_HEIGHT,
   });
 
   const cardStyle = useAnimatedStyle(() => {
@@ -172,6 +165,7 @@ function MenuCard({
           entry.onPress();
         }}
         accessibilityLabel={entry.label}
+        onLayout={entry.selected ? onSelectedLayout : undefined}
         {...rowAccessibility(entry, selectable)}
         testID={entry.testID}
       >
@@ -224,8 +218,10 @@ function MenuCard({
           left a white menu flat on a white page. */}
       <View style={[s.clip, { maxHeight: placement.maxHeight }]}>
         <ScrollView keyboardShouldPersistTaps="handled"
+          ref={scrollRef}
           bounces={false}
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator={scrolls}
+          persistentScrollbar={scrolls}
           contentContainerStyle={s.content}
           onContentSizeChange={(_w, h) => {
             const next = Math.round(h);
