@@ -5,8 +5,7 @@
  * the reply, never the user's words.
  */
 
-import { parseFenceLang } from "@/lib/codeHighlight";
-import { mapClosedFences, scanFences } from "@/lib/fence/scan";
+import { mapClosedFences, parseFenceLang, scanFences } from "@/lib/fence/scan";
 
 const DIGITAL_TIME_ONLY =
   /^\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM))?$/i;

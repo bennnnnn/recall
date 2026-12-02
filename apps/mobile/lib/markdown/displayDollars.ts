@@ -26,6 +26,7 @@
  * once, left to right, so a line of many pairs costs its length.
  */
 import { escapedAt, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+import { proseWordCount } from "@/lib/math/proseWords";
 
 /**
  * The closer a line leaves awaited, or none:
@@ -157,8 +158,7 @@ function rangeEnd(line: string, start: number): boolean {
  * second}" none.
  */
 function proseWords(text: string): number {
-  const tex = text.replace(WORD_GROUP_RE, " ").replace(COMMAND_RE, " ");
-  return (tex.match(/[A-Za-z]{3,}/g) ?? []).length;
+  return proseWordCount(text, { drop: [WORD_GROUP_RE, COMMAND_RE] });
 }
 
 /** A padded mid-line pair's text that is a formula: a maths mark, and words at most one. */

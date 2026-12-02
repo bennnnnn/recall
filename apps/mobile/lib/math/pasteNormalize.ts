@@ -7,6 +7,7 @@
 import { nativeEditRange } from "@/lib/math/composerChange";
 import { formatMathExpr } from "@/lib/math/formatInput";
 import { isMathLike } from "@/lib/math/normalizeImplicit";
+import { proseWordCount } from "@/lib/math/proseWords";
 import { normalizeUnicodeScripts } from "@/lib/unicodeSupSub";
 
 export const PASTE_GROWTH_MIN = 6;
@@ -69,8 +70,7 @@ const PROSE_WORD_MIN = 8;
  * Keep this off the math-wrap / math-preview path.
  */
 export function isMostlyProsePaste(text: string): boolean {
-  const words = text.match(/[A-Za-z]{3,}/g);
-  return (words?.length ?? 0) >= PROSE_WORD_MIN;
+  return proseWordCount(text) >= PROSE_WORD_MIN;
 }
 
 export function shouldProbeClipboardForImagePaste(delta: string): boolean {
