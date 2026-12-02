@@ -72,6 +72,27 @@ def _suvat_velocity(p: dict[str, float]) -> tuple[float, str, str, str]:
     raise SolveServiceError("not enough givens for a final velocity")
 
 
+def _out_and_back(
+    p: dict[str, float], initial: float, final: float, acceleration: float
+) -> tuple[str, str]:
+    """A motion that turns back, worked out and back, u²/2|a| + v²/2|a|: the school form,
+    never the integral of |v| a grade-9 student never met (physics QA round, 2026-12-01).
+    Written in the givens' own symbols (a speed worked out from a time is written as one),
+    so a displacement law above it is seen to give another number and is left out."""
+    u, v, a, t = p.get("u"), p.get("v"), p.get("a"), p.get("t")
+    first, second = latex_num(initial, square=True), latex_num(final, square=True)
+    if a is None and t is not None:
+        # No acceleration given: |a| = |v - u|/t.
+        formula = r"s = \frac{(u^2 + v^2)\,t}{2|v - u|}"
+        size = abs(final - initial)
+        return formula, rf"s = \frac{{({first} + {second}) \cdot {t:g}}}{{2 \cdot {size:g}}}"
+    out = "(v - at)" if u is None else "u"
+    back = "(u + at)" if v is None else "v"
+    formula = rf"s = \frac{{{out}^2}}{{2|a|}} + \frac{{{back}^2}}{{2|a|}}"
+    over = rf"{{2\cdot {abs(acceleration):g}}}"
+    return formula, rf"s = \frac{{{first}}}{over} + \frac{{{second}}}{over}"
+
+
 def _suvat_distance(p: dict[str, float]) -> tuple[float, str, str, str]:
     u, v, a, t = p.get("u"), p.get("v"), p.get("a"), p.get("t")
     braking = _braking_stop(p)
@@ -96,17 +117,7 @@ def _suvat_distance(p: dict[str, float]) -> tuple[float, str, str, str]:
             if acceleration is None or acceleration == 0:
                 raise SolveServiceError("reversal needs a nonzero acceleration")
             distance = (initial * initial + final * final) / (2 * abs(acceleration))
-            # Out to where it turns and back, u²/2|a| + v²/2|a|: the school form, never the
-            # integral of |v| a grade-9 student never met (physics QA round, 2026-12-01). The
-            # final speed in the givens' own symbols when the question states a time, so the
-            # displacement law above it is seen to give another number and is left out.
-            back = "(u + at)" if v is None and t is not None else "v"
-            formula = rf"s = \frac{{u^2}}{{2|a|}} + \frac{{{back}^2}}{{2|a|}}"
-            over = rf"{{2\cdot {abs(acceleration):g}}}"
-            substitution = (
-                rf"s = \frac{{{latex_num(initial, square=True)}}}{over} + "
-                rf"\frac{{{latex_num(final, square=True)}}}{over}"
-            )
+            formula, substitution = _out_and_back(p, initial, final, acceleration)
             return (
                 distance,
                 formula + " = " + substitution.split(" = ", 1)[1],

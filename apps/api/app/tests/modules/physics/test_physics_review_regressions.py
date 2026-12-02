@@ -173,3 +173,43 @@ def test_scene_bounds_include_every_vector_endpoint(question: str) -> None:
     if "potential energy" in question:
         assert scene.bodies[0].path[0][1] == 10
         assert scene.ground
+
+
+@pytest.mark.parametrize(
+    ("question", "formula", "answer"),
+    [
+        (
+            "A particle has velocity -6 m/s after 8 s of constant acceleration -2 m/s^2. "
+            "Find the distance it travelled.",
+            r"$s = \frac{(v_f - at)^2}{2|a|} + \frac{v_f^2}{2|a|}$",
+            "34",
+        ),
+        (
+            "A particle moving at 10 m/s reaches -6 m/s in 8 s at constant acceleration. "
+            "Find the distance it travelled.",
+            r"$s = \frac{(v_i^2 + v_f^2)\,t}{2|v_f - v_i|}$",
+            "34",
+        ),
+        (
+            "A particle moving at 10 m/s reaches -6 m/s with constant acceleration -2 m/s^2. "
+            "Find the distance it travelled.",
+            r"$s = \frac{v_i^2}{2|a|} + \frac{v_f^2}{2|a|}$",
+            "34",
+        ),
+    ],
+)
+def test_a_distance_that_turns_back_shows_only_its_own_law(
+    question: str, formula: str, answer: str
+) -> None:
+    """Review of #2680: with the integral gone, a reversal given (v, a, t) or (u, v, t)
+    showed a displacement law (16 m) above its distance working (34 m). The out-and-back law
+    is written in the givens' own symbols, so it is the formula shown, and no other."""
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    working = reply.split("**Substitution**")[0].split("formula**")[-1].strip()
+    assert working == formula
+    assert f"s = {answer}" in reply
