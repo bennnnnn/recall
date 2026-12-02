@@ -154,10 +154,28 @@ function leadingEmoji(line: string): string {
   return rest ? `${lead}${emoji} ${rest}` : line;
 }
 
+// A keycap ("1️⃣", "#️⃣"): its number at a line's start ("1. "), its character elsewhere
+// (the server's `_keycaps_as_numbers`).
+const KEYCAP = /([0-9#*])\uFE0F?\u20E3/g;
+const KEYCAP_ANY = /[0-9#*]\uFE0F?\u20E3/;
+// A number in keycaps at a line's start, one digit or more ("1️⃣", "1️⃣0️⃣").
+const KEYCAP_LEAD = /^([ \t]*)((?:[0-9]\uFE0F?\u20E3)+)[ \t]*/;
+// "#️⃣" or "*️⃣" leading a line is a decoration: as its character it would start a heading.
+const SIGN_KEYCAP_LEAD = /^([ \t]*)[#*]\uFE0F?\u20E3[ \t]*/;
+
+function keycapsAsNumbers(line: string): string {
+  return line
+    .replace(KEYCAP_LEAD, (_m, indent: string, digits: string) => `${indent}${digits.replace(KEYCAP, "$1")}. `)
+    .replace(SIGN_KEYCAP_LEAD, "$1")
+    .replace(KEYCAP, "$1");
+}
+
 /** One line placed: a fenced line, a table row and a line with no emoji stay as they are. */
 function placeLine(line: string, fenced: boolean, use: string): string {
-  if (fenced || line.trimStart().startsWith("|") || !EMOJI.test(line)) return line;
-  return use === "off" ? withoutEmoji(line) : leadingEmoji(line);
+  if (fenced || line.trimStart().startsWith("|")) return line;
+  const numbered = keycapsAsNumbers(line);
+  if (!EMOJI.test(numbered)) return numbered;
+  return use === "off" ? withoutEmoji(numbered) : leadingEmoji(numbered);
 }
 
 /** How `text` places its emoji at `level`, or null when it stays as written (the whole-text gates). */
@@ -172,7 +190,7 @@ function placementUse(text: string, level: string | null | undefined, userWroteE
 /** `text` with its emoji where `level` puts them (the server's `place_emoji`). */
 export function placeEmoji(text: string, level: string | null | undefined, userWroteEmoji: boolean): string {
   const use = placementUse(text, level, userWroteEmoji);
-  if (use === null || !EMOJI.test(text)) return text;
+  if (use === null || !(EMOJI.test(text) || KEYCAP_ANY.test(text))) return text;
   const fenced = fencedLines(text);
   return text
     .split("\n")

@@ -86,7 +86,10 @@ def test_distance_reply_does_not_call_displacement_an_equivalent_distance_law() 
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block is not None
     reply = maybe_direct_physics_reply(block, question)
-    assert reply is not None and r"\int_0^t" in reply
+    # Out and back in the school form: no integral a grade-9 student never met (physics QA
+    # round, 2026-12-01).
+    assert reply is not None and r"\frac{v_i^2}{2|a|} + \frac{(v_i + at)^2}{2|a|}" in reply
+    assert r"\int" not in reply
     assert r"$s = v_i t + \tfrac{1}{2}at^2$" not in reply
     question = given + "Find the displacement."
     intent = extract_physics_intent(question)
@@ -170,3 +173,85 @@ def test_scene_bounds_include_every_vector_endpoint(question: str) -> None:
     if "potential energy" in question:
         assert scene.bodies[0].path[0][1] == 10
         assert scene.ground
+
+
+@pytest.mark.parametrize(
+    ("question", "formula", "answer"),
+    [
+        (
+            "A particle has velocity -6 m/s after 8 s of constant acceleration -2 m/s^2. "
+            "Find the distance it travelled.",
+            r"$s = \frac{(v_f - at)^2}{2|a|} + \frac{v_f^2}{2|a|}$",
+            "34",
+        ),
+        (
+            "A particle moving at 10 m/s reaches -6 m/s in 8 s at constant acceleration. "
+            "Find the distance it travelled.",
+            r"$s = \frac{(v_i^2 + v_f^2)\,t}{2|v_f - v_i|}$",
+            "34",
+        ),
+        (
+            "A particle moving at 10 m/s reaches -6 m/s with constant acceleration -2 m/s^2. "
+            "Find the distance it travelled.",
+            r"$s = \frac{v_i^2}{2|a|} + \frac{v_f^2}{2|a|}$",
+            "34",
+        ),
+        # Never turns back, moving the negative way: the size of the displacement, and
+        # the formula row says so (review of #2680: the row showed the signed -24).
+        (
+            "A particle initially moves at -5 m/s and has constant acceleration -2 m/s^2 for "
+            "3 s. Find the distance travelled.",
+            r"$s = |v_i t + \tfrac{1}{2}at^2|$",
+            "24",
+        ),
+    ],
+)
+def test_a_distance_that_turns_back_shows_only_its_own_law(
+    question: str, formula: str, answer: str
+) -> None:
+    """Review of #2680: with the integral gone, a reversal given (v, a, t) or (u, v, t)
+    showed a displacement law (16 m) above its distance working (34 m). The out-and-back law
+    is written in the givens' own symbols, so it is the formula shown, and no other."""
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    working = reply.split("**Substitution**")[0].split("formula**")[-1].strip()
+    assert working == formula
+    assert f"s = {answer}" in reply
+
+
+def test_a_distance_out_and_back_adds_up_on_every_row() -> None:
+    """Review of #2680: each leg as its own fraction was rounded on its own row, 16.67 +
+    20.17 over a total of 36.8333. Over one denominator every row is the same number."""
+    question = (
+        "A particle initially moves at 10 m/s and has constant acceleration -3 m/s^2 for 7 s. "
+        "Find the distance travelled."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    assert r"$s = \frac{221}{6}$" in reply and "36.8333" in reply
+    assert "16.67" not in reply
+
+
+def test_a_distance_that_never_turns_back_shows_no_integral() -> None:
+    """Physics QA round (2026-12-01): every distance opened on s = ∫|u + aτ|dτ, an integral
+    a grade-9 student never met; one that never turns back is its displacement's school
+    form."""
+    question = (
+        "A car accelerates uniformly from 15 m/s to 35 m/s in 8.0 s. Find the distance it covers."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    assert r"\int" not in reply
+    assert r"$s = \tfrac{1}{2}(v_i + v_f)t$" in reply

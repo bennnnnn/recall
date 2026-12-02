@@ -18,14 +18,14 @@
  */
 import { Platform } from "react-native";
 
-import { durableFile } from "@/lib/durableFile";
+import { durableFile } from "@/lib/storage/durableFile";
 import { createValueStore } from "@/lib/listenerSet";
 import type { PaidPlanId, PlanId } from "@/lib/plan";
 
 type Hold = { plan: PaidPlanId; since: number };
 
 const held = createValueStore<Hold | null>(null);
-/** Android's hold across launches: "account|plan|since". A durable file (`lib/durableFile.ts`):
+/** Android's hold across launches: "account|plan|since". A durable file (`lib/storage/durableFile.ts`):
  * the cache directory, which the OS empties when storage runs low, could drop it mid-purchase. */
 const heldFile = durableFile("recall-held-purchase.txt", "recall-held-purchase.txt");
 
