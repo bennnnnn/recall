@@ -77,6 +77,7 @@ def _out_and_back(
 ) -> tuple[str, str]:
     """A motion that turns back, worked out and back, u²/2|a| + v²/2|a|: the school form,
     never the integral of |v| a grade-9 student never met (physics QA round, 2026-12-01).
+    Its substitution puts both legs over the one denominator.
     Written in the givens' own symbols (a speed worked out from a time is written as one),
     so a displacement law above it is seen to give another number and is left out."""
     u, v, a, t = p.get("u"), p.get("v"), p.get("a"), p.get("t")
@@ -89,8 +90,9 @@ def _out_and_back(
     out = "(v - at)" if u is None else "u"
     back = "(u + at)" if v is None else "v"
     formula = rf"s = \frac{{{out}^2}}{{2|a|}} + \frac{{{back}^2}}{{2|a|}}"
-    over = rf"{{2\cdot {abs(acceleration):g}}}"
-    return formula, rf"s = \frac{{{first}}}{over} + \frac{{{second}}}{over}"
+    # One fraction: each leg rounded on its own row would not add up to the total shown
+    # (16.67 + 20.17 over 36.8333, review of #2680).
+    return formula, rf"s = \frac{{{first} + {second}}}{{2\cdot {abs(acceleration):g}}}"
 
 
 def _suvat_distance(p: dict[str, float]) -> tuple[float, str, str, str]:

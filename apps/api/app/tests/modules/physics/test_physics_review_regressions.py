@@ -196,6 +196,14 @@ def test_scene_bounds_include_every_vector_endpoint(question: str) -> None:
             r"$s = \frac{v_i^2}{2|a|} + \frac{v_f^2}{2|a|}$",
             "34",
         ),
+        # Never turns back, moving the negative way: the size of the displacement, and
+        # the formula row says so (review of #2680: the row showed the signed -24).
+        (
+            "A particle initially moves at -5 m/s and has constant acceleration -2 m/s^2 for "
+            "3 s. Find the distance travelled.",
+            r"$s = |v_i t + \tfrac{1}{2}at^2|$",
+            "24",
+        ),
     ],
 )
 def test_a_distance_that_turns_back_shows_only_its_own_law(
@@ -213,3 +221,20 @@ def test_a_distance_that_turns_back_shows_only_its_own_law(
     working = reply.split("**Substitution**")[0].split("formula**")[-1].strip()
     assert working == formula
     assert f"s = {answer}" in reply
+
+
+def test_a_distance_out_and_back_adds_up_on_every_row() -> None:
+    """Review of #2680: each leg as its own fraction was rounded on its own row, 16.67 +
+    20.17 over a total of 36.8333. Over one denominator every row is the same number."""
+    question = (
+        "A particle initially moves at 10 m/s and has constant acceleration -3 m/s^2 for 7 s. "
+        "Find the distance travelled."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    assert r"$s = \frac{221}{6}$" in reply and "36.8333" in reply
+    assert "16.67" not in reply
