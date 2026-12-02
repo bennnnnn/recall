@@ -1,5 +1,6 @@
 import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
 import { codeSpanOpensWithin, escapedAt, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+import { proseWordCount } from "@/lib/math/proseWords";
 import { latexHasNestedMathView, latexHasStackedFrac, restoreMathEscapes } from "@/lib/math/text";
 
 export type InlineMathPart = { type: "text" | "math"; value: string };
@@ -66,7 +67,7 @@ function priceBody(value: string): boolean {
 
 /** Words of three letters or more that are not maths ("left", "then"; not "sin"). */
 function proseWords(text: string): number {
-  return (text.match(/[A-Za-z]{3,}/g) ?? []).filter((w) => !MATH_WORD.test(w)).length;
+  return proseWordCount(text, { mathWords: MATH_WORD });
 }
 
 /** Something a formula is made of, in any script; "–" (a price range's dash) is none. */
@@ -139,8 +140,7 @@ function looksLikeEnglishMathSpan(inner: string): boolean {
   const source = restoreMathEscapes(inner);
   if (/\\[a-zA-Z]+/.test(source)) return false;
   // Words inside a subscript or superscript (`W_{lost}`, `W_{out}`) are labels, not prose.
-  const prose = source.replace(/[_^]\{[^{}]*\}/g, " ");
-  return (prose.match(/[A-Za-z]{3,}/g) ?? []).length >= 2;
+  return proseWordCount(source, { drop: [/[_^]\{[^{}]*\}/g] }) >= 2;
 }
 
 /** Split prose without interpreting inline code or currency as mathematics. */

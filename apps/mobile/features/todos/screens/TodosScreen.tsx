@@ -19,7 +19,7 @@ import { useTodosHeader } from "@/features/todos/hooks/useTodosHeader";
 import { useTodoReveal } from "@/features/todos/hooks/useTodoReveal";
 import { useTodosFocusRefresh } from "@/features/todos/hooks/useTodosFocusRefresh";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTodos } from "@/features/todos/context/TodosContext";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";

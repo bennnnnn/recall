@@ -115,7 +115,7 @@ class FakeSocket {
 let current: ReturnType<typeof useChat>;
 const onError = jest.fn();
 let mockSessionGeneration = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSessionGeneration }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSessionGeneration }));
 // One object, as the provider keeps it.
 /** The newest access token; it rotates without a render (code-health audit NET-11). */
 let mockToken = "token";

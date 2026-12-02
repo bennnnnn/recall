@@ -7,7 +7,7 @@ import {
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
 import { subscribePushedQuestion, takePushedQuestion } from "@/features/notifications/model/pushedQuestion";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 
 type Options = {
   composerThread: string;

@@ -7,6 +7,9 @@
  * needs to be tokenized.
  */
 
+import { isUnlabelledCodeLang } from "@/lib/fence/registry";
+import { parseFenceLang } from "@/lib/fence/scan";
+
 export type HighlightToken = { text: string; color: string };
 
 export const TOKEN_COLORS = {
@@ -161,28 +164,6 @@ const LANG_TO_PRISM: Record<string, string> = {
   logs: "clike",
 };
 
-export function parseFenceLang(info: string): string {
-  const raw = info.trim();
-  if (!raw) return "";
-  const first = raw.split(/\s+/)[0] ?? "";
-  return first.replace(/[{:[].*$/, "").toLowerCase();
-}
-
-/**
- * Fences with no real language. These are teaching snippets (`name = "john"`)
- * and must not grow a corner label or guessed keyword colors.
- */
-const TEACHING_FENCE_LANGS = new Set([
-  "text",
-  "txt",
-  "plaintext",
-  "plain",
-  "code",
-  "none",
-  "output",
-  "example",
-]);
-
 /** Corner label for a tagged fence. Acronyms and aliases that title-case gets wrong. */
 const LANG_LABELS: Record<string, string> = {
   python: "Python",
@@ -271,14 +252,14 @@ function titleLang(raw: string): string {
  */
 export function codeLanguageLabel(info: string): string | null {
   const raw = parseFenceLang(info);
-  if (!raw || TEACHING_FENCE_LANGS.has(raw)) return null;
+  if (!raw || isUnlabelledCodeLang(raw)) return null;
   return titleLang(raw);
 }
 
 /** Syntax colors only for an explicit language we actually highlight. */
 export function fenceUsesSyntaxColor(info: string): boolean {
   const raw = parseFenceLang(info);
-  if (!raw || TEACHING_FENCE_LANGS.has(raw)) return false;
+  if (!raw || isUnlabelledCodeLang(raw)) return false;
   return Boolean(LANG_TO_PRISM[raw]);
 }
 

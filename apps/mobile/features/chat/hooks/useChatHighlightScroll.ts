@@ -3,7 +3,7 @@ import type { FlashListRef } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
 
 import type { Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useLatestRef } from "@/lib/latestRef";
 import { registerChatHighlightClearer } from "@/features/chat/drawer/drawer";
 

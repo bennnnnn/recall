@@ -11,7 +11,7 @@
  * It follows the store (`followStoreTrial`, run on every customer-info update, so also at
  * each launch): a trial cancelled, converted to a paid period or expired takes it away, and
  * a phone that lost it (a reinstall) sets it again. A sign-out takes it away too
- * (`lib/signOutCleanup.ts`).
+ * (`lib/auth/signOutCleanup.ts`).
  */
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";

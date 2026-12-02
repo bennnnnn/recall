@@ -88,18 +88,18 @@ jest.mock("@/lib/foregroundRefresh", () => ({ onAppStateChange: () => () => {} }
 jest.mock("@/lib/onboarding", () => ({}));
 
 type Modules = {
-  auth: typeof import("@/lib/auth");
+  auth: typeof import("@/lib/auth/session");
   installationId: typeof import("@/lib/installationId");
-  pendingLogout: typeof import("@/lib/pendingLogout");
+  pendingLogout: typeof import("@/lib/auth/pendingLogout");
 };
 
 /** The app as a fresh launch loads it: nothing in memory, the disk and Keychain as they were. */
 async function launch(): Promise<Modules> {
   jest.resetModules();
   return {
-    auth: await import("@/lib/auth"),
+    auth: await import("@/lib/auth/session"),
     installationId: await import("@/lib/installationId"),
-    pendingLogout: await import("@/lib/pendingLogout"),
+    pendingLogout: await import("@/lib/auth/pendingLogout"),
   };
 }
 

@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 
 import { useNetwork } from "@/contexts/NetworkContext";
 import { ACTION_BANNER_WITH_ACTION_MS } from "@/lib/feedbackTiming";
-import type { ConnectivityStatus } from "@/lib/networkProbe";
+import type { ConnectivityStatus } from "@/lib/network/probe";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import type { IconName } from "@/ui/icons/names";
 

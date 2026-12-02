@@ -1,4 +1,4 @@
-import { linkPreviewKey, previewableUrls } from "@/lib/linkPreviewTrust";
+import { linkPreviewKey, previewableUrls } from "@/lib/links/previewTrust";
 import { parseUserMessageContent } from "@/lib/messageAttachments";
 
 describe("previewableUrls", () => {

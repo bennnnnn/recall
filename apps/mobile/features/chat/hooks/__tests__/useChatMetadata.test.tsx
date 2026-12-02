@@ -7,7 +7,7 @@ import { emptyChatList } from "@/features/chat/model/listSections";
 
 let mockSession = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

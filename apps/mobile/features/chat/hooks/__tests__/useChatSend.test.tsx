@@ -1,6 +1,6 @@
 import { ApiRequestError } from "@/lib/api/client";
 import type { Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import React, { useLayoutEffect } from "react";
 import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
@@ -24,7 +24,7 @@ import {
   queryNeedsClientGeo,
   resolveClientGeoForQuery,
 } from "@/features/chat/model/resolveClientGeoForQuery";
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: jest.fn(() => 0) }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: jest.fn(() => 0) }));
 const mockReportFailure = jest.fn();
 jest.mock("@/lib/sentry", () => ({
   ...jest.requireActual("@/lib/sentry"),

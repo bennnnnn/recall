@@ -1,5 +1,5 @@
 import { api, type Memory } from "@/lib/api";
-import { requireTokenSession } from "@/lib/auth";
+import { requireTokenSession } from "@/lib/auth/session";
 import { emitAppEvent } from "@/lib/appEvents";
 import {
   fetchMemories,
@@ -18,7 +18,7 @@ jest.mock("@/lib/api", () => ({
 }));
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

@@ -5,7 +5,7 @@ import type { useRouter } from "expo-router";
 import type { IconName } from "@/ui/icons/names";
 
 import type { Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import {
   chatHasThreadContent,
   markChatHasAssistant,

@@ -6,7 +6,7 @@ import type { AstNode } from "@/components/markdown/markdownAstHelpers";
 import type { MdImgStyles, StyleMap } from "@/components/markdown/markdownContentStyles";
 import { TapToLoadImage } from "@/components/markdown/TapToLoadImage";
 import { imageLoadPolicy } from "@/lib/images/imageUriPolicy";
-import { isAllowedLinkUrl, openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { isAllowedLinkUrl, openAllowedUrl } from "@/lib/links/schemePolicy";
 import { isNameMark } from "@/lib/markdown/replyLinks";
 
 export function linkRules(mdImg: MdImgStyles) {

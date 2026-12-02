@@ -20,7 +20,7 @@ import { patchChatGlobal, subscribeChatChanges } from "@/features/chat/drawer/dr
 import { emitAppEvent } from "@/lib/appEvents";
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

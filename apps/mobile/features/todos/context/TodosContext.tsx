@@ -4,7 +4,7 @@ import { useAuthOptional } from "@/contexts/AuthContext";
 import { useTodosList } from "@/features/todos/hooks/useTodosList";
 import { useTodoReminderState } from "@/features/todos/hooks/useTodoReminderState";
 import { useReminderClock } from "@/features/todos/hooks/useReminderClock";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { onAppEvent } from "@/lib/appEvents";
 import type { User } from "@/lib/api";
 import { userTimeZone, userUses24HourClock } from "@/lib/datetime/format";

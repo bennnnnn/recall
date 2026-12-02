@@ -12,7 +12,7 @@ let mockSession = 0;
 const mockError = jest.fn();
 const mockDestructive = jest.fn();
 const mockT = jest.fn((key: string, _options?: Record<string, unknown>) => key);
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: mockT }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ error: mockError }) }));
 jest.mock("@/lib/api", () => ({ api: { bulkChats: jest.fn() } }));

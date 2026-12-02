@@ -19,7 +19,7 @@ jest.mock("expo-file-system", () => ({
   File: Object.assign(jest.fn(), { downloadFileAsync: (...args: unknown[]) => mockDownloadFile(...args) }),
 }));
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.test/v1" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error { constructor() { super("Session changed"); } },

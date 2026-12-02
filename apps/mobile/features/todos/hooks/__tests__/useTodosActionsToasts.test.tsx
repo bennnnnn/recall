@@ -5,7 +5,7 @@ import { api, type Todo } from "@/lib/api";
 
 const mockFeedback = { success: jest.fn(), info: jest.fn(), error: jest.fn() };
 let mockConfirm = true;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 // The count goes into the words, so the test can read how many each toast names.
 jest.mock("react-i18next", () => {
   const t = (key: string, values?: { count?: number }) => (values?.count === undefined ? key : `${key}:${values.count}`);

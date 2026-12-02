@@ -33,7 +33,7 @@ jest.mock("@/features/chat/model/sse", () => ({
   streamChatRegenerateSse: jest.fn(),
   shouldAbortPriorSse: (previous: string, next: string) => previous === next,
 }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 const mockAccountSession = { account: "user-1:0", getToken: () => "token" };
 jest.mock("@/contexts/accountSession", () => ({ useAccountSession: () => mockAccountSession }));
 const mockComposer = {

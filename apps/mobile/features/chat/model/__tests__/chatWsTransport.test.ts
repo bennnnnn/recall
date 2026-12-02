@@ -22,7 +22,7 @@ import {
 import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionFailures";
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 const mockNoteApiFailure = jest.fn();
 jest.mock("@/lib/sentry", () => ({
   noteApiFailure: (...args: unknown[]) => mockNoteApiFailure(...args),

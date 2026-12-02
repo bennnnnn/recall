@@ -3,7 +3,7 @@ import { randomUUID } from "expo-crypto";
 import * as MediaLibrary from "expo-media-library";
 
 import { downloadAttachmentFile } from "@/features/attachments/model/fetchAttachmentBytes";
-import { getSessionGeneration, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, SessionChangedError } from "@/lib/auth/session";
 import { recallAttachmentPath } from "@/features/attachments/model/attachmentUri";
 import { apiPath } from "@/lib/api/path";
 import { attachmentSessionGuard } from "@/features/attachments/model/attachmentSession";

@@ -19,7 +19,7 @@ jest.mock("@/lib/api", () => ({
     updateMemory: jest.fn(),
   },
 }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 1,
   requireTokenSession: () => undefined,
 }));

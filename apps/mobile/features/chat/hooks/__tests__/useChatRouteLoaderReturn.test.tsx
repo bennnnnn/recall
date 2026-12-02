@@ -8,7 +8,7 @@ import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { api, type Message } from "@/lib/api";
 import { clearAllCachedChatMessages } from "@/features/chat/model/messageCache";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/chat/drawer/drawer", () => ({
   getChatMutationRevision: () => 0,
   subscribeChatChanges: () => () => undefined,

@@ -9,7 +9,7 @@ jest.mock("@/lib/deviceLocation", () => ({
 }));
 
 let mockSessionGeneration = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSessionGeneration }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSessionGeneration }));
 
 jest.mock("@/lib/places/localPlacesQuery", () => ({
   isGeoQuery: jest.fn(),

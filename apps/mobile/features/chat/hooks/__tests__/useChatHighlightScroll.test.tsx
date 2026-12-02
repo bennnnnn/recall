@@ -3,10 +3,10 @@ import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 import { useChatHighlightScroll } from "@/features/chat/hooks/useChatHighlightScroll";
 import type { Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { clearChatHighlightGlobal } from "@/features/chat/drawer/drawer";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: jest.fn(() => 0) }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: jest.fn(() => 0) }));
 const scroll = jest.fn();
 const load = jest.fn(async (_id: string) => true);
 const router = { setParams: jest.fn() };

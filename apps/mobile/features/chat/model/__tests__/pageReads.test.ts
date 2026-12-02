@@ -7,7 +7,7 @@ import { chatPageReadAt, noteChatPageRead } from "@/features/chat/model/pageRead
 import type { Message } from "@/lib/api";
 
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: null }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 let mockSession = 1;
 
 const row = (id: string): Message => ({

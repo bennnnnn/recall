@@ -13,7 +13,7 @@ import { measureRenders } from "reassure";
 import { DrawerChatFlashList } from "@/features/chat/drawer/DrawerChatFlashList";
 import type { Chat, ChatList } from "@/lib/api";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
 const TITLES = [
   "Critical points of a cubic",

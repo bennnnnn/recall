@@ -1,4 +1,4 @@
-import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 
 /** Fence file reads and native share/save actions as well as authenticated HTTP. */
 export function attachmentSessionGuard(token?: string | null): () => void {
