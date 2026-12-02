@@ -1,6 +1,6 @@
 /**
  * App theme — one palette via `useTheme()`. Neutral surfaces + one accent
- * (indigo by default, or the user's pick in `lib/accent.ts`) for primary
+ * (indigo by default, or the user's pick in `lib/theme/accent.ts`) for primary
  * actions, selection, progress, links, and focus.
  * Success / goal-met stays jade green, and every accent (green included) keeps a
  * clear step from it, so “done” never reads as brand.
@@ -10,9 +10,9 @@
  *  `bg` (background), `surface`, `text` (textPrimary), `textSecondary`,
  *  `border`, `primary` / `accent` (same indigo).
  */
-import { ACCENTS, DEFAULT_ACCENT, type AccentPreference } from "@/lib/accent";
-import { useAccentPreference } from "@/lib/accentRuntime";
-import { useResolvedColorScheme } from "@/lib/colorScheme";
+import { ACCENTS, DEFAULT_ACCENT, type AccentPreference } from "@/lib/theme/accent";
+import { useAccentPreference } from "@/lib/theme/accentRuntime";
+import { useResolvedColorScheme } from "@/lib/theme/colorScheme";
 
 export type Theme = {
   scheme: "light" | "dark";

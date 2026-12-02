@@ -20,12 +20,12 @@ import {
   type ReadAloud,
 } from "@/features/speech/model/readAloudSession";
 import { tap } from "@/lib/haptics";
-import { Layer } from "@/lib/layer";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Layer } from "@/lib/theme/layer";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";

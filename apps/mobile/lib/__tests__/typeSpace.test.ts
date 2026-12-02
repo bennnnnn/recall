@@ -1,8 +1,8 @@
 import { IconSize } from "@/ui/icons/sizes";
-import { Layer } from "@/lib/layer";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Italic, Type, Weight } from "@/lib/type";
+import { Layer } from "@/lib/theme/layer";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Italic, Type, Weight } from "@/lib/theme/type";
 
 describe("type and space tokens", () => {
   it("owns the screen type roles on the iOS text scale", () => {

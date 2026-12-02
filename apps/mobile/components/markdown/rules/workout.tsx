@@ -26,9 +26,9 @@ import {
   workingHeading,
   workoutInline,
 } from "@/components/markdown/rules/workoutInline";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/theme/type";
 import {
   askedLine,
   isAnswerHeading,
@@ -42,7 +42,7 @@ import {
   workoutHeading,
   workoutPart,
 } from "@/lib/markdown/workoutSection";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const WORKOUT_LINE_KIDS = new Set(["text", "softbreak", "hardbreak"]);
 

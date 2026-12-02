@@ -10,9 +10,9 @@ import { type GraphView } from "@/lib/math/graphViewport";
 import { plotDrawing, type PlotDrawing } from "@/components/rich/plotDrawing";
 import { plotAxes, plotDescription, plotHeight, type PlotGraph } from "@/lib/math/plotGraph";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import { Space } from "@/lib/space";
-import { type Theme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Canvas = {
   graph: PlotGraph;

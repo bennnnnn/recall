@@ -17,10 +17,10 @@ import {
   BLINK_SHUT_SCALE,
   scheduleBlinks,
 } from "@/features/speech/model/orbBlink";
-import { Motion } from "@/lib/motion";
-import { Theme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Radius } from "@/lib/radius";
+import { Motion } from "@/lib/theme/motion";
+import { Theme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Radius } from "@/lib/theme/radius";
 
 /** Room around the face, so its swell while speaking never touches anything. */
 const STAGE = 236;

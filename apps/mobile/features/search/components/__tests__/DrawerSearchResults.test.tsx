@@ -17,8 +17,8 @@ jest.mock("@shopify/flash-list", () => ({ FlashList: ({ data, renderItem }: {
 } }));
 jest.mock("@/ui/icons/Icon", () => ({ Icon: () => null }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual<typeof import("@/lib/theme")>("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual<typeof import("@/lib/theme/colors")>("@/lib/theme/colors");
   return { ...actual, useTheme: () => actual.lightTheme };
 });
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));

@@ -25,11 +25,11 @@ import {
 } from "@/lib/datetime/clockDial";
 import { formatMinuteOfDay, userUses24HourClock } from "@/lib/datetime/format";
 import { selection } from "@/lib/haptics";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/type";
-import { UI_LINE_EM } from "@/lib/uiFont";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/theme/type";
+import { UI_LINE_EM } from "@/lib/theme/uiFont";
 
 import { IconButton } from "../controls/IconButton";
 import { IconSize } from "../icons/sizes";

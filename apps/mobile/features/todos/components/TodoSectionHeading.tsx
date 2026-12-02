@@ -6,8 +6,8 @@ import { makeTodosStyles } from "@/features/todos/components/todosStyles";
 import type { TodoSection } from "@/features/todos/model/todoListRows";
 import { formatDate } from "@/lib/datetime/format";
 import { selection } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

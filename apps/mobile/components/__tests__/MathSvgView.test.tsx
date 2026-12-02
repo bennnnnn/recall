@@ -4,7 +4,7 @@ import { Dimensions, StyleSheet } from "react-native";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { fitScale, MathSvgView } from "@/components/rich/MathSvgView";
 import { MathBlock } from "@/components/rich/MathView";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 import { clearSvgMathCache, setSvgMathRendererForTest } from "@/lib/math/svgMath";
 
 // Capture the xml instead of mounting react-native-svg's native view: the

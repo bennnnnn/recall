@@ -21,10 +21,10 @@ import {
 import { mathSizeOf } from "@/components/markdown/rules/textWithMath";
 import { StepBadge } from "@/components/markdown/rules/stepBadge";
 import { subheadingStyle } from "@/components/markdown/rules/workout";
-import { Space } from "@/lib/space";
-import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/theme/type";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const LESSON_STEP_RE = /^(\d+)\.\s+(\S[\s\S]*)$/;
 

@@ -18,8 +18,8 @@ import {
   type TodoListRow,
   type TodoSection,
 } from "@/features/todos/model/todoListRows";
-import { useReduceMotion } from "@/lib/reduceMotion";
-import { useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
+import { useTheme } from "@/lib/theme/colors";
 import { addFabClearance } from "@/ui/controls/addFabLayout";
 import { Button } from "@/ui/controls/Button";
 import type { Translate } from "@/lib/i18n/translate";

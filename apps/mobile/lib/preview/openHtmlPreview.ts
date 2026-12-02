@@ -5,8 +5,8 @@ import { documentFileName, newShareFile } from "@/lib/accountFiles";
 import { shareLocalFile } from "@/lib/share/file";
 import { stripScripts } from "@/lib/preview/htmlScriptStrip";
 import { HTML_EXPORT_CSP, cspMetaTag, injectAtHeadStart } from "@/lib/preview/previewSandbox";
-import type { Theme } from "@/lib/theme";
-import { CODE_FONT } from "@/lib/fonts";
+import type { Theme } from "@/lib/theme/colors";
+import { CODE_FONT } from "@/lib/theme/fonts";
 
 /**
  * Wrap bare HTML into a full document.

@@ -8,8 +8,8 @@ import {
   scaleToFit,
   type TriangleSpec,
 } from "@/lib/math/geometryBlock";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 export function TriangleDiagram({ spec, screenWidth, theme }: { spec: TriangleSpec; screenWidth: number; theme: Theme }) {
   const colors = diagramColors(theme);

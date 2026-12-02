@@ -3,12 +3,12 @@ import { type LayoutRectangle, Pressable, ScrollView, type ScrollViewInstance, S
 import { useTranslation } from "react-i18next";
 
 import { SCANNER_SUBJECT_ROW_PAD_PX, SCANNER_SUBJECT_TAB_PX } from "@/lib/math/scannerRegion";
-import { useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
+import { useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
 import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
-import { Space } from "@/lib/space";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { tabRole } from "@/ui/controls/a11yRoles";
 
 type Props = {

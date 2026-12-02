@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /** Cap auth columns on tablet so login/onboarding don't stretch edge-to-edge. */
 export const AUTH_COLUMN_MAX_WIDTH = 420;

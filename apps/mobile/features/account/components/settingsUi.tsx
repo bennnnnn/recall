@@ -10,8 +10,8 @@ import { SETTINGS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileR
 import type { User } from "@/lib/api";
 import { SettingsPinnedBar } from "@/features/account/components/SettingsPinnedBar";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import type { IconName } from "@/ui/icons/names";
 import { ListGroup } from "@/ui/list/ListGroup";
 import { ListRow } from "@/ui/list/ListRow";

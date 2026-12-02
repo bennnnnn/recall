@@ -1,5 +1,5 @@
 import { bottomChromeFadeColors, drawerHeaderFade, topChromeFadeColors } from "@/features/chat/components/chromeFade";
-import { darkTheme, lightTheme, withAlpha } from "@/lib/theme";
+import { darkTheme, lightTheme, withAlpha } from "@/lib/theme/colors";
 
 describe("chromeFade", () => {
   it("BUG FIX regression: every stop is a valid rgba()/solid color for both themes", () => {

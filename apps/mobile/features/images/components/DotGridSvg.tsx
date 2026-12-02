@@ -3,7 +3,7 @@ import { StyleSheet } from "react-native";
 import Svg, { Circle, Defs, Pattern, Rect } from "react-native-svg";
 
 import { dotGridLayout, type DotGrid } from "@/features/images/model/dotGrid";
-import { withAlpha } from "@/lib/theme";
+import { withAlpha } from "@/lib/theme/colors";
 
 import { type DotFieldPalette, WAVE_DOT_RADIUS, WAVE_PITCH } from "./dotField";
 

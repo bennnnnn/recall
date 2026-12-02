@@ -3,7 +3,7 @@ import { type StyleProp, Text, type TextStyle } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import {
   isProgressStreamPhase,
   PROGRESS_LABEL_DELAY_MS,

@@ -2,18 +2,18 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { AccessibilityInfo, Platform } from "react-native";
 
 import { ActionBanner } from "../ActionBanner";
-import { Layer } from "@/lib/layer";
+import { Layer } from "@/lib/theme/layer";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
 
-jest.mock("@/lib/colorScheme", () => ({
+jest.mock("@/lib/theme/colorScheme", () => ({
   useResolvedColorScheme: () => "light",
 }));
 
-jest.mock("@/lib/motion", () => {
-  const actual = jest.requireActual("@/lib/motion") as typeof import("@/lib/motion");
+jest.mock("@/lib/theme/motion", () => {
+  const actual = jest.requireActual("@/lib/theme/motion") as typeof import("@/lib/theme/motion");
   return {
     ...actual,
     useReduceMotion: () => true,
@@ -123,7 +123,7 @@ describe("ActionBanner", () => {
   });
 
   it("is a white pill with black ink over a photo viewer", async () => {
-    const { lightTheme } = jest.requireActual("@/lib/theme") as typeof import("@/lib/theme");
+    const { lightTheme } = jest.requireActual("@/lib/theme/colors") as typeof import("@/lib/theme/colors");
     const { getByLabelText, getByText } = await render(
       <ActionBanner message="Saved" appearance="media" onDismiss={jest.fn()} />,
     );

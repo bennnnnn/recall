@@ -5,8 +5,8 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { FeatureShowcase, SLIDES } from "@/features/auth/components/landing/FeatureShowcase";
 
 let mockReduceMotion = false;
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => mockReduceMotion,
 }));
 

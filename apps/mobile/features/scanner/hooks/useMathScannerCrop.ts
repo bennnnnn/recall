@@ -9,7 +9,7 @@ import {
   withTiming,
 } from "react-native-reanimated";
 
-import { Motion, motionMs } from "@/lib/motion";
+import { Motion, motionMs } from "@/lib/theme/motion";
 import {
   type ScanChromeInset,
   type ScanHandle,

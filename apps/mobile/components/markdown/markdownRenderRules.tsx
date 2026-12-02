@@ -19,7 +19,7 @@ import { textRules } from "@/components/markdown/rules/textWithMath";
 import { withStableNodeKeys } from "@/components/markdown/stableNodeKeys";
 import { renderRules as libraryRules, type RenderRules } from "react-native-markdown-display";
 
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 function makeSharedRules(
   t: Theme,

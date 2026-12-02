@@ -9,7 +9,7 @@ import { ChatQuotaNudge } from "@/features/chat/components/ChatQuotaNudge";
 import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyles";
 import { ScannerSubjectSwitcher } from "@/features/scanner/components/ScannerSubjectSwitcher";
 import { SCANNER_SUBJECTS } from "@/lib/scanner/subjects";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 import { SearchField } from "@/ui/controls/SearchField";
 import { SegmentedControl } from "@/ui/controls/SegmentedControl";
 

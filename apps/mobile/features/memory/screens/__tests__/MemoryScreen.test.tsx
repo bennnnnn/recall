@@ -45,7 +45,7 @@ jest.mock("react-i18next", () => ({
     i18n: { language: "en" },
   }),
 }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/icons/Icon", () => ({ Icon: () => null }));
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));
 jest.mock("@/ui/feedback/StateView", () => ({

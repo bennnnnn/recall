@@ -1,6 +1,6 @@
 import { createContext, createElement, type ReactNode, useContext, useSyncExternalStore } from "react";
 
-import { DEFAULT_ACCENT, type AccentPreference } from "@/lib/accent";
+import { DEFAULT_ACCENT, type AccentPreference } from "@/lib/theme/accent";
 import { createValueStore } from "@/lib/listenerSet";
 
 const accent = createValueStore<AccentPreference>(DEFAULT_ACCENT);

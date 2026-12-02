@@ -9,8 +9,8 @@ import { Dimensions } from "react-native";
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
 
 const mockUseReduceMotion = jest.fn<boolean | null, []>(() => false);
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => mockUseReduceMotion() ?? false,
   useReduceMotionSetting: () => mockUseReduceMotion(),
 }));

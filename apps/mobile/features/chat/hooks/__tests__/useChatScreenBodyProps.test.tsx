@@ -7,7 +7,7 @@ import { DrawerProvider } from "@/contexts/DrawerContext";
 
 import { useChatScreenBodyProps } from "@/features/chat/hooks/useChatScreenBodyProps";
 import type { Message } from "@/lib/api";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 // One shared value for the screen's life, as the voice hook keeps it.
 const METER = { value: 0.12 } as SharedValue<number>;
