@@ -274,19 +274,26 @@ _KIRCHHOFF = (
 )
 
 
-def test_parts_under_their_own_headings_are_held_apart() -> None:
-    """Review (#2685): the multi-part contract heads each request with ``###``; part (a)'s
-    formula in two forms is no system with part (b)'s value."""
+def test_one_relation_in_two_forms_is_no_system() -> None:
+    """Review (#2685): r/d = π/180 and r = d * π/180 in (a), d = r * 180/π in (b), under
+    any headings: one relation of r and d, never a system their two values must hold."""
     reply = (
         "### 150° in radians\n\n$\\frac{r}{d} = \\frac{\\pi}{180}$\n$r = d \\times \\frac{\\pi}{180}$\n"
         "$r = \\frac{5\\pi}{6}$\n\n---\n\n### 5π/4 in degrees\n\n$d = r \\times \\frac{180}{\\pi}$\n"
         "$d = 225$\n"
     )
     assert unheld_equations(reply) == []
-    assert (
-        unheld_equations(reply.replace("### ", "**Part (a)** ", 1).replace("### ", "**Part (b)** "))
-        == []
+    labels = reply.replace("### ", "**Part a: ", 1).replace("### ", "**Part b: ")
+    assert unheld_equations(labels) == []
+
+
+def test_a_system_under_step_headings_is_still_held() -> None:
+    """Review (#2685): equations under "### Step 1" and values under "### Step 2"."""
+    reply = (
+        "### Step 1: Write the equations\n$8I_1 + 6I_2 = 10$\n$6I_1 + 10I_2 = 6$\n\n"
+        "### Step 2: Solve\n$I_1 = \\frac{15}{13} A$\n$I_2 = \\frac{1}{13} A$\n"
     )
+    assert unheld_equations(reply)
 
 
 def test_a_rule_before_the_answer_keeps_the_system_whole() -> None:
