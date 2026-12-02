@@ -10,10 +10,11 @@
 import { fencedLines } from "@/lib/fence/scan";
 
 /**
- * Two or more dashes alone on a line (up to three spaces before them): a rule or a heading's
- * underline. One dash is left alone: while a reply streams it is a list item's start.
+ * Three or more dashes alone on a line (up to three spaces before them): a rule, or a heading's
+ * underline under text. Fewer are no rule on either side, and while a reply streams one dash
+ * is a list item's start: they are left alone.
  */
-const DASH_LINE = /^ {0,3}-{2,}[ \t]*$/;
+const DASH_LINE = /^ {0,3}-{3,}[ \t]*$/;
 
 export function dashesAreRules(content: string): string {
   if (!content.includes("-")) return content;

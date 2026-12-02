@@ -21,8 +21,9 @@ describe("dashesAreRules", () => {
     expect(dashesAreRules("Total: 5 A\n---\nNext")).toBe("Total: 5 A\n\n---\nNext");
     expect(dashesAreRules("Total: 5 A\n\n---\nNext")).toBe("Total: 5 A\n\n---\nNext");
     expect(dashesAreRules("---\nFirst line")).toBe("---\nFirst line");
-    // One dash is a list item's start while a reply streams.
+    // One dash is a list item's start while a reply streams; two are no rule.
     expect(dashesAreRules("Steps\n-")).toBe("Steps\n-");
+    expect(dashesAreRules("Steps\n--")).toBe("Steps\n--");
   });
 
   it("leaves code alone", () => {
