@@ -50,6 +50,19 @@ def web_search_tool() -> Iterator[None]:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # A want with no figures of its own, and a question about something else that is
+        # the asker's own: two requests (review, #2688).
+        "I want to learn Spanish. How do I fix my sleep schedule?",
+        "I want to learn guitar. What's a good gift for my mom's birthday?",
+    ],
+)
+def test_an_own_question_after_a_plan_without_figures_stays_apart(text: str) -> None:
+    assert plan_turn(text).multi
+
+
+@pytest.mark.parametrize(
     ("text", "parts"),
     [
         (
@@ -181,6 +194,11 @@ def test_plan_turn_splits_independent_requests(text: str, parts: list[tuple[str,
         # One reminder line; two reminders are the reminder parser's.
         "remind me to call mom at 5pm and to pay rent on friday at 9am",
         "hi! what's the weather in Nairobi?",
+        # A question about the asker's own thing after their plan (walkthrough, 2026-12-02:
+        # cut apart, the loan's payment was answered twice, under a heading each).
+        "I want to borrow $20,000 for a car at 7% interest over 5 years. "
+        "What will my monthly payment be?",
+        "I need to save $5,000 by June. How much should my monthly deposit be?",
     ],
 )
 def test_plan_turn_keeps_one_request_whole(text: str) -> None:
