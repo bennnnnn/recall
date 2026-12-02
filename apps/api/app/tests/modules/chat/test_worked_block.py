@@ -676,7 +676,7 @@ def test_a_ph_keeps_its_decimals() -> None:
 def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     import time
 
-    from app.modules.chat.worked_solution import _separators
+    from app.modules.chat.worked_fields import separators as _separators
 
     line = unit * (32_000 // len(unit))
     started = time.perf_counter()
@@ -696,6 +696,41 @@ def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     ],
 )
 def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> None:
-    from app.modules.chat.worked_solution import _separators
+    from app.modules.chat.worked_fields import separators as _separators
 
     assert _separators(line) == cuts
+
+
+@pytest.mark.parametrize(
+    ("line", "symbol", "value", "unit"),
+    [
+        # The expression a symbol works out, then its value: the value is the number, never a
+        # unit after the fraction (maths QA round, 2026-12-02: "\frac{4-6}{2}\,\mathrm{-1}").
+        (r"answer: x_2 = \frac{4 - 6}{2} | -1", "x_2", "-1", ""),
+        (r"answer: A = \pi r^2 | 78.5 | cm^2", "A", "78.5", "cm^2"),
+        # The usual forms are read as before.
+        (r"answer: x = 5 | m", "x", "5", "m"),
+        (r"answer: s | 2400 | m | east", "s", "2400", "m"),
+    ],
+)
+def test_a_value_after_its_expression_is_the_value(
+    line: str, symbol: str, value: str, unit: str
+) -> None:
+    record = read_record(line)
+    assert isinstance(record, Answer)
+    assert (record.symbol, record.value, record.unit) == (symbol, value, unit)
+
+
+def test_roots_worked_then_valued_lay_out_with_no_number_as_a_unit() -> None:
+    block = "\n".join(
+        [
+            "```worked",
+            "required: x | the roots",
+            r"substitution: x = \frac{4 \pm 6}{2}",
+            r"answer: x_1 = \frac{4 + 6}{2} | 5",
+            r"answer: x_2 = \frac{4 - 6}{2} | -1",
+            "```",
+        ]
+    )
+    laid_out = render_worked(_solution(block), OTHER)
+    assert r"\mathrm{5}" not in laid_out and r"\mathrm{-1}" not in laid_out
