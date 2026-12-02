@@ -220,9 +220,9 @@ async def test_a_solid_with_a_measure_it_cannot_read_gets_no_card(text: str) -> 
     [
         (
             "volume of a square pyramid with base side 10 cm and height 7 cm",
-            r"\approx 233.3333\ \mathrm{cm}^{3}",
+            r"\approx 233.33\ \mathrm{cm}^{3}",
         ),
-        ("find the diagonal of a rectangle 3 cm by 5 cm", r"\approx 5.831\ \mathrm{cm}"),
+        ("find the diagonal of a rectangle 3 cm by 5 cm", r"\approx 5.83\ \mathrm{cm}"),
         ("area of a circle with radius 3 cm", r"\approx 28.27\ \mathrm{cm}^{2}"),
         (
             "volume of a cylinder with radius 3 cm and height 10 cm",
@@ -231,7 +231,7 @@ async def test_a_solid_with_a_measure_it_cannot_read_gets_no_card(text: str) -> 
         # Exact measures stay exact.
         ("find the diagonal of a rectangle 3 cm by 4 cm", r"5\ \mathrm{cm}"),
         ("volume of a square pyramid with base side 6 cm and height 4 cm", r"48\ \mathrm{cm}^{3}"),
-        ("area of a triangle with base 7 cm and height 3 cm", r"10.5\ \mathrm{cm}^{2}"),
+        ("area of a triangle with base 7 cm and height 3 cm", r"10.50\ \mathrm{cm}^{2}"),
         ("volume of a cube with side 3 cm", r"27\ \mathrm{cm}^{3}"),
     ],
 )

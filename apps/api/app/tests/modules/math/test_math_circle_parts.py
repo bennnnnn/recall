@@ -192,21 +192,22 @@ _CM2 = r"\ \mathrm{cm}^{2}"
         # Past three places, ≈ to two: 3.1416 * 64 = 201.0624 (was "201.062" as if exact).
         ("Find the area of a circle of radius 8 cm. Use π ≈ 3.1416",
          rf"\approx 201.06{_CM2}", "circle", None, ("area", "201.06 cm²")),
-        # Exact to three places on the card; the figure rounds a 5 up, 19.63, not 19.62.
+        # 3.14 * 2.5² = 19.625, two places on the card and the figure alike: a 5 rounds up,
+        # 19.63, not 19.62, so the card shows it as a rounding.
         ("Find the area of a circle of radius 2.5 m. Use 3.14",
-         r"19.625\ \mathrm{m}^{2}", "circle", None, ("area", "19.63 m²")),
+         r"\approx 19.63\ \mathrm{m}^{2}", "circle", None, ("area", "19.63 m²")),
         ("Find the area of a semicircle of radius 7 cm. Use π = 22/7. Round to 2 d.p.",
          f"77.00{_CM2}", "sector", 180, ("area", "77.00 cm²")),
         # "to 2 s.f." read to its stop: 2.88π = 9.047, 9.0 to two figures.
         ("Calculate the area of a semicircle of radius 2.4 cm. Give the answer to 2 s.f.",
          rf"\frac{{72}}{{25}}\pi \approx 9.0{_CM2}", "sector", 180, ("area", "9.0 cm²")),
-        # π linked to its value by a few words, either way round: 2 * 3.14 * 10 = 62.8.
+        # π linked to its value by a few words, either way round: 2 * 3.14 * 10 = 62.80.
         ("Find the circumference of a circle of radius 10 cm, π being taken as 3.14",
-         f"62.8{_CM}", "circle", None, ("circumference", "62.8 cm")),
+         f"62.80{_CM}", "circle", None, ("circumference", "62.80 cm")),
         ("Find the circumference of a circle of radius 10 cm if π is approximated as 3.14",
-         f"62.8{_CM}", "circle", None, ("circumference", "62.8 cm")),
+         f"62.80{_CM}", "circle", None, ("circumference", "62.80 cm")),
         ("Let 3.14 be π. Find the circumference of a circle of radius 10 cm.",
-         f"62.8{_CM}", "circle", None, ("circumference", "62.8 cm")),
+         f"62.80{_CM}", "circle", None, ("circumference", "62.80 cm")),
     ],
 )  # fmt: skip
 def test_part_of_a_circle_is_worked_and_drawn_as_that_part(
@@ -316,9 +317,9 @@ def test_a_part_or_a_pi_the_solvers_cannot_account_for_is_declined(question: str
         ("Find the area of a circle of radius 8 cm", r"201.06"),
         ("Find the circumference of a circle with diameter 14 cm", r"43.98"),
         # A sector by its angle with π itself stays the sector solver's, its major side too:
-        # 300/360 * π * 49 ≈ 128.2817 (was the 60° sector's 25.6563).
-        ("Find the area of a sector with radius 6 cm and angle 60 degrees", "18.8496"),
-        ("Find the area of the major sector of radius 7 cm and angle 60°", "128.2817"),
+        # 300/360 * π * 49 ≈ 128.28 (was the 60° sector's 25.6563).
+        ("Find the area of a sector with radius 6 cm and angle 60 degrees", "18.85"),
+        ("Find the area of the major sector of radius 7 cm and angle 60°", "128.28"),
     ],
 )
 def test_whole_circles_and_sectors_with_pi_itself_keep_their_solver(

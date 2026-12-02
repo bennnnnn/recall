@@ -19,6 +19,8 @@ from app.modules.math.match.literal_geometry import (
     measurement_request as _measurement_request,
 )
 from app.modules.math.match.units import solid_length_unit, strip_geometry_length_units
+from app.modules.math.solve.geometry import format_geometry_decimal
+from app.modules.math.tools.block.measures import measures_card
 from app.services.solving import VerifiedMathBlock
 
 _DIMENSIONS = re.compile(rf"({_DECIMAL})\s*(?:by|x|\u00d7|\*)\s*({_DECIMAL})")
@@ -67,8 +69,7 @@ def can_direct_rectangle(
                 area is not None
                 and perimeter is not None
                 and answer
-                == rf"A = {area:g}\ \mathrm{{{named.unit}}}^{{2}},\quad "
-                rf"P = {perimeter:g}\ \mathrm{{{named.unit}}}"
+                == measures_card([("area", area, named.unit), ("perimeter", perimeter, named.unit)])
             )
         field = named.target or named.quantity
         field = "height" if field == "length" else field
@@ -76,10 +77,7 @@ def can_direct_rectangle(
         answer = (verified.canonical_answer or "").strip()
         if value is None or value <= 0 or not answer or len(answer) > 64:
             return False
-        try:
-            return float(answer) == value
-        except ValueError:
-            return False
+        return answer == format_geometry_decimal(value)
     parsed = _measurement_request(user_text)
     if parsed is None:
         return False
@@ -116,10 +114,7 @@ def can_direct_rectangle(
     answer = (verified.canonical_answer or "").strip()
     if value is None or value <= 0 or not answer or len(answer) > 64:
         return False
-    try:
-        return float(answer) == value
-    except ValueError:
-        return False
+    return answer == format_geometry_decimal(value)
 
 
 _SQUARE_SIDE = re.compile(rf"side\s+({_DECIMAL})")
@@ -219,15 +214,9 @@ def can_direct_curved_or_slanted_geometry(
     value = _finite_number(geometry.get(field))
     if value is None or value <= 0:
         return False
-    # These blocks already round circle measures/arc lengths to two places;
-    # compare their existing presentation, without tolerances or recomputation.
-    if (kind == "circle" and quantity != "diameter") or field == "arc_length":
-        from app.modules.math.solve.geometry import format_geometry_decimal
-
-        expected = format_geometry_decimal(value)
-    else:
-        expected = format(value, "g")
-    return (verified.canonical_answer or "").strip() == expected
+    # Every measure's card is written by the one rule (``format_geometry_decimal``):
+    # compare that presentation, without tolerances or recomputation.
+    return (verified.canonical_answer or "").strip() == format_geometry_decimal(value)
 
 
 def can_direct_triangle_angles(user_text: str, fences: list[dict[str, object]]) -> bool:
@@ -325,7 +314,4 @@ def can_direct_square_or_triangle(
     answer = (verified.canonical_answer or "").strip()
     if value is None or value <= 0 or not answer or len(answer) > 64:
         return False
-    try:
-        return float(answer) == value
-    except ValueError:
-        return False
+    return answer == format_geometry_decimal(value)

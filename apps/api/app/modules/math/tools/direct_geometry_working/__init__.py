@@ -65,7 +65,7 @@ def format_direct_geometry_working(
 ) -> str | None:
     """Lay out one verified measurement from its figure, without recomputing it.
 
-    A rounded answer (the root of 34 as 5.831) ends its working with ≈, as its card does."""
+    A rounded answer (the root of 34 as 5.83) ends its working with ≈, as its card does."""
     result = answer.strip()
     working = None if request is None else _WORKINGS.get((request.kind, request.quantity))
     if request is None or working is None or not result:

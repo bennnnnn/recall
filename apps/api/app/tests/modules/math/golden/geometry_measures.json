@@ -165,13 +165,13 @@
   "op": "extreme_angle",
   "prompt": "a triangle has sides 7, 8 and 9, find the largest angle",
   "block": {
-   "text": "$\\cos C = \\frac{7^2 + 8^2 - 9^2}{2(7)(8)} = \\frac{32}{112}$\n$C = \\cos^{-1}\\left(\\frac{2}{7}\\right)$\nVerified result: \\approx 73.4^\\circ",
+   "text": "$\\cos C = \\frac{7^2 + 8^2 - 9^2}{2(7)(8)} = \\frac{32}{112}$\n$C = \\cos^{-1}\\left(\\frac{2}{7}\\right)$\nVerified result: \\approx 73.40^\\circ",
    "canonical_fence": {
     "type": "answer",
-    "content": "\\approx 73.4^\\circ"
+    "content": "\\approx 73.40^\\circ"
    },
-   "canonical_answer": "\\approx 73.4^\\circ",
-   "worked_reply": "**Given**  \n$a = 7$  \n$b = 8$  \n$c = 9$\n\n**Required**  \n$C$ (the largest angle, opposite the longest side 9)\n\n**Solution**\n\n**Cosine rule**  \n$\\cos C = \\frac{a^2 + b^2 - c^2}{2ab}$\n\n**Substitution**  \n$\\cos C = \\frac{7^2 + 8^2 - 9^2}{2(7)(8)} = \\frac{32}{112}$  \n$C = \\cos^{-1}\\left(\\frac{2}{7}\\right)$\n\n**Answer**\n\n```answer\n\\approx 73.4^\\circ\n```\n"
+   "canonical_answer": "\\approx 73.40^\\circ",
+   "worked_reply": "**Given**  \n$a = 7$  \n$b = 8$  \n$c = 9$\n\n**Required**  \n$C$ (the largest angle, opposite the longest side 9)\n\n**Solution**\n\n**Cosine rule**  \n$\\cos C = \\frac{a^2 + b^2 - c^2}{2ab}$\n\n**Substitution**  \n$\\cos C = \\frac{7^2 + 8^2 - 9^2}{2(7)(8)} = \\frac{32}{112}$  \n$C = \\cos^{-1}\\left(\\frac{2}{7}\\right)$\n\n**Answer**\n\n```answer\n\\approx 73.40^\\circ\n```\n"
   }
  },
  {

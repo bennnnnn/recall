@@ -23,7 +23,7 @@ from app.services.workout import as_formula_heading
 _CASES = [
     ("Find the area of a square side 3 cm", "square", "9"),
     ("Find the perimeter of a square side 3", "square", "12"),
-    ("Find the diagonal of a square side 3", "square", "4.2426"),
+    ("Find the diagonal of a square side 3", "square", "4.24"),
     ("Please compute the area of the square with side 2.5 m.", "square", "6.25"),
     ("Find the area of a triangle base 3 height 4", "triangle", "6"),
     ("What is the area of a triangle with base 3 cm and height 4 cm?", "triangle", "6"),
