@@ -189,5 +189,33 @@
     "homework": true,
     "text": "### 🧪 Rust\nIron reacts with oxygen and water 💧.",
     "expected": "### Rust\nIron reacts with oxygen and water."
+  },
+  {
+    "name": "keycap steps at None are numbered items",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "It uses the **product rule**.\n\n1️⃣ **Differentiate the first part** — $3x^2$.\n2⃣ **Keep the second part** — $\\sin x$.",
+    "expected": "It uses the **product rule**.\n\n1. **Differentiate the first part** — $3x^2$.\n2. **Keep the second part** — $\\sin x$."
+  },
+  {
+    "name": "keycap steps at A few are numbered items",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "text": "1️⃣ **Test option A** — even.\n2️⃣ **Test option B** — odd 🎉",
+    "expected": "1. **Test option A** — even.\n2. 🎉 **Test option B** — odd"
+  },
+  {
+    "name": "a keycap in a sentence is its character",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "Press #️⃣ and then 5️⃣.",
+    "expected": "Press # and then 5."
+  },
+  {
+    "name": "a keycap hash leading a line is no heading",
+    "level": "off",
+    "user_wrote_emoji": false,
+    "text": "#️⃣ Hashtags to use\n1️⃣0️⃣ points",
+    "expected": "Hashtags to use\n10. points"
   }
 ]

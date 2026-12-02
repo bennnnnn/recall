@@ -1,5 +1,5 @@
 import type { Chat, ChatList } from "@/lib/api";
-import { cacheFile } from "@/lib/cache/cacheFile";
+import { cacheFile } from "@/lib/storage/cacheFile";
 import { emptyChatList } from "@/features/chat/model/listSections";
 
 const chatListFile = cacheFile("cached-chat-list.json");

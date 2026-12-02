@@ -1,6 +1,6 @@
 /**
  * The secure store lint (eslint.config.js, `no-restricted-imports`): expo-secure-store is
- * opened in lib/secureStore.ts only, so every item keeps this phone's Keychain class. The
+ * opened in lib/storage/secureStore.ts only, so every item keeps this phone's Keychain class. The
  * blocks that set their own `no-restricted-imports` (ui/, ui/overlay/, the subject libs,
  * the clipboard) each carry the ban too. Runs the real config.
  */
@@ -39,7 +39,7 @@ describe("secure store lint", () => {
     expect(flagged(file)).toBe(true);
   });
 
-  it.each(["lib/secureStore.ts", "lib/__tests__/auth.test.ts"])("allows it in %s", (file) => {
+  it.each(["lib/storage/secureStore.ts", "lib/__tests__/auth.test.ts"])("allows it in %s", (file) => {
     expect(flagged(file)).toBe(false);
   });
 });

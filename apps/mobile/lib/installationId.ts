@@ -2,7 +2,7 @@
  * Stable per-install id for push token re-bind checks.
  *
  * Expo removed `Constants.installationId`; we generate one and keep it in the secure store,
- * this phone only (`lib/secureStore.ts`): an id in the documents directory travelled to a new
+ * this phone only (`lib/storage/secureStore.ts`): an id in the documents directory travelled to a new
  * phone in a backup, and the two phones then deleted each other's push token. A reinstall
  * clears it there, so a reinstalled app gets a new one.
  *
@@ -19,7 +19,7 @@ import {
   readAsStringAsync,
 } from "expo-file-system/legacy";
 
-import { SECURE_KEYS, secureGet, secureSet } from "@/lib/secureStore";
+import { SECURE_KEYS, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
 
 const LEGACY_FILE_NAME = "recall.installation-id.txt";

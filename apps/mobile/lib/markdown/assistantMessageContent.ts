@@ -13,7 +13,7 @@ import {
   assistantReplyIsTimeAnswer,
   extractClockTimezone,
   stripTimeAnswerFences,
-} from "@/lib/timeQuestion";
+} from "@/lib/datetime/timeQuestion";
 
 type AssistantMessageContentInput = {
   content: string;

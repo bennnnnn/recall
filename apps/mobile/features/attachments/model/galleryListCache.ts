@@ -1,6 +1,6 @@
 import { api, type AttachmentListItem, type Page } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
-import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/contextRefresh";
+import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/freshness";
 import { asError, SessionResourceCache, sessionChanged, type ResourceResult } from "@/lib/cache/sessionResource";
 import { GALLERY_PAGE_SIZE, galleryListCacheKey, galleryListParams, mergeGalleryItems, type GalleryFilter } from "@/features/attachments/model/gallery";
 

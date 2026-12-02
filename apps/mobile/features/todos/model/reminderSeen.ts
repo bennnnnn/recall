@@ -1,4 +1,4 @@
-import { deletePrefFile, prefFilePath, readPrefFile, safePrefUserId, writePrefFile } from "@/lib/filePrefs";
+import { deletePrefFile, prefFilePath, readPrefFile, safePrefUserId, writePrefFile } from "@/lib/storage/filePrefs";
 
 function filePath(userId: string): string | null {
   return prefFilePath(`recall.reminder-seen.${safePrefUserId(userId)}.json`);

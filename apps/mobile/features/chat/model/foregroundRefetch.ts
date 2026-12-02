@@ -1,6 +1,6 @@
 import type { AppStateStatus } from "react-native";
 
-import { isContextFresh } from "@/lib/cache/contextRefresh";
+import { isContextFresh } from "@/lib/cache/freshness";
 
 /** Gate for silently reloading chat messages when the app returns to foreground. */
 export function shouldRefetchChatOnForeground(opts: {
