@@ -75,7 +75,7 @@ describe("app store config", () => {
 
   // expo-secure-store's Auto Backup rules include only shared preferences, and an <include>
   // makes Android back up nothing else: the files directory (unsent drafts, the purchase hold,
-  // lib/durableFile.ts) and the secure store itself never reach a backup or another phone.
+  // lib/storage/durableFile.ts) and the secure store itself never reach a backup or another phone.
   it("keeps Android Auto Backup to shared preferences outside the secure store", () => {
     expect(pluginOptions("expo-secure-store").get("configureAndroidBackup")).not.toBe(false);
     const rules = ["secure_store_backup_rules.xml", "secure_store_data_extraction_rules.xml"].map((name) =>

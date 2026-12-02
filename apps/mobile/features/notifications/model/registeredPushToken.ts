@@ -7,14 +7,14 @@
  * the install's, the same for every account, so it is not cleared at sign-out; it is forgotten
  * once the server has removed it (push switched off). Never registered: nothing is sent.
  *
- * It lives in the secure store, this phone only (`lib/secureStore.ts`), as the installation id
+ * It lives in the secure store, this phone only (`lib/storage/secureStore.ts`), as the installation id
  * does: a token in the documents directory travelled to a new iPhone in a backup, and a sign-out
  * there handed the server the old phone's token, which then lost its reminders. A reinstall
  * clears it, after the logout it owes for the old session has taken it. Earlier versions kept it
  * in a documents file; its first read moves that token into the secure store.
  */
-import { deletePrefFile, prefFilePath, readPrefFile } from "@/lib/filePrefs";
-import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/secureStore";
+import { deletePrefFile, prefFilePath, readPrefFile } from "@/lib/storage/filePrefs";
+import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
 
 const LEGACY_FILE = "recall.push-token.txt";

@@ -7,7 +7,8 @@
  * to another phone, and a purge only costs one sync. Sign-in and sign-out
  * both forget them, so a new sign-in, of any account, syncs afresh.
  */
-import { cacheFile } from "@/lib/cache/cacheFile";
+import { isFresh } from "@/lib/cache/freshness";
+import { cacheFile } from "@/lib/storage/cacheFile";
 
 type SyncKind = "push" | "location";
 
@@ -38,9 +39,8 @@ export async function recentSyncAt(
     const record = JSON.parse(raw) as Partial<SyncRecord>;
     if (record.account !== account || record.variant !== variant) return null;
     if (typeof record.at !== "number") return null;
-    const age = now - record.at;
     // A clock set back makes the age negative: not trusted as recent.
-    return age >= 0 && age < maxAgeMs ? record.at : null;
+    return isFresh(record.at, maxAgeMs, now) ? record.at : null;
   } catch {
     return null;
   }

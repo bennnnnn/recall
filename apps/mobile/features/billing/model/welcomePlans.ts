@@ -9,7 +9,7 @@
  * so no account's data is kept here.
  */
 import { localDayKey } from "@/lib/datetime/dayKey";
-import { prefFilePath, readPrefFile, writePrefFile } from "@/lib/filePrefs";
+import { prefFilePath, readPrefFile, writePrefFile } from "@/lib/storage/filePrefs";
 
 const WELCOME_FILE = "recall.welcome_plans.txt";
 /** "day|shown|lastAt|creditDay": four fields, so a damaged file reads as no offers yet. */

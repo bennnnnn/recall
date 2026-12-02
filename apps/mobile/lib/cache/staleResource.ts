@@ -1,3 +1,5 @@
+import { isFresh as freshAt } from "@/lib/cache/freshness";
+
 type StaleResourceEntry<T> = {
   data: T;
   fetchedAt: number;
@@ -39,11 +41,7 @@ export class StaleResourceCache<Key, Value> {
   }
 
   isFresh(key: Key, now = Date.now()): boolean {
-    const entry = this.entries.get(key);
-    if (!entry) return false;
-    // A clock set back makes the age negative: not fresh, or it stays so until the clock catches up.
-    const age = now - entry.fetchedAt;
-    return age >= 0 && age < this.staleMs;
+    return freshAt(this.entries.get(key)?.fetchedAt, this.staleMs, now);
   }
 
   set(key: Key, data: Value, fetchedAt = Date.now()): Value {

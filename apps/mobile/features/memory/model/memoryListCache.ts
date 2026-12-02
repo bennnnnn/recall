@@ -1,6 +1,6 @@
 import { api, type Memory } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
-import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/contextRefresh";
+import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/freshness";
 import {
   SessionResourceCache,
   type FailureReporter,

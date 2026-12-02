@@ -10,7 +10,7 @@ import {
   writeAsStringAsync,
 } from "expo-file-system/legacy";
 
-import { readTextFileSync } from "@/lib/syncFileRead";
+import { readTextFileSync } from "@/lib/storage/syncFileRead";
 
 export function prefFilePath(fileName: string): string | null {
   if (!documentDirectory) return null;

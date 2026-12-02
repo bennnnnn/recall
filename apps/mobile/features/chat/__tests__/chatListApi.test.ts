@@ -4,7 +4,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn(), requestRevalidated: jest.fn() }));
 let mockZone = "Asia/Kathmandu";
-jest.mock("@/lib/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
+jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockZone }));
 beforeEach(() => {
   jest.resetAllMocks();
   mockZone = "Asia/Kathmandu";
