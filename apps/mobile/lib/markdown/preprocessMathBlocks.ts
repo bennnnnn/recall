@@ -1,6 +1,5 @@
 import { looksLikeMarkdownListProse } from "@/lib/markdown/preprocessNormalize";
-import { parseFenceLang } from "@/lib/codeHighlight";
-import { applyOutsideFences, mapClosedFences, readFenceMarker } from "@/lib/fence/scan";
+import { applyOutsideFences, mapClosedFences, parseFenceLang, readFenceMarker } from "@/lib/fence/scan";
 import { findDisplayDollars } from "@/lib/markdown/displayDollars";
 
 const BLOCK_MATH_BRACKET_RE = /\\\[([\s\S]+?)\\\]/g;
