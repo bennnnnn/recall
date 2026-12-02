@@ -25,6 +25,7 @@ from app.modules.billing.plan import (
 )
 from app.modules.chat.model_routing.signals import SMART_TRIGGERS, needs_strong_model
 from app.modules.chat.turn_trace import note_route
+from app.services.subject_scan import words_after_scanner_caption
 
 if TYPE_CHECKING:
     from app.services.solving import SubjectName
@@ -230,8 +231,12 @@ def _route_current_line(content: str, settings: Settings | None = None) -> str:
 
 
 def _routed_line(content: str, settings: Settings | None = None) -> tuple[str, str]:
-    """``_route_current_line``'s alias and why it was chosen (the turn's trace)."""
-    text = content.lower()
+    """``_route_current_line``'s alias and why it was chosen (the turn's trace). The cues
+    are read in the user's own words: the scanner's caption ("Solve the math problem in this
+    image step by step.") is the app's, and its "step by step" sent every scan to the strong
+    lane with a reasoning pass, 20 s before the first word against 4 s for the same photo
+    sent in chat (QA walk, 2026-12-02)."""
+    text = words_after_scanner_caption(content).lower()
     smart = model_catalog.auto_smart_alias()
     fast = model_catalog.auto_fast_alias()
     if len(content) >= _LONG_MESSAGE_CHARS:
@@ -262,7 +267,8 @@ def _routed_line(content: str, settings: Settings | None = None) -> tuple[str, s
     from app.modules.turn_reading.writing_kind import is_writing_deliverable_request
 
     # A tweet or an email about a migration is writing, not the migration.
-    if needs_strong_model(content) and not is_writing_deliverable_request(content):
+    own = words_after_scanner_caption(content)
+    if needs_strong_model(own) and not is_writing_deliverable_request(own):
         return smart, "strong_task"
     from app.services.subjects.dispatch import detect_subject
 

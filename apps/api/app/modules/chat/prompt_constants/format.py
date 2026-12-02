@@ -84,18 +84,21 @@ STEPS_CONTRACT = (
 # where each opens (``chat/name_links``), so no address here is the model's own. Said in full
 # in the rules on every turn, and in short beside the message when the turn's read says the
 # answer recommends named things (``chat.names_turn``): in the rules alone, HY4 Flash linked
-# the restaurants but none of the books, hotels, museums or apps (2026-11-27).
+# the restaurants but none of the books, hotels, museums or apps (2026-11-27). A list item's
+# bold name is no heading: "**Best overall Windows laptop: Dell XPS 14**" and the shops
+# beside it came unlinked, read as headings (QA walk, 2026-12-02).
 NAME_LINK_NOTE = (
     "Name each real thing you recommend to visit, buy, read, use or attend (a restaurant, "
     "hotel, shop, museum, product, book, app, website, course, event, service) as a link the "
-    "first time: **[Python Crash Course](check)**, and a place to walk into with its city in "
-    'quotes: **[A Brasileira](check "Lisbon")**. No link in a history, an explanation or a '
-    "story."
+    "first time, in a list item's bold name too: **[Python Crash Course](check)**, **Best "
+    "value: [MacBook Air](check)**, and a place to walk into with its city in quotes: "
+    '**[A Brasileira](check "Lisbon")**; never the name in bold alone (**Best Buy**). No '
+    "link in a history, an explanation or a story."
 )
 NAME_LINK_RULE = (
     "Links are named, never raw URLs. " + NAME_LINK_NOTE + " The app opens the site, Maps "
     "or a search: never write a web address, and give a city only to a place to walk into. "
-    "Never a link on a heading, a kind of thing (a taqueria), a private person, a name only "
+    "Never a link on a # heading, a kind of thing (a taqueria), a private person, a name only "
     "mentioned, or inside code, maths, a card or a draft."
 )
 

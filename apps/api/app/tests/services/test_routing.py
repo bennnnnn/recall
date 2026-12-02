@@ -502,3 +502,21 @@ def test_physics_the_subject_order_reads_keeps_the_strong_lane(question: str) ->
 )
 def test_a_line_physics_only_claims_by_its_words_keeps_the_everyday_lane(line: str) -> None:
     assert routed_chat_model(line) == ("hy4-flash", "everyday")
+
+
+@pytest.mark.parametrize(
+    "caption",
+    [
+        "Solve the math problem in this image step by step.",
+        "Solve the physics problem in this image step by step.",
+        "Solve the chemistry problem in this image step by step.",
+    ],
+)
+def test_scanner_caption_is_no_reason_to_think(caption: str) -> None:
+    """The scanner's caption is the app's words: its "step by step" is no smart cue (a scan
+    waited 20 s on a reasoning pass the same photo sent in chat did not, 2026-12-02)."""
+    scan = f"{caption}\n[image:00000000-0000-0000-0000-000000000001]"
+    assert routed_chat_model(scan)[1] != "smart_trigger"
+    assert message_needs_thinking(scan) is False
+    # The user's own words still count.
+    assert message_needs_thinking("explain this step by step") is True

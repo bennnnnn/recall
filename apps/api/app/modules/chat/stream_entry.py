@@ -73,6 +73,7 @@ from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.quota import quota_exceeded_message
+from app.services.subject_scan import words_after_scanner_caption
 
 logger = logging.getLogger(__name__)
 
@@ -262,7 +263,11 @@ def _turn_settings(
     start_posed_read(settings, content, recent)
     # What each picture shown so far was, for the read and the prompt (``shown_pictures``).
     pictures = shown_pictures.start_labels(user.id, recent)
-    read = turn_decision.start_turn_decision(settings, content, recent=recent, pictures=pictures)
+    # The scanner's caption is the app's words, not the student's: read with it, its "step by
+    # step" called every scan hard, and the reply thought for 20 s first (QA walk, 2026-12-02).
+    read = turn_decision.start_turn_decision(
+        settings, words_after_scanner_caption(content), recent=recent, pictures=pictures
+    )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
     return settings, read
