@@ -14,7 +14,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { updateMe: jest.fn(), syncSubscription: jest.fn() } }));
 let mockDeviceZone = "America/Los_Angeles";
-jest.mock("@/lib/deviceTimezone", () => ({ getDeviceTimezone: () => mockDeviceZone }));
+jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockDeviceZone }));
 // The OS's clock-change event (expo-localization) and the app's returns to the foreground.
 const mockClockListeners = new Set<() => void>();
 jest.mock("@/lib/datetime/phoneClock", () => ({
@@ -25,7 +25,6 @@ jest.mock("@/lib/datetime/phoneClock", () => ({
 }));
 const mockAppStateListeners = new Set<(state: string, returned: boolean) => void>();
 jest.mock("@/lib/foregroundRefresh", () => ({
-  FOREGROUND_STALE_MS: { location: 60 * 60_000 },
   onAppStateChange: (listener: (state: string, returned: boolean) => void) => {
     mockAppStateListeners.add(listener);
     return () => { mockAppStateListeners.delete(listener); };
@@ -34,7 +33,7 @@ jest.mock("@/lib/foregroundRefresh", () => ({
 jest.mock("@/lib/deviceLocation", () => ({ getDeviceLocationLabel: jest.fn(), locationAccessDenied: jest.fn() }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ attachPushForegroundSync: jest.fn() }));
 const mockSyncRecords = new Map<string, { account: string; at: number }>();
-jest.mock("@/lib/syncRecords", () => ({
+jest.mock("@/lib/storage/syncRecords", () => ({
   recentSyncAt: jest.fn(async (kind: string, account: string, maxAgeMs: number) => {
     const record = mockSyncRecords.get(kind);
     if (!record || record.account !== account) return null;

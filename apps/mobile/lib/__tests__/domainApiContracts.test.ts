@@ -7,7 +7,7 @@ jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   removeCachedAttachmentFiles: jest.fn(async () => undefined),
 }));
-jest.mock("@/lib/deviceTimezone", () => ({
+jest.mock("@/lib/datetime/deviceTimezone", () => ({
   getDeviceTimezone: () => "America/Los_Angeles",
 }));
 jest.mock("@/lib/api/client", () => ({

@@ -1,7 +1,7 @@
 /**
  * Which cloud TTS alias to send to POST /speech/tts. Not a secret — filesystem.
  */
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 export const TTS_DEVICE_MODEL = "device";
 export const TTS_QUALITY_MODEL = "speech-tts-model";

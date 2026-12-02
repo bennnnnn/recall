@@ -14,7 +14,7 @@ import { clearFenceScanMemo } from "@/lib/fence/scan";
 import { clearDisplayDollarsMemo } from "@/lib/markdown/displayDollars";
 import { clearSettledMarkdownMemo } from "@/lib/markdown/preprocessStream";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
-import { forgetSyncRecords } from "@/lib/syncRecords";
+import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 
 /** Device/account side effects finish before another account signs in, so it
  * starts with nothing of this one. Every store that can hold an account's data

@@ -6,7 +6,7 @@ import {
   writeAsStringAsync,
 } from "expo-file-system/legacy";
 
-import { readTextFileSync } from "@/lib/syncFileRead";
+import { readTextFileSync } from "@/lib/storage/syncFileRead";
 
 /** One best-effort text file in the OS cache directory, which the OS may purge
  * at any time; a missing or unreadable file reads as null. */

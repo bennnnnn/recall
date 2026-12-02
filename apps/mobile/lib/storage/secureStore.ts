@@ -135,12 +135,12 @@ async function checkInstall(): Promise<void> {
   // `require`, not `import()`: in Expo Go's dev bundle the check behind `import()` never wrote
   // its marker (2026-11-27, Simulator).
   let files: typeof import("expo-file-system/legacy");
-  let writeFileAtomically: typeof import("@/lib/durableFile").writeFileAtomically;
+  let writeFileAtomically: typeof import("@/lib/storage/durableFile").writeFileAtomically;
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, see above
     files = require("expo-file-system/legacy") as typeof import("expo-file-system/legacy");
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, see above
-    ({ writeFileAtomically } = require("@/lib/durableFile") as typeof import("@/lib/durableFile"));
+    ({ writeFileAtomically } = require("@/lib/storage/durableFile") as typeof import("@/lib/storage/durableFile"));
   } catch (error) {
     reportFailure("install_check", error);
     return;
