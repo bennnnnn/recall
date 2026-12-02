@@ -1,3 +1,4 @@
+import { formatAngleDeg } from "@/lib/math/geometryAngles";
 import { figureSpokenParts } from "@/lib/math/geometryFigure";
 import {
   type GeometrySpec,
@@ -19,6 +20,15 @@ function formatMagnitude(value: number, digits: number, fixed: boolean): string 
 
 function dimensionLabel(explicit: string | undefined, value: number, unit: string): string {
   return explicit ?? `${value} ${unit}`;
+}
+
+/**
+ * A given angle (a sector's), as the question gave it: the rounding rule leaves a given as the
+ * user wrote it and adds no zero ("72.5°", never "72.50°"). Six significant figures, like the
+ * server's own `f"{theta_deg:g}°"` label, so a degree value worked from radians stays short.
+ */
+function givenAngleLabel(deg: number): string {
+  return Number.isFinite(deg) ? `${Number(deg.toPrecision(6))}°` : "";
 }
 
 /**
@@ -46,10 +56,7 @@ export function computeRectangleLabels(spec: RectangleSpec): Record<string, stri
     height: spec.labels?.height ?? `${spec.height} ${unit}`,
     side: spec.labels?.side ?? `${spec.width} ${unit}`,
     diagonal: measurementLabel(spec.labels?.diagonal, spec.diagonal, unit, "", 2, true),
-    angle: spec.labels?.angle
-      ?? (spec.angle_deg !== undefined && Number.isFinite(spec.angle_deg)
-        ? `${spec.angle_deg.toFixed(1)}°`
-        : ""),
+    angle: spec.labels?.angle ?? (spec.angle_deg !== undefined ? formatAngleDeg(spec.angle_deg) : ""),
     area: measurementLabel(spec.labels?.area, spec.area, unit, "²", 1),
     perimeter: measurementLabel(spec.labels?.perimeter, spec.perimeter, unit, "", 1),
   };
@@ -131,7 +138,7 @@ export function computeSectorLabels(spec: SectorSpec): Record<string, string> {
   const unit = spec.unit ?? "cm";
   return {
     radius: dimensionLabel(spec.labels?.radius, spec.radius, unit),
-    angle: spec.labels?.angle ?? `${spec.angle_deg}°`,
+    angle: spec.labels?.angle ?? givenAngleLabel(spec.angle_deg),
     arc_length: measurementLabel(spec.labels?.arc_length, spec.arc_length, unit, "", 2, true),
     area: measurementLabel(spec.labels?.area, spec.area, unit, "²", 2, true),
     perimeter: measurementLabel(spec.labels?.perimeter, spec.perimeter, unit, "", 2, true),
