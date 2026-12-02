@@ -1,3 +1,5 @@
+import { ruleNumberText } from "@/lib/math/roundingRule";
+
 /**
  * The numbers a number line shows, labelled as the question writes them ("−5/2", "1.5"),
  * above their dots. Two labels that would touch sit on two rows.
@@ -28,4 +30,9 @@ export function numberLineMarkLabels(
 /** How far above the line a label row's baseline sits. */
 export function markLabelRise(row: 0 | 1): number {
   return 12 + row * 14;
+}
+
+/** A tick's number, the same on the SVG and the Skia line: `3`, `-4`, `2.25`, `2.50`. */
+export function formatTick(value: number): string {
+  return ruleNumberText(value);
 }
