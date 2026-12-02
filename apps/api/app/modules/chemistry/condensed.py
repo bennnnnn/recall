@@ -23,7 +23,7 @@ import re
 # One piece of a chain, longest first: a carbonyl written in line, a carbon with its
 # hydrogens, a heteroatom with its hydrogens, a halogen, a bond, a bracket and its count.
 _PART = re.compile(
-    r"COOH|COO|CHO|CO(?![a-zH])|CH3|CH2|CH|C(?![a-z])|OH|O|NH2|NH|N|Cl|Br|F|I"
+    r"COOH|COO|CHO(?!H)|CO(?![a-zH])|CH3|CH2|CH|C(?![a-z])|OH|O|NH2|NH|N|Cl|Br|F|I"
     r"|=|#|≡|\(|\)\d*|H"
 )
 _SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
@@ -53,6 +53,9 @@ _PIECES: dict[str, tuple[str, int, str]] = {
 _ENDS = frozenset({"OH", "NH2", "Cl", "Br", "F", "I"})
 # A bracket of this link counted n times is the chain n links long: CH3(CH2)3CH3 is pentane.
 _LINK = "CH2"
+# The most branches one carbon carries; the most links a counted CH2 bracket makes.
+_MOST_BRANCHES = 4
+_MOST_LINKS = 30
 _BONDS = {"=": "=", "#": "#", "≡": "#"}
 _MOST_CHARS = 60
 
@@ -109,9 +112,10 @@ def _chain(parts: list[str]) -> str | None:
             times = int(parts[end][1:] or "1")
             inner = parts[index + 1 : end]
             group = _chain(inner)
-            if group is None or not 1 <= times <= 4:
+            link = inner == [_LINK] and bool(out)
+            if group is None or not 1 <= times <= (_MOST_LINKS if link else _MOST_BRANCHES):
                 return None
-            if inner == [_LINK] and out:
+            if link:
                 out.append(group * times)  # the chain's own links, one after another
             elif out:
                 out.append(f"({group})" * times)
@@ -136,11 +140,19 @@ def _chain(parts: list[str]) -> str | None:
     return "".join(out)
 
 
+def _pieces_of(written: str) -> list[str] | None:
+    """``written`` split into its pieces, subscripts read and dashes drawn as single bonds
+    dropped; None for anything that is no condensed formula ("ethanol")."""
+    text = re.sub(r"[\s\-\u2013\u2014]", "", written.strip().translate(_SUBSCRIPTS))
+    if not text or len(text) > _MOST_CHARS or "C" not in text:
+        return None
+    return _split(text)
+
+
 def may_be_condensed(written: str) -> bool:
     """Whether ``written`` is written in pieces this module reads at all: no name, no word
     ("ethanol" is PubChem's). Cheap, on the event loop, before the pool is asked."""
-    text = re.sub(r"[\s\-\u2013\u2014]", "", written.strip().translate(_SUBSCRIPTS))
-    return bool(text) and len(text) <= _MOST_CHARS and "C" in text and _split(text) is not None
+    return _pieces_of(written) is not None
 
 
 def condensed_smiles(written: str) -> str | None:
@@ -148,11 +160,7 @@ def condensed_smiles(written: str) -> str | None:
     for anything else (the module docstring)."""
     from rdkit import Chem
 
-    text = written.strip().translate(_SUBSCRIPTS)
-    text = re.sub(r"[\s\-\u2013\u2014]", "", text)  # spaces and single bonds drawn as dashes
-    if not text or len(text) > _MOST_CHARS or "C" not in text:
-        return None
-    parts = _split(text)
+    parts = _pieces_of(written)
     if parts is None:
         return None
     smiles = _chain(parts)

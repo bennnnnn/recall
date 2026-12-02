@@ -40,6 +40,11 @@ from app.modules.chemistry.condensed import condensed_smiles
         ("CH3-CH2-OH", "CCO"),
         ("HCOOH", "O=CO"),
         ("CH3NHCH3", "CNC"),
+        # CHOH is a carbon with its OH, never an aldehyde's CHO (review of #2708).
+        ("(CH3)2CHOH", "CC(C)O"),
+        ("CH3CHOHCH3", "CC(C)O"),
+        ("CH2OHCHOHCH2OH", "OCC(O)CO"),
+        ("CH3(CH2)5CH3", "CCCCCCC"),
     ],
 )
 def test_a_condensed_formula_is_its_molecule(written: str, smiles: str) -> None:
