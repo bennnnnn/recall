@@ -708,6 +708,14 @@ def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> Non
         # unit after the fraction (maths QA round, 2026-12-02: "\frac{4-6}{2}\,\mathrm{-1}").
         (r"answer: x_2 = \frac{4 - 6}{2} | -1", "x_2", "-1", ""),
         (r"answer: A = \pi r^2 | 78.5 | cm^2", "A", "78.5", "cm^2"),
+        # Every way a value is written: a power of ten, a fraction, a root, a list of roots.
+        (r"answer: E = mc^2 | 2.5\times10^{3} | J", "E", r"2.5\times10^{3}", "J"),
+        (r"answer: x = \frac{-b}{2a} | -\frac{1}{2}", "x", r"-\frac{1}{2}", ""),
+        (r"answer: d = \sqrt{12} | 2\sqrt{3} | m", "d", r"2\sqrt{3}", "m"),
+        (r"answer: x = \frac{4 \pm 6}{2} | 5, -1", "x", "5, -1", ""),
+        (r"answer: v = d/t | 5 m/s", "v", "5", "m/s"),  # the value with its unit
+        # A left side that is a number already keeps it (review): never a 2 for m = 5.
+        (r"answer: A = 78.5 | 2 | d.p.", "A", "78.5", "2"),
         # The usual forms are read as before.
         (r"answer: x = 5 | m", "x", "5", "m"),
         (r"answer: s | 2400 | m | east", "s", "2400", "m"),
@@ -719,6 +727,12 @@ def test_a_value_after_its_expression_is_the_value(
     record = read_record(line)
     assert isinstance(record, Answer)
     assert (record.symbol, record.value, record.unit) == (symbol, value, unit)
+
+
+def test_a_given_whose_left_side_is_a_number_keeps_it() -> None:
+    """Review: "given: m = 5 | 2 | kg" never becomes a mass of 2."""
+    record = read_record("given: m = 5 | 2 | kg | mass")
+    assert isinstance(record, Given) and record.value == "5"
 
 
 def test_roots_worked_then_valued_lay_out_with_no_number_as_a_unit() -> None:

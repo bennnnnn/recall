@@ -168,7 +168,6 @@ _RECORD = re.compile(
 # A given only some parts use carries its part's letter: "given (a): t | 1 | s", or the
 # letter before the symbol, "given: (a) t | 1 | s".
 _LETTERED_SYMBOL = re.compile(r"^\(\s*(?P<part>[A-Ha-h])\s*\)\s+(?P<symbol>\S.*)$")
-# A bar a sizing command draws: \\right| of an evaluation, \\Big|, \\vert.
 _DELIMITERS = (("$$", "$$"), ("$", "$"), ("\\(", "\\)"), ("\\[", "\\]"))
 MAX_PARTS = 8
 
@@ -285,6 +284,7 @@ def _unwrapped(value: str) -> str:
     return text
 
 
+# A part's label a model wrote before a symbol: "a) s", "(b) A", "c. R".
 _LABEL_BEFORE = re.compile(r"^\(?[a-h][).]\s+(?=\S)")
 # A field that is one symbol, never a formula: "r", "V_{cyl}", "eq".
 _LONE_SYMBOL = re.compile(r"^[A-Za-z\\][\w\\{}^']{0,15}$")
@@ -332,8 +332,21 @@ def _step_fields(fields: dict[str, str]) -> dict[str, str]:
     return fields
 
 
-# A field that is a number alone, signed or not: "5", "-1", "-2.5".
-_NUMBER_FIELD = re.compile(r"[-\u2212]?\s*\d+(?:\.\d+)?")
+# A number alone, signed or not: "5", "-1", "-2.5".
+_NUMBER_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d+(?:\.\d+)?|\.\d+)")
+# A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
+# "2.5\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\frac{1}{2}").
+_VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
+# A value written with its unit in one field: "5 m/s", "12.5 cm^2".
+_VALUE_AND_UNIT = re.compile(
+    r"(?P<value>[-+\u2212]?\s*\d+(?:\.\d+)?)\s+(?P<unit>[A-Za-zµ°Ω%][A-Za-zµ°Ω%/^0-9²³·{}]*)"
+)
+
+
+def _worked_out(left: str, field: str) -> bool:
+    """``field`` is the value ``left`` works out: ``left`` an expression, never a number of
+    its own ("m = 5 | 2 | kg" keeps 5), and ``field`` written as a value is."""
+    return not _NUMBER_FIELD.fullmatch(left.strip()) and bool(_VALUE_FIELD.match(field))
 
 
 def _fields(key: str, rest: str) -> dict[str, str]:
@@ -346,11 +359,14 @@ def _fields(key: str, rest: str) -> dict[str, str]:
         cuts = separators(rest)
         tail = rest[cuts[0] + 1 :] if cuts else ""
         after = split_fields(tail, len(names) - 1) if tail.strip() else []
-        if after and _NUMBER_FIELD.fullmatch(after[0]):
+        if after and _worked_out(value, after[0]):
             # "answer: x_1 = \frac{4+6}{2} | 5": the symbol, the expression it works out, and
             # then its value; the value is the number, never a unit "5" after the fraction
             # (maths QA round, 2026-12-02: a card read "\frac{4-6}{2}\,\mathrm{-1}").
             value, after = after[0], after[1:]
+            with_unit = _VALUE_AND_UNIT.fullmatch(value)
+            if with_unit and not after:
+                value, after = with_unit["value"], [with_unit["unit"]]  # "| 5 m/s"
         else:
             after = split_fields(tail, len(names) - 2) if tail.strip() else []
         values = [symbol, value, *after]

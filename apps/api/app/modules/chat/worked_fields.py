@@ -5,6 +5,7 @@ from __future__ import annotations
 import itertools
 import re
 
+# A bar a sizing command draws: \\right| of an evaluation, \\Big|, \\vert.
 _SIZED_BAR = re.compile(r"\\(?:right|left|middle|[bB]igg?[lrm]?)[ \t]*\|$")
 _SIZED_REACH = 12
 _TRAILING_BARS = re.compile(r"(?:[ \t]+\|)+[ \t]*$")
@@ -72,6 +73,3 @@ def split_fields(text: str, count: int) -> list[str]:
     last = text[start:]
     pieces.append(_TRAILING_BARS.sub("", last) if last.count("|") % 2 else last)
     return [value.strip() if value.strip(" \t|") else "" for value in pieces]
-
-
-# A part's label a model wrote before a symbol: "a) s", "(b) A", "c. R".
