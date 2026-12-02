@@ -59,7 +59,7 @@ _CASES = [
         "15",
         "parallelogram",
     ),
-    ("sector", "area of sector radius 3 cm angle 60 degrees", "4.7124", "sector"),
+    ("sector", "area of sector radius 3 cm angle 60 degrees", "4.71", "sector"),
     ("graph_pair", "graph y=x^2 and y=2x", None, "function"),
     ("solid", "volume of cube side 3 cm", r"27\ \mathrm{cm}^{3}", "answer"),
     ("arithmetic", "7*8", "56", "answer"),

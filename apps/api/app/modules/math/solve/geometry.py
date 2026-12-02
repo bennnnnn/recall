@@ -30,19 +30,25 @@ from app.modules.math.schemas import (
     TriangleSidesResult,
 )
 from app.modules.math.solve.triangle import cosine_rule_angle, heron_area, sine_rule_side
+from app.services.rounding_rule import PLACES, number_parts
 from app.services.solving import SolveServiceError
 
 _ANGLE_INT_TOL_DEG = 0.11
 
 
-def format_geometry_decimal(value: float, places: int = 2) -> str:
-    """Round for display without turning 20.2 into 20.20 or 20 into 20.00."""
-    return f"{value:.{places}f}".rstrip("0").rstrip(".") or "0"
+def format_geometry_decimal(value: float) -> str:
+    """A measure as every card writes it (``services.rounding_rule``; owner, 2026-12-02): two
+    decimal places with the zeros kept (20.20, 62.80, 150.80), a whole measure whole (20),
+    one below 0.1 to three significant figures. Geometry had kept its own rule, zeros
+    stripped (20.2) or four significant figures (150.8). Never in e-notation: a measure too
+    large or small for the rule's full form keeps its places."""
+    mantissa, exponent = number_parts(value)
+    return mantissa if exponent is None else f"{value:.{PLACES}f}"
 
 
 def measure_text(value: float) -> str:
-    """A measure as a card writes it: to at most 4 places, never in e-notation."""
-    return format_geometry_decimal(value, 4)
+    """A measure as a card writes it: by the one rule (``format_geometry_decimal``)."""
+    return format_geometry_decimal(value)
 
 
 def _rounded(**measures: float) -> frozenset[str]:
@@ -77,7 +83,7 @@ def answer_is_rounded(answer: str, result: BaseModel | None) -> bool:
 
 
 def angle_list(result: TriangleSidesResult, *, given: bool) -> str:
-    """``120°, ≈ 38.2°, ≈ 21.8°``: a rounded angle says so, a given one is exact."""
+    """``120°, ≈ 38.21°, ≈ 21.79°``: a rounded angle says so, a given one is exact."""
     return ", ".join(
         rf"\approx {result.labels[name]}"
         if name in result.rounded and not given
@@ -87,11 +93,12 @@ def angle_list(result: TriangleSidesResult, *, given: bool) -> str:
 
 
 def format_degree_label(deg: float) -> str:
-    """School labels: ``120°`` not ``119.9°`` when the value is a near-integer."""
+    """School labels: ``120°`` not ``119.99°`` when the value is a near-integer; otherwise the
+    card rule's two places (owner, 2026-12-02)."""
     nearest = round(deg)
     if abs(deg - nearest) < _ANGLE_INT_TOL_DEG:
         return f"{int(nearest)}°"
-    return f"{round(deg, 1):.1f}°"
+    return f"{format_geometry_decimal(deg)}°"  # the card rule: 38.21°
 
 
 def sides_from_interior_angles(
@@ -122,9 +129,9 @@ def rectangle_geometry(data: RectangleGeometryInput) -> RectangleGeometryResult:
         "width": f"{w:g} {unit}",
         "height": f"{h:g} {unit}",
         "diagonal": f"{format_geometry_decimal(diagonal)} {unit}",
-        "angle": f"{angle_deg:.1f}°",
-        "area": f"{area:g} {unit}²",
-        "perimeter": f"{perimeter:g} {unit}",
+        "angle": format_degree_label(angle_deg),
+        "area": f"{format_geometry_decimal(area)} {unit}²",
+        "perimeter": f"{format_geometry_decimal(perimeter)} {unit}",
     }
     return RectangleGeometryResult(
         rounded=_rounded(diagonal=diagonal, area=area, perimeter=perimeter),
@@ -148,8 +155,8 @@ def square_geometry(data: SquareGeometryInput) -> SquareGeometryResult:
     labels = {
         "side": f"{s:g} {unit}",
         "diagonal": f"{format_geometry_decimal(diagonal)} {unit}",
-        "area": f"{area:g} {unit}²",
-        "perimeter": f"{perimeter:g} {unit}",
+        "area": f"{format_geometry_decimal(area)} {unit}²",
+        "perimeter": f"{format_geometry_decimal(perimeter)} {unit}",
     }
     return SquareGeometryResult(
         rounded=_rounded(diagonal=diagonal, area=area, perimeter=perimeter),
@@ -258,7 +265,7 @@ def triangle_geometry(data: TriangleGeometryInput) -> TriangleGeometryResult:
     labels = {
         "base": f"{b:g} {unit}",
         "height": f"{h:g} {unit}",
-        "area": f"{area:g} {unit}²",
+        "area": f"{format_geometry_decimal(area)} {unit}²",
     }
     return TriangleGeometryResult(
         rounded=_rounded(area=area),
@@ -281,7 +288,7 @@ def right_triangle_geometry(data: RightTriangleGeometryInput) -> RightTriangleGe
         "base": f"{b:g} {unit}",
         "height": f"{h:g} {unit}",
         "hypotenuse": f"{format_geometry_decimal(hypotenuse)} {unit}",
-        "area": f"{area:g} {unit}²",
+        "area": f"{format_geometry_decimal(area)} {unit}²",
         "angle": "90°",
         "angle_at_base": format_degree_label(angle_at_base),
         "angle_at_height": format_degree_label(angle_at_height),
@@ -305,7 +312,7 @@ def circle_geometry(data: CircleGeometryInput) -> CircleGeometryResult:
     unit = data.unit
     labels = {
         "radius": f"{r:g} {unit}",
-        "diameter": f"{diameter:g} {unit}",
+        "diameter": f"{format_geometry_decimal(diameter)} {unit}",
         "area": f"{format_geometry_decimal(area)} {unit}²",
         "circumference": f"{format_geometry_decimal(circumference)} {unit}",
     }
@@ -335,7 +342,7 @@ def triangle_sides_geometry(data: TriangleSidesInput) -> TriangleSidesResult:
         "b": f"{b:g} {unit}",
         "c": f"{c:g} {unit}",
         "area": f"{format_geometry_decimal(area)} {unit}²",
-        "perimeter": f"{perimeter:g} {unit}",
+        "perimeter": f"{format_geometry_decimal(perimeter)} {unit}",
         "angle_a": format_degree_label(angle_a),
         "angle_b": format_degree_label(angle_b),
         "angle_c": format_degree_label(angle_c),
@@ -369,7 +376,7 @@ def trapezoid_geometry(data: TrapezoidInput) -> TrapezoidResult:
         "top": f"{data.top:g} {unit}",
         "bottom": f"{data.bottom:g} {unit}",
         "height": f"{data.height:g} {unit}",
-        "area": f"{area:g} {unit}²",
+        "area": f"{format_geometry_decimal(area)} {unit}²",
     }
     return TrapezoidResult(
         rounded=_rounded(area=area),
@@ -390,8 +397,8 @@ def parallelogram_geometry(data: ParallelogramInput) -> ParallelogramResult:
         "base": f"{data.base:g} {unit}",
         "height": f"{data.height:g} {unit}",
         "side": f"{data.side:g} {unit}",
-        "area": f"{area:g} {unit}²",
-        "perimeter": f"{perimeter:g} {unit}",
+        "area": f"{format_geometry_decimal(area)} {unit}²",
+        "perimeter": f"{format_geometry_decimal(perimeter)} {unit}",
     }
     return ParallelogramResult(
         rounded=_rounded(area=area, perimeter=perimeter),

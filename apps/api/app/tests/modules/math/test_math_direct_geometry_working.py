@@ -42,7 +42,7 @@ def _reply(query: str) -> str:
         (
             "Find the diagonal of a square side 4",
             r"$d = s\sqrt{2}$",
-            r"$d = 4\sqrt{2} \approx 5.6569$",
+            r"$d = 4\sqrt{2} \approx 5.66$",
         ),
         (
             "Find the area of a triangle base 6 height 5",
@@ -102,7 +102,7 @@ def _reply(query: str) -> str:
         (
             "Find the area of a sector with radius 4 cm and angle 90 degrees",
             r"$A = \frac{\theta}{360^\circ}\pi r^2$",
-            r"$A = \frac{90^\circ}{360^\circ}\pi(4)^2 = 4\pi \approx 12.5664$",
+            r"$A = \frac{90^\circ}{360^\circ}\pi(4)^2 = 4\pi \approx 12.57$",
         ),
         (
             "Find the arc length of a sector with radius 4 cm and angle 90 degrees",
@@ -126,13 +126,14 @@ def test_geometry_formula_and_substitution_are_separate_verified_lines(
     assert reply.count("```geometry") == 1
 
 
-def test_natural_rectangle_wording_draws_exact_sides_and_trims_decimal_zeroes() -> None:
+def test_natural_rectangle_wording_draws_exact_sides_and_keeps_two_decimal_places() -> None:
     reply = _reply("a rectangle area with sides 4.04, 5")
     assert "$w = 4.04" in reply and "$l = 5" in reply
     # Their meanings close Given, as every subject's: nothing at a value's right edge.
     assert "where $l$ = length, $w$ = width" in reply
-    assert r"$A = 5 \times 4.04 = 20.2$" in reply
-    assert "20.20" not in reply
+    # Two places with the zero kept, as every card writes a measure (owner, 2026-12-02).
+    assert r"$A = 5 \times 4.04 = 20.20$" in reply
+    assert r"```answer" + "\n" + r"20.20\ \mathrm{units}^{2}" + "\n```" in reply
     assert '"width":4.04' in reply and '"height":5.0' in reply
 
 

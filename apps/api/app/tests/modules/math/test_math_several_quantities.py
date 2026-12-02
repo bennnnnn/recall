@@ -103,12 +103,12 @@ def test_the_quantities_asked_together_are_read(text: str, asked: list[str]) -> 
         (
             "Find the volume and surface area of a cylinder whose base is a circle of radius 3 "
             "and height 5",
-            r"V \approx 141.37\ \mathrm{units}^{3},\quad S \approx 150.8\ \mathrm{units}^{2}",
+            r"V \approx 141.37\ \mathrm{units}^{3},\quad S \approx 150.80\ \mathrm{units}^{2}",
         ),
         (
             "Find the volume and surface area of a pyramid with a square base of side 4 and "
             "height 6",
-            r"V = 32\ \mathrm{units}^{3},\quad S \approx 66.6\ \mathrm{units}^{2}",
+            r"V = 32\ \mathrm{units}^{3},\quad S \approx 66.60\ \mathrm{units}^{2}",
         ),
         # One quantity: the card is as before.
         ("find the gcd of 252 and 198", "18"),

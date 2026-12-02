@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from app.modules.math.solve.geometry import format_geometry_decimal
+
 
 @dataclass(frozen=True)
 class _Solved:
@@ -23,9 +25,10 @@ def _n(value: float) -> str:
     return f"{value:g}" if abs(value) >= 1e-4 or value == 0 else f"{value:.4g}"
 
 
-def _approx(value: float, places: int = 2) -> str:
-    rounded = round(value, places)
-    return _n(rounded) if rounded == round(value, 10) else f"{value:.{places}f}"
+def _approx(value: float) -> str:
+    """A measure as every card writes it: the rule's two places, zeros kept (owner,
+    2026-12-02); an angle too (38.21°)."""
+    return format_geometry_decimal(value)
 
 
 def _unit(unit: str | None, power: int = 1) -> str:
@@ -35,7 +38,7 @@ def _unit(unit: str | None, power: int = 1) -> str:
 
 
 def _degrees(value: float) -> str:
-    return rf"{_approx(value, 1) if not float(value).is_integer() else _n(value)}^\circ"
+    return rf"{_approx(value) if not float(value).is_integer() else _n(value)}^\circ"
 
 
 def _surd_answer(square: float, unit: str | None) -> str:

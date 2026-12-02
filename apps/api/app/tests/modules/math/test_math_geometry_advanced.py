@@ -33,7 +33,7 @@ class TestTriangleSidesGeometry:
     def test_format_degree_label_rounds_near_integers(self):
         assert format_degree_label(119.9) == "120°"
         assert format_degree_label(90.0) == "90°"
-        assert format_degree_label(36.87) == "36.9°"
+        assert format_degree_label(36.87) == "36.87°"
 
     def test_sides_from_120_40_20_round_trip_angles(self):
         a, b, c = math_solve.sides_from_interior_angles(120, 40, 20)

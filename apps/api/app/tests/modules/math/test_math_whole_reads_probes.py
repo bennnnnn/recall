@@ -243,7 +243,7 @@ _CARDS = [
     ),
     ("Find the equation of the line from (1, 2) to (3, 4).", "y = x + 1"),
     ("Find the equation of the line between (1, 2) and (3, 4).", "y = x + 1"),
-    ("Find the distance between (1, 2) and (3, 4).", r"2 \sqrt{2} \approx 2.828"),
+    ("Find the distance between (1, 2) and (3, 4).", r"2 \sqrt{2} \approx 2.83"),
     ("Find the equation of the line through (1, 2) and (3, 4), and its y-intercept.", None),
     (
         "Find the equation of the line through (1, 2) and (3, 4) and the line through (0, 0) and (1, 5).",
@@ -331,21 +331,21 @@ _CARDS = [
     ("Find the area of a rectangle 1234 m by 1001 m.", "1235234\\ \\mathrm{m}^{2}"),
     ("A triangle has sides 3, 4 and 5. Find its area.", "6\\ \\mathrm{units}^{2}"),
     ("A triangle has sides 5, 5 and 6. Find its area.", "12\\ \\mathrm{units}^{2}"),
-    ("Find the area of a triangle with sides 4, 5 and 6.", "\\approx 9.9216\\ \\mathrm{units}^{2}"),
-    ("Find the diagonal of a square with side 5 cm.", "\\approx 7.0711\\ \\mathrm{cm}"),
+    ("Find the area of a triangle with sides 4, 5 and 6.", "\\approx 9.92\\ \\mathrm{units}^{2}"),
+    ("Find the diagonal of a square with side 5 cm.", "\\approx 7.07\\ \\mathrm{cm}"),
     ("Find the hypotenuse of a right triangle with legs 3 cm and 4 cm.", "5\\ \\mathrm{cm}"),
     (
         "Find the hypotenuse of a right triangle with legs 1 cm and 2 cm.",
-        "\\approx 2.2361\\ \\mathrm{cm}",
+        "\\approx 2.24\\ \\mathrm{cm}",
     ),
     ("Find the perimeter of a right triangle with legs 3 cm and 4 cm.", "12\\ \\mathrm{cm}"),
     (
         "Find the perimeter of a right triangle with legs 1 cm and 1 cm.",
-        "\\approx 3.4142\\ \\mathrm{cm}",
+        "\\approx 3.41\\ \\mathrm{cm}",
     ),
     (
         "Find the area of a sector with radius 6 cm and angle 60 degrees.",
-        "\\approx 18.8496\\ \\mathrm{cm}^{2}",
+        "\\approx 18.85\\ \\mathrm{cm}^{2}",
     ),
     (
         "Find the arc length of a sector with radius 6 cm and angle 60°.",
@@ -364,19 +364,19 @@ _CARDS = [
     ),
     ("Find the area of a triangle with base 6 cm and slant height 5 cm.", None),
     ("Find the area of a triangle with base 6 cm and height 1/2 cm.", None),
-    ("Find the volume of a sphere with radius 3 cm.", "\\approx 113.1\\ \\mathrm{cm}^{3}"),
-    ("Find the surface area of a sphere with radius 3 cm.", "\\approx 113.1\\ \\mathrm{cm}^{2}"),
+    ("Find the volume of a sphere with radius 3 cm.", "\\approx 113.10\\ \\mathrm{cm}^{3}"),
+    ("Find the surface area of a sphere with radius 3 cm.", "\\approx 113.10\\ \\mathrm{cm}^{2}"),
     (
         "Find the volume of a hemisphere with radius 3 cm.",
         "18\\pi \\approx 56.55\\ \\mathrm{cm}^{3}",
     ),
     (
         "Find the volume of a cone with radius 3 cm and height 4 cm.",
-        "\\approx 37.7\\ \\mathrm{cm}^{3}",
+        "\\approx 37.70\\ \\mathrm{cm}^{3}",
     ),
     (
         "Find the surface area of a cone with radius 3 cm and height 4 cm.",
-        "\\approx 75.4\\ \\mathrm{cm}^{2}",
+        "\\approx 75.40\\ \\mathrm{cm}^{2}",
     ),
     (
         "Find the volume of a square pyramid with base side 6 cm and height 5 cm.",
@@ -391,7 +391,7 @@ _CARDS = [
     ("Find the circumference of a circle with radius 3.5 cm.", "\\approx 21.99\\ \\mathrm{cm}"),
     (
         "A cylinder has a radius of 3 cm and a height of 7 cm. Find its total surface area.",
-        "\\approx 188.5\\ \\mathrm{cm}^{2}",
+        "\\approx 188.50\\ \\mathrm{cm}^{2}",
     ),
     (
         "A rectangular prism has length 5 cm, width 3 cm and height 4 cm. Find the length of its diagonal.",

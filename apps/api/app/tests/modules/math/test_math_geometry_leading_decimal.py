@@ -40,7 +40,7 @@ def test_shared_multi_number_scan_preserves_leading_decimals() -> None:
         (
             "Find the area of a circle sector radius .5 m angle 180°",
             "sector",
-            "0.3927",
+            "0.39",
             {"radius": 0.5, "angle_deg": 180.0},
         ),
         (
@@ -58,7 +58,7 @@ def test_shared_multi_number_scan_preserves_leading_decimals() -> None:
         (
             "Find the area of a circle diameter .5 m",
             "circle",
-            "0.2",
+            "0.20",
             {"radius": 0.25, "diameter": 0.5},
         ),
         (
@@ -82,13 +82,13 @@ def test_shared_multi_number_scan_preserves_leading_decimals() -> None:
         (
             "Find the area of a trapezoid top .4 m bottom .8 m height .5 m",
             "trapezoid",
-            "0.3",
+            "0.30",
             {"top": 0.4, "bottom": 0.8, "height": 0.5},
         ),
         (
             "Find the perimeter of a triangle with sides .3 m, .4 m, .5 m",
             "triangle_sides",
-            "1.2",
+            "1.20",
             {"a": 0.3, "b": 0.4, "c": 0.5},
         ),
     ],

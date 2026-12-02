@@ -27,7 +27,7 @@ _CASES = [
     ("Find the area of a circle radius 3", "circle", "28.27"),
     ("Find the circumference of a circle radius 3", "circle", "18.85"),
     ("Find the diameter of a circle radius 3", "circle", "6"),
-    ("Find the area of a circle sector radius 4 angle 90", "sector", "12.5664"),
+    ("Find the area of a circle sector radius 4 angle 90", "sector", "12.57"),
     ("Find the arc length of a circle sector radius 4 angle 90", "sector", "6.28"),
     ("Please calculate the area of the circle with diameter 6 cm.", "circle", "28.27"),
     ("What is the circumference of a circle with diameter 6 m?", "circle", "18.85"),
@@ -47,7 +47,7 @@ _CASES = [
         "32",
     ),
     ("Find the arc length of a sector with radius 4 cm and angle 90 degrees", "sector", "6.28"),
-    ("Find the area of a circle sector radius 0.5 m angle 180°", "sector", "0.3927"),
+    ("Find the area of a circle sector radius 0.5 m angle 180°", "sector", "0.39"),
 ]
 
 

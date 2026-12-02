@@ -10,6 +10,7 @@ from app.modules.math import school as math_school
 from app.modules.math.match.coordinate_vector import literal_math_tuples
 from app.modules.math.response_intent import strip_ask_frame
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import _exactly_n_numbers
 from app.services.number_text import DECIMAL_LITERAL, finite_match_value
@@ -296,7 +297,11 @@ def _coordinate_working(
         root = rf"\sqrt{{{latex(squares)}}}"
         # ``\sqrt{25} = 5``; ``\sqrt{34} \approx 5.831`` (no ``\sqrt{34} = \sqrt{34}``).
         exact = "" if latex(value) == root else f" = {latex(value)}"
-        shown = exact if value.is_Integer else f"{exact} \\approx {float(value):.4g}"
+        shown = (
+            exact
+            if value.is_Integer
+            else f"{exact} \\approx {format_geometry_decimal(float(value))}"
+        )
         formula = math_line(r"d = \sqrt{(x_2 - x_1)^2 + (y_2 - y_1)^2}", "Distance formula")
         substitution: tuple[str, ...] = (
             math_line(

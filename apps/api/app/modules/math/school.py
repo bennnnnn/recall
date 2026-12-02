@@ -258,7 +258,9 @@ def coord_distance(x1: float, y1: float, x2: float, y2: float) -> str:
     d = sqrt((nsimplify(x2) - nsimplify(x1)) ** 2 + (nsimplify(y2) - nsimplify(y1)) ** 2)
     if d.is_Rational:
         return _plain_number(float(d))
-    return rf"{latex(d)} \approx {float(d):.4g}"
+    from app.modules.math.solve.geometry import format_geometry_decimal
+
+    return rf"{latex(d)} \approx {format_geometry_decimal(float(d))}"
 
 
 def _plain_number(value: float) -> str:

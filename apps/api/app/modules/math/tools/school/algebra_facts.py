@@ -275,12 +275,14 @@ def _cosine_rule(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | No
 
 
 def _side_answer(side: Any, *, exact: bool) -> str:
-    """``\\sqrt{67} \\approx 8.185``, a whole number, or the decimal."""
+    """``\\sqrt{67} \\approx 8.19``, a whole number, or the decimal, by the card rule."""
     from sympy import latex
+
+    from app.modules.math.solve.geometry import format_geometry_decimal
 
     value = float(side)
     if abs(value - round(value)) < 1e-9:
         return str(round(value))
     if exact:
-        return rf"{latex(side, order='none')} \approx {value:.4g}"
-    return f"{value:.4g}"
+        return rf"{latex(side, order='none')} \approx {format_geometry_decimal(value)}"
+    return format_geometry_decimal(value)
