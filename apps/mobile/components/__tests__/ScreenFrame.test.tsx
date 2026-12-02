@@ -10,7 +10,7 @@ import { SafeAreaFrameContext, SafeAreaInsetsContext, useSafeAreaInsets } from "
 import * as ts from "typescript";
 
 import { ScreenFrame } from "@/components/ScreenFrame";
-import { useScreenHeight } from "@/hooks/useScreenHeight";
+import { useScreenHeight } from "@/features/chat/hooks/useScreenHeight";
 import { MoleculeRotateModal } from "@/components/rich/MoleculeRotateModal";
 import { useWindowInsets, WindowInsetsScope } from "@/ui/hooks/useWindowInsets";
 

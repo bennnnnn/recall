@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { HtmlPreviewModal } from "@/components/HtmlPreviewModal";
+import { HtmlPreviewModal } from "@/components/markdown/HtmlPreviewModal";
 import { shareLocalFile } from "@/lib/share/file";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { alertDialog } from "@/ui/overlay/dialogs";

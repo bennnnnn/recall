@@ -1,17 +1,17 @@
 import { render, screen } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import "@/lib/i18n";
 
 jest.unmock("react-i18next");
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: "WebPreviewCodeBlock" }));
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: "WebPreviewCodeBlock" }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({ CircularClockBlock: "CircularClockBlock" }));
 jest.mock("@/components/rich/AnswerBlock", () => ({ AnswerBlock: "AnswerBlock" }));
 

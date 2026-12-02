@@ -8,13 +8,13 @@
 import { StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { WORK_INDENT } from "@/components/markdown/markdownContentStyles";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { normalizeBoldInlineMath } from "@/lib/markdown/preprocess";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 
 // The components project has no Node types (see lib/__tests__/licenses.test.ts).
 declare const __dirname: string;

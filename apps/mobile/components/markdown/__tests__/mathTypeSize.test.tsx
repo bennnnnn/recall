@@ -5,10 +5,10 @@
 import { render, within, type RenderResult } from "@testing-library/react-native";
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { Type } from "@/lib/theme/type";
 
-jest.mock("@/components/LinkPreviewCard", () => ({
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",
 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
@@ -17,7 +17,7 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({
   WebPreviewCodeBlock: "WebPreviewCodeBlock",
 }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({

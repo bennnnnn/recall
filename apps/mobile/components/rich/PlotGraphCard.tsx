@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { GraphCanvas, GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
 import { PLOT_DASH, PLOT_HEIGHT, plotColor, plotStroke } from "@/components/rich/plotPaint";
 import { SkiaGraphCanvasLazy, SkiaGraphLayersLazy } from "@/components/rich/skia/SkiaGraphCanvasLazy";
-import { useSkiaGraphViewport } from "@/hooks/useSkiaGraphViewport";
+import { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import { type GraphView } from "@/lib/math/graphViewport";
 import { plotDrawing, type PlotDrawing } from "@/components/rich/plotDrawing";
 import { plotAxes, plotDescription, plotHeight, type PlotGraph } from "@/lib/math/plotGraph";

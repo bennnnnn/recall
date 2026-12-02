@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { StyleSheet, View, type StyleProp, type TextStyle } from "react-native";
 
-import { StreamingCursor } from "@/components/StreamingCursor";
+import { StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { compactMdStyles } from "@/components/markdown/markdownContentStyles";
 import { MarkdownPiece, type MarkdownProps } from "@/components/markdown/MarkdownPiece";
 import { makeRenderRules } from "@/components/markdown/markdownRenderRules";

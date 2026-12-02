@@ -16,7 +16,7 @@ import { onPhoneClockChange } from "@/lib/datetime/phoneClock";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { trackZoneReport } from "@/lib/datetime/zoneReport";
 import { useLatestRef } from "@/lib/latestRef";
-import { useLocationSync } from "@/hooks/useLocationSync";
+import { useLocationSync } from "@/contexts/useLocationSync";
 
 /** The trial reminder follows the store's trial, loaded only once the store speaks. After a
  * sign-out the store's next update is the anonymous user's, with no trial: it is taken away. */

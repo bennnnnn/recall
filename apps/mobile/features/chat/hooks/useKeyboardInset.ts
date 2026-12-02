@@ -10,7 +10,7 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 
-import { useKeyboardCorrection } from "@/hooks/useKeyboardCorrection";
+import { useKeyboardCorrection } from "@/features/chat/hooks/useKeyboardCorrection";
 import {
   correctedKeyboardHeight,
   KEYBOARD_CLOSED,

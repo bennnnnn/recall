@@ -7,7 +7,7 @@
  */
 import { act, render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { PhysicsDiagram } from "@/components/rich/diagrams/PhysicsDiagram";
 import { FACE_RETRY_DELAYS_MS, resetSkiaFontsForTest } from "@/components/rich/skia/skiaFont";
 import type { DiagramKind } from "@/lib/physics/diagramKind";
@@ -24,7 +24,7 @@ jest.mock("@/lib/theme/motion", () => ({
   useReduceMotionSetting: () => true,
 }));
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 
 jest.mock("@shopify/react-native-skia", () => {
   const actual = jest.requireActual("@shopify/react-native-skia");

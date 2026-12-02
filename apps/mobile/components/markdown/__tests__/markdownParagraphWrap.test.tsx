@@ -4,13 +4,13 @@
 import { render } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { makeMdMath } from "@/components/markdown/markdownContentStyles";
 import { makeRenderRules } from "@/components/markdown/markdownRenderRules";
 import { runRule } from "@/components/markdown/__tests__/support/runRule";
 import { lightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/components/LinkPreviewCard", () => ({
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",
 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
@@ -19,7 +19,7 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({
   WebPreviewCodeBlock: "WebPreviewCodeBlock",
 }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({
@@ -28,7 +28,7 @@ jest.mock("@/components/rich/CircularClockBlock", () => ({
 jest.mock("@/components/rich/AnswerBlock", () => ({
   AnswerBlock: "AnswerBlock",
 }));
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

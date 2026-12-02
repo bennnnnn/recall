@@ -31,7 +31,7 @@ jest.mock("@/features/chat/components/UserMessageContent", () => {
     ),
   };
 });
-jest.mock("@/components/MarkdownContent", () => {
+jest.mock("@/components/markdown/MarkdownContent", () => {
   const { Text: MockText } =
     jest.requireActual("react-native") as typeof import("react-native");
   return {

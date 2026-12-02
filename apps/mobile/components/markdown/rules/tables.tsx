@@ -6,7 +6,7 @@ import {
   MarkdownTableCell,
   MarkdownTableHeaderCell,
   MarkdownTableRow,
-} from "@/components/MarkdownTable";
+} from "@/components/markdown/MarkdownTable";
 import { type AstNode } from "@/components/markdown/markdownAstHelpers";
 import { tableColumnText, tableRowSource } from "@/components/markdown/tableLayout";
 

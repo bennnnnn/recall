@@ -11,12 +11,12 @@
 import { render, type RenderResult } from "@testing-library/react-native";
 import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
-import { STREAM_CARET } from "@/components/StreamingCursor";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
+import { STREAM_CARET } from "@/components/markdown/StreamingCursor";
 import { streamReply } from "@/lib/__tests__/support/streamBench";
 import { markdownItInstance } from "@/lib/markdown/parser";
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",

@@ -1,10 +1,10 @@
 import { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 
-import { LinkPreviewCard } from "@/components/LinkPreviewCard";
+import { LinkPreviewCard } from "@/components/markdown/LinkPreviewCard";
 import { renderBlockquote } from "@/components/markdown/blockquoteRender";
 import { useReplyStreaming } from "@/components/markdown/ReplyStreaming";
-import { splitStreamCaret } from "@/components/StreamingCursor";
+import { splitStreamCaret } from "@/components/markdown/StreamingCursor";
 import {
   type AstNode,
   astText,

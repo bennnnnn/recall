@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet, Text } from "react-native";
 
-import { CodeBlock } from "@/components/CodeBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { AA, compositeOver, contrastRatio } from "@/lib/__tests__/support/contrast";
 import { darkTheme, lightTheme, withAlpha } from "@/lib/theme/colors";
 

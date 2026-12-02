@@ -1,8 +1,8 @@
 import { isValidElement, type ReactNode } from "react";
 import { Text } from "react-native";
 
-import { CodeBlock } from "@/components/CodeBlock";
-import { CopyBlock } from "@/components/CopyBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
+import { CopyBlock } from "@/components/markdown/CopyBlock";
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
 import {
   LazyCircularClockBlock,
