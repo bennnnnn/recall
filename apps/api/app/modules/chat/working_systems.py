@@ -17,6 +17,8 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 
+import numpy as np
+
 from app.modules.chat.tex_arithmetic import (
     evaluate,
     is_unit_word,
@@ -44,7 +46,13 @@ class UnheldEquation:
 
 
 def unheld_equations(reply: str) -> list[UnheldEquation]:
-    """Each equation in two or more unknowns that the values the reply gives them break."""
+    """Each equation in two or more unknowns that the values the reply gives them break.
+
+    Only equations that determine their unknowns are a system: one relation written in two
+    forms is not. "Convert 150° to radians and 5π/4 radians to degrees" wrote r = d * π/180
+    in (a) (twice) and d = r * 180/π in (b), one relation of r and d, and the reply ended
+    "Check these values: r = 2.62, d = 225.00 do not satisfy …" (maths QA round,
+    2026-12-02)."""
 
     equations: list[tuple[str, str, str, list[str], int]] = []
     values: dict[str, set[float]] = {}
@@ -75,7 +83,8 @@ def unheld_equations(reply: str) -> list[UnheldEquation]:
         if _UNIT_MARK.search(segment):
             continue
         found = _template(left, right)
-        if found is not None:
+        # The same equation written again ("Solve for r", then the formula) is one equation.
+        if found is not None and not any(_same(segment, kept[0]) for kept in equations):
             equations.append((segment, *found, at))
     # A system is two or more equations in the same unknowns, written before the values that
     # solve it: a point given beside a line ("2x + 3y = 7", x = 1, y = 4) solves nothing.
@@ -85,9 +94,18 @@ def unheld_equations(reply: str) -> list[UnheldEquation]:
         if all(found[4] < first_given.get(name, -1) for name in found[3])
     ]
     systems = Counter(frozenset(found[3]) for found in equations)
+    determined = {
+        names
+        for names in systems
+        if _determines(
+            [(found[1], found[2]) for found in equations if frozenset(found[3]) == names], names
+        )
+    }
     out: list[UnheldEquation] = []
     for segment, left, right, unknowns, _at in equations:
         if len(set(unknowns)) < 2 or systems[frozenset(unknowns)] < 2:
+            continue
+        if frozenset(unknowns) not in determined:
             continue
         if any(len(values.get(name, ())) != 1 for name in unknowns):
             continue
@@ -97,6 +115,58 @@ def unheld_equations(reply: str) -> list[UnheldEquation]:
         if not _holds(left, right, given, places):
             out.append(UnheldEquation(segment, given))
     return out
+
+
+# A point no school system is built around, where each equation's slope is read.
+_PROBE = 1.37
+_STEP = 1e-6
+_NEWTON_STEPS = 30
+
+
+def _on_first(left: str, right: str, point: dict[str, float], name: str) -> dict[str, float] | None:
+    """``point`` moved along ``name`` onto the first equation (Newton's method), or None."""
+    value = point[name]
+    for _ in range(_NEWTON_STEPS):
+        off = _difference(left, right, {**point, name: value})
+        moved = _difference(left, right, {**point, name: value + _STEP})
+        if off is None or moved is None or moved == off:
+            return None
+        if abs(off) < 1e-10:
+            return {**point, name: value}
+        value -= off * _STEP / (moved - off)
+    return None
+
+
+def _determines(sides: list[tuple[str, str]], names: frozenset[str]) -> bool:
+    """The equations ``left = right`` fix their unknowns: on the first equation's solutions,
+    their slopes are as many independent rows as there are unknowns. ``r = d * π/180`` and
+    ``\\frac{r}{d} = \\frac{\\pi}{180}`` are one relation (rank 1 for two unknowns);
+    8I₁ + 6I₂ = 10 and 6I₁ + 10I₂ = 6 are two. What cannot be read counts as a system,
+    as before."""
+    order = sorted(names)
+    probe = {name: _PROBE + 0.61 * at for at, name in enumerate(order)}
+    point = _on_first(*sides[0], probe, order[-1])
+    if point is None:
+        return True
+    rows: list[list[float]] = []
+    for left, right in sides:
+        base = _difference(left, right, point)
+        if base is None:
+            return True
+        row = []
+        for name in order:
+            moved = _difference(left, right, {**point, name: point[name] + _STEP})
+            if moved is None:
+                return True
+            row.append((moved - base) / _STEP)
+        rows.append(row)
+    scale = max((abs(value) for row in rows for value in row), default=0.0) or 1.0
+    return int(np.linalg.matrix_rank(np.array(rows) / scale, tol=1e-4)) >= len(order)
+
+
+def _same(one: str, other: str) -> bool:
+    """One equation written twice, its spacing aside."""
+    return re.sub(r"\s+", "", one) == re.sub(r"\s+", "", other)
 
 
 def _holds(left: str, right: str, given: dict[str, float], places: dict[str, int]) -> bool:

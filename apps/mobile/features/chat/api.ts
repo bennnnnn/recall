@@ -3,7 +3,7 @@ import { confirmedDelete } from "@/lib/api/confirmedDelete";
 import { apiPath, withQuery } from "@/lib/api/path";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { shareEmptyChatCheck } from "@/features/chat/model/draftLogic";
-import { getDeviceTimezone } from "@/lib/deviceTimezone";
+import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import type {
   Chat,
   ChatList,

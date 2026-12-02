@@ -83,6 +83,7 @@
   {"id": "tr5", "area": "trig", "prompt": "solve 2cos(x) - 1 = 0", "expect": "answer", "check": ["regex", "pi.{0,6}3|60"], "note": "x = ±π/3 + 2πn"},
   {"id": "tr6", "area": "trig", "prompt": "simplify sin^2(x) + cos^2(x)", "expect": "answer", "check": ["num", "1"]},
   {"id": "tr7", "area": "trig", "prompt": "convert 135 degrees to radians", "expect": "answer", "check": ["num", "3*pi/4"]},
+  {"id": "tr7b", "area": "trig", "prompt": "Convert 150° to radians and 5π/4 radians to degrees.", "expect": "answer", "check": ["nums", ["5*pi/6", "225"]], "gap": "two conversions in one message: left to the model", "note": "maths QA round 2026-12-02: the working check held part (a)'s formula to part (b)'s value and closed the reply 'Check these values … do not satisfy' (working_systems, one part at a time)"},
   {"id": "tr8", "area": "trig", "prompt": "sin(pi/6) + cos(pi/3)", "expect": "answer", "check": ["num", "1"]},
   {"id": "tr9", "area": "trig", "prompt": "solve sin(2x) = cos(x) for 0 <= x < 2pi", "expect": "answer", "check": ["nums", ["pi/6", "pi/2", "5*pi/6", "3*pi/2"]], "text": ["\\sin{\\left(2 x \\right)} = 2 \\sin{\\left(x \\right)} \\cos{\\left(x \\right)}", "factor"], "note": "double angle, factor, each factor in the interval (2026-11-06: only the solutions)"},
   {"id": "tr10", "area": "trig", "prompt": "solve 2sin^2(x) - sin(x) - 1 = 0 for 0 <= x < 2pi", "expect": "answer", "check": ["nums", ["pi/2", "7*pi/6", "11*pi/6"]], "text": ["factor"], "note": "SymPy's interval solve gave pi/2 alone; its real solve has all three"},

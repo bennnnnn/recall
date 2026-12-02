@@ -1,4 +1,5 @@
 import { formatDate, formatTimeZoneName, userTimeZone, wallClock } from "@/lib/datetime/format";
+import { isIanaTimezoneOnly } from "@/lib/datetime/timeQuestion";
 
 /** Local clock parts for an IANA timezone. */
 export type ClockParts = {
@@ -10,11 +11,15 @@ export type ClockParts = {
   tzLabel: string;
 };
 
-/** The zone a clock fence names on its first line, or undefined for the user's own. */
-export function resolveClockTimezone(content: string): string | undefined {
+/**
+ * The zone a clock fence names on its first line, or undefined for the user's own: an IANA
+ * name by the same rule that decides a reply is a time answer (`isIanaTimezoneOnly`), and one
+ * the engine knows. The card and that gate once read the zone two ways ("US/Eastern" drew a
+ * clock the gate never asked for).
+ */
+export function clockFenceZone(content: string): string | undefined {
   const line = content.trim().split("\n")[0]?.trim() ?? "";
-  if (line.includes("/") && !line.includes(":") && formatTimeZoneName(new Date(), line)) return line;
-  return undefined;
+  return isIanaTimezoneOnly(line) && formatTimeZoneName(new Date(), line) ? line : undefined;
 }
 
 /**

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from "react";
 import { api, type Todo } from "@/lib/api";
 import { getSessionGeneration, requireTokenSession } from "@/lib/auth";
-import { isContextFresh } from "@/lib/cache/contextRefresh";
+import { isContextFresh } from "@/lib/cache/freshness";
 import { useOnForeground } from "@/lib/foregroundRefresh";
-import { zoneReportSettled } from "@/lib/zoneReport";
+import { zoneReportSettled } from "@/lib/datetime/zoneReport";
 import {
   getTodoMutationState,
   hasPendingTodoMutations,

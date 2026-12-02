@@ -10,6 +10,8 @@ from typing import Any
 
 import pytest
 
+from app.core.config import Settings
+from app.modules.physics.scene_drawing import figure_read
 from app.modules.physics.scene_drawing.build import physics_fences, scene_fences
 
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")
@@ -215,3 +217,131 @@ def test_a_block_whose_stated_mass_the_description_leaves_out_is_not_drawn() -> 
     feat/physics-scenes)."""
     described = _scene(scene="incline", values={"angle": "35 degrees", "friction": "0.25"})
     assert scene_fences([described], [_INCLINE]) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "description", "drawn"),
+    [
+        (
+            "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+            _scene(scene="projectile", values={"speed": "25 m/s", "angle": "60°"}),
+            "projectile_motion",
+        ),
+        (
+            "Animate a simple pendulum 1 m long swinging.",
+            _scene(scene="pendulum", values={"length": "1 m"}),
+            "pendulum",
+        ),
+        # Each a wording the readers read nothing in without its scene's question (review
+        # of #2677: a lens or a collision they already read proved nothing).
+        (
+            "Animate a convex lens of focal length 10 cm and an object at 15 cm.",
+            _scene(scene="lens", values={"focal_length": "10 cm", "object_distance": "15 cm"}),
+            "rays",
+        ),
+        (
+            "Animate an Atwood machine with masses of 3 kg and 2 kg.",
+            _scene(scene="atwood", values={"mass1": "3 kg", "mass2": "2 kg"}),
+            "free_body",
+        ),
+        (
+            "Draw a 5 kg block sliding down a 30° ramp with a coefficient of friction of 0.2.",
+            _scene(scene="incline", values={"angle": "30°", "friction": "0.2", "mass": "5 kg"}),
+            "incline",
+        ),
+    ],
+)
+def test_a_request_to_see_a_setup_that_asks_no_quantity_is_drawn(
+    question: str, description: str, drawn: str
+) -> None:
+    """A request to see a setup asks for nothing, and the readers read a setup by what it
+    asks: it is read with its scene's own question after it (physics QA round, 2026-12-01:
+    five of eight "show me" requests got "I couldn't draw this diagram")."""
+    assert _types(scene_fences([description], [question])) == [drawn]
+
+
+@pytest.mark.parametrize(
+    ("question", "description"),
+    [
+        # The description's values are still held to the setup the user wrote.
+        (
+            "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+            _scene(scene="projectile", values={"speed": "25 m/s", "angle": "30°"}),
+        ),
+        (
+            "Animate a simple pendulum 1 m long swinging.",
+            _scene(scene="pendulum", values={"length": "2 m"}),
+        ),
+        # A setup with no values is no setup the server can confirm.
+        (
+            "Show me an animation of two carts colliding and sticking together.",
+            _scene(
+                scene="collision",
+                sticks=True,
+                values={"mass1": "2 kg", "speed1": "3 m/s", "mass2": "1 kg"},
+            ),
+        ),
+    ],
+)
+def test_a_request_to_see_a_setup_still_holds_every_value(question: str, description: str) -> None:
+    assert scene_fences([description], [question]) == []
+
+
+def test_a_statement_not_asked_to_be_seen_is_not_read_with_a_question() -> None:
+    """Only the student's own request to see a setup is read with its scene's question: a
+    statement a textbook picture is taught from (``asked=False``) stays as the readers read
+    it, so a setup they misread with a question ("a double pendulum", "with air drag") is
+    never drawn unasked (review of #2677)."""
+    question = "A ball is thrown at 25 m/s at 60° above the horizontal."
+    described = _scene(scene="projectile", values={"speed": "25 m/s", "angle": "60°"})
+    assert scene_fences([described], [question], asked=False) == []
+    assert _types(scene_fences([described], [question], asked=True)) == ["projectile_motion"]
+
+
+@pytest.mark.usefixtures("thread_sympy_executor")
+@pytest.mark.parametrize(
+    ("question", "block", "drawn"),
+    [
+        (
+            "A ball is thrown at 25 m/s at 60° above the horizontal.",
+            {"kind": "scene", "scene": "projectile", "values": {"speed": "25 m/s", "angle": "60°"}},
+            "projectile_motion",
+        ),
+        (
+            "A simple pendulum 1 m long swings.",
+            {"kind": "scene", "scene": "pendulum", "values": {"length": "1 m"}},
+            "pendulum",
+        ),
+    ],
+)
+async def test_the_figure_read_reads_a_setup_with_its_question_only_when_asked_to_see(
+    monkeypatch: pytest.MonkeyPatch, question: str, block: dict[str, Any], drawn: str
+) -> None:
+    """The figure read's teaching picture (``asked=False``) is built under every contract
+    but was never asked for: its statement is not read with the scene's question, so a
+    setup is drawn so only on the student's own request (review of #2677)."""
+
+    async def read(settings: Settings, text: str, earlier: Any, *, asked: bool) -> Any:
+        return [block]
+
+    monkeypatch.setattr(figure_read, "read_physics_picture", read)
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    assert await figure_read.draw_physics_figure(question, [], settings, asked=False) is None
+    fence = await figure_read.draw_physics_figure(question, [], settings, asked=True)
+    assert fence is not None and _types([fence]) == [drawn]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Animate a double pendulum with 1 m arms.",
+        "Animate a torsion pendulum with a 1 m wire.",
+        "Animate a compound pendulum 1 m long.",
+    ],
+)
+def test_a_pendulum_no_simple_pendulum_law_gives_is_never_drawn_as_one(question: str) -> None:
+    """Review of #2677: read with its scene's question, a double pendulum was read as a
+    simple one and drawn so. The simple pendulum's laws refuse it (``OTHER_PENDULUMS``), so
+    no reading holds the picture: a refusal, never a picture of another setup."""
+    described = _scene(scene="pendulum", values={"length": "1 m"})
+    assert scene_fences([described], [question]) == []

@@ -7,7 +7,7 @@ import { latexToSvgMath, peekSvgMath, setSvgMathRendererForTest } from "@/lib/ma
 import { clearSignedOutAccount } from "@/lib/signOutCleanup";
 import { getStreamingDraft, publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import { resetQuotaNudgeDismissal } from "@/features/chat/model/quotaNudgeDismissal";
-import { forgetSyncRecords } from "@/lib/syncRecords";
+import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { clearSettledStatuses } from "@/features/attachments/model/attachmentStatusFile";
 import { clearOpenedDocument } from "@/features/attachments/model/openedDocument";
 import { clearSavedComposerDrafts } from "@/features/chat/model/composerDraftFile";
@@ -37,7 +37,7 @@ jest.mock("@/lib/api/client", () => ({
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ clearPushSyncRecord: jest.fn(async () => undefined) }));
 jest.mock("@/lib/auth", () => ({ getToken: jest.fn(async () => "token") }));
 jest.mock("@/lib/cachedModels", () => ({ clearCachedModels: jest.fn(async () => undefined) }));
-jest.mock("@/lib/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
+jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/google-auth", () => ({ signOutGoogle: jest.fn(async () => undefined) }));
 jest.mock("@/features/chat/model/composerDraftReset", () => ({ resetComposerDraftsForAccount: jest.fn() }));
 jest.mock("@/features/chat/model/quotaNudgeDismissal", () => ({ resetQuotaNudgeDismissal: jest.fn() }));

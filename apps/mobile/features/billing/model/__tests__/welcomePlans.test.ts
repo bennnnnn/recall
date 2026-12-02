@@ -6,7 +6,7 @@ import {
 } from "@/features/billing/model/welcomePlans";
 
 const mockFiles = new Map<string, string>();
-jest.mock("@/lib/filePrefs", () => ({
+jest.mock("@/lib/storage/filePrefs", () => ({
   prefFilePath: (name: string) => name,
   readPrefFile: async (path: string) => mockFiles.get(path) ?? null,
   writePrefFile: async (path: string, value: string) => {

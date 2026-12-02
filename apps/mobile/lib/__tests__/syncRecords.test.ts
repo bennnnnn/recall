@@ -1,6 +1,6 @@
 import { deleteAsync, writeAsStringAsync } from "expo-file-system/legacy";
 
-import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/syncRecords";
+import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 
 const mockFiles = new Map<string, string>();
 jest.mock("expo-file-system/legacy", () => ({
