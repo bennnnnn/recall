@@ -20,7 +20,7 @@ from app.core.log_context import current_log_ids
 from app.core.request_id import request_id_context
 
 if TYPE_CHECKING:
-    from sentry_sdk.types import Event, Hint
+    from sentry_sdk.types import DataCollectionUserOptions, Event, Hint, SpanJSON
 
 logger = logging.getLogger(__name__)
 _initialized = False
@@ -115,12 +115,21 @@ def _origin(url: object) -> str:
     return f"{parts.scheme}://{parts.hostname}{port}"
 
 
+def _without_query(url: str) -> str:
+    """A URL without its query or fragment: what follows ``?`` can be what the user wrote."""
+    return url.split("#", 1)[0].split("?", 1)[0]
+
+
+# Where SDK 2 and 3 write a URL's query and fragment (3 renamed them, ``url.query``).
+_QUERY_FIELDS = ("http.query", "http.fragment", "url.query", "url.fragment")
+
+
 def _scrub_outgoing_data(data: object) -> None:
     """An outgoing call's span or breadcrumb data keeps its method, status and host."""
     if not isinstance(data, dict):
         return
-    data.pop("http.query", None)
-    data.pop("http.fragment", None)
+    for key in _QUERY_FIELDS:
+        data.pop(key, None)
     for key in ("url", "url.full", "http.url"):
         if key in data:
             data[key] = _origin(data[key])
@@ -138,29 +147,56 @@ def _drop_redis_keys(*fields: object) -> None:
                 found.pop(key, None)
 
 
-def _scrub_redis_span(span: dict[str, Any], op: str) -> None:
-    command = str(span.get("description") or "").split(" ", 1)[0]
-    span["description"] = op if op.startswith("cache.") else command
-    _drop_redis_keys(span.get("data"), span.get("tags"))
+def _is_redis_span(op: str, attributes: dict[str, Any]) -> bool:
+    """SDK 3 gives a Redis command the op ``db.query``, which SQL spans share; only its
+    ``db.system.name`` tells them apart. A cache span (``cache.get``) names its key too."""
+    return attributes.get("db.system.name") == "redis" or op.startswith(("db.redis", "cache."))
 
 
-def _scrub_spans(event: Event) -> None:
-    """Outgoing HTTP spans name only their host, Redis spans only their command; every
-    span loses a request body."""
-    spans = event.get("spans")
-    for span in spans if isinstance(spans, list) else []:
-        if not isinstance(span, dict):
-            continue
-        op = str(span.get("op") or "")
-        if op.startswith("http.client"):
-            method, _, url = str(span.get("description") or "").partition(" ")
-            span["description"] = f"{method} {_origin(url)}" if url else method
-            _scrub_outgoing_data(span.get("data"))
-        elif op.startswith(("db.redis", "cache.")):
-            _scrub_redis_span(span, op)
-        data = span.get("data")
-        if isinstance(data, dict):
-            data.pop("http.request.body.data", None)
+def _scrub_redis_span(span: SpanJSON, op: str, attributes: dict[str, Any]) -> None:
+    """Name the span after its command and drop every place SDK 3 writes the key: the
+    span's own name (``GET 'pubchem:name:aspirin'``), ``db.query.text``, ``db.redis.key``."""
+    name = str(span.get("name") or "")
+    command = attributes.get("db.operation.name") or name.split(" ", 1)[0]
+    span["name"] = op if op.startswith("cache.") else str(command)
+    attributes.pop("db.query.text", None)
+    _drop_redis_keys(attributes)
+
+
+def _scrub_header_attributes(attributes: dict[str, Any]) -> None:
+    """A request header recorded on a span (``http.request.header.<name>``) loses a secret."""
+    for key in list(attributes):
+        name = key.removeprefix("http.request.header.")
+        if name != key and name.lower() in _SENSITIVE_HEADER_NAMES:
+            attributes[key] = "[REDACTED]"
+
+
+def before_send_span(span: SpanJSON, hint: Hint) -> SpanJSON:
+    """A span gets the error path's scrub before upload: an outgoing HTTP span names only
+    its host, a Redis span only its command, and no span keeps a body, a query or a secret
+    header. SDK 3 streams each span on its own (its 2.x trace event and
+    ``before_send_transaction`` are gone); ``data_collection`` already leaves most of this
+    out, and this holds whatever an integration attaches anyway."""
+    attributes = span.get("attributes")
+    if not isinstance(attributes, dict):
+        return span
+    op = str(attributes.get("sentry.op") or "")
+    name = str(span.get("name") or "")
+    if op.startswith("http.client"):
+        method, _, url = name.partition(" ")
+        span["name"] = f"{method} {_origin(url)}" if url else method
+        _scrub_outgoing_data(attributes)
+    elif _is_redis_span(op, attributes):
+        _scrub_redis_span(span, op, attributes)
+    else:
+        for key in _QUERY_FIELDS:
+            attributes.pop(key, None)
+        for key in ("url", "url.full", "http.url"):
+            if isinstance(value := attributes.get(key), str):
+                attributes[key] = _without_query(value)
+    attributes.pop("http.request.body.data", None)
+    _scrub_header_attributes(attributes)
+    return span
 
 
 def before_breadcrumb(crumb: dict[str, Any], hint: Hint) -> dict[str, Any] | None:
@@ -194,22 +230,6 @@ def before_send(event: Event, hint: Hint) -> Event | None:
     return event
 
 
-def before_send_transaction(event: Event, hint: Hint) -> Event | None:
-    """A trace gets the error path's scrub: no body, query, cookie or auth header, and an
-    outgoing call names only its host. ``max_request_body_size="never"`` already keeps
-    bodies out; this holds whatever an integration attaches anyway."""
-    _scrub_request(event.get("request"))
-    _scrub_spans(event)
-    trace = (event.get("contexts") or {}).get("trace")
-    if isinstance(trace, dict):
-        _scrub_outgoing_data(trace.get("data"))
-        data = trace.get("data")
-        if isinstance(data, dict):
-            data.pop("http.request.body.data", None)
-            data.pop("http.query", None)
-    return event
-
-
 Level = Literal["debug", "info", "warning", "error", "fatal"]
 
 
@@ -240,14 +260,45 @@ def report_exception(message: str) -> None:
     _send("exception", lambda sdk: sdk.capture_exception(Exception(message)))
 
 
+# SDK 3's ``data_collection`` replaced ``send_default_pii`` and collects more by default
+# (the user, model prompts and replies, bodies, queries, frame variables). Everything a
+# user wrote or who they are stays off: what ``send_default_pii=False`` and
+# ``include_local_variables=False`` kept out under SDK 2. Frame locals hold prompts,
+# transcripts, memory text and tokens; LiteLLM's integration would send every prompt.
+_HEADER_TERMS = ["cookie", "forwarded", "-ip", "remote-", "via", "-user"]
+DATA_COLLECTION: DataCollectionUserOptions = {
+    "user_info": False,
+    "cookies": {"mode": "off"},
+    "http_headers": {"request": {"mode": "denylist", "terms": _HEADER_TERMS}},
+    "http_bodies": [],
+    "url_query_params": {"mode": "off"},
+    "graphql": {"document": False, "variables": False},
+    "gen_ai": {"inputs": False, "outputs": False},
+    "mcp": {"inputs": False, "outputs": False},
+    "database_query_data": False,
+    "queues": False,
+    "stack_frame_variables": False,
+}
+
+
+def integrations() -> list[Any]:
+    """The logging integration, as SDK 2 turned it on by itself and SDK 3 no longer does: an
+    ERROR line (``logger.exception`` on a best-effort path) is an event, an INFO line a
+    breadcrumb, both through the scrubs above. Sentry Logs (``level``, on by default in
+    SDK 3) stays off: it uploads each line formatted, with its arguments."""
+    from sentry_sdk.integrations.logging import LoggingIntegration
+
+    return [
+        LoggingIntegration(level=None, event_level=logging.ERROR, breadcrumb_level=logging.INFO)
+    ]
+
+
 def init_sentry(settings: Settings) -> None:
     global _initialized
     if _initialized or not settings.sentry_dsn.strip():
         return
     try:
         import sentry_sdk
-        from sentry_sdk.integrations.fastapi import FastApiIntegration
-        from sentry_sdk.integrations.starlette import StarletteIntegration
     except ImportError:
         logger.warning("sentry-sdk not installed; skipping Sentry init")
         return
@@ -255,22 +306,17 @@ def init_sentry(settings: Settings) -> None:
     sentry_sdk.init(
         dsn=settings.sentry_dsn.strip(),
         environment=settings.environment,
-        # One request in ten is traced (``sentry_traces_sample_rate``). A trace carries the
+        # One request in ten is traced (``sentry_traces_sample_rate``). A span carries the
         # request like an error does, so it gets the same scrub, and no integration reads a
-        # body: chat messages, tokens and search words never reach Sentry.
+        # body: chat messages, tokens and search words never reach Sentry. The FastAPI and
+        # Starlette integrations turn on by themselves; SDK 3 names a request's span after
+        # its route pattern (its ``transaction_style`` is gone).
         traces_sample_rate=settings.sentry_traces_sample_rate,
         max_request_body_size="never",
-        integrations=[
-            StarletteIntegration(transaction_style="endpoint"),
-            FastApiIntegration(transaction_style="endpoint"),
-        ],
-        send_default_pii=False,
-        # Frame locals hold prompts, transcripts, memory text and tokens
-        # (refresh_token, access_token, id_token). The SDK's scrubber masks
-        # only exact names like "token", so stack variables stay off.
-        include_local_variables=False,
+        data_collection=DATA_COLLECTION,
+        integrations=integrations(),
         before_send=before_send,
-        before_send_transaction=before_send_transaction,
+        before_send_span=before_send_span,
         before_breadcrumb=before_breadcrumb,
         ignore_errors=list(_IGNORED_EXC_TYPES),
     )
