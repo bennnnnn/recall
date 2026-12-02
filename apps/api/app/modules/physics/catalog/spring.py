@@ -24,8 +24,42 @@ _AMPLITUDE = var(
     ),
     needs_words=True,
 )
+# Pendulums the simple pendulum's laws do not give: a body swinging on its own shape, one
+# going round, one twisting on a wire, two joined (review of #2677: "a double pendulum with
+# 1 m arms" got a checked 2.01 s, and its picture a simple pendulum).
+OTHER_PENDULUMS = (
+    "physical pendulum",
+    "compound pendulum",
+    "conical",
+    "torsion",
+    "double pendulum",
+)
 # A spring's stretch; its amplitude is the stretch at the turning point (``labels``).
 _EXTENSION = var("x", "x", "meter", words=("amplitude",))
+# An energy balance names a later state, not the stretch stated: conservation and the
+# work-energy theorem (the energy extractor's sentences, ``extractors.oscillations``).
+ENERGY_BALANCE = (
+    "conservation of energy",
+    "mechanical energy",
+    "energy is conserved",
+    "work-energy",
+    "work energy theorem",
+    "net work",
+)
+# A spring's stretch or compression, as a question names it.
+_STRETCH_WORDS = (
+    "compressed",
+    "compression",
+    "compress",
+    "stretched",
+    "stretch",
+    "extension",
+    "extended",
+    "displaced",
+    "pulled",
+    "pushed",
+    "amplitude",
+)
 # The amplitude of any body in simple harmonic motion, named only as one ("an amplitude of
 # 0.1 m"). Its own input, never the spring's stretch: read as ``x``, the Given line called
 # a piston's amplitude its "extension" (live round, 2026-11-14).
@@ -98,14 +132,45 @@ SPECS: tuple[FormulaSpec, ...] = (
             _EXTENSION,
         ),
     ),
+    # Bound by its own name, so "elastic potential energy" is never mgh's "potential energy"
+    # with a spring's compression as a height (physics QA round, 2026-12-01: a 0.10 m
+    # compression and the next part's 0.050 kg ball gave a checked 0.0491 J for 1.0 J).
     formula(
         "spring_energy",
         "spring",
         "Elastic potential-energy formula",
         "E_p",
+        base_latex=r"E_p = \tfrac{1}{2} k x^2",
+        expression="k*x**2/2",
         variables=(
             var("k", "k", "newton / meter"),
-            _EXTENSION,
+            # Bound only as a stretch or compression: a drop height onto a spring is none
+            # (review of #2678: "dropped from 0.5 m onto a spring" was carded ½k(0.5)²).
+            var("x", "x", "meter", words=_STRETCH_WORDS, needs_words=True),
+        ),
+        binding=Binding(
+            asks=(
+                "elastic potential energy",
+                "elastic energy",
+                "spring potential energy",
+                "energy stored in the spring",
+            ),
+            result=("joule",),
+            inputs=(frozenset({"k", "x"}),),
+            cues=("spring", "elastic"),
+            # One spring's energy: springs joined in parallel or series store another (review
+            # of #2678: two 200 N/m springs in parallel were carded 1 J for 2 J). Its stated
+            # stretch only: an energy balance or a later state ("back at its natural length")
+            # asks another (review of #2678: a checked 1 J for 0 J).
+            excludes=(
+                "springs",
+                "parallel",
+                "series",
+                *ENERGY_BALANCE,
+                "natural length",
+                "equilibrium",
+            ),
+            nonnegative=True,
         ),
     ),
     formula(
@@ -388,7 +453,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("hertz",),
             inputs=(frozenset({"g", "L"}),),
             cues=("pendulum",),
-            excludes=("physical pendulum", "compound pendulum", "conical", "torsion", "angular"),
+            excludes=(*OTHER_PENDULUMS, "angular"),
             nonnegative=True,
         ),
     ),

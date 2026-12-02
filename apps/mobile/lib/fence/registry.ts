@@ -396,11 +396,36 @@ export function fenceIdForLang(lang: string): FenceId | null {
 /**
  * Tags that say nothing of the body: none, or one that only means "plain text". With these
  * (and ```copy) the body decides what draws (lib/fence/dispatch.ts).
+ *
+ * Not the same set as UNLABELLED_CODE_LANGS below, on purpose. This one lets the body pick
+ * the renderer (a card's JSON, an HTML page, display maths, a clock); adding `txt`, `code`,
+ * `output` or `example` here would let such a fence's body turn into a card. That one only
+ * hides a code card's corner label and syntax colours; adding `clike` there would take the
+ * colours off ```clike code.
  */
 const PLAIN_TEXT_LANGS: ReadonlySet<string> = new Set(["", "text", "plain", "clike"]);
 
 export function isPlainTextFenceLang(lang: string): boolean {
   return PLAIN_TEXT_LANGS.has(normalize(lang));
+}
+
+/**
+ * Fences with no real language: teaching snippets (`name = "john"`) and program output. A
+ * code card of one grows no corner label and no guessed keyword colours (lib/codeHighlight.ts).
+ */
+const UNLABELLED_CODE_LANGS: ReadonlySet<string> = new Set([
+  "text",
+  "txt",
+  "plaintext",
+  "plain",
+  "code",
+  "none",
+  "output",
+  "example",
+]);
+
+export function isUnlabelledCodeLang(lang: string): boolean {
+  return UNLABELLED_CODE_LANGS.has(normalize(lang));
 }
 
 /** Text meant to be copied and sent as it is: a drafted message (`draft`) or ```copy. */
@@ -427,6 +452,18 @@ export function fallbackKindForLang(lang: string): FallbackKind | null {
 /** Explicit ```math / ```latex / ```tex — never reinterpret as an answer pill. */
 export function isMathFenceLang(lang: string): boolean {
   return fenceIdForLang(lang) === "math";
+}
+
+/**
+ * Maths tags only a printed document draws as maths. They are no rows of the math fence: in
+ * chat a ```katex or ```asciimath fence stays a code card, and making them rows would draw it
+ * as display maths there too.
+ */
+const PRINT_ONLY_MATH_LANGS: ReadonlySet<string> = new Set(["katex", "asciimath"]);
+
+/** A fence a printed document draws as display maths: the math fence's tags, plus print's own. */
+export function isPrintMathFenceLang(lang: string): boolean {
+  return isMathFenceLang(lang) || PRINT_ONLY_MATH_LANGS.has(normalize(lang));
 }
 
 /** Display math or a diagram fence — not a syntax-highlighted code card. */
