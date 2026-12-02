@@ -207,6 +207,7 @@ async def test_auto_compatibility_response_still_requires_explicit_decision():
         RuntimeError("provider down"),
         UnsupportedToolChoice("invalid request"),
         NoEndpointForToolChoice("No endpoints found matching your data policy"),
+        NoEndpointForToolChoice("No endpoints found for this model (tool_choice=required)"),
         TimeoutError(),
     ],
 )
