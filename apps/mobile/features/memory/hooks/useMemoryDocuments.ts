@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api, type Memory } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";
 import {
   fetchMemoryDocuments,

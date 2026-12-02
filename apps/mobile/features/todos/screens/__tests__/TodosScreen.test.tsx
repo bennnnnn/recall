@@ -47,7 +47,7 @@ const mockCurrentSession = () => true;
 const mockMarkSeenIds = jest.fn(async () => {});
 let mockActionParams: { isCurrentView: () => boolean; getTodos: () => unknown; markSeenIds: unknown };
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/contexts/AuthContext", () => {
   const React = jest.requireActual("react");
   const Context = React.createContext(0);

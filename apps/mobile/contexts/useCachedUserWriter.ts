@@ -1,7 +1,7 @@
 import { useEffect, type MutableRefObject } from "react";
 
 import type { User } from "@/lib/api";
-import { writeCachedUser } from "@/lib/cachedUser";
+import { writeCachedUser } from "@/lib/auth/cachedUser";
 
 /**
  * The launch cache follows every change to the user the server has confirmed this run, by any

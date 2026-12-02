@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
-import type { ConnectivityStatus } from "@/lib/networkProbe";
+import type { ConnectivityStatus } from "@/lib/network/probe";
 
 const mockNetwork = {
   isOffline: true,

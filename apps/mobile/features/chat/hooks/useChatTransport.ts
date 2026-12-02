@@ -8,7 +8,7 @@ import { chatWebSocketUrl } from "@/lib/api";
 import { accessTokenNeedsRefresh, freshAccessToken } from "@/lib/api/client";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
-import { isNetworkPathChange } from "@/lib/networkStatus";
+import { isNetworkPathChange } from "@/lib/network/status";
 import { streamChatMessageSse, streamChatRegenerateSse, type ChatSsePayload } from "@/features/chat/model/sse";
 import { useSseStream } from "@/features/chat/hooks/useSseStream";
 import { createWsBackoff, type WsBackoff } from "@/features/chat/model/wsBackoff";

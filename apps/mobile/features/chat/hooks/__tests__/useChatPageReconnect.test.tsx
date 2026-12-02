@@ -3,9 +3,9 @@ import { act, render } from "@testing-library/react-native";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
 import { useChatPageReconnect } from "@/features/chat/hooks/useChatPageReconnect";
 import { noteChatPageRead } from "@/features/chat/model/pageReads";
-import { reportDisconnected, reportReconnected } from "@/lib/reconnectRefresh";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");
   return {

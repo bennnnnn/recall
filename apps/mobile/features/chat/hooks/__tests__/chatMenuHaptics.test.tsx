@@ -22,7 +22,7 @@ jest.mock("@/lib/haptics", () => ({
   notifyDestructive: jest.fn(),
 }));
 jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({
   api: {
     setPin: jest.fn(),

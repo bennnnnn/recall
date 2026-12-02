@@ -3,8 +3,8 @@
  * back as the line to show: the SDK's English ("Google Play Services not available", "The
  * authorization attempt failed for an unknown reason") in every language.
  */
-import { formatAppleSignInError } from "@/lib/apple-auth";
-import { formatGoogleSignInError } from "@/lib/google-auth";
+import { formatAppleSignInError } from "@/lib/auth/apple";
+import { formatGoogleSignInError } from "@/lib/auth/google";
 
 jest.mock("@/lib/config", () => ({
   config: {},

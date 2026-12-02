@@ -12,7 +12,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { StateView } from "@/ui/feedback/StateView";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import {
   fetchMemories,
   getCachedMemories,

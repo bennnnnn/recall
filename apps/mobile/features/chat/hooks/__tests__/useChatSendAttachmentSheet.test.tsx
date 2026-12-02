@@ -16,7 +16,7 @@ import {
 // Pins the attach sheet and picker error mapping that useChatSend exposes
 // (handlePickAttachment, handleAttachmentSheetSelect, mathScannerOpen).
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: jest.fn(() => 0) }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: jest.fn(() => 0) }));
 const inputRef = { current: "" };
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApi: () => ({

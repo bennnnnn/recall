@@ -20,7 +20,7 @@ let mockList: {
   onOpenSearchResult?: (id: string, messageId?: string | null) => void;
   contentPaddingBottom: number;
 };
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => mockToken }));
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => mockDrawerOpen }));
 jest.mock("expo-router", () => ({ useRouter: () => ({ setParams: mockSetParams, push: mockPush }) }));

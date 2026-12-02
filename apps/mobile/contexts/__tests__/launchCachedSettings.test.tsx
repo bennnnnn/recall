@@ -12,8 +12,8 @@ import { ModelsProvider } from "@/contexts/ModelsContext";
 import { useChatComposerState } from "@/features/chat/hooks/useChatComposerState";
 import { useModels } from "@/hooks/useModels";
 import { api, type User } from "@/lib/api";
-import { getToken } from "@/lib/auth";
-import { writeCachedUser } from "@/lib/cachedUser";
+import { getToken } from "@/lib/auth/session";
+import { writeCachedUser } from "@/lib/auth/cachedUser";
 import { hasPlanFeature } from "@/lib/plan";
 
 const mockFiles = new Map<string, string>();
@@ -36,7 +36,7 @@ jest.mock("@/lib/api/client", () => ({
   freshAccessToken: async (token: string) => token,
   refreshedAccount: () => null,
 }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   invalidateSession: () => 1,
   getToken: jest.fn(), getRefreshToken: jest.fn(async () => "refresh-a"),
@@ -45,17 +45,17 @@ jest.mock("@/lib/auth", () => ({
   getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
   CorruptSessionError: class CorruptSessionError extends Error {},
 }));
-jest.mock("@/lib/cachedModels", () => ({ readCachedModels: jest.fn(async () => null), writeCachedModels: jest.fn() }));
+jest.mock("@/lib/models/cache", () => ({ readCachedModels: jest.fn(async () => null), writeCachedModels: jest.fn() }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
-jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));
-jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
-jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
+jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
+jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
+jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
-jest.mock("@/lib/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
+jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
 
 function tokenFor(sub: string): string {
   const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");

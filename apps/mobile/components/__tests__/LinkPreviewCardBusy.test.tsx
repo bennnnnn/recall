@@ -4,11 +4,11 @@ import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { clearLinkPreviewCache } from "@/lib/linkPreview";
+import { clearLinkPreviewCache } from "@/lib/links/preview";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn() }));
-jest.mock("@/lib/auth", () => ({ getToken: jest.fn(async () => "token") }));
-jest.mock("@/lib/linkSchemePolicy", () => ({ openAllowedUrl: jest.fn() }));
+jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
+jest.mock("@/lib/links/schemePolicy", () => ({ openAllowedUrl: jest.fn() }));
 
 const fetchPreview = request as jest.Mock;
 const LINKS = [1, 2, 3, 4].map((n) => `https://site${n}.example/page`);

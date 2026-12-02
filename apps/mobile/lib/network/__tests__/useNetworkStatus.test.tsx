@@ -3,10 +3,10 @@ import { AppState } from "react-native";
 import NetInfo from "@react-native-community/netinfo";
 import { act, render } from "@testing-library/react-native";
 
-import { retryDelayMs, useNetworkStatus } from "@/hooks/useNetworkStatus";
+import { retryDelayMs, useNetworkStatus } from "@/lib/network/useNetworkStatus";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
-import { resolveConnectivity } from "@/lib/networkProbe";
-import { reportDisconnected, reportReconnected } from "@/lib/reconnectRefresh";
+import { resolveConnectivity } from "@/lib/network/probe";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("@react-native-community/netinfo", () => ({
   __esModule: true,
@@ -15,11 +15,11 @@ jest.mock("@react-native-community/netinfo", () => ({
     addEventListener: jest.fn(() => () => {}),
   },
 }));
-jest.mock("@/lib/networkProbe", () => ({
+jest.mock("@/lib/network/probe", () => ({
   configureNetInfo: jest.fn(),
   resolveConnectivity: jest.fn(),
 }));
-jest.mock("@/lib/reconnectRefresh", () => {
+jest.mock("@/lib/network/reconnectRefresh", () => {
   let lostAt = 0;
   return {
     reportReconnected: jest.fn(),

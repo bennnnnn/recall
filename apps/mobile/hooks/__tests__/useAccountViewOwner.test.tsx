@@ -15,7 +15,7 @@ jest.mock("expo-router", () => ({
   },
 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken }) }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 
 let mounts = 0;
 let latestIsCurrent: () => boolean = () => false;

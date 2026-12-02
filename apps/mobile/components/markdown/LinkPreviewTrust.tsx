@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 
-import { linkPreviewKey, previewableUrls } from "@/lib/linkPreviewTrust";
+import { linkPreviewKey, previewableUrls } from "@/lib/links/previewTrust";
 
 const NO_PREVIEWS: ReadonlySet<string> = new Set();
 const PreviewableUrls = createContext<ReadonlySet<string>>(NO_PREVIEWS);
@@ -15,7 +15,7 @@ type Props = {
 
 /**
  * Lets link cards under it fetch a preview for the links the user wrote or the
- * server's search returned (`lib/linkPreviewTrust.ts`). Outside it, none fetch.
+ * server's search returned (`lib/links/previewTrust.ts`). Outside it, none fetch.
  */
 export function LinkPreviewTrust({ userText, sources, children }: Props) {
   const urls = useMemo(() => previewableUrls([userText], sources), [userText, sources]);

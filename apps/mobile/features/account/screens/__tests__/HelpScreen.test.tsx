@@ -30,7 +30,7 @@ jest.mock("@/lib/reportRecoverableError", () => ({
 }));
 jest.mock("expo-clipboard", () => ({ setStringAsync: (text: string) => mockSetString(text) }));
 jest.mock("@/lib/haptics", () => ({ notifySuccess: jest.fn() }));
-jest.mock("@/lib/linkSchemePolicy", () => ({
+jest.mock("@/lib/links/schemePolicy", () => ({
   openAllowedUrl: (...args: unknown[]) => mockOpenUrl(...args),
 }));
 

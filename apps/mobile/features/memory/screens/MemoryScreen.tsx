@@ -9,7 +9,7 @@ import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories
 import { useMemoryDocuments } from "@/features/memory/hooks/useMemoryDocuments";
 import { documentTitle, groupDocuments } from "@/features/memory/model/memoryDocuments";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { type Theme, useTheme } from "@/lib/theme/colors";

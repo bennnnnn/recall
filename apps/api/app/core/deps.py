@@ -15,7 +15,7 @@ from app.repositories import users as users_repo
 
 security = HTTPBearer()
 
-# The phone's sign that a delete it retried is done (``lib/accountDelete.ts``): any other 401
+# The phone's sign that a delete it retried is done (``lib/auth/accountDelete.ts``): any other 401
 # is a session that ended, and the account is still there.
 ACCOUNT_DELETED_CODE = "account_deleted"
 

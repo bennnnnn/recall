@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react-native";
 import { useChatPageSync } from "@/features/chat/hooks/useChatPageCacheWriter";
 import { chatPageReadAt, clearChatPageReads } from "@/features/chat/model/pageReads";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: {} }));
 jest.mock("@/features/chat/model/chatListCache", () => ({ getCachedChat: () => undefined }));
 // The page store's file is not under test.

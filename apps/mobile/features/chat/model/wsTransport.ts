@@ -14,7 +14,7 @@ import {
 } from "@/features/chat/model/wsConnect";
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { UNAVAILABLE_CODE } from "@/lib/api/errorBody";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { newRequestId, withRequestId } from "@/lib/api/requestId";
 import { withAppVersion } from "@/lib/api/appVersionHeader";
 import { noteApiFailure } from "@/lib/sentry";

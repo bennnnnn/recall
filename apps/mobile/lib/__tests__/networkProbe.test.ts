@@ -16,7 +16,7 @@ import {
   checkPublicReachability,
   classifyConnectivity,
   resolveConnectivity,
-} from "@/lib/networkProbe";
+} from "@/lib/network/probe";
 
 const mockFetch = jest.fn();
 globalThis.fetch = mockFetch as unknown as typeof fetch;

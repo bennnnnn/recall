@@ -8,7 +8,7 @@ import {
   registerPlanChangeListener,
   type StoreTrialEnd,
 } from "@/features/billing/model/purchases";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type User } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { emitAppEvent } from "@/lib/appEvents";

@@ -1,6 +1,6 @@
 import { Linking } from "react-native";
 
-import { isAllowedLinkUrl, openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { isAllowedLinkUrl, openAllowedUrl } from "@/lib/links/schemePolicy";
 
 jest.mock("react-native", () => ({
   Linking: {

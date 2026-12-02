@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { api, Chat } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import { beginChatMutation } from "@/features/chat/model/mutationLock";
 import { clearCachedChatMessages } from "@/features/chat/model/messageCache";

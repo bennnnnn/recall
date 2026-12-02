@@ -7,7 +7,7 @@ import { emitAppEvent } from "@/lib/appEvents";
 
 let mockSession = 0;
 let mockRevision = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 
 jest.mock("@/lib/api", () => ({
   api: {

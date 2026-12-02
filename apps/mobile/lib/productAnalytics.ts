@@ -2,7 +2,7 @@ import Constants from "expo-constants";
 import { AppState, Platform } from "react-native";
 
 import { api, type ProductEventName } from "@/lib/api";
-import { getSessionGeneration, getToken } from "@/lib/auth";
+import { getSessionGeneration, getToken } from "@/lib/auth/session";
 import { getInstallationId } from "@/lib/installationId";
 
 /**

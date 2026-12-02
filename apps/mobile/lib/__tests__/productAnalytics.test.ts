@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import { getSessionGeneration, getToken } from "@/lib/auth";
+import { getSessionGeneration, getToken } from "@/lib/auth/session";
 import {
   flushProductEvents,
   PRODUCT_EVENT_BATCH,
@@ -13,7 +13,7 @@ jest.mock("@/lib/api", () => ({
   },
 }));
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getToken: jest.fn(async () => "token"),
   getSessionGeneration: jest.fn(() => 1),
 }));

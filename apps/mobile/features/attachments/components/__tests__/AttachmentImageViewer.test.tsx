@@ -48,7 +48,7 @@ jest.mock("@/lib/theme/colors", () => ({
 
 let mockGeneration = 0;
 const onClose = () => undefined;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockGeneration }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockGeneration }));
 
 describe("AttachmentImageViewer", () => {
   beforeEach(() => {

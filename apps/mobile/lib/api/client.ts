@@ -8,7 +8,7 @@ import {
   requireTokenSession,
   SessionChangedError,
   setTokenPair,
-} from "@/lib/auth";
+} from "@/lib/auth/session";
 
 import { reportConnectionAnswered, reportConnectionFailure } from "@/lib/api/connectionFailures";
 import { newRequestId, REQUEST_ID_HEADER, responseRequestId } from "@/lib/api/requestId";
@@ -19,7 +19,7 @@ import { accessTokenIssuedAtMs, accessTokenNeedsRefresh } from "@/lib/api/tokenE
 import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
 import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
 import type { AuthResult, User } from "@/lib/api/types";
-import { deviceSessionFields } from "@/lib/deviceSession";
+import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
 let onUnauthorized: (() => void) | null = null;
@@ -291,7 +291,7 @@ export async function freshAccessToken(token: string | null): Promise<string | n
 
 /** `pushToken` is this device's Expo push token: the server forgets it with the session, so
  * the signed-out account's reminders stop reaching this lock screen. False when it should be
- * sent again (no answer, a 5xx: lib/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
+ * sent again (no answer, a 5xx: lib/auth/pendingLogout.ts keeps it); a 4xx no retry changes is done. */
 export async function logoutSession(
   token: string,
   refreshToken: string | null,
