@@ -4,10 +4,10 @@
  * so the math keyboard lost a fraction's slots, the input formatter spaced the inside of a
  * `\text{…}`, and Backspace left a dangling brace.
  */
-import { findDraftNodes } from "@/lib/math/draftNodes";
-import { spliceMathBackspace } from "@/lib/math/draftSlots";
+import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import { formatMathExpr } from "@/lib/math/formatInput";
-import { findFracSlots, readBraceGroup, readDelimGroup } from "@/lib/math/keyboardSlots";
+import { findFracSlots, readBraceGroup, readDelimGroup } from "@/lib/math/keyboard/slots";
 import { readGroup } from "@/lib/math/latexGroups";
 import { hasIncompleteStreamingLatex } from "@/lib/math/streaming";
 

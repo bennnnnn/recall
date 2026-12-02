@@ -6,7 +6,7 @@
  * half-understood card never shows.
  */
 
-import { compileFormula, evaluateFormula, type Formula } from "@/lib/formula/tree";
+import { compileFormula, evaluateFormula, type Formula } from "@/lib/money/formulaTree";
 import { isJsonRecord } from "@/lib/fence/json";
 
 const FORMATS = ["money", "percent", "years", "months", "number"] as const;

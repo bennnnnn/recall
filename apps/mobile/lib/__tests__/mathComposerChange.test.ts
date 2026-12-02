@@ -1,4 +1,4 @@
-import { applyPinnedTextChange, caretAfterMathBarClose } from "@/lib/math/composerChange";
+import { applyPinnedTextChange, caretAfterMathBarClose } from "@/lib/math/keyboard/composerChange";
 
 describe("applyPinnedTextChange", () => {
   const frac = "$\\frac{8}{8}$";

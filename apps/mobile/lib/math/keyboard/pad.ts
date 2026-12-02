@@ -1,5 +1,5 @@
 import { Space } from "@/lib/theme/space";
-import { PAD_ROWS } from "@/lib/math/keyboardPages";
+import { PAD_ROWS } from "@/lib/math/keyboard/pages";
 
 /** Vertical padding inside the gray pad (8 top + 12 bottom). */
 export const PAD_PADDING_V = 20;

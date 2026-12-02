@@ -6,8 +6,8 @@
  */
 import { PASTE_MAX_CHARS } from "@/features/attachments/model/pastedText";
 import { charCount } from "@/lib/charCount";
-import { nativeEditRange } from "@/lib/math/composerChange";
-import type { TextSelection } from "@/lib/math/keyboardSymbols";
+import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
+import type { TextSelection } from "@/lib/math/keyboard/symbols";
 
 /** A paste of more than this many characters goes in as an attachment. */
 export const PASTE_ATTACH_MIN_CHARS = 2_000;

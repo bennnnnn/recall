@@ -1,7 +1,7 @@
 import { configure, fireEvent, render, within } from "@testing-library/react-native";
 
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
-import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/draftText";
+import { sentMessageShowsMathPreview, spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { lightTheme } from "@/lib/theme/colors";
 
 // These tests read the drawing. The composer's preview is hidden from screen readers (its

@@ -17,22 +17,22 @@ import {
   tapAdvancesToNextSlot,
   type MathKeyboardSymbol,
   type TextSelection,
-} from "@/lib/math/keyboardSymbols";
+} from "@/lib/math/keyboard/symbols";
 import { isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { applyPinnedTextChange, caretAfterMathBarClose, nativeEditRange } from "@/lib/math/composerChange";
+import { applyPinnedTextChange, caretAfterMathBarClose, nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import {
   extractInsertedDelta,
   isMostlyProsePaste,
   shouldProbeClipboardForImagePaste,
   normalizePastedMath,
-} from "@/lib/math/pasteNormalize";
-import { spliceMathBackspace } from "@/lib/math/draftSlots";
+} from "@/lib/math/keyboard/pasteNormalize";
+import { spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
 import {
   droppedOnlySlash,
   hasBareCommand,
   healDroppedCommandSlash,
 } from "@/lib/math/healMathSource";
-import { mathPadHeight } from "@/lib/math/keyboardPad";
+import { mathPadHeight } from "@/lib/math/keyboard/pad";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 

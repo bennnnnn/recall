@@ -21,7 +21,7 @@ jest.mock("react-native", () => ({
 
 jest.mock("@/lib/share/file", () => ({ shareLocalFile: jest.fn() }));
 
-import { formatExportJsonForShare, shareAccountExport } from "@/lib/exportData";
+import { formatExportJsonForShare, shareAccountExport } from "@/features/account/model/exportData";
 
 const { shareLocalFile } = jest.requireMock<typeof import("@/lib/share/file")>("@/lib/share/file");
 

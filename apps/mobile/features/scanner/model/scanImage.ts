@@ -1,7 +1,7 @@
 import { deleteAsync } from "expo-file-system/legacy";
 import { ImageManipulator, type ImageRef, SaveFormat } from "expo-image-manipulator";
 
-import { regionToContainedImageCrop, type ScanRegion } from "@/lib/math/scannerRegion";
+import { regionToContainedImageCrop, type ScanRegion } from "@/features/scanner/model/scannerRegion";
 
 /**
  * Longest edge of a scan crop sent to the reader. Mathpix and the vision

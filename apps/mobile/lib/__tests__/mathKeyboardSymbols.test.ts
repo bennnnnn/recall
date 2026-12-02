@@ -1,7 +1,7 @@
-import { autoAdvanceNextEmptySlot, caretInGroup, caretStepLeft, caretStepRight, MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, padRows, spliceMathInsert, symbolA11yLabel, tapAdvancesToNextSlot, type SymbolPage } from "@/lib/math/keyboardSymbols";
-import { findFracSlots, findLognSlots, findNrootSlots } from "@/lib/math/keyboardSlots";
-import { isCursorInsideInlineMath, MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboardCatalog";
-import { PAD_ROWS } from "@/lib/math/keyboardPages";
+import { autoAdvanceNextEmptySlot, caretInGroup, caretStepLeft, caretStepRight, MATH_KEYBOARD_GROUPS, MATH_KEYBOARD_SYMBOLS, padRows, spliceMathInsert, symbolA11yLabel, tapAdvancesToNextSlot, type SymbolPage } from "@/lib/math/keyboard/symbols";
+import { findFracSlots, findLognSlots, findNrootSlots } from "@/lib/math/keyboard/slots";
+import { isCursorInsideInlineMath, MATH_PAD_KEYS, SYMBOL_A11Y } from "@/lib/math/keyboard/catalog";
+import { PAD_ROWS } from "@/lib/math/keyboard/pages";
 
 const SYMBOL_PAGES = MATH_KEYBOARD_GROUPS.filter((group): group is SymbolPage => group !== "converter");
 const pageKeyIds = (page: SymbolPage) =>

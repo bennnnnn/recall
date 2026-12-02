@@ -8,7 +8,7 @@ import { MathConverterPad } from "@/features/chat/components/MathConverterPad";
 import { MathKey } from "@/features/chat/components/MathKey";
 import { CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
 import { selection as hapticSelection } from "@/lib/haptics";
-import { PAD_GAP, TAB_ROW_HEIGHT, padKeyHeight } from "@/lib/math/keyboardPad";
+import { PAD_GAP, TAB_ROW_HEIGHT, padKeyHeight } from "@/lib/math/keyboard/pad";
 import {
   MATH_KEYBOARD_GROUPS,
   padRows,
@@ -17,7 +17,7 @@ import {
   type MathKeyboardSymbol,
   type PadCell,
   type SymbolPage,
-} from "@/lib/math/keyboardSymbols";
+} from "@/lib/math/keyboard/symbols";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Button } from "@/ui/controls/Button";
