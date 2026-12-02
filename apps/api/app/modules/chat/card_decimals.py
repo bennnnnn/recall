@@ -37,13 +37,6 @@ def _value(tex: str) -> float | None:
     return evaluate(plain) if plain is not None else None
 
 
-def _exactly(decimal: str, number: float) -> bool:
-    try:
-        return abs(float(decimal) - number) <= 1e-12 * max(1.0, abs(number))
-    except ValueError:  # a power of ten: "6.02 \times 10^{23}"
-        return False
-
-
 def with_asked_decimals(body: str, precision: Precision) -> str:
     """``body`` with each exact value followed by its decimal in ``precision``, or as it
     was (the module docstring)."""
@@ -55,14 +48,18 @@ def with_asked_decimals(body: str, precision: Precision) -> str:
     shown: list[str] = []
     for alternative in _OR.split(value):
         exact = alternative.rpartition("=")[2].strip()
-        if not exact or _PLAIN_NUMBER.fullmatch(exact) or _NOT_A_NUMBER.search(exact):
+        # A list of values or a unit anywhere in it: the card is left as written.
+        if not exact or _NOT_A_NUMBER.search(alternative):
             return body
-        number = _value(exact)
-        if number is None:
-            return body
-        decimal = number_latex(number, precision)
-        # 5/4 to two places is 1.25 exactly: "=", and "≈" only for a rounding.
-        relation = "=" if _exactly(decimal, number) else r"\approx"
-        shown.append(rf"{alternative.strip()} {relation} {decimal}")
+        number = None if _PLAIN_NUMBER.fullmatch(exact) else _value(exact)
+        decimal = number_latex(number, precision) if number is not None else ""
+        if number is None or (float(decimal.split(" ")[0]) == 0 and number != 0):
+            # A plain root, or one the precision would show as no figure (1/1000 is no
+            # 0.00): kept as written beside the others ("x = 1/3 ≈ 0.33 or x = 1").
+            shown.append(alternative.strip())
+            continue
+        shown.append(rf"{alternative.strip()} \approx {decimal}")
+    if all(_APPROX.search(part) is None for part in shown):
+        return body
     card = r" \text{ or } ".join(shown)
     return "\n".join([*headers, card]) + ("\n" if body.endswith("\n") else "")

@@ -10,7 +10,7 @@ unrounded (the working's last line, the card's value a rounding of it, in the sa
 shows the working's value rounded once: the model's own "3 significant figures" made
 109324.04 Pa a card of 1.09 × 10⁵ (the owner's chat, 2026-11-18). An expression, a fraction,
 a sum of money and a pH are left as written: a pH keeps the decimals its concentration's
-figures give it.
+figures give it. An exact value gains the decimal a question asks for (``card_decimals``).
 
 A chemistry solver's checked cards keep the significant figures of the question's data, the
 rule chemistry textbooks teach (``chemistry.sig_figs``; owner, 2026-11-23); only a precision

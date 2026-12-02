@@ -170,7 +170,8 @@ def plain_arithmetic(tex: str) -> str | None:
 _ANY_LOG_BASE = re.compile(
     r"\\log\s*_\s*\{?\s*(?P<base>\d+(?:\.\d+)?)\s*\}?\s*"
     r"(?:\{(?P<braced>[^{}]+)\}|\\left\((?P<left>[^()]+)\\right\)|\((?P<round>[^()]+)\)"
-    r"|(?P<bare>\d+(?:\.\d+)?))"
+    # A bare argument ends the number: never a power's base or a thousands group ("2^{3}").
+    r"|(?P<bare>\d+(?:\.\d+)?)(?![\d.{]|\s*[\^\\A-Za-z]))"
 )
 
 

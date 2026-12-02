@@ -34,7 +34,7 @@ THREE_FIGURES = asked_precision("to 3 significant figures")
             THREE_FIGURES,
             "verified: true\nx = 2 - \\sqrt{3} \\approx 0.268",
         ),
-        ("verified: true\n\\frac{5}{4}", TWO_PLACES, "verified: true\n\\frac{5}{4} = 1.25"),
+        ("verified: true\n\\frac{5}{4}", TWO_PLACES, "verified: true\n\\frac{5}{4} \\approx 1.25"),
         (
             "verified: false\nx = \\frac{1}{3}",
             TWO_PLACES,
@@ -56,13 +56,23 @@ def test_exact_card_gains_the_decimal_asked(body: str, precision: Precision, exp
         ("verified: true\nx = 5", TWO_PLACES),
         ("verified: true\nV = 96\\pi\\,\\mathrm{cm}^{3}", TWO_PLACES),
         ("verified: false\n(5, -5, 5)", TWO_PLACES),
-        ("verified: true\nx = 3, y = 2", TWO_PLACES),
+        ("verified: true\nx = \\frac{7}{5}, y = - \\frac{2}{3}", TWO_PLACES),
+        ("verified: true\nA = 25\\pi,\\quad C = 10\\pi", TWO_PLACES),
+        ("verified: true\nx = -\\frac{1}{1000}", TWO_PLACES),
         ("verified: true\nx = 1.5 \\times 10^{3}", TWO_PLACES),
         ("verified: true\n2 x \\left(x - 2\\right) \\left(x + 2\\right)", TWO_PLACES),
     ],
 )
 def test_card_left_alone(body: str, precision: Precision) -> None:
     assert with_asked_decimals(body, precision) == body
+
+
+def test_a_plain_root_stays_beside_an_exact_one() -> None:
+    """Review (#2689): "x = 1/3 or x = 1" to 2 dp is "x = 1/3 ≈ 0.33 or x = 1"."""
+    body = "verified: true\nx = \\frac{1}{3} \\text{ or } x = 1"
+    assert with_asked_decimals(body, TWO_PLACES) == (
+        "verified: true\nx = \\frac{1}{3} \\approx 0.33 \\text{ or } x = 1"
+    )
 
 
 def test_checked_card_in_reply_gains_decimal() -> None:
