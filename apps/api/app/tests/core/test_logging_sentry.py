@@ -218,6 +218,10 @@ def test_init_sentry_handles_missing_sdk(monkeypatch):
 
 
 def test_init_sentry_initializes_when_configured(monkeypatch):
+    # The real logging integration, loaded before the SDK below is faked: ``integrations()``
+    # imports it, which with a fake ``sentry_sdk`` works only from ``sys.modules``.
+    import sentry_sdk.integrations.logging  # noqa: F401
+
     import app.core.sentry as sentry_mod
 
     monkeypatch.setattr(sentry_mod, "_initialized", False)
