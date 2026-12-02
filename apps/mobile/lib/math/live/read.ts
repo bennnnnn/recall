@@ -87,9 +87,10 @@ const DIVISION_SIGN = /÷|\\div(?![A-Za-z])/;
 // factorial or power (`1/2^3` keeps its order); a command other than an operator (`\pi`)
 // is a name, while `\times`, `\cdot` and `\div` end the fraction as a sign would.
 const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])/;
-// A root or a function right before the numerator: `√16/4` is √16 over 4 (the server's
-// `_CALL_BEFORE`).
-const CALL_BEFORE = /(?:√|\\?(?:sqrt|log|ln|lg|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan))[ \t]*$/;
+// A power right before the numerator: `2 ^ 1/2` keeps its order, as the server's
+// `_CALL_BEFORE` reads it (a root or a function before one never reaches here: the reader
+// needs a bracket after it).
+const POWER_BEFORE = /(?:\^|\*\*)[ \t]*$/;
 
 class Reader {
   private pos = 0;
@@ -296,7 +297,7 @@ class Reader {
     // Right after `\div` (`3/4\div9/16`) the `v` before the digits is the sign's own.
     const afterDiv = this.src.slice(Math.max(0, start - 4), start) === "\\div";
     if (!afterDiv && /[\w.^/)π]/.test(this.src[start - 1] ?? "")) return num;
-    if (CALL_BEFORE.test(this.src.slice(0, start))) return num;
+    if (POWER_BEFORE.test(this.src.slice(0, start))) return num;
     const den = TYPED_DENOMINATOR.exec(this.src.slice(this.pos));
     if (!den) return num;
     this.pos += den[0].length;

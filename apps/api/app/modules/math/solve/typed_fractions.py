@@ -31,8 +31,10 @@ _TYPED_FRACTION = re.compile(
 )
 # A root or a function right before the numerator: "√16/4" is √16 over 4, so the fraction
 # is no number of its own ("Evaluate √16/4 ÷ 2" stays 1/2; review, #2687).
+# An exponent's own first number: "2 ^ 1/2", "2**1/2" keep the parser's order, whatever
+# division the line holds (review, #2687).
 _CALL_BEFORE = re.compile(
-    r"(?:√|\\?(?:sqrt|log|ln|lg|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan))[ \t]*$"
+    r"(?:√|\\?(?:sqrt|log|ln|lg|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan)|\^|\*\*)[ \t]*$"
 )
 
 

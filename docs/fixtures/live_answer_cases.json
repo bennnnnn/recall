@@ -140,6 +140,12 @@
       "value": "1.57079632679490"
     },
     {
+      "id": "divide-power-before-typed-slash",
+      "draft": "2 ^ 1/2÷4",
+      "sympy": "2**1/2/4",
+      "value": "1/4"
+    },
+    {
       "id": "bracket-product",
       "draft": "$2(3+4)$",
       "sympy": "2*(3+4)",

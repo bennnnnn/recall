@@ -32,6 +32,9 @@ from app.modules.math.solve.typed_fractions import group_divided_fractions
         ("1/2^3 ÷ 2", Rational(1, 16)),
         ("2/3 ^ 2 ÷ 1", Rational(2, 9)),
         ("2/3**2 ÷ 1", Rational(2, 9)),
+        # An exponent's first number keeps its order whatever the line divides (review).
+        ("2**1/2 ÷ 4", Rational(1, 4)),
+        ("2 ^ 1/2 ÷ 4", Rational(1, 4)),
         # A root or a function takes the numerator alone (review, #2687).
         ("√16/4 ÷ 2", Rational(1, 2)),
         ("\\sqrt 16/4 \\div 2", Rational(1, 2)),
