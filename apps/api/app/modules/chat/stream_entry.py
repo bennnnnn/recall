@@ -24,10 +24,7 @@ from app.exceptions import ChatNotFoundError, QuotaExceededError
 from app.gateways.mcp.base import TavilyBudget
 from app.models.orm import Attachment, Chat, User
 from app.modules.account import profile as profile_service
-from app.modules.attachments.markers import (
-    image_attachment_ids_from_text,
-    without_attachment_refs,
-)
+from app.modules.attachments.markers import image_attachment_ids_from_text
 from app.modules.billing import plan as plan_service
 from app.modules.chat import shown_pictures, turn_decision
 from app.modules.chat.chart_turn import start_chart, stop_chart
@@ -76,7 +73,7 @@ from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.quota import quota_exceeded_message
-from app.services.subject_scan import is_scanner_camera_prompt, words_after_scanner_caption
+from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -249,12 +246,10 @@ def _regenerate_images(
     )
 
 
-def is_bare_scan(content: str) -> bool:
-    """The scanner's caption over its photo and nothing else: no typed note, no confirmed
-    reading, only the photo's marker (a regenerate's stored text)."""
-    if not is_scanner_camera_prompt(content):
-        return False
-    return not without_attachment_refs(words_after_scanner_caption(content)).strip()
+def scan_problem_unseen(content: str) -> bool:
+    """A scan whose problem the read cannot see: the scanner's caption over its photo, with
+    no confirmed reading. A draft typed beside it ("help") is no problem either."""
+    return is_scanner_camera_prompt(content) and confirmed_scan_reading(content) is None
 
 
 def _turn_settings(
@@ -282,7 +277,7 @@ def _turn_settings(
         content,
         recent=recent,
         pictures=pictures,
-        problem_unseen=is_bare_scan(content),
+        problem_unseen=scan_problem_unseen(content),
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)

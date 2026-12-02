@@ -146,8 +146,8 @@ def is_error_page(hit: WebSearchHit) -> bool:
     """True for a hit whose page is an error, not content: a JSON payload with no data in it
     (``data_rows``), a status page ("404 Not Found", "Just a moment..."), or a bot wall."""
     snippet = (hit.snippet or "").strip()
-    if snippet.startswith(("{", "[")):
-        return not holds_data(snippet)
+    if snippet.startswith(("{", "[")) and not holds_data(snippet):
+        return True
     if _is_status_text(hit.title or "") or (snippet and _is_status_text(snippet)):
         return True
     return _INTERSTITIAL.match(snippet) is not None

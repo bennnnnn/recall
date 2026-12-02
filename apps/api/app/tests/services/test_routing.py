@@ -515,7 +515,7 @@ def test_a_line_physics_only_claims_by_its_words_keeps_the_everyday_lane(line: s
 def test_scanner_caption_is_no_reason_to_think(caption: str) -> None:
     """The scanner's caption is the app's words: its "step by step" is no smart cue (a scan
     waited 20 s on a reasoning pass the same photo sent in chat did not, 2026-12-02)."""
-    scan = f"{caption}\n[image:00000000-0000-0000-0000-000000000001]"
+    scan = f"{caption}\n[Image: /attachments/00000000-0000-0000-0000-000000000001/file]"
     assert routed_chat_model(scan)[1] != "smart_trigger"
     assert message_needs_thinking(scan) is False
     # The user's own words still count.

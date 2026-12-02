@@ -57,6 +57,11 @@ def test_the_merged_results_keep_the_live_row_as_lines() -> None:
         '{"message": "Not Found", "documentation_url": "https://docs.github.com/rest"}',
         '{"message": "Server Error", "exception": "Error", "file": "a.php", "line": 3}',
         '{"message": "boom", "stack": "Error: boom"}',
+        '{"status": "error", "reason": "Invalid key"}',
+        '{"status": 429, "retry_after": 30}',
+        '{"Message": "An error has occurred.", "ExceptionMessage": "Boom"}',
+        # Python's printing of an error page.
+        "{'error': 'quota', 'detail': 'over'}",
         # Nested past any data row: no recursion without end.
         "[" * 500 + "1" + "]" * 500,
         "[]",
@@ -68,6 +73,22 @@ def test_a_payload_with_no_data_is_no_source(snippet: str) -> None:
     assert not holds_data(snippet)
     assert is_error_page(_hit(snippet))
     assert readable(snippet) == snippet
+
+
+def test_a_forecast_row_keeps_its_days_values_and_a_python_printed_row_reads_too() -> None:
+    forecast = (
+        '{"location": {"name": "Denver"}, "forecast": {"forecastday": [{"date": "2026-12-02",'
+        ' "day": {"maxtemp_c": 7.1, "mintemp_c": -2.0, "condition": "Sunny"}}]}}'
+    )
+    assert "maxtemp_c 7.1" in readable(forecast) and "condition Sunny" in readable(forecast)
+    printed = _WEATHER_ROW.replace('"', "'")
+    assert not is_error_page(_hit(printed))
+    assert readable(printed) == readable(_WEATHER_ROW)
+
+
+def test_a_data_row_titled_as_an_error_is_still_no_source() -> None:
+    hit = WebSearchHit(title="403 Forbidden", url="https://example.com/x", snippet=_WEATHER_ROW)
+    assert is_error_page(hit)
 
 
 def test_prose_is_left_as_it_is() -> None:
