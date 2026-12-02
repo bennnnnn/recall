@@ -2,7 +2,8 @@
 
 Which facts load (the scope), whether a programming turn carries the user's stack,
 and the one-line notes for a memory that is off, paused, unavailable or silent on
-an earlier conversation. Each note is added only on a turn it bears on.
+an earlier conversation. The memory-off note goes on every turn with memory off; each
+other note only on a turn it bears on.
 """
 
 from __future__ import annotations

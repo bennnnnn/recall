@@ -388,6 +388,7 @@ def _without_card_questions(prose: str, card: ClarifyCard) -> str:
     lines = prose.rstrip().split("\n")
     end = len(lines)
     tail: list[str] = []
+    dropped = False
     # Back over the blank lines and our lead-in ("**Let me ask you one thing.**"), which stay.
     while end and (
         not lines[end - 1].strip()
@@ -395,9 +396,16 @@ def _without_card_questions(prose: str, card: ClarifyCard) -> str:
         or _asked_words(lines[end - 1]) in asked
     ):
         end -= 1
-        if _asked_words(lines[end]) not in asked:
+        if _asked_words(lines[end]) in asked and lines[end].strip():
+            dropped = True
+        else:
             tail.insert(0, lines[end])
-    return re.sub(r"\n{3,}", "\n\n", "\n".join([*lines[:end], *tail])).strip()
+    if not dropped:
+        return prose
+    # Only the gap the dropped line leaves closes; code above keeps its blank lines.
+    tail_text = re.sub(r"\n{3,}", "\n\n", "\n".join(tail).strip("\n"))
+    head = "\n".join(lines[:end]).rstrip("\n")
+    return f"{head}\n\n{tail_text}".strip() if tail_text else head.strip()
 
 
 def _without_card_intro(prose: str) -> str:

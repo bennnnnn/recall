@@ -539,6 +539,12 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
         f"Happy to help.\n\n{lead}\n\n**Let me ask you one thing.**\n\n{card}", allowed=True
     )
     assert led.startswith("Happy to help.\n\n**Let me ask you one thing.**\n\n```clarify")
+    # Code above keeps its blank lines (PEP 8's two between functions).
+    code = "```python\ndef a():\n    pass\n\n\ndef b():\n    pass\n```"
+    coded = settle_clarify_cards(f"{code}\n\n{lead}\n\n{card}", allowed=True)
+    assert coded.startswith(f"{code}\n\n```clarify")
+    untouched = settle_clarify_cards(f"{code}\n\nWhich one?\n\n{card}", allowed=True)
+    assert untouched.startswith(f"{code}\n\n")
     # A question line the reply answers under it is a section heading: it stays.
     section = settle_clarify_cards(
         f"**What will you mostly use it for?**\nMost people need it for school.\n\n{card}",

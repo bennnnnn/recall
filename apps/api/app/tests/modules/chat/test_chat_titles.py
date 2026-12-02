@@ -493,6 +493,13 @@ def test_title_prompt_stays_near_500_tokens():
     assert len(titles._TITLE_EXAMPLES) <= 3
 
 
+def test_a_remind_or_remember_request_is_named_by_its_subject():
+    """ "Penicillin allergy reminder" named a chat whose reply made no reminder (QA walk,
+    2026-12-02): the rules say how such a request is named."""
+    rules = title_messages("Remind me to submit my essay on Friday at 3pm", "Reply.")[0]["content"]
+    assert "remind or remember request is named by its subject, never as a reminder" in rules
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "message, reply, title",
