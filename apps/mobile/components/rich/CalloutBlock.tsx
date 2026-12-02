@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { CardShell } from "@/components/rich/CardShell";
 import { RichMathBody } from "@/components/rich/RichMathBody";
 import { CalloutKind } from "@/lib/richBlocks";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 function calloutMeta(
   theme: Theme,

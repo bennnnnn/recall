@@ -13,10 +13,10 @@ import { openGmailCompose } from "@/features/drafts/model/openGmailCompose";
 import { notifySuccess, tap } from "@/lib/haptics";
 import { IconSize } from "@/ui/icons/sizes";
 import { EmailDraft } from "@/lib/richBlocks";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { useLatestRef } from "@/lib/latestRef";
 
 type Props = { draft: EmailDraft };

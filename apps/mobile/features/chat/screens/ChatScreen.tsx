@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { AndroidBackScreen } from "@/ui/overlay/useAndroidBack";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { useLatestRef } from "@/lib/latestRef";
 import { routeServerId } from "@/lib/serverId";
 import { ChatScreenBody } from "@/features/chat/components/ChatScreenBody";

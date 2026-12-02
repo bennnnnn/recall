@@ -29,11 +29,11 @@ import {
 import type { Weekday } from "@/lib/datetime/phoneClock";
 import { formatDate, userWeekStart } from "@/lib/datetime/format";
 import { selection } from "@/lib/haptics";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_PICKER_MAX, Type, Weight } from "@/lib/theme/type";
 
 import { NoValueChoice } from "./NoValueChoice";
 import { IconButton } from "../controls/IconButton";

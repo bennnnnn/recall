@@ -6,8 +6,8 @@ import { CardShell } from "@/components/rich/CardShell";
 import { BrandMark, type BrandName } from "@/ui/icons/brand";
 import { IconSize } from "@/ui/icons/sizes";
 import { SocialPlatform } from "@/lib/richBlocks";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = { text: string; platform: SocialPlatform };
 

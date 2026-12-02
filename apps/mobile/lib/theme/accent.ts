@@ -1,9 +1,9 @@
 /**
  * Accent color — the one brand hue on buttons, links, selection, progress,
  * focus, the user's bubble tint and the first graph series. Indigo is the
- * default and keeps the palette in `lib/theme.ts` exactly as it is.
+ * default and keeps the palette in `lib/theme/colors.ts` exactly as it is.
  *
- * Every preset passes, in both schemes (checked in `__tests__/accent.test.tsx`):
+ * Every preset passes, in both schemes (checked in `lib/__tests__/accent.test.tsx`):
  * primary on the page ≥ 4.5:1 (links and selected text), onPrimary on primary
  * ≥ 4.5:1 (button labels), and the bubble text on userBubble ≥ 7:1.
  * Green, pink and warm hues are welcome, but no preset may read as a status:

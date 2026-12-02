@@ -12,10 +12,10 @@ import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { libraryActionMessage } from "@/features/attachments/model/attachmentErrors";
 import { IconSize } from "@/ui/icons/sizes";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 type Props = {

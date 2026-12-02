@@ -19,7 +19,7 @@ import {
   type MoleculeStyle,
 } from "@/lib/chemistry/molecule3dLayout";
 import type { MolGeometry } from "@/lib/chemistry/molecule3dFence";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { linePath } from "@/components/rich/skia/paths";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 

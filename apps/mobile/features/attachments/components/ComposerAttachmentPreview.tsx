@@ -18,10 +18,10 @@ import { isPdfContentType } from "@/lib/messageAttachments";
 import { shareLocalFile } from "@/lib/share/file";
 import { shareFailureKey } from "@/lib/share/unavailable";
 import { alertDialog } from "@/ui/overlay/dialogs";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
 
 // Mirror the rendered preview sizes instead of under-reserving the thread.

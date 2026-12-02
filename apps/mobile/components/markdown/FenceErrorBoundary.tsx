@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { FallbackFence } from "@/components/FallbackMarkdown";
 import type { FenceReportName } from "@/lib/fence/reports";
 import { reportFenceCrash } from "@/lib/sentry";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

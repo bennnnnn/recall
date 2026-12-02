@@ -120,8 +120,8 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
 const mockTheme = { dark: false };
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => (mockTheme.dark ? actual.darkTheme : actual.lightTheme) };
 });
 jest.mock("@/lib/haptics", () => ({
@@ -137,7 +137,7 @@ jest.mock("@/features/scanner/model/switchCue", () => ({
 jest.mock("@/lib/scheduleIdle", () => ({
   scheduleIdlePromise: () => Promise.resolve(),
 }));
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

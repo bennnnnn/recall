@@ -11,9 +11,9 @@ import { useHtmlPreviewFiles } from "@/lib/preview/htmlPreviewFiles";
 import { openHtmlInBrowser } from "@/lib/preview/openHtmlPreview";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareFailureKey } from "@/lib/share/unavailable";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 
 const HtmlPreviewModalLazy = React.lazy(() =>

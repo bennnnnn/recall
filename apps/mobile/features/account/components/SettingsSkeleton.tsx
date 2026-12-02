@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { SkeletonBlock } from "@/ui/feedback/SkeletonLoader";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
 
 export function SettingsSkeleton({
   rows = 3,

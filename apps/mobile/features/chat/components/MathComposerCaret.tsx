@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Animated, Easing, StyleSheet } from "react-native";
 
-import { Theme, useTheme } from "@/lib/theme";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 const CARET_BLINK_MS = 450;
 

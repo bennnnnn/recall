@@ -12,7 +12,7 @@ import {
 
 /** The OS Reduce Motion setting: `null` while it is still being read. */
 const mockReduceMotion = jest.fn<boolean | null, []>(() => false);
-jest.mock("@/lib/motion", () => ({ useReduceMotionSetting: () => mockReduceMotion() }));
+jest.mock("@/lib/theme/motion", () => ({ useReduceMotionSetting: () => mockReduceMotion() }));
 
 /** The native splash: gone once `goneNow()` is called. */
 const mockSplash = { gone: false, listeners: new Set<() => void>() };

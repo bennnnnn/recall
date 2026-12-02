@@ -1,6 +1,6 @@
 # Recall logo
 
-A speech bubble with an R cut from Source Sans 3 Bold (the app's UI face), in the brand indigo `#4F56E5` (`primary` in `apps/mobile/lib/theme.ts`).
+A speech bubble with an R cut from Source Sans 3 Bold (the app's UI face), in the brand indigo `#4F56E5` (`primary` in `apps/mobile/lib/theme/colors.ts`).
 
 | File | What | Use |
 | --- | --- | --- |

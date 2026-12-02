@@ -2,7 +2,7 @@
 import { type ReactNode } from "react";
 import { View } from "react-native";
 
-import { MATH_FONT, mathFace } from "@/lib/fonts";
+import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
 import { SCRIPT_RATIO, type MathLayout } from "@/lib/math/layout";
 import {
   scaled,

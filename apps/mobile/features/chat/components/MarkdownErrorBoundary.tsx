@@ -3,8 +3,8 @@ import { Text } from "react-native";
 
 import { FallbackMarkdown } from "@/components/FallbackMarkdown";
 import { reportBoundaryError } from "@/lib/sentry";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = {
   resetKey: string;

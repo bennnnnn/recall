@@ -22,7 +22,7 @@ import {
   type CircuitRole,
   type TextMark,
 } from "@/lib/physics/circuit";
-import { useTheme, type Theme } from "@/lib/theme";
+import { useTheme, type Theme } from "@/lib/theme/colors";
 
 const WIRE_STROKE = 1.5;
 const PLATE_STROKE = 3;

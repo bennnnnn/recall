@@ -15,8 +15,8 @@ import { render } from "@testing-library/react-native";
 import { SimulationBlock } from "@/components/rich/SimulationBlock";
 import { SIMULATION_SCENES } from "@/lib/__tests__/fixtures/simulationScenes";
 
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => true,
   useReduceMotionSetting: () => true,
 }));

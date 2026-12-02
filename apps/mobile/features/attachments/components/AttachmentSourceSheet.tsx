@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { ListRow } from "@/ui/list/ListRow";
 import { Sheet } from "@/ui/overlay/Sheet";
 import { selection } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
 
 export type AttachmentSource =
   | "camera"

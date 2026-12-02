@@ -11,10 +11,10 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { FeatureShowcase, MAX_FONT_SCALE, SLIDES } from "@/features/auth/components/landing/FeatureShowcase";
 import { offerPlansAfterSignIn } from "@/features/billing/model/welcomePlans";
 import { tap } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { BrandAccent } from "@/lib/accentRuntime";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { BrandAccent } from "@/lib/theme/accentRuntime";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
 /** The landing: what Recall does, shown as it does it, before sign-in, in the brand's indigo.

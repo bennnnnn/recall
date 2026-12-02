@@ -25,9 +25,9 @@ import {
 } from "@/features/chat/model/chatListCache";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 /** The drawer's chat list holds the archived rows too: a fresh one is read from memory,
  * not downloaded again on every visit (code-health audit NET-19). */

@@ -9,8 +9,8 @@ import { render } from "@testing-library/react-native";
 
 import { PhysicsDiagram } from "@/components/rich/diagrams/PhysicsDiagram";
 
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => true,
   useReduceMotionSetting: () => true,
 }));

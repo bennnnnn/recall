@@ -29,10 +29,10 @@ import {
   parseMolecule3DFence,
   type MolGeometry,
 } from "@/lib/chemistry/molecule3dFence";
-import { CODE_FONT } from "@/lib/fonts";
+import { CODE_FONT } from "@/lib/theme/fonts";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { SegmentedControl } from "@/ui/controls/SegmentedControl";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";

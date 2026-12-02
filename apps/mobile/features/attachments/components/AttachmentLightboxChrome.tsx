@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/controls/Button";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 import { Menu } from "@/ui/overlay/Menu";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   visible: boolean;
