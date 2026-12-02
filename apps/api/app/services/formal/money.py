@@ -11,6 +11,7 @@ kind ``currency``, so a price never adds to a length.
 
 from __future__ import annotations
 
+import math
 import unicodedata
 from decimal import Decimal
 
@@ -19,7 +20,8 @@ from app.services.school_rounding import money_amount
 
 PREFIX = "currency:"
 UNIT = "currency"
-# A price of a fraction of a cent is written whole up to this many places ($0.004, $3.459).
+# A price of a fraction of a cent (below ten cents) is written whole up to this many places
+# ($0.004, $0.0125); from ten cents up a sum is written to the cent.
 _MOST_PLACES = 6
 
 
@@ -40,9 +42,9 @@ def as_pint(unit: str) -> str:
 def whole_cents(value: float) -> bool:
     """``value`` is a whole number of cents: $4, $10.95; never $0.004 or $35.714…"""
     cents = value * 100
-    # The value is already 12 significant figures: an absolute part of a cent, never one
-    # that grows with the amount (10,440.125 is no whole number of cents).
-    return abs(cents - round(cents)) <= 1e-6
+    # An absolute part of a cent, never one that grows with the amount (10,440.125 is no
+    # whole number of cents), and no finer than the float holds a large amount to.
+    return abs(cents - round(cents)) <= max(1e-6, 8 * math.ulp(cents))
 
 
 # What TeX reads as a command inside \text{}: a mark such as "R$" or "US$" is written out.

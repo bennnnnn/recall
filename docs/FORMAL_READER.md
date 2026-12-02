@@ -188,8 +188,9 @@ never added. "3 pencils cost $1.20. How many pencils can I buy for $4?" 20 times
 rules, 3 of 10 Free cards were 20. "How much do 10 cost?" 10 on Free and 5 on Pro: every card
 right, 12 a checked `\$4.00`, 3 Free cards the model's own right value unchecked where it
 wrote a dollar sign inside its maths. "A pack of 500 sheets costs $2. What is the cost of
-one sheet?": a checked `\$0.004` on both plans, never `\$0.00`: a sum of money is written to
-the cent only when it is whole cents.
+one sheet?": a checked `\$0.004` on both plans, never `\$0.00`: a sum of money below ten cents
+keeps its figures; from ten cents up it is written to the cent (≈ where it rounds), its
+thousands grouped (`\$10{,}440.13`; owner, 2026-12-02).
 
 - **Wait:** the setup read takes a median 0.95 s (p90 1.14 s, max 3.51 s, 93 reads) beside
   the reply; finalize waited 0 s on 92 of 95 turns (max 1.08 s). The first word is not later:

@@ -113,3 +113,18 @@ def test_every_money_writer_rounds_a_tie_up_to_the_cent(value: float | Decimal, 
     if not isinstance(value, Decimal):
         assert money_text(value) == cents
     assert _money(Decimal(str(value))) == cents
+
+
+@pytest.mark.parametrize(
+    ("value", "currency", "shown"),
+    [
+        (30_000_000, "JPY", "30,000,000"),
+        (1500.5, "¥", "1,501"),
+        (1500.5, "USD", "1,500.50"),
+        (-1e-12, "", "0.00"),  # never "-0.00"
+    ],
+)
+def test_money_amount_by_currency(value: float, currency: str, shown: str) -> None:
+    from app.services.school_rounding import money_amount
+
+    assert money_amount(value, currency=currency) == shown

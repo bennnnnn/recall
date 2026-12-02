@@ -14,6 +14,9 @@ A chemistry solver's checked card is the exception: it keeps the data's signific
 - Written in full below 10⁹; a power of ten only from 10⁹, or below 0.001, to three
   significant figures (6.02 × 10²³, 1.60 × 10⁻¹⁹).
 - No thousands separators: the card reads like the working above it.
+- A sum of money is the exception to both (owner, 2026-12-02): always to the cent and its
+  thousands grouped, whole or not ($300,000.00, ¥1,500 in a currency with no cents;
+  ``school_rounding.money_amount``).
 - The precision the question asks for wins: decimal places, significant figures, or none.
 
 A 5 rounds up (``school_rounding``). The working ends on the value unrounded; only the card

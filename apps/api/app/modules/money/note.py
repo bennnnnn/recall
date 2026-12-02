@@ -16,6 +16,7 @@ an average of the same kind is a bar; any other is for reference, said with what
 from __future__ import annotations
 
 import re
+from functools import partial
 
 from app.modules.money.numbers import day_text, money_text, percent_text
 from app.modules.money.periods import rate_words
@@ -33,19 +34,20 @@ def reading_note(request: MoneyRequest, reply: str = "") -> str | None:
     amount, price = request.values.get("amount"), request.price
     if amount is None or price is None:
         return None
+    cash = partial(money_text, currency=request.currency)
     if request.guessed == "down" and request.down is not None:
-        down = money_text(request.down)
+        down = cash(request.down)
         if states_reading(reply, request.down, price, as_down=True):
             return f"If {down} is the loan, not the down payment, say so."
         return (
-            f"**Read as:** {down} is the down payment on the {money_text(price)} price, so the "
-            f"loan is {money_text(amount)}. If {down} is the loan, say so."
+            f"**Read as:** {down} is the down payment on the {cash(price)} price, so the "
+            f"loan is {cash(amount)}. If {down} is the loan, say so."
         )
     if request.guessed == "loan":
         if states_reading(reply, amount, price, as_down=False):
-            return f"If {money_text(amount)} is the down payment, not the loan, say so."
+            return f"If {cash(amount)} is the down payment, not the loan, say so."
         return (
-            f"**Read as:** {money_text(amount)} is the loan on the {money_text(price)} price. "
+            f"**Read as:** {cash(amount)} is the loan on the {cash(price)} price. "
             "If it is the down payment, say so."
         )
     return None

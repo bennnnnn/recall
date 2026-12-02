@@ -32,7 +32,8 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
  * ($23,761.44, $300,000.00). A currency with no minor unit (yen) keeps none.
  */
 function money(value: number, { locale, currency }: FormatContext): string {
-  const rounded = (Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value)) / 100;
+  // "+ 0": a 0% loan's interest of -1e-12 reads $0.00, never -$0.00.
+  const rounded = (Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value)) / 100 + 0;
   const plain = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
   if (!currency) return numberFormat(locale, plain).format(rounded);
   try {

@@ -219,9 +219,9 @@ def _line(request: MoneyRequest, worked: Worked, payment: float, *, on_top: bool
         rate += f" a year ({rate_words(values[rate_name(worked.product)], worked.rate_per)})"
     per = FREQUENCIES[int(worked.settings.get("payments", 12))].per
     rest = (
-        f"{per} on a {symbol}{money_text(values['amount'])} loan at {rate} over "
+        f"{per} on a {symbol}{money_text(values['amount'], request.currency)} loan at {rate} over "
         f"{values[term_name]:g} {term_name}."
     )
     if on_top:
-        return f"**The card's figures:** {symbol}{money_text(payment)} {rest}"
-    return f"The card's figures: **{symbol}{money_text(payment)}** {rest}"
+        return f"**The card's figures:** {symbol}{money_text(payment, request.currency)} {rest}"
+    return f"The card's figures: **{symbol}{money_text(payment, request.currency)}** {rest}"

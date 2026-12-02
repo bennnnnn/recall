@@ -69,14 +69,50 @@ def to_the_cent(value: float | str | Fraction | Decimal) -> Decimal:
     return round_places(value, CENT_PLACES)
 
 
-def money_amount(value: float | str | Fraction | Decimal, *, thousands: str = ",") -> str:
+# ISO 4217 currencies with no minor unit, written whole (¥1,500, never ¥1,500.00), as the
+# phone's Intl currency format writes them.
+WHOLE_CURRENCIES = frozenset(
+    {
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "ISK",
+        "JPY",
+        "KMF",
+        "KRW",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
+    }
+)
+# Their signs, where a card writes the sign and no code.
+WHOLE_CURRENCY_SIGNS = frozenset({"¥", "₩", "₫"})
+
+
+def minor_places(currency: str) -> int:
+    """How many decimals ``currency`` (an ISO code or a sign) is written to: 2, or 0 for yen."""
+    whole = currency.upper() in WHOLE_CURRENCIES or currency in WHOLE_CURRENCY_SIGNS
+    return 0 if whole else CENT_PLACES
+
+
+def money_amount(
+    value: float | str | Fraction | Decimal, *, thousands: str = ",", currency: str = ""
+) -> str:
     """A sum of money as every writer shows it (owner, 2026-12-02): to the cent, a 5 rounding
-    up, its thousands grouped: 23,761.44, 300,000.00, 0.50. ``thousands``: the mark between
-    groups, ``"{,}"`` in TeX, where a bare comma is punctuation and spaces the digits."""
-    rounded = to_the_cent(value)
-    whole, _, cents = f"{abs(rounded):.{CENT_PLACES}f}".partition(".")
+    up, its thousands grouped: 23,761.44, 300,000.00, 0.50; a currency with no minor unit
+    whole (``currency`` "JPY": 1,500). ``thousands``: the mark between groups, ``"{,}"`` in
+    TeX, where a bare comma is punctuation and spaces the digits."""
+    places = minor_places(currency)
+    rounded = round_places(value, places) + 0  # never "-0.00"
+    whole, _, cents = f"{abs(rounded):.{places}f}".partition(".")
     grouped = f"{int(whole):,}".replace(",", thousands)
-    return f"{'-' if rounded < 0 else ''}{grouped}.{cents}"
+    return f"{'-' if rounded < 0 else ''}{grouped}{'.' if places else ''}{cents}"
 
 
 def trim_zeros(text: str) -> str:

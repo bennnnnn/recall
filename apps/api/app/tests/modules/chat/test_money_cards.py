@@ -114,10 +114,25 @@ def test_the_writer_card_reads_back() -> None:
     """Review (#2702): a card in the writer's TeX form is read as its number."""
     from app.services.answer_check import read_verified_value
 
-    read = read_verified_value("verified: false\n10{,}440.13\\,\\mathrm{USD}")
+    read = read_verified_value("verified: false\nV = 10{,}440.13")
     assert read is not None and float(read.numbers[0].value) == 10440.13
 
 
 @pytest.mark.parametrize("body", ["verified: false\n€3,50", "verified: false\nR\\$ 3,50"])
 def test_a_whole_amount_before_a_decimal_comma_is_kept(body: str) -> None:
     assert money_to_the_cent(body) == body
+
+
+@pytest.mark.parametrize(
+    ("body", "card"),
+    [
+        ("verified: false\nn = 45\\,\\text{cents}", "n = 45\\,\\text{cents}"),  # a minor unit
+        ("verified: false\n¥1500", "¥1{,}500"),  # no cents in yen
+        ("verified: false\n1500.4\\,\\mathrm{JPY}", "1{,}500\\,\\mathrm{JPY}"),
+        ("verified: false\n\\$3M", "\\$3M"),  # a scale word, any case
+        ("verified: false\n\\$2\\,\\text{million}", "\\$2\\,\\text{million}"),
+        ("verified: false\n€0.0333\\ldots", "€0.0333\\ldots"),  # its "…" kept
+    ],
+)
+def test_review_2702_round_2(body: str, card: str) -> None:
+    assert money_to_the_cent(body).split("\n")[1] == card

@@ -32,13 +32,17 @@ def is_money(unit: str) -> bool:
 _GROUP = re.compile(r"\{,\}|\\,|,")
 
 
-def _shown(amount: float, written: str) -> str:
+def _shown(amount: float, written: str, currency: str = "") -> str:
     """``amount`` as the money writer shows it, or ``written`` for a price of a fraction of
-    a cent (0.004 keeps its figures)."""
+    a cent (0.004 keeps its figures). ``currency``: its code or sign (yen is written whole)."""
     places = len(written.partition(".")[2])
     if abs(amount) < SMALL_BELOW and places > PLACES:
         return written
-    return money_amount(amount, thousands="{,}")
+    return money_amount(amount, thousands="{,}", currency=currency)
+
+
+# A currency's minor unit: a count of cents is no sum to write to the cent (45 cents).
+_MINOR_UNIT = re.compile(r"cents?|pence|penny|pennies|¢", re.IGNORECASE)
 
 
 def _to_the_cent(number: Number) -> bool:
@@ -59,7 +63,8 @@ _SIGNED_AMOUNT = re.compile(
     r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.])"
     # Never an amount with a decimal comma ("€3,50", "€ 1.234,56"), nor one a scale word
     # multiplies ("\\$1.234 million", "\\$2.345k"): their digits are no cents.
-    r"(?!,\d|\{,\}\d|[ \t]*(?:\\text\{[ \t]*)?(?:k|m|bn|thousand|million|billion)\b)"
+    r"(?!,\d|\{,\}\d|[ \t]*(?:\\[,;! ][ \t]*)?(?:\\text\{[ \t]*)?"
+    r"(?i:k|m|bn|thousand|million|billion)\b)"
 )
 
 
@@ -70,7 +75,10 @@ _MATH_DELIMITER = re.compile(r"(?<!\\)\$")
 
 def _amount_to_the_cent(match: re.Match[str]) -> str:
     amount = _GROUP.sub("", match["amount"])
-    return f"{match['sign']}{_shown(float(amount), amount)}"
+    shown = _shown(float(amount), amount, match["sign"])
+    if shown == amount:
+        return match.group(0)  # a price of a fraction of a cent, its "…" kept
+    return f"{match['sign']}{shown}"
 
 
 def money_to_the_cent(body: str) -> str:
@@ -96,13 +104,15 @@ def money_to_the_cent(body: str) -> str:
         return body
     if not all(is_money(number.unit) for number in read.numbers):
         return body
+    if any(_MINOR_UNIT.fullmatch(number.unit.strip()) for number in read.numbers):
+        return body
     if not any(_to_the_cent(number) for number in read.numbers):
         return body
     pieces, at = [], 0
     for match, number in zip(written, read.numbers, strict=True):
         signed = match.group(0)[:1] in "-\u2212"  # the sign stays where the card wrote it
         amount = number.value if signed else abs(number.value)
-        shown = _shown(float(amount), match.group(0)) if _to_the_cent(number) else None
+        shown = _shown(float(amount), match.group(0), number.unit) if _to_the_cent(number) else None
         pieces += [value[at : match.start()], shown or match.group(0)]
         at = match.end()
     card = "".join([*pieces, value[at:]])

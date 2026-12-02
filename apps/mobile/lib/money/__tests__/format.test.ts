@@ -24,6 +24,8 @@ describe("formatCalculatorValue", () => {
     // Yen has no minor unit.
     expect(formatCalculatorValue(98765.43, "money", { ...en, currency: "JPY" })).toBe("¥98,765");
     expect(formatCalculatorValue(500, "money", en)).toBe("$500.00");
+    // A 0% loan's interest of -1e-12 (review, #2702).
+    expect(formatCalculatorValue(-1e-12, "money", en)).toBe("$0.00");
   });
 
   it("uses the app's language and the fence's currency", () => {
