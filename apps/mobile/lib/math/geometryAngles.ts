@@ -1,3 +1,5 @@
+import { ruleNumberText } from "@/lib/math/roundingRule";
+
 /**
  * Which angle-related elements a rectangle diagram should render. A
  * rectangle's own corners are always 90° — the right-angle bracket glyph is
@@ -90,13 +92,10 @@ function closestPointOnRect(
   };
 }
 
-/** School-diagram degree label: `90°` / `36.9°`. */
+/** A figure's degree label, by the rounding rule: `90°`, `36.87°`, `60.50°`. */
 export function formatAngleDeg(deg: number): string {
-  const rounded = Math.round(deg * 10) / 10;
-  if (Math.abs(rounded - Math.round(rounded)) < 0.05) {
-    return `${Math.round(rounded)}°`;
-  }
-  return `${rounded.toFixed(1)}°`;
+  const text = ruleNumberText(deg);
+  return text ? `${text}°` : "";
 }
 
 export function isRightAngleDeg(deg: number, tolerance = 0.6): boolean {
