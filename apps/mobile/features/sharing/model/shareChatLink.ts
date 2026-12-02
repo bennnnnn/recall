@@ -9,7 +9,7 @@
 import i18n from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 import { isShareCancelled } from "@/lib/share/cancelled";
 import { shareOneAtATime } from "@/lib/share/file";
 import { presentLinkShareSheet } from "@/lib/share/text";

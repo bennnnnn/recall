@@ -198,7 +198,7 @@ jest.mock("@/hooks/useScreenHeight", () => ({
   useScreenHeight: () => jest.requireActual<typeof import("react-native")>("react-native").Dimensions.get("window").height,
 }));
 // The location switch's module keeps when the account's place was saved, in a file.
-jest.mock("@/lib/syncRecords", () => ({ recentSyncAt: async () => null, recordSync: async () => {} }));
+jest.mock("@/lib/storage/syncRecords", () => ({ recentSyncAt: async () => null, recordSync: async () => {} }));
 jest.mock("expo-router", () => ({
   Redirect: () => null,
   useLocalSearchParams: () => ({}),

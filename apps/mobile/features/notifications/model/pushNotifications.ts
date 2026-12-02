@@ -5,7 +5,8 @@ import { type AppStateStatus, Platform } from "react-native";
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { api } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth";
-import { FOREGROUND_STALE_MS, onAppStateChange } from "@/lib/foregroundRefresh";
+import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { isExpoGo, isPhysicalDevice } from "@/lib/expoRuntime";
 import i18n from "@/lib/i18n";
 import { getInstallationId } from "@/lib/installationId";
@@ -19,7 +20,7 @@ import { reportRecoverableWarning } from "@/lib/reportRecoverableError";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 import { reportFailure } from "@/lib/sentry";
 import { devicePushTokenFingerprint } from "@/features/notifications/model/devicePushToken";
-import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/syncRecords";
+import { forgetSyncRecords, recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 import { setRemotePushRegistered } from "@/features/notifications/model/pushRegistration";
 import { readRegisteredPushToken, rememberRegisteredPushToken } from "@/features/notifications/model/registeredPushToken";
 
@@ -258,7 +259,7 @@ export async function unregisterRemotePushToken(
  * succeeds for this account and setting, later runs only re-check the OS
  * permission (local) until this long has passed; a failure retries next time.
  * The time is also kept for the account and this install's push token
- * (`lib/syncRecords.ts`, forgotten at sign-in and sign-out), so a cold start
+ * (`lib/storage/syncRecords.ts`, forgotten at sign-in and sign-out), so a cold start
  * inside the window does not register again unless the token changed.
  */
 const PUSH_RESYNC_INTERVAL_MS = FOREGROUND_STALE_MS.pushRegistration;
@@ -266,13 +267,11 @@ let lastPushSync: { session: number; account: string | undefined; enabled: boole
 
 function pushSyncIsFresh(session: number, account: string | undefined, enabled: boolean): boolean {
   if (lastPushSync == null) return false;
-  const age = Date.now() - lastPushSync.at;
   return (
     lastPushSync.session === session &&
     lastPushSync.account === account &&
     lastPushSync.enabled === enabled &&
-    // A clock set back makes the age negative: not trusted as recent.
-    age >= 0 && age < PUSH_RESYNC_INTERVAL_MS
+    isFresh(lastPushSync.at, PUSH_RESYNC_INTERVAL_MS)
   );
 }
 
