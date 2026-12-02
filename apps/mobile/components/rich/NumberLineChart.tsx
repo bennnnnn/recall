@@ -10,7 +10,7 @@ import {
   numberLineTicks,
 } from "@/lib/math/graphBlock";
 import { GraphSpec, NumberLineInterval } from "@/lib/math/graphSpec";
-import { markLabelRise, numberLineMarkLabels } from "@/lib/math/numberLineMarks";
+import { formatTick, markLabelRise, numberLineMarkLabels } from "@/lib/math/numberLineMarks";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
 import { Weight } from "@/lib/theme/type";
 
@@ -31,10 +31,6 @@ const SkiaNumberLineChartLazy = lazy(() =>
     default: module.SkiaNumberLineChart,
   })),
 );
-
-function formatTick(n: number): string {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
-}
 
 /** Map a value on the number line to its pixel x coordinate. */
 function valueToPx(
