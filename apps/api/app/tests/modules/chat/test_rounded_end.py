@@ -229,3 +229,27 @@ _SMALL = "$t = 4.82488 \\times 10^{-3}\\,\\mathrm{s}$"
 def test_a_card_in_powers_of_ten_ends_the_line_only_in_tex(card: str, ended: str | None) -> None:
     reply = f"{_SMALL}\n\n{_card(card)}\n"
     assert rounded_ends(reply) == (reply if ended is None else reply.replace(_SMALL, ended))
+
+
+@pytest.mark.parametrize(
+    ("closing", "said"),
+    [
+        # The CaCO₃ walkthrough (W6): the closing line said 250.225 under a card of 250 g.
+        (
+            "The mass of $2.5$ moles of calcium carbonate is **$250.225$ grams**.",
+            "The mass of $2.5$ moles of calcium carbonate is **$250$ grams**.",
+        ),
+        # A value said more finely in prose: the card's number, as the card writes it.
+        ("So about 250.2 g of it.", "So about 250 g of it."),
+        # Another value (the 2.5 mol, a 100.09 molar mass) is no saying of the card.
+        (
+            "From 2.5 mol at 100.09 g/mol.",
+            "From 2.5 mol at 100.09 g/mol.",
+        ),
+        # Said as the card says it, or more coarsely: left as written.
+        ("That is 250 g.", "That is 250 g."),
+    ],
+)
+def test_the_closing_lines_say_the_last_card_s_number(closing: str, said: str) -> None:
+    head = "$m = 2.5 \\times 100.09$\n\n**Answer**\n\n" + _card("m = 250\\,\\mathrm{g}", "false")
+    assert rounded_ends(f"{head}\n\n{closing}") == f"{head}\n\n{said}"

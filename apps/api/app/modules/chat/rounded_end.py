@@ -17,6 +17,12 @@ it is the card's and takes the card's number when it is not, so the two never di
 line already equal to the card, one the card does not round (a disagreement is another
 pass's), and a card the rule leaves as written (several values, an expression, a sum of
 money, a pH: ``card_numbers.plain_numbers``) are left as they are.
+
+The closing lines after the reply's last card say its number as the card does: "The mass
+is **250.225 grams**" under a card of 250 g, "-54.3 kJ/mol" under -54 kJ/mol, read as two
+answers (chemistry round, 2026-12-02). A number there written more finely than the card,
+whose value the card's rounds (``working_numbers.shown_number``), takes the card's
+spelling; any other number is another value and stays.
 """
 
 from __future__ import annotations
@@ -33,7 +39,8 @@ from app.modules.chat.card_numbers import (
 )
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
-from app.modules.chat.working_cards import only_headings, without_closing_headings
+from app.modules.chat.working_cards import closing_end, only_headings, without_closing_headings
+from app.modules.chat.working_numbers import shown_number
 from app.modules.chat.written_numbers import WRITTEN_NUMBER, in_tex
 from app.services.answer_check import Number, read_verified_value
 
@@ -65,7 +72,31 @@ def rounded_ends(text: str) -> str:
             changes.append((above_start + start, above_start + end, rounded))
     for start, end, rounded in reversed(changes):
         text = text[:start] + rounded + text[end:]
-    return text
+    return _closing_says_the_card(text)
+
+
+def _closing_says_the_card(text: str) -> str:
+    """``text`` with the closing lines after its last card saying the card's number where
+    they write it more finely (the module docstring)."""
+    cards = list(answer_cards(text))
+    card = _card(cards[-1].body(text)) if cards else None
+    if card is None or "\\" in card[1] or "^" in card[1]:
+        return text
+    read = shown_number(card[1])
+    if read is None:
+        return text
+    value, half = read
+    start = cards[-1].fence.end
+    end = closing_end(text, start)
+
+    def said(match: re.Match[str]) -> str:
+        written = shown_number(match.group("number").replace(",", ""))
+        if written is None or written[1] >= half or match.group(0) == card[1]:
+            return match.group(0)
+        finer = abs(written[0] - value) <= half * (1 + 1e-9) and written[0] * value > 0
+        return card[1] if finer else match.group(0)
+
+    return text[:start] + WRITTEN_NUMBER.sub(said, text[start:end]) + text[end:]
 
 
 def _card(body: str) -> tuple[Number, str, str | None] | None:
