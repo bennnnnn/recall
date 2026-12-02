@@ -17,7 +17,7 @@ import { writeCachedUser } from "@/lib/cachedUser";
 import { hasPlanFeature } from "@/lib/plan";
 
 const mockFiles = new Map<string, string>();
-jest.mock("@/lib/cache/cacheFile", () => ({
+jest.mock("@/lib/storage/cacheFile", () => ({
   cacheFile: (name: string) => ({
     read: async () => mockFiles.get(name) ?? null,
     readSync: () => mockFiles.get(name) ?? null,
@@ -53,7 +53,7 @@ jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }))
 jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
-jest.mock("@/lib/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
+jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/lib/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
 

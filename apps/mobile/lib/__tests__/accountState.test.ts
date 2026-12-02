@@ -92,8 +92,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   // clearPushSyncRecord sets it back to false.
   "features/notifications/model/pushRegistration.ts#registered": "clearPushSyncRecord",
   "features/chat/model/streamingDraftStore.ts#draft": "publishStreamingDraft",
-  "lib/syncRecords.ts#locationRecord": "forgetSyncRecords",
-  "lib/syncRecords.ts#pushRecord": "forgetSyncRecords",
+  "lib/storage/syncRecords.ts#locationRecord": "forgetSyncRecords",
+  "lib/storage/syncRecords.ts#pushRecord": "forgetSyncRecords",
 };
 
 /** Read only by the sign-in session that wrote it (checked against `getSessionGeneration()` or keyed by it). */
@@ -229,8 +229,8 @@ const NO_ACCOUNT_DATA = [
   "lib/appearancePrefs.ts#appearancePref",
   "lib/appearanceRuntime.ts#preference",
   "lib/apple-auth.ts#appleModule",
-  "lib/clockTick.ts#intervalId",
-  "lib/clockTick.ts#listeners",
+  "lib/datetime/clockTick.ts#intervalId",
+  "lib/datetime/clockTick.ts#listeners",
   "lib/datetime/format.ts#formatters",
   "lib/datetime/format.ts#phoneClock",
   "lib/datetime/format.ts#wallClockFormatters",
@@ -275,9 +275,9 @@ const NO_ACCOUNT_DATA = [
   "features/scanner/model/switchCue.ts#cueEpoch",
   "features/scanner/model/switchCue.ts#preparing",
   // The launch's install check, once a run: the phone's, not an account's.
-  "lib/secureStore.ts#installCheck",
-  "lib/secureStore.ts#failureReported",
-  "lib/secureStore.ts#reinstallCleared",
+  "lib/storage/secureStore.ts#installCheck",
+  "lib/storage/secureStore.ts#failureReported",
+  "lib/storage/secureStore.ts#reinstallCleared",
   // The installation id read running now: the phone's id, the same for every account.
   "lib/installationId.ts#reading",
   "lib/sentry.ts#failedStarts",
@@ -290,7 +290,7 @@ const NO_ACCOUNT_DATA = [
   "lib/webViewMountQueue.ts#grantedTickets",
   "lib/webViewMountQueue.ts#listeners",
   "lib/webViewMountQueue.ts#nextTicketId",
-  "lib/zoneReport.ts#inFlight",
+  "lib/datetime/zoneReport.ts#inFlight",
   "ui/overlay/dialogs.ts#host",
 ];
 

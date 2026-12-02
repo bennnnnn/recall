@@ -4,7 +4,7 @@
  */
 
 import { DEFAULT_ACCENT, normalizeAccentPreference, type AccentPreference } from "@/lib/accent";
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 const accentPref = createFilePref<AccentPreference>("recall.accent-preference.txt", normalizeAccentPreference);
 

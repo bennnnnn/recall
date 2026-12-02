@@ -7,7 +7,7 @@ import { getAppearancePreferenceSnapshot, resetAppearanceRuntimeForTest } from "
 import i18n from "@/lib/i18n";
 import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 
-/** The synchronous file system the first frame reads (`lib/syncFileRead.ts`). */
+/** The synchronous file system the first frame reads (`lib/storage/syncFileRead.ts`). */
 const mockSyncFiles = new Map<string, string>();
 jest.mock("expo-file-system", () => ({
   Paths: { document: "file:///docs/", cache: "file:///cache/" },

@@ -52,7 +52,7 @@ const CLIPBOARD_OWNED_BY_LIB = [
 const SECURE_STORE_OWNED_BY_LIB = [
   {
     name: "expo-secure-store",
-    message: "Use secureGet / secureSet / secureDelete from @/lib/secureStore: every item stays on this phone.",
+    message: "Use secureGet / secureSet / secureDelete from @/lib/storage/secureStore: every item stays on this phone.",
   },
 ];
 
@@ -395,7 +395,7 @@ module.exports = defineConfig([
   },
   {
     // The one place that opens the secure store.
-    files: ["lib/secureStore.ts"],
+    files: ["lib/storage/secureStore.ts"],
     rules: {
       "no-restricted-imports": [
         "error",

@@ -21,7 +21,7 @@ jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => false, isPhysicalDevice:
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/installationId", () => ({ getInstallationId: jest.fn(async () => "dev-1") }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableWarning: jest.fn() }));
-jest.mock("@/lib/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn(), forgetSyncRecords: jest.fn() }));
+jest.mock("@/lib/storage/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn(), forgetSyncRecords: jest.fn() }));
 jest.mock("expo-constants", () => ({ __esModule: true, default: { expoConfig: { extra: {} } } }));
 jest.mock("expo-notifications", () => ({
   setNotificationChannelAsync: jest.fn(async () => null),

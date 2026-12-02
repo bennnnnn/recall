@@ -11,12 +11,12 @@ import Svg, { Circle, Line } from "react-native-svg";
 import { useTranslation } from "react-i18next";
 
 import {
+  clockFenceZone,
   getClockParts,
   handAngle,
-  resolveClockTimezone,
   type ClockParts,
-} from "@/lib/clockTime";
-import { subscribeClockTick } from "@/lib/clockTick";
+} from "@/lib/datetime/clockTime";
+import { subscribeClockTick } from "@/lib/datetime/clockTick";
 import { useReduceMotion } from "@/lib/motion";
 import { Theme, useTheme } from "@/lib/theme";
 import { Space } from "@/lib/space";
@@ -123,7 +123,7 @@ export function CircularClockBlock({ content }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   // No zone named, or one no engine knows: the user's own (the device's), like every
   // other time. The profile's copy was "" on a cold start and drew UTC.
-  const timeZone = useMemo(() => resolveClockTimezone(content), [content]);
+  const timeZone = useMemo(() => clockFenceZone(content), [content]);
 
   const [now, setNow] = useState(() => new Date());
   const reduceMotion = useReduceMotion();
@@ -144,7 +144,7 @@ export function CircularClockBlock({ content }: Props) {
       );
     };
     tick();
-    // One shared interval drives every mounted clock — see lib/clockTick.ts —
+    // One shared interval drives every mounted clock — see lib/datetime/clockTick.ts —
     // instead of each instance running its own setInterval indefinitely
     // (FlashList keeps rows mounted slightly past the viewport, so N clocks
     // used to mean N live timers).
