@@ -166,6 +166,28 @@ def plain_arithmetic(tex: str) -> str | None:
     return text
 
 
+# A log of any number base: "\log_{5} 20", "\log_3(50)".
+_ANY_LOG_BASE = re.compile(
+    r"\\log\s*_\s*\{?\s*(?P<base>\d+(?:\.\d+)?)\s*\}?\s*"
+    r"(?:\{(?P<braced>[^{}]+)\}|\\left\((?P<left>[^()]+)\\right\)|\((?P<round>[^()]+)\)"
+    # A bare argument ends the number: never a power's base or a thousands group ("2^{3}").
+    r"|(?P<bare>\d+(?:\.\d+)?)(?![\d.{]|\s*[\^\\A-Za-z]))"
+)
+
+
+def change_of_base(tex: str) -> str:
+    """``tex`` with each log of a number base written by the change of base, so
+    ``plain_arithmetic`` reads it: "\\log_{5} 20" is "\\frac{\\ln(20)}{\\ln(5)}". A side of
+    working keeps its log unread (``_named_functions``); an answer card's value is read so
+    (``card_decimals``)."""
+
+    def natural(match: re.Match[str]) -> str:
+        argument = next(group for group in match.group("braced", "left", "round", "bare") if group)
+        return rf"\frac{{\ln({argument})}}{{\ln({match['base']})}}"
+
+    return _ANY_LOG_BASE.sub(natural, tex)
+
+
 def _named_functions(text: str) -> str:
     """ln, log, exp, sin, cos and tan as the names a plain side calls (``_FUNCTIONS``); a
     bare number after one is its argument ("\\ln 2" is ln(2)). A log of another base than
