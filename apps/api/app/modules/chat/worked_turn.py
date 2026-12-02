@@ -35,6 +35,7 @@ from app.modules.chat.prompt_constants.worked import (
 )
 from app.modules.chat.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_subjects import SUBJECT_HINTS
+from app.modules.chat.turn_prep.clauses import Cut, is_request
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.turn_reading.question_kinds import is_science_question
@@ -50,10 +51,28 @@ from app.services.student_claim import only_checks_stated_results
 _STEM_SUBJECTS: frozenset[str] = frozenset(get_args(SubjectName))
 # Subject-order steps that read a subject from a word, not from a problem's shape.
 _WORD_CUE_REASONS = frozenset({"chemistry_question"})
-# Options to choose from, lettered in capitals on lines of their own ("A) 55°", "B. 110°"),
-# as a multiple-choice question prints them; an exercise's parts are "a)" or "(a)", and
-# "Solve the following: a) 2x + 3 = 7 b) …" keeps its block, a part each (review).
-_CHOICE_LABELS = re.compile(r"^[ \t]*\(?A[).][ \t]+\S.*\n[ \t]*\(?B[).][ \t]+\S", re.MULTILINE)
+# An option's capital label, on its own line or in a row, after a list or bold marker or
+# not: "A) 55°", "- B. 110°", "**C)** 220°", "… is: A) 55° B) 110°".
+_CAPITAL_LABEL = re.compile(r"(?:^|(?<=\s))(?:[-*+•][ \t]+)?(?:\*\*)?\(?([A-H])[).](?:\*\*)?[ \t]+")
+
+
+def _capital_choices(content: str) -> bool:
+    """Options to choose one of, lettered A), B), … in capitals as a multiple-choice question
+    prints them, each a candidate answer: never an order or a given of its own. "A) Find its
+    area. B) Find its perimeter." and "A) r = 3 cm B) r = 5 cm" are an exercise's parts, and
+    so is "Solve the following: a) 2x + 3 = 7 b) …" (lower case), each keeping its block
+    (reviews of #2684)."""
+    found = list(_CAPITAL_LABEL.finditer(content))
+    letters = [match.group(1) for match in found]
+    if len(letters) < 2 or letters != [chr(ord("A") + at) for at in range(len(letters))]:
+        return False
+    ends = [match.start() for match in found[1:]] + [len(content)]
+    options = [content[match.end() : end].strip() for match, end in zip(found, ends, strict=True)]
+    return all(
+        option and "=" not in option and not is_request(option, Cut.START) for option in options
+    )
+
+
 # A number with a unit after it ("100 meters", "4 g"); a digit inside a formula (CO2) or a
 # time (10am) is none.
 _QUANTITY = re.compile(r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)(?:[a-zA-Zµ°Ω%]{1,12})\b")
@@ -76,7 +95,7 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
-    if _CHOICE_LABELS.search(content) and option_choice(content):
+    if _capital_choices(content) and option_choice(content.replace("**", "")):
         # A question with options to choose from asks for a choice, which the block's
         # contract answers as usual: its options were laid out as four lettered parts, each
         # worked to 55° and none named as the answer (maths QA round, 2026-12-02).

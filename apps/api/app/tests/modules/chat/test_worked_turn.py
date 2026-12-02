@@ -91,6 +91,19 @@ def test_a_calculation_nothing_verified_gets_the_block(
             "physics",
             {},
         ),
+        # The options in a row, or after list and bold markers (review, #2684).
+        (
+            "An angle at the centre of a circle is 110°. The angle at the circumference "
+            "standing on the same arc is: A) 55° B) 110° C) 220° D) 70°",
+            "math",
+            {},
+        ),
+        (
+            "Which is the area of a circle of radius 2 cm?\n- **A)** 4π cm²\n- **B)** 2π cm²\n"
+            "- **C)** 8π cm²",
+            "math",
+            {},
+        ),
     ],
 )
 def test_other_turns_get_no_block(
@@ -111,6 +124,13 @@ _FLAGS = {"answered": False, "lightweight": False, "several_requests": False}
     [
         ("Solve the following equations:\na) 2x + 3 = 7\nb) x^2 = 9\nc) 3x - 1 = 8", "math"),
         ("Convert the following to radians:\na) 150°\nb) 90°\nc) 45°", "math"),
+        # Capital letters on an exercise's parts: orders and givens are no options.
+        (
+            "Triangle ABC has sides 3, 4, 5.\nA) Find its area.\nB) Find its perimeter.\n"
+            "C) Find its largest angle.",
+            "math",
+        ),
+        ("Find the area of each circle:\nA) r = 3 cm\nB) r = 5 cm\nC) r = 7 cm", "math"),
         ("Calculate the area of each circle.\na) r = 3 cm\nb) r = 5 cm\nc) r = 7 cm", "math"),
         (
             "Find the kinetic energy of each object.\na) 2 kg at 3 m/s\nb) 5 kg at 4 m/s\n"
