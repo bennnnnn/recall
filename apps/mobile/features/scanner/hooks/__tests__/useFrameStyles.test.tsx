@@ -6,7 +6,7 @@ import { renderHook } from "@testing-library/react-native";
 import type { SharedValue } from "react-native-reanimated";
 
 import { useFrameStyles } from "@/features/scanner/hooks/useFrameStyles";
-import type { ScanRegion } from "@/lib/math/scannerRegion";
+import type { ScanRegion } from "@/features/scanner/model/scannerRegion";
 
 const W = 400;
 const H = 800;

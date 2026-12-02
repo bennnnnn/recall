@@ -17,7 +17,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 
-import { MediaLoadRetry } from "@/components/MediaLoadRetry";
+import { MediaLoadRetry } from "@/features/attachments/components/MediaLoadRetry";
 import { useAuthToken } from "@/contexts/AuthContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import {
@@ -36,7 +36,7 @@ import {
   pinchScale,
 } from "@/features/attachments/model/imageZoom";
 import { getSessionGeneration } from "@/lib/auth/session";
-import { fitImageToStage } from "@/lib/fitImageToStage";
+import { fitImageToStage } from "@/features/attachments/model/fitImageToStage";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
 import { useTheme } from "@/lib/theme/colors";
 import { useLatestRef } from "@/lib/latestRef";

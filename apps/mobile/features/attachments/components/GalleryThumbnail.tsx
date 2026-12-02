@@ -3,7 +3,7 @@ import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
 
 import { Icon } from "@/ui/icons/Icon";
-import { MediaLoadRetry } from "@/components/MediaLoadRetry";
+import { MediaLoadRetry } from "@/features/attachments/components/MediaLoadRetry";
 import { useAuthToken } from "@/contexts/AuthContext";
 import { attachmentRecordExists } from "@/lib/api";
 import {

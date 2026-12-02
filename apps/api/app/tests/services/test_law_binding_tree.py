@@ -1,7 +1,7 @@
 """The checked expression as a JSON tree, and the shared cases the phone's evaluator agrees on.
 
 ``docs/fixtures/formula_tree_cases.json`` holds trees, values and the server's result
-(``null``: no number); ``apps/mobile/lib/formula/tree.ts`` must give the same. To accept
+(``null``: no number); ``apps/mobile/lib/money/formulaTree.ts`` must give the same. To accept
 an intended change, regenerate the file:
 
     UPDATE_FORMULA_TREE_FIXTURE=1 uv run pytest app/tests/services/test_law_binding_tree.py
@@ -32,7 +32,7 @@ FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "formula_t
 _PLAIN = Notation(constants={}, number=lambda value: f"{value:g}")
 _ABOUT = (
     "Formula trees and their values, held by the server (apps/api/app/services/law_binding/"
-    "expression.py, to_tree) and the phone (apps/mobile/lib/formula/tree.ts) to one result; "
+    "expression.py, to_tree) and the phone (apps/mobile/lib/money/formulaTree.ts) to one result; "
     "null is no number. Written by the server test with UPDATE_FORMULA_TREE_FIXTURE=1; see "
     "docs/money.md."
 )

@@ -62,7 +62,7 @@ import {
   composerShowsSend,
 } from "@/features/chat/model/composerLogic";
 import { pasteClipboardText } from "@/lib/clipboard";
-import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/draftSlots";
+import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/keyboard/draftSlots";
 import { Space } from "@/lib/theme/space";
 import { useTheme } from "@/lib/theme/colors";
 import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";

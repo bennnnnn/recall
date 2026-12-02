@@ -3,7 +3,7 @@ import {
   MATH_PAD_KEYS,
   type MathKeyboardGroup,
   type MathKeyboardSymbol,
-} from "@/lib/math/keyboardCatalog";
+} from "@/lib/math/keyboard/catalog";
 
 export type PadCell =
   | { kind: "insert"; spec: MathKeyboardSymbol }

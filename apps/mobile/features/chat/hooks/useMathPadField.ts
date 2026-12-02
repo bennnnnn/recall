@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, type RefObject } from "react";
 import { AccessibilityInfo, Keyboard, Platform, type TextInputInstance } from "react-native";
 
 import { useLatestRef } from "@/lib/latestRef";
-import { symbolA11yLabel, type MathKeyboardSymbol } from "@/lib/math/keyboardCatalog";
+import { symbolA11yLabel, type MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 
 /** The composer field's side of the maths pad. */
 type MathPadField = {

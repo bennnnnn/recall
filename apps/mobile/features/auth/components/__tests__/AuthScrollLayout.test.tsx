@@ -1,7 +1,7 @@
 import { Text } from "react-native";
 import { render } from "@testing-library/react-native";
 
-import { AUTH_COLUMN_MAX_WIDTH, AuthScrollLayout } from "@/components/AuthScrollLayout";
+import { AUTH_COLUMN_MAX_WIDTH, AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 12, bottom: 20, left: 0, right: 0 }),

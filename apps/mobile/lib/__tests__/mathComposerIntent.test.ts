@@ -1,4 +1,4 @@
-import { textLooksLikeMath } from "@/lib/math/composerIntent";
+import { textLooksLikeMath } from "@/lib/math/keyboard/composerIntent";
 
 describe("textLooksLikeMath", () => {
   it("detects latex, glyphs, and homework verbs", () => {

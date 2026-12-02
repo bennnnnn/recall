@@ -4,7 +4,7 @@
  * `apps/api/app/modules/math/solve/unicode_normalize.py`.
  */
 
-import { nativeEditRange } from "@/lib/math/composerChange";
+import { nativeEditRange } from "@/lib/math/keyboard/composerChange";
 import { formatMathExpr } from "@/lib/math/formatInput";
 import { isMathLike } from "@/lib/math/normalizeImplicit";
 import { normalizeUnicodeScripts } from "@/lib/unicodeSupSub";

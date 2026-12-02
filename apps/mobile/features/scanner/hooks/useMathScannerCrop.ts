@@ -23,7 +23,7 @@ import {
   scaleScanRegion,
   translateScanRegion,
   zoomFromPinch,
-} from "@/lib/math/scannerRegion";
+} from "@/features/scanner/model/scannerRegion";
 import { useFrameHandleStyles, useFrameStyles } from "@/features/scanner/hooks/useFrameStyles";
 
 const ZOOM_PUSH_DELTA = 0.02;

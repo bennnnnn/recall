@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { MathConverterUnitSheet } from "@/features/chat/components/MathConverterUnitSheet";
 import { KEY_FONT_SCALE_MAX, MathKey } from "@/features/chat/components/MathKey";
 import { selection as hapticSelection } from "@/lib/haptics";
-import { PAD_GAP } from "@/lib/math/keyboardPad";
+import { PAD_GAP } from "@/lib/math/keyboard/pad";
 import { Space } from "@/lib/theme/space";
 import { Radius } from "@/lib/theme/radius";
 import { Theme, useTheme } from "@/lib/theme/colors";

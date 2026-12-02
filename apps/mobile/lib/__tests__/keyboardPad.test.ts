@@ -5,8 +5,8 @@ import {
   TAB_ROW_HEIGHT,
   mathPadHeight,
   padKeyHeight,
-} from "@/lib/math/keyboardPad";
-import { PAD_ROWS } from "@/lib/math/keyboardPages";
+} from "@/lib/math/keyboard/pad";
+import { PAD_ROWS } from "@/lib/math/keyboard/pages";
 
 describe("math pad height", () => {
   it("never leaves a key under 44pt", () => {

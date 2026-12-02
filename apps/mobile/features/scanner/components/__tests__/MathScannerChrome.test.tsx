@@ -6,7 +6,7 @@ import {
   SCANNER_SHUTTER_PX,
   SCANNER_SUBJECT_SWITCHER_PX,
   SCANNER_SUBJECT_TAB_PX,
-} from "@/lib/math/scannerRegion";
+} from "@/features/scanner/model/scannerRegion";
 import { Space } from "@/lib/theme/space";
 
 const INSETS = { top: 47, bottom: 34, left: 0, right: 0 };

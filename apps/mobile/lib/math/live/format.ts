@@ -13,7 +13,7 @@
 import type { LiveResult, LiveValue } from "@/lib/math/live/evaluate";
 import { terminatingDecimal, toNumber, type Rational } from "@/lib/math/live/rational";
 import type { LiveBranch } from "@/lib/math/live/signs";
-import { spacedDraftMath } from "@/lib/math/draftText";
+import { spacedDraftMath } from "@/lib/math/keyboard/draftText";
 import { spokenFormula } from "@/lib/math/spokenFormula";
 
 export type LiveAnswer = {

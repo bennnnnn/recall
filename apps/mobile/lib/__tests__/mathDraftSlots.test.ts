@@ -1,6 +1,6 @@
-import { findDraftNodes } from "@/lib/math/draftNodes";
-import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/draftSlots";
-import { MATH_KEYBOARD_SYMBOLS, spliceMathInsert } from "@/lib/math/keyboardSymbols";
+import { findDraftNodes } from "@/lib/math/keyboard/draftNodes";
+import { caretAfterExpression, spliceMathBackspace } from "@/lib/math/keyboard/draftSlots";
+import { MATH_KEYBOARD_SYMBOLS, spliceMathInsert } from "@/lib/math/keyboard/symbols";
 
 /** A draft with its caret marked `‸`, and back. */
 const mark = ({ text, selection }: { text: string; selection: { start: number } }) =>

@@ -16,7 +16,7 @@ const OWNER = "lib/fence/scan.ts";
 const ALLOWED: Record<string, string> = {
   'lib/markdown/preprocessTables.ts: if (line.startsWith("```", i)) {':
     "drops a ```lang token left inside a table cell; no fence is read",
-  "lib/math/pasteNormalize.ts: return trimmed.replace(/```math\\n([\\s\\S]*?)```/gi, (_m, body: string) => {":
+  "lib/math/keyboard/pasteNormalize.ts: return trimmed.replace(/```math\\n([\\s\\S]*?)```/gi, (_m, body: string) => {":
     "the user's paste in the composer, where a closer glued to the last line still ends it",
 };
 

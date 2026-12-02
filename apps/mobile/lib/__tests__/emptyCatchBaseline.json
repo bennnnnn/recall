@@ -45,7 +45,7 @@
   "lib/cache/staleResource.ts": 1,
   "lib/datetime/phoneClock.ts": 2,
   "lib/auth/deviceSession.ts": 1,
-  "lib/exportData.ts": 1,
+  "features/account/model/exportData.ts": 1,
   "lib/storage/filePrefs.ts": 2,
   "lib/auth/google.ts": 1,
   "lib/haptics.ts": 2,

@@ -6,8 +6,8 @@ import {
   templateAround,
   type DraftNode,
   type DraftTemplate,
-} from "@/lib/math/draftNodes";
-import { caretInGroup, type LatexGroup, type TextSelection } from "@/lib/math/keyboardSymbols";
+} from "@/lib/math/keyboard/draftNodes";
+import { caretInGroup, type LatexGroup, type TextSelection } from "@/lib/math/keyboard/symbols";
 import { readGroup } from "@/lib/math/latexGroups";
 
 /** Caret just after an opening `$` so the next insert/delete is at the front. */
