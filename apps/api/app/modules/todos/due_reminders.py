@@ -242,8 +242,9 @@ async def _next_occurrences(
     rows = await session.execute(
         select(User.id, User.timezone).where(User.id.in_({s.user_id for s in recurring}))
     )
-    # SQLAlchemy 2.1 deprecates Result.tuples(): a Row unpacks as its typed tuple.
-    zones: dict[UUID, str | None] = {user_id: zone for user_id, zone in rows}
+    # SQLAlchemy 2.1 deprecates Result.tuples(): each Row is its typed tuple. Never
+    # dict(rows): a Result has keys(), so dict() would read it as a mapping.
+    zones: dict[UUID, str | None] = dict(rows.all())
     advances: list[tuple[TodoScheduleSnapshot, datetime]] = []
     for snapshot in recurring:
         rule, due = snapshot.recurrence_rule, snapshot.due_at
