@@ -46,7 +46,10 @@ def test_a_form_written_differently_is_the_same_law(form: str, law: str) -> None
         (r"100 (\frac{1}{2})^{n}", r"\left(\frac{1}{2}\right)^{n}"),
         (r"\frac{v_0^2}{2g}", r"h_0 + \frac{v_0^2}{2g}"),
         # Outside the reader's grammar: no answer, never a guess.
-        (r"v_i t + \tfrac{1}{2}at^2", r"\int_0^t |v_i+a\tau|\,d\tau"),
+        (r"v_i t + \tfrac{1}{2}at^2", r"\int_0^t (v_i+a\tau)\,d\tau"),
+        # A size is never the signed law, though every positive sample agrees (review of
+        # #2680).
+        (r"|v_i t + \tfrac{1}{2}at^2|", r"v_i t + \tfrac{1}{2}at^2"),
     ],
 )
 def test_a_different_form_is_not_the_same_law(form: str, law: str) -> None:

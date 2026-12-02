@@ -27,6 +27,7 @@ from app.modules.chat.turn_prep.clauses import (
     Clause,
     Cut,
     RequestSplit,
+    asks_of_own_plan,
     leans_on_definite,
     points_back,
     request_body,
@@ -131,12 +132,13 @@ def _keeps_cut(
     clause: Clause, kind: PartKind, last: Clause, last_kind: PartKind, *, chemistry_enabled: bool
 ) -> bool:
     """A strong cut stands. A weaker one never splits one subject ("the weather in Paris
-    and the best museum in Paris"), nor a physics problem from what it asks. It
-    stands for a request another path owns, or an open question after one ("switch to
-    dark mode and tell me a joke"). Two open questions need a sentence or comma between
-    them and a later one that stands on its own words: "what should I pack" and "who
-    scored the goals" lean on the question before. An order about the answer ("Give your
-    answer in m/s") asks nothing: it is the question's before it (``answer_form``)."""
+        and the best museum in Paris"), nor a physics problem from what it asks. It
+        stands for a request another path owns, or an open question after one ("switch to
+        dark mode and tell me a joke"). Two open questions need a sentence or comma between
+        them and a later one that stands on its own words: "what should I pack" and "who
+        scored the goals" lean on the question before, and so does a question about the asker's own
+    thing after what they want ("… What will my monthly payment be?"). An order about the answer ("Give your
+        answer in m/s") asks nothing: it is the question's before it (``answer_form``)."""
     if orders_the_answer(request_body(clause.text)):
         return False
     if clause.cut == Cut.STRONG:
@@ -156,7 +158,11 @@ def _keeps_cut(
         return True
     if clause.cut == Cut.AND:
         return False
-    return len(clause.topics) >= _MIN_OWN_TOPICS and not leans_on_definite(clause.text)
+    return (
+        len(clause.topics) >= _MIN_OWN_TOPICS
+        and not leans_on_definite(clause.text)
+        and not asks_of_own_plan(clause.text, last.text)
+    )
 
 
 @reading(declined=lambda text, **_: single_plan(text))

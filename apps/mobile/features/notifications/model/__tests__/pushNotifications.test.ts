@@ -46,9 +46,9 @@ jest.mock("@/lib/expoRuntime", () => ({
 
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableWarning: jest.fn() }));
 
-/** The file prefs `lib/syncRecords.ts` keeps, which outlive a cold start. */
+/** The file prefs `lib/storage/syncRecords.ts` keeps, which outlive a cold start. */
 const mockSyncRecords = new Map<string, { account: string; variant: string; at: number }>();
-jest.mock("@/lib/syncRecords", () => ({
+jest.mock("@/lib/storage/syncRecords", () => ({
   recentSyncAt: jest.fn(async (kind: string, account: string, maxAgeMs: number, variant = "") => {
     const record = mockSyncRecords.get(kind);
     if (!record || record.account !== account || record.variant !== variant) return null;

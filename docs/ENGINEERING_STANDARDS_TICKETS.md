@@ -39,7 +39,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 | 2 | "Not a picture" word lists | 6: three lists in the API (`gen_intent_words.py` ×2, `lookup_intent.py`) and three on the phone | ES-02 |
 | 3 | Image generation and photo lookup intent | API `modules/images/gen_intent*.py`, `lookup_intent.py`; phone `features/images/model/imageGenIntent*.ts`, `imageLookupIntent.ts` (1,242 phone lines) | ES-05 |
 | 4 | Reply presentation: calculation rows, inline boundaries, inline code, REPL transcripts | API `modules/chat/*.py`; phone `lib/markdown/*.ts` (913 phone lines), with no shared fixture | ES-06 |
-| 5 | "What time is it?" detection | API `services/time_context.py`; phone `lib/timeQuestion.ts` (already drifted) | ES-04 |
+| 5 | "What time is it?" detection | API `services/time_context.py`; phone `lib/datetime/timeQuestion.ts` (already drifted) | ES-04 |
 | 6 | Geo and location intent | API `modules/web_search/patterns.py`; phone `lib/localPlacesQuery.ts` | ES-07 |
 | 7 | Plot expression semantics | SymPy on the API; `lib/math/graphExpr.ts` on the phone | ES-07 |
 | 8 | Model catalog, prices and quota multipliers | `models/model_catalog.py`; `lib/modelCatalogFallback.ts` | ES-08 |
@@ -155,7 +155,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 ### ES-04 — Delete the phone's "what time is it?" classifier (already drifted)
 
 - **Status:** done (the clock card reads the reply; IANA zones only).
-- **Problem:** `lib/timeQuestion.ts:2-30` copies `services/time_context.py:13-40` and
+- **Problem:** `lib/datetime/timeQuestion.ts:2-30` copies `services/time_context.py:13-40` and
   `is_time_question` (:497). The copies have drifted: the server normalizes curly apostrophes and
   courtesy prefixes first (`_normalize_now_ask`, :151), and the phone does not. The server answers
   "what’s the time?" (iOS smart punctuation) as a local time question; the phone regex needs a

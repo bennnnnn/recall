@@ -3,7 +3,7 @@
  * preference, so a simulator build without Keychain entitlements keeps it.
  */
 
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 const hapticsPref = createFilePref(
   "recall.haptics.txt",

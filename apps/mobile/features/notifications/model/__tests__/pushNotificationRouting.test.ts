@@ -18,7 +18,7 @@ jest.mock("@/lib/auth", () => ({
   getSessionGeneration: () => 1,
 }));
 
-jest.mock("@/lib/cache/cacheFile", () => ({
+jest.mock("@/lib/storage/cacheFile", () => ({
   cacheFile: () => ({ read: async () => null, write: async () => undefined, clear: async () => undefined }),
 }));
 
@@ -44,7 +44,7 @@ jest.mock("react-native", () => ({
   AppState: { addEventListener: () => ({ remove: jest.fn() }) },
 }));
 
-jest.mock("@/lib/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn() }));
+jest.mock("@/lib/storage/syncRecords", () => ({ recentSyncAt: jest.fn(), recordSync: jest.fn() }));
 
 import * as Notifications from "expo-notifications";
 
