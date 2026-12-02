@@ -1,6 +1,6 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 import { TextField } from "../TextField";
 
 describe("TextField", () => {

@@ -3,9 +3,9 @@ import { StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { reportBoundaryError } from "@/lib/sentry";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = {
   /** The row's list key: a reused row showing another message starts clean. */

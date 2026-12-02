@@ -4,7 +4,7 @@ import { matchFont } from "@shopify/react-native-skia";
 
 import { useFigureFont } from "@/components/rich/skia/figureFont";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 const spacing = () => ({ setSubpixel: jest.fn(), setLinearMetrics: jest.fn() });
 /** A face that draws: "0" has a glyph. */

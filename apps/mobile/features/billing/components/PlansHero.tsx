@@ -6,8 +6,8 @@
 import { useMemo } from "react";
 import { Image, StyleSheet, View } from "react-native";
 
-import { Radius } from "@/lib/radius";
-import { Theme, useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 const ART = require("@/assets/images/plans-art.jpg") as number;
 

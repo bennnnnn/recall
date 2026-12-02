@@ -22,7 +22,7 @@ import {
   MATH_SIZE1_FONT,
   MATH_SYMBOL_FONT,
   MATH_VARIABLE_FONT,
-} from "@/lib/fonts";
+} from "@/lib/theme/fonts";
 
 export const APP_FONT_FACES: Record<string, FontSource> = {
   [CODE_FONT]: require("@/assets/fonts/SpaceMono-Regular.ttf"),

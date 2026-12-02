@@ -9,9 +9,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /** Private-use mark so the caret can sit inside the last streaming text run. */
 export const STREAM_CARET = "\uE010";

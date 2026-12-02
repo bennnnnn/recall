@@ -5,8 +5,8 @@ import { bundleHtmlPreview, type PreviewFile } from "@/lib/preview/htmlPreviewBu
 import { HtmlPreviewFilesProvider } from "@/lib/preview/htmlPreviewFiles";
 import { openHtmlInBrowser } from "@/lib/preview/openHtmlPreview";
 
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => actual.lightTheme };
 });
 jest.mock("@/lib/codeTokenize", () => ({

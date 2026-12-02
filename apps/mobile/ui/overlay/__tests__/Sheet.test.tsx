@@ -9,8 +9,8 @@ import {
 } from "react-native";
 
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
-import { Layer } from "@/lib/layer";
-import { Space } from "@/lib/space";
+import { Layer } from "@/lib/theme/layer";
+import { Space } from "@/lib/theme/space";
 
 import { floatingSheetBottomMargin, Sheet, SheetCover } from "../Sheet";
 
@@ -23,7 +23,7 @@ jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

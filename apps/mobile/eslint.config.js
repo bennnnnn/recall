@@ -100,7 +100,7 @@ const DOMAIN_LIB_LEAF = [
 
 /**
  * Domain graphics (math layout, diagrams, plots) and the type scale itself keep raw
- * numbers and colors. Everything else uses lib/type, lib/space, lib/radius,
+ * numbers and colors. Everything else uses lib/theme/type, lib/theme/space, lib/theme/radius,
  * ui/icons/sizes and the theme.
  */
 const RAW_DESIGN_VALUES_ALLOWED = [
@@ -113,29 +113,29 @@ const RAW_DESIGN_VALUES_ALLOWED = [
   "lib/graphic.ts",
   // Vega specs for the chart WebView: a pie slice's label is Vega text, not React Native.
   "lib/chart/presentation.ts",
-  "lib/type.ts",
+  "lib/theme/type.ts",
 ];
 
 const DESIGN_TOKEN_RULES = [
   {
     selector: "Property[key.name='fontSize'][value.raw=/^\\d/]",
     message:
-      "Use a Type role from lib/type.ts. Raw font sizes belong in that file, or in domain graphics.",
+      "Use a Type role from lib/theme/type.ts. Raw font sizes belong in that file, or in domain graphics.",
   },
   {
     selector: "Property[key.name='fontWeight']",
     message:
-      "Use Weight from lib/type.ts (`...Weight.bold`). It sets the system face with its weight, so every weight comes from one scale.",
+      "Use Weight from lib/theme/type.ts (`...Weight.bold`). It sets the system face with its weight, so every weight comes from one scale.",
   },
   {
     selector:
       "Property[key.name=/^(padding|margin|gap|paddingHorizontal|paddingVertical|marginHorizontal|marginVertical|paddingTop|paddingBottom|paddingLeft|paddingRight|marginTop|marginBottom|marginLeft|marginRight|rowGap|columnGap)$/][value.raw=/^(?!0$|1$|2$)\\d*\\.?\\d+$/]",
-    message: "Use a Space token from lib/space.ts. 0, 1, and 2 may stay raw.",
+    message: "Use a Space token from lib/theme/space.ts. 0, 1, and 2 may stay raw.",
   },
   {
     selector:
       "Property[key.name=/^(borderRadius|borderTopLeftRadius|borderTopRightRadius|borderBottomLeftRadius|borderBottomRightRadius|borderTopStartRadius|borderTopEndRadius|borderBottomStartRadius|borderBottomEndRadius)$/][value.raw=/^(?!0$|1$|2$)\\d*\\.?\\d+$/]",
-    message: "Use a Radius token from lib/radius.ts. 0, 1, and 2 may stay raw.",
+    message: "Use a Radius token from lib/theme/radius.ts. 0, 1, and 2 may stay raw.",
   },
   {
     selector:
@@ -155,7 +155,7 @@ const RAW_COLOR_RULES = [
   {
     selector: "Literal[value=/^(#([0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|(rgb|hsl)a?\\(.*)$/]",
     message:
-      "Use a theme color (withAlpha for a tint). Neutral shadow ink is SHADOW_COLOR in lib/shadow.ts; palettes are listed in eslint.config.js.",
+      "Use a theme color (withAlpha for a tint). Neutral shadow ink is SHADOW_COLOR in lib/theme/shadow.ts; palettes are listed in eslint.config.js.",
   },
   {
     selector: "Literal[value=/^(white|black|red|green|blue|gray|grey|silver|yellow|orange|purple|pink)$/i]",
@@ -284,9 +284,9 @@ const recallRules = {
 
 /** Palettes and drawn data keep their own colors. */
 const RAW_COLORS_ALLOWED = [
-  "lib/theme.ts",
-  "lib/accent.ts",
-  "lib/shadow.ts",
+  "lib/theme/colors.ts",
+  "lib/theme/accent.ts",
+  "lib/theme/shadow.ts",
   // Syntax colors, one set per scheme.
   "lib/codeHighlight.ts",
   // Scene data: CPK atom colors, the fluid tint.

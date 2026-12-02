@@ -6,8 +6,8 @@ A mobile learning app that helps with everything: learn any subject (maths, phys
 
 | Tree | Lines | Notes |
 |------|-------|-------|
-| `apps/api/app` | ~168k Python | ~290k with tests |
-| `apps/mobile` | ~100k TS/TSX | ~157k with tests; vendor inlined separately |
+| `apps/api/app` | ~315k Python | ~600k with tests |
+| `apps/mobile` | ~143k TS/TSX | ~277k with tests; vendor inlined separately |
 
 Do not review or extend the app from the historical MVP screen list. Use **Domain catalog** and **Seams**.
 

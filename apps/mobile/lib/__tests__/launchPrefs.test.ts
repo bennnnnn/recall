@@ -1,9 +1,9 @@
 import * as SecureStore from "expo-secure-store";
 
-import { resetAccentPreferenceForTest } from "@/lib/accentPrefs";
-import * as accentRuntime from "@/lib/accentRuntime";
-import { resetAppearancePreferenceForTest } from "@/lib/appearancePrefs";
-import { getAppearancePreferenceSnapshot, resetAppearanceRuntimeForTest } from "@/lib/appearanceRuntime";
+import { resetAccentPreferenceForTest } from "@/lib/theme/accentPrefs";
+import * as accentRuntime from "@/lib/theme/accentRuntime";
+import { resetAppearancePreferenceForTest } from "@/lib/theme/appearancePrefs";
+import { getAppearancePreferenceSnapshot, resetAppearanceRuntimeForTest } from "@/lib/theme/appearanceRuntime";
 import i18n from "@/lib/i18n";
 import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 

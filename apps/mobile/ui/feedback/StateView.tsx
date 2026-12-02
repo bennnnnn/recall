@@ -6,9 +6,9 @@ import { Button } from "../controls/Button";
 import type { IconName } from "../icons/names";
 import { IconSize } from "../icons/sizes";
 import { tap } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = {
   variant: "loading" | "error" | "empty";

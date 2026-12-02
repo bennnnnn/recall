@@ -4,7 +4,7 @@ import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import type { ChatScreenStyles } from "@/features/chat/components/chatScreenStyles";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
 

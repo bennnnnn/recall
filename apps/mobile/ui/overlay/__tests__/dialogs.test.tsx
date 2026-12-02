@@ -4,10 +4,10 @@ import { Alert, Linking } from "react-native";
 import { DialogHost } from "../DialogHost";
 import { alertDialog, confirmDialog, offerSettings, type SettingsPermission } from "../dialogs";
 import en from "@/lib/i18n/en.json";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

@@ -1,8 +1,8 @@
 import { Platform, type TextStyle } from "react-native";
 
-import { Weight } from "@/lib/type";
+import { Weight } from "@/lib/theme/type";
 
-/** Space Mono (assets/fonts/SpaceMono-Regular.ttf). Registered at launch with the other faces (`lib/appFonts.ts`). */
+/** Space Mono (assets/fonts/SpaceMono-Regular.ttf). Registered at launch with the other faces (`lib/theme/appFonts.ts`). */
 export const CODE_FONT = "SpaceMono";
 
 /**

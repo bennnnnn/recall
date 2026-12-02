@@ -3,7 +3,7 @@
  * component tests that check a pair as it is drawn.
  */
 
-import { ACCENT_OPTIONS } from "@/lib/accent";
+import { ACCENT_OPTIONS } from "@/lib/theme/accent";
 
 /** Normal-size text (WCAG AA). */
 export const AA = 4.5;

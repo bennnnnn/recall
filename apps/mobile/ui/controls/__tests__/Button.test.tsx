@@ -1,8 +1,8 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { ACCENTS } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
+import { ACCENTS } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
 
 import { Button } from "../Button";
 
@@ -58,7 +58,7 @@ describe("Button", () => {
   });
 
   it("has a media pill: white with black ink, for chrome over a photo", async () => {
-    const { lightTheme } = jest.requireActual("@/lib/theme") as typeof import("@/lib/theme");
+    const { lightTheme } = jest.requireActual("@/lib/theme/colors") as typeof import("@/lib/theme/colors");
     const view = await render(<Button title="Share" variant="media" onPress={jest.fn()} />);
     expect(view.getByRole("button", { name: "Share" })).toHaveStyle({
       backgroundColor: lightTheme.onMedia,

@@ -7,7 +7,7 @@ import { findLayouts, layoutProblems } from "./layoutChecks";
 import { expectFormulaBox, readLine, type Element } from "./support/mathInk";
 import { fixImplicitExponents } from "@/lib/math/normalizeImplicit";
 import { parseSimpleLatex } from "@/lib/math/text";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 function laidOut(latex: string, fontSize = 16) {
   const layout = layoutMath(parseSimpleLatex(fixImplicitExponents(latex.trim())), fontSize);

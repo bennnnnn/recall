@@ -2,7 +2,7 @@ import { memo, useId } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 import Svg, { Circle, Ellipse, Path, Polygon, Polyline, Rect } from "react-native-svg";
 
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 import { CUSTOM_GLYPHS, type CustomGlyph } from "./custom";
 import { GLYPHS, type GlyphNode, type LucideIconName } from "./glyphs.generated";

@@ -3,8 +3,8 @@ import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "reac
 import { GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 
 import { reportFailure } from "@/lib/sentry";
-import { shadowElevated } from "@/lib/shadow";
-import { useTheme } from "@/lib/theme";
+import { shadowElevated } from "@/lib/theme/shadow";
+import { useTheme } from "@/lib/theme/colors";
 
 /** Whether this phone draws Liquid Glass (iOS 26 and later); asked once. */
 const LIQUID_GLASS = (() => {

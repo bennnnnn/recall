@@ -6,13 +6,13 @@ import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import { CountBadge } from "@/ui/feedback/CountBadge";
-import { Theme, useTheme } from "@/lib/theme";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { formatScrollAwayBadge } from "@/features/chat/model/scrollLogic";
 import { tap } from "@/lib/haptics";
 import { IconSize } from "@/ui/icons/sizes";
-import { Layer } from "@/lib/layer";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Layer } from "@/lib/theme/layer";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
 
 /** The round button as drawn. */

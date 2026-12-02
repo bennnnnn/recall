@@ -3,9 +3,9 @@ import { StyleSheet, Text, View } from "react-native";
 import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 
 import { ActionFeedbackProvider } from "@/contexts/ActionFeedbackContext";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 import { HeaderButton } from "@/ui/controls/HeaderButton";
 

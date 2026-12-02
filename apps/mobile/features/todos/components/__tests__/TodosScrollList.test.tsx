@@ -11,7 +11,7 @@ const mockCells: Cell[][] = [];
 const mockScroll = jest.fn();
 const mockPrepare = jest.fn();
 let mockReduceMotion = false;
-jest.mock("@/lib/reduceMotion", () => ({ useReduceMotion: () => mockReduceMotion }));
+jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => mockReduceMotion }));
 
 // The shared stand-in, which draws every cell, keeping the cells it was given and
 // answering scrollToIndex through its ref.

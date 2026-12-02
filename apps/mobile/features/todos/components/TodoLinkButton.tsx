@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { tap } from "@/lib/haptics";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import { Button } from "@/ui/controls/Button";
 
 /** The router loads on the tap: every reply bubble draws this file, few press it. */

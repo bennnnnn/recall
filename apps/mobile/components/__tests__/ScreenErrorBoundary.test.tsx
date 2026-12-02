@@ -10,10 +10,10 @@ import { act, fireEvent, renderRouter, screen } from "expo-router/testing-librar
 
 import { ScreenErrorBoundary } from "@/components/ScreenErrorBoundary";
 import { SCHEME_ACCENTS } from "@/lib/__tests__/support/contrast";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
-import { resetAppearanceRuntimeForTest, setAppearancePreferenceSnapshot } from "@/lib/appearanceRuntime";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { resetAppearanceRuntimeForTest, setAppearancePreferenceSnapshot } from "@/lib/theme/appearanceRuntime";
 import { reportBoundaryError } from "@/lib/sentry";
-import { themeFor } from "@/lib/theme";
+import { themeFor } from "@/lib/theme/colors";
 
 jest.mock("@/lib/sentry", () => ({ reportBoundaryError: jest.fn() }));
 // What the router reads from `expo`: no splash screen, native views or Liquid Glass here.

@@ -20,7 +20,7 @@ import { holdsWideFormula } from "@/components/rich/mathColumn";
 import { markdownHasNestedMathView } from "@/lib/markdown/preprocess";
 import { isHeavyInlineMath } from "@/lib/math/fenceRetag";
 import { mathRunLineHeight } from "@/lib/math/text";
-import { Italic } from "@/lib/type";
+import { Italic } from "@/lib/theme/type";
 
 /**
  * Stacked frac/sqrt and raised scripts are sized Views. A Text ancestor on

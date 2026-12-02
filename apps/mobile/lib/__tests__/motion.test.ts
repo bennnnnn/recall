@@ -1,4 +1,4 @@
-import { motionMs } from "@/lib/motionDuration";
+import { motionMs } from "@/lib/theme/motionDuration";
 
 describe("motionMs", () => {
   it("returns the duration when Reduce Motion is off", () => {

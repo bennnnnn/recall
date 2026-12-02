@@ -1,6 +1,6 @@
 import { isPlacedSearch } from "@/lib/markdown/replyLinks";
 import { citationAuthor, isStandaloneUrl } from "@/lib/richBlocks";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 export type AstNode = {
   key: string;

@@ -4,7 +4,7 @@ import { Text } from "react-native";
 import { InlineCode } from "@/components/markdown/InlineCode";
 import { hasRichMath, RichMathBody } from "@/components/rich/RichMathBody";
 import { parseInlineMarkdown } from "@/lib/markdown/inlineMarkdown";
-import { Italic, Weight } from "@/lib/type";
+import { Italic, Weight } from "@/lib/theme/type";
 
 type TextStyleProp = ComponentProps<typeof Text>["style"];
 

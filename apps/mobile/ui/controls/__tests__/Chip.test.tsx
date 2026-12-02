@@ -2,7 +2,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { Platform } from "react-native";
 
 import { selection, tap } from "@/lib/haptics";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 import { Chip } from "../Chip";
 
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn() }));

@@ -4,10 +4,10 @@ import { StyleSheet, Text, View } from "react-native";
 import { Icon } from "@/ui/icons/Icon";
 import { CopyButton } from "@/components/CopyButton";
 import type { IconName } from "@/ui/icons/names";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 

@@ -8,7 +8,7 @@
  */
 import type { ViewStyle } from "react-native";
 
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 /** Neutral shadow ink. Callers outside this file use the helpers or this constant. */
 const SHADOW_COLOR = "#000";

@@ -46,7 +46,7 @@ jest.mock("@/lib/auth", () => ({
   CorruptSessionError: class CorruptSessionError extends Error {},
 }));
 jest.mock("@/lib/cachedModels", () => ({ readCachedModels: jest.fn(async () => null), writeCachedModels: jest.fn() }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));
