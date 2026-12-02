@@ -23,6 +23,15 @@ function dimensionLabel(explicit: string | undefined, value: number, unit: strin
 }
 
 /**
+ * A given angle (a sector's), as the question gave it: the rounding rule leaves a given as the
+ * user wrote it and adds no zero ("72.5°", never "72.50°"). Six significant figures, like the
+ * server's own `f"{theta_deg:g}°"` label, so a degree value worked from radians stays short.
+ */
+function givenAngleLabel(deg: number): string {
+  return Number.isFinite(deg) ? `${Number(deg.toPrecision(6))}°` : "";
+}
+
+/**
  * Format a measurement the server already solved. An omitted value stays
  * blank — the diagram must not invent area, hypotenuse, or circumference.
  */
@@ -129,7 +138,7 @@ export function computeSectorLabels(spec: SectorSpec): Record<string, string> {
   const unit = spec.unit ?? "cm";
   return {
     radius: dimensionLabel(spec.labels?.radius, spec.radius, unit),
-    angle: spec.labels?.angle ?? formatAngleDeg(spec.angle_deg),
+    angle: spec.labels?.angle ?? givenAngleLabel(spec.angle_deg),
     arc_length: measurementLabel(spec.labels?.arc_length, spec.arc_length, unit, "", 2, true),
     area: measurementLabel(spec.labels?.area, spec.area, unit, "²", 2, true),
     perimeter: measurementLabel(spec.labels?.perimeter, spec.perimeter, unit, "", 2, true),

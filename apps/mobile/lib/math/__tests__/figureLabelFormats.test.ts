@@ -55,16 +55,18 @@ describe("a figure's angle", () => {
     expect(formatAngleDeg(deg)).toBe(text);
   });
 
-  it("labels a rectangle's and a sector's angle the same way", () => {
+  it("rounds a worked angle by the rule and keeps a given one as written", () => {
     const rectangle = computeRectangleLabels({ type: "rectangle", width: 4, height: 3, angle_deg: 36.87 });
     const square = computeRectangleLabels({ type: "rectangle", width: 3, height: 3, angle_deg: 45 });
     const sector = computeSectorLabels({ type: "sector", radius: 2, angle_deg: 57.29577951308232 });
     const quarter = computeSectorLabels({ type: "sector", radius: 2, angle_deg: 90 });
-    expect([rectangle.angle, square.angle, sector.angle, quarter.angle]).toEqual([
+    const given = computeSectorLabels({ type: "sector", radius: 2.5, angle_deg: 72.5 });
+    expect([rectangle.angle, square.angle, sector.angle, quarter.angle, given.angle]).toEqual([
       "36.87°",
       "45°",
-      "57.30°",
+      "57.2958°",
       "90°",
+      "72.5°",
     ]);
   });
 
