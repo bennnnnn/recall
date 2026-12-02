@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.modules.physics.catalog.spring import OTHER_PENDULUMS
 from app.modules.physics.motion import ROLLING_BODY_MARKER
 from app.services.law_binding.spec import Binding, FormulaSpec, formula, var
 
@@ -320,7 +321,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("meter / second",),
             inputs=(frozenset({"L", "angle", "g"}), frozenset({"L", "angle", "g", "m"})),
             cues=("pendulum", "swing"),
-            excludes=("conical", "horizontal circle", "period", "frequency"),
+            excludes=(*OTHER_PENDULUMS, "horizontal circle", "period", "frequency"),
             nonnegative=True,
         ),
     ),

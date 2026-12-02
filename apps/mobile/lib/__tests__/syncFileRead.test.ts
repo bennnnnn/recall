@@ -1,4 +1,4 @@
-import { readTextFileSync } from "@/lib/syncFileRead";
+import { readTextFileSync } from "@/lib/storage/syncFileRead";
 
 const mockFiles = new Map<string, string>();
 let mockBroken = false;

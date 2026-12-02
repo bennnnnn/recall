@@ -16,7 +16,8 @@ import { getSessionGeneration } from "@/lib/auth";
 import { readCachedModels, writeCachedModels } from "@/lib/cachedModels";
 import { MODEL_CATALOG_FALLBACK } from "@/lib/modelCatalogFallback";
 import { shouldRefreshModels } from "@/lib/modelRefresh";
-import { FOREGROUND_STALE_MS, useOnForeground } from "@/lib/foregroundRefresh";
+import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
+import { useOnForeground } from "@/lib/foregroundRefresh";
 import { hasPlanFeature } from "@/lib/plan";
 
 const AUTO_MODEL_ID = "auto";

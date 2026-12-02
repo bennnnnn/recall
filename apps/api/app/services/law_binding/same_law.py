@@ -102,11 +102,19 @@ def _close(left: float, right: float) -> bool:
 
 
 def same_function(form: str, law: str) -> bool:
-    """``form`` is ``law`` written another way: equal for every value of their symbols."""
+    """``form`` is ``law`` written another way: equal for every value of their symbols. A
+    size (``|ut + ½at²|``) is never the signed law, though the samples, all positive, agree
+    (review of #2680: a distance's ``s = |…|`` row went as the displacement law's)."""
+    if _takes_size(form) != _takes_size(law):
+        return False
     form_tree, law_side = _tree(form), _tree(law)
     if form_tree is None or law_side is None:
         return False
     return _always(form_tree, law_side, _close, {})
+
+
+def _takes_size(side: str) -> bool:
+    return "|" in side or r"\lvert" in side
 
 
 def as_percent(form: str, law: str) -> bool:

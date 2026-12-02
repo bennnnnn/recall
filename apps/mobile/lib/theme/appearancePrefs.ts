@@ -9,7 +9,7 @@ import {
   normalizeAppearancePreference,
   type AppearancePreference,
 } from "@/lib/theme/appearance";
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 const appearancePref = createFilePref<AppearancePreference>(
   "recall.appearance-preference.txt",

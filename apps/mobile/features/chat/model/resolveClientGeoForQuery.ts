@@ -2,7 +2,7 @@ import { getSessionGeneration } from "@/lib/auth";
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import { hasLocationPermission, requestDeviceGeo } from "@/lib/deviceLocation";
 import { isAmbiguousLocalPlacesQuery, isGeoQuery } from "@/lib/places/localPlacesQuery";
-import { recentSyncAt, recordSync } from "@/lib/syncRecords";
+import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 import { tokenSubject } from "@/lib/tokenSubject";
 import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";
 import type { Translate } from "@/lib/i18n/translate";

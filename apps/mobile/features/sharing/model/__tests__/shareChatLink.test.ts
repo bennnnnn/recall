@@ -15,7 +15,7 @@ jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (options: { title: string; message?: string }) => mockConfirm(options),
 }));
 // The phone's answer, kept in memory as its file would keep it.
-jest.mock("@/lib/filePrefs", () => ({
+jest.mock("@/lib/storage/filePrefs", () => ({
   createFilePref: () => ({
     get: async () => mockExplained === true,
     set: async (value: boolean) => {
