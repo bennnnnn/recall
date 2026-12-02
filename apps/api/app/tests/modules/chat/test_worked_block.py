@@ -725,6 +725,8 @@ def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> Non
             "51.3° north of west",
         ),
         (r"answer: F = 1.2\times10^{3} | 2 | s.f.", "F", r"1.2\times10^{3}", "2"),
+        (r"answer: v = 25.6 m/s | 51.3° | north of west", "v", "25.6 m/s", "51.3°"),
+        (r"answer: a = -9.8 m/s^2 | 2 | s.f.", "a", "-9.8 m/s^2", "2"),
         (r"answer: E = hf | 3.3\times10^{-19} J", "E", r"3.3\times10^{-19}", "J"),
         # The usual forms are read as before.
         (r"answer: x = 5 | m", "x", "5", "m"),
@@ -744,6 +746,8 @@ def test_a_value_with_its_unit_keeps_the_direction_after_it() -> None:
     record = read_record(r"answer: v = \frac{d}{t} | 5 m/s | east")
     assert isinstance(record, Answer)
     assert (record.value, record.unit, record.note) == ("5", "m/s", "east")
+    more = read_record(r"answer: v = \frac{d}{t} | 5 m/s | m/s | east")
+    assert isinstance(more, Answer) and "east" in more.note
 
 
 def test_a_given_whose_left_side_is_a_number_keeps_it() -> None:

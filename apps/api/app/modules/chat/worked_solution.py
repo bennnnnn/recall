@@ -354,6 +354,8 @@ _WORD = re.compile(r"(?<!\\)\b[A-Za-z]{3,}\b")
 def _is_value(text: str) -> bool:
     """``text`` is a value written out (``25.6\\,\\mathrm{m/s}``, ``1.2\\times10^{3}``),
     never an expression that works one out."""
+    if _VALUE_AND_UNIT.fullmatch(text.strip()):
+        return True  # "25.6 m/s", "-9.8 m/s^2": a plain unit's "/" is no operation
     bare = _NUMBER_DRESS.sub("", text.strip())
     return bool(_VALUE_FIELD.match(bare)) and not _OPERATION.search(bare)
 
@@ -384,8 +386,10 @@ def _fields(key: str, rest: str) -> dict[str, str]:
             value, after = after[0], after[1:]
             with_unit = _VALUE_AND_UNIT.fullmatch(value)
             if with_unit:  # "| 5 m/s | east": the value, its unit, then the rest
-                value = with_unit["value"]
-                after = [with_unit["unit"], *after][: len(names) - 2]
+                value, room = with_unit["value"], len(names) - 2
+                after = [with_unit["unit"], *after]
+                # The last field keeps any more, as a record's last field does.
+                after = [*after[: room - 1], " | ".join(after[room - 1 :])] if after else after
         else:
             after = split_fields(tail, len(names) - 2) if tail.strip() else []
         values = [symbol, value, *after]
