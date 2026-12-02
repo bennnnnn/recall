@@ -17,7 +17,7 @@ or alert on every usage-billed account.
 |---------|--------------|-----------------|--------|-------|
 | Neon | Postgres + pgvector | Paid, usage-based, for the whole org | AWS `us-east-1` | No production database. Development uses a throwaway free database in `us-east-1`; its data does not matter. The paid one is created fresh on deploy day, and it is the first data we keep. |
 | Upstash | Redis (jobs, quota, rate limits, sign-out) | Pay as you go | `us-east-1` | No production database yet; local dev uses Homebrew Redis. |
-| Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | Not deployed. `recall-api.fly.dev` answers as an unrelated app, so that name is taken. `fly.toml` holds a marked placeholder, `app = "change-me-recall-api"`, the one place the name is set: create the app under a free name and put it there, and point the app's `EXPO_PUBLIC_API_URL` at it (§4). Every deploy script and the Deploy workflow refuse to run while it is the placeholder. |
+| Fly.io | API and worker machines | Pay as you go (card on file) | `iad` | The app is `recall-learn-api` (`https://recall-learn-api.fly.dev`; `recall-api` belongs to someone else). `fly.toml`'s `app =` line is the one place the name is set; the phone's `EXPO_PUBLIC_API_URL` (EAS environment variable) points at it (§4). Every deploy script and the Deploy workflow refuse to run while it is a `change-me-` placeholder. |
 | Cloudflare R2 | Attachments | Pay as you go | Location hint: Eastern North America | Not created. |
 | OpenRouter | Chat models; Listen (Kokoro) in English, Spanish, French, Hindi, Portuguese | Prepaid credits with auto top-up | — | Dev key in `apps/api/.env`. |
 | OpenAI | Speech to text, live talk, Listen (tts-1) in Russian, Turkish, Amharic and when Kokoro fails | Pay as you go with a monthly limit | — | |
@@ -187,10 +187,12 @@ Fly and Neon dumps the production database and stores it with another provider:
       default; do not turn it on to "fix" a full database, raise the plan's
       size instead). On a self-managed Redis set `maxmemory-policy noeviction`.
       At boot each process reads the policy with `CONFIG GET
-      maxmemory-policy` (`core/redis_policy.py`): an evicting one stops a
-      production boot and warns elsewhere. Upstash may refuse `CONFIG GET`;
-      then boot logs "Redis eviction policy not readable" and the console
-      setting is the only guard, so check it when the database is created
+      maxmemory-policy`, and where that is refused (Upstash refuses it) from
+      `INFO memory` (`core/redis_policy.py`): an evicting one stops a
+      production boot and warns elsewhere. Upstash answers `INFO memory`
+      (`maxmemory_policy:noeviction`, checked 2026-12-01); a Redis that answers
+      neither logs "Redis eviction policy not readable" at boot and the console
+      setting is the only guard there, so check it when the database is created.
 
 **Cached user rows.** Each API machine keeps the user rows it has read for up to
 5 minutes and checks each one, on every request and chat frame, against the
