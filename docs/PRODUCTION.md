@@ -187,10 +187,12 @@ Fly and Neon dumps the production database and stores it with another provider:
       default; do not turn it on to "fix" a full database, raise the plan's
       size instead). On a self-managed Redis set `maxmemory-policy noeviction`.
       At boot each process reads the policy with `CONFIG GET
-      maxmemory-policy` (`core/redis_policy.py`): an evicting one stops a
-      production boot and warns elsewhere. Upstash may refuse `CONFIG GET`;
-      then boot logs "Redis eviction policy not readable" and the console
-      setting is the only guard, so check it when the database is created
+      maxmemory-policy`, and where that is refused (Upstash refuses it) from
+      `INFO memory` (`core/redis_policy.py`): an evicting one stops a
+      production boot and warns elsewhere. Upstash answers `INFO memory`
+      (`maxmemory_policy:noeviction`, checked 2026-12-01); a Redis that answers
+      neither logs "Redis eviction policy not readable" at boot and the console
+      setting is the only guard there, so check it when the database is created.
 
 **Cached user rows.** Each API machine keeps the user rows it has read for up to
 5 minutes and checks each one, on every request and chat frame, against the
