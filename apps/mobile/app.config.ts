@@ -38,7 +38,7 @@ function simulatorOmits(plugin: Plugin): boolean {
 const USAGE_TEXT: Record<string, string> = nativeStrings.ios;
 
 /** Each config plugin's options that write a usage description, and the key each writes. */
-export const USAGE_DESCRIPTION_OPTIONS: Record<string, Record<string, string>> = {
+const USAGE_DESCRIPTION_OPTIONS: Record<string, Record<string, string>> = {
   "expo-location": {
     locationWhenInUsePermission: "NSLocationWhenInUseUsageDescription",
   },
@@ -62,10 +62,12 @@ export const USAGE_DESCRIPTION_OPTIONS: Record<string, Record<string, string>> =
 
 /** A plugin entry with its usage descriptions' text filled in from `USAGE_TEXT`. */
 function withUsageText(plugin: Plugin): Plugin {
-  if (!Array.isArray(plugin) || plugin.length < 2) return plugin;
-  const [name, options] = plugin as [string, Record<string, unknown>];
-  const written = USAGE_DESCRIPTION_OPTIONS[name];
-  if (!written) return plugin;
+  const name: unknown = Array.isArray(plugin) ? plugin[0] : plugin;
+  const written = typeof name === "string" ? USAGE_DESCRIPTION_OPTIONS[name] : undefined;
+  if (typeof name !== "string" || !written) return plugin;
+  const options = (Array.isArray(plugin) ? (plugin as unknown[])[1] : undefined) as
+    | Record<string, unknown>
+    | undefined;
   const text = Object.fromEntries(
     Object.entries(written).map(([option, key]) => [option, USAGE_TEXT[key]]),
   );
