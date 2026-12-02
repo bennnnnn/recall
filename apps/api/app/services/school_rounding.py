@@ -19,7 +19,9 @@ from app.services.number_text import count_word_pattern, number_word_value
 _PRECISION = 28
 
 
-def _exact(value: float | str | Fraction) -> Decimal:
+def _exact(value: float | str | Fraction | Decimal) -> Decimal:
+    if isinstance(value, Decimal):
+        return value
     if isinstance(value, Fraction):
         return Decimal(value.numerator) / Decimal(value.denominator)
     if isinstance(value, str):
@@ -27,7 +29,7 @@ def _exact(value: float | str | Fraction) -> Decimal:
     return Decimal(repr(float(value)))
 
 
-def round_places(value: float | str | Fraction, places: int) -> Decimal:
+def round_places(value: float | str | Fraction | Decimal, places: int) -> Decimal:
     """``value`` half up to ``places`` decimals; a negative ``places`` rounds to tens, hundreds…"""
     exact = _exact(value)
     context = Context(prec=max(exact.adjusted() + 1 + places, _PRECISION))
@@ -51,9 +53,20 @@ def round_figures(value: float | str | Fraction, figures: int) -> tuple[Decimal,
     return rounded.scaleb(-exponent), exponent
 
 
-def format_places(value: float | str | Fraction, places: int) -> str:
+def format_places(value: float | str | Fraction | Decimal, places: int) -> str:
     """``value`` to ``places`` decimals with the zeros a class writes: 3.999 is ``4.00``."""
     return format(round_places(value, places), "f")
+
+
+# Two places: a sum of money to the cent.
+CENT_PLACES = 2
+
+
+def to_the_cent(value: float | str | Fraction | Decimal) -> Decimal:
+    """``value`` to the cent, a 5 rounding up: every sum of money the app writes (a money
+    reply, a recurring payment, a formal answer, a card) rounds by this one rule; 2.675 is
+    2.68, never a binary float's 2.67."""
+    return round_places(value, CENT_PLACES)
 
 
 def trim_zeros(text: str) -> str:

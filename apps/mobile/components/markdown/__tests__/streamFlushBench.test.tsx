@@ -8,12 +8,12 @@
  */
 import { cleanup, render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { streamReply } from "@/lib/__tests__/support/streamBench";
 import { BENCH_REPLIES } from "@/lib/__tests__/fixtures/benchReplies";
 
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: "file:///cache/" }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 
 const mockCalls = { preprocess: 0, preprocessChars: 0 };

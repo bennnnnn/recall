@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, t
 import type { AppStateStatus } from "react-native";
 
 import { api, type Chat, type Message } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";

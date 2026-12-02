@@ -30,9 +30,10 @@ from app.modules.chat.worked_answers import (
     sentence_answer,
     without_placeholders,
 )
+from app.modules.chat.worked_figures import finer_answer
 from app.modules.chat.worked_lines import marks_maths, split_line, typed_signs
 from app.modules.chat.worked_prose import prose_maths
-from app.modules.chat.worked_solution import Given, Part, Step, WorkedSolution
+from app.modules.chat.worked_solution import Answer, Given, Part, Step, WorkedSolution
 from app.modules.chat.worked_text import (
     formula_title,
     is_prose,
@@ -384,7 +385,18 @@ def _part_body(
     )
     if not part.answers or answer_heading is None:
         return body
-    return f"{body}\n\n{answer_lines(part.answers, layout)}"
+    return f"{body}\n\n{answer_lines(_finer(part), layout)}"
+
+
+def _finer(part: Part) -> tuple[Answer, ...]:
+    """A part's one answer as its working's last line writes it, when that line writes it
+    more finely: the card rounds the working's value (``worked_figures.finer_answer``). A
+    part worked in stages ends on its last stage's working (review of #2679)."""
+    last = part.then[-1] if part.then else part
+    working = [step.tex for step in last.working if step.kind != "say"]
+    if len(part.answers) != 1:
+        return part.answers
+    return (finer_answer(part.answers[0], working),)
 
 
 def _staged_body(
@@ -403,7 +415,7 @@ def _staged_body(
     body = "\n\n".join(piece for piece in bodies if piece.strip())
     if not part.answers or answer_heading is None:
         return body
-    return f"{body}\n\n**{answer_heading}**\n\n{answer_lines(part.answers, layout)}"
+    return f"{body}\n\n**{answer_heading}**\n\n{answer_lines(_finer(part), layout)}"
 
 
 def _said(part: Part) -> str | None:
@@ -630,7 +642,7 @@ def _render_in_parts(
                 or (solution.required[index].meaning if index < len(solution.required) else "")
             ),
             working=_part_body(part, layout, ((), ()), None),
-            after=answer_lines(part.answers, layout),
+            after=answer_lines(_finer(part), layout),
             # The last part's where-line waits, while it streams, until its givens are in.
             given=_given_rows(own[index], naming=not streaming or index < last or _started(part)),
         )

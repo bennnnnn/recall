@@ -8,14 +8,14 @@
 import { act, render } from "@testing-library/react-native";
 import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { STREAMING_REPLIES } from "@/lib/__tests__/fixtures/streamingReplies";
 import { advanceStreamBlocks } from "@/lib/markdown/streamBlocks";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 
 import physics from "../../../../../docs/fixtures/physics_replies.json";
 
-jest.mock("@/components/LinkPreviewCard", () => {
+jest.mock("@/components/markdown/LinkPreviewCard", () => {
   const { Text } = jest.requireActual("react-native") as typeof import("react-native");
   return { LinkPreviewCard: ({ url }: { url: string }) => <Text>{url}</Text> };
 });

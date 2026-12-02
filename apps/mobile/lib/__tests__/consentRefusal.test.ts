@@ -6,7 +6,7 @@ jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
 
 let mockSessionGeneration = 0;
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSessionGeneration,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error {},

@@ -1,10 +1,10 @@
 import { createListenerSet } from "@/lib/listenerSet";
 
 /**
- * Requests that found no API. The connection check (hooks/useNetworkStatus.ts) ran on a
+ * Requests that found no API. The connection check (lib/network/useNetworkStatus.ts) ran on a
  * network change, a return to the app and while the banner showed, so an outage that began
  * with the app open went unseen: a read failed, no banner showed, and the list on screen was
- * not read again when the API came back (lib/reconnectRefresh.ts). The client
+ * not read again when the API came back (lib/network/reconnectRefresh.ts). The client
  * (lib/api/client.ts) reports each such failure here; the check coalesces them.
  */
 const failures = createListenerSet();

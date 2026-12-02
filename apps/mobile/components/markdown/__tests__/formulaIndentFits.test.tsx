@@ -5,18 +5,18 @@
 import { render } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { WORK_INDENT } from "@/components/markdown/markdownContentStyles";
 import { fittedIndent } from "@/lib/math/layout";
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: "WebPreviewCodeBlock" }));
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: "WebPreviewCodeBlock" }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({ CircularClockBlock: "CircularClockBlock" }));
 jest.mock("@/components/rich/AnswerBlock", () => ({ AnswerBlock: "AnswerBlock" }));
 

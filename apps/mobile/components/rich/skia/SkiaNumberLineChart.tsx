@@ -22,6 +22,7 @@ import {
   numberLineTicks,
 } from "@/lib/math/graphBlock";
 import { type GraphSpec } from "@/lib/math/graphSpec";
+import { formatTick } from "@/lib/math/numberLineMarks";
 
 
 type Props = {
@@ -55,10 +56,6 @@ function addArrowHead(
   path.lineTo(x, y + size);
   path.lineTo(point, y);
   path.close();
-}
-
-function formatTick(value: number) {
-  return Number.isInteger(value) ? String(value) : String(Number(value.toFixed(6)));
 }
 
 export function SkiaNumberLineChart({

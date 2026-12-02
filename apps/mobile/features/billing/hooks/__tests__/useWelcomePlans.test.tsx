@@ -4,7 +4,7 @@ import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { takeOutOfCreditOffer, takePlansOffer } from "@/features/billing/model/welcomePlans";
 import type { User } from "@/lib/api/types";
 
-// The launch cache paints every plan "free" (lib/cachedUser.ts): a Plus or Pro account got
+// The launch cache paints every plan "free" (lib/auth/cachedUser.ts): a Plus or Pro account got
 // the day's plans sheet before /auth/me answered, and a free one "store unavailable" before
 // RevenueCat was set up.
 

@@ -484,11 +484,20 @@ def test_title_reads_300_characters_of_the_message_and_200_of_the_reply():
 
 
 def test_title_prompt_stays_near_500_tokens():
-    """Rules, worked examples and the longest chat in under 2,000 characters (about 500
-    tokens of English): one call per chat, at about half the first version's size."""
+    """Rules, worked examples and the longest chat in under 2,150 characters (about 500
+    tokens of English): one call per chat, at about half the first version's size. The
+    rule naming a remind or remember request by its subject, and the app's language beside
+    the message, took it past 2,000 (QA walk, 2026-12-02)."""
     messages = title_messages("word " * 200, "reply " * 200)
-    assert sum(len(m["content"]) for m in messages) <= 2000
+    assert sum(len(m["content"]) for m in messages) <= 2150
     assert len(titles._TITLE_EXAMPLES) <= 3
+
+
+def test_a_remind_or_remember_request_is_named_by_its_subject():
+    """ "Penicillin allergy reminder" named a chat whose reply made no reminder (QA walk,
+    2026-12-02): the rules say how such a request is named."""
+    rules = title_messages("Remind me to submit my essay on Friday at 3pm", "Reply.")[0]["content"]
+    assert titles.REMIND_BY_SUBJECT in rules
 
 
 @pytest.mark.asyncio
@@ -587,10 +596,16 @@ async def test_a_title_about_the_user_names_the_chat_in_the_users_words():
     [
         ("Remember that I am vegetarian.", "in English."),
         ("Draw a cat", "in English."),
-        ("python", "in the message's language and script."),
-        ("Quiero aprender guitarra", "in the message's language and script."),
-        ("Necesito ayuda", "in the message's language and script."),
-        ("Me llamo Carlos y vivo en Madrid", "in the message's language and script."),
+        ("python", "in the language the user wrote it in (their app is in English)."),
+        (
+            "Quiero aprender guitarra",
+            "in the language the user wrote it in (their app is in English).",
+        ),
+        ("Necesito ayuda", "in the language the user wrote it in (their app is in English)."),
+        (
+            "Me llamo Carlos y vivo en Madrid",
+            "in the language the user wrote it in (their app is in English).",
+        ),
         ("¿Cómo hago pan de masa madre?", "in the message's language and script."),
         ("Como hago un for loop en Python?", "in the message's language and script."),
         ("ስለ ፎቶሲንተሲስ አስተምረኝ", "in the message's language and script."),
@@ -606,7 +621,14 @@ def test_the_title_model_is_told_english_outright_for_english_words(message: str
 @pytest.mark.parametrize(
     ("message", "locale", "language"),
     [
-        ("2x + 3 = 7", "en", "in the message's language and script."),
+        ("2x + 3 = 7", "en", "in the language the user wrote it in (their app is in English)."),
+        # No English word and no other language's: the title model was told the message's
+        # language, and titled it "Recomendar una laptop" (QA walk, 2026-12-02).
+        (
+            "Recommend me a laptop",
+            "en",
+            "in the language the user wrote it in (their app is in English).",
+        ),
         ("Explain 2x + 3 = 7", "en", "in English."),
         ("Erkläre mir die Photosynthese", "de", "in the message's language and script."),
         ("2x + 3 = 7", "de", "in the message's language and script."),

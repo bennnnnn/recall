@@ -24,7 +24,7 @@ import {
   useSharedValue,
 } from "react-native-reanimated";
 
-import type { DrawnSeries } from "@/hooks/useInteractiveGraph";
+import type { DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import { NO_GRAPH_POINTS, type GraphPoints } from "@/components/rich/graphPoints";
 import { SkiaGraphPoints } from "@/components/rich/skia/SkiaGraphPoints";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
@@ -33,7 +33,7 @@ import {
   INEQUALITY_REGION_OPACITY,
   STRICT_BOUNDARY_DASH,
 } from "@/components/rich/graphPaint";
-import type { useSkiaGraphViewport } from "@/hooks/useSkiaGraphViewport";
+import type { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import {
   AXIS_SLOTS,
   buildFillPath,

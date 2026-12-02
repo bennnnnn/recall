@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import type { Todo } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { allowReminderAlerts, shouldTellAlertsOff } from "@/features/todos/model/reminderAlerts";
 import { getTodoMutationState } from "@/features/todos/model/todoMutationState";
 import { alertDialog, offerSettings } from "@/ui/overlay/dialogs";

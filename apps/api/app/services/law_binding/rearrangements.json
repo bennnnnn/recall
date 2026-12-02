@@ -508,6 +508,8 @@
     ["k*amplitude/m", "spring_max_acceleration", "amplitude", "m*spring_max_acceleration/k"],
     ["k*amplitude/m", "spring_max_acceleration", "k", "m*spring_max_acceleration/amplitude"],
     ["k*amplitude/m", "spring_max_acceleration", "m", "amplitude*k/spring_max_acceleration"],
+    ["k*x**2/2", "spring_energy", "k", "2*spring_energy/x**2"],
+    ["k*x**2/2", "spring_energy", "x", "sqrt(2)*sqrt(spring_energy)/sqrt(k)"],
     ["k1+k2", "springs_parallel", "k1", "-k2 + springs_parallel"],
     ["k1+k2", "springs_parallel", "k2", "-k1 + springs_parallel"],
     ["k_B*c_light**3*area/(4*G_grav*hbar)", "bekenstein_entropy", "area", "4*G_grav*bekenstein_entropy*hbar/(c_light**3*k_B)"],

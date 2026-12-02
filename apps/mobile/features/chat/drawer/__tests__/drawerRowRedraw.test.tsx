@@ -22,7 +22,7 @@ const mockGroups = { pinned: [0, 1, 2].map(mockChat), today: Array.from({ length
 const mockAllChats = [...mockGroups.pinned, ...mockGroups.today];
 
 jest.mock("@shopify/flash-list", () => ({ FlashList: (props: ListProps) => { mockLists.push(props); return null; } }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "token", useAuth: () => ({ user: mockUser, token: "token" }) }));
 jest.mock("@/contexts/DrawerContext", () => ({ useDrawerOpen: () => true }));
 jest.mock("expo-router", () => ({ useRouter: () => mockRouter }));

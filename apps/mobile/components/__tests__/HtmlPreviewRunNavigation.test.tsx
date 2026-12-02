@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 
-import { HtmlPreviewModal } from "@/components/HtmlPreviewModal";
+import { HtmlPreviewModal } from "@/components/markdown/HtmlPreviewModal";
 
 // The Run tab executes model-written JavaScript. A reply that sets
 // `location` or calls `window.open` must stay inside the sandbox: with no

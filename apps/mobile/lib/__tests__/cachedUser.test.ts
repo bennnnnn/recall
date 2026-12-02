@@ -5,7 +5,7 @@ import {
   readCachedLocaleSync,
   readCachedUser,
   writeCachedUser,
-} from "@/lib/cachedUser";
+} from "@/lib/auth/cachedUser";
 import type { User } from "@/lib/api/types";
 import {
   deleteAsync,

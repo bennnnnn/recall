@@ -4,6 +4,7 @@
 import { revealCurrencyDollars } from "@/lib/markdown/preprocessMathInline";
 import { bracePowers, bracketRuns } from "@/lib/math/gluedBrackets";
 import { readGroup } from "@/lib/math/latexGroups";
+import { proseWordCount } from "@/lib/math/proseWords";
 import { applyOutsideInlineMath, priceDollarBefore, priceSymbolsAsText } from "@/lib/math/proseDollars";
 import { applyOutsideFences } from "@/lib/fence/scan";
 import { mathSpans } from "@/lib/markdown/displayDollars";
@@ -76,11 +77,9 @@ function looksLikeProseParenthetical(s: string): boolean {
   // contribute letter-runs ("neq", "frac") that look like English words and
   // block wrapping of real math like `(since m \neq 0)` or nested-frac
   // parentheticals that contain several `\frac`s.
-  const withoutCmds = s.replace(/\\[a-zA-Z]+/g, " ");
   // Two or more 3+-letter words → "excluded values", "in disguise", etc.
   // Single short tokens like "sqrt" / variables don't match.
-  const words = withoutCmds.match(/[A-Za-z]{3,}/g) ?? [];
-  return words.length >= 2;
+  return proseWordCount(s, { drop: [/\\[a-zA-Z]+/g] }) >= 2;
 }
 
 export function isMathLike(inner: string): boolean {

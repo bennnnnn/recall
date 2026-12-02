@@ -6,7 +6,7 @@
 import fixture from "../../../../docs/fixtures/error_codes.json";
 import { AttachmentError, presignFailure } from "@/features/attachments/model/attachmentErrors";
 import { accountExistsProvider } from "@/features/auth/model/accountExists";
-import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/accountDelete";
+import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/auth/accountDelete";
 import { signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
@@ -20,7 +20,7 @@ import {
 import { dictationFailureKey, dictationNeedsPlan, voiceRefusalKey } from "@/features/speech/model/voiceRefusal";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error {},

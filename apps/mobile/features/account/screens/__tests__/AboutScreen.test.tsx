@@ -32,7 +32,7 @@ jest.mock("@/lib/legalUrls", () => ({
 jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
-jest.mock("@/lib/linkSchemePolicy", () => ({
+jest.mock("@/lib/links/schemePolicy", () => ({
   openAllowedUrl: (...args: unknown[]) => mockOpenUrl(...args),
 }));
 

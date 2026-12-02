@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { useAccountSession } from "@/contexts/accountSession";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 /** The file layer loads expo-file-system: only a read or a write needs it. */
 const draftFile = () => import("@/features/chat/model/composerDraftFile");

@@ -1,6 +1,7 @@
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 import appJson from "./app.json";
+import nativeStrings from "./native-locales/en.json";
 import {
   includeDevClientPlugin,
   releaseProfile,
@@ -16,14 +17,61 @@ function iosUrlSchemeFromClientId(iosClientId: string): string | null {
   return `com.googleusercontent.apps.${trimmed.replace(".apps.googleusercontent.com", "")}`;
 }
 
+type Plugin = NonNullable<ExpoConfig["plugins"]>[number];
+
 /** ML Kit ships its simulator slice for Intel only, and an Apple-silicon iOS 26 simulator
  * runs no Intel app: a simulator build links it out, and the scanner says the live camera
  * needs a newer build (the camera is not in a simulator anyway). */
 const SIMULATOR_OMITS = ["react-native-vision-camera-mlkit"];
 
-function simulatorOmits(plugin: NonNullable<ExpoConfig["plugins"]>[number]): boolean {
+function simulatorOmits(plugin: Plugin): boolean {
   const name: unknown = Array.isArray(plugin) ? plugin[0] : plugin;
   return typeof name === "string" && SIMULATOR_OMITS.includes(name);
+}
+
+/**
+ * The iOS permission prompts' English text, the one copy: `native-locales/en.json`, whose
+ * translations prebuild writes to each `<lang>.lproj/InfoPlist.strings` (app.json `locales`).
+ * Info.plist gets it, and so does every config plugin option that writes the same key: Expo
+ * decides the order the plugins write Info.plist in, so each carries the same words.
+ */
+const USAGE_TEXT: Record<string, string> = nativeStrings.ios;
+
+/** Each config plugin's options that write a usage description, and the key each writes. */
+const USAGE_DESCRIPTION_OPTIONS: Record<string, Record<string, string>> = {
+  "expo-location": {
+    locationWhenInUsePermission: "NSLocationWhenInUseUsageDescription",
+  },
+  "expo-image-picker": {
+    photosPermission: "NSPhotoLibraryUsageDescription",
+    cameraPermission: "NSCameraUsageDescription",
+    microphonePermission: "NSMicrophoneUsageDescription",
+  },
+  "expo-media-library": {
+    photosPermission: "NSPhotoLibraryUsageDescription",
+    savePhotosPermission: "NSPhotoLibraryAddUsageDescription",
+  },
+  "expo-audio": {
+    microphonePermission: "NSMicrophoneUsageDescription",
+  },
+  "@config-plugins/react-native-webrtc": {
+    cameraPermission: "NSCameraUsageDescription",
+    microphonePermission: "NSMicrophoneUsageDescription",
+  },
+};
+
+/** A plugin entry with its usage descriptions' text filled in from `USAGE_TEXT`. */
+function withUsageText(plugin: Plugin): Plugin {
+  const name: unknown = Array.isArray(plugin) ? plugin[0] : plugin;
+  const written = typeof name === "string" ? USAGE_DESCRIPTION_OPTIONS[name] : undefined;
+  if (typeof name !== "string" || !written) return plugin;
+  const options = (Array.isArray(plugin) ? (plugin as unknown[])[1] : undefined) as
+    | Record<string, unknown>
+    | undefined;
+  const text = Object.fromEntries(
+    Object.entries(written).map(([option, key]) => [option, USAGE_TEXT[key]]),
+  );
+  return [name, { ...text, ...options }];
 }
 
 /**
@@ -68,7 +116,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...(includeDevClient ? (["expo-dev-client"] as const) : []),
     ...(sentryPlugin ? [sentryPlugin] : []),
     // A simulator build also leaves out ML Kit (react-native.config.js unlinks it).
-    ...(base.plugins ?? []).filter((plugin) => !simulator || !simulatorOmits(plugin)),
+    ...(base.plugins ?? [])
+      .filter((plugin) => !simulator || !simulatorOmits(plugin))
+      .map(withUsageText),
     // PurchasesHybridCommon from RevenueCat's release tag when CocoaPods trunk lacks it.
     "./plugins/purchasesHybridCommonPod.js",
   ];
@@ -85,6 +135,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
   }
 
   const iosInfoPlist: Record<string, unknown> = {
+    ...USAGE_TEXT,
     ...(base.ios?.infoPlist ?? {}),
   };
   if (includeDevClient) {

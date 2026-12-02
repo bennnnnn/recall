@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useAccountSession } from "@/contexts/accountSession";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import type { Usage } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { utcDayKey } from "@/lib/datetime/dayKey";
 import {
   fetchTodayUsage,

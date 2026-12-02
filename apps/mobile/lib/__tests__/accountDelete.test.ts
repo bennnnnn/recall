@@ -1,4 +1,4 @@
-import { accountDeleteFailureKey, isAccountDeleteComplete } from "@/lib/accountDelete";
+import { accountDeleteFailureKey, isAccountDeleteComplete } from "@/lib/auth/accountDelete";
 
 describe("isAccountDeleteComplete", () => {
   it("treats the server's account_deleted as the account already gone", () => {

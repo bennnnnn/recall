@@ -15,7 +15,7 @@ from app.modules.chemistry.solvers.types import format_number
 from app.modules.math.formulas import round_decimal_places, round_significant_figures
 from app.modules.math.solve.teaching_elementary import rounding_spec
 from app.modules.physics.display import plain_number
-from app.services.school_rounding import format_places, round_figures, round_places
+from app.services.school_rounding import format_places, round_figures, round_places, to_the_cent
 
 
 @pytest.mark.parametrize(
@@ -90,3 +90,26 @@ def test_the_rounding_lesson_and_the_answer_card_agree(value: float, shown: str)
     assert lesson is not None
     assert lesson.answer == shown
     assert round_decimal_places(value, 2) == shown
+
+
+@pytest.mark.parametrize(
+    ("value", "cents"),
+    [
+        (2.675, "2.68"),
+        (0.125, "0.13"),
+        (1.005, "1.01"),
+        (-2.675, "-2.68"),
+        (Decimal("3.335"), "3.34"),
+    ],
+)
+def test_every_money_writer_rounds_a_tie_up_to_the_cent(value: float | Decimal, cents: str) -> None:
+    """One rule for every sum of money (walkthrough, 2026-12-02): the money reply's own writer
+    rounded a tie by the binary float (2.675 was 2.67), the recurring payment and the formal
+    answer half up. (A formal answer writes a price of a fraction of a cent as it is, $0.125.)"""
+    from app.modules.chat.recurring_pay import _money
+    from app.modules.money.numbers import money_text
+
+    assert f"{to_the_cent(value):f}" == cents
+    if not isinstance(value, Decimal):
+        assert money_text(value) == cents
+    assert _money(Decimal(str(value))) == cents

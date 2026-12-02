@@ -11,7 +11,7 @@ import type { TimelineRow } from "@/features/billing/model/planCopy";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 

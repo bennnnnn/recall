@@ -9,7 +9,7 @@ let mockDraftsLoaded = true;
 const mockSetInput = jest.fn((next: string | ((current: string) => string)) => {
   mockComposerText = typeof next === "function" ? next(mockComposerText) : next;
 });
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
   useComposerDraftApi: () => ({ setInput: mockSetInput, draftsLoaded: mockDraftsLoaded }),
 }));

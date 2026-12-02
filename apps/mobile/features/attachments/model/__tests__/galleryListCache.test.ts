@@ -1,4 +1,4 @@
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { emitAppEvent } from "@/lib/appEvents";
 import { api } from "@/lib/api";
 import {
@@ -11,7 +11,7 @@ import {
   removeCachedGalleryItem,
   seedGalleryPageForTest,
 } from "@/features/attachments/model/galleryListCache";
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: jest.fn(() => 0),
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

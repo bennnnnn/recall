@@ -6,7 +6,7 @@
  */
 import { act, render, waitFor } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 import { setSvgMathRendererForTest } from "@/lib/math/svgMath";
 
@@ -23,7 +23,7 @@ jest.mock("@/ui/icons/Icon", () => {
   const { View } = jest.requireActual<typeof import("react-native")>("react-native");
   return { Icon: ({ testID }: { testID?: string }) => <View testID={testID} /> };
 });
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 
 beforeEach(() => {
   // Each formula's SVG names the formula it was made from.

@@ -41,8 +41,8 @@ describe("CalculatorBlock", () => {
     expect(view.getByText("Mortgage")).toBeTruthy();
     expect(view.getByText("Monthly payment")).toBeTruthy();
     expect(view.getByTestId("calculator-readout-payment")).toHaveTextContent("$964.92");
-    expect(view.getByTestId("calculator-readout-total")).toHaveTextContent("$347,371");
-    expect(view.getByTestId("calculator-readout-interest")).toHaveTextContent("$47,371");
+    expect(view.getByTestId("calculator-readout-total")).toHaveTextContent("$347,370.68");
+    expect(view.getByTestId("calculator-readout-interest")).toHaveTextContent("$47,370.68");
     expect(view.getByTestId("calculator-slider-amount-value")).toHaveTextContent("$300,000");
     expect(view.getByTestId("calculator-slider-rate-value")).toHaveTextContent("1%");
     expect(view.getByTestId("calculator-slider-years-value")).toHaveTextContent("30 years");

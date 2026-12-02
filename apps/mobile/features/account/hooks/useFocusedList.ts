@@ -1,12 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
 /**
  * A list a Settings page reads again each time it gains focus (archived chats,
  * signed-in devices), and once more when the API answers after an outage, while it
- * has focus, unless a read landed since the connection was lost (hooks/useReconnectRefresh.ts).
+ * has focus, unless a read landed since the connection was lost (lib/network/useReconnectRefresh.ts).
  * A failed read sets `loadError` and keeps the rows it had: it must never look like an empty
  * list. `read` must keep its identity. `readAt` says when a list `read` takes from a cache last
  * came from the server; without it, each read is one.

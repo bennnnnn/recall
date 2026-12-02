@@ -2,7 +2,7 @@
  * Pins the explorer's path builders: every segment, fill, marker and grid line
  * as the ops it records, and the tick labels with where they sit.
  */
-import type { DrawnSeries } from "@/hooks/useInteractiveGraph";
+import type { DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import {
   buildFillPath,
   buildMarkerPath,

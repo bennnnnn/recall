@@ -5,8 +5,8 @@ import { act, render } from "@testing-library/react-native";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { SETTINGS_PROFILE_STALE_MS, useRereadProfile, type RereadProfile } from "@/contexts/profileReread";
 import { api, setTokenRefreshHandler, type User } from "@/lib/api";
-import { getToken } from "@/lib/auth";
-import { readCachedUser, writeCachedUser } from "@/lib/cachedUser";
+import { getToken } from "@/lib/auth/session";
+import { readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { trackZoneReport } from "@/lib/datetime/zoneReport";
 
 jest.mock("@/lib/api", () => ({
@@ -15,7 +15,7 @@ jest.mock("@/lib/api", () => ({
   logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   invalidateSession: () => 1,
   getToken: jest.fn(), getRefreshToken: jest.fn(async () => "refresh-a"),
@@ -24,21 +24,21 @@ jest.mock("@/lib/auth", () => ({
   getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
   CorruptSessionError: class CorruptSessionError extends Error {},
 }));
-jest.mock("@/lib/cachedUser", () => ({
+jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
   readCachedUser: jest.fn(), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
   mergeCachedUser: (value: User) => value,
 }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
-jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
-jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));
-jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
-jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
+jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
+jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
+jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
+jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
-jest.mock("@/lib/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
+jest.mock("@/lib/auth/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
 
 const userA = { id: "account-a", name: "Alice", locale: "en", tts_voice: "alloy" } as unknown as User;
 /** The same account after another device picked a voice. */
@@ -245,9 +245,9 @@ it("a read that fails (offline) is not tried again on the next page hop", async 
 });
 
 describe("back after an outage", () => {
-  // The connection check's reports (lib/reconnectRefresh.ts), with its 0-10 s spread made 0.
+  // The connection check's reports (lib/network/reconnectRefresh.ts), with its 0-10 s spread made 0.
   const { reportDisconnected, reportReconnected } =
-    jest.requireActual<typeof import("@/lib/reconnectRefresh")>("@/lib/reconnectRefresh");
+    jest.requireActual<typeof import("@/lib/network/reconnectRefresh")>("@/lib/network/reconnectRefresh");
 
   async function reconnect() {
     await act(async () => { reportReconnected(); });

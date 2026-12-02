@@ -32,7 +32,7 @@ import type { Theme } from "@/lib/theme/colors";
 import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { SheetCover } from "@/ui/overlay/Sheet";
 import { ChatKeyboardSpacer } from "@/features/chat/components/ChatKeyboardSpacer";
-import type { ComposerKeyboard } from "@/hooks/useKeyboardInset";
+import type { ComposerKeyboard } from "@/features/chat/hooks/useKeyboardInset";
 
 export interface ChatScreenLayoutProps {
   styles: ChatScreenStyles;

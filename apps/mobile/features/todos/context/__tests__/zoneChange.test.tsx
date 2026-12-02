@@ -14,7 +14,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { TodosProvider } from "@/features/todos/context/TodosContext";
-import { useBootstrapSync } from "@/hooks/useBootstrapSync";
+import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { api, type Todo, type User } from "@/lib/api";
 
 declare const setTestTimeZone: (zone: string) => void;
@@ -25,7 +25,7 @@ jest.mock("@/contexts/AuthContext", () => {
   const context = create<MockAuth | null>(null);
   return { MockAuthContext: context, useAuthOptional: () => useContext(context) };
 });
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1, requireTokenSession: jest.fn() }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1, requireTokenSession: jest.fn() }));
 jest.mock("@/lib/api", () => ({ api: { updateMe: jest.fn(), listTodos: jest.fn(), syncSubscription: jest.fn() } }));
 jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: () => false, configurePurchases: jest.fn(),
   registerPlanChangeListener: jest.fn() }));

@@ -3,7 +3,7 @@ import { render } from "@testing-library/react-native";
 // to Linking.openURL; one that passes goes to onShouldStartLoadWithRequest.
 import { createOnShouldStartLoadWithRequest } from "react-native-webview/lib/WebViewShared";
 
-import { HtmlPreviewModal } from "@/components/HtmlPreviewModal";
+import { HtmlPreviewModal } from "@/components/markdown/HtmlPreviewModal";
 import { INLINE_DOCUMENT_URL, LOOPBACK_URLS } from "@/lib/__tests__/fixtures/loopbackUrls";
 import {
   allowPdfPageNavigation,

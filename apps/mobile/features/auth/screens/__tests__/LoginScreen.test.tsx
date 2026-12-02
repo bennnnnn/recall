@@ -41,11 +41,11 @@ jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native");
   return { LinearGradient: View };
 });
-jest.mock("@/lib/apple-auth", () => ({
+jest.mock("@/lib/auth/apple", () => ({
   shouldShowAppleSignInButton: () => true,
   formatAppleSignInError: () => "generic",
 }));
-jest.mock("@/lib/google-auth", () => ({
+jest.mock("@/lib/auth/google", () => ({
   isExpoGo: () => false,
   formatGoogleSignInError: () => "generic",
 }));

@@ -39,7 +39,7 @@ jest.mock("@/features/chat/components/CollapsibleMessageBody", () => {
 // LinkPreviewCard (unrelated to math/markdown rendering) transitively pulls
 // in expo-constants/expo-secure-store/network config — stub it directly
 // rather than chasing that whole unrelated chain.
-jest.mock("@/components/LinkPreviewCard", () => ({
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",
 }));
 type MockIndexStatus = { indexed: boolean; failed: boolean; fileName?: string | null };
@@ -55,13 +55,13 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({
   WebPreviewCodeBlock: "WebPreviewCodeBlock",
 }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({
   CircularClockBlock: "CircularClockBlock",
 }));
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

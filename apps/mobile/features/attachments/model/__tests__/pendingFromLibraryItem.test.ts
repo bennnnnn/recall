@@ -2,7 +2,7 @@ import { ensureLocalAttachmentFile } from "@/features/attachments/model/download
 import { pendingFromLibraryItem } from "@/features/attachments/model/pendingFromLibraryItem";
 
 let mockGeneration = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error { constructor() { super("Session changed"); } },

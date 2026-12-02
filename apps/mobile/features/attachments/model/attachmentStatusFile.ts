@@ -1,5 +1,5 @@
 import { cacheFile } from "@/lib/storage/cacheFile";
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 /**
  * The index statuses the server gave as final (indexed, or never will be), kept

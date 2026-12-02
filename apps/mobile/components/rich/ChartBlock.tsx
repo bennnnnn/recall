@@ -16,7 +16,7 @@ import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
 import { VisualCard } from "@/components/rich/VisualCard";
-import { useDeferredWebViewMount } from "@/hooks/useDeferredWebViewMount";
+import { useDeferredWebViewMount } from "@/components/rich/useDeferredWebViewMount";
 import { CHART_PAGE, chartPreviewConfig } from "@/lib/chart/previewHtml";
 import { CHART_HEIGHT_EPSILON_PX, CHART_PREVIEW_HEIGHT } from "@/lib/chart/previewHeight";
 import { readChart } from "@/lib/chart/spec";

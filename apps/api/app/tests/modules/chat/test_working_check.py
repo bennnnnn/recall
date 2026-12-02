@@ -274,6 +274,34 @@ _KIRCHHOFF = (
 )
 
 
+def test_one_relation_in_two_forms_is_no_system() -> None:
+    """Review (#2685): r/d = π/180 and r = d * π/180 in (a), d = r * 180/π in (b), under
+    any headings: one relation of r and d, never a system their two values must hold."""
+    reply = (
+        "### 150° in radians\n\n$\\frac{r}{d} = \\frac{\\pi}{180}$\n$r = d \\times \\frac{\\pi}{180}$\n"
+        "$r = \\frac{5\\pi}{6}$\n\n---\n\n### 5π/4 in degrees\n\n$d = r \\times \\frac{180}{\\pi}$\n"
+        "$d = 225$\n"
+    )
+    assert unheld_equations(reply) == []
+    labels = reply.replace("### ", "**Part a: ", 1).replace("### ", "**Part b: ")
+    assert unheld_equations(labels) == []
+
+
+def test_a_system_under_step_headings_is_still_held() -> None:
+    """Review (#2685): equations under "### Step 1" and values under "### Step 2"."""
+    reply = (
+        "### Step 1: Write the equations\n$8I_1 + 6I_2 = 10$\n$6I_1 + 10I_2 = 6$\n\n"
+        "### Step 2: Solve\n$I_1 = \\frac{15}{13} A$\n$I_2 = \\frac{1}{13} A$\n"
+    )
+    assert unheld_equations(reply)
+
+
+def test_a_rule_before_the_answer_keeps_the_system_whole() -> None:
+    """Review: a reply may rule a line before its Answer; that is no new part."""
+    reply = _KIRCHHOFF.replace("$I_1 =", "\n---\n\n$I_1 =", 1)
+    assert unheld_equations(reply)
+
+
 def test_values_that_do_not_satisfy_the_reply_s_own_equations_are_named() -> None:
     """Live (2026-11-21): two batteries in parallel, the equations right and the values
     15/13 A and 1/13 A satisfying neither (they are 1.45 A and -0.27 A)."""
@@ -297,6 +325,16 @@ def test_values_that_do_not_satisfy_the_reply_s_own_equations_are_named() -> Non
         "$2x + 3 = 7$\n$x = 2$",
         # A name given two values (two roots) is no single value to hold.
         "$x + y = 5$\n$x = 1$\n$x = 3$\n$y = 4$",
+        # Two parts that name their quantities alike (maths QA round, 2026-12-02): r and d
+        # are 150° in radians in (a) and 5π/4 in degrees in (b), each formula written twice.
+        "**(a) Equivalent in radians**\n\n$r = d \\times \\frac{\\pi}{180}$\nSolve for $r$\n"
+        "$r = d \\times \\frac{\\pi}{180}$\n\n**Substitution**\n$r = 150 \\times \\frac{\\pi}{180}$\n"
+        "$r = \\frac{5\\pi}{6}$\n\n---\n\n**(b) Equivalent in degrees**\n\n"
+        "$d = r \\times \\frac{180}{\\pi}$\nSolve for $d$\n$d = r \\times \\frac{180}{\\pi}$\n\n"
+        "**Substitution**\n$d = \\frac{5\\pi}{4} \\times \\frac{180}{\\pi}$\n$d = 225$",
+        # One formula written twice, its spacing aside, is no system of two equations: only
+        # the dedupe keeps this one quiet (review, #2685).
+        "$x + y = 5$\n$x+y = 5$\n$x = 4$\n$y = 2$",
     ],
 )
 def test_values_that_hold_or_cannot_be_held_say_nothing(reply: str) -> None:

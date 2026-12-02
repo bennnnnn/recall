@@ -16,7 +16,7 @@ let mockDocuments: MemoryDocument[] = [];
 let mockLoading = false;
 let mockError = false;
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 const mockDestructive = jest.fn();
 jest.mock("@/lib/haptics", () => ({
   ...jest.requireActual("@/lib/haptics"),

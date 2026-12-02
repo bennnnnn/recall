@@ -49,9 +49,7 @@ const NOT_A_DOMAIN_WORD = new Set(["app", "use", "is"]);
  * Domains still flat from before the rule, each at its size then. None may grow: the
  * next module of one moves the whole domain into a folder (and leaves this list).
  */
-const FLAT_DOMAINS: Record<string, number> = {
-  link: 3,
-};
+const FLAT_DOMAINS: Record<string, number> = {};
 
 function domainFolders(): string[] {
   return readdirSync(LIB)

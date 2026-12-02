@@ -11,7 +11,7 @@ import {
 import type { IconName } from "@/ui/icons/names";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";

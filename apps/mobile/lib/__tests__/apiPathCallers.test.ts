@@ -11,7 +11,7 @@ import { attachmentsApi } from "@/features/attachments/api";
 import { request } from "@/lib/api/client";
 import { isRefusedApiPath } from "@/lib/api/path";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => "UTC" }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   removeCachedAttachmentFiles: jest.fn(async () => undefined),
