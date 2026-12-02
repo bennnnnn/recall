@@ -18,16 +18,16 @@ import { useTranslation } from "react-i18next";
 import { inlineCodeTextStyle } from "@/components/markdown/markdownContentStyles";
 import { LazyFunctionGraphBlock, LazyGeometryBlock } from "@/components/rich/LazyHeavyRich";
 import { codeLanguageLabel } from "@/lib/codeHighlight";
-import { CODE_FACE } from "@/lib/fonts";
+import { CODE_FACE } from "@/lib/theme/fonts";
 import { markdownItInstance } from "@/lib/markdown/parser";
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
 import { classifyFallbackFence } from "@/lib/fence/fallback";
 import { documentFormForLang, fenceIdForLang } from "@/lib/fence/registry";
 import { mermaidTitleKey } from "@/lib/mermaid/kind";
-import { Theme, useTheme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 
 // react-native-markdown-display's AST exposes the fence's language tag as
 // `sourceInfo`, not `info` — see markdownFenceRender.tsx's FenceNode.

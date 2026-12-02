@@ -15,11 +15,11 @@ import { homeGreeting } from "@/features/home/model/homeWelcome";
 import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { firstOverdueHomeTodo } from "@/features/todos/model/homeUrgentTodos";
 import { tap } from "@/lib/haptics";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
-import { Type, Weight } from "@/lib/type";
+import { Type, Weight } from "@/lib/theme/type";
 
 /** A press this soon after a card appears is the tail of a tap on the card before it. */
 const FRESH_CARD_MS = 600;

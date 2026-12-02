@@ -7,8 +7,8 @@ import {
 } from "@/components/markdown/markdownAstHelpers";
 import { QuoteBlock } from "@/components/rich/QuoteBlock";
 import { PARAGRAPH_GAP, TRIM_TRAILING_GAP } from "@/components/markdown/markdownContentStyles";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 // Ordinary indented prose (a citation is the quote card): the block rhythm and
 // a neutral rule, so the indent reads as a quote at a glance. The rule is

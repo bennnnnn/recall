@@ -8,7 +8,7 @@ import { type GraphPoints } from "@/components/rich/graphPoints";
 import { plotColor } from "@/components/rich/plotPaint";
 import { type DrawnSeries } from "@/hooks/useInteractiveGraph";
 import { type GraphLayers, type PlotGraph, type PlotLineRole } from "@/lib/math/plotGraph";
-import { type Theme } from "@/lib/theme";
+import { type Theme } from "@/lib/theme/colors";
 
 export type PlotDrawing = {
   drawn: DrawnSeries[];

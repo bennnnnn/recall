@@ -24,7 +24,7 @@ import { RECURRENCE_RULES } from "@/lib/api/types";
 import { timeFromDate, withTimeOfDay } from "@/lib/datetime/clockDial";
 import { TimePickerDialog } from "@/ui/pickers/TimePickerDialog";
 import { IconSize } from "@/ui/icons/sizes";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { alertDialog } from "@/ui/overlay/dialogs";
 import { ListRow } from "@/ui/list/ListRow";
 

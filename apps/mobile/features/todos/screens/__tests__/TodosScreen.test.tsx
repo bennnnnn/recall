@@ -73,7 +73,7 @@ jest.mock("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
   ensureLocale: jest.fn(),
 }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));
 jest.mock("@/ui/controls/AddFab", () => ({ AddFab: (props: typeof mockAdd) => { mockAdd = props; return null; } }));
 // A to-do's own page; the tests observe the quick-add bar (a new to-do) below.

@@ -24,16 +24,16 @@ import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { useWebViewRecovery } from "@/components/rich/useWebViewRecovery";
 import type { IconName } from "@/ui/icons/names";
 import { IconSize } from "@/ui/icons/sizes";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import {
   looksLikeInteractiveHtml,
   shareHtmlPreview,
   wrapFullDocument,
 } from "@/lib/preview/openHtmlPreview";
 import { HTML_RUN_EMPTY_KIND, prepareHtmlRunDocument } from "@/lib/preview/htmlRunDocument";
-import { Space } from "@/lib/space";
-import { Radius } from "@/lib/radius";
+import { Space } from "@/lib/theme/space";
+import { Radius } from "@/lib/theme/radius";
 import {
   allowHtmlRunNavigation,
   getPreviewWebView,

@@ -21,8 +21,8 @@ import { isHeavyInlineMath } from "@/lib/math/fenceRetag";
 import { useMathSpeechWords } from "@/lib/math/speechWords";
 import { spokenFormula } from "@/lib/math/text";
 import { parseRichMathText } from "@/lib/markdown/richMathText";
-import { useTheme } from "@/lib/theme";
-import { Italic, Weight } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Italic, Weight } from "@/lib/theme/type";
 
 /** Whether a rich-card string holds `$…$` maths that only RichMathBody can draw. */
 export function hasRichMath(content: string): boolean {

@@ -2,10 +2,10 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { GalleryColumnRow } from "@/features/attachments/components/GalleryColumnRow";
 import type { AttachmentListItem } from "@/lib/api";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

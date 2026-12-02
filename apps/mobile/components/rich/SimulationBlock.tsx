@@ -3,7 +3,7 @@ import { Text, View } from "react-native";
 import { Canvas, Circle, DashPathEffect, Path } from "@shopify/react-native-skia";
 
 import { FLUID_TINT, SIMULATION_PAD } from "@/lib/physics/simulation";
-import { withAlpha } from "@/lib/theme";
+import { withAlpha } from "@/lib/theme/colors";
 import { PlaybackButton } from "@/components/rich/PlaybackButton";
 import { linePath } from "@/components/rich/skia/paths";
 import { planetFill, SceneLabels } from "@/components/rich/simulation/labels";

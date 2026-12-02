@@ -1,4 +1,4 @@
-import { withAlpha, type Theme } from "@/lib/theme";
+import { withAlpha, type Theme } from "@/lib/theme/colors";
 
 /** Extra height below chrome so list content fades out gradually (matches drawer). */
 export const CHROME_FADE_EXTRA = 40;

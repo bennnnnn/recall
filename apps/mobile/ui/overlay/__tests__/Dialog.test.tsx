@@ -2,13 +2,13 @@ import { Keyboard, Platform, StyleSheet, type KeyboardEvent } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { act, render } from "@testing-library/react-native";
 
-import { Space } from "@/lib/space";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
 import { Dialog } from "../Dialog";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

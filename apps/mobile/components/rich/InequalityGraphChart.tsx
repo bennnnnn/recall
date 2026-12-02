@@ -18,9 +18,9 @@ import {
 import { type InequalityGraphSpec } from "@/lib/math/graphSpec";
 import { clipInequalityRegion } from "@/lib/math/inequalityGraph";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import { useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 const CHART_HEIGHT = 220;
 

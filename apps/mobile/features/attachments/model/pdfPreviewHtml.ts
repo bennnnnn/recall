@@ -1,5 +1,5 @@
 import { PDF_PREVIEW_CSP, PREVIEW_VIEWPORT, inlineScript } from "@/lib/preview/previewSandbox";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 /** pdf.js and its worker, which the page inlines and runs (lib/vendorAssets.ts). */
 export const PDF_LIBRARIES = ["pdf", "pdfWorker"] as const;

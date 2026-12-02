@@ -4,7 +4,7 @@ import { ChatMessagePdf } from "@/features/attachments/components/ChatMessagePdf
 import { downloadChatAttachment } from "@/features/attachments/model/downloadChatAttachment";
 import { serverUnreachableError } from "@/lib/api/deadline";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 jest.mock("@/contexts/AuthContext", () => ({ useAuthToken: () => "tok" }));
@@ -30,8 +30,8 @@ jest.mock("@/ui/overlay/dialogs", () => ({ alertDialog: jest.fn() }));
 const mockWarning = jest.fn();
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ warning: mockWarning }) }));
 jest.mock("@/ui/icons/Icon", () => ({ Icon: "Icon" }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 const mockWebViewProps: Record<string, unknown>[] = [];

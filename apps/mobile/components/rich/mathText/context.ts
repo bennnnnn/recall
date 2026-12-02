@@ -1,5 +1,5 @@
 /** What every math segment renderer reads, and the text faces derived from it. */
-import { MATH_FONT, mathFace } from "@/lib/fonts";
+import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
 import { SCRIPT_RATIO, type MathLayout } from "@/lib/math/layout";
 import type { MathTextStyles } from "@/components/rich/mathText/styles";
 

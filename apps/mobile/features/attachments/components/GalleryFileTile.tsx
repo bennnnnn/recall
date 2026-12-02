@@ -3,10 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 
 import { Icon } from "@/ui/icons/Icon";
 import { galleryFileParts } from "@/features/attachments/model/gallery";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX, Type } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {

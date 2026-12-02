@@ -16,7 +16,7 @@ import {
 import { GRAPH_TICK_FONT_SIZE } from "@/components/rich/graphPaint";
 import { HaloText } from "@/components/rich/skia/HaloText";
 import { mapPointW, markLabelW, type GraphViewW } from "@/lib/math/graphWorklets";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 type Frame = { bounds: SharedValue<GraphViewW>; width: number; height: number; pad: number };
 

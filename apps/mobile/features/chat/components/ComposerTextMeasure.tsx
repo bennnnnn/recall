@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
 import { COMPOSER_INPUT_LINE_HEIGHT } from "@/features/chat/model/composerLogic";
-import { DYNAMIC_TYPE_MAX, Type } from "@/lib/type";
+import { DYNAMIC_TYPE_MAX, Type } from "@/lib/theme/type";
 
 export type ComposerTextSize = { height: number };
 

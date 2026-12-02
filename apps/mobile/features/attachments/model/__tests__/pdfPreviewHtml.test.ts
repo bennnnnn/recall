@@ -1,7 +1,7 @@
 import * as pdfPage from "@/features/attachments/model/pdfPreviewHtml";
 import { buildPdfPreviewHtml, PDF_LIBRARIES } from "@/features/attachments/model/pdfPreviewHtml";
 import { PDF_PREVIEW_CSP, PREVIEW_VIEWPORT } from "@/lib/preview/previewSandbox";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const theme = { bg: "#FFFFFF", text: "#111113", danger: "#D92D20" } as Theme;
 const SOURCES = { pdf: "/*pdf.js*/", pdfWorker: "/*pdf.js worker*/" };

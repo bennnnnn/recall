@@ -5,11 +5,11 @@ import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import type { ResolvedChatError } from "@/features/chat/model/errorMessage";
-import { Radius } from "@/lib/radius";
-import { shadowElevated } from "@/lib/shadow";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { shadowElevated } from "@/lib/theme/shadow";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 import { useBottomLiftStyle } from "@/ui/hooks/useBottomLiftStyle";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";

@@ -11,8 +11,8 @@ import Animated, {
 import { FullWindowOverlay } from "react-native-screens";
 import { useTranslation } from "react-i18next";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { useTheme } from "@/lib/theme";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { useTheme } from "@/lib/theme/colors";
 
 import { WindowInsetsScope } from "../hooks/useWindowInsets";
 

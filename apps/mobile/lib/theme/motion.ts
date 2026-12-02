@@ -4,8 +4,8 @@
  */
 import { Easing } from "react-native-reanimated";
 
-export { motionMs } from "@/lib/motionDuration";
-export { useReduceMotion, useReduceMotionSetting } from "@/lib/reduceMotion";
+export { motionMs } from "@/lib/theme/motionDuration";
+export { useReduceMotion, useReduceMotionSetting } from "@/lib/theme/reduceMotion";
 
 export const Motion = {
   duration: {

@@ -8,8 +8,8 @@ import {
   keyLabelSegments,
   keyLabelSize,
 } from "@/features/chat/components/MathKey";
-import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/fonts";
-import { UI_FONT_FAMILY } from "@/lib/uiFont";
+import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
+import { UI_FONT_FAMILY } from "@/lib/theme/uiFont";
 
 describe("math key labels", () => {
   it("draws scripts as raised and lowered text, not Unicode the face may lack", () => {

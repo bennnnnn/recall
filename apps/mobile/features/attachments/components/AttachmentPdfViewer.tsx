@@ -13,9 +13,9 @@ import {
 } from "@/features/attachments/components/AttachmentViewerChrome";
 import { usePdfPreview } from "@/features/attachments/hooks/usePdfPreview";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
-import { Theme, useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Type, Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Type, Weight } from "@/lib/theme/type";
 import { getPreviewWebView } from "@/lib/webView";
 
 type Props = AttachmentViewerProps & {
