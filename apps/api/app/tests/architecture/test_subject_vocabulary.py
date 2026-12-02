@@ -40,8 +40,12 @@ def _words(node: ast.expr) -> list[str] | None:
         items = list(node.elts)
     else:
         return None
-    words = [item.value for item in items if isinstance(item, ast.Constant)]
-    return words if len(words) == len(items) and all(isinstance(w, str) for w in words) else None
+    words = [
+        item.value
+        for item in items
+        if isinstance(item, ast.Constant) and isinstance(item.value, str)
+    ]
+    return words if len(words) == len(items) else None
 
 
 def _names_every_subject(words: list[str]) -> bool:

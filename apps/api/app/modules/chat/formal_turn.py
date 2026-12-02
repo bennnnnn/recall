@@ -41,8 +41,8 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
-from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.formal_cards import held_to_server
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.reply_language import line_language
