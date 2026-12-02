@@ -37,7 +37,12 @@ _RATE = re.compile(r"/|\bper\b|\\(?:times|cdot)\s*10\s*\^", re.IGNORECASE)
 
 
 # An amount after its currency's sign: "\\$32.4", "€7.125" (the sign before the number).
-_SIGNED_AMOUNT = re.compile(r"(?P<sign>\\\$|[€£¥₹])[ \t]*(?P<amount>\d+\.\d+)(?![\d.])")
+_BARE_MARK = "\u2063"  # stands in for a bare dollar sign while the amounts are read
+_SIGNED_AMOUNT = re.compile(
+    r"(?P<sign>\\\$|\u2063|[€£¥₹])[ \t]*(?P<amount>\d+\.\d+)"
+    # The amount ends here: a trailing ellipsis said it goes on, and a rounding ends it.
+    r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.])"
+)
 
 
 # A dollar sign no backslash escapes, before an amount; and every unescaped "$" in a card.
@@ -48,7 +53,7 @@ _MATH_DELIMITER = re.compile(r"(?<!\\)\$")
 def _amount_to_the_cent(match: re.Match[str]) -> str:
     amount = match["amount"]
     places = len(amount.partition(".")[2])
-    if places == PLACES or float(amount) < SMALL_BELOW:
+    if (places == PLACES and not match["dots"]) or float(amount) < SMALL_BELOW:
         return match.group(0)
     return f"{match['sign']}{format_places(amount, PLACES)}"
 
@@ -60,16 +65,15 @@ def money_to_the_cent(body: str) -> str:
     # A checked card is its solver's, in the form it chose; only the model's own is held.
     if not value or "\n" in value or VERIFIED_ANSWER_MARKER in headers or _RATE.search(value):
         return body
-    if _DOLLAR_SIGN.search(value) and len(_MATH_DELIMITER.findall(value)) % 2:
-        # "T = $43.2": one bare dollar is the currency's sign, no maths delimiter.
-        value = _DOLLAR_SIGN.sub(r"\\$", value)
-        bare = True
-    else:
-        bare = False
+    bare = _DOLLAR_SIGN.search(value) is not None and len(_MATH_DELIMITER.findall(value)) % 2
+    if bare:
+        # "T = $43.2": one bare dollar is the currency's sign, no maths delimiter; it is read
+        # as an escaped one, and put back bare, the card's own "\\$" left as it was.
+        value = _DOLLAR_SIGN.sub(_BARE_MARK, value)
     if _SIGNED_AMOUNT.search(value):
-        card = _SIGNED_AMOUNT.sub(_amount_to_the_cent, value)
-        if bare:
-            card = card.replace("\\$", "$")
+        card = _SIGNED_AMOUNT.sub(_amount_to_the_cent, value).replace(_BARE_MARK, "$")
+        if card == value.replace(_BARE_MARK, "$"):
+            return body
         return "\n".join([*headers, card]) + ("\n" if body.endswith("\n") else "")
     read = read_verified_value(body)
     written = list(WRITTEN_NUMBER.finditer(value))

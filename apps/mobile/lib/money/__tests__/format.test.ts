@@ -18,6 +18,11 @@ describe("formatCalculatorValue", () => {
     expect(formatCalculatorValue(300000, "money", en)).toBe("$300,000");
     expect(formatCalculatorValue(47370.68, "money", en)).toBe("$47,370.68");
     expect(formatCalculatorValue(23761.435, "money", en)).toBe("$23,761.44");
+    // Rounded to the cent first, a 5 up: whole or not is read after (review, #2693).
+    expect(formatCalculatorValue(10000.005, "money", en)).toBe("$10,000.01");
+    expect(formatCalculatorValue(1234.995, "money", en)).toBe("$1,235");
+    // Yen has no minor unit.
+    expect(formatCalculatorValue(98765.43, "money", { ...en, currency: "JPY" })).toBe("¥98,765");
     expect(formatCalculatorValue(500, "money", en)).toBe("$500");
   });
 

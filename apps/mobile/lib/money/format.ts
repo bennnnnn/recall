@@ -30,20 +30,31 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
  * Cents for an amount that has them ($964.92, $23,761.44), whole units for a whole one
  * ($300,000): a sum of money is shown to the cent, as the reply above the card writes it.
  * A total of $23,761.44 showed as $23,761 under a reply saying $23,761.44 (walkthrough,
- * 2026-12-02). Intl rounds a 5 up, as the server's `to_the_cent` does.
+ * 2026-12-02). The amount is rounded to the cent first, a 5 up as the server's
+ * `to_the_cent` rounds it, and only then read as whole or not; a currency with no minor
+ * unit (yen) keeps none.
  */
-function moneyDigits(value: number): number {
-  return Math.abs(value - Math.round(value)) < 0.005 ? 0 : 2;
+function money(value: number, { locale, currency }: FormatContext): string {
+  const cents = Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value);
+  const rounded = cents / 100;
+  const minor = currencyDigits(locale, currency);
+  const digits = cents % 100 === 0 ? 0 : minor;
+  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
+  if (!currency) return numberFormat(locale, options).format(rounded);
+  try {
+    return numberFormat(locale, { ...options, style: "currency", currency }).format(rounded);
+  } catch {
+    return `${currency} ${numberFormat(locale, options).format(rounded)}`;
+  }
 }
 
-function money(value: number, { locale, currency }: FormatContext): string {
-  const digits = moneyDigits(value);
-  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
-  if (!currency) return numberFormat(locale, options).format(value);
+/** How many decimals the currency writes (2 for dollars, 0 for yen); 2 when unknown. */
+function currencyDigits(locale: string, currency: string | null): number {
+  if (!currency) return 2;
   try {
-    return numberFormat(locale, { ...options, style: "currency", currency }).format(value);
+    return numberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
-    return `${currency} ${numberFormat(locale, options).format(value)}`;
+    return 2;
   }
 }
 

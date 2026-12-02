@@ -112,7 +112,9 @@ def card_numbers(
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
-        cents = money_to_the_cent(body)
+        # A sum of money to the cent: by the rule only (a precision asked wins), and never a
+        # server's own value, which writes a price of a fraction of a cent as it is.
+        cents = money_to_the_cent(body) if precision == RULE and not server_valued(above) else body
         if cents != body:
             changes.append((fence.body_start, fence.body_end, cents))
             continue

@@ -450,8 +450,9 @@ date), `money.reset`, `money.reset_a11y`, and the counted `money.years_count` / 
 that print a `years` or `months` value ("30 years"; a `months` readout counts a last part-month).
 
 On the phone: the card is `components/rich/CalculatorBlock.tsx`, its reader `lib/money/calculator.ts`,
-its formatting `lib/money/format.ts` (money in the fence's `currency` and the app's language, cents
-only on amounts under 10,000 that have them). Tapping the marker sets the slider to the marker's
+its formatting `lib/money/format.ts` (money in the fence's `currency` and the app's language, to the
+cent when it has cents, rounded half up first, and whole when whole; a currency with no minor unit
+keeps none). Tapping the marker sets the slider to the marker's
 exact value. Where the user left the sliders survives the list recycling the card and is cleared at
 sign-out. Copy and Read aloud leave the card out: the reply's own text states its numbers.
 

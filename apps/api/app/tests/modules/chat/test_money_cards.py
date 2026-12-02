@@ -65,3 +65,26 @@ def test_other_cards_stay(body: str) -> None:
 def test_card_rule_writes_the_money_card_to_the_cent() -> None:
     reply = "**Answer**\n\n```answer\nverified: false\nV = 10440.125\\,\\mathrm{USD}\n```\n"
     assert "V = 10440.13\\,\\mathrm{USD}" in card_numbers(reply, RULE)
+
+
+def test_a_bare_dollar_is_put_back_and_the_card_own_escape_kept() -> None:
+    """Review (#2693): only the signs read as bare go back bare."""
+    body = "verified: false\nT = $43.2\\text{ (tax } \\$3.2\\text{)}"
+    assert money_to_the_cent(body) == "verified: false\nT = $43.20\\text{ (tax } \\$3.20\\text{)}"
+    kept = "verified: false\nT = $43.20 \\text{ vs } \\$40"
+    assert money_to_the_cent(kept) == kept
+
+
+def test_an_ellipsis_goes_with_the_rounding() -> None:
+    assert (
+        money_to_the_cent("verified: false\nV = \\$12.3456\\ldots")
+        == "verified: false\nV = \\$12.35"
+    )
+
+
+def test_a_precision_asked_or_a_server_value_keeps_the_card() -> None:
+    """Review (#2693): "to 3 decimal places" wins; a formal reader's \\$0.125 is its own."""
+    from app.services.rounding_rule import asked_precision
+
+    reply = "**Answer**\n\n```answer\nverified: false\nV = \\$10440.125\n```\n"
+    assert "10440.125" in card_numbers(reply, asked_precision("to 3 decimal places"))
