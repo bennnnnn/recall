@@ -210,7 +210,7 @@ async def test_geometry_card_rounds_once(question: str, card: str) -> None:
 
     _, verified = await build_math_augmentation(question, Settings(math_tools_enabled=True))
     assert verified is not None
-    shown = verified.display_answer or verified.canonical_answer
+    shown = verified.display_answer or verified.canonical_answer or ""
     assert shown.startswith(card), shown
 
 
