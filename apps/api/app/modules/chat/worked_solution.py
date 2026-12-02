@@ -25,7 +25,6 @@ record, or fails, is left out. ``worked_render`` lays the solution out with
 
 from __future__ import annotations
 
-import itertools
 import re
 from dataclasses import dataclass, field
 from typing import Annotated, Literal
@@ -40,6 +39,7 @@ from pydantic import (
 )
 
 from app.modules.chat.tex_form import well_formed
+from app.modules.chat.worked_fields import separators, split_fields
 
 
 def _drawn(tex: str) -> str:
@@ -168,10 +168,6 @@ _RECORD = re.compile(
 # A given only some parts use carries its part's letter: "given (a): t | 1 | s", or the
 # letter before the symbol, "given: (a) t | 1 | s".
 _LETTERED_SYMBOL = re.compile(r"^\(\s*(?P<part>[A-Ha-h])\s*\)\s+(?P<symbol>\S.*)$")
-# A bar a sizing command draws: \\right| of an evaluation, \\Big|, \\vert.
-_SIZED_BAR = re.compile(r"\\(?:right|left|middle|[bB]igg?[lrm]?)[ \t]*\|$")
-_SIZED_REACH = 12
-_TRAILING_BARS = re.compile(r"(?:[ \t]+\|)+[ \t]*$")
 _DELIMITERS = (("$$", "$$"), ("$", "$"), ("\\(", "\\)"), ("\\[", "\\]"))
 MAX_PARTS = 8
 
@@ -288,70 +284,6 @@ def _unwrapped(value: str) -> str:
     return text
 
 
-def _separators(text: str) -> list[int]:
-    """Where a record's fields split: every "|" that is not the maths'. A bar is the maths'
-    inside brackets (P(A|B), \\frac{x|x-5|}{…}, \\{x | x > 0\\}) or as a tight pair around
-    something (|x|, |-5|, \\ln|x|): split there, "\\ln|x| + C" lost its x and the card ended at
-    \\ln (2026-11-13). Every other bar splits, "||" an empty field and "v |3.33" included."""
-    bars = [at for at, char in enumerate(text) if char == "|"]
-    maths = set(_paired_bars(text, bars))
-    maths.update(_bars_in_closed_brackets(text, bars))
-    maths.update(at for at in bars if _SIZED_BAR.search(text[max(0, at - _SIZED_REACH) : at + 1]))
-    return [at for at in bars if at not in maths]
-
-
-def _bars_in_closed_brackets(text: str, bars: list[int]) -> set[int]:
-    """The bars inside a bracket that closes later on the line. One that never closes holds
-    no maths to keep whole: "\\mathrm{m/s | m/s | east" left its brace open, and the unit
-    and the note went into the card's value (the owner's chat, 2026-11-20). The brackets are
-    matched once for the line, not again for each bar (CX-2)."""
-    opened: list[int] = []
-    # +1 just inside each closed bracket, -1 at its closer: a running sum over 0 is inside.
-    marks = [0] * (len(text) + 1)
-    for index, char in enumerate(text):
-        if char in "([{":
-            opened.append(index)
-        elif char in ")]}" and opened:
-            marks[opened.pop() + 1] += 1
-            marks[index] -= 1
-    depth = list(itertools.accumulate(marks))
-    return {at for at in bars if depth[at] > 0}
-
-
-def _paired_bars(text: str, bars: list[int]) -> list[int]:
-    """Bars that close around something: |x|, opened and closed against what they hold. Two
-    bars between words on both sides ("v|3.33|m/s") are a record's separators, written tight."""
-    paired: list[int] = []
-    taken: set[int] = set()
-    for opening, closing in itertools.pairwise(bars):
-        before = text[opening - 1] if opening else " "
-        after = text[closing + 1] if closing + 1 < len(text) else " "
-        if (
-            opening not in taken
-            and closing > opening + 1
-            and not text[opening + 1].isspace()
-            and not text[closing - 1].isspace()
-            and not (before.isalnum() and after.isalnum())
-        ):
-            paired += [opening, closing]
-            taken.update((opening, closing))
-    return paired
-
-
-def _split(text: str, count: int) -> list[str]:
-    """``count`` fields at most; the last keeps any further ``|``. A field of nothing but
-    bars is empty: "1/5 | | |" put a "(|)" after the card's value."""
-    pieces, start = [], 0
-    for cut in _separators(text)[: max(0, count - 1)]:
-        pieces.append(text[start:cut])
-        start = cut + 1
-    # The last field keeps any further bar, but not one the record ends on ("north |"); a
-    # bar that closes an absolute value (``| x_2 - x_1 |``) pairs with one before it.
-    last = text[start:]
-    pieces.append(_TRAILING_BARS.sub("", last) if last.count("|") % 2 else last)
-    return [value.strip() if value.strip(" \t|") else "" for value in pieces]
-
-
 # A part's label a model wrote before a symbol: "a) s", "(b) A", "c. R".
 _LABEL_BEFORE = re.compile(r"^\(?[a-h][).]\s+(?=\S)")
 # A field that is one symbol, never a formula: "r", "V_{cyl}", "eq".
@@ -366,7 +298,7 @@ def _one_state(rest: str) -> str:
     symbol it finds before it ("r | \\sqrt{36} = 6", the record's own symbol read as the
     line's left side) or its unit after it ("l = 20 | cm"). Read as written, the bar and both
     fields were drawn in one formula (live, 2026-11-21)."""
-    pieces = [piece.strip() for piece in _split(rest, 3)]
+    pieces = [piece.strip() for piece in split_fields(rest, 3)]
     if len(pieces) < 2 or not all(pieces):
         return rest
     unit = ""
@@ -400,16 +332,67 @@ def _step_fields(fields: dict[str, str]) -> dict[str, str]:
     return fields
 
 
+# A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
+# "2.5\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\frac{1}{2}").
+_VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
+# A value written with its unit in one field: "5 m/s", "12.5 cm^2", "3.3\times10^{-19} J".
+_VALUE_AND_UNIT = re.compile(
+    r"(?P<value>[-+\u2212]?\s*\d+(?:\.\d+)?(?:\s*\\(?:times|cdot)\s*10\^\{?[-\u2212]?\d+\}?)?)"
+    r"\s+(?P<unit>[A-Za-zµ°Ω%][A-Za-zµ°Ω%/^0-9²³·{}]*)"
+)
+# What a written number carries besides its digits: a unit, a power of ten, a TeX space.
+_NUMBER_DRESS = re.compile(
+    r"\\(?:mathrm|text|operatorname)\{[^{}]*\}|\\(?:times|cdot)\s*10\s*\^\s*\{?[-\u2212]?\d+\}?"
+    r"|\\[,;:! ]|[\s{},°]"
+)
+# An operation between quantities: the left side works something out ("2 + 3", "mc^2").
+_OPERATION = re.compile(r"(?<=.)[-+*/^\u2212]|\\(?:frac|dfrac|sqrt|times|cdot|div|pm)(?![A-Za-z])")
+# Words in a field: two or more of three letters ("north of west"): a direction, no value.
+_WORD = re.compile(r"(?<!\\)\b[A-Za-z]{3,}\b")
+
+
+def _is_value(text: str) -> bool:
+    """``text`` is a value written out (``25.6\\,\\mathrm{m/s}``, ``1.2\\times10^{3}``),
+    never an expression that works one out."""
+    if _VALUE_AND_UNIT.fullmatch(text.strip()):
+        return True  # "25.6 m/s", "-9.8 m/s^2": a plain unit's "/" is no operation
+    bare = _NUMBER_DRESS.sub("", text.strip())
+    return bool(_VALUE_FIELD.match(bare)) and not _OPERATION.search(bare)
+
+
+def _worked_out(left: str, field: str) -> bool:
+    """``field`` is the value ``left`` works out: ``left`` an expression, never a value of
+    its own ("m = 5 | 2 | kg" keeps 5, "v = 25.6\\,\\mathrm{m/s} | 51.3°" keeps 25.6), and
+    ``field`` a value, never words ("51.3° north of west")."""
+    if _is_value(left) or not _VALUE_FIELD.match(field):
+        return False
+    return len(_WORD.findall(re.sub(r"\\[A-Za-z]+", " ", field))) < 2
+
+
 def _fields(key: str, rest: str) -> dict[str, str]:
     names = _FIELDS[key]
     if key == "substitution":
         rest = _one_state(rest)
-    values = _split(rest, len(names))
+    values = split_fields(rest, len(names))
     if key in _SYMBOL_AND_VALUE and "=" in values[0]:
         symbol, _, value = values[0].partition("=")
-        cuts = _separators(rest)
+        cuts = separators(rest)
         tail = rest[cuts[0] + 1 :] if cuts else ""
-        values = [symbol, value, *(_split(tail, len(names) - 2) if tail.strip() else [])]
+        after = split_fields(tail, len(names) - 1) if tail.strip() else []
+        if after and _worked_out(value, after[0]):
+            # "answer: x_1 = \frac{4+6}{2} | 5": the symbol, the expression it works out, and
+            # then its value; the value is the number, never a unit "5" after the fraction
+            # (maths QA round, 2026-12-02: a card read "\frac{4-6}{2}\,\mathrm{-1}").
+            value, after = after[0], after[1:]
+            with_unit = _VALUE_AND_UNIT.fullmatch(value)
+            if with_unit:  # "| 5 m/s | east": the value, its unit, then the rest
+                value, room = with_unit["value"], len(names) - 2
+                after = [with_unit["unit"], *after]
+                # The last field keeps any more, as a record's last field does.
+                after = [*after[: room - 1], " | ".join(after[room - 1 :])] if after else after
+        else:
+            after = split_fields(tail, len(names) - 2) if tail.strip() else []
+        values = [symbol, value, *after]
     elif key == "answer" and len(values) == 1:
         values = ["", values[0]]  # the value alone, no symbol
     elif key == "formula" and len(values) == 1:
