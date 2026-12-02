@@ -24,6 +24,16 @@ _AMPLITUDE = var(
     ),
     needs_words=True,
 )
+# Pendulums the simple pendulum's laws do not give: a body swinging on its own shape, one
+# going round, one twisting on a wire, two joined (review of #2677: "a double pendulum with
+# 1 m arms" got a checked 2.01 s, and its picture a simple pendulum).
+OTHER_PENDULUMS = (
+    "physical pendulum",
+    "compound pendulum",
+    "conical",
+    "torsion",
+    "double pendulum",
+)
 # A spring's stretch; its amplitude is the stretch at the turning point (``labels``).
 _EXTENSION = var("x", "x", "meter", words=("amplitude",))
 # The amplitude of any body in simple harmonic motion, named only as one ("an amplitude of
@@ -388,7 +398,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("hertz",),
             inputs=(frozenset({"g", "L"}),),
             cues=("pendulum",),
-            excludes=("physical pendulum", "compound pendulum", "conical", "torsion", "angular"),
+            excludes=(*OTHER_PENDULUMS, "angular"),
             nonnegative=True,
         ),
     ),

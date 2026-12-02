@@ -95,3 +95,16 @@ def test_a_precision_asked_or_a_server_value_keeps_the_card() -> None:
 
     reply = "**Answer**\n\n```answer\nverified: false\nV = \\$10440.125\n```\n"
     assert "10440.125" in card_numbers(reply, asked_precision("to 3 decimal places"))
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "verified: false\n€ 1.234,56",  # a decimal comma
+        "verified: false\n\\$1.234 \\text{ million}",  # a scale word
+        "verified: false\n\\$2.345k",
+    ],
+)
+def test_a_decimal_comma_or_a_scale_word_keeps_the_amount(body: str) -> None:
+    """Review (#2702): their digits are no cents."""
+    assert money_to_the_cent(body) == body
