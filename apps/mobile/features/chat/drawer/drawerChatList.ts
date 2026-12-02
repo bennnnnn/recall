@@ -1,9 +1,9 @@
 import type { Chat, ChatList } from "@/lib/api";
 import { emptyChatList, insertNewChatsByRecency } from "@/features/chat/model/listSections";
-import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/contextRefresh";
+import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
 
 /** How long a GET /chats response stays fresh for drawer paint / prefetch. */
-export const CHAT_LIST_STALE_MS = CONTEXT_REFRESH_STALE_MS;
+export const CHAT_LIST_STALE_MS = FOREGROUND_STALE_MS.chatList;
 
 /** "full" shows the spinner; "revalidate" reads behind the rows shown, when a chat changed since. */
 type DrawerChatFetchMode = "skip" | "full" | "revalidate";

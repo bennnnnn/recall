@@ -3,8 +3,9 @@ import { useEffect, type Dispatch, type RefObject, type SetStateAction } from "r
 import { getSessionGeneration } from "@/lib/auth";
 import { api, type User } from "@/lib/api";
 import { getDeviceLocationLabel, locationAccessDenied } from "@/lib/deviceLocation";
-import { FOREGROUND_STALE_MS, onAppStateChange } from "@/lib/foregroundRefresh";
-import { recentSyncAt, recordSync } from "@/lib/syncRecords";
+import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { recentSyncAt, recordSync } from "@/lib/storage/syncRecords";
 
 type Options = {
   signedIn: boolean;

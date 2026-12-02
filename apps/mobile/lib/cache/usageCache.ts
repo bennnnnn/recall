@@ -1,9 +1,9 @@
 import { api, type Usage } from "@/lib/api";
-import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/contextRefresh";
+import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
 import { StaleResourceCache } from "@/lib/cache/staleResource";
 
 /** Keyed by account, not bearer token: the token rotates hourly (code-health audit NET-11). */
-const resource = new StaleResourceCache<string, Usage>(CONTEXT_REFRESH_STALE_MS);
+const resource = new StaleResourceCache<string, Usage>(FOREGROUND_STALE_MS.usage);
 
 export function getCachedUsage(account: string): Usage | undefined {
   return resource.get(account);

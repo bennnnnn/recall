@@ -1,4 +1,4 @@
-import { CONTEXT_REFRESH_STALE_MS, isContextFresh } from "@/lib/cache/contextRefresh";
+import { CONTEXT_REFRESH_STALE_MS, isContextFresh } from "@/lib/cache/freshness";
 
 describe("isContextFresh", () => {
   it("treats missing timestamps as stale", () => {

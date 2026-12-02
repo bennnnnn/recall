@@ -2,7 +2,7 @@
  * Persist Library grid vs column layout. Not a secret — filesystem, not Keychain.
  */
 
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 export type GalleryLayout = "grid" | "column";
 
