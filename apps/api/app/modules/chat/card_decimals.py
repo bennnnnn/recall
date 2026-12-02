@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.tex_arithmetic import change_of_base, evaluate, plain_arithmetic
 from app.services.answer_fence import answer_header_and_value
 from app.services.rounding_rule import RULE, Precision, number_latex
 
@@ -25,26 +25,23 @@ _APPROX = re.compile(r"\\approx(?![A-Za-z])|≈")
 _PLAIN_NUMBER = re.compile(r"[-\u2212]?\s*\d+(?:\.\d+)?")
 # Words or a unit in the value ("96\pi\,\mathrm{cm}^{3}"), or a list of several values: the
 # value alone is not what the decimal would say.
-_NOT_A_NUMBER = re.compile(r"\\(?:mathrm|text|textrm|rm|operatorname)(?![A-Za-z])|(?<!\{),(?!\})")
-# A log of any number base, read by the change of base: "\log_{5} 20" is ln 20 / ln 5.
-_LOG_BASE = re.compile(
-    r"\\log\s*_\s*\{?\s*(?P<base>\d+(?:\.\d+)?)\s*\}?\s*"
-    r"(?:\{(?P<braced>[^{}]+)\}|\\left\((?P<left>[^()]+)\\right\)|\((?P<round>[^()]+)\)"
-    r"|(?P<bare>\d+(?:\.\d+)?))"
+_NOT_A_NUMBER = re.compile(
+    r"\\(?:mathrm|text|textrm|rm|operatorname)(?![A-Za-z])|(?<!\{),(?!\})"
+    # A power of ten ("1.5 \times 10^{3}") is a number already written, never exact.
+    r"|\\(?:times|cdot)\s*10\s*\^"
 )
 
 
-def _change_of_base(tex: str) -> str:
-    def natural(match: re.Match[str]) -> str:
-        argument = next(group for group in match.group("braced", "left", "round", "bare") if group)
-        return rf"\frac{{\ln({argument})}}{{\ln({match['base']})}}"
-
-    return _LOG_BASE.sub(natural, tex)
-
-
 def _value(tex: str) -> float | None:
-    plain = plain_arithmetic(_change_of_base(tex))
+    plain = plain_arithmetic(change_of_base(tex))
     return evaluate(plain) if plain is not None else None
+
+
+def _exactly(decimal: str, number: float) -> bool:
+    try:
+        return abs(float(decimal) - number) <= 1e-12 * max(1.0, abs(number))
+    except ValueError:  # a power of ten: "6.02 \times 10^{23}"
+        return False
 
 
 def with_asked_decimals(body: str, precision: Precision) -> str:
@@ -63,6 +60,9 @@ def with_asked_decimals(body: str, precision: Precision) -> str:
         number = _value(exact)
         if number is None:
             return body
-        shown.append(rf"{alternative.strip()} \approx {number_latex(number, precision)}")
+        decimal = number_latex(number, precision)
+        # 5/4 to two places is 1.25 exactly: "=", and "≈" only for a rounding.
+        relation = "=" if _exactly(decimal, number) else r"\approx"
+        shown.append(rf"{alternative.strip()} {relation} {decimal}")
     card = r" \text{ or } ".join(shown)
     return "\n".join([*headers, card]) + ("\n" if body.endswith("\n") else "")

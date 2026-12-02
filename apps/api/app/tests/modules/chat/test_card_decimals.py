@@ -34,7 +34,7 @@ THREE_FIGURES = asked_precision("to 3 significant figures")
             THREE_FIGURES,
             "verified: true\nx = 2 - \\sqrt{3} \\approx 0.268",
         ),
-        ("verified: true\n\\frac{5}{4}", TWO_PLACES, "verified: true\n\\frac{5}{4} \\approx 1.25"),
+        ("verified: true\n\\frac{5}{4}", TWO_PLACES, "verified: true\n\\frac{5}{4} = 1.25"),
         (
             "verified: false\nx = \\frac{1}{3}",
             TWO_PLACES,
@@ -57,6 +57,7 @@ def test_exact_card_gains_the_decimal_asked(body: str, precision: Precision, exp
         ("verified: true\nV = 96\\pi\\,\\mathrm{cm}^{3}", TWO_PLACES),
         ("verified: false\n(5, -5, 5)", TWO_PLACES),
         ("verified: true\nx = 3, y = 2", TWO_PLACES),
+        ("verified: true\nx = 1.5 \\times 10^{3}", TWO_PLACES),
         ("verified: true\n2 x \\left(x - 2\\right) \\left(x + 2\\right)", TWO_PLACES),
     ],
 )
