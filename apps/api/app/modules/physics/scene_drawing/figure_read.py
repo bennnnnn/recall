@@ -213,7 +213,8 @@ async def draw_physics_figure(
             [json.dumps(normalized(block)) for block in blocks],
             texts,
             None,
-            True,
+            True,  # the read's block was asked under every contract
+            asked,  # but only the student's own request reads a setup with its question
             timeout=settings.stem_solve_timeout_seconds,
         )
     except Exception as exc:  # A failed build draws nothing; the reply stands.

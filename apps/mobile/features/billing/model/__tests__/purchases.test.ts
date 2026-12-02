@@ -18,7 +18,7 @@ const mockMemoryFile = (name: string) => ({
     mockDisk.delete(name);
   },
 });
-jest.mock("@/lib/durableFile", () => ({ durableFile: (name: string) => mockMemoryFile(name) }));
+jest.mock("@/lib/storage/durableFile", () => ({ durableFile: (name: string) => mockMemoryFile(name) }));
 
 jest.mock("react-native-purchases", () => {
   const listeners: Array<(info: { entitlements: { active: Record<string, unknown> } }) => void> = [];

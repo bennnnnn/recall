@@ -452,7 +452,7 @@ export type FailureArea =
   | "install_check"
   /** The secure store could not read or keep this install's id; push registers without one. */
   | "installation_id"
-  /** A durable file (an unsent draft, the purchase hold) could not be read or written (`lib/durableFile.ts`). */
+  /** A durable file (an unsent draft, the purchase hold) could not be read or written (`lib/storage/durableFile.ts`). */
   | "durable_file"
   /** The push token this install registered could not be read or kept in the secure store. */
   | "push_token_store"

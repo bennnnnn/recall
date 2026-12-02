@@ -82,10 +82,10 @@ scoped to the session; `lib/__tests__/accountState.test.ts` lists every store an
 on one it doesn't know.
 
 The cache directory may be purged whenever storage runs low. A file that must not be lost
-(an unsent draft, the purchase hold) is a `durableFile` (`lib/durableFile.ts`): the documents
+(an unsent draft, the purchase hold) is a `durableFile` (`lib/storage/durableFile.ts`): the documents
 directory, each write whole or not at all. Android backs none of it up; an iOS backup carries
 it, a deliberate choice explained in that file (each file names its account). A secret goes
-through `secureGet`/`secureSet`/`secureDelete` (`lib/secureStore.ts`, this phone only; a
+through `secureGet`/`secureSet`/`secureDelete` (`lib/storage/secureStore.ts`, this phone only; a
 reinstall clears the session), never `expo-secure-store`.
 
 ## A setting
@@ -95,7 +95,7 @@ reinstall clears the session), never `expo-secure-store`.
    inline list), `SettingsLinkRow`, `SettingsValueRow`. `useSettingsAction()` runs one
    action at a time with confirm and error reporting.
 2. A server-side preference is a `User` field written with `updateUser` from `useAuth()`.
-3. A device-only preference is a `createFilePref` (`lib/filePrefs.ts`), never SecureStore.
+3. A device-only preference is a `createFilePref` (`lib/storage/filePrefs.ts`), never SecureStore.
 
 ## Copy, dialogs and feedback
 

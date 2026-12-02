@@ -10,7 +10,7 @@ jest.mock("@/lib/config", () => ({
   getApiUrl: () => "https://api.test",
 }));
 
-jest.mock("@/lib/deviceTimezone", () => ({
+jest.mock("@/lib/datetime/deviceTimezone", () => ({
   getDeviceTimezone: () => "UTC",
 }));
 

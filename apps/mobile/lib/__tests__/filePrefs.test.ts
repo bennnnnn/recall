@@ -6,7 +6,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 
 import { getAccentPreference, resetAccentPreferenceForTest, setAccentPreference } from "@/lib/theme/accentPrefs";
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 /** The phone's files, as the legacy file system reads and writes them. */
 const mockFiles = new Map<string, string>();

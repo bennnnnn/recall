@@ -45,7 +45,7 @@ import { AccountSessionContext } from "@/contexts/accountSession";
 import { endServerSession, watchPendingLogouts } from "@/lib/pendingLogout";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
 import { clearSignedOutAccount } from "@/lib/signOutCleanup";
-import { forgetSyncRecords } from "@/lib/syncRecords";
+import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { tokenSubject } from "@/lib/tokenSubject";
 import { useBootstrapSync } from "@/hooks/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
@@ -295,7 +295,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     // A crash between the credential write and cache write must not pair a
     // newly signed-in account's token with the previous account's display; what
     // a sign-out failed to clear must not skip this sign-in's push registration
-    // (lib/syncRecords.ts) nor leave the last account's pictures on the phone.
+    // (lib/storage/syncRecords.ts) nor leave the last account's pictures on the phone.
     await Promise.all([clearCachedUser(), forgetSyncRecords(), clearImageCaches()]);
     if (!isCurrent(generation)) return;
     const saved = await setTokenPair(result.access_token, result.refresh_token, generation);

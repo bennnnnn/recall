@@ -3,9 +3,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject 
 import type { RereadProfile } from "@/contexts/profileReread";
 import { api, type User } from "@/lib/api";
 import { getSessionGeneration } from "@/lib/auth";
-import { FOREGROUND_STALE_MS, useOnForeground } from "@/lib/foregroundRefresh";
+import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
+import { useOnForeground } from "@/lib/foregroundRefresh";
 import { onReconnect } from "@/lib/reconnectRefresh";
-import { zoneReportSettled } from "@/lib/zoneReport";
+import { zoneReportSettled } from "@/lib/datetime/zoneReport";
 
 type Options = {
   /** Signed in: keyed on the account, never the token (NET-11). */
@@ -29,13 +30,6 @@ type ProfileReread = {
   /** `updateUser` saves not yet answered: none is read over (contexts/useUpdateUser.ts). */
   savesWaitingRef: MutableRefObject<number>;
 };
-
-function isFresh(at: number | null, now: number, maxAgeMs: number): boolean {
-  if (at == null) return false;
-  // A clock set back makes the age negative: not fresh.
-  const age = now - at;
-  return age >= 0 && age < maxAgeMs;
-}
 
 /**
  * The signed-in user was read only at launch, so a change made anywhere else (a setting
@@ -74,7 +68,7 @@ export function useProfileReread({
   }, [setProfileValidated]);
   const reread = useCallback((maxAgeMs: number) => {
     const now = Date.now();
-    if (flight.current || isFresh(readAtRef.current, now, maxAgeMs) || isFresh(triedAt.current, now, maxAgeMs)) return;
+    if (flight.current || isFresh(readAtRef.current, maxAgeMs, now) || isFresh(triedAt.current, maxAgeMs, now)) return;
     if (!tokenRef.current || !userRef.current) return;
     const generation = getSessionGeneration();
     triedAt.current = now;
