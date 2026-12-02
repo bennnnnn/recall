@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from collections import Counter
 from dataclasses import dataclass
+from itertools import pairwise
 
 from app.modules.chat.tex_arithmetic import (
     evaluate,
@@ -43,8 +44,28 @@ class UnheldEquation:
     values: dict[str, float]
 
 
+# "**(b) Equivalent in degrees**", or the rule between two parts: where a part begins.
+_PART_START = re.compile(
+    r"^[^\S\n]*(?:#{1,4}[^\S\n]+)?\*\*\((?:[a-h]|i{1,3}|iv|vi{0,3})\)|^---[^\S\n]*$", re.MULTILINE
+)
+
+
 def unheld_equations(reply: str) -> list[UnheldEquation]:
-    """Each equation in two or more unknowns that the values the reply gives them break."""
+    """Each equation in two or more unknowns that the values the reply gives them break,
+    one part of the reply at a time. A question in parts may name two quantities alike: "r =
+    d * π/180" for 150° in (a) and "d = r * 180/π" for 5π/4 in (b) were held as one system,
+    and the reply ended "Check these values: r = 2.62, d = 225.00 do not satisfy …" (maths
+    QA round, 2026-12-02)."""
+    starts = [0, *(match.start() for match in _PART_START.finditer(reply)), len(reply)]
+    return [
+        found
+        for start, end in pairwise(starts)
+        for found in _unheld_in(reply[start:end])
+    ]
+
+
+def _unheld_in(reply: str) -> list[UnheldEquation]:
+    """``unheld_equations`` for one part."""
 
     equations: list[tuple[str, str, str, list[str], int]] = []
     values: dict[str, set[float]] = {}
@@ -75,7 +96,8 @@ def unheld_equations(reply: str) -> list[UnheldEquation]:
         if _UNIT_MARK.search(segment):
             continue
         found = _template(left, right)
-        if found is not None:
+        # The same equation written again ("Solve for r", then the formula) is one equation.
+        if found is not None and all(segment != kept[0] for kept in equations):
             equations.append((segment, *found, at))
     # A system is two or more equations in the same unknowns, written before the values that
     # solve it: a point given beside a line ("2x + 3y = 7", x = 1, y = 4) solves nothing.

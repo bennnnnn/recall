@@ -297,6 +297,15 @@ def test_values_that_do_not_satisfy_the_reply_s_own_equations_are_named() -> Non
         "$2x + 3 = 7$\n$x = 2$",
         # A name given two values (two roots) is no single value to hold.
         "$x + y = 5$\n$x = 1$\n$x = 3$\n$y = 4$",
+        # Two parts that name their quantities alike (maths QA round, 2026-12-02): r and d
+        # are 150° in radians in (a) and 5π/4 in degrees in (b), each formula written twice.
+        "**(a) Equivalent in radians**\n\n$r = d \\times \\frac{\\pi}{180}$\nSolve for $r$\n"
+        "$r = d \\times \\frac{\\pi}{180}$\n\n**Substitution**\n$r = 150 \\times \\frac{\\pi}{180}$\n"
+        "$r = \\frac{5\\pi}{6}$\n\n---\n\n**(b) Equivalent in degrees**\n\n"
+        "$d = r \\times \\frac{180}{\\pi}$\nSolve for $d$\n$d = r \\times \\frac{180}{\\pi}$\n\n"
+        "**Substitution**\n$d = \\frac{5\\pi}{4} \\times \\frac{180}{\\pi}$\n$d = 225$",
+        # One formula written twice is no system of two equations.
+        "$A = l w$\n$A = l w$\n$l = 3$\n$w = 4$\n$A = 12$",
     ],
 )
 def test_values_that_hold_or_cannot_be_held_say_nothing(reply: str) -> None:
