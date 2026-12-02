@@ -18,7 +18,7 @@ import logging
 import re
 
 from app.modules.physics.notation import solved_formula
-from app.modules.physics.part_answers import (
+from app.services.part.part_cards import (
     land_one_part_card,
     land_part_cards,
     parts_conflict,

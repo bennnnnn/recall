@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics.fence import validate_physics_fences
-from app.modules.physics.part_answers import land_one_part_card, parts_conflict
+from app.services.part.part_cards import land_one_part_card, parts_conflict
 from app.modules.physics.prompt import solve_physics_request
 from app.services.solving import VerifiedPhysicsBlock
 
@@ -178,7 +178,7 @@ def test_the_height_above_the_balcony_is_not_the_height_above_the_ground() -> No
 
 
 def test_a_part_stating_another_value_gets_no_card() -> None:
-    from app.modules.physics.part_answers import parts_conflict
+    from app.services.part.part_cards import parts_conflict
 
     reply = "**Answer (a)**\n$h = 11.5\\ \\text{m}$\n\n**Answer (b)**\n$t = 3.62\\ \\text{s}$\n"
     assert parts_conflict(reply, [r"21.5\,\mathrm{m}", r"3.62\,\mathrm{s}"])

@@ -7,15 +7,28 @@ card, and the value lines a model wrote under it go: the card states them. A rep
 by request (``### Image position`` … ``**Answer**``, ``### Magnification`` … ``**Answer**``)
 is read the same way, each request's part matched by the working above its Answer, since
 an answer in a sentence ("formed **30 cm from the lens**") states no value to match.
+
+Every subject lands its one solved part this way (physics since 2026-10-29, chemistry since
+the chemistry round of 2026-12-02, whose balanced equation sat under part (b)'s heading and
+the mass part (b) asked had no card). A subject says how a part states its card
+(``states``: chemistry reads an equation as its species and coefficients) and which lines
+under the heading only say the card again (``restates``); its answer may be written under
+the heading rather than worked above it (``through_answer``: "**Answer**", then the
+balanced equation).
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
-from app.services.answer_check import stated_verdict
-from app.services.answer_fence import verified_answer_fence
+from app.services.answer_check import Verdict, stated_verdict
+from app.services.answer_fence import (
+    ANSWER_FENCE_LANGS,
+    land_answer_card,
+    verified_answer_fence,
+)
+from app.services.md_fence_scan import iter_fences, line_fences
 from app.services.part.answer_cards import PART_ANSWER_HEADING as _PART_ANSWER
 
 # A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
@@ -36,10 +49,20 @@ _SECTION_BREAK = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|#{1,4}\s|\*\*[^*]+\*\*\s
 _EMPTY_CLOSING_ANSWER = re.compile(r"\n+\s*(?:#{1,4}\s+)?\*\*Answer:?\*\*:?\s*$")
 
 
-def _section_end(lines: list[str], start: int) -> int:
+# How a part's lines relate to a card (``stated_verdict`` for a value), and whether one line
+# only says the card again.
+States = Callable[[str, str], Verdict]
+Restates = Callable[[str], bool]
+
+
+def _restated_value(line: str) -> bool:
+    return _RESTATED.match(line) is not None
+
+
+def _section_end(lines: list[str], start: int, restates: Restates = _restated_value) -> int:
     """Where a part's answer lines end: the first line that is no restated value."""
     number = start
-    while number < len(lines) and (not lines[number].strip() or _RESTATED.match(lines[number])):
+    while number < len(lines) and (not lines[number].strip() or restates(lines[number])):
         number += 1
     return number
 
@@ -53,26 +76,59 @@ def _answer_end(lines: list[str], start: int) -> int:
     return number
 
 
-def _answer_regions(lines: list[str]) -> tuple[list[int], list[tuple[int, int]]]:
+def _answer_regions(
+    lines: list[str], *, through_answer: bool = False
+) -> tuple[list[int], list[tuple[int, int]]]:
     """Each part's Answer heading and the lines a card is matched by: under a lettered
     heading, its answer lines; in a reply set out by request, each with a plain Answer, the
     working from the last part's answer to its own heading (feature walkthrough,
-    2026-12-02). Fewer than two headings is no question in parts."""
+    2026-12-02). ``through_answer``: the lines under each heading count too, to the next
+    rule, heading or bold line. Fewer than two headings is no question in parts."""
     headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
     if len(headings) >= 2:
-        return headings, [(number + 1, _section_end(lines, number + 1)) for number in headings]
+        ends = [
+            _answer_end(lines, number + 1) if through_answer else _section_end(lines, number + 1)
+            for number in headings
+        ]
+        return headings, [(number + 1, end) for number, end in zip(headings, ends, strict=True)]
     headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
     if len(headings) < 2:
         return [], []
     ends = [_answer_end(lines, number + 1) for number in headings]
-    return headings, list(zip([0, *ends[:-1]], headings, strict=True))
+    tops = ends if through_answer else headings
+    return headings, list(zip([0, *ends[:-1]], tops, strict=True))
 
 
-def _states(lines: list[str], region: tuple[int, int], card: str) -> str:
-    return stated_verdict("\n".join(lines[region[0] : region[1]]), card)
+def _states(
+    lines: list[str], region: tuple[int, int], card: str, states: States = stated_verdict
+) -> str:
+    return states("\n".join(lines[region[0] : region[1]]), card)
 
 
-def land_one_part_card(text: str, card: str) -> str | None:
+def one_part_index(
+    text: str, card: str, *, states: States = stated_verdict, through_answer: bool = False
+) -> int | None:
+    """Which part (0 for the first) states ``card``: the one part whose lines say its value;
+    None unless exactly one does."""
+    lines = text.split("\n")
+    _headings, regions = _answer_regions(lines, through_answer=through_answer)
+    matching = [
+        index
+        for index, region in enumerate(regions)
+        if _states(lines, region, card, states) in {"same", "rounded"}
+    ]
+    return matching[0] if len(matching) == 1 else None
+
+
+def land_one_part_card(
+    text: str,
+    card: str,
+    *,
+    states: States = stated_verdict,
+    restates: Restates = _restated_value,
+    through_answer: bool = False,
+    keep_sections: bool = False,
+) -> str | None:
     """``text`` with the one part the server solved carded under that part's own Answer
     heading, the part whose stated value is the card's (in a reply set out by request, whose
     working ends on it, ``_answer_regions``); None unless exactly one is.
@@ -81,21 +137,72 @@ def land_one_part_card(text: str, card: str) -> str | None:
     reply's closing **Answer**, below both parts, as if it answered the question
     (2026-10-29). The other parts keep the values the model wrote.
     """
-    lines = text.split("\n")
-    headings, regions = _answer_regions(lines)
-    matching = [
-        number
-        for number, region in zip(headings, regions, strict=True)
-        if _states(lines, region, card) in {"same", "rounded"}
-    ]
-    if len(matching) != 1:
+    index = one_part_index(text, card, states=states, through_answer=through_answer)
+    if index is None:
         return None
-    heading = matching[0]
-    end = _section_end(lines, heading + 1)
+    lines = text.split("\n")
+    heading = _answer_regions(lines)[0][index]
+    end = _section_end(lines, heading + 1, restates)
     rest = "\n".join(lines[end:])
     landed = [*lines[:heading], lines[heading].strip(), "", verified_answer_fence(card)]
     joined = "\n".join(landed) + (f"\n\n{rest.lstrip(chr(10))}" if rest.strip() else "")
-    return _EMPTY_CLOSING_ANSWER.sub("", joined)
+    # ``keep_sections``: the last request's own Answer stays, for its card
+    # (``land_section_cards``).
+    return joined if keep_sections else _EMPTY_CLOSING_ANSWER.sub("", joined)
+
+
+# A line of working that states one value: "$m_{Fe_2O_3} = 14.3\\ \\text{g}$".
+_VALUE_LINE = re.compile(r"^\s*\$[^$\n]*=[^$\n]*\$\s*$")
+
+
+def _carded(lines: list[str]) -> bool:
+    return any(fence.opener.lang in ANSWER_FENCE_LANGS for fence in iter_fences("\n".join(lines)))
+
+
+def _section_card(lines: list[str]) -> list[str]:
+    """One request's section with its answer in a card, without the check: its Answer's own
+    lines, or, under an Answer left empty, the value its working ends on."""
+    heading = max(number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line))
+    under = lines[heading + 1 :]
+    if _carded(under):
+        return lines
+    if not any(line.strip() for line in under):
+        worked = [line for line in lines[:heading] if _VALUE_LINE.match(line)]
+        if not worked:
+            return lines
+        lines = [*lines[: heading + 1], "", worked[-1].strip()]
+    return land_answer_card("\n".join(lines), None).split("\n")
+
+
+def land_section_cards(text: str) -> str | None:
+    """``text`` with each request's section in a reply set out by request carded, the ones
+    with a card kept as they are; None when the reply is not set out by request or no
+    section gained a card. "Balance …, then how many grams …" carded the balance alone, and
+    the grams part asked had no card (feature walkthrough B4, 2026-12-02)."""
+    lines = text.split("\n")
+    if any(_PART_ANSWER.match(line) for line in lines):
+        return None
+    owners = line_fences(text)
+    headings = [
+        number
+        for number, (line, owner) in enumerate(zip(lines, owners, strict=True))
+        if owner is None and _SECTION_ANSWER.match(line)
+    ]
+    if len(headings) < 2:
+        return None
+    out: list[str] = []
+    start = 0
+    for heading in headings:
+        end = _answer_end(lines, heading + 1)
+        out.extend(_section_card(lines[start:end]))
+        start = end
+    out.extend(lines[start:])
+    joined = "\n".join(out)
+    return joined if _cards(joined) > _cards(text) else None
+
+
+def _cards(text: str) -> int:
+    return sum(fence.opener.lang in ANSWER_FENCE_LANGS for fence in iter_fences(text))
 
 
 def parts_conflict(text: str, cards: Sequence[str]) -> bool:
