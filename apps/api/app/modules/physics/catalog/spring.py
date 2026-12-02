@@ -26,6 +26,20 @@ _AMPLITUDE = var(
 )
 # A spring's stretch; its amplitude is the stretch at the turning point (``labels``).
 _EXTENSION = var("x", "x", "meter", words=("amplitude",))
+# A spring's stretch or compression, as a question names it.
+_STRETCH_WORDS = (
+    "compressed",
+    "compression",
+    "compress",
+    "stretched",
+    "stretch",
+    "extension",
+    "extended",
+    "displaced",
+    "pulled",
+    "pushed",
+    "amplitude",
+)
 # The amplitude of any body in simple harmonic motion, named only as one ("an amplitude of
 # 0.1 m"). Its own input, never the spring's stretch: read as ``x``, the Given line called
 # a piston's amplitude its "extension" (live round, 2026-11-14).
@@ -110,7 +124,9 @@ SPECS: tuple[FormulaSpec, ...] = (
         expression="k*x**2/2",
         variables=(
             var("k", "k", "newton / meter"),
-            _EXTENSION,
+            # Bound only as a stretch or compression: a drop height onto a spring is none
+            # (review of #2678: "dropped from 0.5 m onto a spring" was carded ½k(0.5)²).
+            var("x", "x", "meter", words=_STRETCH_WORDS, needs_words=True),
         ),
         binding=Binding(
             asks=(
@@ -122,6 +138,9 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("joule",),
             inputs=(frozenset({"k", "x"}),),
             cues=("spring", "elastic"),
+            # One spring's energy: springs joined in parallel or series store another (review
+            # of #2678: two 200 N/m springs in parallel were carded 1 J for 2 J).
+            excludes=("springs", "parallel", "series"),
             nonnegative=True,
         ),
     ),

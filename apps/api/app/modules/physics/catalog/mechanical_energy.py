@@ -51,8 +51,10 @@ SPECS: tuple[FormulaSpec, ...] = (
             result=("joule",),
             # g is the planet's when not stated (``fallback``): the arithmetic has it.
             inputs=(frozenset({"m", "g", "h"}),),
-            # mgh holds near a surface: no orbit, and a height under 1% of Earth's radius.
-            excludes=("orbit", "satellite"),
+            # mgh holds near a surface: no orbit, and a height under 1% of Earth's radius. An
+            # elastic energy is a spring's, never mgh's (review of #2678: "dropped from 0.5 m
+            # onto a spring ... the maximum elastic potential energy" was a checked mgh).
+            excludes=("orbit", "satellite", "elastic"),
             requires=("63710 - h",),
         ),
     ),
