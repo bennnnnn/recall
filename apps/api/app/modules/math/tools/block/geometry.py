@@ -30,7 +30,7 @@ from app.modules.math.schemas import (
     TriangleSidesInput,
 )
 from app.modules.math.solve.geometry import angle_list, answer_is_rounded
-from app.modules.math.solve.geometry import measure_text as _shown
+from app.modules.math.solve.geometry import format_geometry_decimal as _shown
 from app.modules.math.tools.block.answer_text import format_quantity
 from app.modules.math.tools.block.canonical import _diagram_block, finish_with_answer
 from app.modules.math.tools.block.measures import measures_card

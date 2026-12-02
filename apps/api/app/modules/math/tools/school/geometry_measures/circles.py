@@ -25,7 +25,6 @@ from app.modules.math.tex_numbers import fraction_tex
 from app.modules.math.tools.school.geometry_measures.working import _approx, _n, _Solved, _unit
 from app.services.asked_value import QUANTITY_NAMES
 from app.services.number_text import NUMBER_WORDS
-from app.services.rounding_rule import PLACES
 from app.services.school_rounding import format_places, round_figures
 from app.services.workout import math_line
 
@@ -313,7 +312,7 @@ class _Measure:
             same = Fraction(rounded) == exact
             return f"{rounded}{shown}" if same else rf"\approx {rounded}{shown}"
         if exact is not None:
-            if _terminating(exact) and round(exact, PLACES) == exact:
+            if _terminating(exact) and Fraction(rounded) == exact:
                 return f"{rounded}{shown}"  # 2 * 3.14 * 10 is 62.80 (the card rule)
             if _short(exact) and not _terminating(exact):  # 352/7: a fraction, then ≈
                 return rf"{fraction_tex(exact)} \approx {rounded}{shown}"

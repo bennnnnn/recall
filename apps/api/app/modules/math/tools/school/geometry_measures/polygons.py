@@ -191,7 +191,7 @@ def _complement(numbers: list[float], words: list[str]) -> _Solved | None:
         (math_line(_given_degrees(angle)),),
         (math_line("x", "its complement"),),
         (math_line(r"x + \text{angle} = 90^\circ", "Complementary angles"),),
-        (math_line(rf"x = 90^\circ - {_degrees(angle)}"),),
+        (math_line(rf"x = 90^\circ - {_given_degrees(angle)}"),),
         _degrees(90 - angle),
     )
 
@@ -205,15 +205,13 @@ def _polygon_sides(numbers: list[float], words: list[str]) -> _Solved | None:
     if abs(sides - round(sides)) > 1e-9:
         return None
     rows = []
+    given = _given_degrees(angle)
+    shown_exterior = given if kind == "exterior" else _degrees(exterior)
     if kind == "interior":
-        rows.append(
-            math_line(
-                rf"\text{{exterior angle}} = 180^\circ - {_degrees(angle)} = {_degrees(exterior)}"
-            )
-        )
-    rows.append(math_line(rf"n = \frac{{360^\circ}}{{{_degrees(exterior)}}}"))
+        rows.append(math_line(rf"\text{{exterior angle}} = 180^\circ - {given} = {shown_exterior}"))
+    rows.append(math_line(rf"n = \frac{{360^\circ}}{{{shown_exterior}}}"))
     return _Solved(
-        (math_line(_degrees(angle), f"each {kind} angle"),),
+        (math_line(_given_degrees(angle), f"each {kind} angle"),),
         (math_line("n", "the number of sides"),),
         (math_line(r"n = \frac{360^\circ}{\text{exterior angle}}", "Exterior angles add to 360°"),),
         tuple(rows),

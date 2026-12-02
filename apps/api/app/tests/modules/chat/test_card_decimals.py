@@ -83,3 +83,46 @@ def test_checked_card_in_reply_gains_decimal() -> None:
     out = card_numbers(reply, TWO_PLACES, keep_checked=True)
     assert "\\approx 0.85 \\text{ or }" in out
     assert out.rstrip().endswith("\\approx -2.35\n```")
+
+
+ONE_PLACE = asked_precision("Give your answer to 1 decimal place.")
+
+
+@pytest.mark.parametrize(
+    ("body", "precision", "expected"),
+    [
+        (
+            "verified: true\n\\sqrt{7} \\approx 2.65\n",
+            ONE_PLACE,
+            "verified: true\n\\sqrt{7} \\approx 2.6\n",
+        ),
+        (
+            "verified: true\n\\sqrt{7} \\approx 2.65\n",
+            THREE_PLACES,
+            "verified: true\n\\sqrt{7} \\approx 2.646\n",
+        ),
+        (
+            "verified: true\nc = \\sqrt{67} \\approx 8.19\\ \\mathrm{cm}\n",
+            THREE_PLACES,
+            "verified: true\nc = \\sqrt{67} \\approx 8.185\\ \\mathrm{cm}\n",
+        ),
+    ],
+)
+def test_an_exact_cards_decimal_is_worked_again(
+    body: str, precision: Precision, expected: str
+) -> None:
+    """Review (#2697): √7 ≈ 2.65 to one place is 2.6 from √7, never 2.65 rounded again (2.7),
+    and to three 2.646, never 2.650."""
+    assert with_asked_decimals(body, precision) == expected
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "verified: true\nA \\approx 31.22\\ \\mathrm{cm}^{2}\n",  # a decimal alone
+        "verified: true\n\\sqrt{7} \\approx 2.65\n",
+    ],
+)
+def test_a_decimal_without_its_exact_value_is_not_worked_again(body: str) -> None:
+    precision = TWO_PLACES if "31.22" in body else RULE
+    assert with_asked_decimals(body, precision) == body

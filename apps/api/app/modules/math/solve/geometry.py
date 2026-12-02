@@ -31,7 +31,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.solve.triangle import cosine_rule_angle, heron_area, sine_rule_side
 from app.services.rounding_rule import PLACES, SMALL_BELOW, SMALL_FIGURES, number_parts
-from app.services.school_rounding import round_figures
+from app.services.school_rounding import format_places, round_figures
 from app.services.solving import SolveServiceError
 
 _ANGLE_INT_TOL_DEG = 0.005  # what two places would show as a whole angle
@@ -46,25 +46,27 @@ def format_geometry_decimal(value: float) -> str:
     mantissa, exponent = number_parts(value)
     if exponent is None:
         return mantissa
-    if abs(value) >= 1 and math.isclose(value, round(value), rel_tol=1e-12):
+    if abs(value) >= 1 and abs(value - round(value)) < 1e-9:
         return str(round(value))  # a whole measure too large for the rule's full form
     if abs(value) >= 1:
-        return f"{value:.{PLACES}f}"
+        return format_places(value, PLACES)
     # Too small for two places: the rule's three significant figures, written in full
     # (0.000400, never 0.00).
     figures, power = round_figures(value, SMALL_FIGURES)
     return format(figures.scaleb(power), "f")
 
 
-def measure_text(value: float) -> str:
-    """A measure as a card writes it: by the one rule (``format_geometry_decimal``)."""
-    return format_geometry_decimal(value)
+# Places a result keeps its measures to: well past the card's two, so the card rounds the
+# value once (√975 = 31.2249… is 31.22, never 31.225 rounded again to 31.23; review, #2697).
+_KEPT_PLACES = 8
 
 
 def _stored(value: float) -> float:
-    """A measure as a result keeps it: four places, or four significant figures below 0.1,
-    so a tiny area (0.000314 m²) is not kept as 0.0003."""
-    return round(value, 4) if abs(value) >= SMALL_BELOW or value == 0 else float(f"{value:.4g}")
+    """A measure as a result keeps it: to ``_KEPT_PLACES`` places, or as many significant
+    figures below 0.1, so a tiny area (0.000314 m²) is kept too."""
+    if abs(value) >= SMALL_BELOW or value == 0:
+        return round(value, _KEPT_PLACES)
+    return float(f"{value:.{_KEPT_PLACES}g}")
 
 
 def _rounded(**measures: float) -> frozenset[str]:
@@ -85,14 +87,19 @@ def answer_is_rounded(answer: str, result: BaseModel | None) -> bool:
     except ValueError:
         return False
     rounded: frozenset[str] = getattr(result, "rounded", frozenset())
-    for name in type(result).model_fields:
-        value = getattr(result, name)
-        if not isinstance(value, float) or answer not in (
-            f"{value:g}",
-            format_geometry_decimal(value),
-        ):
-            continue
-        return name in rounded or not math.isclose(shown, value, rel_tol=1e-12, abs_tol=1e-12)
+    matches = [
+        (name, value)
+        for name in type(result).model_fields
+        if isinstance(value := getattr(result, name), float)
+        and answer in (f"{value:g}", format_geometry_decimal(value))
+    ]
+    if matches:
+        # A given side may write as the measure does (width 0.5 and area 0.495 both "0.50"):
+        # the card is a rounding when any measure it shows is one (review, #2697).
+        return any(
+            name in rounded or not math.isclose(shown, value, rel_tol=1e-12, abs_tol=1e-12)
+            for name, value in matches
+        )
     # A sum of measures (a perimeter with its hypotenuse) is as rounded as any part of it.
     return bool(rounded)
 
@@ -128,7 +135,7 @@ def sides_from_interior_angles(
         raise SolveServiceError("interior angles must sum to 180°")
     smallest = min(angle_a, angle_b, angle_c)
     side_a, side_b, side_c = (
-        round(float(sine_rule_side(1, smallest, angle)), 4) for angle in (angle_a, angle_b, angle_c)
+        _stored(float(sine_rule_side(1, smallest, angle))) for angle in (angle_a, angle_b, angle_c)
     )
     return side_a, side_b, side_c
 
@@ -361,7 +368,7 @@ def triangle_sides_geometry(data: TriangleSidesInput) -> TriangleSidesResult:
         "angle_b": format_degree_label(angle_b),
         "angle_c": format_degree_label(angle_c),
     }
-    # An angle label to a tenth (38.2°) or the nearest degree is a rounding unless exact.
+    # An angle label to two places (38.21°) or the nearest degree is a rounding unless exact.
     shown_angles = {"angle_a": angle_a, "angle_b": angle_b, "angle_c": angle_c}
     angles_rounded = {
         name

@@ -32,7 +32,7 @@ async def test_diagonal_angle_uses_degree_answer_and_retains_geometry(query, ang
     assert fence["type"] == "rectangle"
     assert fence["show_diagonal"] is True and fence["show_angle"] is True
     assert fence["angle_deg"] == angle
-    assert fence["diagonal"] == diagonal
+    assert fence["diagonal"] == pytest.approx(diagonal, abs=5e-4)
     assert maybe_direct_math_reply(verified, query) is None
 
 

@@ -295,7 +295,7 @@ def _coordinate_working(
         squares = dx**2 + dy**2
         value = sqrt(squares)
         root = rf"\sqrt{{{latex(squares)}}}"
-        # ``\sqrt{25} = 5``; ``\sqrt{34} \approx 5.831`` (no ``\sqrt{34} = \sqrt{34}``).
+        # ``\sqrt{25} = 5``; ``\sqrt{34} \approx 5.83`` (no ``\sqrt{34} = \sqrt{34}``).
         exact = "" if latex(value) == root else f" = {latex(value)}"
         shown = (
             exact

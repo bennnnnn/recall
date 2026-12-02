@@ -188,3 +188,46 @@ class TestAugmentPromptMessagesForNewShapes:
         _, verified = await augment_prompt_messages(messages, text, settings)
         assert verified is not None
         assert verified.canonical_fence["type"] == "circle"
+
+
+@pytest.mark.parametrize(
+    ("question", "card"),
+    [
+        # √975 = 31.2249…: rounded once, never 31.225 and again 31.23 (review, #2697).
+        ("Find the area of a triangle with sides 8, 8 and 10 cm", r"\approx 31.22"),
+        ("a right triangle has legs 13 and 14, find the hypotenuse", r"\approx 19.10"),
+        # Angles given: the card writes them as given, not the drift of rounded sides.
+        ("Draw a triangle with angles 20°, 45° and 115°", "20°, 45°, 115°"),
+        # Width 0.5 shows as the area's 0.50 too: the area is still a rounding.
+        ("find the area of a rectangle 0.5 by 0.99", r"\approx 0.50"),
+        # 0.0314 is exact with π as 3.14: no ≈.
+        ("Find the area of a circle of radius 0.1 cm. Use 3.14", r"0.0314\ \mathrm{cm}^{2}"),
+    ],
+)
+async def test_geometry_card_rounds_once(question: str, card: str) -> None:
+    from app.core.config import Settings
+    from app.modules.math.tools.prompt import build_math_augmentation
+
+    _, verified = await build_math_augmentation(question, Settings(math_tools_enabled=True))
+    assert verified is not None
+    shown = verified.display_answer or verified.canonical_answer
+    assert shown.startswith(card), shown
+
+
+def test_a_huge_measure_rounds_half_up() -> None:
+    from app.modules.math.solve.geometry import format_geometry_decimal
+
+    assert format_geometry_decimal(1000000000.125) == "1000000000.13"
+
+
+async def test_given_angle_stays_as_written_in_the_working() -> None:
+    """Review (#2697): "complement of 35.5°" works 90° - 35.5°, never 35.50°."""
+    from app.core.config import Settings
+    from app.modules.math.tools.prompt import build_math_augmentation
+
+    _, verified = await build_math_augmentation(
+        "Find the complement of 35.5 degrees", Settings(math_tools_enabled=True)
+    )
+    assert verified is not None
+    working = verified.worked_reply or ""
+    assert "35.5^" in working and "35.50" not in working, working
