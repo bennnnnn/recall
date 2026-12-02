@@ -10,10 +10,10 @@ import {
   groupTokensByLine,
   type HighlightToken,
   isDiffFence,
-  parseFenceLang,
   resolveTokenColor,
   TOKEN_COLORS,
 } from "@/lib/codeHighlight";
+import { parseFenceLang } from "@/lib/fence/scan";
 import type * as CodeTokenizeModule from "@/lib/codeTokenize";
 import { Radius } from "@/lib/theme/radius";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
