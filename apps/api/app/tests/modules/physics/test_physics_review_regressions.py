@@ -86,7 +86,10 @@ def test_distance_reply_does_not_call_displacement_an_equivalent_distance_law() 
     block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
     assert block is not None
     reply = maybe_direct_physics_reply(block, question)
-    assert reply is not None and r"\int_0^t" in reply
+    # Out and back in the school form: no integral a grade-9 student never met (physics QA
+    # round, 2026-12-01).
+    assert reply is not None and r"\frac{v_i^2}{2|a|} + \frac{(v_i + at)^2}{2|a|}" in reply
+    assert r"\int" not in reply
     assert r"$s = v_i t + \tfrac{1}{2}at^2$" not in reply
     question = given + "Find the displacement."
     intent = extract_physics_intent(question)

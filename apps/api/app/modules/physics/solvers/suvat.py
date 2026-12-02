@@ -96,10 +96,16 @@ def _suvat_distance(p: dict[str, float]) -> tuple[float, str, str, str]:
             if acceleration is None or acceleration == 0:
                 raise SolveServiceError("reversal needs a nonzero acceleration")
             distance = (initial * initial + final * final) / (2 * abs(acceleration))
-            formula = r"s = \int_0^t |u+a\tau|\,d\tau = \frac{u^2+v^2}{2|a|}"
+            # Out to where it turns and back, u²/2|a| + v²/2|a|: the school form, never the
+            # integral of |v| a grade-9 student never met (physics QA round, 2026-12-01). The
+            # final speed in the givens' own symbols when the question states a time, so the
+            # displacement law above it is seen to give another number and is left out.
+            back = "(u + at)" if v is None and t is not None else "v"
+            formula = rf"s = \frac{{u^2}}{{2|a|}} + \frac{{{back}^2}}{{2|a|}}"
+            over = rf"{{2\cdot {abs(acceleration):g}}}"
             substitution = (
-                rf"s = \frac{{{latex_num(initial, square=True)} + "
-                rf"{latex_num(final, square=True)}}}{{2\cdot {abs(acceleration):g}}}"
+                rf"s = \frac{{{latex_num(initial, square=True)}}}{over} + "
+                rf"\frac{{{latex_num(final, square=True)}}}{over}"
             )
             return (
                 distance,
