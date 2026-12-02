@@ -39,7 +39,7 @@ import {
   isClockFenceBody,
   isDigitalTimeOnly,
   isIanaTimezoneOnly,
-} from "@/lib/timeQuestion";
+} from "@/lib/datetime/timeQuestion";
 
 export type FenceRenderKind =
   | "hide"

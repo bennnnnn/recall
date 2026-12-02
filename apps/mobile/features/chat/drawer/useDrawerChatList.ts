@@ -45,7 +45,7 @@ import {
 import { Chat, ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { getSessionGeneration } from "@/lib/auth";
-import { isContextFresh } from "@/lib/cache/contextRefresh";
+import { isContextFresh } from "@/lib/cache/freshness";
 import { isExpectedReadFailure, type ResourceUpdate } from "@/lib/cache/sessionResource";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";

@@ -2,7 +2,7 @@
  * Settings → Voice → Speed: how fast read-aloud plays, on this device.
  * Live talk speaks at its own pace. Not a secret — a file.
  */
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 export const SPEECH_RATES = [0.75, 1, 1.25, 1.5] as const;
 export type SpeechRate = (typeof SPEECH_RATES)[number];

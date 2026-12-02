@@ -1,11 +1,11 @@
 import { forgetPadMathDrafts, isPadMathDraft, notePadMathDraft } from "@/features/chat/model/padMathDrafts";
-import { durableFile } from "@/lib/durableFile";
+import { durableFile } from "@/lib/storage/durableFile";
 import { parseJsonRecord } from "@/lib/fence/json";
 
 /**
  * The composer's unsent text for each chat (and New Chat), kept on disk for this
  * account: drafts lived only in memory and were gone when the phone closed the
- * app in the background. A durable file (`lib/durableFile.ts`): in the cache directory the OS
+ * app in the background. A durable file (`lib/storage/durableFile.ts`): in the cache directory the OS
  * deleted them when storage ran low, and an Android kill mid-write lost every draft.
  */
 const draftsFile = durableFile("recall-composer-drafts.json", "recall-composer-drafts.json", joinDrafts);

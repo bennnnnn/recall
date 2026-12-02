@@ -8,7 +8,7 @@ import {
   readPrefFile,
   safePrefUserId,
   writePrefFile,
-} from "@/lib/filePrefs";
+} from "@/lib/storage/filePrefs";
 
 type HomeNudgeState = {
   dismissed: Set<string>;

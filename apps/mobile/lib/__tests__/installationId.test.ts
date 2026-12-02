@@ -27,8 +27,8 @@ jest.mock("expo-secure-store", () => ({
     mockKeychain.delete(key);
   }),
 }));
-// No documents directory for the launch's install check (lib/secureStore.ts has its own tests).
-jest.mock("@/lib/durableFile", () => {
+// No documents directory for the launch's install check (lib/storage/secureStore.ts has its own tests).
+jest.mock("@/lib/storage/durableFile", () => {
   throw new Error("not loaded here");
 });
 jest.mock("expo-file-system/legacy", () => ({
