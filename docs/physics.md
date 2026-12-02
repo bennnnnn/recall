@@ -160,7 +160,9 @@ flowchart LR
      "around", "orbit of" or "the surface of" when more than one is named
      (`bodies.central_body`); one that orbits ("The Earth orbits the Sun") never is, and a
      body the table has no numbers for (Venus) declines. mgh declines for an orbit or a
-     height past 1% of Earth's radius. A planet left unnamed ("on a planet", "another
+     height past 1% of Earth's radius, and for any question that says "spring" or
+     "elastic", where a stated length may be a stretch, not a height (a spring launching a
+     ball to a stated height goes to the model too). A planet left unnamed ("on a planet", "another
      planet"), a planet with no agreed g (Venus, Saturn) and any moon but ours ("a moon of
      Jupiter", "Saturn's moon", "Ganymede, the largest moon", `bodies.names_another_moon`)
      have no school g: a solve that takes one it was never told (Earth's, the Moon's,

@@ -10,7 +10,7 @@ jest.mock("expo-secure-store", () => ({
 
 jest.mock("@/lib/onboarding", () => ({}));
 
-let auth: typeof import("@/lib/auth");
+let auth: typeof import("@/lib/auth/session");
 let storage: Map<string, string>;
 
 beforeEach(async () => {
@@ -21,7 +21,7 @@ beforeEach(async () => {
     storage.set(key, value);
   });
   mockDeleteItem.mockReset().mockImplementation(async (key: string) => { storage.delete(key); });
-  auth = await import("@/lib/auth");
+  auth = await import("@/lib/auth/session");
 });
 
 function deferred<T>() {
@@ -34,7 +34,7 @@ it("persists both credentials as one secure record and restores them after reloa
   await auth.setTokenPair("access-a", "refresh-a");
   expect(mockSetItem).toHaveBeenCalledTimes(1);
   jest.resetModules();
-  auth = await import("@/lib/auth");
+  auth = await import("@/lib/auth/session");
   await expect(auth.getToken()).resolves.toBe("access-a");
   await expect(auth.getRefreshToken()).resolves.toBe("refresh-a");
 });
@@ -81,7 +81,7 @@ it("serializes logout behind an in-progress write so credentials cannot survive 
   await expect(auth.getToken()).resolves.toBeNull();
   await expect(auth.getRefreshToken()).resolves.toBeNull();
   jest.resetModules();
-  auth = await import("@/lib/auth");
+  auth = await import("@/lib/auth/session");
   await expect(auth.getToken()).resolves.toBeNull();
 });
 
@@ -91,7 +91,7 @@ it("deletes the session record when signing out cannot overwrite it", async () =
   await auth.clearToken();
   expect(mockDeleteItem).toHaveBeenCalledWith("recall_session_v1", expect.anything());
   jest.resetModules();
-  auth = await import("@/lib/auth");
+  auth = await import("@/lib/auth/session");
   await expect(auth.getToken()).resolves.toBeNull();
 });
 
@@ -134,7 +134,7 @@ it("removes a stale native write even when the replacement login never saves", a
   write.resolve();
   await expect(pending).resolves.toBe(false);
   jest.resetModules();
-  auth = await import("@/lib/auth");
+  auth = await import("@/lib/auth/session");
   await expect(auth.getToken()).resolves.toBeNull();
 });
 

@@ -48,7 +48,7 @@ jest.mock("@/lib/scheduleIdle", () => ({
 }));
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},
@@ -266,7 +266,7 @@ it("lets a chat deleted in Settings go as the drawer's delete does, keeping ever
 
 it("does not return current cached history to a token from an old account", async () => {
   seedChatListCacheForTest(sample);
-  const { requireTokenSession } = jest.requireMock("@/lib/auth") as { requireTokenSession: jest.Mock };
+  const { requireTokenSession } = jest.requireMock("@/lib/auth/session") as { requireTokenSession: jest.Mock };
   requireTokenSession.mockImplementationOnce(() => { throw new Error("old account"); });
   expect(await fetchChatList("old-token")).toEqual({ data: null, error: expect.any(Error) });
   expect(getCachedChatList()).toEqual(sample);
@@ -311,7 +311,7 @@ describe("the list kept on disk", () => {
     await expect(restoreChatList(token)).resolves.toBe(false);
     await invalidateChatListCache();
     mockStored.set("user-1", sample);
-    const { requireTokenSession } = jest.requireMock("@/lib/auth") as { requireTokenSession: jest.Mock };
+    const { requireTokenSession } = jest.requireMock("@/lib/auth/session") as { requireTokenSession: jest.Mock };
     requireTokenSession.mockImplementationOnce(() => { throw new Error("old account"); });
     await expect(restoreChatList(token)).resolves.toBe(false);
     await invalidateChatListCache();

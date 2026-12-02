@@ -1,9 +1,9 @@
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { clearLinkPreviewCache, fetchLinkPreview } from "@/lib/linkPreview";
+import { clearLinkPreviewCache, fetchLinkPreview } from "@/lib/links/preview";
 
 jest.mock("@/lib/api/client", () => ({ request: jest.fn() }));
-jest.mock("@/lib/auth", () => ({ getToken: jest.fn(async () => "token") }));
+jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
 
 const fetchPreview = request as jest.Mock;
 const preview = { url: "https://a.example", title: "A", description: null, domain: "a.example" };

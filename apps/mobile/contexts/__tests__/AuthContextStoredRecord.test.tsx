@@ -1,4 +1,4 @@
-// The launch over the real credential store (lib/auth.ts): what is in the
+// The launch over the real credential store (lib/auth/session.ts): what is in the
 // keychain decides between opening the app, the sign-in and "error + Retry".
 import { Text } from "react-native";
 import { act, fireEvent, render } from "@testing-library/react-native";
@@ -32,7 +32,7 @@ jest.mock("@/lib/api/client", () => ({
   freshAccessToken: jest.fn(),
   refreshedAccount: () => null,
 }));
-jest.mock("@/lib/cachedUser", () => ({
+jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
   readCachedUser: jest.fn(async () => null), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
   mergeCachedUser: (value: User) => value,
@@ -40,12 +40,12 @@ jest.mock("@/lib/cachedUser", () => ({
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary: "blue" }) }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
-jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));
-jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
-jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn(async () => undefined) }));
+jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
+jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
+jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn(async () => undefined) }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
-jest.mock("@/lib/pendingLogout", () => ({
+jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: jest.fn(async () => undefined),
   watchPendingLogouts: jest.fn(() => () => {}),
 }));

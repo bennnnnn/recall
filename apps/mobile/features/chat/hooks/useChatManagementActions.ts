@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useViewOwner } from "@/features/chat/hooks/useViewOwner";
 import { insertChatGlobal, patchChatGlobal, removeChatGlobal } from "@/features/chat/drawer/drawer";
 import {

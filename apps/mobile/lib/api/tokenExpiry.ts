@@ -1,5 +1,5 @@
 import { serverNow } from "@/lib/api/serverClock";
-import { tokenClaims } from "@/lib/tokenSubject";
+import { tokenClaims } from "@/lib/auth/tokenSubject";
 
 function numericClaim(token: string, name: "exp" | "iat"): number | null {
   const value = tokenClaims(token)?.[name];

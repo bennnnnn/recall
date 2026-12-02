@@ -44,12 +44,12 @@ import {
 } from "@/features/chat/drawer/drawerChatList";
 import { Chat, ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { isContextFresh } from "@/lib/cache/freshness";
 import { isExpectedReadFailure, type ResourceUpdate } from "@/lib/cache/sessionResource";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { useOnForeground } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
 

@@ -7,19 +7,10 @@ import {
   isHtmlFenceLang,
   looksLikeHtmlPage,
   normalizeLang,
-  parseFenceLang,
   resolveTokenColor,
   shouldUseHtmlPreview,
   TOKEN_COLORS,
 } from "@/lib/codeHighlight";
-
-describe("parseFenceLang", () => {
-  it("lowercases and strips trailing fence metadata", () => {
-    expect(parseFenceLang("TypeScript")).toBe("typescript");
-    expect(parseFenceLang("js {highlight}")).toBe("js");
-    expect(parseFenceLang("  ")).toBe("");
-  });
-});
 
 describe("codeLanguageLabel", () => {
   it("names a tagged fence and hides teaching fences", () => {

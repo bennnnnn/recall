@@ -188,7 +188,7 @@ const mockRegenerate = { regenerate: mockAsyncNoop, regenerating: false };
 const mockAuth = { token: "token", user: null, updateUser: mockAsyncNoop };
 const mockRouter = { push: mockNoop, replace: mockNoop, setParams: mockNoop };
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 // The header reads the drawer list's row (useChatMetadata); no list is held here.
 jest.mock("@/features/chat/model/chatListCache", () => ({
   getCachedChatList: () => undefined, getFetchedChat: () => undefined, subscribeChatList: () => () => {},

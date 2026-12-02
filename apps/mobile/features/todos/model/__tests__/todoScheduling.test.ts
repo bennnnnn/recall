@@ -15,7 +15,7 @@ const todo: Todo = { id: "t1", content: "Flight", topic: "Reminders", checked: f
 jest.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 let mockExpoGo = false;
 jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => mockExpoGo }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({
   askNotificationPermission: jest.fn(async () => "granted"),
   ensureNotificationPermission: jest.fn(async () => true),

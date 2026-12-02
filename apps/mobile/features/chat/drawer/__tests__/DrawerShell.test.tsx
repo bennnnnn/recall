@@ -7,7 +7,7 @@ import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/dra
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 jest.mock("@/features/chat/drawer/ConversationList", () => {
   const { Pressable: Row, Text: Label } = jest.requireActual("react-native");
   return {

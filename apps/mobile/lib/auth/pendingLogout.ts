@@ -6,11 +6,11 @@
  * before it is sent and crossed off once the server answers; one still owed is sent again
  * at the next start, on each return to the app and when our API answers again.
  *
- * It holds tokens, so it lives in the secure store like the session itself (lib/auth.ts).
+ * It holds tokens, so it lives in the secure store like the session itself (lib/auth/session.ts).
  */
 import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
-import { getToken } from "@/lib/auth";
+import { getToken } from "@/lib/auth/session";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";

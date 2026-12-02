@@ -10,7 +10,7 @@ import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 
 jest.mock("@/lib/api", () => ({ api: { getChat: jest.fn() } }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/chat/drawer/drawer", () => ({ abandonActiveChatIfDeleted: jest.fn() }));
 
 beforeEach(() => jest.clearAllMocks());

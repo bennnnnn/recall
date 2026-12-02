@@ -7,7 +7,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { onAppEvent } from "@/lib/appEvents";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { listMessages: jest.fn() } }));
 jest.mock("@/features/chat/model/messageCache", () => ({ writeCachedChatMessages: jest.fn(async () => undefined) }));
 

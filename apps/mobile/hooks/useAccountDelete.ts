@@ -2,9 +2,9 @@ import { useCallback } from "react";
 import { Platform } from "react-native";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { type AccountDeleteFailure, accountDeleteFailure, isAccountDeleteComplete } from "@/lib/accountDelete";
+import { type AccountDeleteFailure, accountDeleteFailure, isAccountDeleteComplete } from "@/lib/auth/accountDelete";
 import { api } from "@/lib/api";
-import { appleConsentForAccountDelete } from "@/lib/apple-auth";
+import { appleConsentForAccountDelete } from "@/lib/auth/apple";
 
 /**
  * "cancelled": the user closed the Sign in with Apple sheet, so nothing was deleted.

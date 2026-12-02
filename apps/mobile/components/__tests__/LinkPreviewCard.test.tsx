@@ -4,13 +4,13 @@ import fixture from "../../../../docs/fixtures/error_codes.json";
 import { LinkPreviewCard } from "@/components/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { fetchLinkPreview } from "@/lib/linkPreview";
+import { fetchLinkPreview } from "@/lib/links/preview";
 
-jest.mock("@/lib/linkPreview", () => ({
+jest.mock("@/lib/links/preview", () => ({
   fetchLinkPreview: jest.fn(),
   busyPreviewRetryAt: jest.fn(() => null),
 }));
-jest.mock("@/lib/linkSchemePolicy", () => ({
+jest.mock("@/lib/links/schemePolicy", () => ({
   openAllowedUrl: jest.fn(),
 }));
 

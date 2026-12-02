@@ -58,7 +58,7 @@ jest.mock("expo-file-system", () => {
     Directory: MockDirectory,
   };
 });
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession.generation,
   hasSessionToken: () => mockSession.signedIn,
 }));

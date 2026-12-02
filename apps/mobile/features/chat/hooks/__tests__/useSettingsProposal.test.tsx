@@ -15,7 +15,7 @@ jest.mock("@/contexts/AuthContext", () => ({
 jest.mock("@/contexts/AppearanceContext", () => ({
   useAppearance: () => ({ setPreference: mockSetPreference }),
 }));
-jest.mock("@/lib/cachedUser", () => ({ writeCachedUser: jest.fn(async () => {}) }));
+jest.mock("@/lib/auth/cachedUser", () => ({ writeCachedUser: jest.fn(async () => {}) }));
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -6,9 +6,20 @@ import {
   replaceFirstClosedFenceBody,
   collectClosedFenceBodies,
   mentionsWord,
+  parseFenceLang,
   scanFences,
   stripLangFence,
 } from "@/lib/fence/scan";
+
+describe("parseFenceLang", () => {
+  it("lowercases and strips trailing fence metadata", () => {
+    expect(parseFenceLang("TypeScript")).toBe("typescript");
+    expect(parseFenceLang("js {highlight}")).toBe("js");
+    expect(parseFenceLang("math{x}")).toBe("math");
+    expect(parseFenceLang("python:run")).toBe("python");
+    expect(parseFenceLang("  ")).toBe("");
+  });
+});
 
 describe("replaceFirstClosedFenceBody", () => {
   it("rewrites the first closed fence and keeps surrounding prose", () => {

@@ -15,6 +15,7 @@ import {
 } from "@/lib/fence/registry";
 import { markdownToCopyText } from "@/lib/markdown/plain";
 import { looksLikeMathFenceBody, stripEmbeddedDollarWraps } from "@/lib/math/fenceRetag";
+import { hasTwoWordsInARow } from "@/lib/math/proseWords";
 
 /** Markdown structure (a quote, a heading, a list): written for the reader, not source code. */
 function looksLikeMarkdownProse(content: string): boolean {
@@ -187,9 +188,6 @@ export function shouldRenderAsPlainProseFence(
 // English words can survive this class alongside a digit/operator, so it's
 // safe to allow letters here without a prose false-positive.
 const MATH_ANSWER_CHARS_RE = /^[0-9a-zA-Z+\-*/^±√!(){}\\_.,\s]+$/;
-// Two real (3+ letter) words in a row means prose, not a bare expression —
-// "the answer" would otherwise slip through MATH_ANSWER_CHARS_RE above.
-const TWO_WORDS_RE = /\b[a-zA-Z]{3,}\b\s+\b[a-zA-Z]{3,}\b/;
 
 /** Short numeric / boxed math final — AnswerBlock only; not every equation. */
 export function looksLikeMathAnswer(content: string): boolean {
@@ -229,7 +227,8 @@ export function looksLikeMathAnswer(content: string): boolean {
   if (
     MATH_ANSWER_CHARS_RE.test(sample) &&
     /[\d^√±\\]/.test(sample) &&
-    !TWO_WORDS_RE.test(sample)
+    // Two real words in a row means prose: "the answer" fits MATH_ANSWER_CHARS_RE too.
+    !hasTwoWordsInARow(sample)
   ) {
     return true;
   }

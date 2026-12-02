@@ -4,7 +4,7 @@
  * with the one fixture.
  */
 import fixture from "../../../../docs/fixtures/scanner_prompts.json";
-import { SCAN_READING_PREFIX } from "@/lib/linkPreviewTrust";
+import { SCAN_READING_PREFIX } from "@/lib/links/previewTrust";
 import { SCANNER_CAMERA_PROMPTS } from "@/lib/scanner/subjects";
 
 describe("scan captions", () => {

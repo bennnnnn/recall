@@ -40,7 +40,7 @@ jest.mock("@/lib/api", () => ({
   },
 }));
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
 type NetListener = (state: { isConnected: boolean | null; isInternetReachable: boolean | null }) => void;
 const mockNetListeners = new Set<NetListener>();

@@ -13,7 +13,7 @@ jest.mock("@/lib/api", () => ({
 }));
 
 // Analytics reads the session's token when it sends.
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getToken: jest.fn(async () => "tok"),
   getSessionGeneration: () => 1,
 }));

@@ -2,7 +2,8 @@
 
 Each answer record is one value on its card's line (``answer_lines``): rounded once
 (``worked_figures.card_answer``), its unit after it, its symbol before it unless physics'
-card holds the value alone, a direction kept beside it; a conclusion in words set upright,
+card holds a number alone (a result in symbols keeps its symbol there too) or the value
+relates something itself, a direction kept beside it; a conclusion in words set upright,
 and a sentence answer in a card of its own whose words wrap. Split from ``worked_render``,
 which lays the rest of the solution out.
 """
@@ -33,8 +34,9 @@ _LETTER = re.compile(r"[A-Za-z]")
 
 @dataclass(frozen=True)
 class WorkedLayout:
-    """How one turn's worked block is laid out. ``law_heading``: physics' card holds the
-    value alone, as its verified replies do."""
+    """How one turn's worked block is laid out. ``law_heading``: physics' card holds a
+    number alone, as its verified replies do; a result in symbols ("v^2 = u^2 + 2as") keeps
+    its symbol."""
 
     law_heading: bool = False
     # The precision the question asks its answer to (significant figures, decimal places,
@@ -137,6 +139,35 @@ _ABOUT = re.compile(
 _EQUATION = re.compile(r"^[^{}]*?(?<![<>!\\])=")
 
 
+# A value that relates something itself, never set equal to its symbol again: "v \\approx
+# 3.2", "\\mu_s \\geq \\tan\\theta", "x >= 2", "F \\propto m" (review of #2681).
+_RELATION = re.compile(r"<|>|≈|≤|≥|≠|∝|\\(?:approx|leq?|geq?|neq?|lt|gt|propto|sim)(?![A-Za-z])")
+# A number with only a unit or a side after it ("20 N", "12.5 east", "3 m/s^2", "1.5 \\times
+# 10^3 N", "1.6e-19 C", "20\\,N"): a number,
+# where "2\\pi\\sqrt{L/g}", "2gh" and "1/2 mv^2" are results in symbols (review of #2681).
+_NUMBER_AND_WORDS = re.compile(
+    # The number: "1.5", "1.5 \\times 10^{3}", "1.6e-19".
+    r"^\s*-?\d+(?:\.\d+)?(?:\s*(?:\\times|\\cdot)\s*10\^\{?-?\d+\}?|e-?\d+)?"
+    # Then each word of its unit or side, after a space or a thin space: "N", "m/s²".
+    r"(?:(?:\s+|\\[,;: ]|~)+[A-Za-z°%µΩ]+(?:\^\{?-?\d+\}?|[²³⁻¹])*"
+    r"(?:/[A-Za-z]+(?:\^\{?-?\d+\}?|[²³⁻¹])*)*)*\s*$"
+)
+
+
+def _sets_itself(tex: str) -> bool:
+    """An "=" outside every brace group: "v_{f} = 12" sets its symbol, where the "=" of
+    "\\sum_{i=1}^{n} m_i r_i^2" is only its index's (review of #2681)."""
+    depth = 0
+    for char in tex:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(0, depth - 1)
+        elif char == "=" and depth == 0:
+            return True
+    return False
+
+
 def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     """The value with its unit in maths, and a note after it in brackets: a short label
     ("east") stays on the card, and a remark ("about 1.20√(gh); option A gives …") goes
@@ -168,7 +199,14 @@ def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     # A value that is an equation ("3x + 4y = 25", "x = -4") is the card whole: "y = 3x + 4y
     # = 25" and "D = x = -4" set its symbol before another (2026-11-21).
     equation = _EQUATION.search(tex) is not None
-    shown = value if layout.law_heading or not symbol or equation else f"{symbol} = {value}"
+    relation = _RELATION.search(tex) is not None
+    # Physics' card holds the value its law heads (``law_heading``), but a value in symbols is
+    # a result only beside what it is: "u^2 + 2as" alone carded a derivation of v² = u² + 2as
+    # (physics QA round, 2026-12-01). A number with a unit or a side ("20 N", "12.5 east")
+    # or a value that already says what it is ("v_{f} = 12", "v \\approx 3.2") stays as it was.
+    says_itself = _sets_itself(tex) or relation or _NUMBER_AND_WORDS.match(tex) is not None
+    bare = layout.law_heading and not (in_symbols(tex) and not says_itself)
+    shown = value if bare or not symbol or equation or relation else f"{symbol} = {value}"
     if about is not None:
         shown = f"{shown} \\approx {about['number']}{unit_tex(about['unit'] or answer.unit)}"
     note = prose_maths(answer.note)

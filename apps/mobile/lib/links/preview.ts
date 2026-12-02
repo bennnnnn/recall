@@ -1,7 +1,7 @@
 import { request } from "@/lib/api/client";
 import { withQuery } from "@/lib/api/path";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { getToken } from "@/lib/auth";
+import { getToken } from "@/lib/auth/session";
 
 export type LinkPreview = {
   url: string;
@@ -74,7 +74,7 @@ function remember(url: string, entry: Entry): void {
 
 /**
  * The server fetches `url` for its title. Ask only for a link
- * `lib/linkPreviewTrust.ts` allows (the user's own, or a search source).
+ * `lib/links/previewTrust.ts` allows (the user's own, or a search source).
  * Cards showing the same link share one request. A card that leaves the screen
  * does not cancel it: the preview it brings is kept for when the card comes back.
  */

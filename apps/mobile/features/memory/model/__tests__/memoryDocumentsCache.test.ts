@@ -13,7 +13,7 @@ import { emitAppEvent } from "@/lib/appEvents";
 let mockSession = 1;
 const mockList = jest.fn();
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: () => undefined,
   SessionChangedError: class SessionChangedError extends Error {},

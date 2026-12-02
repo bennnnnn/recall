@@ -3,7 +3,7 @@ import { Directory, File, Paths } from "expo-file-system";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import type { OpenedFileInfo } from "@/features/attachments/model/openedDocumentCopy";
-import { getSessionGeneration, hasSessionToken } from "@/lib/auth";
+import { getSessionGeneration, hasSessionToken } from "@/lib/auth/session";
 import { createListenerSet } from "@/lib/listenerSet";
 
 /**

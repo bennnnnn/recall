@@ -54,7 +54,7 @@ jest.mock("expo-router", () => ({
   usePathname: () => mockPathname,
   useGlobalSearchParams: () => mockParams,
 }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession.generation,
   hasSessionToken: () => mockSession.signedIn,
 }));

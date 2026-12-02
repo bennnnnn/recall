@@ -10,7 +10,7 @@ import {
 
 import type { Message } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { isServerId } from "@/lib/serverId";

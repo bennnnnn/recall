@@ -1,4 +1,4 @@
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 function accessTokenFor(sub: unknown): string {
   const encode = (value: unknown) => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");

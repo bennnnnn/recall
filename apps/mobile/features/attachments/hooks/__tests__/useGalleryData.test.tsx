@@ -8,7 +8,7 @@ import type { GalleryFilter } from "@/features/attachments/model/gallery";
 
 import { api } from "@/lib/api";
 import { invalidateGalleryCache, seedGalleryPageForTest } from "@/features/attachments/model/galleryListCache";
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

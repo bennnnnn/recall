@@ -5,7 +5,7 @@ import {
   reconnectRefreshDelayMs,
   reportDisconnected,
   reportReconnected,
-} from "@/lib/reconnectRefresh";
+} from "@/lib/network/reconnectRefresh";
 
 const appStateHandlers = new Set<(state: string) => void>();
 jest.mock("react-native", () => ({

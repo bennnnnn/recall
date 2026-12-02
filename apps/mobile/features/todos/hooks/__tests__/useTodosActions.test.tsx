@@ -8,7 +8,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import type { TodoDue } from "@/features/todos/model/dueDate";
 import { api, type Todo } from "@/lib/api";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 let mockUuid = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `create-${++mockUuid}` }));
 

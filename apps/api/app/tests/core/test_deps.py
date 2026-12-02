@@ -77,7 +77,7 @@ async def _refused(fake_redis, token: str, settings: Settings, load: AsyncMock) 
 @pytest.mark.asyncio
 async def test_a_deleted_accounts_refused_token_says_the_account_is_gone(fake_redis):
     """The delete ended every session, so its retry is refused: the phone reads this code,
-    and only this, as the delete done (``lib/accountDelete.ts``)."""
+    and only this, as the delete done (``lib/auth/accountDelete.ts``)."""
     import time
     from uuid import uuid4
 

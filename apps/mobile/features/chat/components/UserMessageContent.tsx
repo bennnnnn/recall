@@ -162,7 +162,7 @@ function UserBubbleBody({ content, stored }: { content: string; stored: string }
     return <MathDraftPreview input={inline} showCaret={false} sent />;
   }
   // The user's own links may show a preview card; their line breaks stay as typed. Which
-  // links are theirs is read off the stored message (linkPreviewTrust.ts), where the
+  // links are theirs is read off the stored message (lib/links/previewTrust.ts), where the
   // server's first marker ends what they typed: the drawn caption has lost the markers, so
   // a document's text holding a marker line of its own would pass as typed.
   return (

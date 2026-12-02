@@ -17,7 +17,7 @@ import {
 } from "@/features/attachments/model/pastedText";
 import { PASTED_TEXT_DIRECTORY } from "@/lib/accountFiles";
 import { charCount } from "@/lib/charCount";
-import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { cameraPermissionNeedsSettings } from "@/lib/cameraPermission";
 import { offerSettings } from "@/ui/overlay/dialogs";
 

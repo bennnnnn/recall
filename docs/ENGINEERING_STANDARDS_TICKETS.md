@@ -42,7 +42,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 | 5 | "What time is it?" detection | API `services/time_context.py`; phone `lib/datetime/timeQuestion.ts` (already drifted) | ES-04 |
 | 6 | Geo and location intent | API `modules/web_search/patterns.py`; phone `lib/localPlacesQuery.ts` | ES-07 |
 | 7 | Plot expression semantics | SymPy on the API; `lib/math/graphExpr.ts` on the phone | ES-07 |
-| 8 | Model catalog, prices and quota multipliers | `models/model_catalog.py`; `lib/modelCatalogFallback.ts` | ES-08 |
+| 8 | Model catalog, prices and quota multipliers | `models/model_catalog.py`; `lib/models/catalogFallback.ts` | ES-08 |
 | 9 | Number-literal grammar | 16 private regexes in math and physics, plus two scientific-notation folders | ES-09 |
 | 10 | Cosine and sine rules | 3 math files | ES-10 |
 | 11 | Physical constants: 273.15, c, e, mₑ, Nₐ, R and F in display text | 9 places in chemistry and physics | ES-11 |
@@ -257,13 +257,13 @@ families below were found by reading the code. Two of them are verified bugs tod
 ### ES-08 — The phone stops carrying a copy of the model catalog
 
 - **Status:** done (the last /models response is cached per account; the fallback is free-chat alone).
-- **Problem:** `lib/modelCatalogFallback.ts:7` hard-codes every selectable model with prices and
+- **Problem:** `lib/models/catalogFallback.ts:7` hard-codes every selectable model with prices and
   `quota_multiplier`, "mirrors backend `model_catalog.selectable_models()`". It seeds
   `contexts/ModelsContext.tsx:60`. Its test (`lib/__tests__/modelCatalogFallback.test.ts`) pins
   the copy against more literals, not against the server, so a price change on the server is
   wrong on the phone until someone notices.
 - **Change:**
-  - Persist the last successful `/models` response, the way `lib/cachedUser.ts` does, and seed
+  - Persist the last successful `/models` response, the way `lib/auth/cachedUser.ts` does, and seed
     from it.
   - Reduce the fallback to the single `free-chat` entry the composer needs to send.
   - Delete the price and multiplier literals.

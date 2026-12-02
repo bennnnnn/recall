@@ -19,7 +19,7 @@ import {
   signInRefusalKey,
   signInUnreachable,
 } from "@/features/auth/model/signInRefusal";
-import { deviceSessionFields } from "@/lib/deviceSession";
+import { deviceSessionFields } from "@/lib/auth/deviceSession";
 import i18n from "@/lib/i18n";
 
 /**

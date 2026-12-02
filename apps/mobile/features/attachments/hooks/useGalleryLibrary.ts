@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuthToken } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type AttachmentListItem } from "@/lib/api";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { removeCachedGalleryItem } from "@/features/attachments/model/galleryListCache";

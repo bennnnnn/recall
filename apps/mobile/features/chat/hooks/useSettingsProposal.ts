@@ -4,7 +4,7 @@ import { useAppearance } from "@/contexts/AppearanceContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { normalizeAppearancePreference, type AppearancePreference } from "@/lib/theme/appearance";
 import { api } from "@/lib/api";
-import { writeCachedUser } from "@/lib/cachedUser";
+import { writeCachedUser } from "@/lib/auth/cachedUser";
 import type { SettingsProposal } from "@/lib/settingsProposal";
 
 function isAppearance(value: string): value is AppearancePreference {

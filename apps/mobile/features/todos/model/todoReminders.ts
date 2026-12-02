@@ -2,7 +2,7 @@ import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 import type { Todo } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { formatDate } from "@/lib/datetime/format";
 import i18n from "@/lib/i18n";
 import { shouldSyncLocalTodoReminders } from "@/features/todos/model/todoReminderPush";

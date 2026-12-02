@@ -4,7 +4,7 @@ import { type AppStateStatus, Platform } from "react-native";
 
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { api } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { isExpoGo, isPhysicalDevice } from "@/lib/expoRuntime";
