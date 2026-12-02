@@ -343,7 +343,8 @@ records how each given was typed, and the solve formats every number from that r
   measures. A card that is a sum of two or more values the question writes in the card's own
   unit (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
   its end) keeps their fewest decimal places, and one near a stated value of its own unit,
-  that value corrected (a Nernst potential, `1.10 V` → `1.16 V`), keeps that value's places.
+  that value corrected by a small term, within a tenth of it (a Nernst potential, `1.10 V` →
+  `1.16 V`), keeps that value's places.
   A card in °C (a boiling point moved by its elevation) keeps the one rule, and a card is
   never padded past the figures it wrote unless its working knows them (`58.4 g` stays).
 - **Trailing zeros are significant**: `pH = 3.00`, `n = 2.0 mol`. The model prompt tells the

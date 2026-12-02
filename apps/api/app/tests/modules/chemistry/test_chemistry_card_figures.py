@@ -85,3 +85,12 @@ def test_a_celsius_card_keeps_the_one_rule() -> None:
     assert (
         card_precision("0.500 m glucose, Kb = 0.512 °C/m. Boiling point?", 100.256, 3, "°C") is None
     )
+
+
+def test_a_change_far_from_a_given_is_no_correction_of_it() -> None:
+    """Compressed from 2.0 L to 1.5 L, 1.000 atm becomes 1.33 atm by the data's two figures,
+    1.3 atm, never four figures for being "near" 1.000 (review of #2706)."""
+    question = "A gas at 1.000 atm occupies 2.0 L. It is compressed to 1.5 L. New pressure?"
+    precision = card_precision(question, 1.33333, 5, "atm")
+    assert precision is not None
+    assert number_latex(1.33333, precision) == "1.3"

@@ -86,7 +86,9 @@ OwnPrecision = Callable[[float, int, str], Precision | None]
 def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision | None:
     """The turn's subject's rounding of the model's own cards, when the question asks for
     none: the solving subject's, else the one the turn's read names."""
-    if asked != RULE:
+    # "To the correct number of significant figures" asks for the data's figures, which the
+    # subject reads as when nothing is asked (review of #2706).
+    if asked not in (RULE, Precision(data=True)):
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -117,7 +119,7 @@ def format_card_numbers(state: FinalizeState) -> str:
     if verified is None or not verified.cards_keep_precision:
         return card_numbers(state.text, precision, model_cards=not laid_out, own=own)
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
-    # known by its numbers. The model's own card there follows the rule.
+    # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
     if state.ctx.photo_uncertain is True:
         answers = (verified, *verified.question_parts)
@@ -140,7 +142,7 @@ def card_numbers(
     precision the question asks for only when the working knows the value to it (a card of
     2.4 is no 2.400). ``solver_numbers``: the solver's answers' numbers, which an unchecked
     card that is the solver's (a photo read uncertainly) holds. The model's own unchecked
-    card on that turn follows the rule. ``model_cards``: the unchecked cards are the model's
+    card on that turn takes ``own`` when given, else the rule. ``model_cards``: the unchecked cards are the model's
     own writing, not the worked layout's (``_written_digits``). ``own``: the turn's subject's
     rounding of the model's own unchecked cards (``_subject_precision``)."""
     changes: list[tuple[int, int, str]] = []

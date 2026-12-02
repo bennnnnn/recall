@@ -19,7 +19,7 @@ times, keeps their fewest decimal places; the terms are values the question writ
 card's own unit (a list may write it once, at its end), never a constant in powers of ten.
 "1 mol" or "1 atm" defines the amount it speaks of and limits nothing, and a card in °C,
 a reading moved by a change, keeps its places by the one rule. A card near a stated value
-in its own unit (within half as much again) is that value corrected, so it keeps that
+in its own unit (within a tenth of it) is that value corrected, so it keeps that
 value's decimal places when they show more: a cell potential worked through a logarithm
 (1.10 V and 0.010 M make 1.16 V, never 1.2 V). A product's mass far from the mass given is
 no such correction (6.20 g of P₄ makes 14.2 g, never 14.21 g).
@@ -38,7 +38,13 @@ from functools import lru_cache
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.request import EQUATION_RE
-from app.modules.chemistry.sig_figs import MAX_FIGURES, MIN_FIGURES, decimals_of, figures_of
+from app.modules.chemistry.sig_figs import (
+    MAX_FIGURES,
+    MIN_FIGURES,
+    decimals_of,
+    figures_of,
+    kelvin_figures,
+)
 from app.services.law_binding.givens import scan_givens
 from app.services.rounding_rule import Precision
 from app.services.units import CELSIUS_OFFSET_K
@@ -53,27 +59,23 @@ _MOST_TERMS = 6
 _TIMES = (0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 0.5, -0.5)
 _CELSIUS = "°C"
 _ONE = "1"
-# How near a stated value a card is to be that value corrected: within half as much again.
-_NEAR = 2 / 3
+_MOST_EXPONENT = 300
+# How near a stated value a card is to be that value corrected by a small term (a Nernst
+# potential's logarithm): within a tenth of it. A gas compressed from 2.0 L to 1.5 L moves
+# its pressure by a third, no correction (review of #2706).
+_NEAR = 0.9
 _SHARE = "dimensionless"
 
 
 @dataclass(frozen=True)
 class Stated:
-    """One measured value of the question: its value, its kind ("" for a unitless
-    constant), its significant figures and its decimal places."""
+    """One measured value of the question: its value, its significant figures, its decimal
+    places and its unit ("" for a unitless constant)."""
 
     value: float
-    kind: str
     figures: int
     decimals: int
     unit: str = ""
-
-
-def _celsius_figures(literal: str, value: float) -> int:
-    """A Celsius reading's figures are its kelvin value's: 25 °C is 298 K, three."""
-    whole = len(str(round(abs(value + CELSIUS_OFFSET_K))))
-    return whole + decimals_of(literal)
 
 
 # A sentence's end: a unit written after it is no list's shared unit.
@@ -87,7 +89,7 @@ def _shared_units(read: str, found: list[tuple[int, Stated]]) -> list[Stated]:
     out: list[Stated] = []
     ordered = sorted(found, key=lambda item: item[0])
     for index, (at, stated) in enumerate(ordered):
-        if stated.unit or stated.figures == 0:
+        if stated.unit:
             out.append(stated)
             continue
         later = next(((where, other) for where, other in ordered[index + 1 :] if other.unit), None)
@@ -97,7 +99,7 @@ def _shared_units(read: str, found: list[tuple[int, Stated]]) -> list[Stated]:
             and all(not other.unit for where, other in ordered[index + 1 :] if where < later[0])
         )
         out.append(
-            Stated(stated.value, later[1].kind, stated.figures, stated.decimals, later[1].unit)
+            Stated(stated.value, stated.figures, stated.decimals, later[1].unit)
             if shared and later is not None
             else stated
         )
@@ -112,10 +114,12 @@ def stated_values(text: str) -> tuple[Stated, ...]:
     constants: list[tuple[int, Stated]] = []
     taken: list[tuple[int, int]] = []
     for match in _POWER_OF_TEN.finditer(read):
-        mantissa = match["mantissa"]
-        value = float(mantissa) * 10 ** int(match["exp"].replace("−", "-"))
+        mantissa, exponent = match["mantissa"], int(match["exp"].replace("−", "-"))
+        if abs(exponent) > _MOST_EXPONENT:
+            continue  # past a float's range: no constant a school question writes
+        value = float(mantissa) * 10.0**exponent
         # A constant in powers of ten limits the figures but is no term of a sum.
-        constants.append((match.start(), Stated(value, "", figures_of(mantissa.lstrip("-")), 0)))
+        constants.append((match.start(), Stated(value, figures_of(mantissa.lstrip("-")), 0)))
         taken.append(match.span())
     for given in scan_givens(read, CHEMISTRY_UNITS):
         if any(start <= given.start < end for start, end in taken):
@@ -125,17 +129,17 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             if given.unit or "." not in literal:
                 continue  # a count, or a unit the table does not know
             found.append(
-                (given.start, Stated(given.value, "", figures_of(literal), decimals_of(literal)))
+                (given.start, Stated(given.value, figures_of(literal), decimals_of(literal)))
             )
             continue
         if given.dimension == _SHARE or literal == _ONE:
             continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
         figures = (
-            _celsius_figures(literal, given.value)
+            kelvin_figures(given.value + CELSIUS_OFFSET_K, literal)
             if given.unit == _CELSIUS
             else figures_of(literal)
         )
-        stated = Stated(given.value, given.dimension, figures, decimals_of(literal), given.unit)
+        stated = Stated(given.value, figures, decimals_of(literal), given.unit)
         found.append((given.start, stated))
     return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)
 
@@ -178,7 +182,7 @@ def _in_unit(unit: str) -> str | None:
 
 def _corrected_places(stated: Iterable[Stated], value: float, unit: str) -> int | None:
     """The fewest decimal places of a stated value in the card's own ``unit`` that the
-    card's ``value`` is a correction of: within half as much again of it, same sign."""
+    card's ``value`` is a correction of: within a tenth of it, same sign."""
     spelled = _in_unit(unit)
     if spelled is None:
         return None
