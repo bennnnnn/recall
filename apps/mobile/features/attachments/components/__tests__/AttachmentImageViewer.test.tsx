@@ -7,7 +7,7 @@ import {
   shareChatAttachment,
 } from "@/features/attachments/model/downloadChatAttachment";
 import { AttachmentImageViewer } from "@/features/attachments/components/AttachmentImageViewer";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
@@ -41,8 +41,8 @@ jest.mock("expo-status-bar", () => {
   return { StatusBar: ({ style }: { style: string }) => <Text testID="viewer-status-bar">{style}</Text> };
 });
 jest.mock("@/ui/overlay/dialogs", () => ({ alertDialog: jest.fn(), confirmDialog: jest.fn() }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

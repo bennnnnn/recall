@@ -33,7 +33,7 @@ import {
   pickImageDocument,
 } from "@/features/attachments/model/attachments";
 import { impactMedium, selection } from "@/lib/haptics";
-import { useReduceMotion } from "@/lib/motion";
+import { useReduceMotion } from "@/lib/theme/motion";
 import {
   containedPhotoRegion,
   defaultScanRegion,
@@ -56,8 +56,8 @@ import {
 } from "@/features/scanner/model/switchCue";
 import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";
 import { scheduleIdlePromise } from "@/lib/scheduleIdle";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 
 type Props = {

@@ -1,10 +1,10 @@
 import { Text, View } from "react-native";
 
 import { STEP_BADGE } from "@/components/markdown/markdownContentStyles";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import type { Theme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import type { Theme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/theme/type";
 
 /**
  * A step's number in a grey pill: the server's "**1. Subtract 4 …**" and a model's

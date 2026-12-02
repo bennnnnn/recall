@@ -10,7 +10,7 @@ import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
 import { plotDrawing } from "@/components/rich/plotDrawing";
 import { PLOT_NEUTRAL, plotColor, plotStroke } from "@/components/rich/plotPaint";
 import { parsePlotGraph } from "@/lib/math/plotGraph";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/lib/skiaAvailability", () => ({ isSkiaAvailable: () => false }));
 

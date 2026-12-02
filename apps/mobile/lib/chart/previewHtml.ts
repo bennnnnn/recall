@@ -8,7 +8,7 @@
  */
 import { previewPageStartScript, type PreviewPage } from "@/lib/preview/previewPage";
 import { CHART_PREVIEW_CSP, injectPreviewCsp, inlineScript } from "@/lib/preview/previewSandbox";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { presentChartSpec } from "@/lib/chart/presentation";
 import { parseChartBody } from "@/lib/chart/seriesSpec";
 import { isJsonRecord as isRecord } from "@/lib/fence/json";

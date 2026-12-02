@@ -1,10 +1,10 @@
 import { StyleSheet } from "react-native";
 
-import { Radius } from "@/lib/radius";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import type { Theme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import type { Theme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 export const TOP_CHROME = 58;
 // The bottom bar over its safe area: 12 above a 44-pt row, and the hairline on top.

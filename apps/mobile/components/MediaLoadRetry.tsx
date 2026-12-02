@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {

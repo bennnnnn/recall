@@ -25,7 +25,7 @@ import {
 import { tickCountW } from "@/lib/math/graphWorklets";
 import { type InequalityGraphSpec } from "@/lib/math/graphSpec";
 import { clipInequalityRegion } from "@/lib/math/inequalityGraph";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 
 type Props = {

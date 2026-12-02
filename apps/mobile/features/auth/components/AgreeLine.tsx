@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
 import { openAllowedUrl } from "@/lib/linkSchemePolicy";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 type Props = { style: StyleProp<TextStyle>; linkStyle: StyleProp<TextStyle> };
 

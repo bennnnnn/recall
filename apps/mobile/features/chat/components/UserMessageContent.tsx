@@ -24,10 +24,10 @@ import { shouldCollapseMessage } from "@/lib/markdown/messageFold";
 import { withTypedLineBreaks } from "@/lib/markdown/typedLineBreaks";
 import { displayMathToInline } from "@/lib/math/solutionBars";
 import { sentScriptsAsMath } from "@/lib/math/typedScripts";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
 
 // Async-split pdf.js (~1.4MB) off the chat cold path — same pattern as

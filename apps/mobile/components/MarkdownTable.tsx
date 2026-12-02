@@ -12,8 +12,8 @@ import {
 } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 
-import { Theme, useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
 import { FadingHorizontalScroll } from "@/components/markdown/FadingHorizontalScroll";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 import {

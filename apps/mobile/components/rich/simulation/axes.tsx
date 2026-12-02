@@ -7,7 +7,7 @@ import { useMemo } from "react";
 import { Path, type SkFont } from "@shopify/react-native-skia";
 
 import type { AxesLayout, AxisLayout } from "@/lib/physics/simulation/axes";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { HaloText } from "@/components/rich/skia/HaloText";
 import { arrowPath } from "@/components/rich/skia/paths";
 

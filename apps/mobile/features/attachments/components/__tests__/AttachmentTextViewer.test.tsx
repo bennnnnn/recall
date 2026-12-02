@@ -2,7 +2,7 @@ import { render } from "@testing-library/react-native";
 
 import { AttachmentTextViewer } from "@/features/attachments/components/AttachmentTextViewer";
 import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
 // One object, as the provider keeps it: a new getter per render re-runs every effect.
 const mockAccountSession = { account: "user-1:0", getToken: () => "tok" };
@@ -19,8 +19,8 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
 jest.mock("@/features/attachments/model/fetchAttachmentBytes", () => ({
   fetchAttachmentBytes: jest.fn(),
 }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

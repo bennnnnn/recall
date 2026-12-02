@@ -31,7 +31,7 @@ jest.mock("@/features/chat/context/StreamingDraftContext", () => ({
     return enabled ? mockDraft : null;
   },
 }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({ textSecondary: "#666" }) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ textSecondary: "#666" }) }));
 
 const message = (id: string, content: string): Message =>
   ({

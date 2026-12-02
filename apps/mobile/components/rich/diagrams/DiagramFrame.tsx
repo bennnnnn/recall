@@ -12,10 +12,10 @@ import { figureTitleStyle } from "@/components/rich/figure";
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
 import { DIAGRAM_FONT_SIZE } from "@/components/rich/diagrams/textWidth";
 import type { PhysicsDiagramSpec } from "@/components/rich/diagrams/spec";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /**
  * The invisible markers exist for component tests, which cannot see inside a

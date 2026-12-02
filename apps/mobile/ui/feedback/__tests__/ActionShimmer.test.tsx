@@ -4,7 +4,7 @@ import ActionShimmerMotion from "../ActionShimmerMotion";
 
 const mockUseReduceMotion = jest.fn(() => false);
 
-jest.mock("@/lib/motion", () => ({
+jest.mock("@/lib/theme/motion", () => ({
   Motion: {
     easing: { inOut: undefined },
   },

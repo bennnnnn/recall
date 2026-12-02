@@ -6,10 +6,10 @@ import { useTranslation } from "react-i18next";
 import { useLinkPreviewAllowed } from "@/components/markdown/LinkPreviewTrust";
 import { busyPreviewRetryAt, fetchLinkPreview, LinkPreview } from "@/lib/linkPreview";
 import { openAllowedUrl } from "@/lib/linkSchemePolicy";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 

@@ -5,7 +5,7 @@ import { DrawerProvider } from "@/contexts/DrawerContext";
 import { LiveTalkOverlay } from "@/features/speech/components/LiveTalkOverlay";
 import type { LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
 
-jest.mock("@/lib/motion", () => ({
+jest.mock("@/lib/theme/motion", () => ({
   useReduceMotion: () => true,
   Motion: { duration: { soft: 200, snappy: 200 }, easing: { inOut: undefined, in: undefined, out: undefined } },
 }));

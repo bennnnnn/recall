@@ -44,7 +44,7 @@ its writer and validation on the API side (see `docs/math.md`, `docs/physics.md`
 
 ## Conventions
 
-- Theme colors, type roles and spacing come from `lib/theme.ts`, `lib/type.ts` and `lib/space.ts`;
+- Theme colors, type roles and spacing come from `lib/theme/colors.ts`, `lib/theme/type.ts` and `lib/theme/space.ts`;
   controls come from the `ui/` kit (`ui/README.md`).
 - A picture is one accessible image: `accessibilityRole="image"` and a label that says what it
   shows (`DiagramFrame` does this for the physics diagrams).

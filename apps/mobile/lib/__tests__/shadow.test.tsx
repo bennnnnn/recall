@@ -1,5 +1,5 @@
-import { shadowElevated, shadowGlow, shadowOverlay, shadowRaised } from "@/lib/shadow";
-import { darkTheme, lightTheme } from "@/lib/theme";
+import { shadowElevated, shadowGlow, shadowOverlay, shadowRaised } from "@/lib/theme/shadow";
+import { darkTheme, lightTheme } from "@/lib/theme/colors";
 
 describe("shadowRaised", () => {
   it("uses a lighter opacity in light mode than dark", () => {

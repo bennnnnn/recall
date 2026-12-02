@@ -31,7 +31,7 @@ import {
 } from "@/components/markdown/rules/workout";
 import { mathSizeOf } from "@/components/markdown/rules/textWithMath";
 import { mathRunLineHeight } from "@/lib/math/text";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 /**
  * A paragraph that is one link: its preview card once the reply has settled.

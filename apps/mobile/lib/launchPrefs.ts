@@ -4,10 +4,10 @@
  * signed in last (kept with the cached user). Each is a tiny file read
  * synchronously, so the first frame is already in them and nothing flips.
  */
-import { readAccentPreferenceSync } from "@/lib/accentPrefs";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
-import { getAppearancePreference, readAppearancePreferenceSync } from "@/lib/appearancePrefs";
-import { setAppearancePreferenceSnapshot } from "@/lib/appearanceRuntime";
+import { readAccentPreferenceSync } from "@/lib/theme/accentPrefs";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { getAppearancePreference, readAppearancePreferenceSync } from "@/lib/theme/appearancePrefs";
+import { setAppearancePreferenceSnapshot } from "@/lib/theme/appearanceRuntime";
 import { readCachedLocaleSync } from "@/lib/cachedUser";
 import { startLocale } from "@/lib/i18n";
 
