@@ -16,7 +16,6 @@ from app.modules.physics.schemas import (
     SimulationBody,
     SimulationTether,
 )
-from app.modules.physics.solvers.arithmetic import latex_num
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import gravity_of, params_in_si
 from app.services.solving import SolveServiceError
@@ -266,19 +265,6 @@ def solve_spring(intent: PhysicsIntent) -> PhysicsResult:
             formulas=(r"F = kx",),
             substitutions=(rf"F = {k:g} \cdot {abs(x):g}",),
             quantities=(QuantityResult("", f_val, "N"),),
-        )
-
-    if op == "spring_energy":
-        x = p["x"]
-        u_val = 0.5 * k * x * x
-        return PhysicsResult(
-            answer=(
-                rf"E_p = \tfrac{{1}}{{2}} k x^2 = 0.5 \cdot {k:g} \cdot "
-                rf"{latex_num(x, square=True)} \approx {u_val:.2f} \text{{ J}}"
-            ),
-            formulas=(r"E_p = \tfrac{1}{2} k x^2",),
-            substitutions=(rf"E_p = 0.5 \cdot {k:g} \cdot {latex_num(x, square=True)}",),
-            quantities=(QuantityResult("", u_val, "J"),),
         )
 
     if op == "shm_period":

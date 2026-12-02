@@ -1,0 +1,71 @@
+[
+ {
+  "id": "qa1201-spring-01",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with spring constant 200 N/m is compressed by 0.10 m. (a) How much elastic potential energy does it store? (b) If it launches a 0.050 kg ball horizontally with no friction, how fast does the ball leave?",
+  "expect": "answer",
+  "parts": [
+   [
+    1.0,
+    "J"
+   ],
+   [
+    6.32456,
+    "m/s"
+   ]
+  ],
+  "note": "(a) ½kx² = 1.0 J; (b) v = x√(k/m) = 6.32 m/s. Live it was a checked 0.0491 J: mgh with the compression as a height and part (b)'s mass."
+ },
+ {
+  "id": "qa1201-spring-02",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring of constant 400 N/m is stretched by 0.20 m. (a) Find the elastic potential energy stored. (b) Find the force needed to hold it there.",
+  "expect": "answer",
+  "parts": [
+   [
+    8.0,
+    "J"
+   ],
+   [
+    80.0,
+    "N"
+   ]
+  ],
+  "note": "½kx² = 8 J; F = kx = 80 N."
+ },
+ {
+  "id": "qa1201-spring-03",
+  "area": "qa_2026_12_01",
+  "prompt": "Two springs, each of k = 200 N/m, are connected in parallel and stretched 0.1 m. Find the elastic potential energy stored.",
+  "expect": "decline",
+  "note": "k_eq = 400 N/m: 2 J. One spring's law gave 1 J (review of #2678); declined to the model."
+ },
+ {
+  "id": "qa1201-spring-04",
+  "area": "qa_2026_12_01",
+  "prompt": "A 0.2 kg ball is dropped from a height of 0.5 m onto a spring of k = 200 N/m. What is the maximum elastic potential energy stored in the spring?",
+  "expect": "decline",
+  "note": "mg(h + x) = ½kx²: about 1.20 J. Main carded mgh = 0.98 J, the first fix ½k(0.5)² = 25 J (review of #2678); declined to the model."
+ },
+ {
+  "id": "qa1201-spring-05",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with spring constant 200 N/m is compressed by 0.10 m. (a) How much potential energy does it store? (b) If it launches a 0.050 kg ball horizontally with no friction, how fast does the ball leave?",
+  "expect": "decline",
+  "note": "½kx² = 1.0 J. Asked as plain potential energy, mgh took the 0.10 m compression as a height and part (b)'s mass: a checked 0.0491 J (review of #2678); mgh now refuses a spring question, so it goes to the model."
+ },
+ {
+  "id": "qa1201-spring-06",
+  "area": "qa_2026_12_01",
+  "prompt": "Two springs, each 200 N/m, in series are stretched 0.1 m; find the elastic potential energy.",
+  "expect": "decline",
+  "note": "k_eq = 100 N/m: 0.5 J. One spring's law gives 1 J (review of #2678); declined to the model."
+ },
+ {
+  "id": "qa1201-spring-07",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with k = 200 N/m is compressed 0.1 m and released. Using conservation of energy, find the elastic potential energy when the spring is back at its natural length.",
+  "expect": "decline",
+  "note": "0 J at the natural length. The spring law bound the starting compression and carded a checked 1 J (review of #2678); declined to the model."
+ }
+]
