@@ -40,7 +40,9 @@ def as_pint(unit: str) -> str:
 def whole_cents(value: float) -> bool:
     """``value`` is a whole number of cents: $4, $10.95; never $0.004 or $35.714…"""
     cents = value * 100
-    return abs(cents - round(cents)) <= 1e-9 * max(1.0, abs(cents))
+    # The value is already 12 significant figures: an absolute part of a cent, never one
+    # that grows with the amount (10,440.125 is no whole number of cents).
+    return abs(cents - round(cents)) <= 1e-6
 
 
 # What TeX reads as a command inside \text{}: a mark such as "R$" or "US$" is written out.

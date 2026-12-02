@@ -57,6 +57,9 @@ _SIGNED_AMOUNT = re.compile(
     r"(?P<amount>\d{1,3}(?:(?:\{,\}|\\,|,)\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     # The amount ends here: a trailing ellipsis said it goes on, and a rounding ends it.
     r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.])"
+    # Never an amount with a decimal comma ("€3,50", "€ 1.234,56"), nor one a scale word
+    # multiplies ("\\$1.234 million", "\\$2.345k"): their digits are no cents.
+    r"(?!,\d|\{,\}\d|[ \t]*(?:\\text\{[ \t]*)?(?:k|m|bn|thousand|million|billion)\b)"
 )
 
 

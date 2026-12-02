@@ -134,6 +134,8 @@ def without_markup(text: str) -> str:
     ``_MAX_DEPTH`` levels or a text past ``_MAX_TEXT`` is left as written, so a hostile
     paste of braces costs no more than a page of prose.
     """
+    # A thousands group in TeX ("10{,}440.13", the money writer's) is a comma, markup or not.
+    text = text.replace("{,}", ",")
     if "\\" not in text or len(text) > _MAX_TEXT:
         return text
     return _SPACE_BEFORE_MARK.sub("", _SPACE_RUN.sub(" ", _plain(text, 0))).strip()
