@@ -23,7 +23,16 @@ _DIVISION = re.compile(r"÷|\\div(?![A-Za-z])|\bdivided\s+by\b", re.IGNORECASE)
 _TYPED_FRACTION = re.compile(
     # Right after "\\div" ("3/4\\div9/16") the "v" before the digits is the sign's own.
     r"(?:(?<=\\div)|(?<![\w.^/)]))"
-    r"(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)/(?P<den>\d+)(?![\w.(/!]|[ \t]*\^)"
+    r"(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)/(?P<den>\d+)"
+    # Not before a name, a decimal, a bracket, a slash, a factorial or a power ("^", "**");
+    # a command other than an operator (\pi) is a name too, and \times, \cdot or \div ends
+    # the fraction as a sign would (review, #2687).
+    r"(?![\w.(/!]|[ \t]*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])"
+)
+# A root or a function right before the numerator: "√16/4" is √16 over 4, so the fraction
+# is no number of its own ("Evaluate √16/4 ÷ 2" stays 1/2; review, #2687).
+_CALL_BEFORE = re.compile(
+    r"(?:√|\\?(?:sqrt|log|ln|lg|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan))[ \t]*$"
 )
 
 
@@ -35,8 +44,8 @@ def group_divided_fractions(text: str) -> str:
 
     def bracket(match: re.Match[str]) -> str:
         before, after = text[: match.start()].rstrip()[-1:], text[match.end() :].lstrip()[:1]
-        if (before, after) == ("(", ")"):
-            return match.group(0)  # already one number: "(3/4)"
+        if (before, after) == ("(", ")") or _CALL_BEFORE.search(text[: match.start()]):
+            return match.group(0)  # already one number, "(3/4)", or a call's argument
         fraction = f"{match['num']}/{match['den']}"
         whole = match["whole"]
         return f"({whole}+{fraction})" if whole else f"({fraction})"

@@ -122,6 +122,24 @@
       "value": "1.57079632679490"
     },
     {
+      "id": "divide-typed-fraction-then-times",
+      "draft": "$2\\div 1/4\\times 2$",
+      "sympy": "2/(1/4)*2",
+      "value": "16"
+    },
+    {
+      "id": "divide-two-typed-fractions-keys",
+      "draft": "$1\\div 1/2\\div 1/4$",
+      "sympy": "1/(1/2)/(1/4)",
+      "value": "8"
+    },
+    {
+      "id": "divide-typed-fraction-then-pi-key",
+      "draft": "$2\\div 1/4\\pi $",
+      "sympy": "2/1/4*pi",
+      "value": "1.57079632679490"
+    },
+    {
       "id": "bracket-product",
       "draft": "$2(3+4)$",
       "sympy": "2*(3+4)",

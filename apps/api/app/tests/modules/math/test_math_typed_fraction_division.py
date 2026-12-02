@@ -31,6 +31,12 @@ from app.modules.math.solve.typed_fractions import group_divided_fractions
         # A power's base, a decimal and a letter's fraction keep the parser's order.
         ("1/2^3 ÷ 2", Rational(1, 16)),
         ("2/3 ^ 2 ÷ 1", Rational(2, 9)),
+        ("2/3**2 ÷ 1", Rational(2, 9)),
+        # A root or a function takes the numerator alone (review, #2687).
+        ("√16/4 ÷ 2", Rational(1, 2)),
+        ("\\sqrt 16/4 \\div 2", Rational(1, 2)),
+        # An operator command ends a fraction; a name command keeps the order.
+        ("2\\div 1/4\\times 2", 16),
         ("0.5/2 ÷ 2", Rational(1, 8)),
     ],
 )

@@ -83,9 +83,13 @@ const DIVIDE = new Set(["/", "÷"]);
 // A division sign in the draft: beside it, a fraction typed with a tight slash (`3/4÷9/16`)
 // is one number, as the server reads it (`math/solve/typed_fractions.py`).
 const DIVISION_SIGN = /÷|\\div(?![A-Za-z])/;
-// The denominator of such a fraction: whole digits, then no name, decimal, bracket, slash
-// or power (`1/2^3` keeps its order).
-const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ\\]|\s*\^)/;
+// The denominator of such a fraction: whole digits, then no name, decimal, bracket, slash,
+// factorial or power (`1/2^3` keeps its order); a command other than an operator (`\pi`)
+// is a name, while `\times`, `\cdot` and `\div` end the fraction as a sign would.
+const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ]|\s*(?:\^|\*\*)|\\(?!(?:times|cdot|div)(?![A-Za-z]))[A-Za-z])/;
+// A root or a function right before the numerator: `√16/4` is √16 over 4 (the server's
+// `_CALL_BEFORE`).
+const CALL_BEFORE = /(?:√|\\?(?:sqrt|log|ln|lg|exp|sin|cos|tan|cot|sec|csc|arcsin|arccos|arctan))[ \t]*$/;
 
 class Reader {
   private pos = 0;
@@ -292,6 +296,7 @@ class Reader {
     // Right after `\div` (`3/4\div9/16`) the `v` before the digits is the sign's own.
     const afterDiv = this.src.slice(Math.max(0, start - 4), start) === "\\div";
     if (!afterDiv && /[\w.^/)π]/.test(this.src[start - 1] ?? "")) return num;
+    if (CALL_BEFORE.test(this.src.slice(0, start))) return num;
     const den = TYPED_DENOMINATOR.exec(this.src.slice(this.pos));
     if (!den) return num;
     this.pos += den[0].length;
