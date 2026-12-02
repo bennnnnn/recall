@@ -163,6 +163,29 @@ async def test_selector_retries_only_explicit_unsupported_choice_with_same_contr
     timeout.assert_called_once_with(30.0)
 
 
+class NoEndpointForToolChoice(Exception):
+    status_code = 404
+
+
+@pytest.mark.asyncio
+async def test_selector_retries_auto_when_openrouter_finds_no_endpoint_for_choice():
+    complete = AsyncMock(
+        side_effect=[
+            NoEndpointForToolChoice(
+                "No endpoints found that support the provided 'tool_choice' value."
+            ),
+            _response([_call()]),
+        ]
+    )
+    with patch.object(gateway, "acompletion", complete):
+        result = await _complete()
+    assert [call.kwargs["tool_choice"] for call in complete.await_args_list] == [
+        "required",
+        "auto",
+    ]
+    assert result["tool_calls"] == [_call()]
+
+
 @pytest.mark.asyncio
 async def test_auto_compatibility_response_still_requires_explicit_decision():
     complete = AsyncMock(
@@ -180,7 +203,12 @@ async def test_auto_compatibility_response_still_requires_explicit_decision():
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "error",
-    [RuntimeError("provider down"), UnsupportedToolChoice("invalid request"), TimeoutError()],
+    [
+        RuntimeError("provider down"),
+        UnsupportedToolChoice("invalid request"),
+        NoEndpointForToolChoice("No endpoints found matching your data policy"),
+        TimeoutError(),
+    ],
 )
 async def test_selector_does_not_retry_provider_errors(error):
     complete = AsyncMock(side_effect=error)
