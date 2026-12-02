@@ -49,6 +49,9 @@ def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
         "verified: false\n\\$4.00",
         "verified: false\n\\$0.004",
         "verified: false\n\\$12",
+        "verified: false\n0.125\\,\\mathrm{USD/pen}",  # a unit price
+        "verified: false\nc = 3.459\\ \\text{USD per gallon}",
+        "verified: true\nV = 10440.125\\,\\mathrm{USD}",  # a checked card is its solver's
     ],
 )
 def test_other_cards_stay(body: str) -> None:

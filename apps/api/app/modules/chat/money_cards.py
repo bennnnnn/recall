@@ -5,7 +5,8 @@ card was not always there: "What is it worth after 4 years?" had a card of 10440
 and a sale price after tax one of 32.4 USD (maths QA round, 2026-12-02). An amount written
 with one decimal place, or more than two, is now written to two, a 5 rounding up; a whole
 amount stays whole (2700 birr), and so does one below ten cents, which two places would
-show as next to nothing (a sheet of paper at 0.004 USD, ``rounding_rule.SMALL_BELOW``).
+show as next to nothing (a sheet of paper at 0.004 USD, ``rounding_rule.SMALL_BELOW``). A
+price per thing (0.125 USD/pen) keeps its figures, and a checked card is its solver's.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ import re
 
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
 from app.services.answer_check import Number, read_verified_value
-from app.services.answer_fence import answer_header_and_value
+from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.rounding_rule import PLACES, SMALL_BELOW
 from app.services.school_rounding import format_places
 
@@ -28,6 +29,11 @@ def is_money(unit: str) -> bool:
 
 def _to_the_cent(number: Number) -> bool:
     return number.places not in (None, 0, PLACES) and abs(number.value) >= SMALL_BELOW
+
+
+# A price per thing or a rate ("0.125 USD/pen", "3.459 USD per gallon") keeps its figures: two
+# unit prices to compare are no sums to round alike; nor does a power of ten.
+_RATE = re.compile(r"/|\bper\b|\\(?:times|cdot)\s*10\s*\^", re.IGNORECASE)
 
 
 # An amount after its currency's sign: "\\$32.4", "€7.125" (the sign before the number).
@@ -46,7 +52,8 @@ def money_to_the_cent(body: str) -> str:
     """``body`` with each sum of money written to the cent, or as it was when the card is
     not money alone or is already to the cent."""
     headers, value = answer_header_and_value(body)
-    if not value or "\n" in value:
+    # A checked card is its solver's, in the form it chose; only the model's own is held.
+    if not value or "\n" in value or VERIFIED_ANSWER_MARKER in headers or _RATE.search(value):
         return body
     if _SIGNED_AMOUNT.search(value):
         card = _SIGNED_AMOUNT.sub(_amount_to_the_cent, value)
