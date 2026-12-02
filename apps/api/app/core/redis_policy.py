@@ -8,14 +8,16 @@ would work again. ``noeviction`` makes a full Redis refuse writes instead, which
 every caller already treats as Redis being down (fail closed).
 
 A managed Redis may refuse ``CONFIG GET`` (Upstash keeps eviction as a switch in its
-console, which must stay off: docs/PRODUCTION.md §2). Where the policy cannot be read,
-boot logs so and goes on, as it does when Redis is down.
+console, which must stay off: docs/PRODUCTION.md §2); its ``INFO memory`` still says
+the policy, so boot reads that next. Where neither says it, boot logs so and goes on,
+as it does when Redis is down.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Awaitable
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -30,18 +32,24 @@ _READ_TIMEOUT_SECONDS = 3.0
 
 async def read_eviction_policy(redis: Redis) -> str | None:
     """The server's ``maxmemory-policy``, or None where it cannot be read."""
-    try:
-        reply = await asyncio.wait_for(
-            redis.config_get("maxmemory-policy"), timeout=_READ_TIMEOUT_SECONDS
-        )
-    except (RedisError, OSError, TimeoutError) as exc:
+    policy = await _read(redis.config_get("maxmemory-policy"), "maxmemory-policy")
+    if policy is None:
+        policy = await _read(redis.info("memory"), "maxmemory_policy")
+    if policy is None:
         logger.info(
-            "Redis eviction policy not readable (%s); keep eviction off in the "
-            "provider's console (docs/PRODUCTION.md §2)",
-            type(exc).__name__,
+            "Redis eviction policy not readable; keep eviction off in the "
+            "provider's console (docs/PRODUCTION.md §2)"
         )
+    return policy
+
+
+async def _read(call: Awaitable[object], field: str) -> str | None:
+    """One field of a CONFIG GET or INFO reply; None when refused, late or absent."""
+    try:
+        reply = await asyncio.wait_for(call, timeout=_READ_TIMEOUT_SECONDS)
+    except (RedisError, OSError, TimeoutError):
         return None
-    policy = reply.get("maxmemory-policy") if isinstance(reply, dict) else None
+    policy = reply.get(field) if isinstance(reply, dict) else None
     if isinstance(policy, bytes):
         policy = policy.decode()
     return policy.strip().lower() if isinstance(policy, str) and policy.strip() else None
