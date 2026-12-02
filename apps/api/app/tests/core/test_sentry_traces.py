@@ -71,6 +71,9 @@ def _secrets() -> dict[str, str]:
         "search": "divorce lawyer " + uuid4().hex,
         "link": f"https://private-{uuid4().hex}.example/diary",
         "compound": "compound" + uuid4().hex,
+        # The user's IP, which proxies put in headers (Fly-Client-IP, X-Forwarded-For).
+        "ip": "203.0.{}.{}".format(*uuid4().bytes[:2]),
+        "session": "sess-" + uuid4().hex,
     }
 
 
@@ -159,7 +162,17 @@ async def test_traced_requests_upload_no_body_token_or_query(
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://api.test") as api:
             replies = [
-                await api.post("/chats/c1/stream", json={"content": secrets["message"]}),
+                await api.post(
+                    "/chats/c1/stream",
+                    json={"content": secrets["message"]},
+                    headers={
+                        "Fly-Client-IP": secrets["ip"],
+                        "X-Forwarded-For": f"{secrets['ip']}, 10.0.0.1",
+                        "X-Real-IP": secrets["ip"],
+                        "Forwarded": f"for={secrets['ip']}",
+                        "Cookie": f"session={secrets['session']}",
+                    },
+                ),
                 await api.post("/auth/refresh", json={"refresh_token": secrets["refresh_token"]}),
                 await api.post("/auth/google", json={"id_token": secrets["id_token"]}),
                 await api.get("/search", params={"q": secrets["search"]}),
