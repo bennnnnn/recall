@@ -1,4 +1,4 @@
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 
 /**
  * When this sign-in last had each chat's newest page from the server, by any path: the chat's

@@ -13,7 +13,7 @@ import { factDisplayText, MEMORY_TEXT_MAX_LENGTH } from "@/features/memory/model
 import { memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";

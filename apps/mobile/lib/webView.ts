@@ -1,7 +1,7 @@
 import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
 import type { ComponentType } from "react";
 
-import { isAllowedLinkUrl } from "@/lib/linkSchemePolicy";
+import { isAllowedLinkUrl } from "@/lib/links/schemePolicy";
 import type { PreviewTapGate } from "@/lib/preview/previewTap";
 
 type PreviewWebViewMode = "rnc" | "expo-dom";
@@ -128,7 +128,7 @@ export function allowPreviewPageNavigation(pageUri: string, request?: unknown): 
 /**
  * A navigation the page may not make that should still open, as links in
  * these cards did before they were files: a top-frame link the chat would open
- * too (lib/linkSchemePolicy.ts), right after the user touched the WebView
+ * too (lib/links/schemePolicy.ts), right after the user touched the WebView
  * (lib/preview/previewTap.ts). Script in the page can navigate on its own; without
  * that touch nothing opens.
  */

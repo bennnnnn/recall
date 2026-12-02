@@ -4,12 +4,12 @@ import { Alert, Platform } from "react-native";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
 import { SignInRefusedError } from "@/features/auth/model/signInRefusal";
 import { useLoginActions } from "@/features/auth/hooks/useLoginActions";
-import { formatAppleSignInError } from "@/lib/apple-auth";
+import { formatAppleSignInError } from "@/lib/auth/apple";
 import {
   isGoogleSignInConfigured,
   isGoogleWebClientConfigured,
 } from "@/lib/config";
-import { formatGoogleSignInError, isExpoGo } from "@/lib/google-auth";
+import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 
 const mockApple = jest.fn();
 const mockGoogle = jest.fn();
@@ -27,10 +27,10 @@ jest.mock("@/contexts/actionFeedbackCore", () => ({
   useActionFeedbackOptional: () => mockFeedback,
 }));
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
-jest.mock("@/lib/apple-auth", () => ({
+jest.mock("@/lib/auth/apple", () => ({
   formatAppleSignInError: jest.fn(),
 }));
-jest.mock("@/lib/google-auth", () => ({
+jest.mock("@/lib/auth/google", () => ({
   formatGoogleSignInError: jest.fn(),
   isExpoGo: jest.fn(),
 }));

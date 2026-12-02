@@ -8,7 +8,7 @@ import { api, type Message } from "@/lib/api";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
 import { insertChatGlobal, patchChatGlobal, removeChatGlobal } from "@/features/chat/drawer/drawer";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/chat/model/chatListCache", () => ({
   getCachedChat: () => ({ id: "chat-1", title: "Old title" }),
   peekCreatedChat: () => undefined,

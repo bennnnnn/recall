@@ -13,7 +13,7 @@ import {
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 import { emitAppEvent } from "@/lib/appEvents";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 /** The composer's thread on screen: a chat ("other") or New chat ("new"). */
 let mockThread = "other";
 const mockComposer = {

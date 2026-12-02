@@ -35,7 +35,7 @@ import {
   maxPan,
   pinchScale,
 } from "@/features/attachments/model/imageZoom";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { fitImageToStage } from "@/lib/fitImageToStage";
 import { useReduceMotion } from "@/lib/theme/reduceMotion";
 import { useTheme } from "@/lib/theme/colors";

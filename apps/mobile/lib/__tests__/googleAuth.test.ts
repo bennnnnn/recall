@@ -2,7 +2,7 @@
  * Backing out of Google's account picker said "Sign-in failed": google-signin answers a
  * cancel with `{ type: "cancelled", data: null }`, which was read as a reply with no token.
  */
-import { formatGoogleSignInError, signInWithGoogleIdToken } from "@/lib/google-auth";
+import { formatGoogleSignInError, signInWithGoogleIdToken } from "@/lib/auth/google";
 
 jest.mock("react-native", () => ({ Platform: { OS: "android" } }));
 jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => false }));

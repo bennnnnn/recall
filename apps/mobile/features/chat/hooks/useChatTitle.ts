@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { onAppEvent } from "@/lib/appEvents";
 import { useLatestRef } from "@/lib/latestRef";
 import { reportFailure } from "@/lib/sentry";

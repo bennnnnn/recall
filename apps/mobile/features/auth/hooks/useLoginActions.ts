@@ -6,9 +6,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { AccountExistsError } from "@/features/auth/model/accountExists";
 import { SIGN_IN_GENERIC_KEY, SignInRefusedError } from "@/features/auth/model/signInRefusal";
-import { formatAppleSignInError } from "@/lib/apple-auth";
+import { formatAppleSignInError } from "@/lib/auth/apple";
 import { isGoogleSignInConfigured, isGoogleWebClientConfigured } from "@/lib/config";
-import { formatGoogleSignInError, isExpoGo } from "@/lib/google-auth";
+import { formatGoogleSignInError, isExpoGo } from "@/lib/auth/google";
 import { tap } from "@/lib/haptics";
 import { alertDialog } from "@/ui/overlay/dialogs";
 

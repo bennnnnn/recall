@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { useFocusEffect } from "expo-router";
 
 import { useLatestRef } from "@/lib/latestRef";
-import { onReconnect, readSinceLost } from "@/lib/reconnectRefresh";
+import { onReconnect, readSinceLost } from "@/lib/network/reconnectRefresh";
 
 type Options = {
   /** Its list is the one showing (the drawer open, the screen's own view current). */
@@ -12,7 +12,7 @@ type Options = {
 };
 
 /**
- * Reads this screen's list again once the API answers after an outage (lib/reconnectRefresh.ts):
+ * Reads this screen's list again once the API answers after an outage (lib/network/reconnectRefresh.ts):
  * `refresh` (the latest) runs once, a random 0–10 s later, while the screen has focus and
  * `onScreen` (the latest), when given, says its list is the one showing. A read that landed
  * since the connection was lost (`readAt`: the screen opened, pulled, or its read cleared the

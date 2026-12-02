@@ -4,13 +4,13 @@ import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
 import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionFailures";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
-import { isNetworkOffline } from "@/lib/networkStatus";
-import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/reconnectRefresh";
+import { isNetworkOffline } from "@/lib/network/status";
+import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
   configureNetInfo,
   resolveConnectivity,
   type ConnectivityStatus,
-} from "@/lib/networkProbe";
+} from "@/lib/network/probe";
 
 const FIRST_RETRY_MS = 1_500;
 const MAX_RETRY_MS = 60_000;
@@ -192,7 +192,7 @@ export function useNetworkStatus(): {
     });
   }, [degraded, inBackground]);
 
-  // The API answering again: the list on screen is read again (lib/reconnectRefresh.ts). Back
+  // The API answering again: the list on screen is read again (lib/network/reconnectRefresh.ts). Back
   // while the app is in the background, the return reads what every return does.
   const wasDegraded = useRef(false);
   useEffect(() => {

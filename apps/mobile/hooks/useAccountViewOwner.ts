@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useAuth } from "@/contexts/AuthContext";
 
 type ViewOwner = { session: number; visit: number; signedIn: boolean };

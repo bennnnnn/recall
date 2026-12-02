@@ -4,8 +4,8 @@ import { useFocusEffect } from "expo-router";
 import { useAccountSession } from "@/contexts/accountSession";
 import { useAuth } from "@/contexts/AuthContext";
 import { attachmentsApi } from "@/features/attachments/api";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
-import { getSessionGeneration } from "@/lib/auth";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 
 type LibraryStorage = { usedBytes: number; limitBytes: number };

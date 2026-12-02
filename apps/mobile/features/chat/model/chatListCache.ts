@@ -1,5 +1,5 @@
 import { api, type Chat, type ChatList } from "@/lib/api";
-import { getSessionGeneration, requireTokenSession } from "@/lib/auth";
+import { getSessionGeneration, requireTokenSession } from "@/lib/auth/session";
 import { abandonActiveChatIfDeleted } from "@/features/chat/drawer/drawer";
 import { clearKnownAssistantChats } from "@/features/chat/model/draftLogic";
 import {
@@ -19,7 +19,7 @@ import {
 import { CHAT_LIST_STALE_MS } from "@/features/chat/drawer/drawerChatList";
 import { emitAppEvent, onAppEvent } from "@/lib/appEvents";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 type ListSession = {
   createdChat?: Chat;

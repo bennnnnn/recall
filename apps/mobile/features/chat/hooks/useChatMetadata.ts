@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { Chat } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useLatestRef } from "@/lib/latestRef";
 import { subscribeChatChanges } from "@/features/chat/drawer/drawer";
 import { getCachedChatList, getFetchedChat, subscribeChatList } from "@/features/chat/model/chatListCache";

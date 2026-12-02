@@ -1,7 +1,7 @@
 import { request } from "@/lib/api/client";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 1,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error {},

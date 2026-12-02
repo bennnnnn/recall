@@ -20,7 +20,7 @@ jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
 let mockRefreshToken = "r0";
 /** Each test is a sign-in of its own. */
 let mockGeneration = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
   requireTokenSession: () => {},
   SessionChangedError: class extends Error {},

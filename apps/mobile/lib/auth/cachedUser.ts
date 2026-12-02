@@ -1,7 +1,7 @@
 import type { User } from "@/lib/api/types";
 import { cacheFile } from "@/lib/storage/cacheFile";
 import { planOf } from "@/lib/plan";
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 
 const cachedUserFile = cacheFile("cached-user.json");
 

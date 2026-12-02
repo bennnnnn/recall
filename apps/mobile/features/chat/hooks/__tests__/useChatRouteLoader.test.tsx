@@ -30,7 +30,7 @@ import type { PendingSend } from "@/features/chat/model/sendLogic";
 let mockSession = 0;
 let mockRevision = 0;
 let mockChatChange: ((id: string, patch: Record<string, unknown> | null) => void) | undefined;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/features/chat/drawer/drawer", () => ({
   getChatMutationRevision: () => mockRevision,
   subscribeChatChanges: (fn: typeof mockChatChange) => { mockChatChange = fn; return () => { mockChatChange = undefined; }; },

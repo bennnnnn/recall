@@ -9,7 +9,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useAiConsentActions } from "@/features/auth/hooks/useAiConsentActions";
 import { needsAiDataConsent } from "@/features/auth/model/aiConsent";
 import { getLegalPrivacyUrl } from "@/lib/legalUrls";
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { BrandAccent } from "@/lib/theme/accentRuntime";

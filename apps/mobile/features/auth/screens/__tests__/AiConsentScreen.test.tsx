@@ -30,13 +30,13 @@ jest.mock("expo-linear-gradient", () => {
 jest.mock("@/lib/legalUrls", () => ({
   getLegalPrivacyUrl: () => "https://api.test/legal/privacy",
 }));
-jest.mock("@/lib/linkSchemePolicy", () => ({
+jest.mock("@/lib/links/schemePolicy", () => ({
   openAllowedUrl: (url: string) => mockOpenAllowedUrl(url),
 }));
 jest.mock("@/lib/api", () => ({
   agreeToAiDataSharing: (token: string) => mockAgree(token),
 }));
-jest.mock("@/lib/cachedUser", () => ({
+jest.mock("@/lib/auth/cachedUser", () => ({
   writeCachedUser: (user: unknown) => mockWriteCachedUser(user),
 }));
 jest.mock("@/hooks/useAccountDelete", () => ({

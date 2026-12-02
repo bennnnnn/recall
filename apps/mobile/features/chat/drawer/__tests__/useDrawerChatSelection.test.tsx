@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react-native";
 import { useDrawerChatSelection } from "@/features/chat/drawer/useDrawerChatSelection";
 import type { Chat } from "@/lib/api";
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 const chats = [{ id: "first" }, { id: "second", archived: true }] as Chat[];
 let selection: ReturnType<typeof useDrawerChatSelection>;
 function Probe({ listedChats = chats, selectableChats = chats.slice(0, 1), token = "token",

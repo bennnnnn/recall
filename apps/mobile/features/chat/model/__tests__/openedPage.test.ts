@@ -13,7 +13,7 @@ import {
 } from "@/features/chat/model/openedPage";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/attachments/model/localAttachmentFile", () => ({ discardLocalCopy: jest.fn() }));
 
 const photo: PendingAttachment = {

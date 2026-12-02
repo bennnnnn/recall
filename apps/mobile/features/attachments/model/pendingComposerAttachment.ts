@@ -1,4 +1,4 @@
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { createListenerSet } from "@/lib/listenerSet";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
 

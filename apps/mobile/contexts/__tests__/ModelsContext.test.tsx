@@ -3,7 +3,7 @@ import { act, render, waitFor } from "@testing-library/react-native";
 
 import { ModelsProvider, useModelsContext } from "@/contexts/ModelsContext";
 import { api, type ModelInfo } from "@/lib/api";
-import { readCachedModels, writeCachedModels } from "@/lib/cachedModels";
+import { readCachedModels, writeCachedModels } from "@/lib/models/cache";
 
 let mockSession = 1;
 let mockToken: string | null = "token-a";
@@ -23,9 +23,9 @@ jest.mock("@/contexts/AuthContext", () => ({
     user: mockUserId ? { id: mockUserId, plan: "free", enabled_models: mockEnabledModels } : null,
   }),
 }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/lib/api", () => ({ api: { listModels: jest.fn() } }));
-jest.mock("@/lib/cachedModels", () => ({
+jest.mock("@/lib/models/cache", () => ({
   readCachedModels: jest.fn(),
   writeCachedModels: jest.fn(),
 }));

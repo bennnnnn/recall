@@ -1,6 +1,6 @@
 import { isDrawerOpenGlobal } from "@/features/chat/drawer/drawer";
 import { chatPageReadAt } from "@/features/chat/model/pageReads";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 
 type Options = {
   /** The chat on screen; none for a new chat. */

@@ -26,7 +26,7 @@ function flagged(file: string): boolean {
 
 describe("secure store lint", () => {
   it.each([
-    "lib/auth.ts",
+    "lib/auth/session.ts",
     "features/account/model/anything.ts",
     "components/Anything.tsx",
     "ui/controls/Anything.tsx",

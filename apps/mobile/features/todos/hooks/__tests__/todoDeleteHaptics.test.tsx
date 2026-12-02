@@ -34,7 +34,7 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
   }
   return MockSwipeable;
 });
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key }, ensureLocale: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/features/todos/model/reminderSeen", () => ({ markReminderIdsSeen: jest.fn(async () => undefined) }));

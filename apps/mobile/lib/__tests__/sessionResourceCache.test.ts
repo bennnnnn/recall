@@ -52,7 +52,7 @@ jest.mock("@/lib/api", () => ({
 }));
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSession,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {

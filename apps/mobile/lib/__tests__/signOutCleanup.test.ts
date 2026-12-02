@@ -2,9 +2,9 @@
 import { request } from "@/lib/api/client";
 import { clearPushSyncRecord } from "@/features/notifications/model/pushNotifications";
 import { quizAttempt, saveQuizAttempt } from "@/lib/lesson/quizAttempts";
-import { fetchLinkPreview } from "@/lib/linkPreview";
+import { fetchLinkPreview } from "@/lib/links/preview";
 import { latexToSvgMath, peekSvgMath, setSvgMathRendererForTest } from "@/lib/math/svgMath";
-import { clearSignedOutAccount } from "@/lib/signOutCleanup";
+import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { getStreamingDraft, publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import { resetQuotaNudgeDismissal } from "@/features/chat/model/quotaNudgeDismissal";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
@@ -35,10 +35,10 @@ jest.mock("@/lib/api/client", () => ({
   request: jest.fn(async () => ({ url: "https://a.example", title: "A", description: null, domain: "a.example" })),
 }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ clearPushSyncRecord: jest.fn(async () => undefined) }));
-jest.mock("@/lib/auth", () => ({ getToken: jest.fn(async () => "token") }));
-jest.mock("@/lib/cachedModels", () => ({ clearCachedModels: jest.fn(async () => undefined) }));
+jest.mock("@/lib/auth/session", () => ({ getToken: jest.fn(async () => "token") }));
+jest.mock("@/lib/models/cache", () => ({ clearCachedModels: jest.fn(async () => undefined) }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
-jest.mock("@/lib/google-auth", () => ({ signOutGoogle: jest.fn(async () => undefined) }));
+jest.mock("@/lib/auth/google", () => ({ signOutGoogle: jest.fn(async () => undefined) }));
 jest.mock("@/features/chat/model/composerDraftReset", () => ({ resetComposerDraftsForAccount: jest.fn() }));
 jest.mock("@/features/chat/model/quotaNudgeDismissal", () => ({ resetQuotaNudgeDismissal: jest.fn() }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ clearLocalAttachmentFileCache: jest.fn() }));

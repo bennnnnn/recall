@@ -71,7 +71,7 @@ jest.mock("@/features/billing/components/UpgradeSheet", () => ({
   UpgradeSheet: () => null,
 }));
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.recall.test" }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/ui/overlay/Sheet", () => {
   const { View: RNView } = jest.requireActual("react-native") as typeof import("react-native");
   return {

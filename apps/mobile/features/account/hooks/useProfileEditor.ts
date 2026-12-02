@@ -11,7 +11,7 @@ import {
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
 import { apiPath } from "@/lib/api/path";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { sanitizeDisplayName } from "@/lib/profile";
 import { discardProfilePhoto, pickProfilePhoto } from "@/features/account/model/profilePhoto";
 import { offerSettings } from "@/ui/overlay/dialogs";
