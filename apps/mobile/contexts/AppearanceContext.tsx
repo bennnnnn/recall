@@ -2,23 +2,23 @@ import { useCallback, useEffect, useState, useSyncExternalStore, type ReactNode 
 
 import {
   type AppearancePreference,
-} from "@/lib/appearance";
+} from "@/lib/theme/appearance";
 import {
   getAppearancePreferenceSnapshot,
   setAppearancePreferenceSnapshot,
   subscribeAppearancePreference,
-} from "@/lib/appearanceRuntime";
+} from "@/lib/theme/appearanceRuntime";
 import {
   getAppearancePreference,
   setAppearancePreference as persistAppearancePreference,
-} from "@/lib/appearancePrefs";
-import type { AccentPreference } from "@/lib/accent";
+} from "@/lib/theme/appearancePrefs";
+import type { AccentPreference } from "@/lib/theme/accent";
 import {
   getAccentPreference,
   setAccentPreference as persistAccentPreference,
-} from "@/lib/accentPrefs";
-import { setAccentSnapshot, useAccentPreference } from "@/lib/accentRuntime";
-import { useResolvedColorScheme } from "@/lib/colorScheme";
+} from "@/lib/theme/accentPrefs";
+import { setAccentSnapshot, useAccentPreference } from "@/lib/theme/accentRuntime";
+import { useResolvedColorScheme } from "@/lib/theme/colorScheme";
 import { hapticsEnabled, selection, setHapticsEnabledSnapshot, subscribeHaptics } from "@/lib/haptics";
 import { getHapticsPreference, setHapticsPreference } from "@/lib/hapticsPrefs";
 

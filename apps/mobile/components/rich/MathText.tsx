@@ -16,7 +16,7 @@ import { inlineMathNeedsScroll, layoutMath } from "@/lib/math/layout";
 import { fixImplicitExponents } from "@/lib/math/normalizeImplicit";
 import { useMathSpeechWords } from "@/lib/math/speechWords";
 import { parseSimpleLatex, spokenFormula } from "@/lib/math/text";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { makeStyles } from "@/components/rich/mathText/styles";
 import { scaled, type RenderCtx } from "@/components/rich/mathText/context";
 import {

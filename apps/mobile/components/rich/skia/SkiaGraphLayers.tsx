@@ -20,7 +20,7 @@ import { useFigureFont } from "@/components/rich/skia/figureFont";
 import { MIRROR_DASH, PLOT_DASH, PLOT_TURN, plotColor, plotStroke, REGION_OPACITY } from "@/components/rich/plotPaint";
 import { mapPointW, type GraphViewW } from "@/lib/math/graphWorklets";
 import { type GraphLayers } from "@/lib/math/plotGraph";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 type Frame = { bounds: SharedValue<GraphViewW>; width: number; height: number; pad: number };
 

@@ -12,10 +12,10 @@ import Animated, {
 import { useTranslation } from "react-i18next";
 
 import { useLiveDictationView } from "@/features/speech/model/liveDictationView";
-import { motionMs, useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
-import { Space } from "@/lib/space";
+import { motionMs, useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
+import { Space } from "@/lib/theme/space";
 
 const BAR_COUNT = 36;
 // Beside a live take's words the waveform keeps a few bars, so the words have the row.

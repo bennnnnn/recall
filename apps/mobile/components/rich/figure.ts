@@ -1,8 +1,8 @@
 /** Shared frame for the rich figures: graphs and physics scenes. */
 import type { TextStyle } from "react-native";
 
-import type { Theme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import type { Theme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /** Side gutters of a chat message around a figure. */
 const FIGURE_GUTTER = 48;

@@ -5,7 +5,7 @@ import { GalleryThumbnail } from "@/features/attachments/components/GalleryThumb
 import { ListRow } from "@/ui/list/ListRow";
 import { type AttachmentListItem } from "@/lib/api";
 import { COLUMN_THUMB_SIZE, isGalleryImage } from "@/features/attachments/model/gallery";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /** Where a column row's separator starts: under the text, past the thumbnail. */
 export const GALLERY_COLUMN_SEPARATOR_INSET = Space.md + COLUMN_THUMB_SIZE + Space.sm;

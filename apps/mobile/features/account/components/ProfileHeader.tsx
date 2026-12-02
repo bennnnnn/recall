@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { EditableProfileAvatar } from "@/features/account/components/EditableProfileAvatar";
 import { useAuth } from "@/contexts/AuthContext";
 import { getDisplayName } from "@/lib/profile";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 /** The avatar and name at the top of Settings and Profile. */
 export function ProfileHeader({ label, onPress }: { label: string; onPress: () => void }) {

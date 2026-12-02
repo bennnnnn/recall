@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import { VisualCard } from "@/components/rich/VisualCard";
 import { CHEMISTRY_SCENE_KINDS, parseChemistryScene, type ChemistryScene } from "@/lib/chemistry/scene";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
-import { Space } from "@/lib/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
+import { Space } from "@/lib/theme/space";
 import type { Translate } from "@/lib/i18n/translate";
 
 type Props = { content: string };

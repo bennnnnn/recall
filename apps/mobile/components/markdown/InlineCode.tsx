@@ -1,6 +1,6 @@
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 
-import { Weight } from "@/lib/type";
+import { Weight } from "@/lib/theme/type";
 
 /**
  * A no-break space, so the pill's edge never wraps away from the code. It is

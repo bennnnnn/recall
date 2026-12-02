@@ -14,10 +14,10 @@ import { useFenceRefused } from "@/components/rich/useFenceRefused";
 import i18n from "@/lib/i18n";
 import { geometryFigureLabel, parseGeometrySpec } from "@/lib/math/geometryBlock";
 import { GEOMETRY_KINDS } from "@/lib/math/geometryTypes";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 type Props = { content: string };
 

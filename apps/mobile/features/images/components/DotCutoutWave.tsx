@@ -25,7 +25,7 @@ import Animated, {
 
 import { dotGridLayout, dotHolesPath } from "@/features/images/model/dotGrid";
 import { waveBandLayout, waveBandStops } from "@/features/images/model/dotWaveBand";
-import { withAlpha } from "@/lib/theme";
+import { withAlpha } from "@/lib/theme/colors";
 
 import { type DotFieldPalette, WAVE_DOT_RADIUS, WAVE_PITCH } from "./dotField";
 

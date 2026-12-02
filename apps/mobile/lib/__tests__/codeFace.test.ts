@@ -16,7 +16,7 @@ const { readdirSync, readFileSync, statSync } = require("node:fs") as {
 const ROOT = `${__dirname}/../..`;
 const SOURCE_DIRS = ["app", "components", "features", "lib", "ui"];
 const ALLOWED = new Set([
-  "lib/fonts.ts", // CODE_FACE itself
+  "lib/theme/fonts.ts", // CODE_FACE itself
   // react-native-render-html (the dev-only static preview) drops font variants it does not list.
   "components/StaticHtmlPreview.tsx",
 ]);

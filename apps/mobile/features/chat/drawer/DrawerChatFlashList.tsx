@@ -27,7 +27,7 @@ import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems"
 import { useDrawerSearchItems } from "@/features/chat/drawer/useDrawerSearchItems";
 import { displayChatTitle } from "@/features/chat/model/title";
 import { Chat, ChatList, type SearchResult } from "@/lib/api";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 
 const SEARCH_POSITION = { disabled: true };

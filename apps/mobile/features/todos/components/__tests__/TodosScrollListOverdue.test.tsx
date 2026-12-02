@@ -21,7 +21,7 @@ jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
 });
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn() }));
 // Each color is its token's name.
-jest.mock("@/lib/theme", () => ({ useTheme: () => new Proxy({}, { get: (_target, key) => String(key) }) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => new Proxy({}, { get: (_target, key) => String(key) }) }));
 
 const TODO = {
   id: "call", content: "Call the bank", topic: "General", checked: false,

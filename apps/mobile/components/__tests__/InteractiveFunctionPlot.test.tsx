@@ -10,7 +10,7 @@ import { ScrollView, StyleSheet, type LayoutChangeEvent } from "react-native";
 import { InteractiveFunctionPlot } from "@/components/rich/InteractiveFunctionPlot";
 import { useFunctionPlotState } from "@/components/rich/useFunctionPlotState";
 import { parseGraphSpec, type GraphSpec } from "@/lib/math/graphSpec";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 20, bottom: 10, left: 0, right: 0 }),

@@ -18,9 +18,9 @@ import {
   liveTalkPhaseA11yKey,
   type LiveTalkPhase,
 } from "@/features/speech/model/liveTalkLogic";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 const ENTER_MS = 200;
 const EXIT_MS = 240;

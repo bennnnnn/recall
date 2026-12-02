@@ -4,12 +4,12 @@ import {
   DEFAULT_ACCENT,
   normalizeAccentPreference,
   type AccentPreference,
-} from "@/lib/accent";
+} from "@/lib/theme/accent";
 import { Text } from "react-native";
 import { render } from "@testing-library/react-native";
 
-import { BrandAccent, setAccentSnapshot } from "@/lib/accentRuntime";
-import { applyAccent, darkTheme, lightTheme, themeFor, useTheme } from "@/lib/theme";
+import { BrandAccent, setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { applyAccent, darkTheme, lightTheme, themeFor, useTheme } from "@/lib/theme/colors";
 import { colorDifference } from "@/lib/__tests__/support/colorDifference";
 
 /** WCAG 2.1 relative luminance of a #RRGGBB color. */

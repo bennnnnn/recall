@@ -6,7 +6,7 @@ import {
   mapGraphPoint,
 } from "@/lib/math/graphBlock";
 import { formatPiTickW, piTicksW, tickCountW } from "@/lib/math/graphWorklets";
-import { Weight } from "@/lib/type";
+import { Weight } from "@/lib/theme/type";
 
 type Bounds = {
   xMin: number;

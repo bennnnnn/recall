@@ -2,11 +2,11 @@ import type { ReactNode, Ref } from "react";
 import { Pressable, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps, type StyleProp, type ViewStyle } from "react-native";
 
 import { Icon } from "../icons/Icon";
-import { Radius } from "@/lib/radius";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { IconSize } from "../icons/sizes";
 
 type Props = {

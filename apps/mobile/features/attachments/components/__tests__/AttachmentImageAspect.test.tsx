@@ -20,7 +20,7 @@ jest.mock("@/features/attachments/model/attachmentUri", () => ({
   attachmentRequestHeaders: (uri: string) => uri.startsWith("https://api.test/") ? { Authorization: "Bearer test-token" } : {},
 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({ ensureLocalAttachmentFile: jest.fn().mockResolvedValue("file:///cached.jpg") }));
-jest.mock("@/lib/motion", () => ({ motionMs: (value: number) => value, useReduceMotion: () => false }));
+jest.mock("@/lib/theme/motion", () => ({ motionMs: (value: number) => value, useReduceMotion: () => false }));
 jest.mock("react-native-reanimated", () => {
   const { Image: MockImage } = jest.requireActual("react-native");
   return {

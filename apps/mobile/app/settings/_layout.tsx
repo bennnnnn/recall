@@ -7,8 +7,8 @@ import {
   type StackHeaderOptions,
   useStackHeaderOptions,
 } from "@/lib/stackHeader";
-import { useReduceMotion } from "@/lib/reduceMotion";
-import { useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
+import { useTheme } from "@/lib/theme/colors";
 
 /** A crash on any page of this stack shows the shared error view here, not the whole app's. */
 export { ScreenErrorBoundary as ErrorBoundary } from "@/components/ScreenErrorBoundary";

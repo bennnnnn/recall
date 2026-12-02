@@ -27,7 +27,7 @@ let mockUser: {
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: "token", user: mockUser, updateUser: mockUpdate }) }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodos: () => ({ todos: [{ id: "stale-row" }] }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
 jest.mock("@/features/account/components/settingsUi", () => ({
   // The real save: it calls the account's updateUser and reports a failure.
   useSettingSave: jest.requireActual("@/features/account/components/settingsUi").useSettingSave,

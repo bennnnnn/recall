@@ -3,8 +3,8 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
 import { Icon } from "@/ui/icons/Icon";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
 import { IconSize } from "@/ui/icons/sizes";
 
 type Props = {

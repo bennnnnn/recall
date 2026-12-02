@@ -13,7 +13,7 @@ import { headingCodeFontSize } from "@/components/markdown/rules/code";
 import { lessonLabelNodes } from "@/components/markdown/rules/lesson";
 import { StepBadge } from "@/components/markdown/rules/stepBadge";
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const LEVELS = [1, 2, 3, 4, 5, 6] as const;
 

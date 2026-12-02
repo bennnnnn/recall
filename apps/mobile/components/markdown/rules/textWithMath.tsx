@@ -21,8 +21,8 @@ import {
   type MathTextRun,
 } from "@/components/markdown/rules/textWithMathSegments";
 import { latexHasNestedMathView } from "@/lib/math/text";
-import type { Theme } from "@/lib/theme";
-import { Italic, Type, Weight } from "@/lib/type";
+import type { Theme } from "@/lib/theme/colors";
+import { Italic, Type, Weight } from "@/lib/theme/type";
 
 const CHECK_TICK_RE = /([✓✔✅])/u;
 

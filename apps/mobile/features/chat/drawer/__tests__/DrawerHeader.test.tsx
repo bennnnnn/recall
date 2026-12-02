@@ -11,7 +11,7 @@ import hi from "@/lib/i18n/hi.json";
 import pt from "@/lib/i18n/pt.json";
 import ru from "@/lib/i18n/ru.json";
 import tr from "@/lib/i18n/tr.json";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/lib/haptics", () => ({ tap: jest.fn() }));
 

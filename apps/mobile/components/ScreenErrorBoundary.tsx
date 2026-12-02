@@ -6,8 +6,8 @@ import { type ErrorBoundaryProps, useSegments } from "expo-router";
 import { HeaderShownContext, NavigationContext } from "expo-router/react-navigation";
 
 import { reportBoundaryError } from "@/lib/sentry";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import { StackBackButton } from "@/ui/controls/StackBackButton";
 import { StateView } from "@/ui/feedback/StateView";
 
