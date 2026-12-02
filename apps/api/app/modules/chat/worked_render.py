@@ -640,7 +640,7 @@ def _render_in_parts(
                 or (solution.required[index].meaning if index < len(solution.required) else "")
             ),
             working=_part_body(part, layout, ((), ()), None),
-            after=answer_lines(part.answers, layout),
+            after=answer_lines(_finer(part), layout),
             # The last part's where-line waits, while it streams, until its givens are in.
             given=_given_rows(own[index], naming=not streaming or index < last or _started(part)),
         )

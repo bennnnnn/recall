@@ -178,3 +178,21 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
     answer = Answer(symbol="F", value="1.23456789", unit="N")
     assert card_answer(answer, (0, 30)) == answer
     assert card_answer(answer, (40, -1)) == answer
+
+
+def test_a_card_in_parts_rounds_its_part_s_working_too() -> None:
+    """Review of #2679: the two live repros were questions in parts, which render each
+    part's card apart from the one-part path."""
+    text = _rendered(
+        [
+            "part: a | Angular speed",
+            "substitution: \\omega \\approx 31.416\\,\\text{rad/s}",
+            "answer: \\omega | 31.4 | rad/s",
+            "part: b | Linear speed",
+            "substitution: v \\approx 12.566\\,\\text{m/s}",
+            "answer: v | 12.6 | m/s",
+        ],
+        physics=True,
+    )
+    assert "31.42" in text and "12.57" in text
+    assert "31.40" not in text and "12.60" not in text
