@@ -7,12 +7,12 @@ import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText, mathHeight } from "@/components/rich/MathText";
 import { MATH_DRAFT_PREVIEW_HEIGHT } from "@/features/chat/components/MathDraftPreview";
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
-import { ACCENTS } from "@/lib/accent";
+import { ACCENTS } from "@/lib/theme/accent";
 import { DRAFT_TEXT_SIZE } from "@/lib/math/draftText";
 import { liveAnswer } from "@/lib/math/live/answer";
 import { MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 /**
  * The answer's height, which the row of buttons under the draft takes while the math keyboard

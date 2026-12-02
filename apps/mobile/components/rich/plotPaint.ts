@@ -3,7 +3,7 @@
  * `skia/SkiaPlotCanvas`), so the card looks the same in Expo Go and a native build.
  */
 import { type PlotLineRole } from "@/lib/math/plotGraph";
-import { type Theme } from "@/lib/theme";
+import { type Theme } from "@/lib/theme/colors";
 
 export const PLOT_HEIGHT = 220;
 /** Dash and gap: an asymptote is never mistaken for a curve, an axis of revolution for either. */

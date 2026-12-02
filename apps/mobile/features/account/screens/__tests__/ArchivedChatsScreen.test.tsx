@@ -73,8 +73,8 @@ jest.mock("@/lib/haptics", () => ({
   ...jest.requireActual("@/lib/haptics"),
   notifyDestructive: (...args: unknown[]) => mockDestructive(...args),
 }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => ({
     bg: "#fff",
     settingsSurface: "#eee",

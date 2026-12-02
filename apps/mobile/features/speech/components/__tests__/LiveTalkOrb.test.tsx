@@ -3,7 +3,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { LiveTalkOrb } from "@/features/speech/components/LiveTalkOrb";
 import type { LiveTalkPhase } from "@/features/speech/model/liveTalkLogic";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");

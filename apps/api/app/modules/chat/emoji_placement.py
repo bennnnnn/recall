@@ -36,6 +36,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
+from app.modules.chat.decider_read import READ_SUBJECTS
 from app.modules.chat.emoji_repeat import LESSON_HEADING
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.response_tone import DEFAULT_EMOJI_USE
@@ -306,8 +307,8 @@ def reply_takes_no_emoji(ctx: object, settings: Settings) -> bool:
     )
 
 
-# The read's subjects that are school subjects (``turn_decision.Subject``).
-_SCHOOL_SUBJECTS = frozenset({"maths", "physics", "chemistry"})
+# The read's subjects that are school subjects.
+_SCHOOL_SUBJECTS = frozenset(READ_SUBJECTS)
 
 
 def school_turn(ctx: object, asked: str) -> bool:

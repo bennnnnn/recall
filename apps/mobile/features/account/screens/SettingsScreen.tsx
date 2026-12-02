@@ -16,12 +16,12 @@ import { useAccent, useAppearance } from "@/contexts/AppearanceContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useModels } from "@/hooks/useModels";
 import { heardVoiceLabel } from "@/features/speech/model/voices";
-import { ACCENT_OPTIONS, accentSwatch } from "@/lib/accent";
-import { APPEARANCE_OPTIONS } from "@/lib/appearance";
+import { ACCENT_OPTIONS, accentSwatch } from "@/lib/theme/accent";
+import { APPEARANCE_OPTIONS } from "@/lib/theme/appearance";
 import { LANGUAGES } from "@/lib/i18n/languages";
 import { getNotificationPermissionGranted } from "@/features/notifications/model/pushNotifications";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 export default function SettingsScreen() {
   const { token, user, signOut, updateUser } = useAuth();

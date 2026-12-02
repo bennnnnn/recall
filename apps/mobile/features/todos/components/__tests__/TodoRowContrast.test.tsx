@@ -12,14 +12,14 @@ import { act, render, screen } from "@testing-library/react-native";
 import { TodosScrollList } from "@/features/todos/components/TodosScrollList";
 import { buildTodoListRows } from "@/features/todos/model/todoListRows";
 import { AA, contrastRatio, SCHEME_ACCENTS } from "@/lib/__tests__/support/contrast";
-import { DEFAULT_ACCENT } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
+import { DEFAULT_ACCENT } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
 import type { Todo } from "@/lib/api";
 import { formatDate } from "@/lib/datetime/format";
-import { themeFor } from "@/lib/theme";
+import { themeFor } from "@/lib/theme/colors";
 
 let mockScheme: "light" | "dark" = "light";
-jest.mock("@/lib/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme }));
+jest.mock("@/lib/theme/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme }));
 jest.mock("react-native-gesture-handler/ReanimatedSwipeable", () => {
   const { View: MockView } = jest.requireActual<typeof import("react-native")>("react-native");
   return function MockSwipeable({ children }: { children: ReactNode }) {

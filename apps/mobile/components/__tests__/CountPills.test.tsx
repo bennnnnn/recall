@@ -3,10 +3,10 @@ import { render } from "@testing-library/react-native";
 
 import { ReminderBadge } from "@/features/chat/components/ReminderBadge";
 import { ChatScrollFab } from "@/features/chat/components/ChatScrollFab";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

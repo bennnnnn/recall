@@ -4,9 +4,9 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useTranslation } from "react-i18next";
 
 import { MESSAGE_FOLD_MAX_HEIGHT } from "@/lib/markdown/messageFold";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type } from "@/lib/type";
-import { Space } from "@/lib/space";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   children: ReactNode;

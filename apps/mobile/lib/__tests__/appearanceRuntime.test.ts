@@ -1,10 +1,10 @@
-import { resolveColorScheme } from "@/lib/appearance";
+import { resolveColorScheme } from "@/lib/theme/appearance";
 import {
   getAppearancePreferenceSnapshot,
   resetAppearanceRuntimeForTest,
   setAppearancePreferenceSnapshot,
   subscribeAppearancePreference,
-} from "@/lib/appearanceRuntime";
+} from "@/lib/theme/appearanceRuntime";
 
 describe("appearanceRuntime", () => {
   beforeEach(() => {

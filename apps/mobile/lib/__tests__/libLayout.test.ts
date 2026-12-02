@@ -50,8 +50,6 @@ const NOT_A_DOMAIN_WORD = new Set(["app", "use", "is"]);
  * next module of one moves the whole domain into a folder (and leaves this list).
  */
 const FLAT_DOMAINS: Record<string, number> = {
-  accent: 3,
-  appearance: 3,
   device: 3,
   link: 3,
 };
@@ -157,9 +155,9 @@ describe("lib layout", () => {
     expect(crowdedDomains(charts, ["chart"])).toEqual({});
     expect(crowdedDomains(["appEvents", "appFonts", "appVersion"], [])).toEqual({});
     // A domain still flat may not grow.
-    const accent = ["accent", "accentPrefs", "accentRuntime", "accentWheel"];
-    expect(crowdedDomains(accent.slice(0, 3), [])).toEqual({});
-    expect(crowdedDomains(accent, [])).toEqual({ accent });
+    const device = ["deviceLocation", "deviceSession", "deviceTimezone", "deviceVolume"];
+    expect(crowdedDomains(device.slice(0, 3), [])).toEqual({});
+    expect(crowdedDomains(device, [])).toEqual({ device });
   });
 
   it("records each domain still flat at its size", () => {

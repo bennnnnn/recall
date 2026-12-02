@@ -11,11 +11,11 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
-import { Radius } from "@/lib/radius";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { sliderFraction, sliderValueAt, steppedSliderValue } from "@/ui/controls/sliderValue";
 
 const THUMB = 24;

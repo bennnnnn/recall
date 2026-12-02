@@ -1,7 +1,7 @@
 import { Image, StyleSheet, View } from "react-native";
 
 import type { ScanRegion } from "@/lib/math/scannerRegion";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 type Props = {
   uri: string;

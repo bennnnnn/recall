@@ -1,8 +1,8 @@
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /** The native title does not grow with Dynamic Type either: past it, the title stood taller than the 44pt bar. */
 const HEADER_TITLE_MAX_SCALE = 1;

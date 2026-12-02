@@ -7,7 +7,7 @@ import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWith
 import { splitInlineMath } from "@/lib/markdown/preprocess";
 import { workoutPart } from "@/lib/markdown/workoutSection";
 import { typedScriptsAsMath } from "@/lib/math/typedScripts";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 /** Prose and ``$...$`` math in one wrapping run, every piece in one colour. */
 export function workoutInline(

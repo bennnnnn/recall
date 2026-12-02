@@ -1,12 +1,12 @@
 import { memo, useMemo } from "react";
 import { Platform, Pressable, StyleSheet, Text, View, type TextStyle } from "react-native";
 
-import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/fonts";
+import { MATH_FONT, MATH_SIZE1_FONT, MATH_SYMBOL_FONT, MATH_VARIABLE_FONT } from "@/lib/theme/fonts";
 import { AMS_ONLY_CHARS, BLACKBOARD_LATIN, MATH_NOT_GLYPH } from "@/lib/math/glyphs";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import type { IconName } from "@/ui/icons/names";
 import { IconSize } from "@/ui/icons/sizes";

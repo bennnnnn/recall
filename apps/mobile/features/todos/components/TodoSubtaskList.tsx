@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { emptySubtaskDraft, MAX_SUBTASKS, type SubtaskDraft } from "@/features/todos/model/subtasks";
 import { selection } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

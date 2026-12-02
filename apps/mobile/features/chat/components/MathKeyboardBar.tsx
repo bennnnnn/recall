@@ -18,8 +18,8 @@ import {
   type PadCell,
   type SymbolPage,
 } from "@/lib/math/keyboardSymbols";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { Button } from "@/ui/controls/Button";
 import { Chip } from "@/ui/controls/Chip";
 import { IconButton } from "@/ui/controls/IconButton";

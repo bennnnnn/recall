@@ -21,7 +21,7 @@ jest.mock("@/lib/haptics", () => ({
   notifyWarning: jest.fn(),
   notifyDestructive: jest.fn(),
 }));
-jest.mock("@/lib/reduceMotion", () => ({ useReduceMotion: () => false }));
+jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
 jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({
   api: {

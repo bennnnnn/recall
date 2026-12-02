@@ -35,9 +35,9 @@ import { DrawerProvider } from "@/contexts/DrawerContext";
 import { registerDrawer } from "@/features/chat/drawer/drawer";
 import { cappedDrawerWidth } from "@/features/chat/drawer/drawerPan";
 import { tap } from "@/lib/haptics";
-import { useReduceMotion } from "@/lib/reduceMotion";
-import { shadowOverlay } from "@/lib/shadow";
-import { type Theme, useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
+import { shadowOverlay } from "@/lib/theme/shadow";
+import { type Theme, useTheme } from "@/lib/theme/colors";
 import { useLatestRef } from "@/lib/latestRef";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
