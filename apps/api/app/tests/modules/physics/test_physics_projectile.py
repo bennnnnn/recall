@@ -295,3 +295,39 @@ NOT_PHYSICS = [
 def test_the_new_cues_do_not_steal_other_subjects(text: str) -> None:
     intent = extract_physics_intent(text)
     assert intent is None or intent.kind not in PHYSICS_KINDS
+
+
+@pytest.mark.parametrize(
+    ("question", "formula", "last"),
+    [
+        # Thrown level: the fall alone, the school form.
+        (
+            "A ball is thrown horizontally at 15 m/s from a 20 m high cliff. How long until it "
+            "lands?",
+            r"$t = \sqrt{\frac{2h_0}{g}}$",
+            r"$t = 2.01928\,\mathrm{s}$",
+        ),
+        # Thrown at an angle from a height: the quadratic, then its positive root, solved.
+        (
+            "A ball is thrown at 20 m/s at 30 degrees above the horizontal from the top of a "
+            "15 m cliff. How long is it in the air?",
+            r"$t = \frac{v_0 \sin(\theta) + \sqrt{(v_0 \sin(\theta))^2 + 2 g h_0}}{g}$",
+            r"$t = 3.04353\,\mathrm{s}$",
+        ),
+    ],
+)
+def test_a_flight_from_a_height_is_solved_for_t(question: str, formula: str, last: str) -> None:
+    """Feature walkthrough (2026-12-02): the working stopped at ½gt² - v₀ sinθ t - h₀ = 0 and
+    the card said 2.02 s, with no line solving for t; a level throw took the general
+    quadratic, where a student writes t = √(2h/g)."""
+    from app.modules.physics.direct import maybe_direct_physics_reply
+
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    working = reply.split("**Answer**")[0]
+    assert formula in working
+    assert working.rstrip().endswith(last)

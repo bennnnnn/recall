@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics.fence import validate_physics_fences
-from app.modules.physics.part_answers import land_one_part_card
+from app.modules.physics.part_answers import land_one_part_card, parts_conflict
 from app.modules.physics.prompt import solve_physics_request
 from app.services.solving import VerifiedPhysicsBlock
 
@@ -283,3 +283,144 @@ def test_each_part_s_own_picture_is_one_of_the_solver_s_cards() -> None:
     power: dict[str, object] = {"type": "plot", "title": "power"}
     block = _with_pictures(({"type": "plot", "title": "energy"},), (power,))
     assert scene_fence(power) in solver_cards(block)
+
+
+_BY_REQUEST = r"""### Image position
+
+**Substitution**  
+$d_i = \frac{150\,\mathrm{cm²}}{5\,\mathrm{cm}}$  
+$d_i = 30\,\mathrm{cm}$
+
+**Answer**  
+The image is formed **30 cm from the lens** on the opposite side of the lens.
+
+---
+
+### Magnification
+
+**Substitution**  
+$m = -\frac{30\,\mathrm{cm}}{15\,\mathrm{cm}}$  
+$m = -2$
+
+**Answer**  
+$m = -2$
+
+The image is **twice as large as the object** and **inverted**."""
+
+
+def test_a_reply_set_out_by_request_cards_the_request_the_server_solved() -> None:
+    """Feature walkthrough (2026-12-02): "Where is the image and what is the magnification?"
+    set out by request, each under a plain Answer. The image distance's card went under the
+    last one, over the magnification's own m = -2. It lands under the request whose working
+    ends on its value; the other keeps what the model wrote."""
+    landed = land_one_part_card(_BY_REQUEST, r"30\,\mathrm{cm}")
+    assert landed is not None
+    image, magnification = landed.split("### Magnification")
+    assert "```answer" in image and "```answer" not in magnification
+    assert "$m = -2$\n\nThe image is" in magnification
+    # A value no request's working ends on cards none.
+    assert land_one_part_card(_BY_REQUEST, r"45\,\mathrm{cm}") is None
+
+
+def test_a_reply_set_out_by_request_gets_each_part_s_card_under_its_own_section() -> None:
+    """Review of #2696: solved as two parts (30 cm; -2), the by-request reply took the
+    joined card under its last Answer, over the magnification's own m = -2, with a "The
+    verified answer is 30 cm; -2" line. Each request's section gets its own part's card."""
+    question = (
+        "An object is placed 15 cm from a convex lens of focal length 10 cm. Find the image "
+        "distance and the magnification."
+    )
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None and len(block.physics_parts) == 2
+    out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
+    image, magnification = out.split("### Magnification")
+    assert "verified answer is" not in out
+    assert "30\\,\\mathrm{cm}\n```" in image and "-2\n```" in magnification
+
+
+def test_a_card_s_picture_follows_its_section_not_its_card() -> None:
+    """Review of #2696: the one request the server solved got its card, and the ray diagram
+    went right under the card, between it and its Answer's own sentence. It goes at the end
+    of the card's section, above the rule before the next request."""
+    question = "An object is 15 cm from a convex lens of focal length 10 cm. Where is the image?"
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None and len(block.physics_parts) < 2
+    out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
+    assert "verified answer is" not in out and "$m = -2$" in out
+    card, said = out.index("```answer"), out.index("The image is formed")
+    picture, rule = out.index("```simulation"), out.index("\n---\n")
+    assert card < said < picture < rule < out.index("### Magnification")
+
+
+def test_a_part_solved_from_an_equation_is_named_by_what_it_finds() -> None:
+    """Review of #2696: a flight solved from ½gt² - v₀ sinθ t - h₀ = 0 named its part by
+    that equation; the part finds t."""
+    question = (
+        "A ball is thrown at 20 m/s at 30 degrees above the horizontal from the top of a 15 m "
+        "cliff. How long is it in the air? How far from the base does it land?"
+    )
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None
+    assert [part.symbol for part in block.physics_parts] == ["t", "R"]
+
+
+_CRANE_BY_REQUEST = """### Potential energy
+
+$E_p = mgh = 450 \\times 10 \\times 50 = 225000$ J
+
+**Answer**
+
+The concrete gains $2.25 \\times 10^{5}$ J.
+
+---
+
+### Power
+
+$P = E_p / t = 225000 / 5 = 45000$ W
+
+**Answer**
+
+The crane develops $45000$ W."""
+
+
+def test_each_section_s_picture_goes_after_its_own_card() -> None:
+    """Review of #2696: set out by request, each section got its card, but every part's
+    picture went after the last section, where a part is found only by its letter. Each
+    goes at the end of its own section (owner, 2026-11-21)."""
+    block = _with_pictures(
+        ({"type": "plot", "title": "energy"},), ({"type": "plot", "title": "power"},)
+    )
+    out = validate_physics_fences(_CRANE_BY_REQUEST, verified=block, user_text=_CRANE)
+    energy, power = out.index('"title":"energy"'), out.index('"title":"power"')
+    assert out.index("The concrete gains") < energy < out.index("### Power")
+    assert out.index("The crane develops") < power
+
+
+def test_more_sections_than_parts_hold_no_section_to_a_card() -> None:
+    """Review of #2696: a section the server did not solve ("convert 15 cm to inches") read
+    as part (a) by its place, its 5.91 in against the 30 cm card, and the reply lost every
+    card. Sections that are not the parts one for one hold none to a card."""
+    reply = (
+        "### Conversion\n\n$15\\,\\mathrm{cm} = 5.91\\,\\mathrm{in}$\n\n**Answer**\n\n"
+        "15 cm is 5.91 in.\n\n---\n\n" + _BY_REQUEST
+    )
+    assert not parts_conflict(reply, [r"30\,\mathrm{cm}", "-2"])
+
+
+def test_a_flight_s_card_is_held_to_the_reply_s_value_of_t() -> None:
+    """Review of #2696: the card's asked symbol was the head of the flight's equation
+    (``\\tfrac``); it is t, so a reply's own t that differs gets the server's line."""
+    from app.modules.physics.fence import _asked
+
+    question = (
+        "A ball is thrown at 20 m/s at 30 degrees above the horizontal from the top of a 15 m "
+        "cliff. How long is it in the air?"
+    )
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None and _asked(block) == ("t",)
+    reply = (
+        "**Solution**\n\n$t = \\frac{10 + 19.86}{9.81}$\n\n**Answer**\n\n$t = 2.5\\,\\mathrm{s}$"
+    )
+    assert "verified answer is" in validate_physics_fences(
+        reply, verified=block, user_text=question
+    )

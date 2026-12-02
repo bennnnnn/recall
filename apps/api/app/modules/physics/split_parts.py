@@ -23,6 +23,7 @@ from app.core.config import Settings
 from app.modules.physics.ask import QUANTITY, SENTENCE, asked_dimensions
 from app.modules.physics.block import build_verified_physics_block, part_title
 from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.notation import solved_formula
 from app.modules.physics.numbers import normalize_physics_units
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
@@ -160,7 +161,7 @@ def part_working(block: VerifiedPhysicsBlock, ask: str, givens: str) -> PhysicsP
     if intent is None or not block.display_answer or not block.physics_formulas:
         return None
     op = intent.physics_op or ""
-    symbol = block.physics_formulas[0].split(" = ", 1)[0].strip()
+    symbol = (solved_formula(block.physics_formulas) or "").split(" = ", 1)[0].strip()
     return PhysicsPartWorking(
         op=op,
         symbol=symbol,

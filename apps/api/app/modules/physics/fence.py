@@ -17,7 +17,13 @@ import json
 import logging
 import re
 
-from app.modules.physics.part_answers import land_one_part_card, land_part_cards, parts_conflict
+from app.modules.physics.notation import solved_formula
+from app.modules.physics.part_answers import (
+    land_one_part_card,
+    land_part_cards,
+    parts_conflict,
+    place_in_section,
+)
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.sketches import without_model_drawings
 from app.services.answer_check import asks_without_answering, correction_line, stated_verdict
@@ -106,7 +112,8 @@ _UNKNOWN = re.compile(r"^\s*(\\?[A-Za-z]+(?:_\{(?:[^{}]|\{[^{}]*\})*\}|_[A-Za-z0
 
 def _asked(verified: VerifiedPhysicsBlock) -> tuple[str, ...]:
     """The symbol the card answers."""
-    head = _UNKNOWN.match(verified.physics_formulas[0]) if verified.physics_formulas else None
+    formula = solved_formula(verified.physics_formulas)
+    head = _UNKNOWN.match(formula) if formula else None
     return (head.group(1),) if head else ()
 
 
@@ -195,7 +202,12 @@ def _part_pictures(text: str, verified: VerifiedPhysicsBlock) -> tuple[str, list
             owners.setdefault(scene_fence(spec), []).append(letter)
     placed: list[str] = []
     for fence, letters in owners.items():
-        moved = place_after_part(text, letters[0], fence) if len(letters) == 1 else None
+        moved = None
+        if len(letters) == 1:
+            # By its letter, or, set out by request, by its section (review of #2696).
+            moved = place_after_part(text, letters[0], fence) or place_in_section(
+                text, "abcdefgh".index(letters[0]), fence
+            )
         if moved is not None:
             text, placed = moved, [*placed, fence]
     return text, placed
@@ -215,18 +227,26 @@ def read_from_their_words(verified: VerifiedPhysicsBlock, user_text: str) -> boo
 
 # "### Joke": a later request's section, after the one the solve answered.
 _LATER_SECTION = re.compile(r"^#{2,3}\s+\S", re.MULTILINE)
+# The rule that closes a section, right above the next one's heading.
+_RULE_BEFORE = re.compile(r"^[ \t]*(?:-{3,}|\*{3,}|_{3,})[ \t]*\s*\Z", re.MULTILINE)
 
 
 def _with_pictures(text: str, pictures: list[str]) -> str:
-    """The solve's pictures under its last answer card when another request's section
-    follows it ("…, and also tell me a joke": the graph under the joke read as the
-    joke's); otherwise at the end, as ever."""
+    """The solve's pictures at the end of its last answer card's section when another
+    request's section follows it ("…, and also tell me a joke": the graph under the joke
+    read as the joke's); otherwise at the end, as ever."""
     if pictures:
         text = _DRAWN_UNDER_REPLY.sub(r"\1 shown below", text)
     cards = [fence for fence in iter_fences(text) if fence.closed and fence.lang == "answer"]
     end = block_end(text, cards[-1]) if cards else -1
-    if pictures and end >= 0 and _LATER_SECTION.search(text, end):
-        return f"{text[:end]}\n\n" + "\n\n".join(pictures) + text[end:]
+    later = _LATER_SECTION.search(text, end) if pictures and end >= 0 else None
+    if later is not None:
+        # At the end of the card's own section: its Answer's sentence stays beside its card
+        # (review of #2696: the ray diagram sat between "30 cm" and "The image is formed").
+        at = later.start()
+        rule = _RULE_BEFORE.search(text[:at])
+        at = rule.start() if rule is not None else at
+        return f"{text[:at].rstrip()}\n\n" + "\n\n".join(pictures) + f"\n\n{text[at:].lstrip()}"
     return "\n\n".join(part for part in (text, *pictures) if part).strip()
 
 
