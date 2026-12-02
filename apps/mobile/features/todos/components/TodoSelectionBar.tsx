@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { makeTodosStyles } from "@/features/todos/components/todosStyles";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 
 export function TodoSelectionBar({
   count,

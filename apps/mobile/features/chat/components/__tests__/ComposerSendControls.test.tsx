@@ -3,7 +3,7 @@ import { fireEvent, render } from "@testing-library/react-native";
 import { ComposerSendControls } from "@/features/chat/components/ComposerSendControls";
 import { makeChatComposerStyles } from "@/features/chat/components/chatComposerStyles";
 import { startSendUpload } from "@/features/chat/model/sendUpload";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 function renderSend(quotaBlocked: boolean, isOffline = false) {
   const onSend = jest.fn();

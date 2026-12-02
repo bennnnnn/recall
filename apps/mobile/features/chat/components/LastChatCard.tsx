@@ -13,11 +13,11 @@ import { useTranslation } from "react-i18next";
 import { getCachedChatList, subscribeChatList } from "@/features/chat/model/chatListCache";
 import { lastChat } from "@/features/chat/model/lastChat";
 import { tap } from "@/lib/haptics";
-import { Radius } from "@/lib/radius";
+import { Radius } from "@/lib/theme/radius";
 import { routeServerId } from "@/lib/serverId";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 

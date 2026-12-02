@@ -15,9 +15,9 @@ import {
 } from "@/features/attachments/components/AttachmentViewerChrome";
 import { resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
 import { fetchAttachmentBytes } from "@/features/attachments/model/fetchAttachmentBytes";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 const MAX_PREVIEW_CHARS = 200_000;
 

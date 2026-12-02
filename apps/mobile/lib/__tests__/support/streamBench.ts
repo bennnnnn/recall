@@ -18,7 +18,7 @@ import {
 } from "@/lib/markdown/preprocessStream";
 import { advanceStreamBlocks, type StreamBlocksState } from "@/lib/markdown/streamBlocks";
 import { advancePreviewFilesScan, type PreviewScanState } from "@/lib/preview/htmlPreviewBundle";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 const { rules, mdStyles } = makeRenderRules(lightTheme);
 const MD: MarkdownProps = { style: mdStyles, rules, markdownit: markdownItInstance };

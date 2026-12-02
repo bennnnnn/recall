@@ -36,6 +36,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
+from app.modules.chat.decider_read import READ_SUBJECTS
 from app.modules.chat.emoji_repeat import LESSON_HEADING
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.response_tone import DEFAULT_EMOJI_USE
@@ -207,13 +208,32 @@ def _is_worked_solution(text: str) -> bool:
     return len(names) >= 2 and bool(names & {"given", "formula", "substitution"})
 
 
+# A keycap ("1️⃣", "#️⃣"): a digit, its variation mark and the enclosing keycap mark. Taken as
+# an emoji, its marks went and the digit's keycap stayed on its own: a school reply's steps
+# read "1⃣ **Differentiate the first part**" (maths QA round, 2026-12-02). It numbers an
+# item, so at a line's start it is the item's number ("1. "), and elsewhere its character.
+_KEYCAP = re.compile(r"([0-9#*])\ufe0f?\u20e3")
+# A number in keycaps at a line's start, one digit or more ("1️⃣", "1️⃣0️⃣").
+_KEYCAP_LEAD = re.compile(r"^([ \t]*)((?:[0-9]\ufe0f?\u20e3)+)[ \t]*")
+# "#️⃣" or "*️⃣" leading a line is a decoration: as its character it would start a heading
+# or a bullet.
+_SIGN_KEYCAP_LEAD = re.compile(r"^([ \t]*)[#*]\ufe0f?\u20e3[ \t]*")
+
+
+def _keycaps_as_numbers(line: str) -> str:
+    """``line`` with each keycap as the number or character it shows."""
+    line = _KEYCAP_LEAD.sub(lambda m: f"{m[1]}{_KEYCAP.sub(r'\1', m[2])}. ", line)
+    return _KEYCAP.sub(r"\1", _SIGN_KEYCAP_LEAD.sub(r"\1", line))
+
+
 def place_emoji(
     text: str, level: str | None, *, user_wrote_emoji: bool, homework: bool = False
 ) -> str:
     """``text`` with its emoji where ``level`` puts them; a worked solution, or any reply
     to ``homework``, has none."""
     level = level if level in {"off", "some", "more"} else DEFAULT_EMOJI_USE
-    if not EMOJI.search(text) or (LESSON_HEADING.search(text) and level != "off"):
+    has_emoji = EMOJI.search(text) is not None or _KEYCAP.search(text) is not None
+    if not has_emoji or (LESSON_HEADING.search(text) and level != "off"):
         return text
     if homework or _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
@@ -222,9 +242,12 @@ def place_emoji(
     lines = text.split("\n")
     owners = line_fences(text)
     for index, line in enumerate(lines):
-        if owners[index] is not None or line.lstrip().startswith("|") or not EMOJI.search(line):
+        if owners[index] is not None or line.lstrip().startswith("|"):
             continue
-        lines[index] = _without_emoji(line) if level == "off" else _leading_emoji(line)
+        line = _keycaps_as_numbers(line)
+        if EMOJI.search(line):
+            line = _without_emoji(line) if level == "off" else _leading_emoji(line)
+        lines[index] = line
     return "\n".join(lines)
 
 
@@ -284,8 +307,8 @@ def reply_takes_no_emoji(ctx: object, settings: Settings) -> bool:
     )
 
 
-# The read's subjects that are school subjects (``turn_decision.Subject``).
-_SCHOOL_SUBJECTS = frozenset({"maths", "physics", "chemistry"})
+# The read's subjects that are school subjects.
+_SCHOOL_SUBJECTS = frozenset(READ_SUBJECTS)
 
 
 def school_turn(ctx: object, asked: str) -> bool:

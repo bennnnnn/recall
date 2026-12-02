@@ -24,7 +24,7 @@ import { measureDiagramText } from "@/components/rich/diagrams/textWidth";
 import { worldViewportHeight, type ScreenPoint } from "@/lib/physics/optics";
 import { describeWave, isStandingWave, waveSamplesAt } from "@/lib/physics/wave";
 import { layoutWaveScene, WAVE_NODE_RADIUS, type WaveScene } from "@/lib/physics/waveScene";
-import { useTheme, withAlpha } from "@/lib/theme";
+import { useTheme, withAlpha } from "@/lib/theme/colors";
 
 /**
  * One loop of the frames. Fixed rather than the real period, which ranges

@@ -15,7 +15,7 @@ import {
 } from "react-native-reanimated";
 
 import { playbackStart, remainingPlaybackDuration } from "@/lib/animationPlayback";
-import { Motion, useReduceMotionSetting } from "@/lib/motion";
+import { Motion, useReduceMotionSetting } from "@/lib/theme/motion";
 
 /**
  * Laps a looping figure runs after the first, then it rests on Play. Looping for ever,

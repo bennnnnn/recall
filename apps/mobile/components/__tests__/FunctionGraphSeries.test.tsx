@@ -2,12 +2,12 @@ import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
-import { darkTheme, lightTheme } from "@/lib/theme";
+import { darkTheme, lightTheme } from "@/lib/theme/colors";
 
 let mockScheme: "light" | "dark" = "light";
 const mockPolyline = jest.fn((_props: Record<string, unknown>) => null);
 
-jest.mock("@/lib/colorScheme", () => ({
+jest.mock("@/lib/theme/colorScheme", () => ({
   useResolvedColorScheme: () => mockScheme,
 }));
 jest.mock("@/lib/skiaAvailability", () => ({ isSkiaAvailable: () => false }));

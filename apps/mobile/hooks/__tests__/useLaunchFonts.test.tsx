@@ -6,7 +6,7 @@ import { useLaunchFonts } from "@/hooks/useLaunchFonts";
 import { launchDeadlinePassed, markLaunchReady, subscribeLaunchDeadline } from "@/lib/launchSplash";
 
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));
-jest.mock("@/lib/appFonts", () => ({ APP_FONT_FACES: {} }));
+jest.mock("@/lib/theme/appFonts", () => ({ APP_FONT_FACES: {} }));
 const mockDeadline = new Set<() => void>();
 jest.mock("@/lib/launchSplash", () => ({
   launchDeadlinePassed: jest.fn(() => false),

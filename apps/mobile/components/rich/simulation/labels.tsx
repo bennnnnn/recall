@@ -19,7 +19,7 @@ import {
   type VectorLayout,
 } from "@/lib/physics/simulation";
 import { trajectoryPointAt } from "@/lib/math/trajectory";
-import { Theme, withAlpha } from "@/lib/theme";
+import { Theme, withAlpha } from "@/lib/theme/colors";
 import { HaloText } from "@/components/rich/skia/HaloText";
 import { onItsTurn } from "@/components/rich/simulation/sceneArrows";
 import {

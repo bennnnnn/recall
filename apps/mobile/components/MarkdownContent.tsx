@@ -24,7 +24,7 @@ import {
   type PreviewScanState,
 } from "@/lib/preview/htmlPreviewBundle";
 import { HtmlPreviewFilesProvider } from "@/lib/preview/htmlPreviewFiles";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 type Props = {
   content: string;

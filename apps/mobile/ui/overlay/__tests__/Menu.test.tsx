@@ -3,10 +3,10 @@ import { Platform } from "react-native";
 
 import { menuItemRole } from "../../controls/a11yRoles";
 import { Menu, type MenuEntry } from "../Menu";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 jest.mock("react-native-safe-area-context", () => ({

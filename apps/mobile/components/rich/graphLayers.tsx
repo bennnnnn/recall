@@ -10,7 +10,7 @@ import { MIRROR_DASH, PLOT_DASH, PLOT_TURN, plotColor, plotStroke, REGION_OPACIT
 import { mapGraphPoint } from "@/lib/math/graphBlock";
 import { type GraphView } from "@/lib/math/graphViewport";
 import { type GraphLayers } from "@/lib/math/plotGraph";
-import { type Theme } from "@/lib/theme";
+import { type Theme } from "@/lib/theme/colors";
 
 type Props = {
   layers: GraphLayers;

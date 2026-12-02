@@ -1,6 +1,6 @@
 import { AA, compositeOver, contrastRatio } from "@/lib/__tests__/support/contrast";
-import { ACCENT_OPTIONS } from "@/lib/accent";
-import { darkTheme, lightTheme, themeFor } from "@/lib/theme";
+import { ACCENT_OPTIONS } from "@/lib/theme/accent";
+import { darkTheme, lightTheme, themeFor } from "@/lib/theme/colors";
 
 describe("semantic text contrast", () => {
   it.each([

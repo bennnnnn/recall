@@ -1,9 +1,9 @@
 /** Play / pause under a moving figure: the kit's 44 pt IconButton on a hairline plate. */
 import { StyleSheet } from "react-native";
 
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
 import { IconButton } from "@/ui/controls/IconButton";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";

@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react-native";
 
 import { SkiaGraphLayers } from "@/components/rich/skia/SkiaGraphLayers";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 const BOUNDS = { xMin: -6, xMax: 6, yMin: -4, yMax: 4 };
 
