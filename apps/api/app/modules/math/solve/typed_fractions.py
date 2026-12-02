@@ -21,7 +21,9 @@ _DIVISION = re.compile(r"÷|\\div(?![A-Za-z])|\bdivided\s+by\b", re.IGNORECASE)
 # spaces its slash as an operator), an optional whole part before them; not a piece of a
 # decimal, a power, a name or a longer slash chain.
 _TYPED_FRACTION = re.compile(
-    r"(?<![\w.^/)])(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)/(?P<den>\d+)(?![\w.(/!]|[ \t]*\^)"
+    # Right after "\\div" ("3/4\\div9/16") the "v" before the digits is the sign's own.
+    r"(?:(?<=\\div)|(?<![\w.^/)]))"
+    r"(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)/(?P<den>\d+)(?![\w.(/!]|[ \t]*\^)"
 )
 
 

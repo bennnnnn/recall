@@ -21,6 +21,7 @@ from app.modules.math.solve.typed_fractions import group_divided_fractions
         ("2 ÷ 1 1/2", Rational(4, 3)),
         ("5/6 ÷ 2/3 + 1/2", Rational(7, 4)),
         ("3/4 \\div 9/16", Rational(4, 3)),
+        ("3/4\\div9/16", Rational(4, 3)),
         ("(1/2) ÷ (1/4)", 2),
         # No division sign: the slash is the parser's own division, as before.
         ("100/5/2", 10),

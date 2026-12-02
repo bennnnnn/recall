@@ -10,7 +10,8 @@
  *
  * Precedence follows the server's reading (SymPy's, `docs/fixtures/live_answer_cases.json`
  * holds the two together): × ÷ mod and a written-together product share one level and run
- * left to right (`6÷2(1+2)` is 9), `^` binds tighter than a leading minus (`-3^2` is −9)
+ * left to right (`6÷2(1+2)` is 9; beside a ÷ a fraction typed with a tight slash is one
+ * number, `3/4÷9/16` is 4/3), `^` binds tighter than a leading minus (`-3^2` is −9)
  * and groups to the right (`2^3^2` is 512). A power typed with raised digits is its caret,
  * as the server reads it (`3²`, `2⁻¹`, `2³⁺¹` is 2⁴; `docs/fixtures/script_glyphs.json`).
  */
@@ -84,7 +85,7 @@ const DIVIDE = new Set(["/", "÷"]);
 const DIVISION_SIGN = /÷|\\div(?![A-Za-z])/;
 // The denominator of such a fraction: whole digits, then no name, decimal, bracket, slash
 // or power (`1/2^3` keeps its order).
-const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-z]|\s*\^)/;
+const TYPED_DENOMINATOR = /^\/(\d+)(?![\d.(/!A-Za-zπ\\]|\s*\^)/;
 
 class Reader {
   private pos = 0;
@@ -288,7 +289,9 @@ class Reader {
   /** `3/4` beside a division sign, read as one number; a decimal's or a power's digits are none. */
   private typedFraction(num: LiveNode & { kind: "number" }, start: number): LiveNode {
     if (!this.typedFractions || num.text.includes(".")) return num;
-    if (/[\w.^/)]/.test(this.src[start - 1] ?? "")) return num;
+    // Right after `\div` (`3/4\div9/16`) the `v` before the digits is the sign's own.
+    const afterDiv = this.src.slice(Math.max(0, start - 4), start) === "\\div";
+    if (!afterDiv && /[\w.^/)π]/.test(this.src[start - 1] ?? "")) return num;
     const den = TYPED_DENOMINATOR.exec(this.src.slice(this.pos));
     if (!den) return num;
     this.pos += den[0].length;
