@@ -25,8 +25,11 @@ from app.modules.math.solve.typed_fractions import group_divided_fractions
         # No division sign: the slash is the parser's own division, as before.
         ("100/5/2", 10),
         ("12 ÷ 3 × 2", 8),
+        # A spaced slash is an operator, left to right.
+        ("12 ÷ 3 / 4", 1),
         # A power's base, a decimal and a letter's fraction keep the parser's order.
         ("1/2^3 ÷ 2", Rational(1, 16)),
+        ("2/3 ^ 2 ÷ 1", Rational(2, 9)),
         ("0.5/2 ÷ 2", Rational(1, 8)),
     ],
 )

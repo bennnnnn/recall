@@ -6,8 +6,9 @@ was ``3 ÷ 4 ÷ 9 ÷ 16``, a checked 1/192 for 4/3 (maths QA round, 2026-12-02);
 was a checked 1/2 for 8. A vulgar fraction (``½``) was already one number
 (``unicode_normalize``); a typed one is now too, wherever a division sign, ``\\div`` or
 "divided by" says the slash is not the operation. A mixed number (``2 1/2``) is one
-number with it. A slash that only joins letters or brackets (``x/2``, ``(x+1)/3``) or
-starts a power (``1/2^3``) is left to the parser's own order.
+number with it. A slash typed with spaces around it is an operator (``12 ÷ 3 / 4``), and
+one that only joins letters or brackets (``x/2``, ``(x+1)/3``) or starts a power
+(``1/2^3``, ``2/3 ^ 2``) is left to the parser's own order.
 """
 
 from __future__ import annotations
@@ -16,10 +17,11 @@ import re
 
 # The division the question writes in words or as the school sign.
 _DIVISION = re.compile(r"÷|\\div(?![A-Za-z])|\bdivided\s+by\b", re.IGNORECASE)
-# Whole numbers either side of the slash, an optional whole part before them; not a
-# piece of a decimal, a power, a name or a longer slash chain.
+# Whole numbers either side of a slash written tight, as a fraction is typed ("12 ÷ 3 / 4"
+# spaces its slash as an operator), an optional whole part before them; not a piece of a
+# decimal, a power, a name or a longer slash chain.
 _TYPED_FRACTION = re.compile(
-    r"(?<![\w.^/)])(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)[ \t]*/[ \t]*(?P<den>\d+)(?![\w.^(/])"
+    r"(?<![\w.^/)])(?:(?P<whole>\d+)[ \t]+)?(?P<num>\d+)/(?P<den>\d+)(?![\w.(/!]|[ \t]*\^)"
 )
 
 

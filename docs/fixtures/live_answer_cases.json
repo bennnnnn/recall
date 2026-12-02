@@ -80,6 +80,24 @@
       "value": "9"
     },
     {
+      "id": "divide-typed-fractions",
+      "draft": "$3/4\\div 9/16$",
+      "sympy": "(3/4)/(9/16)",
+      "value": "4/3"
+    },
+    {
+      "id": "divide-by-typed-fraction",
+      "draft": "2÷1/4",
+      "sympy": "2/(1/4)",
+      "value": "8"
+    },
+    {
+      "id": "divide-spaced-slash",
+      "draft": "12÷3 / 4",
+      "sympy": "12/3/4",
+      "value": "1"
+    },
+    {
       "id": "bracket-product",
       "draft": "$2(3+4)$",
       "sympy": "2*(3+4)",
