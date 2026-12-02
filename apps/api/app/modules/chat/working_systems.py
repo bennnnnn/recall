@@ -44,9 +44,9 @@ class UnheldEquation:
     values: dict[str, float]
 
 
-# "**(b) Equivalent in degrees**", or the rule between two parts: where a part begins.
+# "**(b) Equivalent in degrees**": where a part of the reply begins.
 _PART_START = re.compile(
-    r"^[^\S\n]*(?:#{1,4}[^\S\n]+)?\*\*\((?:[a-h]|i{1,3}|iv|vi{0,3})\)|^---[^\S\n]*$", re.MULTILINE
+    r"^[^\S\n]*(?:#{1,4}[^\S\n]+)?\*\*\((?:[a-h]|i{1,3}|iv|vi{0,3})\)", re.MULTILINE
 )
 
 
@@ -57,11 +57,7 @@ def unheld_equations(reply: str) -> list[UnheldEquation]:
     and the reply ended "Check these values: r = 2.62, d = 225.00 do not satisfy …" (maths
     QA round, 2026-12-02)."""
     starts = [0, *(match.start() for match in _PART_START.finditer(reply)), len(reply)]
-    return [
-        found
-        for start, end in pairwise(starts)
-        for found in _unheld_in(reply[start:end])
-    ]
+    return [found for start, end in pairwise(starts) for found in _unheld_in(reply[start:end])]
 
 
 def _unheld_in(reply: str) -> list[UnheldEquation]:
@@ -97,7 +93,7 @@ def _unheld_in(reply: str) -> list[UnheldEquation]:
             continue
         found = _template(left, right)
         # The same equation written again ("Solve for r", then the formula) is one equation.
-        if found is not None and all(segment != kept[0] for kept in equations):
+        if found is not None and not any(_same(segment, kept[0]) for kept in equations):
             equations.append((segment, *found, at))
     # A system is two or more equations in the same unknowns, written before the values that
     # solve it: a point given beside a line ("2x + 3y = 7", x = 1, y = 4) solves nothing.
@@ -119,6 +115,11 @@ def _unheld_in(reply: str) -> list[UnheldEquation]:
         if not _holds(left, right, given, places):
             out.append(UnheldEquation(segment, given))
     return out
+
+
+def _same(one: str, other: str) -> bool:
+    """One equation written twice, its spacing aside."""
+    return re.sub(r"\s+", "", one) == re.sub(r"\s+", "", other)
 
 
 def _holds(left: str, right: str, given: dict[str, float], places: dict[str, int]) -> bool:

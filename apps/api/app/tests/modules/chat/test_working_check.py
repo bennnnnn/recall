@@ -274,6 +274,12 @@ _KIRCHHOFF = (
 )
 
 
+def test_a_rule_before_the_answer_keeps_the_system_whole() -> None:
+    """Review: a reply may rule a line before its Answer; that is no new part."""
+    reply = _KIRCHHOFF.replace("$I_1 =", "\n---\n\n$I_1 =", 1)
+    assert unheld_equations(reply)
+
+
 def test_values_that_do_not_satisfy_the_reply_s_own_equations_are_named() -> None:
     """Live (2026-11-21): two batteries in parallel, the equations right and the values
     15/13 A and 1/13 A satisfying neither (they are 1.45 A and -0.27 A)."""
