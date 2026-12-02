@@ -207,13 +207,27 @@ def _is_worked_solution(text: str) -> bool:
     return len(names) >= 2 and bool(names & {"given", "formula", "substitution"})
 
 
+# A keycap ("1️⃣", "#️⃣"): a digit, its variation mark and the enclosing keycap mark. Taken as
+# an emoji, its marks went and the digit's keycap stayed on its own: a school reply's steps
+# read "1⃣ **Differentiate the first part**" (maths QA round, 2026-12-02). It numbers an
+# item, so at a line's start it is the item's number ("1. "), and elsewhere its character.
+_KEYCAP = re.compile(r"([0-9#*])\ufe0f?\u20e3")
+_KEYCAP_LEAD = re.compile(r"^([ \t]*)([0-9])\ufe0f?\u20e3[ \t]*")
+
+
+def _keycaps_as_numbers(line: str) -> str:
+    """``line`` with each keycap as the number or character it shows."""
+    return _KEYCAP.sub(r"\1", _KEYCAP_LEAD.sub(r"\1\2. ", line))
+
+
 def place_emoji(
     text: str, level: str | None, *, user_wrote_emoji: bool, homework: bool = False
 ) -> str:
     """``text`` with its emoji where ``level`` puts them; a worked solution, or any reply
     to ``homework``, has none."""
     level = level if level in {"off", "some", "more"} else DEFAULT_EMOJI_USE
-    if not EMOJI.search(text) or (LESSON_HEADING.search(text) and level != "off"):
+    has_emoji = EMOJI.search(text) is not None or _KEYCAP.search(text) is not None
+    if not has_emoji or (LESSON_HEADING.search(text) and level != "off"):
         return text
     if homework or _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
@@ -222,9 +236,12 @@ def place_emoji(
     lines = text.split("\n")
     owners = line_fences(text)
     for index, line in enumerate(lines):
-        if owners[index] is not None or line.lstrip().startswith("|") or not EMOJI.search(line):
+        if owners[index] is not None or line.lstrip().startswith("|"):
             continue
-        lines[index] = _without_emoji(line) if level == "off" else _leading_emoji(line)
+        line = _keycaps_as_numbers(line)
+        if EMOJI.search(line):
+            line = _without_emoji(line) if level == "off" else _leading_emoji(line)
+        lines[index] = line
     return "\n".join(lines)
 
 
