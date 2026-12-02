@@ -148,3 +148,46 @@ async def test_body_limit_is_mounted_on_the_api() -> None:
     assert response.json()["detail"]["code"] == "too_large"
     assert declared.status_code == 413
     assert declared.json() == response.json()
+
+
+async def test_upload_route_takes_a_body_past_the_json_cap() -> None:
+    """An upload under the upload cap passes the edge: no framework cap sits below ours.
+
+    The request has no token, so the route answers 401, not 413 (FastAPI 0.164's
+    ``max_body_size`` stays off; ``create_app`` says why).
+    """
+    from app.main import create_app
+
+    app = create_app()
+    body = b"a" * (11 * 1024 * 1024)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+        response = await client.post(
+            "/speech/transcribe", content=body, headers={"content-type": "audio/m4a"}
+        )
+    assert response.status_code == 401
+
+
+async def test_form_parsing_takes_an_audio_file_past_a_megabyte() -> None:
+    """The multipart form a transcription sends parses with FastAPI's form defaults.
+
+    Starlette's 1 MiB part cap (FastAPI 0.165's ``form_limits``) holds text fields
+    only; a clip the size the speech route allows still parses whole.
+    """
+    from app.modules.speech.schemas import SPEECH_MAX_AUDIO_BYTES
+
+    app = FastAPI()
+
+    @app.post("/form")
+    async def form_route(request: Request) -> dict[str, int | str]:
+        form = await request.form()
+        upload = form["file"]
+        assert not isinstance(upload, str)
+        return {"bytes": len(await upload.read()), "language": str(form["language"])}
+
+    clip = b"\0" * SPEECH_MAX_AUDIO_BYTES
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://t") as client:
+        response = await client.post(
+            "/form", files={"file": ("clip.m4a", clip, "audio/m4a")}, data={"language": "en"}
+        )
+    assert response.status_code == 200
+    assert response.json() == {"bytes": SPEECH_MAX_AUDIO_BYTES, "language": "en"}

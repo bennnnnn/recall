@@ -55,13 +55,21 @@ class _TextGZipResponder(GZipResponder):
     async def send_with_compression(self, message: Message) -> None:
         await super().send_with_compression(message)
         if message["type"] == "http.response.start":
+            # Starlette sends the start message at once only for a response it leaves
+            # alone; otherwise it holds it until the first body part. A response this
+            # class leaves alone is passed through from here on, so its start goes now.
+            passed_through = (
+                self.content_encoding_set or self.partial_response or self.content_type_is_excluded
+            )
             headers = Headers(raw=message["headers"])
             declared = headers.get("content-length")
             small = (
                 declared is not None and declared.isdigit() and int(declared) < self.minimum_size
             )
-            if small or not headers.get("content-type", "").startswith(_COMPRESSIBLE_TYPES):
+            excluded = small or not headers.get("content-type", "").startswith(_COMPRESSIBLE_TYPES)
+            if excluded and not passed_through:
                 self.content_type_is_excluded = True
+                await self.send(self.initial_message)
 
 
 class CompressionMiddleware:
