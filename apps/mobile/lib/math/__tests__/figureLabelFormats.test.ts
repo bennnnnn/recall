@@ -1,4 +1,4 @@
-import { formatAngleDeg } from "@/lib/math/geometryAngles";
+import { formatAngleDeg, polygonInteriorAngleMarks } from "@/lib/math/geometryAngles";
 import { computeRectangleLabels, computeSectorLabels } from "@/lib/math/geometryLabels";
 import { formatTick } from "@/lib/math/numberLineMarks";
 import { ruleNumberText } from "@/lib/math/roundingRule";
@@ -93,5 +93,17 @@ describe("a number line's tick", () => {
     [0.1 + 0.2, "0.30"],
   ])("formatTick(%p) is %p", (value, text) => {
     expect(formatTick(value)).toBe(text);
+  });
+});
+
+describe("vertex angle label boxes", () => {
+  it("are sized for the text the server draws there (one place, a near-whole angle whole)", () => {
+    // A 3-4-5 right triangle: the server writes 36.9° and 53.1°, not the rule's 36.87°.
+    const marks = polygonInteriorAngleMarks([
+      { x: 0, y: 0 },
+      { x: 400, y: 0 },
+      { x: 400, y: 300 },
+    ]);
+    expect(marks.map((mark) => mark.text).sort()).toEqual(["36.9°", "53.1°", "90°"]);
   });
 });
