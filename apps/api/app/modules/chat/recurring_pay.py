@@ -12,11 +12,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from app.core.timezone import resolve_timezone
 from app.services.calendar_dates import read_dates
 from app.services.number_text import count_word_pattern, number_word_value
+from app.services.school_rounding import to_the_cent
 from app.services.text_normalize import collapse_ws
 
 _MAX_REQUEST_CHARS = 500
@@ -181,7 +182,7 @@ def parse_recurring_pay_request(
 
 
 def _money(value: Decimal) -> str:
-    rounded = value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    rounded = to_the_cent(value)
     return f"{rounded:,.0f}" if rounded == rounded.to_integral() else f"{rounded:,.2f}"
 
 

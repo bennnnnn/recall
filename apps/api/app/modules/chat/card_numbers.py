@@ -29,6 +29,7 @@ from app.modules.chat.card_decimals import with_asked_decimals
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.formal_lines import server_valued
+from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.written_numbers import (
     WRITTEN_NUMBER,
     any_numbers,
@@ -116,6 +117,12 @@ def card_numbers(
         if decimals != body:
             # An exact value keeps its form and gains the decimal asked (``card_decimals``).
             changes.append((fence.body_start, fence.body_end, decimals))
+            continue
+        # A sum of money to the cent: by the rule only (a precision asked wins), and never a
+        # server's own value, which writes a price of a fraction of a cent as it is.
+        cents = money_to_the_cent(body) if precision == RULE and not server_valued(above) else body
+        if cents != body:
+            changes.append((fence.body_start, fence.body_end, cents))
             continue
         if keep_checked and _solver_card(body, solver_numbers):
             if precision == RULE or not _known_to(body, above, precision):
@@ -216,7 +223,7 @@ def plain_numbers(body: str) -> tuple[list[str], str, VerifiedValue] | None:
         return None
     if any(number.places is None for number in read.numbers):
         return None  # an exact fraction
-    if any(_money(number.unit) for number in read.numbers):
+    if any(is_money(number.unit) for number in read.numbers):
         return None  # a sum of money, to the cent as written
     return headers, value, read
 
@@ -420,12 +427,6 @@ def _measured(unit: str) -> bool:
 
     kind = dimension_of(unit) if unit else None
     return kind is not None and kind != "dimensionless"
-
-
-def _money(unit: str) -> bool:
-    from app.services.subjects.registry import MONEY
-
-    return bool(unit) and MONEY.names_currency(unit)
 
 
 def _worked(above: str) -> Number | None:
