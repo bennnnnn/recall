@@ -37,24 +37,15 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
 function money(value: number, { locale, currency }: FormatContext): string {
   const cents = Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value);
   const rounded = cents / 100;
-  const minor = currencyDigits(locale, currency);
-  const digits = cents % 100 === 0 ? 0 : minor;
-  const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
-  if (!currency) return numberFormat(locale, options).format(rounded);
+  const whole = cents % 100 === 0;
+  // A currency's own minor digits (2 for dollars, 0 for yen) unless the amount is whole.
+  const shown = whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {};
+  const plain = whole ? shown : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  if (!currency) return numberFormat(locale, plain).format(rounded);
   try {
-    return numberFormat(locale, { ...options, style: "currency", currency }).format(rounded);
+    return numberFormat(locale, { ...shown, style: "currency", currency }).format(rounded);
   } catch {
-    return `${currency} ${numberFormat(locale, options).format(rounded)}`;
-  }
-}
-
-/** How many decimals the currency writes (2 for dollars, 0 for yen); 2 when unknown. */
-function currencyDigits(locale: string, currency: string | null): number {
-  if (!currency) return 2;
-  try {
-    return numberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-  } catch {
-    return 2;
+    return `${currency} ${numberFormat(locale, plain).format(rounded)}`;
   }
 }
 
