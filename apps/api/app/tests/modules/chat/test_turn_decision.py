@@ -813,3 +813,27 @@ async def test_the_decider_s_unsure_read_is_held_to_the_raw_chat(
         )
     assert seen == [[raw[1][1]]]
     assert read is not None and (read.subject, read.picture) == ("maths", "diagram")
+
+
+@pytest.mark.parametrize("unseen", [True, False])
+@pytest.mark.asyncio
+async def test_a_bare_scans_read_says_nothing_of_its_effort(
+    monkeypatch: pytest.MonkeyPatch, unseen: bool
+) -> None:
+    """A scan sent as the scanner's caption alone: the read sees the app's words, not the
+    problem, and called every one hard (QA walk, 2026-12-02). Its effort goes; the rest
+    (subject, search) stands."""
+    hard = TurnDecision(live=False, subject="maths", think=True, hard=True, effort="high")
+    monkeypatch.setattr(turn_decision, "read_decision", AsyncMock(return_value=hard))
+    task = turn_decision.start_turn_decision(
+        isolated_settings(live_read_enabled=True),
+        "Solve the math problem in this image step by step.",
+        recent=[],
+        problem_unseen=unseen,
+    )
+    assert task is not None
+    read = await task
+    assert read is not None and read.subject == "maths" and read.searches is False
+    assert (read.effort, read.hard, read.think) == (
+        ("none", False, False) if unseen else ("high", True, True)
+    )

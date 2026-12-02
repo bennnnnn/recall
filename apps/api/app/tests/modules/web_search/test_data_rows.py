@@ -47,6 +47,13 @@ def test_the_merged_results_keep_the_live_row_as_lines() -> None:
         '{"message":"Unauthorized"}',
         '{"detail":"Not found."}',
         '{"type": "about:blank", "title": "Not Found", "status": 404}',
+        '{"cod": 401, "message": "Invalid API key"}',
+        '{"timestamp": "2026-12-02T09:00:00Z", "status": 404, "error": "Not Found", "path": "/x"}',
+        '{"success": false, "message": "Quota exceeded"}',
+        '{"ok": false, "error": "rate_limited", "retry": 30}',
+        '{"errors": [{"message": "bad query"}], "data": null}',
+        '{"statusCode": 404, "message": "Not found"}',
+        '[{"message": "rate limited"}]',
         "[]",
         # Cut off by the snippet's length: no payload to read.
         '{"location": {"name": "Den',

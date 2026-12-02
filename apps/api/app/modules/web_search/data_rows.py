@@ -15,22 +15,43 @@ import ast
 import json
 from typing import Any
 
-# Keys an error payload is made of: with no other key, it holds no data.
+# Keys an error payload is made of: with no other key that holds a value, it holds no data.
+# The shapes services answer an error with: {"cod": 401, "message": ...} (OpenWeatherMap),
+# {"timestamp", "status", "error", "path"} (Spring), {"ok": false, "error": ...},
+# {"statusCode": 404, "message": ...}, {"errors": [...], "data": null} (GraphQL).
 _ERROR_KEYS = frozenset(
     {
         "error",
         "errors",
         "message",
+        "msg",
         "detail",
         "details",
         "status",
+        "statuscode",
+        "status_code",
         "code",
+        "cod",
+        "error_code",
+        "errorcode",
         "fault",
         "title",
         "type",
         "instance",
+        "success",
+        "ok",
+        "timestamp",
+        "path",
+        "request_id",
+        "requestid",
+        "trace_id",
+        "traceid",
     }
 )
+# A key whose truthy value says the payload is an error, whatever else it holds.
+_FAILED = frozenset({"error", "errors", "fault"})
+# A key whose false value says the same ({"success": false, ...}).
+_SUCCEEDED = frozenset({"success", "ok"})
 # How deep a payload is spelled out; deeper values are left out.
 _MAX_DEPTH = 3
 
@@ -53,12 +74,24 @@ def payload(snippet: str) -> Any | None:
 
 
 def holds_data(snippet: str) -> bool:
-    """A payload with something in it besides an error: a mapping with a key no error
-    payload has, or a non-empty list."""
-    value = payload(snippet)
-    if isinstance(value, dict):
-        return any(str(key).casefold() not in _ERROR_KEYS for key in value)
-    return isinstance(value, list) and bool(value)
+    """A payload with data in it: no error said, and a value under a key no error payload
+    has (a list: an item that holds data)."""
+    return _holds_data(payload(snippet))
+
+
+def _holds_data(value: Any) -> bool:
+    if isinstance(value, list):
+        return any(_holds_data(item) for item in value)
+    if not isinstance(value, dict):
+        return value not in (None, "")
+    keys = {str(key).casefold(): item for key, item in value.items()}
+    if any(keys.get(key) for key in _FAILED):
+        return False
+    if any(key in keys and keys[key] is False for key in _SUCCEEDED):
+        return False
+    return any(
+        key not in _ERROR_KEYS and item not in (None, "", [], {}) for key, item in keys.items()
+    )
 
 
 def readable(snippet: str) -> str:
