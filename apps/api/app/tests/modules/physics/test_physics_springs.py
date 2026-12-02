@@ -369,3 +369,19 @@ def test_pendulum_needs_a_length_beside_it(text: str) -> None:
 def test_a_pendulum_length_alone_is_not_a_question() -> None:
     """Describing one is not asking for its period."""
     assert _verified_answer("a pendulum is 2 m long") is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "A double pendulum with 1 m arms. What is its period?",
+        "A torsion pendulum hangs on a 1 m wire. What is its period?",
+        "A double pendulum of length 1 m is pulled back to 30 degrees and released. "
+        "How fast is it at the bottom?",
+    ],
+)
+def test_a_pendulum_the_simple_laws_do_not_give_is_never_answered_by_them(text: str) -> None:
+    """Review of #2677: "a double pendulum with 1 m arms" got a checked 2.01 s, the simple
+    pendulum's 2π√(L/g). The period's reader and the catalog's pendulum laws share one list
+    of the pendulums they do not give (``OTHER_PENDULUMS``)."""
+    assert _verified_answer(text) is None
