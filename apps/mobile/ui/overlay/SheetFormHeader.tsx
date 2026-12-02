@@ -2,9 +2,9 @@ import { useMemo } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { tap } from "@/lib/haptics";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 type Props = {
   title: string;

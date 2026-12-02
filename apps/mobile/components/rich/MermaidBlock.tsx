@@ -14,17 +14,17 @@ import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
 import { imageLabelProps } from "@/components/rich/imageLabel";
 import { VisualCard } from "@/components/rich/VisualCard";
 import { useDeferredWebViewMount } from "@/hooks/useDeferredWebViewMount";
-import { CODE_FACE } from "@/lib/fonts";
+import { CODE_FACE } from "@/lib/theme/fonts";
 import { mermaidSpokenParts, mermaidTitleKey } from "@/lib/mermaid/kind";
 import { MERMAID_MIN_HEIGHT, MERMAID_PREVIEW_HEIGHT } from "@/lib/mermaid/previewHeight";
 import { MERMAID_PAGE, mermaidPreviewConfig } from "@/lib/mermaid/previewHtml";
 import { mermaidDisplaySource } from "@/lib/mermaid/displayLabels";
 import { sanitizeMermaidNodeLabels } from "@/lib/mermaid/sanitize";
-import { Theme, useTheme } from "@/lib/theme";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { getPreviewWebView } from "@/lib/webView";
 import { IconSize } from "@/ui/icons/sizes";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 type Props = { content: string };
 

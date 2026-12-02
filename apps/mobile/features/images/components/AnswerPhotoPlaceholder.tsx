@@ -3,9 +3,9 @@ import { StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useThumbnailSize } from "@/features/attachments/components/ChatMessageImage";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { ActionShimmer } from "@/ui/feedback/ActionShimmer";
 
 type Props = {

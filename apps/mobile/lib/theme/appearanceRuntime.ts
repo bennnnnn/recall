@@ -1,4 +1,4 @@
-import type { AppearancePreference } from "@/lib/appearance";
+import type { AppearancePreference } from "@/lib/theme/appearance";
 import { createValueStore } from "@/lib/listenerSet";
 
 const preference = createValueStore<AppearancePreference>("system");

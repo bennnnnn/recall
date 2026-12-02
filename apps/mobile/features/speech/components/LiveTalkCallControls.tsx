@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next";
 
 import { IconButton } from "@/ui/controls/IconButton";
 import { liveTalkMuteA11yKey } from "@/features/speech/model/liveTalkLogic";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
-import { Space } from "@/lib/space";
-import { Radius } from "@/lib/radius";
+import { Space } from "@/lib/theme/space";
+import { Radius } from "@/lib/theme/radius";
 
 type Props = {
   muted: boolean;

@@ -3,14 +3,14 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
 import { HomeContent } from "@/features/home/components/HomeContent";
 import { AA, compositeOver, contrastRatio, SCHEME_ACCENTS } from "@/lib/__tests__/support/contrast";
-import { DEFAULT_ACCENT } from "@/lib/accent";
-import { setAccentSnapshot } from "@/lib/accentRuntime";
-import { themeFor } from "@/lib/theme";
+import { DEFAULT_ACCENT } from "@/lib/theme/accent";
+import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
+import { themeFor } from "@/lib/theme/colors";
 
 let mockOverdue: { id: string; content: string; due_at: string } | undefined;
 let mockScheme: "light" | "dark" = "light";
 
-jest.mock("@/lib/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme }));
+jest.mock("@/lib/theme/colorScheme", () => ({ useResolvedColorScheme: () => mockScheme }));
 
 const mockDismiss = jest.fn();
 const mockSetTodos = jest.fn();

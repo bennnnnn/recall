@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
 
 import { COMPOSER_CONTROL_SIZE, composerSoftWrapLineCount } from "@/features/chat/model/composerLogic";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 function widthSetter(set: (update: (current: number) => number) => void) {
   return (event: LayoutChangeEvent) => {

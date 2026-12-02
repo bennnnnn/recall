@@ -17,10 +17,10 @@ import { selection } from "@/lib/haptics";
 import i18n from "@/lib/i18n";
 import { isUnfinishedJson } from "@/lib/fence/json";
 import { plainFenceText } from "@/lib/lesson/lessonFences";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 
 type Props = { content: string };

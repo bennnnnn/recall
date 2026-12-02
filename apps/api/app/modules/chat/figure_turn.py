@@ -51,14 +51,14 @@ _DIGIT = re.compile(r"\d")
 _LABEL_KEYS = frozenset({"label", "labels"})
 # The most messages of one problem the figure reads: the problem and its follow-ups.
 _TOPIC = 6
-# The subject whose figure a read's subject gets. A chemistry question that asks to see a
+# Every subject the read names gets its own figure (``READ_SUBJECTS``). A chemistry question that asks to see a
 # molecule gets it from its solve, else (a follow-up: "can u show me a picture" after a mass
 # of KClO3) its compound's structure; one that asks for nothing gets that structure too,
 # when it helps teach the question.
 # A physics question gets the picture it is taught from (the forces on a body, its vectors,
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
-_FIGURES: dict[str, SubjectName] = {"maths": "math", "chemistry": "chemistry", "physics": "physics"}
+
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -200,7 +200,7 @@ def _figure_wanted(
     helps teach it, and only with ``teaching`` (``teaching_figures_enabled``): off, a
     maths shape left to the figure was drawn by no one (review)."""
     decision = settled_result(read)
-    subject = _FIGURES.get(decision.subject or "") if decision is not None else None
+    subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
     if decision is None or subject is None:
         return None
     if subject == "physics":

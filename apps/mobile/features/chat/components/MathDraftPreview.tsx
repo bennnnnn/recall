@@ -11,9 +11,9 @@ import { DRAFT_TEXT_SIZE, draftShowsMathPreview, draftTermBefore, scriptSize, sp
 import { healDroppedCommandSlash } from "@/lib/math/healMathSource";
 import { innermostSlot, type LatexGroup } from "@/lib/math/keyboardSymbols";
 import { latexNeedsTallLine, MATH_TALL_LINE_HEIGHT } from "@/lib/math/text";
-import { MATH_FONT, mathFace } from "@/lib/fonts";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 export const MATH_DRAFT_PREVIEW_HEIGHT = 48;
 

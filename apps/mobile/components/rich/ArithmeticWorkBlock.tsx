@@ -5,13 +5,13 @@ import { MathText } from "@/components/rich/MathText";
 import { StepList } from "@/components/rich/StepList";
 import { TeachingCard } from "@/components/rich/TeachingCard";
 import { useFenceRefused } from "@/components/rich/useFenceRefused";
-import { MATH_FONT, mathFace } from "@/lib/fonts";
+import { MATH_FONT, mathFace } from "@/lib/theme/fonts";
 import { parseArithmeticWork, parseFractionWork } from "@/lib/math/arithmeticBlock";
 import { parseTeaching } from "@/lib/math/teachingBlock";
 import type { ArithmeticWorkSpec, FractionWorkSpec } from "@/lib/math/arithmeticBlock";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_PICKER_MAX, Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_PICKER_MAX, Type } from "@/lib/theme/type";
 
 const CELL_WIDTH = 25;
 const DOT_WIDTH = 12;

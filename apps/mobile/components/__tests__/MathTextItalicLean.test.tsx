@@ -19,7 +19,7 @@ import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { endsOnItalicLetter, italicCorrectionEm, italicLeanEm, latexLeanEm } from "@/lib/math/glyphs";
 import { FRAC_SIZE_RATIO, layoutMath, measureTextWidth } from "@/lib/math/layout";
 import { parseSimpleLatex } from "@/lib/math/text";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));

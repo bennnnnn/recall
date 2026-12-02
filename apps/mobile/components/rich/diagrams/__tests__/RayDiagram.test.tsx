@@ -25,7 +25,7 @@ import {
   type LabelPlacement,
   type ScreenPoint,
 } from "@/lib/physics/optics";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 /** The focal mark reads "F", as in every locale, so it is placed as narrow as it ships. */
 const mockT = (key: string) => (key === "rich.diagram_mark_focus" ? "F" : key);

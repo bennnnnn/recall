@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { IconButton } from "../IconButton";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 describe("IconButton", () => {
   it("uses a button role and a 44-point hit target", async () => {

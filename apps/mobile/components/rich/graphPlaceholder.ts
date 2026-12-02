@@ -7,7 +7,7 @@
  */
 import { FIGURE_TITLE_HEIGHT } from "@/components/rich/figure";
 import { isJsonRecord, readJson } from "@/lib/fence/json";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 /** The fixed charts' canvases: a trajectory's plot and a number line's strip. */
 export const TRAJECTORY_CHART_HEIGHT = 220;

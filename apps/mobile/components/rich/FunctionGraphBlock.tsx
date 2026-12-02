@@ -15,10 +15,10 @@ import { formatGraphExpr, formatInequalityExpr } from "@/lib/math/graphBlock";
 import { GRAPH_KINDS, parseGraphSpec } from "@/lib/math/graphSpec";
 import { parsePlotGraph } from "@/lib/math/plotGraph";
 import { parsePointsGraph } from "@/lib/math/pointsGraph";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 type Props = { content: string };
 

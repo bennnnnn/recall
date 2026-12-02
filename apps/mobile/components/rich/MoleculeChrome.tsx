@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 /** Caption line under the header of a molecule card (formula, name, molar mass). */
 export function MoleculeCaption({ text }: { text: string }) {

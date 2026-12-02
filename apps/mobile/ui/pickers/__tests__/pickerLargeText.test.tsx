@@ -1,8 +1,8 @@
 import { fireEvent, render, within } from "@testing-library/react-native";
 import { Dimensions, StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 
-import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/type";
-import { UI_LINE_EM } from "@/lib/uiFont";
+import { DYNAMIC_TYPE_PICKER_MAX } from "@/lib/theme/type";
+import { UI_LINE_EM } from "@/lib/theme/uiFont";
 
 import { DatePickerDialog } from "../DatePickerDialog";
 import { TimePickerDialog } from "../TimePickerDialog";

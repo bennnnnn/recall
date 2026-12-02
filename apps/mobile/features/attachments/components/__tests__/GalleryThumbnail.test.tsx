@@ -2,7 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { GalleryThumbnail, LOAD_TIMEOUT_MS } from "@/features/attachments/components/GalleryThumbnail";
 import { attachmentRecordExists } from "@/lib/api";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/contexts/AuthContext", () => ({
   useAuthToken: () => "tok",
@@ -11,8 +11,8 @@ jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
 jest.mock("@/lib/api", () => ({
   attachmentRecordExists: jest.fn(async () => true),
 }));
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

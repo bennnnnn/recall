@@ -148,7 +148,7 @@ afterEach(async () => {
   mockReading = Promise.resolve({ ok: true });
   await act(async () => endReadAloud());
 });
-jest.mock("@/lib/theme", () => ({
+jest.mock("@/lib/theme/colors", () => ({
   useTheme: () => ({
     primary: "#36f",
     textSecondary: "#666",
