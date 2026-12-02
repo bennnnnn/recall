@@ -37,7 +37,10 @@ async def test_complete_statistics_returns_one_existing_verified_answer(query: s
     # A spread names which one it is: population (sigma) or sample (s).
     shown = (verified.display_answer or answer).strip()
     assert shown.endswith(answer)
-    assert maybe_direct_math_reply(verified, query) == f"```answer\n{shown}\n```\n"
+    # The direct reply would be its card alone: the model writes the working around the
+    # checked card instead (maths QA round, 2026-12-02: a mean, median, mode and range
+    # came back as one card, none of them worked).
+    assert maybe_direct_math_reply(verified, query) is None
 
 
 @pytest.mark.parametrize(

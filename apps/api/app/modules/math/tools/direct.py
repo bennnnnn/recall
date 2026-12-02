@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 from app.modules.math.followup_what_if import is_part_change
+from app.modules.math.match.calculator import calculator_sum
 from app.modules.math.match.leftover_words import leftover_non_math_request
 from app.modules.math.match.scan import closed_request_text
 from app.modules.math.schemas.geometry_request import PLANE_SHAPES
@@ -411,7 +412,7 @@ def maybe_direct_math_reply(
         if response_intent.mode == MathResponseMode.ANSWER_ONLY and verified.canonical_answer:
             return f"```answer\n{_chip_answer(verified, answer_only=True)}\n```\n"
         checked = with_requested_check(verified.direct_reply, verified, user_text)
-        return _with_working(working_above_card(checked, user_text))
+        return _with_working(working_above_card(checked, user_text), user_text)
     if not can_direct_verified_math_reply(
         verified,
         user_text,
@@ -428,16 +429,20 @@ def maybe_direct_math_reply(
             include_check=wants_answer_check(user_text),
             include_reasons=wants_detailed_math_explanation(user_text),
         )
-    return _with_working(working_above_card(reply, user_text))
+    return _with_working(working_above_card(reply, user_text), user_text)
 
 
-def _with_working(reply: str) -> str | None:
-    """``reply``, unless it is its answer card alone: a student who asked to factor
-    2x^3 - 8x, solve a system or take 35% of 240 got the checked card and not one line of
-    how (maths QA round, 2026-12-02). With no working the server can write, the model
-    writes it around the checked card, as for a question the server cannot lay out. Only
-    "just the answer" (``ANSWER_ONLY``, above) is a card alone."""
+def _with_working(reply: str, user_text: str) -> str | None:
+    """``reply``, unless it is its answer card alone for a question a calculator does not
+    type: a student who asked to factor 2x^3 - 8x, solve a system or take 35% of 240 got
+    the checked card and not one line of how (maths QA round, 2026-12-02). With no working
+    the server can write, the model writes it around the checked card, as for a question
+    the server cannot lay out. A sum typed as a calculator takes it ("2+2", "sqrt(144)",
+    "2^10", ``match.calculator``) keeps its instant card, and so does
+    "just the answer" (``ANSWER_ONLY``, above)."""
     fences = list(iter_fences(reply))
     prose = without_fences(reply).strip()
     only_cards = bool(fences) and all(fence.lang == "answer" for fence in fences)
-    return None if only_cards and not prose else reply
+    if not only_cards or prose or calculator_sum(user_text):
+        return reply
+    return None

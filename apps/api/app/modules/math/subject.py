@@ -434,12 +434,8 @@ class MathSubject:
         """
         if not claimed:
             return None
-        from app.modules.math.match import (
-            bare_arithmetic_expr,
-            combinatorics_signal,
-            prepare,
-            written_arithmetic_request,
-        )
+        from app.modules.math.match import combinatorics_signal, prepare
+        from app.modules.math.match.calculator import calculator_sum
 
         cleaned = prepare(text)
         if not cleaned:
@@ -449,10 +445,7 @@ class MathSubject:
             return True
         # Same whole-message helper as the SymPy gate — a lone "1+1" inside a
         # harder question must not keep the turn on the fast model.
-        return (
-            bare_arithmetic_expr(cleaned) is not None
-            or written_arithmetic_request(cleaned) is not None
-        )
+        return calculator_sum(cleaned)
 
     def instant_reply(self, text: str, *, prior_reply: str | None) -> str | None:
         # "3x" alone: what it means, an example, what to ask next.
