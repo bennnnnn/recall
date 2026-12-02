@@ -1141,7 +1141,7 @@
   "upgrade.benefit_more_images": "More AI images",
   "upgrade.benefit_lookups": "More photo lookups",
   "upgrade.benefit_documents": "More document uploads",
-  "upgrade.benefit_read_aloud": "Replies read aloud",
+  "upgrade.benefit_read_aloud": "Replies read aloud in a natural voice",
   "upgrade.benefit_storage": "More Library storage",
   "upgrade.benefit_transcription": "Transcription",
   "upgrade.start_trial_day_one": "Start {{count, number}}-day free trial",

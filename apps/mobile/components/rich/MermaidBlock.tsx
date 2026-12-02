@@ -34,7 +34,7 @@ export function MermaidBlock({ content }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [showSource, setShowSource] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
-  const { expanded, height, clipped, renderError, onMessage, toggleExpanded } =
+  const { expanded, height, clipped, wide, renderError, onMessage, toggleExpanded } =
     useWebPreviewHeight({
       rules: MERMAID_PREVIEW_HEIGHT,
       page: "mermaid",
@@ -105,9 +105,7 @@ export function MermaidBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              scrollEnabled={clipped}
-              nestedScrollEnabled={clipped}
-              showsVerticalScrollIndicator={clipped}
+              {...scrollProps(clipped, wide)}
               bounces={false}
               overScrollMode="never"
               style={s.webview}
@@ -131,6 +129,18 @@ export function MermaidBlock({ content }: Props) {
       )}
     </VisualCard>
   );
+}
+
+/** A taller diagram scrolls down and a wider one, kept readable, sideways. */
+function scrollProps(clipped: boolean, wide: boolean) {
+  return {
+    scrollEnabled: clipped || wide,
+    // Sideways needs no nested scroll: with it, Android's WebView held every swipe, and a
+    // short wide diagram stopped the chat scrolling.
+    nestedScrollEnabled: clipped,
+    showsVerticalScrollIndicator: clipped,
+    showsHorizontalScrollIndicator: wide,
+  };
 }
 
 /** The diagram as written (source view, Copy), and as the card draws it (`displayLabels`). */

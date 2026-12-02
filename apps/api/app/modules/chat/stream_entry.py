@@ -73,6 +73,7 @@ from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.quota import quota_exceeded_message
+from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,12 @@ def _regenerate_images(
     )
 
 
+def scan_problem_unseen(content: str) -> bool:
+    """A scan whose problem the read cannot see: the scanner's caption over its photo, with
+    no confirmed reading. A draft typed beside it ("help") is no problem either."""
+    return is_scanner_camera_prompt(content) and confirmed_scan_reading(content) is None
+
+
 def _turn_settings(
     settings: Settings, user: User, content: str, recent: list[Any]
 ) -> tuple[Settings, asyncio.Task[TurnDecision | None] | None]:
@@ -262,7 +269,16 @@ def _turn_settings(
     start_posed_read(settings, content, recent)
     # What each picture shown so far was, for the read and the prompt (``shown_pictures``).
     pictures = shown_pictures.start_labels(user.id, recent)
-    read = turn_decision.start_turn_decision(settings, content, recent=recent, pictures=pictures)
+    # A scan sent as the scanner's caption alone: the read sees the app's words, never the
+    # problem in the photo, and called every one hard, so the reply thought for 20 s first
+    # (QA walk, 2026-12-02). Its effort is no reading of the problem; the rest of it stands.
+    read = turn_decision.start_turn_decision(
+        settings,
+        content,
+        recent=recent,
+        pictures=pictures,
+        problem_unseen=scan_problem_unseen(content),
+    )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
     return settings, read

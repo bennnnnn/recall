@@ -1141,7 +1141,7 @@
   "upgrade.benefit_more_images": "ተጨማሪ የAI ምስሎች",
   "upgrade.benefit_lookups": "ተጨማሪ የፎቶ ፍለጋ",
   "upgrade.benefit_documents": "ተጨማሪ ሰነድ መጫን",
-  "upgrade.benefit_read_aloud": "መልሶችን በድምፅ ማዳመጥ",
+  "upgrade.benefit_read_aloud": "መልሶችን በተፈጥሯዊ ድምፅ ማዳመጥ",
   "upgrade.benefit_storage": "ተጨማሪ የቤተ-መጻሕፍት ቦታ",
   "upgrade.benefit_transcription": "ድምፅን ወደ ጽሑፍ",
   "upgrade.start_trial_day_one": "የ{{count, number}} ቀን ነፃ ሙከራ ይጀምሩ",

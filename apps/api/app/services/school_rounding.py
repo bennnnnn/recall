@@ -69,6 +69,68 @@ def to_the_cent(value: float | str | Fraction | Decimal) -> Decimal:
     return round_places(value, CENT_PLACES)
 
 
+# ISO 4217 currencies with no minor unit, written whole (¥1,500, never ¥1,500.00), as the
+# phone's Intl currency format writes them.
+WHOLE_CURRENCIES = frozenset(
+    {
+        "BIF",
+        "CLP",
+        "DJF",
+        "GNF",
+        "ISK",
+        "JPY",
+        "KMF",
+        "KRW",
+        "PYG",
+        "RWF",
+        "UGX",
+        "VND",
+        "VUV",
+        "XAF",
+        "XOF",
+        "XPF",
+    }
+)
+# Their signs, where a card writes the sign and no code.
+# ("¥" is not one: it is the yuan's sign too, which has cents; ``sign_currency``.)
+WHOLE_CURRENCY_SIGNS = frozenset({"₩", "₫"})
+_WHOLE_CURRENCY_WORDS = frozenset({"yen", "won", "dong"})
+
+
+def minor_places(currency: str) -> int:
+    """How many decimals ``currency`` (an ISO code, a sign or a name) is written to: 2, or
+    0 for yen (JPY, "yen") and won."""
+    name = currency.strip().strip("{}").removeprefix("\\text").strip("{} ")
+    whole = (
+        name.upper() in WHOLE_CURRENCIES
+        or name in WHOLE_CURRENCY_SIGNS
+        or name.casefold() in _WHOLE_CURRENCY_WORDS
+    )
+    return 0 if whole else CENT_PLACES
+
+
+def sign_currency(sign: str, written_whole: bool) -> str:
+    """The currency to write an amount after ``sign`` in: "¥" is yen (no cents) when the
+    amount is written whole (¥1500) and the yuan's (cents kept) when it is not (¥7.50)."""
+    if sign == "¥":
+        return "JPY" if written_whole else "CNY"
+    return sign
+
+
+def money_amount(
+    value: float | str | Fraction | Decimal, *, thousands: str = ",", currency: str = ""
+) -> str:
+    """A sum of money as every writer shows it (owner, 2026-12-02): to the cent, a 5 rounding
+    up, its thousands grouped: 23,761.44, 300,000.00, 0.50; a currency with no minor unit
+    whole (``currency`` "JPY": 1,500). ``thousands``: the mark between groups, ``"{,}"`` in
+    TeX, where a bare comma is punctuation and spaces the digits."""
+    places = minor_places(currency)
+    rounded = round_places(value, places) + 0  # never "-0.00"
+    whole, _, cents = f"{abs(rounded):.{places}f}".partition(".")
+    grouped = f"{int(whole):,}".replace(",", thousands)
+    return f"{'-' if rounded < 0 else ''}{grouped}{'.' if places else ''}{cents}"
+
+
 def trim_zeros(text: str) -> str:
     """A written decimal without its trailing zeros: ``2.50`` is ``2.5``, ``3.0`` is ``3``."""
     return text.rstrip("0").rstrip(".") if "." in text else text

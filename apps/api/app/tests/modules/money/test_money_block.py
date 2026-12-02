@@ -22,7 +22,7 @@ def test_the_block_gives_the_worked_numbers_and_the_assumption() -> None:
     request = MoneyRequest(product("mortgage"), {"amount": 300000, "rate": 1}, "USD")
     block = money_block(request, work(request, None), None)
     assert "Currency: USD." in block
-    assert "amount 300,000; yearly rate 1%; term in years 30 (assumed" in block
+    assert "amount 300,000.00; yearly rate 1%; term in years 30 (assumed" in block
     assert "monthly payment 964.92; total interest 47,370.68; total paid 347,370.68" in block
     assert MONEY_REPLY_RULES in block
 

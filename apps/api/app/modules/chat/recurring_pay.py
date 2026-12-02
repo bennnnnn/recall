@@ -17,7 +17,7 @@ from decimal import Decimal, InvalidOperation
 from app.core.timezone import resolve_timezone
 from app.services.calendar_dates import read_dates
 from app.services.number_text import count_word_pattern, number_word_value
-from app.services.school_rounding import to_the_cent
+from app.services.school_rounding import money_amount
 from app.services.text_normalize import collapse_ws
 
 _MAX_REQUEST_CHARS = 500
@@ -182,8 +182,7 @@ def parse_recurring_pay_request(
 
 
 def _money(value: Decimal) -> str:
-    rounded = to_the_cent(value)
-    return f"{rounded:,.0f}" if rounded == rounded.to_integral() else f"{rounded:,.2f}"
+    return money_amount(value)
 
 
 def _display_money(value: Decimal) -> str:

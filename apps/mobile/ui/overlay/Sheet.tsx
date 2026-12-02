@@ -26,6 +26,13 @@ import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { Theme, useTheme } from "@/lib/theme/colors";
 
+/**
+ * The least room under a bottom sheet's last row. A phone with no home indicator has no bottom
+ * inset, and the new to-do's Category chip sat on the screen's edge (iPhone SE, QA walk,
+ * 2026-12-02); with one, the inset is larger and wins.
+ */
+const SHEET_EDGE_MIN = Space.sm;
+
 type Props = {
   visible: boolean;
   onClose: () => void;
@@ -185,7 +192,7 @@ export function Sheet({
             : {
                 paddingBottom: keyboardOpen
                   ? Math.max(minBottomPadding, 8)
-                  : Math.max(insets.bottom, minBottomPadding),
+                  : Math.max(insets.bottom, minBottomPadding, SHEET_EDGE_MIN),
               }),
         contentContainerStyle,
         panelMaxHeight != null && { maxHeight: panelMaxHeight },

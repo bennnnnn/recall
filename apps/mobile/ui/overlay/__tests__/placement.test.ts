@@ -44,6 +44,21 @@ describe("placePopover", () => {
     expect(p.top).toBe(insets.top + POPOVER_MARGIN);
   });
 
+  it("covers its control rather than scroll when the whole card fits on a short screen", () => {
+    // The Language menu on a 375 × 667 pt phone: eight rows, opened from a mid-screen row.
+    const se = { width: 375, height: 667 };
+    const flat = { top: 20, bottom: 0, left: 0, right: 0 };
+    const anchor = { x: 16, y: 300, width: 343, height: 52 };
+    const p = placePopover({ anchor, width: 264, height: 424, screen: se, insets: flat });
+    expect(p.side).toBe("over");
+    expect(p.top + 424).toBeLessThanOrEqual(se.height - flat.bottom - POPOVER_MARGIN);
+    expect(p.top).toBeGreaterThanOrEqual(flat.top + POPOVER_MARGIN);
+    expect(p.maxHeight).toBeGreaterThanOrEqual(424);
+    // A large phone has room below the same row: it drops as before.
+    const large = placePopover({ anchor, width: 264, height: 424, screen: { width: 440, height: 956 }, insets });
+    expect(large.side).toBe("below");
+  });
+
   it("centers like a dialog when there is no anchor", () => {
     const p = placePopover({ anchor: null, width: 300, height: 200, screen, insets });
     expect(p.side).toBe("center");

@@ -20,20 +20,34 @@ const START = `function (config) {
     el.textContent = 'Diagram error: ' + msg;
     el.style.display = 'block';
   }
+  // Fitted to a phone's width, a wide flowchart's words shrank to about 6 pt. A card fits the
+  // diagram down to MIN_SCALE of its own size and no further: past that it keeps that size and
+  // scrolls sideways (the page says it is wide, so the card lets it scroll).
+  function keepReadable(svg) {
+    var natural = parseFloat(svg.style.maxWidth) || (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || 0;
+    var room = document.body.clientWidth - 16;
+    if (!natural || !room || room / natural >= config.minScale) return false;
+    svg.style.maxWidth = 'none';
+    svg.style.width = Math.round(natural * config.minScale) + 'px';
+    svg.style.height = 'auto';
+    return true;
+  }
   function reportSize() {
     var svg = document.querySelector('#diagram svg');
     var h = 0;
+    var wide = false;
     if (svg) {
+      if (fit) wide = keepReadable(svg);
       var box = svg.getBoundingClientRect();
       h = box.height;
     }
     if (!h) h = document.body.scrollHeight;
-    try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'mermaid-size', height: Math.ceil(h + 16) })); } catch (e) {}
+    try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'mermaid-size', height: Math.ceil(h + 16), wide: wide })); } catch (e) {}
   }
   var el = document.getElementById('diagram');
   el.textContent = config.source;
-  // A card fits the diagram to its width; the full-screen view draws it at
-  // its own size, to pan and pinch.
+  // A card fits the diagram to its width, down to MIN_SCALE (then it scrolls sideways);
+  // the full-screen view draws it at its own size, to pan and pinch.
   var fit = !config.natural;
   mermaid.initialize({
     startOnLoad: false,
@@ -74,7 +88,9 @@ export function buildMermaidPageHtml(mermaidJs: string): string {
 <style>
   body { margin: 0; padding: 8px; font-family: -apple-system, sans-serif; background: var(--bg); }
   #err { color: var(--danger); font-size: 12px; display: none; white-space: pre-wrap; padding: 8px; }
-  #diagram { display: flex; }
+  /* No pre margin: the page is exactly the height it reports, so a wide card scrolls only
+     sideways and never takes a vertical swipe from the chat. */
+  #diagram { display: flex; margin: 0; }
   /* Centred while it fits; a wider diagram starts at its left edge and scrolls. */
   #diagram svg { flex-shrink: 0; margin: 0 auto; }
 </style>
@@ -100,7 +116,12 @@ type MermaidPreviewConfig = {
   colors: { bg: string; danger: string };
   /** Draw at the diagram's own size instead of fitting the width (full screen). */
   natural: boolean;
+  /** The smallest a card shrinks the diagram to fit its width; past it the card scrolls. */
+  minScale: number;
 };
+
+/** About 11 pt words, from Mermaid's 16 px. */
+export const MERMAID_MIN_SCALE = 0.7;
 
 export function mermaidPreviewConfig(
   source: string,
@@ -112,5 +133,6 @@ export function mermaidPreviewConfig(
     theme: theme.isDark ? "dark" : "neutral",
     colors: { bg: theme.bg, danger: theme.danger },
     natural,
+    minScale: MERMAID_MIN_SCALE,
   };
 }

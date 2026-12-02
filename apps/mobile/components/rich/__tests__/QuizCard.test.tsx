@@ -57,6 +57,26 @@ describe("QuizCard", () => {
     announce.mockRestore();
   });
 
+  it("keeps the last result on the card, faded, while a new pick waits for its check", async () => {
+    // Taken away, the card shrank and the options moved under the finger (QA walk, 2026-12-02).
+    const view = await render(<QuizCard content={quiz("Kept in place.")} />);
+    await fireEvent.press(view.getByText("[2, 4, 6, 8]"));
+    await fireEvent.press(view.getByText("rich.quiz_check"));
+    expect(view.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(view.getByText("[12, 16]"));
+    const stale = view.getByTestId("quiz-result", { includeHiddenElements: true });
+    expect(stale).toHaveStyle({ opacity: 0.4 });
+    expect(stale.props.accessibilityElementsHidden).toBe(true);
+    expect(stale.props.importantForAccessibility).toBe("no-hide-descendants");
+    await view.unmount();
+    // Scrolled away and back before the new pick's check: the faded result is still there.
+    const again = await render(<QuizCard content={quiz("Kept in place.")} />);
+    expect(again.getByTestId("quiz-result", { includeHiddenElements: true })).toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(again.getByText("rich.quiz_check"));
+    expect(again.getByText("rich.quiz_correct")).toBeTruthy();
+    expect(again.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
+  });
+
   it("shows the exercise pill and the code inside the card", async () => {
     const content = JSON.stringify({
       label: "Exercise 1",

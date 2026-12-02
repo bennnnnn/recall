@@ -40,6 +40,8 @@ export function QuizCard({ content }: Props) {
   );
   // The verdict of a check made here, not one restored when the card scrolls back in.
   const [verdict, setVerdict] = useState<string | null>(null);
+  // Each check remounts the result, so TalkBack's live region speaks every one.
+  const [checks, setChecks] = useState(0);
   useLiveAnnouncement(verdict);
 
   if (!quiz) {
@@ -59,16 +61,22 @@ export function QuizCard({ content }: Props) {
   };
   const pick = (index: number) => {
     selection();
-    save({ picked: index, checked: false });
+    // The result shown stays: taken away, the card shrank about 185 pt and the options moved
+    // under the finger (QA walk, 2026-12-02). The verdict clears, so VoiceOver hears the next.
+    setVerdict(null);
+    save({ picked: index, checked: false, lastChecked: attempt.checked ? attempt.picked : attempt.lastChecked });
   };
   const check = () => {
     if (attempt.picked === null) return;
     if (attempt.picked === quiz.answer) notifySuccess();
     else notifyWarning();
-    save({ ...attempt, checked: true });
+    save({ ...attempt, checked: true, lastChecked: attempt.picked });
+    setChecks((n) => n + 1);
     setVerdict(i18n.t(attempt.picked === quiz.answer ? "rich.quiz_correct" : "rich.quiz_wrong"));
   };
-  const correct = attempt.picked === quiz.answer;
+  const shown = attempt.checked ? attempt.picked : (attempt.lastChecked ?? null);
+  const correct = shown === quiz.answer;
+  const stale = !attempt.checked && shown !== null;
 
   return (
     <View style={s.card} testID="quiz-card">
@@ -104,14 +112,35 @@ export function QuizCard({ content }: Props) {
         onPress={check}
         disabled={attempt.picked === null || attempt.checked}
       />
-      {attempt.checked ? (
-        <View style={s.result} accessibilityLiveRegion="polite">
-          <Text style={s.verdict}>
-            {correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}
-          </Text>
-          <Explanation text={quiz.explanation} s={s} />
-        </View>
+      {shown !== null ? (
+        <QuizResult key={checks} correct={correct} stale={stale} explanation={quiz.explanation} s={s} />
       ) : null}
+    </View>
+  );
+}
+
+/** The verdict and why; faded, and hidden from screen readers, when it is an earlier pick's. */
+function QuizResult({
+  correct,
+  stale,
+  explanation,
+  s,
+}: {
+  correct: boolean;
+  stale: boolean;
+  explanation: string;
+  s: Styles;
+}) {
+  return (
+    <View
+      style={[s.result, stale && s.stale]}
+      accessibilityLiveRegion="polite"
+      accessibilityElementsHidden={stale}
+      importantForAccessibility={stale ? "no-hide-descendants" : "auto"}
+      testID="quiz-result"
+    >
+      <Text style={s.verdict}>{correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}</Text>
+      <Explanation text={explanation} s={s} />
     </View>
   );
 }
@@ -248,6 +277,7 @@ function makeStyles(t: Theme) {
       borderRadius: Radius.xl,
       backgroundColor: t.surface,
     },
+    stale: { opacity: 0.4 },
     verdict: { ...Type.body, ...Weight.bold, color: t.text },
     explanation: { ...Type.body, color: t.text },
     plain: { marginBottom: PARAGRAPH_GAP },

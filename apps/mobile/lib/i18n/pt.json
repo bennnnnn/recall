@@ -1160,7 +1160,7 @@
   "upgrade.benefit_more_images": "Mais imagens com IA",
   "upgrade.benefit_lookups": "Mais buscas de fotos",
   "upgrade.benefit_documents": "Mais envios de documentos",
-  "upgrade.benefit_read_aloud": "Respostas lidas em voz alta",
+  "upgrade.benefit_read_aloud": "Respostas lidas com voz natural",
   "upgrade.benefit_storage": "Mais espaço na biblioteca",
   "upgrade.benefit_transcription": "Transcrição",
   "upgrade.start_trial_day_one": "Começar teste grátis de {{count, number}} dia",

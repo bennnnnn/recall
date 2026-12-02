@@ -21,7 +21,7 @@ import itertools
 import json
 import logging
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Any
 
 from redis.asyncio import Redis
@@ -33,6 +33,7 @@ from app.gateways import web_search_gateway
 from app.gateways.mcp.base import TavilyBudget
 from app.gateways.web_search_gateway import WebSearchHit, WebSearchUnavailableError
 from app.models.orm import User
+from app.modules.web_search.data_rows import readable
 from app.modules.web_search.model_match import drop_other_models
 from app.modules.web_search.source_quality import is_error_page, rank_by_source
 from app.services.quota import counters
@@ -349,7 +350,8 @@ def _merged(found: list[tuple[str, list[WebSearchHit]]], limit: int) -> list[Web
             if key in seen_urls or is_error_page(hit):
                 continue
             seen_urls.add(key)
-            merged.append(hit)
+            # A live data row (a weather service's JSON) is read as plain lines.
+            merged.append(replace(hit, snippet=readable(hit.snippet)))
             if len(merged) >= limit:
                 return rank_by_source(merged)
     return rank_by_source(merged)

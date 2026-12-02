@@ -81,4 +81,9 @@ describe("Chip", () => {
     await fireEvent.press(on);
     expect(selection).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps a compact chip 44 tall with tighter sides", async () => {
+    const view = await render(<Chip accessibilityRole="tab" label="Trig" compact onPress={jest.fn()} />);
+    expect(view.getByLabelText("Trig")).toHaveStyle({ minHeight: 44, paddingHorizontal: 12 });
+  });
 });

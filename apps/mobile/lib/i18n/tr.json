@@ -1141,7 +1141,7 @@
   "upgrade.benefit_more_images": "Daha fazla yapay zekâ görseli",
   "upgrade.benefit_lookups": "Daha fazla fotoğraf araması",
   "upgrade.benefit_documents": "Daha fazla belge yükleme",
-  "upgrade.benefit_read_aloud": "Yanıtları sesli dinleme",
+  "upgrade.benefit_read_aloud": "Yanıtları doğal bir sesle dinleme",
   "upgrade.benefit_storage": "Kütüphanede daha fazla alan",
   "upgrade.benefit_transcription": "Sesten yazıya",
   "upgrade.start_trial_day_one": "{{count, number}} günlük ücretsiz denemeyi başlat",

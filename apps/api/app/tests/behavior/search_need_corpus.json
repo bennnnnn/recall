@@ -54,6 +54,8 @@
   {"id": "live-weather-01", "area": "weather", "live": true, "prompt": "will it rain tomorrow in Seattle?"},
   {"id": "live-weather-02", "area": "weather", "live": true, "prompt": "what's the weather this weekend", "location": "Addis Ababa, Ethiopia"},
   {"id": "live-weather-03", "area": "weather", "live": true, "prompt": "is it cold in Chicago right now"},
+  {"id": "live-weather-04", "area": "weather", "live": true, "prompt": "What's the weather in San Francisco today?"},
+  {"id": "live-weather-05", "area": "weather", "live": true, "prompt": "What's the weather like today where I am?", "location": "Denver, Colorado, United States"},
   {"id": "live-office-01", "area": "office-holders", "live": true, "prompt": "who is the prime minister of the UK"},
   {"id": "live-office-02", "area": "office-holders", "live": true, "prompt": "who's the CEO of OpenAI now?"},
   {"id": "live-office-03", "area": "office-holders", "live": true, "prompt": "Who is the president there?", "history": [["user", "tell me about the war in ethiopia"], ["assistant", "The Tigray war began in November 2020 between the federal government and the TPLF, and ended with a truce signed in Pretoria in November 2022."]]},

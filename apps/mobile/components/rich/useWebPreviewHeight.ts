@@ -1,6 +1,7 @@
 /**
  * The height and error state of a WebView preview card (a chart, a Mermaid
- * diagram). The page posts `{ kind: "<page>-size", height }` once drawn and
+ * diagram). The page posts `{ kind: "<page>-size", height, wide? }` once drawn (`wide`: a
+ * Mermaid card kept readable and wider than the card, which then scrolls sideways) and
  * `{ kind: "<page>-error", message }` when it cannot draw; the card follows
  * `rules` (grow-only, capped, expandable). A page that cannot draw is a refused
  * fence: Sentry hears its id and `draw_failed`, never the page's message.
@@ -11,7 +12,7 @@ import type { PreviewHeightRules } from "@/lib/preview/webPreviewHeight";
 import { reportFenceRefused } from "@/lib/sentry";
 import { useLatestRef } from "@/lib/latestRef";
 
-type PreviewMessage = { kind?: string; message?: string; height?: number };
+type PreviewMessage = { kind?: string; message?: string; height?: number; wide?: boolean };
 
 function isPreviewMessage(data: unknown, kind: string): data is PreviewMessage {
   return typeof data === "object" && data !== null && (data as { kind?: string }).kind === kind;
@@ -34,6 +35,8 @@ export function useWebPreviewHeight({
   const [renderError, setRenderError] = useState<string | null>(null);
   const [previewHeight, setPreviewHeight] = useState(policy.min);
   const [reportedHeight, setReportedHeight] = useState(0);
+  // The page keeps a wide drawing readable and wider than the card: it scrolls sideways.
+  const [wide, setWide] = useState(false);
   const heightRef = useRef(policy.min);
   const expandedRef = useLatestRef(expanded);
 
@@ -53,6 +56,7 @@ export function useWebPreviewHeight({
         const reported = Number(data.height);
         if (!Number.isFinite(reported) || reported <= 0) return;
         setReportedHeight(reported);
+        setWide(data.wide === true);
         const maxH = expandedRef.current ? policy.maxExpanded : policy.max;
         const next = rules.next(reported, heightRef.current, maxH);
         if (next == null) return;
@@ -75,5 +79,5 @@ export function useWebPreviewHeight({
     });
   }, [reportedHeight, rules]);
 
-  return { expanded, height, clipped, renderError, onMessage, toggleExpanded };
+  return { expanded, height, clipped, wide, renderError, onMessage, toggleExpanded };
 }
