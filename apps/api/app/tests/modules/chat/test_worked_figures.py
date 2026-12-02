@@ -100,6 +100,19 @@ def test_a_physics_card_rounds_its_working_s_value_once() -> None:
         ("\\omega \\approx 31.416\\,\\text{rad/s}", "31.4", "rad/s", "31.416"),
         ("T = 5547.1\\,\\mathrm{s}", "92.5", "min", "92.4517"),
         ("v \\approx 12.566\\,\\text{m/s}", "12.6", "m/s", "12.566"),
+        # Review of #2679: the value after the last relation, never an earlier one's; a value
+        # of 10⁴ or more keeps every digit before the point.
+        (
+            "v = r\\omega = 0.40 \\times 31.416 \\approx 12.566\\,\\text{m/s}",
+            "12.6",
+            "m/s",
+            "12.566",
+        ),
+        ("T = 2 \\times 3.1416 \\times 883 \\approx 5547.6\\,\\mathrm{s}", "92.5", "min", "92.46"),
+        ("E = 45678.27\\,\\mathrm{J}", "45678.3", "J", "45678.27"),
+        ("E = 45678.25\\,\\mathrm{J}", "45678.3", "J", "45678.25"),
+        ("E = 1234567.89\\,\\mathrm{J}", "1234567.9", "J", "1234567.89"),
+        ("t = 761300.4\\,\\mathrm{s}", "12688.3", "min", "12688.34"),
         # As written: a value the working does not round to, another kind, a count, an
         # exact form, money, the same value.
         ("x = 4.6\\,\\mathrm{m}", "4.0", "m", "4.0"),

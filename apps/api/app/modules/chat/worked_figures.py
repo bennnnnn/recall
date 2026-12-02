@@ -11,14 +11,13 @@ number to round. A column vector of numbers rounds each entry by the same rule
 
 from __future__ import annotations
 
-import math
 import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from app.services.column_vector import round_column
-from app.services.rounding_rule import Precision, number_latex
-from app.services.school_rounding import MOST_DIGITS
+from app.services.rounding_rule import WORKING_FIGURES, Precision, number_latex
+from app.services.school_rounding import MOST_DIGITS, round_figures, trim_zeros
 
 if TYPE_CHECKING:
     from app.modules.chat.worked_solution import Answer
@@ -69,11 +68,13 @@ def _kept_as_written(answer: Answer) -> bool:
 
 
 # The value a line of working ends on, after its last "=" or "≈": "31.416\\,\\text{rad/s}".
-_ENDS_ON = re.compile(r"(?:=|\\approx|≈)\s*(?P<number>-?\d+(?:\.\d+)?)(?P<rest>[^=≈]*)$")
+# The last relation's value, never an earlier one's: "= 0.40 \\times 31.416 \\approx 12.566"
+# ends on 12.566 (review of #2679).
+_ENDS_ON = re.compile(
+    r"(?:=|\\approx|≈)\s*(?P<number>-?\d+(?:\.\d+)?)(?P<rest>(?:(?!\\approx)[^=≈])*)$"
+)
 # A unit set upright: "\\text{rad/s}" and "\\mathrm{rad/s}" write one unit.
 _UPRIGHT = re.compile(r"\\(?:text|mathrm|rm)\{([^{}]*)\}")
-# Significant figures a card's value is taken to from the working, as working writes them.
-_WORKING_FIGURES = 6
 
 
 def finer_answer(answer: Answer, working: Sequence[str]) -> Answer:
@@ -97,16 +98,17 @@ def finer_answer(answer: Answer, working: Sequence[str]) -> Answer:
     if rounded is None or ends is None:
         return answer
     value = float(ends["number"])
+    written = ends["number"]  # the line's own figures, when it is in the card's unit
     line_unit, card_unit = unit_after(ends["number"] + ends["rest"]), _unit_text(answer.unit)
     if _UPRIGHT.sub(r"\1", line_unit) != _UPRIGHT.sub(r"\1", card_unit):
         line, card = quantity_unit(line_unit), quantity_unit(card_unit)
         found = converted(value, line, card) if line is not None and card is not None else None
         if found is None:
             return answer
-        value = found
+        value, written = found, _figures(found, ends["number"])
     if abs(value - rounded[0]) > rounded[1] * (1 + 1e-9) or value == rounded[0]:
         return answer
-    return answer.model_copy(update={"value": _figures(value)})
+    return answer.model_copy(update={"value": written})
 
 
 def _unit_text(unit: str) -> str:
@@ -116,9 +118,13 @@ def _unit_text(unit: str) -> str:
     return unit_after(f"1\\,\\mathrm{{{unit.strip()}}}") if unit.strip() else ""
 
 
-def _figures(value: float) -> str:
-    """``value`` to the figures a line of working keeps, written plainly."""
+def _figures(value: float, line: str) -> str:
+    """A converted value to the figures its line of working wrote (``WORKING_FIGURES`` at
+    least), half up, never a digit before the point cut (``rounding_rule.working_figures``;
+    review of #2679: 45678.27 J was 45678.3)."""
     if value == 0:
         return "0"
-    places = max(0, _WORKING_FIGURES - 1 - math.floor(math.log10(abs(value))))
-    return f"{value:.{places}f}".rstrip("0").rstrip(".")
+    figures = len(line.lstrip("-").replace(".", "").lstrip("0"))
+    kept = max(WORKING_FIGURES, figures, len(str(int(abs(value)))))
+    mantissa, exponent = round_figures(value, kept)
+    return trim_zeros(format(mantissa.scaleb(exponent), "f"))
