@@ -390,8 +390,10 @@ def _part_body(
 
 def _finer(part: Part) -> tuple[Answer, ...]:
     """A part's one answer as its working's last line writes it, when that line writes it
-    more finely: the card rounds the working's value (``worked_figures.finer_answer``)."""
-    working = [step.tex for step in part.working if step.kind != "say"]
+    more finely: the card rounds the working's value (``worked_figures.finer_answer``). A
+    part worked in stages ends on its last stage's working (review of #2679)."""
+    last = part.then[-1] if part.then else part
+    working = [step.tex for step in last.working if step.kind != "say"]
     if len(part.answers) != 1:
         return part.answers
     return (finer_answer(part.answers[0], working),)
@@ -413,7 +415,7 @@ def _staged_body(
     body = "\n\n".join(piece for piece in bodies if piece.strip())
     if not part.answers or answer_heading is None:
         return body
-    return f"{body}\n\n**{answer_heading}**\n\n{answer_lines(part.answers, layout)}"
+    return f"{body}\n\n**{answer_heading}**\n\n{answer_lines(_finer(part), layout)}"
 
 
 def _said(part: Part) -> str | None:

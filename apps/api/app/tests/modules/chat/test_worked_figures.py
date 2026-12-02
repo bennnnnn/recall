@@ -14,6 +14,7 @@ import re
 
 import pytest
 
+from app.modules.chat.worked_asks import fitted
 from app.modules.chat.worked_figures import card_answer, finer_answer
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import Answer, assemble, read_record
@@ -106,6 +107,8 @@ def test_a_physics_card_rounds_its_working_s_value_once() -> None:
         ("n = 4.6", "5", "", "5"),
         ("\\omega = 10\\pi", "31.4", "rad/s", "31.4"),
         ("C = 12.344", "12.3", "dollars", "12.3"),
+        ("C = 12.344\\,\\text{dollars}", "12.34", "dollars", "12.34"),
+        ("C = 12.344\\,\\text{USD}", "12.34", "USD", "12.34"),
         ("a = 2.5\\,\\mathrm{m/s^2}", "2.5", "m/s^2", "2.5"),
     ],
 )
@@ -113,6 +116,34 @@ def test_a_card_takes_the_value_its_working_ends_on_more_finely(
     last: str, value: str, unit: str, card: str
 ) -> None:
     assert finer_answer(Answer(symbol="x", value=value, unit=unit), [last]).value == card
+
+
+def test_a_ph_keeps_its_concentration_s_figures() -> None:
+    """A pH's decimals are the figures of the concentration it came from: the working's
+    2.8761 never replaces a card of 2.88 (review of #2679)."""
+    answer = Answer(symbol="pH", value="2.88", unit="")
+    assert finer_answer(answer, ["pH = -\\log(1.33\\times10^{-3}) = 2.8761"]) == answer
+
+
+def test_a_part_worked_in_stages_rounds_its_last_stage_s_value() -> None:
+    """Review of #2679: a part whose working runs in stages (a circumference, then the
+    period from it) padded 92.5 min to 92.50 for a working of 5547.6 s (92.46 min)."""
+    block = [
+        "required: v | orbital speed",
+        "required: T | period",
+        "formula: Orbital speed | v = \\sqrt{\\frac{GM}{r}}",
+        "substitution: v = \\sqrt{\\frac{3.98\\times10^{14}}{6.77\\times10^{6}}} = 7667.6\\,\\mathrm{m/s}",
+        "answer: v | 7667.6 | m/s",
+        "formula: Circumference | C = 2\\pi r",
+        "substitution: C = 2\\pi(6.77\\times10^{6}) = 4.2537\\times10^{7}\\,\\mathrm{m}",
+        "formula: Period | T = \\frac{C}{v}",
+        "substitution: T = \\frac{4.2537\\times10^{7}}{7667.6} = 5547.6\\,\\mathrm{s}",
+        "answer: T | 92.5 | min",
+    ]
+    solution = fitted([record for line in block if (record := read_record(line)) is not None])
+    assert solution.parts[-1].then, "the period's part is worked in stages"
+    text = render_worked(solution, WorkedLayout(law_heading=True))
+    assert "92.46" in text and "92.50" not in text
 
 
 @pytest.mark.parametrize("unit", ["$", "dollars", "USD", "€", "£", "cents", "\\$"])

@@ -39,13 +39,9 @@ def card_answer(answer: Answer, asked: tuple[int, int] = (0, -1)) -> Answer:
     (``asked``: significant figures, decimal places, as ``school_rounding.asked_rounding``
     reads them; 0 and -1 for none). A note that only named a precision the question did not
     ask goes: the card shows the rule's."""
-    from app.services.subjects.registry import MONEY
-
     shown = answer.value.strip()
-    if MONEY.names_currency(answer.unit or ""):
-        return answer  # a sum of money is exact to the cent: $12.34 is never $12.3
-    if _LOGARITHM.match(answer.symbol or ""):
-        return answer  # a pH's decimals are its concentration's figures
+    if _kept_as_written(answer):
+        return answer
     figures, places = asked
     if figures > MOST_DIGITS or places > MOST_DIGITS:
         return answer  # "to 30 d.p.": no precision a card keeps, the value as written
@@ -64,6 +60,14 @@ def card_answer(answer: Answer, asked: tuple[int, int] = (0, -1)) -> Answer:
     return answer.model_copy(update={"value": value, "note": note})
 
 
+def _kept_as_written(answer: Answer) -> bool:
+    """A value no card rounds: a sum of money is exact to the cent ($12.34 is never $12.3,
+    nor 12.344 a working carries), and a pH's decimals are its concentration's figures."""
+    from app.services.subjects.registry import MONEY
+
+    return MONEY.names_currency(answer.unit or "") or bool(_LOGARITHM.match(answer.symbol or ""))
+
+
 # The value a line of working ends on, after its last "=" or "≈": "31.416\\,\\text{rad/s}".
 _ENDS_ON = re.compile(r"(?:=|\\approx|≈)\s*(?P<number>-?\d+(?:\.\d+)?)(?P<rest>[^=≈]*)$")
 # A unit set upright: "\\text{rad/s}" and "\\mathrm{rad/s}" write one unit.
@@ -79,10 +83,13 @@ def finer_answer(answer: Answer, working: Sequence[str]) -> Answer:
     answer of 31.4 was carded 31.40 rad/s for 31.42, and "T = 5547.1 s" over 92.5 min 92.50
     for 92.45 (physics QA round, 2026-12-01). Only a plain number, a line whose unit is read
     as the answer's or converts to it for certain, and a value the answer's own places
-    round it to: anything else is left as written."""
+    round it to: anything else, and what no card rounds (``_kept_as_written``), is left as
+    written."""
     from app.modules.chat.working_numbers import shown_number
     from app.modules.chat.working_units import converted, quantity_unit, unit_after
 
+    if _kept_as_written(answer):
+        return answer  # money and a pH keep their own figures (review of #2679)
     shown = answer.value.strip()
     # A whole number is no rounding to undo: a count (5 buses for 4.6) stays whole.
     rounded = shown_number(shown) if _NUMBER.fullmatch(shown) and "." in shown else None
