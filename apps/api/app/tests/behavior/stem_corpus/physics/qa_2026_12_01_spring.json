@@ -46,5 +46,19 @@
   "prompt": "A 0.2 kg ball is dropped from a height of 0.5 m onto a spring of k = 200 N/m. What is the maximum elastic potential energy stored in the spring?",
   "expect": "decline",
   "note": "mg(h + x) = ½kx²: about 1.20 J. Main carded mgh = 0.98 J, the first fix ½k(0.5)² = 25 J (review of #2678); declined to the model."
+ },
+ {
+  "id": "qa1201-spring-05",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with spring constant 200 N/m is compressed by 0.10 m. (a) How much potential energy does it store? (b) If it launches a 0.050 kg ball horizontally with no friction, how fast does the ball leave?",
+  "expect": "decline",
+  "note": "½kx² = 1.0 J. Asked as plain potential energy, mgh took the 0.10 m compression as a height and part (b)'s mass: a checked 0.0491 J (review of #2678); mgh now refuses a spring question, so it goes to the model."
+ },
+ {
+  "id": "qa1201-spring-06",
+  "area": "qa_2026_12_01",
+  "prompt": "Two springs, each 200 N/m, in series are stretched 0.1 m; find the elastic potential energy.",
+  "expect": "decline",
+  "note": "k_eq = 100 N/m: 0.5 J. One spring's law gives 1 J (review of #2678); declined to the model."
  }
 ]

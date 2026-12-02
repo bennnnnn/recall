@@ -53,8 +53,11 @@ SPECS: tuple[FormulaSpec, ...] = (
             inputs=(frozenset({"m", "g", "h"}),),
             # mgh holds near a surface: no orbit, and a height under 1% of Earth's radius. An
             # elastic energy is a spring's, never mgh's (review of #2678: "dropped from 0.5 m
-            # onto a spring ... the maximum elastic potential energy" was a checked mgh).
-            excludes=("orbit", "satellite", "elastic"),
+            # onto a spring ... the maximum elastic potential energy" was a checked mgh), and
+            # a spring's stretch or compression is no height, however the energy is asked
+            # ("compressed by 0.10 m ... how much potential energy does it store?" was mgh
+            # of the compression, review of #2678).
+            excludes=("orbit", "satellite", "elastic", "spring"),
             requires=("63710 - h",),
         ),
     ),
