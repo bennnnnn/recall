@@ -6,7 +6,7 @@ export {
   type MathKeyboardGroup,
   type MathKeyboardSymbol,
   type TextSelection,
-} from "@/lib/math/keyboardCatalog";
+} from "@/lib/math/keyboard/catalog";
 export {
   autoAdvanceNextEmptySlot,
   caretInGroup,
@@ -16,10 +16,10 @@ export {
   readDelimGroup,
   tapAdvancesToNextSlot,
   type LatexGroup,
-} from "@/lib/math/keyboardSlots";
+} from "@/lib/math/keyboard/slots";
 export {
   padRows,
   type PadCell,
   type SymbolPage,
-} from "@/lib/math/keyboardPages";
-export { caretStepLeft, caretStepRight } from "@/lib/math/caretStops";
+} from "@/lib/math/keyboard/pages";
+export { caretStepLeft, caretStepRight } from "@/lib/math/keyboard/caretStops";

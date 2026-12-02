@@ -399,7 +399,7 @@ async def test_battery_two_layout_slips(text: str, rows: list[str]) -> None:
         ("sum of the first 20 natural numbers", "210"),
         ("complete the square x^2 + 6x + 5", r"\left(x + 3\right)^{2} - 4"),
         ("complete the square 2x^2 + 8x + 3", r"2\left(x + 2\right)^{2} - 5"),
-        ("in triangle ABC, a = 7, b = 9, C = 60 degrees, find c", r"\sqrt{67} \approx 8.185"),
+        ("in triangle ABC, a = 7, b = 9, C = 60 degrees, find c", r"\sqrt{67} \approx 8.19"),
     ],
 )
 async def test_battery_two_gaps_are_verified(text: str, answer: str) -> None:
@@ -465,7 +465,7 @@ def test_rms_is_a_word_not_the_end_of_terms() -> None:
         ("area of a semicircle with radius 4", r"8\pi \approx 25.13"),
         ("find the radius of a circle with circumference 31.4", r"\approx 5.00"),
         ("diagonal of a cube with side 2", r"2\sqrt{3} \approx 3.46"),
-        ("a triangle has sides 7, 8 and 9, find the largest angle", r"\approx 73.4^\circ"),
+        ("a triangle has sides 7, 8 and 9, find the largest angle", r"\approx 73.40^\circ"),
         (
             "find the center and radius of x^2 + y^2 - 4x + 6y - 3 = 0",
             r"\text{centre } (2, -3),\ r = 4",
@@ -525,7 +525,7 @@ async def test_battery_three_geometry(text: str, answer: str) -> None:
         ("find the supplement of 35° please", r"145^\circ"),
         ("Find the supplement of 35 degrees and explain why", r"145^\circ"),
         ("Find the complement of 28 degrees step by step", r"62^\circ"),
-        ("supplement of 35.5°.", r"144.5^\circ"),
+        ("supplement of 35.5°.", r"144.50^\circ"),
         ("find the complement of 28 degrees", r"62^\circ"),
         ("complement of 0.3", "0.7"),
         ("find the complement of event A if P(A) = 0.3", "0.7"),
@@ -656,13 +656,13 @@ def test_a_circle_without_a_numeric_radius_declines_quietly(
     ("text", "answer"),
     [
         # Pinned before the move.
-        ("in triangle ABC, a = 6, b = 10, C = 72 degrees, find c", "9.946"),
+        ("in triangle ABC, a = 6, b = 10, C = 72 degrees, find c", "9.95"),
         ("in triangle ABC, a = 3, b = 4, C = 90 degrees, find c", "5"),
-        ("a triangle has sides 7, 8 and 9, find the smallest angle", r"\approx 48.2^\circ"),
-        ("area of a triangle with sides 5, 6 and 7", "14.6969"),
+        ("a triangle has sides 7, 8 and 9, find the smallest angle", r"\approx 48.19^\circ"),
+        ("area of a triangle with sides 5, 6 and 7", "14.70"),
         (
             "find the angles of a triangle with sides 5, 6 and 7",
-            r"\approx 44.4°, \approx 57.1°, \approx 78.5°",
+            r"\approx 44.42°, \approx 57.12°, \approx 78.46°",
         ),
         ("draw a triangle with angles 120, 40 and 20", "120°, 40°, 20°"),
         # Decimals before: exact surds now.
@@ -676,7 +676,7 @@ def test_a_circle_without_a_numeric_radius_declines_quietly(
         ),
         (
             "in triangle ABC, a = 3, b = 5, C = 150 degrees, find c",
-            r"\sqrt{34 + 15 \sqrt{3}} \approx 7.745",
+            r"\sqrt{34 + 15 \sqrt{3}} \approx 7.74",
         ),
         (
             "in triangle ABC, b = 4, c = 6, A = 135 degrees, find a",
@@ -684,7 +684,7 @@ def test_a_circle_without_a_numeric_radius_declines_quietly(
         ),
         # \sqrt{75} and \sqrt{8} before: the surd is simplified.
         ("in triangle ABC, a = 5, b = 5, C = 120 degrees, find c", r"5 \sqrt{3} \approx 8.66"),
-        ("in triangle ABC, a = 2, b = 2, C = 90 degrees, find c", r"2 \sqrt{2} \approx 2.828"),
+        ("in triangle ABC, a = 2, b = 2, C = 90 degrees, find c", r"2 \sqrt{2} \approx 2.83"),
         # "\approx" before an exact angle or side.
         ("a triangle has sides 3, 5 and 7, find the largest angle", r"120^\circ"),
         ("a triangle has sides 3, 4 and 5, find the largest angle", r"90^\circ"),
@@ -711,9 +711,9 @@ async def test_triangle_laws_answer(text: str, answer: str) -> None:
         ),
         (
             "In triangle ABC, a = 7, b = 9 and C = 60°. Calculate the length of c.",
-            r"\sqrt{67} \approx 8.185",
+            r"\sqrt{67} \approx 8.19",
         ),
-        ("In triangle ABC, a = 7, b = 9 and C = 60°. Determine c.", r"\sqrt{67} \approx 8.185"),
+        ("In triangle ABC, a = 7, b = 9 and C = 60°. Determine c.", r"\sqrt{67} \approx 8.19"),
         ("In triangle ABC, A = 40°, B = 60° and a = 10. Find b.", r"\approx 13.47"),
         (
             "In triangle ABC, A = 40°, B = 60° and a = 10. Calculate the length of side b.",

@@ -1,7 +1,7 @@
 import { Platform } from "react-native";
 import { type SharedValue, useAnimatedStyle } from "react-native-reanimated";
 
-import type { ScanHandle, ScanRegion } from "@/lib/math/scannerRegion";
+import type { ScanHandle, ScanRegion } from "@/features/scanner/model/scannerRegion";
 
 /** theme.scrim is ~0.40 idle; multiply by this while dragging → ~0.25. */
 const MASK_DRAG_OPACITY = 0.625;

@@ -6,7 +6,7 @@ import { PASTE_MAX_PAGES } from "@/features/attachments/model/pastedText";
 import { readComposerChange, readPastedText, type ComposerPaste } from "@/features/chat/model/composerPaste";
 import { messageTooLong } from "@/features/chat/model/messageLimit";
 import { useLatestRef } from "@/lib/latestRef";
-import type { TextSelection } from "@/lib/math/keyboardSymbols";
+import type { TextSelection } from "@/lib/math/keyboard/symbols";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import type { IconName } from "@/ui/icons/names";
 

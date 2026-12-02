@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type LayoutRectangle, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { SCANNER_SUBJECT_ROW_PAD_PX, SCANNER_SUBJECT_TAB_PX } from "@/lib/math/scannerRegion";
+import { SCANNER_SUBJECT_ROW_PAD_PX, SCANNER_SUBJECT_TAB_PX } from "@/features/scanner/model/scannerRegion";
 import { useReduceMotion } from "@/lib/theme/motion";
 import { Radius } from "@/lib/theme/radius";
 import { SCANNER_SUBJECTS, type ScannerSubject } from "@/lib/scanner/subjects";

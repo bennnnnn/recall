@@ -2,7 +2,7 @@ import { Dimensions, StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { MathLiveAnswer } from "@/features/chat/components/MathLiveAnswer";
-import { DRAFT_TEXT_SIZE } from "@/lib/math/draftText";
+import { DRAFT_TEXT_SIZE } from "@/lib/math/keyboard/draftText";
 
 // Each mount of the answer's scroll, so a test sees it start again for each new answer.
 const mockScrollMounts: number[] = [];

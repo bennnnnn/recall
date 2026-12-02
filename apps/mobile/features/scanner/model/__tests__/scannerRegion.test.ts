@@ -13,7 +13,7 @@ import {
   translateScanRegion,
   viewRegionToImageRegion,
   zoomFromPinch,
-} from "@/lib/math/scannerRegion";
+} from "@/features/scanner/model/scannerRegion";
 
 describe("defaultScanRegion", () => {
   it("is centered and within bounds", () => {

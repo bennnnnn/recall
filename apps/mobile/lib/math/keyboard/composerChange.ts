@@ -1,4 +1,4 @@
-import type { TextSelection } from "@/lib/math/keyboardSymbols";
+import type { TextSelection } from "@/lib/math/keyboard/symbols";
 
 /** Native replace range: prev[at:at+removed] → added. */
 export function nativeEditRange(

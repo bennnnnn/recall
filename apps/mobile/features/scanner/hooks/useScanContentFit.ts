@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 import { fitToContent, type ImageBox } from "@/features/scanner/model/contentFit";
 import { readTextLines } from "@/features/scanner/model/readTextLines";
-import { photoBoxToViewRegion, type ScanRegion } from "@/lib/math/scannerRegion";
+import { photoBoxToViewRegion, type ScanRegion } from "@/features/scanner/model/scannerRegion";
 
 /** A still on the crop screen: its file, its size, and where the live frame was in it. */
 export type FitShot = { localUri: string; width: number; height: number; aim?: ImageBox | null };

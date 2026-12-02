@@ -30,7 +30,7 @@ as a slider moves by **evaluating** the formula the server sent; it never solves
 | Settings (`money_enabled`, `money_rate_cache_seconds`, `money_unrealistic_ratio`) | `apps/api/app/core/settings/money.py` |
 | The checked formula tree (shared with physics) | `apps/api/app/services/law_binding/expression.py` (`to_tree`) |
 | The card | `apps/mobile/components/rich/CalculatorBlock.tsx` |
-| The evaluator twin | `apps/mobile/lib/formula/tree.ts` |
+| The evaluator twin | `apps/mobile/lib/money/formulaTree.ts` |
 | The slider | `apps/mobile/ui/controls/Slider.tsx` |
 
 ## Products are data

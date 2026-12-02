@@ -1,4 +1,4 @@
-import { fitImageToStage } from "@/lib/fitImageToStage";
+import { fitImageToStage } from "@/features/attachments/model/fitImageToStage";
 
 describe("fitImageToStage", () => {
   it("keeps a small photo at its own size instead of stretching it to the stage", () => {

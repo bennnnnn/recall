@@ -1,5 +1,5 @@
 {
-  "about": "Formula trees and their values, held by the server (apps/api/app/services/law_binding/expression.py, to_tree) and the phone (apps/mobile/lib/formula/tree.ts) to one result; null is no number. Written by the server test with UPDATE_FORMULA_TREE_FIXTURE=1; see docs/money.md.",
+  "about": "Formula trees and their values, held by the server (apps/api/app/services/law_binding/expression.py, to_tree) and the phone (apps/mobile/lib/money/formulaTree.ts) to one result; null is no number. Written by the server test with UPDATE_FORMULA_TREE_FIXTURE=1; see docs/money.md.",
   "cases": [
     {
       "id": "loan-payment-1pct",

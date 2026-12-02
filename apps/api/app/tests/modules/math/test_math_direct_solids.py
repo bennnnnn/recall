@@ -24,8 +24,8 @@ from app.services.workout import as_formula_heading
 _MATRIX = [
     ("cube side 3", "27", "54"),
     ("rectangular prism 2 by 3 by 4", "24", "52"),
-    ("cylinder radius 2 height 3", "37.7", "62.83"),
-    ("cone radius 3 height 4", "37.7", "75.4"),
+    ("cylinder radius 2 height 3", "37.70", "62.83"),
+    ("cone radius 3 height 4", "37.70", "75.40"),
     ("sphere radius 2", "33.51", "50.27"),
     ("square pyramid side 6 height 4", "48", "96"),
 ]
@@ -95,11 +95,12 @@ async def test_each_closed_solid_emits_one_exact_answer_without_model(
 @pytest.mark.parametrize(
     "query,answer",
     [
-        ("Please compute the volume of the cube with edge 0.5 m.", r"0.125\ \mathrm{m}^{3}"),
+        # 0.5³ = 0.125, to two places with a 5 rounded up (owner, 2026-12-02): a rounding now.
+        ("Please compute the volume of the cube with edge 0.5 m.", r"0.13\ \mathrm{m}^{3}"),
         ("What is the total surface area of a cube side 3 cm?", r"54\ \mathrm{cm}^{2}"),
         ("Find the volume of a cuboid 2 by 3 by 4 cm", r"24\ \mathrm{cm}^{3}"),
-        ("Find the volume of a cylinder with radius 2 m and height 3 m", r"37.7\ \mathrm{m}^{3}"),
-        ("Find the surface area of a cone radius 3 cm height 4 cm", r"75.4\ \mathrm{cm}^{2}"),
+        ("Find the volume of a cylinder with radius 2 m and height 3 m", r"37.70\ \mathrm{m}^{3}"),
+        ("Find the surface area of a cone radius 3 cm height 4 cm", r"75.40\ \mathrm{cm}^{2}"),
         ("Find the volume of a sphere radius .5 m", r"0.52\ \mathrm{m}^{3}"),
         (
             "Find the surface area of a square pyramid with side 6 cm and height 4 cm",
@@ -107,13 +108,14 @@ async def test_each_closed_solid_emits_one_exact_answer_without_model(
         ),
     ],
 )
-def test_units_and_existing_numeric_precision_are_preserved(query: str, answer: str) -> None:
+def test_units_are_preserved_and_measures_take_two_places(query: str, answer: str) -> None:
     verified = _verified(query)
     assert verified.canonical_answer == answer
     reply = maybe_direct_math_reply(verified, query)
     assert reply is not None
     assert "**Formula**" in as_formula_heading(reply) and "**Substitution**" in reply
-    card = rf"\approx {answer}" if re.search("cylinder|cone|sphere", query) else answer
+    rounded = re.search("cylinder|cone|sphere|edge 0.5", query)
+    card = rf"\approx {answer}" if rounded else answer
     assert reply.endswith(f"```answer\n{card}\n```\n")
 
 

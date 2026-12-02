@@ -12,7 +12,7 @@ from app.modules.physics.extractors.forces import _extract_force_intent
     [
         ("Find the area of a square side 3", "square", "9"),
         ("Find the perimeter of a square side 3", "square", "12"),
-        ("Find the diagonal of a square side 3", "square", "4.2426"),
+        ("Find the diagonal of a square side 3", "square", "4.24"),
         ("Find the critical points of x^3-3x", "calculus", "-1, 1"),
         ("Find the diameter of a circle radius 3", "circle", "6"),
         ("Find the area of a circle diameter 6", "circle", "28.27"),
@@ -20,7 +20,7 @@ from app.modules.physics.extractors.forces import _extract_force_intent
         (
             "Find the angles of a triangle with sides 3,4,5",
             "triangle_sides",
-            r"\approx 36.9°, \approx 53.1°, 90°",
+            r"\approx 36.87°, \approx 53.13°, 90°",
         ),
         ("Find the area of a triangle with sides 3,4,5", "triangle_sides", "6"),
         ("Find the perimeter of a triangle with sides 3,4,5", "triangle_sides", "12"),

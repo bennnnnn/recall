@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { GestureDetector, type GestureType } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from "react-native-reanimated";
 
-import type { ScanChromeInset } from "@/lib/math/scannerRegion";
+import type { ScanChromeInset } from "@/features/scanner/model/scannerRegion";
 import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
 import { Theme, useTheme } from "@/lib/theme/colors";
 

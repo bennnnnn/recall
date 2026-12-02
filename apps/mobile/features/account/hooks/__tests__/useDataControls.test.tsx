@@ -31,7 +31,7 @@ jest.mock("@/lib/api", () => ({
 jest.mock("@/lib/auth/apple", () => ({
   appleConsentForAccountDelete: () => mockAppleConsent(),
 }));
-jest.mock("@/lib/exportData", () => ({
+jest.mock("@/features/account/model/exportData", () => ({
   formatExportJsonForShare: (raw: string) => raw,
   shareAccountExport: (...args: unknown[]) => mockShare(...args),
 }));

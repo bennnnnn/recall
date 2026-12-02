@@ -22,7 +22,7 @@ import {
 } from "react-native-vision-camera-mlkit";
 import { createSynchronizable, scheduleOnRN } from "react-native-worklets";
 
-import { type ScanRegion, viewRegionToImageRegion } from "@/lib/math/scannerRegion";
+import { type ScanRegion, viewRegionToImageRegion } from "@/features/scanner/model/scannerRegion";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
 import { LIVE_READ_INTERVAL_MS, shouldReadFrame } from "@/features/scanner/model/frameThrottle";
 import { type LiveReadState, nextLiveRead } from "@/features/scanner/model/liveText";

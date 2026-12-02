@@ -11,6 +11,7 @@ import re
 from dataclasses import replace
 
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.services.number_text import DECIMAL
@@ -150,7 +151,11 @@ def _missing_leg(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | No
     square = c * c - a * a
     b = math.sqrt(square)
     exact = round(b) if abs(b - round(b)) < 1e-9 else None
-    answer = str(exact) if exact is not None else rf"\sqrt{{{_number(square)}}} \approx {b:.4g}"
+    answer = (
+        str(exact)
+        if exact is not None
+        else rf"\sqrt{{{_number(square)}}} \approx {format_geometry_decimal(b)}"
+    )
     lines.append(f"b = sqrt({_number(c)}^2 - {_number(a)}^2) = {answer}")
     working = render_workout(
         Workout(

@@ -1271,11 +1271,11 @@ in this list grows logic beyond its table, it leaves the list.
 | `modules/chat/prompt_constants/teaching.py` | 672 | Prompt copy (59% text), same rule |
 | `modules/chat/prompt_constants/routing.py` | 662 | Prompt copy (53% text), same rule; review if the functions pass 250 lines |
 | `modules/web_search/patterns.py` | 608 | Regex pattern table plus thin predicates; the phone twin is under ES-07 |
-| `lib/math/keyboardCatalog.ts` (phone) | 553 | Key and accessibility tables (321 lines of data) |
+| `lib/math/keyboard/catalog.ts` (phone) | 553 | Key and accessibility tables (321 lines of data) |
 | `lib/codeTokenize.ts` (phone) | 517 | Prism grammar registration: Metro needs about 47 literal `require`s in one module |
 | `lib/math/latexParse.ts` (phone) | 510 | One parser; ES-38 split its one long function |
 | `lib/math/layout.ts` (phone) | 533 | One layout algorithm; ES-38 split `measureSegment` and moved the tree checks out |
-| `lib/math/draftSlots.ts` (phone) | 566 | One draft-node parser and editor |
+| `lib/math/keyboard/draftSlots.ts` (phone) | 566 | One draft-node parser and editor |
 | `lib/physics/optics.ts` (phone) | 649 | One diagram's parsing and pure geometry; tested by `optics.test.ts` |
 | `lib/physics/circuit.ts` (phone) | 511 | One diagram's parsing and layout; tested by `circuit.test.ts` |
 

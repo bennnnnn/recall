@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { AuthScrollLayout } from "@/components/AuthScrollLayout";
+import { AuthScrollLayout } from "@/features/auth/components/AuthScrollLayout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAiConsentActions } from "@/features/auth/hooks/useAiConsentActions";
 import { needsAiDataConsent } from "@/features/auth/model/aiConsent";

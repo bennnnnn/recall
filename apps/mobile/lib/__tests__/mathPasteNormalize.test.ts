@@ -6,7 +6,7 @@ import {
   pastedDeltaLooksLikeMath,
   restoreCopiedFractions,
   shouldProbeClipboardForImagePaste,
-} from "@/lib/math/pasteNormalize";
+} from "@/lib/math/keyboard/pasteNormalize";
 
 describe("normalizePastedMath", () => {
   it("maps Unicode math glyphs to LaTeX and wraps $...$", () => {

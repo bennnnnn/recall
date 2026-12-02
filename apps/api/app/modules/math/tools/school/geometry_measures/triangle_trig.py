@@ -14,6 +14,7 @@ from app.modules.math.tools.school.geometry_measures.working import (
     _n,
     _Solved,
     _surd_answer,
+    given_degrees,
 )
 from app.services.workout import math_line
 
@@ -86,8 +87,8 @@ def _sine_rule(numbers: list[float], words: list[str]) -> _Solved | None:
     return _Solved(
         (
             math_line(f"{k} = {_n(known)}"),
-            math_line(f"{k.upper()} = {_degrees(known_angle)}"),
-            math_line(f"{t.upper()} = {_degrees(target_angle)}"),
+            math_line(f"{k.upper()} = {given_degrees(known_angle)}"),
+            math_line(f"{t.upper()} = {given_degrees(target_angle)}"),
         ),
         (math_line(t),),
         (
@@ -97,8 +98,8 @@ def _sine_rule(numbers: list[float], words: list[str]) -> _Solved | None:
         ),
         (
             math_line(
-                rf"{t} = \frac{{{_n(known)} \sin {_degrees(target_angle)}}}"
-                rf"{{\sin {_degrees(known_angle)}}}"
+                rf"{t} = \frac{{{_n(known)} \sin {given_degrees(target_angle)}}}"
+                rf"{{\sin {given_degrees(known_angle)}}}"
             ),
         ),
         # At exact angles a surd whose square is whole (4\sqrt{2}); otherwise the decimal.
@@ -155,7 +156,10 @@ def _right_angle_from_sides(numbers: list[float], words: list[str]) -> _Solved |
                 rf"\theta = \{function}^{{-1}}\left(\frac{{{_n(top)}}}{{{_n(bottom)}}}\right)"
             ),
         ),
-        _degrees(round(angle, 1)) if abs(angle - round(angle)) > 1e-9 else _degrees(round(angle)),
+        # The angle worked out, unrounded, and ≈ when the card rounds it (25.38° for 3/7).
+        (r"\approx " + _degrees(angle))
+        if abs(angle - round(angle)) > 1e-9
+        else _degrees(round(angle)),
     )
 
 
@@ -184,9 +188,9 @@ def _right_side_from_angle(numbers: list[float], words: list[str]) -> _Solved | 
         ("adjacent", "opposite"),
     }
     substitution = (
-        rf"\text{{{target}}} = {_n(value)}\{function} {_degrees(angle)}"
+        rf"\text{{{target}}} = {_n(value)}\{function} {given_degrees(angle)}"
         if multiply
-        else rf"\text{{{target}}} = \frac{{{_n(value)}}}{{\{function} {_degrees(angle)}}}"
+        else rf"\text{{{target}}} = \frac{{{_n(value)}}}{{\{function} {given_degrees(angle)}}}"
     )
     over = {
         "sin": ("opposite", "hypotenuse"),
@@ -194,7 +198,10 @@ def _right_side_from_angle(numbers: list[float], words: list[str]) -> _Solved | 
         "tan": ("opposite", "adjacent"),
     }[function]
     return _Solved(
-        (math_line(rf"\theta = {_degrees(angle)}"), math_line(rf"\text{{{known}}} = {_n(value)}")),
+        (
+            math_line(rf"\theta = {given_degrees(angle)}"),
+            math_line(rf"\text{{{known}}} = {_n(value)}"),
+        ),
         (math_line(rf"\text{{{target}}}"),),
         (
             math_line(

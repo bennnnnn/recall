@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useTranslation } from "react-i18next";
 
-import type { ScanHandle } from "@/lib/math/scannerRegion";
+import type { ScanHandle } from "@/features/scanner/model/scannerRegion";
 import { Radius } from "@/lib/theme/radius";
 import { Motion, useReduceMotion } from "@/lib/theme/motion";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";

@@ -1,4 +1,4 @@
-import type { MathKeyboardSymbol } from "@/lib/math/keyboardCatalog";
+import type { MathKeyboardSymbol } from "@/lib/math/keyboard/catalog";
 import { readGroup } from "@/lib/math/latexGroups";
 
 export type LatexGroup = { open: number; close: number };

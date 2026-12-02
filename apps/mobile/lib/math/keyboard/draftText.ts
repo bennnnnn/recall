@@ -2,12 +2,12 @@
  * What the composer's math preview draws, decided without React: whether a draft
  * or a sent message shows it, a run's label, and the size a script is drawn at.
  */
-import { textLooksLikeMath } from "@/lib/math/composerIntent";
-import type { DraftNode } from "@/lib/math/draftNodes";
+import { textLooksLikeMath } from "@/lib/math/keyboard/composerIntent";
+import type { DraftNode } from "@/lib/math/keyboard/draftNodes";
 import { SCRIPT_RATIO } from "@/lib/math/layout";
 import { latexNameKind } from "@/lib/math/latexNames";
 import { spokenFormula } from "@/lib/math/spokenFormula";
-import { isMostlyProsePaste } from "@/lib/math/pasteNormalize";
+import { isMostlyProsePaste } from "@/lib/math/keyboard/pasteNormalize";
 import {
   NATIVE_LITERAL_LEFT_BRACE_MARKER,
   NATIVE_LITERAL_RIGHT_BRACE_MARKER,

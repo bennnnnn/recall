@@ -9,7 +9,7 @@ import {
   readCommandPair,
   readDelimGroup,
   type LatexGroup,
-} from "@/lib/math/keyboardSymbols";
+} from "@/lib/math/keyboard/symbols";
 
 export type DraftNode =
   | { kind: "text"; start: number; end: number }
