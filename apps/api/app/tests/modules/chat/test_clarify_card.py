@@ -513,3 +513,25 @@ def test_a_plain_sentence_that_goes_on_is_left_as_prose(line: str) -> None:
     settled = settle_clarify_cards(text, allowed=True)
     assert line in settled
     assert "**" not in settled.split("```")[0]
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "**What will you mostly use it for?**",
+        "What will you mostly use it for?",
+        "🎯 What will you mostly use it for",
+    ],
+)
+def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
+    """The question stood above the card and again as its first question (QA walk, 2026-12-02)."""
+    card = (
+        '```clarify\n{"questions":[{"id":"use","label":"Use","question":'
+        '"What will you mostly use it for?","options":["School","Gaming"]}]}\n```'
+    )
+    out = settle_clarify_cards(f"Happy to help you pick one.\n\n{lead}\n\n{card}", allowed=True)
+    assert out.startswith("Happy to help you pick one.\n\n```clarify")
+    kept = settle_clarify_cards(
+        f"What will you mostly use it for? School needs a light one.\n\n{card}", allowed=True
+    )
+    assert kept.startswith("What will you mostly use it for? School needs a light one.")
