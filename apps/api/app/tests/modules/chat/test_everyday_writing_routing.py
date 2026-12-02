@@ -26,7 +26,7 @@ from app.modules.chat.prompt_constants.writing import (
 )
 from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.turn_reading.writing import draft_followup
-from app.modules.turn_reading.writing_kind import writing_request_kind
+from app.modules.turn_reading.writing_kind import writing_ask_start, writing_request_kind
 from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
 
 _TEXT_DRAFT = "```message\nHi Sam, I'm running about 15 minutes late. Sorry!\n```"
@@ -472,3 +472,26 @@ def test_opening_at_refuses_a_pattern_not_opened_on_a_caret() -> None:
     assert opening_at(re.compile(r"^ab")).match("xab", 1) is not None
     with pytest.raises(ValueError):
         opening_at(re.compile(r"ab"))
+
+
+@pytest.mark.parametrize(
+    ("text", "before"),
+    [
+        ("Write an email to my landlord about the broken heater", ""),
+        ("Can you draft a letter to my landlord? The heater is broken.", ""),
+        ("Proofread this: I have lived in Denver for 5 years", ""),
+        ("I'm a nurse in Denver. Can you write me a cover letter?", "I'm a nurse in Denver. "),
+        ("I'm vegan, can you write a polite message declining her invite?", "I'm vegan, "),
+        ("I'm a teacher and I need you to write a letter to parents", "I'm a teacher and "),
+        # No ask for writing: a habit, a plan of their own, a question about how to.
+        ("I text my mom every day", None),
+        ("I want to write a novel about my childhood", None),
+        ("I need to write an essay about climate change", None),
+        ("How do I write an email to my landlord? My heater is broken.", None),
+    ],
+)
+def test_where_a_line_first_asks_for_writing(text: str, before: str | None) -> None:
+    """Memory keeps no fact a request for writing hands over (``memory.grounding``): what
+    comes after the ask is its material, what comes before is the user's own word."""
+    at = writing_ask_start(text)
+    assert (None if at is None else text[:at]) == before

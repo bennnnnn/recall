@@ -6,6 +6,7 @@ import asyncio
 import logging
 from collections.abc import Callable
 from contextlib import AbstractAsyncContextManager
+from datetime import datetime
 from typing import Any
 from uuid import UUID
 
@@ -32,6 +33,7 @@ async def apply_memory_facts(
     memories: Any = memories_repo,
     expected_facts: dict[UUID, str] | None = None,
     manual_edit: bool = False,
+    edited_at: datetime | None = None,
     applied: list[str] | None = None,
     new_wins: bool = True,
     embed_timeout_seconds: float | None = None,
@@ -42,11 +44,11 @@ async def apply_memory_facts(
     active one again in other words replaces it; with ``new_wins`` False (the history
     scan, whose lines are older) the active one stays and the new one goes.
 
-    ``manual_edit`` marks writes the user asked for (a plain-words edit, a
-    "forget ..."). When they change or remove saved facts, the edit is stamped
-    in the same transaction so the history scan cannot bring the old facts back,
-    and a removed fact's past-chat snippets go with it. A background delete or
-    mute (extraction housekeeping, consolidation) keeps chat history.
+    ``manual_edit`` marks writes the user asked for (a plain-words edit, a "forget ...").
+    When they change or remove saved facts, the edit is stamped (at ``edited_at``, else
+    now) in the same transaction so no pass can bring the old facts back, and a removed
+    fact's past-chat snippets go with it. A background delete or mute (extraction
+    housekeeping, consolidation) keeps chat history.
 
     ``embed_timeout_seconds`` bounds the embedding step for a caller someone waits on: past
     it the facts keep their text and a later pass embeds them.
@@ -72,7 +74,7 @@ async def apply_memory_facts(
                 **({"applied": applied} if applied is not None else {}),
             )
             if manual_edit and any(write.op != "add" for write in writes):
-                await memories.note_manual_edit(session, user_id)
+                await memories.note_manual_edit(session, user_id, at=edited_at)
             touched_set = set(touched)
             backfill_left = max(0, settings.memory_embed_backfill_per_pass)
             for fact_id, text, has_vector, text_hash in await memories.list_embed_state(

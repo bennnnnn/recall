@@ -35,6 +35,7 @@ from app.modules.memory.locks import (
     keep_memory_write_lock,
     release_memory_write_lock,
     stop_keeping,
+    unless_user_waits,
 )
 from app.modules.memory.ops import importance_value, normalize_memory_text
 from app.modules.memory.slots import answered_slot
@@ -140,7 +141,15 @@ async def consolidate_user_memory_sections(
             if loaded is None:
                 return False
             expected, pairs, drops = loaded
-            summaries = [await _merged_summary(settings, pair) for pair in pairs]
+            # A forget the user waits on stops the merges: they run again later.
+            finished, merged = await unless_user_waits(
+                user_id,
+                _merged_summaries(settings, pairs),
+                after_seconds=settings.memory_pass_yield_seconds,
+            )
+            if not finished or merged is None:
+                return "skipped_lock"
+            summaries = merged
             await distinct_pairs.remember(
                 user_id,
                 (
@@ -167,6 +176,10 @@ async def consolidate_user_memory_sections(
     except Exception:
         logger.exception("Memory consolidation failed for user_id=%s", user_id)
         raise
+
+
+async def _merged_summaries(settings: Settings, pairs: list[_Pair]) -> list[str | None]:
+    return [await _merged_summary(settings, pair) for pair in pairs]
 
 
 async def _merged_summary(settings: Settings, pair: _Pair) -> str | None:

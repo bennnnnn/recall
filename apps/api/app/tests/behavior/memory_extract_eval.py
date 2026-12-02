@@ -26,6 +26,10 @@ small-talk skip, the model call, ``compose_writes``) and reads the facts it woul
   so a wrong one is counted on its own: ``slots`` lists ``[key, word, ...]`` entries, and a
   slotted fact is right only when an entry's key starts its slot and its words are in the
   fact ("favorite_colo" for favorite_color and favorite_colour). Any other is a wrong slot.
+- A saved fact is marked " [topic:<key>]" with the document it is filed under. ``topics``
+  lists ``[word, topic, ...]`` entries: a fact holding the word must be filed under one of
+  those topics ("User studies biology" is school work, never an interest). Any other is a
+  wrong topic.
 
 ``--extra`` adds cases of the same shape from a file kept outside the repo (a user's own
 chats are not committed).
@@ -46,6 +50,7 @@ CORPUS = Path(__file__).with_name("memory_extract_corpus.json")
 _CONCURRENCY = 6
 PRIVATE_MARK = " [private]"
 SLOT_MARK = re.compile(r" \[slot:([\w-]+)\]")
+TOPIC_MARK = re.compile(r" \[topic:([\w-]+)\]")
 
 
 @dataclass
@@ -58,6 +63,7 @@ class Case:
     optional: list[list[str]] = field(default_factory=list)
     normal: list[list[str]] = field(default_factory=list)
     slots: list[list[str]] = field(default_factory=list)
+    topics: list[list[str]] = field(default_factory=list)
 
 
 @dataclass
@@ -74,6 +80,8 @@ class Score:
     mislabelled: list[tuple[str, str]] = field(default_factory=list)
     slotted: int = 0
     wrong_slots: list[tuple[str, str]] = field(default_factory=list)
+    filed: int = 0
+    wrong_topics: list[tuple[str, str]] = field(default_factory=list)
 
     def add(self, other: Score) -> None:
         self.saved += other.saved
@@ -88,6 +96,8 @@ class Score:
         self.mislabelled.extend(other.mislabelled)
         self.slotted += other.slotted
         self.wrong_slots.extend(other.wrong_slots)
+        self.filed += other.filed
+        self.wrong_topics.extend(other.wrong_topics)
 
     def line(self, label: str) -> str:
         precision = self.right / self.saved if self.saved else 1.0
@@ -98,7 +108,8 @@ class Score:
             f"on its own row {self.alone}/{self.expected}, "
             f"{len(self.merged)} merged, {len(self.duplicates)} duplicates, "
             f"{len(self.mislabelled)} labelled private wrongly, "
-            f"{len(self.wrong_slots)} of {self.slotted} slots wrong"
+            f"{len(self.wrong_slots)} of {self.slotted} slots wrong, "
+            f"{len(self.wrong_topics)} of {self.filed} checked topics wrong"
         )
 
 
@@ -118,6 +129,7 @@ def _load(path: Path) -> list[Case]:
                 optional=item.get("optional", []),
                 normal=item.get("normal", []),
                 slots=item.get("slots", []),
+                topics=item.get("topics", []),
             )
         )
     return cases
@@ -134,9 +146,23 @@ def _slot_right(case: Case, text: str, slot: str) -> bool:
     )
 
 
+def _score_topics(case: Case, marked: list[str], score: Score) -> None:
+    for text in marked:
+        found = TOPIC_MARK.search(text)
+        plain = TOPIC_MARK.sub("", SLOT_MARK.sub("", text))
+        entries = [entry for entry in case.topics if entry and _matches(plain, entry[:1])]
+        if found is None or not entries:
+            continue
+        score.filed += 1
+        if not any(found.group(1) in entry[1:] for entry in entries):
+            score.wrong_topics.append((case.id, text))
+
+
 def score_case(case: Case, marked: list[str]) -> Score:
+    score = Score(saved=len(marked), expected=len(case.expect))
+    _score_topics(case, marked, score)
+    marked = [TOPIC_MARK.sub("", text) for text in marked]
     saved = [SLOT_MARK.sub("", text) for text in marked]
-    score = Score(saved=len(saved), expected=len(case.expect))
     for text, plain in zip(marked, saved, strict=True):
         found = SLOT_MARK.search(text)
         if found is None:
@@ -173,6 +199,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     from app.modules.memory import llm as memory_llm
     from app.modules.memory.extraction_workflow import _small_talk
     from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
+    from app.modules.memory.topics import FALLBACK_TOPIC, TYPE_DEFAULT_TOPIC
 
     lines = extract_backlog.format_user_memory_transcript(case.lines)
     asks = Asks.of(lines)
@@ -216,6 +243,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         write.text
         + ("" if (write.sensitivity or "normal") == "normal" else PRIVATE_MARK)
         + (f" [slot:{write.slot}]" if write.slot else "")
+        + f" [topic:{write.topic or TYPE_DEFAULT_TOPIC.get(write.type, FALLBACK_TOPIC)}]"
         for write in writes
         if write.op in {"add", "update", "supersede"}
     ]
@@ -250,6 +278,8 @@ def _report(label: str, cases: list[Case], runs: list[dict[str, list[str]]], sho
             print(f"  private {case_id}: {text}")
         for case_id, text in total.wrong_slots:
             print(f"  slot {case_id}: {text}")
+        for case_id, text in total.wrong_topics:
+            print(f"  topic {case_id}: {text}")
 
 
 async def main() -> None:

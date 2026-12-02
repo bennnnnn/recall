@@ -27,6 +27,14 @@ class MemorySettings(BaseModel):
     # before its reply (``memory.chat_command``); past it the user's own words name the
     # facts. The reply waits on it, so it is short.
     memory_chat_command_model_seconds: float = 5.0
+    # How long that line waits for the memory write lock while a background pass holds it
+    # (the last turn's extraction, a new account's history scan). A pass's model call gives
+    # way once the line has waited ``memory_pass_yield_seconds``, and no background writer
+    # takes the lock while it waits (``memory.locks``), so only a pass already writing
+    # can keep it longer; past this the reply says memory couldn't be changed. A forget
+    # that waited 3 s met a 10-20 s pass and left the fact saved (pre-launch test S7).
+    memory_chat_command_lock_seconds: float = 15.0
+    memory_pass_yield_seconds: float = 3.0
     # The edit's facts are embedded within this or left for a later pass's backfill
     # (``memory_embed_backfill_per_pass``): their text is already saved.
     memory_instruct_embed_seconds: int = 10

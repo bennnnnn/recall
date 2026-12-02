@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -520,3 +521,40 @@ def test_a_pair_judged_two_things_is_no_pair_again():
     facts = [_fact(memory_type="fact", text=_PEANUT), _fact(memory_type="fact", text=_SHELLFISH)]
     assert len(duplicate_pairs(facts)) == 1
     assert duplicate_pairs(facts, distinct={pair_key(_SHELLFISH, _PEANUT)}) == []
+
+
+async def test_consolidation_gives_way_to_a_waiting_forget():
+    """S7: a chat "forget …" waits on the lock this pass holds; its merges stop, write
+    nothing, and run again later."""
+    from app.modules.memory import locks
+
+    user_id = uuid4()
+    keep = _fact(text="Bini is a developer at Hooh.")
+    extra = _fact(text="Bini is a developer at Hooh now.")
+    extra.last_confirmed_at = datetime(2026, 1, 1, tzinfo=UTC)
+    keep.last_confirmed_at = datetime(2026, 6, 1, tzinfo=UTC)
+
+    async def slow_merge(*_args, **_kwargs):
+        await asyncio.sleep(30)
+
+    await locks.note_user_write_waiting(user_id)
+    apply = AsyncMock()
+    _, session_locals = _consolidation_sessions()
+    with (
+        patch("app.modules.memory.consolidation_workflow.SessionLocal", side_effect=session_locals),
+        patch(
+            "app.modules.memory.consolidation_workflow.memories_repo.list_for_user",
+            AsyncMock(return_value=[keep, extra]),
+        ),
+        patch(
+            "app.modules.memory.consolidation_workflow.memory_llm.merge_memory_section",
+            slow_merge,
+        ),
+        patch("app.modules.memory.consolidation_workflow.apply_memory_facts", apply),
+    ):
+        outcome = await consolidate_user_memory_sections(
+            Settings(memory_pass_yield_seconds=0), user_id=user_id
+        )
+
+    assert outcome == "skipped_lock"
+    apply.assert_not_awaited()

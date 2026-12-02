@@ -5,6 +5,7 @@ removed; it works under the spend cap; a "remember" at the cap says memory is fu
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -65,6 +66,8 @@ def _memory(rows, *, model=None, lock="token"):
     take = (
         AsyncMock(side_effect=RedisUnavailableError())
         if lock == "down"
+        else AsyncMock(side_effect=lock)
+        if isinstance(lock, list)
         else AsyncMock(return_value=lock)
     )
     with (
@@ -73,17 +76,19 @@ def _memory(rows, *, model=None, lock="token"):
         patch.object(chat_command, "apply_memory_facts", AsyncMock(side_effect=apply)) as applied,
         patch.object(chat_command.locks, "take_memory_write_lock", take),
         patch.object(chat_command.locks, "release_memory_write_lock", AsyncMock()),
+        patch.object(chat_command.memories_repo, "note_manual_edit", AsyncMock()) as stamped,
         patch.object(chat_command, "LOCK_WAIT_SECONDS", 0),
         patch.object(
             chat_command.memory_llm, "instruct_memory", AsyncMock(return_value=model)
         ) as instruct,
     ):
+        applied.stamped = stamped
         yield applied, instruct
 
 
-async def _run(line: str, **kwargs):
+async def _run(line: str, *, wait: float = 0.0, **kwargs):
     return await chat_command.apply_chat_command(
-        Settings(), _user(), line, chat_id=uuid4(), **kwargs
+        Settings(memory_chat_command_lock_seconds=wait), _user(), line, chat_id=uuid4(), **kwargs
     )
 
 
@@ -190,3 +195,69 @@ async def test_the_model_reads_no_unasked_private_fact_with_the_switch_off(impor
     texts = [fact["text"] for fact in instruct.await_args.kwargs["existing_facts"]]
     assert (_ALLERGY in texts) is shown
     assert _JOB in texts
+
+
+_SAID_AT = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+_CUTOFF = _SAID_AT - timedelta(microseconds=1)
+
+
+async def test_a_forget_waits_for_the_last_turns_pass_and_then_forgets():
+    """S7: "remember …", then "forget that" while the remember turn's pass held the lock.
+    The line waits for it, marked as waiting so background writers step aside, then
+    forgets; it gave up after 3 s and said it couldn't."""
+    waiting, cleared = AsyncMock(), AsyncMock()
+    busy = [None, None, None, "token"]
+    with (
+        _memory([_row(_REACT)], model=_ops(("delete", _REACT)), lock=busy) as (_applied, _),
+        patch.object(chat_command.locks, "note_user_write_waiting", waiting),
+        patch.object(chat_command.locks, "clear_user_write_waiting", cleared),
+    ):
+        done = await _run("forget that I use React", wait=5.0)
+    assert done is not None and (done.outcome, done.facts) == ("removed", (_REACT,))
+    assert waiting.await_count == 3
+    cleared.assert_awaited_once()
+
+
+async def test_a_forget_past_its_wait_is_unavailable_and_stops_waiting():
+    cleared = AsyncMock()
+    with (
+        _memory([_row(_REACT)], model=_ops(("delete", _REACT)), lock=None) as (applied, _),
+        patch.object(chat_command.locks, "clear_user_write_waiting", cleared),
+    ):
+        done = await _run("forget that I use React", wait=0.05)
+    assert done is not None and done.outcome == "unavailable"
+    applied.assert_not_awaited()
+    cleared.assert_awaited_once()
+
+
+async def test_a_forget_stamps_the_edit_just_before_its_own_line():
+    """No pass reads the "remember …" line before it again; the forget's own line is."""
+    with _memory([_row(_REACT)], model=_ops(("delete", _REACT))) as (applied, _):
+        await _run("forget that I use React", said_at=_SAID_AT)
+    assert applied.await_args.kwargs["edited_at"] == _CUTOFF
+
+
+@pytest.mark.parametrize(
+    ("line", "said_at", "stamp"),
+    [
+        # The fact isn't saved yet (the remember turn's pass gave way, or has not run):
+        # the cut-off keeps it from ever being saved.
+        ("forget that I live in Paris", _SAID_AT, _CUTOFF),
+        # The line's time unknown: the edit is stamped now.
+        ("forget that I live in Paris", None, None),
+    ],
+)
+async def test_a_forget_that_finds_nothing_still_cuts_off_the_lines_before_it(line, said_at, stamp):
+    with _memory([_row(_JOB)], model=_ops()) as (applied, _):
+        done = await _run(line, said_at=said_at)
+    assert done is not None and done.outcome == "nothing"
+    applied.assert_not_awaited()
+    applied.stamped.assert_awaited_once()
+    assert applied.stamped.await_args.kwargs["at"] == stamp
+
+
+async def test_a_mute_that_finds_nothing_cuts_off_nothing():
+    with _memory([_row(_JOB)], model=_ops()) as (applied, _):
+        done = await _run("stop mentioning my car", said_at=_SAID_AT)
+    assert done is not None and done.outcome == "nothing"
+    applied.stamped.assert_not_awaited()

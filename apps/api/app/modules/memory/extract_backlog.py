@@ -227,7 +227,6 @@ async def expand_memory_extract_transcript(
     chat_id: UUID,
     fallback_transcript: str,
     newer_than: datetime | None = None,
-    own_line_id: UUID | None = None,
 ) -> PassLines:
     """The unread lines, and the cursor the caller stamps once the model pass succeeds.
 
@@ -236,9 +235,10 @@ async def expand_memory_extract_transcript(
     ``newer_than`` is the user's last hand edit to memory: no line written before it is
     read, as in the history scan. A cursor gone (Redis lost it, or its 60 days ran out)
     read the chat's last lines again, and a fact the user had deleted came back (pre-launch
-    review H4). ``own_line_id`` is the turn's own line, read even when it is older: a
-    "forget …" deleted before the reply (``chat_command``) stamps the edit after the line
-    that asked for it.
+    review H4). A "forget …" done before its reply (``chat_command``) stamps the edit just
+    before its own line, so that line is read and every line before it is not: the turn's
+    own line was read whatever its age, and a "remember …" pass that gave way to a
+    "forget that" read its line again and saved the fact back (pre-launch test S7).
     """
     after_created_at, after_id = await _read_cursor(user_id, chat_id)
     try:
@@ -248,7 +248,6 @@ async def expand_memory_extract_transcript(
             after_created_at=after_created_at,
             after_id=after_id,
             newer_than=newer_than,
-            keep_id=own_line_id,
             limit=_MEMORY_EXTRACT_BACKLOG,
         )
     except Exception:

@@ -452,3 +452,31 @@ def is_writing_deliverable_request(text: str) -> bool:
 def is_email_or_message_request(text: str) -> bool:
     """True only when recipient/profile context can improve a direct draft."""
     return writing_request_kind(text) in {"email", "message"}
+
+
+# Where a clause may open: the line's start, after a sentence's end or a comma, colon,
+# semicolon or dash, or after "and", "so", "but" ("my heater is broken so write my
+# landlord an email").
+_CLAUSE_OPENING = re.compile(r"(?:^|[.!?,;:\u2013\u2014-]\s+|\s(?:and|so|but)\s+)", re.IGNORECASE)
+# "I want to write a novel", "I need to write an essay": the user's own plan, which asks
+# the assistant for nothing ("I need you to write …" does).
+_OWN_PLAN = re.compile(r"i (?:want|need|have|plan|hope|'d like|would like) to\b", re.IGNORECASE)
+
+
+def writing_ask_start(text: str) -> int | None:
+    """Where ``text`` (a ``collapse_ws`` text) first asks for something written: the start
+    of the first clause that opens a writing command ("can you write my landlord an
+    email", "help me draft a letter", "proofread this:"), or None when none does.
+
+    What comes after it is the writing's material ("… about the broken heater in my
+    flat"); what comes before is the user speaking for themselves ("I'm a nurse, write me
+    a cover letter"). "I text my mom every day" opens no command, and "I want to write a
+    novel" is a plan of theirs."""
+    rest = _Rest(text)
+    for opening in _CLAUSE_OPENING.finditer(text):
+        at = opening.end()
+        if at >= len(text) or _OWN_PLAN.match(text, at):
+            continue
+        if _starts_direct_writing_request(rest, at):
+            return at
+    return None
