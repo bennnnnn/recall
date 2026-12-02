@@ -50,3 +50,18 @@ async def test_other_rectangle_measurements_keep_their_existing_answers(query, a
     assert verified is not None and verified.canonical_fence is not None
     assert verified.canonical_answer == answer
     assert verified.canonical_fence["show_angle"] is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("query", "label"),
+    [
+        ("rectangle 4 x 3 cm diagonal angle", "36.87°"),  # the card rule, never 36.9°
+        ("rectangle 5 x 5 cm diagonal angle", "45°"),  # a whole angle stays whole
+    ],
+)
+async def test_rectangle_angle_label_follows_the_card_rule(query: str, label: str) -> None:
+    """The server's label agrees with the phone's (``lib/math/roundingRule.ts``)."""
+    _, verified = await build_math_augmentation(query, Settings(math_tools_enabled=True))
+    assert verified is not None and verified.canonical_fence is not None
+    assert verified.canonical_fence["labels"]["angle"] == label
