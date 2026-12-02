@@ -641,12 +641,16 @@ def _exactly(card: ReplyCard, value: FormalValue, asked: Precision) -> bool:
 
 
 def _checked_value(written: str, value: FormalValue) -> str:
-    """The card's own value, checked, as the reply wrote it; a sum of money of whole cents
-    that the card states to the cent or less is written in its currency to the cent
+    """The card's own value, checked, as the reply wrote it; a sum of money of whole cents,
+    or any from ten cents up, is written in its currency to the cent
     (``formal.money``) under the card's own label: "$4" is "$4.00". A card of less than a
     cent ("$0.004") or one rounded as asked ("$36" to the nearest dollar) keeps its own."""
     from app.services.formal.money import currency_mark, whole_cents
+    from app.services.rounding_rule import SMALL_BELOW
 
-    if currency_mark(value.unit) is not None and whole_cents(value.value):
+    # From ten cents up every sum is the server's to the cent ($10,440.125 is ≈ $10,440.13;
+    # owner, 2026-12-02); below, only whole cents ($0.004 keeps its own).
+    money = currency_mark(value.unit) is not None
+    if money and (whole_cents(value.value) or abs(value.value) >= SMALL_BELOW):
         return f"{_card_label(written)}{value.card_value}"
     return answer_fence_value(written)

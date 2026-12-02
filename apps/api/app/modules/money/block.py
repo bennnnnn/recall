@@ -9,6 +9,8 @@ the earlier reply's numbers and was off by dollars (live, 2026-10-25).
 
 from __future__ import annotations
 
+from functools import partial
+
 from app.modules.money.catalog import Product
 from app.modules.money.numbers import day_text, money_text, percent_text
 from app.modules.money.periods import FREQUENCIES, rate_words
@@ -150,20 +152,25 @@ def money_block(
         lines.append(MONEY_FOLLOW_UP.format(changes="; ".join(_changes(request, worked))))
     if request.guessed and request.price is not None:
         what = "down payment" if request.guessed == "down" else "loan"
-        lines.append(MONEY_GUESSED.format(what=what, price=money_text(request.price)))
+        lines.append(
+            MONEY_GUESSED.format(what=what, price=money_text(request.price, request.currency))
+        )
     if request.currency:
         lines.append(f"Currency: {request.currency}.")
+    cash = partial(money_text, currency=request.currency)
     if request.price is not None and request.down is not None and not request.changed:
         lines.append(
-            f"Price {money_text(request.price)}; down payment {money_text(request.down)}; "
-            f"so the amount borrowed is {money_text(worked.values['amount'])}."
+            f"Price {cash(request.price)}; down payment {cash(request.down)}; "
+            f"so the amount borrowed is {cash(worked.values['amount'])}."
         )
-    lines.append("Inputs: " + "; ".join(_inputs(product, worked, request.proposed)) + ".")
-    lines.append("Results: " + "; ".join(_outputs(product, worked)) + ".")
+    lines.append(
+        "Inputs: " + "; ".join(_inputs(product, worked, request.proposed, request.currency)) + "."
+    )
+    lines.append("Results: " + "; ".join(_outputs(product, worked, request.currency)) + ".")
     if product.basis:
         lines.append(product.basis)
     if product.family == "afford" and request.price is not None:
-        lines.append(MONEY_PRICE_ASKED.format(price=money_text(request.price)))
+        lines.append(MONEY_PRICE_ASKED.format(price=money_text(request.price, request.currency)))
     stand_in = _stand_in(request, average)
     assumed_rate = rate_name(product) in worked.assumed
     if stand_in and assumed_rate:
@@ -195,11 +202,11 @@ def _changes(request: MoneyRequest, worked: Worked) -> list[str]:
     product = request.product
     changes = []
     for name in request.changed:
-        value = _value_text(name, worked.values[name], product)
+        value = _value_text(name, worked.values[name], product, request.currency)
         if name == "amount" and request.down is not None and request.price is not None:
             changes.append(
-                f"a down payment of {money_text(request.down)} off the price "
-                f"{money_text(request.price)}, so the amount borrowed is {value}"
+                f"a down payment of {money_text(request.down, request.currency)} off the price "
+                f"{money_text(request.price, request.currency)}, so the amount borrowed is {value}"
             )
         else:
             changes.append(f"{_INPUT_WORDS.get(name, name)} {value}")
@@ -225,19 +232,21 @@ def _rates_line(request: MoneyRequest, average: MarketRate | None) -> str:
     return f"{line} {stand_in}" if stand_in else line
 
 
-def _value_text(name: str, value: float, product: Product) -> str:
+def _value_text(name: str, value: float, product: Product, currency: str = "") -> str:
     item = product.input(name)
     if item is not None and item.format == "percent":
         return percent_text(value)
     if item is not None and item.format in ("years", "months"):
         return f"{value:g}"
-    return money_text(value)
+    return money_text(value, currency)
 
 
-def _inputs(product: Product, worked: Worked, proposed: tuple[str, ...] = ()) -> list[str]:
+def _inputs(
+    product: Product, worked: Worked, proposed: tuple[str, ...] = (), currency: str = ""
+) -> list[str]:
     parts = []
     for item in product.inputs:
-        value = _value_text(item.name, worked.values[item.name], product)
+        value = _value_text(item.name, worked.values[item.name], product, currency)
         text = f"{_INPUT_WORDS.get(item.name, item.name)} {value}"
         if item.name in worked.assumed:
             text += " (assumed: the user did not say)"
@@ -264,7 +273,7 @@ def _payments(worked: Worked) -> int:
     return int(worked.settings.get("payments", worked.product.settings.get("payments", 12)))
 
 
-def _outputs(product: Product, worked: Worked) -> list[str]:
+def _outputs(product: Product, worked: Worked, currency: str = "") -> list[str]:
     parts = []
     for item in product.outputs:
         value = worked.outputs.get(item.name)
@@ -276,7 +285,7 @@ def _outputs(product: Product, worked: Worked) -> list[str]:
         elif item.format == "months":
             parts.append(f"{words} {value:.1f}")
         else:
-            parts.append(f"{words} {money_text(value)}")
+            parts.append(f"{words} {money_text(value, currency)}")
     return parts
 
 
@@ -287,14 +296,17 @@ def standing_block(
     product = worked.product
     kind = " ".join(word for word in (request.variant, product.key.replace("_", " ")) if word)
     lines = [f"{MONEY_STANDING_HEADER}: {kind}.", MONEY_STANDING.format(kind=kind)]
+    cash = partial(money_text, currency=request.currency)
     if request.price is not None and request.down is not None:
-        lines.append(f"Price {money_text(request.price)}; down payment {money_text(request.down)}.")
+        lines.append(f"Price {cash(request.price)}; down payment {cash(request.down)}.")
     if request.currency:
         lines.append(f"Currency: {request.currency}.")
-    lines.append("Inputs: " + "; ".join(_inputs(product, worked)) + ".")
-    lines.append("Results: " + "; ".join(_outputs(product, worked)) + ".")
+    lines.append("Inputs: " + "; ".join(_inputs(product, worked, currency=request.currency)) + ".")
+    lines.append("Results: " + "; ".join(_outputs(product, worked, request.currency)) + ".")
     for term, outputs in others.items():
         at = Worked(product, worked.values, (), dict(outputs), worked.settings, worked.rate_per)
         words = _INPUT_WORDS.get(term_name(product) or "", "term")
-        lines.append(f"With {words} {term:g}: " + "; ".join(_outputs(product, at)) + ".")
+        lines.append(
+            f"With {words} {term:g}: " + "; ".join(_outputs(product, at, request.currency)) + "."
+        )
     return "\n".join(lines)

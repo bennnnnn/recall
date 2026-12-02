@@ -60,7 +60,6 @@ def test_each_number_on_a_card_follows_the_rule(value: str, shown: str) -> None:
     "value",
     [
         "\\mathrm{pH} = 2.874",  # a pH's decimals are its concentration's figures
-        "\\$1,234.567",  # money, to the cent as written
         "x = \\frac{1}{3}",  # exact
         "3/4",
         "x^2 + 2.5x",  # an expression
@@ -68,6 +67,11 @@ def test_each_number_on_a_card_follows_the_rule(value: str, shown: str) -> None:
 )
 def test_what_is_no_plain_value_is_left_as_written(value: str) -> None:
     assert card_numbers(_card(value), Precision()) == _card(value)
+
+
+def test_money_is_written_to_the_cent_with_its_thousands_grouped() -> None:
+    """Money is no plain value: the money writer's rule, to the cent, ``{,}`` in TeX."""
+    assert card_numbers(_card("\\$1,234.567"), Precision()) == _card("\\$1{,}234.57")
 
 
 def test_the_precision_asked_is_the_card_s() -> None:

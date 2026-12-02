@@ -170,14 +170,14 @@ def test_a_down_payment_after_the_loan_comes_off_its_amount() -> None:
             "60k at 6 percent",
             "down",
             340000,
-            "**Read as:** 60,000 is the down payment on the 400,000 price, so the loan is "
-            "340,000. If 60,000 is the loan, say so.",
+            "**Read as:** 60,000.00 is the down payment on the 400,000.00 price, so the loan "
+            "is 340,000.00. If 60,000.00 is the loan, say so.",
         ),
         (
             "320k at 6%",
             "loan",
             320000,
-            "**Read as:** 320,000 is the loan on the 400,000 price. If it is the down "
+            "**Read as:** 320,000.00 is the loan on the 400,000.00 price. If it is the down "
             "payment, say so.",
         ),
     ],
@@ -273,9 +273,9 @@ async def test_the_live_house_line_is_worked_with_its_reading(monkeypatch) -> No
     )
     assert turn is not None and turn.worked is not None
     assert round(turn.worked.outputs["payment"] or 0, 2) == 2038.47
-    assert "Take the amount given as the down payment on the 400,000 price" in turn.block
+    assert "Take the amount given as the down payment on the 400,000.00 price" in turn.block
     reply = await service.finish_money_reply(turn, "About $2,038.47 a month.", Settings())
-    assert "**Read as:** 60,000 is the down payment" in reply
+    assert "**Read as:** 60,000.00 is the down payment" in reply
     assert reply.index("**Read as:**") < reply.index("```calculator")
 
 
@@ -288,3 +288,13 @@ async def test_the_ambiguous_house_line_is_no_money_turn(monkeypatch) -> None:
         "150k at 6 percent", Settings(), None, user=None, location=None, earlier=[(HOUSE,)]
     )
     assert turn is None
+
+
+def test_a_yen_reading_is_written_whole() -> None:
+    """Review (#2702): every money line takes the request's currency, so yen has no cents."""
+    from dataclasses import replace
+
+    request = purchase_request("60k at 6 percent", (HOUSE,))
+    assert request is not None
+    note = reading_note(replace(request, currency="JPY"))
+    assert note is not None and "60,000 is the down payment" in note and ".00" not in note

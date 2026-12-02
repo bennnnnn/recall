@@ -13,17 +13,22 @@ describe("numberFormat", () => {
 });
 
 describe("formatCalculatorValue", () => {
-  it("prints money to the cent when it has cents, whole when it is whole", () => {
+  it("prints money to the cent, thousands grouped", () => {
     expect(formatCalculatorValue(964.9185613395013, "money", en)).toBe("$964.92");
-    expect(formatCalculatorValue(300000, "money", en)).toBe("$300,000");
+    expect(formatCalculatorValue(300000, "money", en)).toBe("$300,000.00");
     expect(formatCalculatorValue(47370.68, "money", en)).toBe("$47,370.68");
     expect(formatCalculatorValue(23761.435, "money", en)).toBe("$23,761.44");
-    // Rounded to the cent first, a 5 up: whole or not is read after (review, #2693).
+    // Rounded to the cent, a 5 up (review, #2693).
     expect(formatCalculatorValue(10000.005, "money", en)).toBe("$10,000.01");
-    expect(formatCalculatorValue(1234.995, "money", en)).toBe("$1,235");
+    expect(formatCalculatorValue(1234.995, "money", en)).toBe("$1,235.00");
     // Yen has no minor unit.
     expect(formatCalculatorValue(98765.43, "money", { ...en, currency: "JPY" })).toBe("¥98,765");
-    expect(formatCalculatorValue(500, "money", en)).toBe("$500");
+    // Rounded once, to the yen: never to the cent first (91962.4965 is ¥91,962; review, #2702).
+    expect(formatCalculatorValue(91962.4965, "money", { ...en, currency: "JPY" })).toBe("¥91,962");
+    expect(formatCalculatorValue(1500.4999, "money", { ...en, currency: "JPY" })).toBe("¥1,500");
+    expect(formatCalculatorValue(500, "money", en)).toBe("$500.00");
+    // A 0% loan's interest of -1e-12 (review, #2702).
+    expect(formatCalculatorValue(-1e-12, "money", en)).toBe("$0.00");
   });
 
   it("uses the app's language and the fence's currency", () => {

@@ -139,7 +139,7 @@ async def test_money_off_no_block() -> None:
 
 
 _FULL = "**Read as:**"
-_SHORT = "If 60,000 is the loan, not the down payment, say so."
+_SHORT = "If 60,000.00 is the loan, not the down payment, say so."
 
 
 @pytest.mark.parametrize(

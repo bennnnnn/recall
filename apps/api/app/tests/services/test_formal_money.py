@@ -72,6 +72,13 @@ def test_a_currency_is_held_to_the_question(
         (0.5142857142857, "₹", "\\approx ₹0.51"),
         # A mark with a TeX special in it is written out.
         (4.0, "R$", "4.00\\ \\text{R\\$}"),
+        # Ten cents up: to the cent, grouped, ≈ where it rounds (owner, 2026-12-02).
+        (10440.125, "$", "\\approx \\$10{,}440.13"),
+        (279866336 * 1.15, "$", "\\$321{,}846{,}286.40"),  # exact, whatever the float
+        # Yen has no cents; a ¥ amount with cents is the yuan's (review, #2702).
+        (1500.0, "¥", "¥1{,}500"),
+        (7.5, "¥", "¥7.50"),
+        (1500.4, "JPY", "\\approx 1{,}500\\ \\text{JPY}"),
     ],
 )
 def test_a_sum_of_money_is_shown_to_the_cent(value: float, mark: str, shown: str) -> None:
