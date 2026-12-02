@@ -26,6 +26,12 @@ from app.services.rounding_rule import RULE
             "verified: false\nP = -12.50\\,\\mathrm{USD}",
         ),
         ("verified: false\nA = 414.5\\ \\text{birr}", "verified: false\nA = 414.50\\ \\text{birr}"),
+        # The sign before the amount (live: "$\\text{final}_{price} = \\$32.4$").
+        (
+            "verified: false\n$\\text{final}_{\\text{price}} = \\$32.4$",
+            "verified: false\n$\\text{final}_{\\text{price}} = \\$32.40$",
+        ),
+        ("verified: false\n€7.125", "verified: false\n€7.13"),
     ],
 )
 def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
@@ -40,6 +46,9 @@ def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
         "verified: false\n0.004\\,\\mathrm{USD}",  # below ten cents keeps its figures
         "verified: false\nv = 12.5\\,\\mathrm{m/s}",  # not money
         "verified: false\nx = 12.5",
+        "verified: false\n\\$4.00",
+        "verified: false\n\\$0.004",
+        "verified: false\n\\$12",
     ],
 )
 def test_other_cards_stay(body: str) -> None:

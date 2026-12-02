@@ -10,6 +10,8 @@ show as next to nothing (a sheet of paper at 0.004 USD, ``rounding_rule.SMALL_BE
 
 from __future__ import annotations
 
+import re
+
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
 from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import answer_header_and_value
@@ -28,12 +30,27 @@ def _to_the_cent(number: Number) -> bool:
     return number.places not in (None, 0, PLACES) and abs(number.value) >= SMALL_BELOW
 
 
+# An amount after its currency's sign: "\\$32.4", "€7.125" (the sign before the number).
+_SIGNED_AMOUNT = re.compile(r"(?P<sign>\\\$|[€£¥₹])[ \t]*(?P<amount>\d+\.\d+)(?![\d.])")
+
+
+def _amount_to_the_cent(match: re.Match[str]) -> str:
+    amount = match["amount"]
+    places = len(amount.partition(".")[2])
+    if places == PLACES or float(amount) < SMALL_BELOW:
+        return match.group(0)
+    return f"{match['sign']}{format_places(amount, PLACES)}"
+
+
 def money_to_the_cent(body: str) -> str:
     """``body`` with each sum of money written to the cent, or as it was when the card is
     not money alone or is already to the cent."""
     headers, value = answer_header_and_value(body)
     if not value or "\n" in value:
         return body
+    if _SIGNED_AMOUNT.search(value):
+        card = _SIGNED_AMOUNT.sub(_amount_to_the_cent, value)
+        return "\n".join([*headers, card]) + ("\n" if body.endswith("\n") else "")
     read = read_verified_value(body)
     written = list(WRITTEN_NUMBER.finditer(value))
     if read is None or not read.numbers or len(written) != len(read.numbers):
