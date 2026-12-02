@@ -26,6 +26,16 @@ _AMPLITUDE = var(
 )
 # A spring's stretch; its amplitude is the stretch at the turning point (``labels``).
 _EXTENSION = var("x", "x", "meter", words=("amplitude",))
+# An energy balance names a later state, not the stretch stated: conservation and the
+# work-energy theorem (the energy extractor's sentences, ``extractors.oscillations``).
+ENERGY_BALANCE = (
+    "conservation of energy",
+    "mechanical energy",
+    "energy is conserved",
+    "work-energy",
+    "work energy theorem",
+    "net work",
+)
 # A spring's stretch or compression, as a question names it.
 _STRETCH_WORDS = (
     "compressed",
@@ -139,8 +149,17 @@ SPECS: tuple[FormulaSpec, ...] = (
             inputs=(frozenset({"k", "x"}),),
             cues=("spring", "elastic"),
             # One spring's energy: springs joined in parallel or series store another (review
-            # of #2678: two 200 N/m springs in parallel were carded 1 J for 2 J).
-            excludes=("springs", "parallel", "series"),
+            # of #2678: two 200 N/m springs in parallel were carded 1 J for 2 J). Its stated
+            # stretch only: an energy balance or a later state ("back at its natural length")
+            # asks another (review of #2678: a checked 1 J for 0 J).
+            excludes=(
+                "springs",
+                "parallel",
+                "series",
+                *ENERGY_BALANCE,
+                "natural length",
+                "equilibrium",
+            ),
             nonnegative=True,
         ),
     ),

@@ -60,5 +60,12 @@
   "prompt": "Two springs, each 200 N/m, in series are stretched 0.1 m; find the elastic potential energy.",
   "expect": "decline",
   "note": "k_eq = 100 N/m: 0.5 J. One spring's law gives 1 J (review of #2678); declined to the model."
+ },
+ {
+  "id": "qa1201-spring-07",
+  "area": "qa_2026_12_01",
+  "prompt": "A spring with k = 200 N/m is compressed 0.1 m and released. Using conservation of energy, find the elastic potential energy when the spring is back at its natural length.",
+  "expect": "decline",
+  "note": "0 J at the natural length. The spring law bound the starting compression and carded a checked 1 J (review of #2678); declined to the model."
  }
 ]
