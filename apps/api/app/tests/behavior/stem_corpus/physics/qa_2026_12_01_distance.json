@@ -1,0 +1,19 @@
+[
+ {
+  "id": "qa1201-dist-01",
+  "area": "qa_2026_12_01",
+  "prompt": "A car accelerates uniformly from 15 m/s to 35 m/s in 8.0 s. Find (a) its acceleration and (b) the distance it covers in that time.",
+  "expect": "answer",
+  "parts": [
+   [
+    2.5,
+    "m/s^2"
+   ],
+   [
+    200.0,
+    "m"
+   ]
+  ],
+  "note": "(a) 20/8; (b) ½(15+35)·8. Live part (b) opened with s = ∫|u+aτ|dτ."
+ }
+]

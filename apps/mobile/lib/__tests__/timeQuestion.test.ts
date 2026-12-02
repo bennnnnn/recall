@@ -1,4 +1,4 @@
-import { assistantReplyIsTimeAnswer, extractClockTimezone, isIanaTimezoneOnly } from "@/lib/timeQuestion";
+import { assistantReplyIsTimeAnswer, extractClockTimezone, isIanaTimezoneOnly } from "@/lib/datetime/timeQuestion";
 
 /**
  * The server's whole reply to a local "what time is it?" (`format_time_answer`

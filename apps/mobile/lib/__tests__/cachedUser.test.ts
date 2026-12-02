@@ -22,7 +22,7 @@ jest.mock("expo-file-system/legacy", () => ({
   deleteAsync: jest.fn(),
 }));
 
-/** The synchronous read the first frame uses (`lib/syncFileRead.ts`). */
+/** The synchronous read the first frame uses (`lib/storage/syncFileRead.ts`). */
 const mockSyncFiles = new Map<string, string>();
 jest.mock("expo-file-system", () => ({
   Paths: { document: "/mock-docs/", cache: "/mock-cache/" },

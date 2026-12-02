@@ -1,6 +1,6 @@
 /**
  * The secure store keeps every item on this phone, and a launch tells an upgrade from a
- * reinstall (`lib/secureStore.ts`):
+ * reinstall (`lib/storage/secureStore.ts`):
  *
  * - every read, write and delete passes AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY, so a backup or
  *   Quick Start never carries the sign-in or the installation id to another phone;
@@ -143,14 +143,14 @@ it("passes this-device-only on every secure store read, write and delete", async
     ?.keychainAccessible !== THIS_DEVICE_ONLY)).toEqual([]);
 });
 
-it("opens the secure store only through lib/secureStore.ts", () => {
+it("opens the secure store only through lib/storage/secureStore.ts", () => {
   const root = ts.sys.resolvePath(`${__dirname}/../..`);
   const files = ["app", "components", "contexts", "features", "hooks", "lib", "ui"].flatMap((dir) =>
     ts.sys.readDirectory(`${root}/${dir}`, [".ts", ".tsx"], ["**/__tests__/**", "**/vendor/**"]));
   const importers = files
     .filter((file) => /from "expo-secure-store"/.test(ts.sys.readFile(file) ?? ""))
     .map((file) => file.slice(root.length + 1));
-  expect(importers).toEqual(["lib/secureStore.ts"]);
+  expect(importers).toEqual(["lib/storage/secureStore.ts"]);
 });
 
 it("keeps a signed-in user signed in through the upgrade, and moves the session to this phone only", async () => {

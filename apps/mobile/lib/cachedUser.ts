@@ -1,5 +1,5 @@
 import type { User } from "@/lib/api/types";
-import { cacheFile } from "@/lib/cache/cacheFile";
+import { cacheFile } from "@/lib/storage/cacheFile";
 import { planOf } from "@/lib/plan";
 import { tokenSubject } from "@/lib/tokenSubject";
 
