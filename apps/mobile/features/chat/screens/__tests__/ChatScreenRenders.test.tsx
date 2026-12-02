@@ -5,7 +5,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
-import { KEYBOARD_CHECK_MS } from "@/hooks/useKeyboardCorrection";
+import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { useMathKeyboardInsert } from "@/features/chat/hooks/useMathKeyboardInsert";
@@ -194,7 +194,7 @@ jest.mock("@/features/chat/model/chatListCache", () => ({
   getCachedChatList: () => undefined, getFetchedChat: () => undefined, subscribeChatList: () => () => {},
 }));
 // Online, the screens are as tall as the window (the safe-area mock's own frame is 640 pt).
-jest.mock("@/hooks/useScreenHeight", () => ({
+jest.mock("@/features/chat/hooks/useScreenHeight", () => ({
   useScreenHeight: () => jest.requireActual<typeof import("react-native")>("react-native").Dimensions.get("window").height,
 }));
 // The location switch's module keeps when the account's place was saved, in a file.

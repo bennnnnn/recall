@@ -19,7 +19,7 @@ import { useWindowInsets } from "@/ui/hooks/useWindowInsets";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
-import { CodeBlock } from "@/components/CodeBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { useWebViewRecovery } from "@/components/rich/useWebViewRecovery";
 import type { IconName } from "@/ui/icons/names";
@@ -50,7 +50,7 @@ import { shareFailureKey } from "@/lib/share/unavailable";
 // renderer and its CSS engine out (`__DEV__` folds to false; code-health audit DEAD-08).
 const StaticHtmlPreview = __DEV__
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- development only, so production bundles leave it out
-    (require("@/components/StaticHtmlPreview") as typeof import("@/components/StaticHtmlPreview")).StaticHtmlPreview
+    (require("@/components/markdown/StaticHtmlPreview") as typeof import("@/components/markdown/StaticHtmlPreview")).StaticHtmlPreview
   : null;
 
 class PreviewRenderBoundary extends Component<

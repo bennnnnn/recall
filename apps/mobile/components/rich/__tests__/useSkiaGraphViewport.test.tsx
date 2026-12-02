@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react-native";
 
-import { useSkiaGraphViewport } from "@/hooks/useSkiaGraphViewport";
+import { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import { axisTicksW } from "@/lib/math/graphWorklets";
 
 type Handler = (event?: Record<string, number>) => void;

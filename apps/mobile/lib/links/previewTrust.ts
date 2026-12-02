@@ -5,7 +5,7 @@
  * model wrote on its own can carry the user's memory or schedule to its host
  * when injected text (a web result, a PDF) told it to, so only links the user
  * wrote or the server's own search returned qualify. Every other link is a
- * plain card that fetches nothing (`components/LinkPreviewCard.tsx`).
+ * plain card that fetches nothing (`components/markdown/LinkPreviewCard.tsx`).
  *
  * "The user wrote" is the words they typed: a stored message also holds what
  * the server put after them (an attached file's text, a paste, the words read off

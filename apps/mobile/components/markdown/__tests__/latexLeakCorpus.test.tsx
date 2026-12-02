@@ -12,7 +12,7 @@
  */
 import { cleanup, render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { latexToSvgMath } from "@/lib/math/svgMath";
@@ -23,11 +23,11 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 // Code is source a reader asked for, not prose: leave it out of the scan.
-jest.mock("@/components/CodeBlock", () => ({ CodeBlock: () => null }));
+jest.mock("@/components/markdown/CodeBlock", () => ({ CodeBlock: () => null }));
 jest.mock("@/components/markdown/InlineCode", () => ({ InlineCode: () => null }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: () => null }));
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({ WebPreviewCodeBlock: () => null }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({ CircularClockBlock: () => null }));
 // The suite's Jest env cannot evaluate React.lazy imports: draw the real blocks eagerly.
 jest.mock("@/components/rich/LazyHeavyRich", () => {

@@ -11,7 +11,7 @@ import { Dimensions, StyleSheet, Text, View } from "react-native";
 import { render } from "@testing-library/react-native";
 import type { JsonNode } from "test-renderer";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { InlineFlow } from "@/components/markdown/rules/inlineFlow";
 import { MathText } from "@/components/rich/MathText";
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
@@ -22,7 +22,7 @@ import { parseSimpleLatex } from "@/lib/math/text";
 import { Type } from "@/lib/theme/type";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 jest.mock("@/components/rich/MathSvgView", () => ({ MathSvgView: () => null }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",

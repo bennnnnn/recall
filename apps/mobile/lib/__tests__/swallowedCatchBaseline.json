@@ -1,7 +1,7 @@
 {
-  "components/CodeBlock.tsx": 1,
-  "components/LinkPreviewCard.tsx": 1,
-  "components/MarkdownContent.tsx": 1,
+  "components/markdown/CodeBlock.tsx": 1,
+  "components/markdown/LinkPreviewCard.tsx": 1,
+  "components/markdown/MarkdownContent.tsx": 1,
   "components/rich/MathSvgView.tsx": 1,
   "components/rich/diagrams/spec.ts": 1,
   "components/rich/usePreviewPage.ts": 1,

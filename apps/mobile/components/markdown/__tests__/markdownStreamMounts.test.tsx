@@ -6,11 +6,11 @@
  */
 import { act, render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 
 const mockMounts = new Map<string, number>();
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 
 jest.mock("@/components/rich/MathText", () => {
   const { Text } = jest.requireActual<typeof import("react-native")>("react-native");

@@ -8,14 +8,14 @@
  */
 import { act, render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { STREAMING_REPLIES } from "@/lib/__tests__/fixtures/streamingReplies";
 import * as preprocess from "@/lib/markdown/preprocess";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 
 const mockWork = { preprocessed: 0, parsed: 0, renderers: 0, mounts: 0, codeBlocks: 0, cells: 0, codeSpans: 0 };
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 jest.mock("react-native-markdown-display", () => {
   const actual = jest.requireActual("react-native-markdown-display");
   const { useEffect: useMountEffect } = jest.requireActual<typeof import("react")>("react");
@@ -42,8 +42,8 @@ jest.mock("react-native-markdown-display/src/lib/AstRenderer", () => {
   return { __esModule: true, default: CountedRenderer };
 });
 
-jest.mock("@/components/CodeBlock", () => {
-  const actual = jest.requireActual<typeof import("@/components/CodeBlock")>("@/components/CodeBlock");
+jest.mock("@/components/markdown/CodeBlock", () => {
+  const actual = jest.requireActual<typeof import("@/components/markdown/CodeBlock")>("@/components/markdown/CodeBlock");
   function CountedCodeBlock(props: Parameters<typeof actual.CodeBlock>[0]) {
     mockWork.codeBlocks += 1;
     return actual.CodeBlock(props);
@@ -51,8 +51,8 @@ jest.mock("@/components/CodeBlock", () => {
   return { ...actual, CodeBlock: CountedCodeBlock };
 });
 
-jest.mock("@/components/MarkdownTable", () => {
-  const actual = jest.requireActual<typeof import("@/components/MarkdownTable")>("@/components/MarkdownTable");
+jest.mock("@/components/markdown/MarkdownTable", () => {
+  const actual = jest.requireActual<typeof import("@/components/markdown/MarkdownTable")>("@/components/markdown/MarkdownTable");
   function CountedCell(props: Parameters<typeof actual.MarkdownTableCell>[0]) {
     mockWork.cells += 1;
     return actual.MarkdownTableCell(props);

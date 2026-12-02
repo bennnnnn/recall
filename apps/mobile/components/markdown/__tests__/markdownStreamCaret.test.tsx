@@ -1,10 +1,10 @@
 import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import { render, type RenderResult } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
-import { withStreamCaret, STREAM_CARET } from "@/components/StreamingCursor";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
+import { withStreamCaret, STREAM_CARET } from "@/components/markdown/StreamingCursor";
 
-jest.mock("@/components/LinkPreviewCard", () => {
+jest.mock("@/components/markdown/LinkPreviewCard", () => {
   const { Text } = jest.requireActual("react-native") as typeof import("react-native");
   return {
     LinkPreviewCard: ({ url }: { url: string }) => <Text>{url}</Text>,

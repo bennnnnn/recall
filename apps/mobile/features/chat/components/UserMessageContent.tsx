@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@/ui/icons/Icon";
 import { CollapsibleMessageBody } from "@/features/chat/components/CollapsibleMessageBody";
 import { ChatMessageImage } from "@/features/attachments/components/ChatMessageImage";
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { MathDraftPreview } from "@/features/chat/components/MathDraftPreview";
 import { sentMessageShowsMathPreview } from "@/lib/math/draftText";

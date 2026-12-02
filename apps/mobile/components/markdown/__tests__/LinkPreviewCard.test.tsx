@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react-native";
 
-import fixture from "../../../../docs/fixtures/error_codes.json";
-import { LinkPreviewCard } from "@/components/LinkPreviewCard";
+import fixture from "../../../../../docs/fixtures/error_codes.json";
+import { LinkPreviewCard } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { fetchLinkPreview } from "@/lib/links/preview";

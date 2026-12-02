@@ -13,7 +13,7 @@ import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { useWebPreviewHeight } from "@/components/rich/useWebPreviewHeight";
 import { imageLabelProps } from "@/components/rich/imageLabel";
 import { VisualCard } from "@/components/rich/VisualCard";
-import { useDeferredWebViewMount } from "@/hooks/useDeferredWebViewMount";
+import { useDeferredWebViewMount } from "@/components/rich/useDeferredWebViewMount";
 import { CODE_FACE } from "@/lib/theme/fonts";
 import { mermaidSpokenParts, mermaidTitleKey } from "@/lib/mermaid/kind";
 import { MERMAID_MIN_HEIGHT, MERMAID_PREVIEW_HEIGHT } from "@/lib/mermaid/previewHeight";

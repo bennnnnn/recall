@@ -1710,7 +1710,7 @@ Still open (non-blocking):
 - ⚠️ **Android keyboard** — the app is edge to edge (enforced from Android 15), so nothing
   resizes for the keyboard. The chat composer follows Reanimated's `useAnimatedKeyboard`, put
   right from React Native's keyboard events when Reanimated loses the keyboard
-  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
+  (`features/chat/hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
   memory page in edit lift by the keyboard's height from the screen's edge, navigation bar included
   (`ui/hooks/useKeyboardHeight.ts`); the maths pad holds no field focus on Android, so the phone's
   keyboard never stacks under it (`features/chat/hooks/useMathPadField.ts`). Needs an on-device

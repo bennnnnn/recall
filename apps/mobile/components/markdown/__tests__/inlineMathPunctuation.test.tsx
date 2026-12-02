@@ -7,11 +7,11 @@
 import { render, type RenderResult } from "@testing-library/react-native";
 import { Dimensions } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { RichMathBody } from "@/components/rich/RichMathBody";
 import { drawnBox, readLine, type Element } from "@/components/__tests__/support/mathInk";
 
-jest.mock("@/components/LinkPreviewCard", () => ({
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",
 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
@@ -20,7 +20,7 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({
   WebPreviewCodeBlock: "WebPreviewCodeBlock",
 }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({
