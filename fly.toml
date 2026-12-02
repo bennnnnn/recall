@@ -8,7 +8,7 @@
 # app, so create ours (`fly apps create <name>`) and put its name here: this line is
 # the only place it is set. scripts/fly-app-name.sh reads it for the deploy scripts,
 # the Deploy workflow and the runbooks, and refuses while it says change-me-.
-app = "change-me-recall-api"
+app = "recall-learn-api"
 primary_region = "iad" # beside Neon (AWS us-east-1); production Redis (Upstash) belongs in us-east-1 too
 # A deploy or restart stops a Machine with kill_signal (SIGINT, Fly's default;
 # uvicorn and the worker shut down gracefully on SIGINT and SIGTERM) and kills
