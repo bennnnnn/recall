@@ -32,9 +32,9 @@ import { reportFailure } from "@/lib/sentry";
 
 /** Every item the app keeps in the secure store. */
 export const SECURE_KEYS = {
-  /** The signed-in session's token pair (`lib/auth.ts`). */
+  /** The signed-in session's token pair (`lib/auth/session.ts`). */
   session: "recall_session_v1",
-  /** Logouts the server has not heard yet (`lib/pendingLogout.ts`). */
+  /** Logouts the server has not heard yet (`lib/auth/pendingLogout.ts`). */
   pendingLogouts: "recall_pending_logouts_v1",
   /** This install's id, for push token re-bind checks (`lib/installationId.ts`). */
   installationId: "recall_installation_id_v1",
@@ -51,7 +51,7 @@ const MARKER_FILE = "recall.install-marker.txt";
 const MIGRATED_KEYS = [SECURE_KEYS.session, SECURE_KEYS.pendingLogouts] as const;
 /** What a reinstall forgets. Owed logouts stay: they still revoke sessions on the server. */
 const CLEARED_ON_REINSTALL = [SECURE_KEYS.session, SECURE_KEYS.installationId, SECURE_KEYS.registeredPushToken] as const;
-/** As many owed logouts as `lib/pendingLogout.ts` keeps. */
+/** As many owed logouts as `lib/auth/pendingLogout.ts` keeps. */
 const MAX_PENDING_LOGOUTS = 5;
 
 const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
@@ -98,7 +98,7 @@ function tokenPair(raw: string | null): { accessToken: string; refreshToken: str
 }
 
 /**
- * The session a deleted app left: its logout is written down as owed (`lib/pendingLogout.ts`
+ * The session a deleted app left: its logout is written down as owed (`lib/auth/pendingLogout.ts`
  * sends it at start), so the server ends it and forgets this device's push token for that
  * account, instead of keeping both for the refresh token's 30 days. Then it is cleared.
  */

@@ -12,10 +12,10 @@ import {
 import { useAuthOptional } from "@/contexts/AuthContext";
 import { useAccountSession } from "@/contexts/accountSession";
 import { api, type ModelInfo } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
-import { readCachedModels, writeCachedModels } from "@/lib/cachedModels";
-import { MODEL_CATALOG_FALLBACK } from "@/lib/modelCatalogFallback";
-import { shouldRefreshModels } from "@/lib/modelRefresh";
+import { getSessionGeneration } from "@/lib/auth/session";
+import { readCachedModels, writeCachedModels } from "@/lib/models/cache";
+import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
+import { shouldRefreshModels } from "@/lib/models/refresh";
 import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
 import { useOnForeground } from "@/lib/foregroundRefresh";
 import { hasPlanFeature } from "@/lib/plan";

@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react-native";
 import MemorySettingsScreen from "@/features/memory/screens/MemorySettingsScreen";
-import { reportReconnected } from "@/lib/reconnectRefresh";
+import { reportReconnected } from "@/lib/network/reconnectRefresh";
 
 let mockSession = 1;
 let mockToken: string | null = "token-a";
@@ -21,7 +21,7 @@ const failed = { data: null, error: new Error("Request failed: 500") };
 jest.mock("@/lib/api", () => ({
   api: { clearMemories: jest.fn() },
 }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ token: mockToken, user: { id: "user-a", memory_enabled: true }, updateUser: mockUpdate }) }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: mockT }) }));

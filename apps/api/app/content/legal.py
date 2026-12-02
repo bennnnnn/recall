@@ -9,7 +9,7 @@ import html
 import re
 
 # Shown at the top of the privacy policy and terms. Change it with any edit to their text.
-LEGAL_EFFECTIVE_DATE = "November 30, 2026"
+LEGAL_EFFECTIVE_DATE = "December 2, 2026"
 
 # Without SUPPORT_EMAIL (local dev) the pages still render; production boot refuses it.
 _NO_EMAIL_CONTACT = "use the support link on Recall's app-store listing"

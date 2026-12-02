@@ -5,7 +5,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import {
   previewPageConfigScript,
   previewPageLink,

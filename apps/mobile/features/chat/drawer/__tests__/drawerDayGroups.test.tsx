@@ -19,7 +19,7 @@ import { insertChatGlobal } from "@/features/chat/drawer/drawer";
 
 declare const setTestTimeZone: (zone: string) => void;
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},

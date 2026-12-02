@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from "react";
 
-import { useNetworkStatus } from "@/hooks/useNetworkStatus";
-import type { ConnectivityStatus } from "@/lib/networkProbe";
+import { useNetworkStatus } from "@/lib/network/useNetworkStatus";
+import type { ConnectivityStatus } from "@/lib/network/probe";
 
 type NetworkContextValue = {
   isOffline: boolean;

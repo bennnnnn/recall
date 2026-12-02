@@ -16,8 +16,8 @@ import {
   useGraphSeries,
   useGraphViewport,
   type GraphSeriesState,
-} from "@/hooks/useInteractiveGraph";
-import { useSkiaGraphViewport } from "@/hooks/useSkiaGraphViewport";
+} from "@/components/rich/useInteractiveGraph";
+import { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import { interactiveFunctionBounds } from "@/lib/math/graphFit";
 import { type GraphSpec } from "@/lib/math/graphSpec";
 import { expandGraphView } from "@/lib/math/graphViewport";

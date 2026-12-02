@@ -7,7 +7,7 @@ jest.mock("@/lib/i18n", () => ({
   __esModule: true,
   default: { t: (key: string) => key },
 }));
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

@@ -4,9 +4,9 @@
 import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 
-jest.mock("@/components/LinkPreviewCard", () => ({
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",
 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));

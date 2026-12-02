@@ -1,4 +1,3 @@
-import { parseFenceLang } from "@/lib/codeHighlight";
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import {
   isSolutionHeading,
@@ -7,7 +6,13 @@ import {
   PART_ANSWER_SOURCE,
   WORKOUT_HEADINGS,
 } from "@/lib/markdown/workoutSection";
-import { applyOutsideFences, fencedLines, mapClosedFences, readFenceMarker } from "@/lib/fence/scan";
+import {
+  applyOutsideFences,
+  fencedLines,
+  mapClosedFences,
+  parseFenceLang,
+  readFenceMarker,
+} from "@/lib/fence/scan";
 
 const DETAILS_FENCE_LANGS = new Set(["details", "collapse", "summary"]);
 const DETAILS_WITH_SUMMARY_RE =

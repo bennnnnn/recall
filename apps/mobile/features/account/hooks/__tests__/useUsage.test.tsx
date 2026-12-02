@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react-native";
 
 import { useUsage } from "@/features/account/hooks/useUsage";
 import type { Usage } from "@/lib/api";
-import { reportDisconnected, reportReconnected } from "@/lib/reconnectRefresh";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 // The account key, and its access token, which the hourly rotation changes.
 let mockToken: string | null = "account-a";
@@ -16,7 +16,7 @@ const mockGetToken = () => (mockToken ? mockAccessToken : null);
 jest.mock("@/contexts/accountSession", () => ({
   useAccountSession: () => ({ account: mockToken, getToken: mockGetToken }),
 }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockGeneration }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockGeneration }));
 jest.mock("@/lib/cache/usageCache", () => ({
   fetchTodayUsage: (...args: unknown[]) => mockFetchUsage(...args),
   getCachedUsage: (...args: unknown[]) => mockGetCachedUsage(...args),

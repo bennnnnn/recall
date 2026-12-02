@@ -1,7 +1,7 @@
 import { StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { fireEvent, render, within } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import nameLinks from "../../../../../docs/fixtures/name_links.json";
 import { makeRenderRules } from "@/components/markdown/markdownRenderRules";
 import { runRule } from "@/components/markdown/__tests__/support/runRule";
@@ -22,7 +22,7 @@ jest.unmock("react-i18next");
 const NAME_LINK_MARKDOWN = nameLinks.markdown as { id: string; markdown: string; words: string; url: string }[];
 const NAME_LINK_UNTOUCHED = nameLinks.untouched as { id: string; text: string }[];
 
-jest.mock("@/components/LinkPreviewCard", () => {
+jest.mock("@/components/markdown/LinkPreviewCard", () => {
   const { Pressable, Text } = jest.requireActual(
     "react-native",
   ) as typeof import("react-native");
@@ -44,7 +44,7 @@ jest.mock("expo-file-system/legacy", () => ({
   writeAsStringAsync: jest.fn(),
   EncodingType: { UTF8: "utf8" },
 }));
-jest.mock("@/components/WebPreviewCodeBlock", () => ({
+jest.mock("@/components/markdown/WebPreviewCodeBlock", () => ({
   WebPreviewCodeBlock: "WebPreviewCodeBlock",
 }));
 jest.mock("@/components/rich/CircularClockBlock", () => ({
@@ -53,7 +53,7 @@ jest.mock("@/components/rich/CircularClockBlock", () => ({
 jest.mock("@/components/rich/AnswerBlock", () => ({
   AnswerBlock: "AnswerBlock",
 }));
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

@@ -28,6 +28,7 @@ from app.modules.money.periods import ADJECTIVE, FREQUENCIES, NOUN, rate_words, 
 from app.modules.money.phrases import percent_value
 from app.modules.money.read import MoneyRequest
 from app.modules.money.solve import Worked, rate_name
+from app.services.school_rounding import to_the_cent
 from app.services.text_normalize import SENTENCE_OR_LINE_BREAK
 
 logger = logging.getLogger(__name__)
@@ -172,7 +173,8 @@ def _labelled(
 
 
 def _is(value: float, cents: bool, payment: float) -> bool:
-    return round(value, 2) == round(payment, 2) if cents else value == round(payment)
+    # The reply's figure against the card's, both to the cent by the one rule: a 5 rounds up.
+    return to_the_cent(value) == to_the_cent(payment) if cents else value == round(payment)
 
 
 def _other_words(sentence: str, worked: Worked) -> bool:

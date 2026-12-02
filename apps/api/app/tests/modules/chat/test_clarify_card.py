@@ -513,3 +513,41 @@ def test_a_plain_sentence_that_goes_on_is_left_as_prose(line: str) -> None:
     settled = settle_clarify_cards(text, allowed=True)
     assert line in settled
     assert "**" not in settled.split("```")[0]
+
+
+@pytest.mark.parametrize(
+    "lead",
+    [
+        "**What will you mostly use it for?**",
+        "What will you mostly use it for?",
+        "🎯 What will you mostly use it for",
+    ],
+)
+def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
+    """The question stood above the card and again as its first question (QA walk, 2026-12-02)."""
+    card = (
+        '```clarify\n{"questions":[{"id":"use","label":"Use","question":'
+        '"What will you mostly use it for?","options":["School","Gaming"]}]}\n```'
+    )
+    out = settle_clarify_cards(f"Happy to help you pick one.\n\n{lead}\n\n{card}", allowed=True)
+    assert out.startswith("Happy to help you pick one.\n\n```clarify")
+    kept = settle_clarify_cards(
+        f"What will you mostly use it for? School needs a light one.\n\n{card}", allowed=True
+    )
+    assert kept.startswith("What will you mostly use it for? School needs a light one.")
+    led = settle_clarify_cards(
+        f"Happy to help.\n\n{lead}\n\n**Let me ask you one thing.**\n\n{card}", allowed=True
+    )
+    assert led.startswith("Happy to help.\n\n**Let me ask you one thing.**\n\n```clarify")
+    # Code above keeps its blank lines (PEP 8's two between functions).
+    code = "```python\ndef a():\n    pass\n\n\ndef b():\n    pass\n```"
+    coded = settle_clarify_cards(f"{code}\n\n{lead}\n\n{card}", allowed=True)
+    assert coded.startswith(f"{code}\n\n```clarify")
+    untouched = settle_clarify_cards(f"{code}\n\nWhich one?\n\n{card}", allowed=True)
+    assert untouched.startswith(f"{code}\n\n")
+    # A question line the reply answers under it is a section heading: it stays.
+    section = settle_clarify_cards(
+        f"**What will you mostly use it for?**\nMost people need it for school.\n\n{card}",
+        allowed=True,
+    )
+    assert section.startswith("**What will you mostly use it for?**\nMost people")

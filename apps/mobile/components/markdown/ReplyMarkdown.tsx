@@ -1,4 +1,4 @@
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 
@@ -16,7 +16,7 @@ type Props = {
 /**
  * An assistant reply's markdown. Only a link the user wrote or the server's
  * search returned may fetch a preview card; a link the model wrote on its own
- * stays a plain card (`lib/linkPreviewTrust.ts`). A worked reply says its answer
+ * stays a plain card (`lib/links/previewTrust.ts`). A worked reply says its answer
  * once, in its card under the working, as a textbook does (November 2026).
  */
 export function ReplyMarkdown({ content, streaming, presented, userText, sources }: Props) {

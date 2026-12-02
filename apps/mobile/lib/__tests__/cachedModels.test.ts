@@ -2,7 +2,7 @@ import {
   clearCachedModels,
   readCachedModels,
   writeCachedModels,
-} from "@/lib/cachedModels";
+} from "@/lib/models/cache";
 import type { ModelInfo } from "@/lib/api/types";
 import {
   deleteAsync,

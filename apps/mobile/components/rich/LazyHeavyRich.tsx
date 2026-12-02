@@ -45,7 +45,7 @@ const PhysicsDiagramLazy = React.lazy(() =>
 );
 
 const WebPreviewCodeBlockLazy = React.lazy(() =>
-  import("@/components/WebPreviewCodeBlock").then((m) => ({
+  import("@/components/markdown/WebPreviewCodeBlock").then((m) => ({
     default: m.WebPreviewCodeBlock,
   })),
 );

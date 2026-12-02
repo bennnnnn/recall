@@ -3,7 +3,7 @@
 The phone asks only for links the user wrote or the reply's search sources
 named; a link the model wrote on its own is a plain card with no fetch, so a
 prompt-injected reply cannot make the server request a URL carrying the
-user's data (``apps/mobile/components/LinkPreviewCard.tsx``).
+user's data (``apps/mobile/components/markdown/LinkPreviewCard.tsx``).
 
 Every fetch has an overall deadline (``fetch_safely``), and one user has at
 most ``_MAX_IN_FLIGHT_PER_USER`` fetches open at once, so slow upstreams

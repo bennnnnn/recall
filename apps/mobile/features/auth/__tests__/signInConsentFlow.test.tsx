@@ -68,7 +68,7 @@ jest.mock("@/lib/api", () => {
     setConsentRequiredHandler: jest.fn(),
   };
 });
-jest.mock("@/lib/auth", () => {
+jest.mock("@/lib/auth/session", () => {
   let generation = 0;
   return {
     getSessionGeneration: () => generation,
@@ -84,17 +84,17 @@ jest.mock("@/lib/auth", () => {
 jest.mock("@/lib/onboarding", () => ({
   getOnboarded: jest.fn(async () => true), setOnboarded: jest.fn(), clearOnboarded: jest.fn(),
 }));
-jest.mock("@/lib/cachedUser", () => ({
+jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
   readCachedUser: jest.fn(async () => null), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
   mergeCachedUser: (value: User) => value,
 }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
-jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
-jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn(async () => undefined) }));
+jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
+jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn(async () => undefined) }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
-jest.mock("@/lib/pendingLogout", () => ({
+jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: jest.fn(async () => undefined),
   watchPendingLogouts: jest.fn(() => () => {}),
 }));
@@ -103,13 +103,13 @@ jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native");
   return { LinearGradient: View };
 });
-jest.mock("@/lib/apple-auth", () => ({
+jest.mock("@/lib/auth/apple", () => ({
   shouldShowAppleSignInButton: () => false,
   formatAppleSignInError: () => "generic",
   signInWithAppleCredentials: jest.fn(),
   appleConsentForAccountDelete: jest.fn(),
 }));
-jest.mock("@/lib/google-auth", () => ({
+jest.mock("@/lib/auth/google", () => ({
   isExpoGo: () => false,
   formatGoogleSignInError: () => "generic",
   signInWithGoogleIdToken: jest.fn(async () => "google-id-token"),

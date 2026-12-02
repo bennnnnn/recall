@@ -33,7 +33,7 @@ jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 jest.mock("@/lib/api/client", () => ({
   logoutSession: (...args: [string, string | null, string | null]) => mockLogoutSession(...args),
 }));
-jest.mock("@/lib/auth", () => ({ getToken: () => mockGetToken() }));
+jest.mock("@/lib/auth/session", () => ({ getToken: () => mockGetToken() }));
 
 import {
   endServerSession,
@@ -42,7 +42,7 @@ import {
   retryPendingLogouts,
   watchPendingLogouts,
   type ServerLogout,
-} from "@/lib/pendingLogout";
+} from "@/lib/auth/pendingLogout";
 
 const KEY = "recall_pending_logouts_v1";
 const LOGOUT_A: ServerLogout = { accessToken: "access-a", refreshToken: "refresh-a", pushToken: "Expo[phone]" };

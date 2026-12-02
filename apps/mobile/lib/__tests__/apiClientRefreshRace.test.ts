@@ -14,7 +14,7 @@ jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
 
 /** The phone's secure store, one for every copy of the client (as on a device). */
 const mockStore = { refreshToken: "r0" as string | null };
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 1,
   requireTokenSession: () => {},
   SessionChangedError: class extends Error {},

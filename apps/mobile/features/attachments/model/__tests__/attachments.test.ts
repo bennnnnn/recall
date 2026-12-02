@@ -89,7 +89,7 @@ jest.mock("@/lib/api/client", () => ({
   ApiRequestError: jest.requireActual("@/lib/api/errorBody").ApiRequestError,
 }));
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.test" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockGeneration,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error { constructor() { super("Session changed"); } },

@@ -5,7 +5,7 @@ import { fitWorkingLine, MathColumn } from "@/components/rich/mathColumn";
 import {
   splitStreamCaret,
   StreamingCursor,
-} from "@/components/StreamingCursor";
+} from "@/components/markdown/StreamingCursor";
 import {
   type AstNode,
   astText,

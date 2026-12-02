@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { useFocusEffect } from "expo-router";
 
 import { useAuth } from "@/contexts/AuthContext";
-import { useReconnectRefresh } from "@/hooks/useReconnectRefresh";
-import { getSessionGeneration } from "@/lib/auth";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { type AttachmentListItem } from "@/lib/api";
 import {
   fetchGalleryNextPage,

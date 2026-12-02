@@ -8,7 +8,7 @@ import { GraphCanvas, GRAPH_AXIS_PAD } from "@/components/rich/GraphCanvas";
 import { MathText } from "@/components/rich/MathText";
 import { SkiaGraphCanvasLazy } from "@/components/rich/skia/SkiaGraphCanvasLazy";
 import { CHART_HEIGHT, GRAPH_CARD_INSET, useFunctionPlotState } from "@/components/rich/useFunctionPlotState";
-import { type DrawnSeries } from "@/hooks/useInteractiveGraph";
+import { type DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import { CODE_FACE } from "@/lib/theme/fonts";
 import { formatGraphExpr } from "@/lib/math/graphBlock";
 import { xAxisInPi } from "@/lib/math/graphFit";

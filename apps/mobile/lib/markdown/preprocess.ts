@@ -54,6 +54,7 @@ import { presentAssistantMarkdown } from "@/lib/markdown/presentation";
 import { isWorkedReply } from "@/lib/markdown/workoutSection";
 import { nameLines } from "@/lib/markdown/nameLines";
 import { repairBrokenMarkdownLinks } from "@/lib/markdown/replyLinks";
+import { dashesAreRules } from "@/lib/markdown/ruleLines";
 
 export { markdownHasNestedMathView, splitInlineMath } from "@/lib/markdown/inlineMath";
 export { breakAttachedMathFences, unwrapProseMathBackticks } from "@/lib/markdown/preprocessMathFences";
@@ -122,6 +123,8 @@ export function preprocessMarkdown(
   out = unwrapCorruptedMathFences(out);
 
   out = normalizeMarkdownTables(out);
+  // After the tables: a `---` between two pipe rows is their debris, not a rule.
+  out = dashesAreRules(out);
 
   // Re-tag Vega fences / bare JSON with linear scans (no nested [\s\S]*? ReDoS).
   out = retagVegaFences(out);

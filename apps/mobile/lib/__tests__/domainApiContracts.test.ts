@@ -3,7 +3,7 @@ import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { removeCachedAttachmentFiles } from "@/features/attachments/model/downloadChatAttachment";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/features/attachments/model/downloadChatAttachment", () => ({
   removeCachedAttachmentFiles: jest.fn(async () => undefined),
 }));

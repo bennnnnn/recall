@@ -29,7 +29,7 @@ import { PushNotificationBootstrap } from "@/features/todos/components/PushNotif
 import { ScreenFrame } from "@/components/ScreenFrame";
 import { DialogHost } from "@/ui/overlay/DialogHost";
 import { preloadFigures } from "@/components/rich/LazyHeavyRich";
-import { useLaunchFonts } from "@/hooks/useLaunchFonts";
+import { useLaunchFonts } from "@/lib/theme/useLaunchFonts";
 import { sweepOldPickerCopies } from "@/lib/accountFiles";
 import { nameThisBuild } from "@/lib/api/appVersionHeader";
 import { appVersion } from "@/lib/appVersion";

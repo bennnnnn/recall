@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
 import { usePushNotificationToggle } from "@/features/account/hooks/usePushNotificationToggle";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { minutesFromTime, timeFromMinutes } from "@/lib/datetime/clockDial";
 import { formatMinuteOfDay } from "@/lib/datetime/format";
 import {

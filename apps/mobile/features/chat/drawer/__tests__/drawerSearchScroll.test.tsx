@@ -23,7 +23,7 @@ jest.mock("@shopify/flash-list", () => {
 });
 
 jest.mock("@/lib/api", () => ({}));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
 const groups = { pinned: [], today: [], yesterday: [], last_7_days: [], this_month: [], older: [], archived: [] } as unknown as ChatList;
 

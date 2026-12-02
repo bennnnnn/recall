@@ -10,7 +10,7 @@ jest.mock("expo-file-system/legacy", () => ({
   readDirectoryAsync: jest.fn(async () => []),
 }));
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 let mockSession = 0;
 const mockIdle: (() => void)[] = [];
 jest.mock("@/lib/scheduleIdle", () => ({

@@ -45,7 +45,7 @@ jest.mock("react-native-gesture-handler", () => {
     },
   };
 });
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 jest.mock("@/features/chat/drawer/ConversationList", () => ({ ConversationList: () => null }));
 
 const move = (x: number) => ({ changedTouches: [{ absoluteX: x, absoluteY: 400 }] });

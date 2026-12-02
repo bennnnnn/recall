@@ -15,7 +15,7 @@ jest.mock("@/hooks/useAccountViewOwner", () => ({
 }));
 jest.mock("@/lib/api", () => ({ api: { getSharedChat: (...args: unknown[]) => mockGet(...args) } }));
 // The chat's renderers, as plain text: what each message is handed is what is asserted.
-jest.mock("@/components/MarkdownContent", () => {
+jest.mock("@/components/markdown/MarkdownContent", () => {
   const { Text: MockText } = jest.requireActual<typeof import("react-native")>("react-native");
   return {
     MarkdownContent: ({ content }: { content: string }) => <MockText testID="user-markdown">{content}</MockText>,

@@ -67,7 +67,7 @@ jest.mock("@/components/rich/MathSvgView", () => {
 // CodeBlock's real syntax-tokenizer loads via a dynamic import() that Jest's
 // CJS transform can't resolve without --experimental-vm-modules — a stub
 // that just echoes its props is enough to assert dispatch reached it.
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

@@ -14,7 +14,7 @@ const mockSwitches: Record<string, { onValueChange: (value: boolean) => Promise<
 const mockLinks: Record<string, { onPress: () => void; value: string }> = {};
 let mockPicker: { onSelect: (key: string) => void };
 let mockTimePicker: { visible: boolean; onConfirm: (time: { hour: number; minute: number }) => void };
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 let mockUser: {
   id: string;
   reminder_lead_minutes: number;

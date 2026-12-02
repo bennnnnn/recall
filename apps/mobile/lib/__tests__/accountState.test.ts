@@ -3,7 +3,7 @@
  * previous one. Every module-level store (a top-level `let`, an empty `Map`/`Set`,
  * a resource cache, a value store or a cache file) is listed below under how it
  * keeps accounts apart. A new store fails this test until it is listed; a store
- * that can hold an account's data must be cleared in `lib/signOutCleanup.ts` (or
+ * that can hold an account's data must be cleared in `lib/auth/signOutCleanup.ts` (or
  * the sign-out in `contexts/AuthContext.tsx`), or be scoped to the session.
  */
 import * as ts from "typescript";
@@ -12,7 +12,7 @@ declare const __dirname: string;
 
 const ROOT = ts.sys.resolvePath(`${__dirname}/../..`);
 const PRODUCTION_DIRS = ["app", "components", "contexts", "features", "hooks", "lib", "ui"];
-const SIGN_OUT_FILES = ["lib/signOutCleanup.ts", "contexts/AuthContext.tsx"];
+const SIGN_OUT_FILES = ["lib/auth/signOutCleanup.ts", "contexts/AuthContext.tsx"];
 
 const STORE_PATTERNS = [
   /^(?:export )?let (\w+)/,
@@ -62,18 +62,18 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/todos/model/todoReminders.ts#pending": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#revision": "cancelAllTodoReminders",
   "features/todos/model/todoReminders.ts#scheduledVersions": "cancelAllTodoReminders",
-  "lib/auth.ts#sessionAccessTokens": "clearToken",
-  "lib/auth.ts#sessionGeneration": "clearToken",
-  "lib/auth.ts#storageQueue": "clearToken",
+  "lib/auth/session.ts#sessionAccessTokens": "clearToken",
+  "lib/auth/session.ts#sessionGeneration": "clearToken",
+  "lib/auth/session.ts#storageQueue": "clearToken",
   "features/chat/model/chatListFile.ts#chatListFile": "invalidateChatListCache",
   "lib/cache/usageCache.ts#resource": "invalidateUsageCache",
-  "lib/cachedModels.ts#cachedModelsFile": "clearCachedModels",
-  "lib/cachedUser.ts#cachedUserFile": "clearCachedUser",
+  "lib/models/cache.ts#cachedModelsFile": "clearCachedModels",
+  "lib/auth/cachedUser.ts#cachedUserFile": "clearCachedUser",
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",
   "lib/share/file.ts#shareInFlight": "resetShareGuard",
   "lib/lesson/quizAttempts.ts#attempts": "clearQuizAttempts",
-  "lib/linkPreview.ts#cache": "clearLinkPreviewCache",
+  "lib/links/preview.ts#cache": "clearLinkPreviewCache",
   "lib/money/calculatorPositions.ts#positions": "clearCalculatorPositions",
   "components/rich/mathColumn.tsx#scrollsByFormula": "clearFormulaWidthCache",
   "lib/math/svgMath.ts#cache": "clearSvgMathCache",
@@ -158,9 +158,9 @@ const IN_FLIGHT = [
   "features/speech/model/liveDictationView.ts#view",
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
-  "lib/pendingLogout.ts#hasPending",
-  "lib/pendingLogout.ts#retrying",
-  "lib/pendingLogout.ts#storage",
+  "lib/auth/pendingLogout.ts#hasPending",
+  "lib/auth/pendingLogout.ts#retrying",
+  "lib/auth/pendingLogout.ts#storage",
 ];
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
@@ -173,8 +173,8 @@ const NO_ACCOUNT_DATA = [
   "lib/markdown/preprocessStream.ts#formatterIds",
   "lib/markdown/preprocessStream.ts#nextFormatterId",
   "components/LaunchReveal.tsx#played",
-  "components/CodeBlock.tsx#cachedTokenizer",
-  "components/CodeBlock.tsx#tokenStyles",
+  "components/markdown/CodeBlock.tsx#cachedTokenizer",
+  "components/markdown/CodeBlock.tsx#tokenStyles",
   "components/rich/LazyHeavyRich.tsx#simulationSizing",
   "components/rich/LazyHeavyRich.tsx#simulationSizingLoad",
   // Each canvas font's digit widths, a property of the face.
@@ -228,7 +228,7 @@ const NO_ACCOUNT_DATA = [
   "lib/api/consentRefusal.ts#onConsentRequired",
   "lib/theme/appearancePrefs.ts#appearancePref",
   "lib/theme/appearanceRuntime.ts#preference",
-  "lib/apple-auth.ts#appleModule",
+  "lib/auth/apple.ts#appleModule",
   "lib/datetime/clockTick.ts#intervalId",
   "lib/datetime/clockTick.ts#listeners",
   "lib/datetime/format.ts#formatters",
@@ -239,8 +239,8 @@ const NO_ACCOUNT_DATA = [
   "lib/foregroundRefresh.ts#away",
   "lib/foregroundRefresh.ts#listeners",
   "lib/foregroundRefresh.ts#subscription",
-  "lib/google-auth.ts#configured",
-  "lib/google-auth.ts#googleModule",
+  "lib/auth/google.ts#configured",
+  "lib/auth/google.ts#googleModule",
   "lib/haptics.ts#enabled",
   "lib/hapticsPrefs.ts#hapticsPref",
   // The Expo push token this install last registered: the install's, the same for every account.
@@ -251,15 +251,15 @@ const NO_ACCOUNT_DATA = [
   "lib/launchSplash.ts#hidden",
   "lib/launchSplash.ts#ready",
   // How many previews are loading, and a counter raised at sign-out (waiting ones never go).
-  "lib/linkPreview.ts#generation",
-  "lib/linkPreview.ts#inFlight",
+  "lib/links/preview.ts#generation",
+  "lib/links/preview.ts#inFlight",
   "lib/math/svgMath.ts#rendererImpl",
   "lib/math/svgMath.ts#rendererPromise",
   // The words formulas are spoken with, in the app's language, and the ones being spoken.
   "lib/math/speechWords.ts#current",
   "lib/math/spokenFormula.ts#speech",
   "lib/preview/previewPageFile.ts#pageFiles",
-  "lib/networkProbe.ts#netInfoConfigured",
+  "lib/network/probe.ts#netInfoConfigured",
   // The phone's localization module and whether its failure was said: the same for every account.
   "lib/phoneLocalization.ts#failureSaid",
   "lib/phoneLocalization.ts#localization",
@@ -270,7 +270,7 @@ const NO_ACCOUNT_DATA = [
   // The phone's permission ask on screen: the same for every account.
   "features/notifications/model/pushNotifications.ts#asking",
   "features/notifications/model/pushNotifications.ts#pushTokenFailureReported",
-  "lib/reconnectRefresh.ts#lostAt",
+  "lib/network/reconnectRefresh.ts#lostAt",
   "lib/theme/reduceMotion.ts#knownReduceMotion",
   "features/scanner/model/switchCue.ts#cueEpoch",
   "features/scanner/model/switchCue.ts#preparing",

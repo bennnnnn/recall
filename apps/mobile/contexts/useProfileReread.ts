@@ -2,10 +2,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, type MutableRefObject 
 
 import type { RereadProfile } from "@/contexts/profileReread";
 import { api, type User } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
 import { useOnForeground } from "@/lib/foregroundRefresh";
-import { onReconnect } from "@/lib/reconnectRefresh";
+import { onReconnect } from "@/lib/network/reconnectRefresh";
 import { zoneReportSettled } from "@/lib/datetime/zoneReport";
 
 type Options = {
@@ -103,7 +103,7 @@ export function useProfileReread({
   }, [tokenRef, userRef, revisionRef, isCurrent, markRead, setCurrentUser]);
   useLayoutEffect(() => { rereadRef.current = reread; }, [reread]);
   useOnForeground(() => reread(FOREGROUND_STALE_MS.profile), signedIn);
-  // Back after an outage (lib/reconnectRefresh.ts, what useReconnectRefresh runs for a screen;
+  // Back after an outage (lib/network/reconnectRefresh.ts, what useReconnectRefresh runs for a screen;
   // this sits above the navigator, so it is not tied to a screen's focus): an offline launch
   // painted the cached account and its /auth/me failed, and nothing read it again until a
   // return from the background, so the profile stayed unconfirmed (no push or zone sync). Only

@@ -6,7 +6,7 @@ import { useComposerDraftApiOptional } from "@/features/chat/context/ComposerDra
 import { api, type Chat, type Message } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
 import { forgetGoneChat } from "@/features/chat/model/chatGone";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
 import { getCachedChat, getFetchedChat } from "@/features/chat/model/chatListCache";
 import {

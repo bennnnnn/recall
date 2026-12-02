@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useFocusedList } from "@/features/account/hooks/useFocusedList";
-import { reportDisconnected, reportReconnected } from "@/lib/reconnectRefresh";
+import { reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 
 jest.mock("expo-router", () => {
   const { useEffect } = jest.requireActual<typeof import("react")>("react");

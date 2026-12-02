@@ -13,7 +13,7 @@ let mockFull = false;
 let mockLoading = false;
 let mockError = false;
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 const mockClearAll = jest.fn(async () => true);
 jest.mock("@/features/memory/hooks/useClearAllMemories", () => ({
   useClearAllMemories: () => ({ clearAll: mockClearAll, busy: false }),

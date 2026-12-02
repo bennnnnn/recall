@@ -1,8 +1,8 @@
 import { isValidElement, type ReactNode } from "react";
 import { Text } from "react-native";
 
-import { CodeBlock } from "@/components/CodeBlock";
-import { CopyBlock } from "@/components/CopyBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
+import { CopyBlock } from "@/components/markdown/CopyBlock";
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
 import {
   LazyCircularClockBlock,
@@ -16,9 +16,8 @@ import {
 } from "@/components/rich/RichFence";
 import { copyBlockLabelKey, draftFenceProseText } from "@/lib/copyBlock";
 import i18n from "@/lib/i18n";
-import { parseFenceLang } from "@/lib/codeHighlight";
 import { isHeldWhileStreaming } from "@/lib/fence/held";
-import { openerBacktickRun } from "@/lib/fence/scan";
+import { openerBacktickRun, parseFenceLang } from "@/lib/fence/scan";
 import { fenceIdForLang, isNeverCodeBlockLang } from "@/lib/fence/registry";
 import {
   classifyFence,

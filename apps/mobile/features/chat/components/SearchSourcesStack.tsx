@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Sheet } from "@/ui/overlay/Sheet";
 import { Icon } from "@/ui/icons/Icon";
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import {
   SearchSource,
   faviconHost,

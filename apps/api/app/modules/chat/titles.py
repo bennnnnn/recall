@@ -167,11 +167,19 @@ def _title_source(user_message: str) -> str:
 # "Arsenal beats Chelsea 2-1") or in stacked nouns ("User Name Inquiry"), and answered
 # Spanish and Amharic chats in English. The reply now comes as context inside one turn.
 # Every word here is paid on every chat: the whole prompt stays near 500 tokens.
+# "Remind me to submit my essay…" was titled "Reminder to submit essay…" and "Remember that
+# I'm allergic to penicillin" "Penicillin allergy reminder", though no reminder was made and
+# the home card offered the chat back as one (QA walk, 2026-12-02).
+REMIND_BY_SUBJECT = (
+    "A remind or remember request is named by its subject, never as a reminder or a note: "
+    "'Essay due Friday 3pm', 'Penicillin allergy'.\n"
+)
 _TITLE_RULES = (
     "Name this chat for a history list. Reply with only the name.\n"
     "Name what the user asked, sent or is doing, never the answer: nothing the reply "
     "concluded (a result, yes or no, a winner, 'no solution', 'not found'). The reply only "
-    "shows what the message means, such as what a photo shows.\n"
+    "shows what the message means (what a photo shows).\n"
+    f"{REMIND_BY_SUBJECT}"
     "Write it in the language and script of the user's message, never translated into "
     "English.\n"
     "2-6 natural words in sentence case, from the user's side: 'Learning Spanish', never "
@@ -243,7 +251,20 @@ def title_messages(
     words = _own_words(user_message)
     english_user = normalize_locale_code(locale or "en") == "en"
     english = english_user and has_english_word(words) and not has_other_language_word(words)
-    language = "English" if english else "the message's language and script"
+    # An English user's words that show neither ("Recommend me a laptop", "Quiero aprender
+    # guitarra") are named in the language the user wrote: told "the message's language and
+    # script", the model titled "Recommend me a laptop" in Spanish three times in three,
+    # after the Spanish example; told "English, unless …" it put "Quiero aprender guitarra"
+    # and "Erkläre mir die Photosynthese" in English; told only "the language the user wrote
+    # it in", it still chose Spanish 3 times in 6. Told the app's language too, it named the
+    # laptop chat in English 12 times in 12 and kept the Spanish and German ones in theirs
+    # (QA walk, 2026-12-02).
+    if english:
+        language = "English"
+    elif english_user and words and not has_other_language_word(words):
+        language = "the language the user wrote it in (their app is in English)"
+    else:
+        language = "the message's language and script"
     messages.append(
         {"role": "user", "content": f"{chat}\nName what was asked or sent, in {language}."}
     )

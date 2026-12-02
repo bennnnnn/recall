@@ -8,7 +8,7 @@ import {
 import en from "@/lib/i18n/en.json";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "http://test.local" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error {},

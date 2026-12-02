@@ -18,7 +18,7 @@ import { ReplyMarkdown } from "@/components/markdown/ReplyMarkdown";
 import replies from "./support/perfReplies.json";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 
 const NO_SOURCES: readonly { url: string }[] = [];
 /** A reply's text arrives in about this many flushes (useStreamingDraft, ~30 a second). */

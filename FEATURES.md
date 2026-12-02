@@ -950,8 +950,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   injects the identity core plus word matches, uncached, and warms the key the turn read.
   Each fact line carries "(said YYYY-MM)" and "unconfirmed" under 0.6 confidence. A failed
   read is reported (`MemoryLoadReport`), never cached, and the reply says memory couldn't
-  load instead of "I don't have that saved"; memory off / saving paused / no earlier chat
-  found each get one line on the turns they bear on (`modules/chat/prompt_memory.py`). A
+  load instead of "I don't have that saved"; memory off gets one line on every turn (never
+  "nothing is saved", never "I'll remember"), saving paused / no earlier chat found one line
+  on the turns they bear on (`modules/chat/prompt_memory.py`). A
   health / legal / finance / relationship fact is marked **private** on its line, and the
   saved-memory preamble says it is used only where the question bears on it. A store read
   whole carries it; a larger store's query block still strips it on casual turns (stored
@@ -1161,7 +1162,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   400 `confirm_required`), then signs out. The rows go in the request; the worker's `storage_sweep` then deletes the
   stored files (every object under the account's prefix) and every Redis key that names
   the user.
-- ✅ **Language / i18n** — `react-i18next` with English, Spanish, French, Amharic, Hindi, Portuguese, Russian, and Turkish (German and Italian were removed 2026-11-20; their users moved to English). Before sign-in the app is in the phone's first language it has (`lib/i18n/deviceLanguage.ts`, English otherwise); the sign-in sends that language and a new account starts in it, while an existing account keeps its own (the cached one before the first frame, then the profile's). Permission prompts are translated too (`app.json` `locales`, `apps/mobile/locales/<lang>.json`).
+- ✅ **Language / i18n** — `react-i18next` with English, Spanish, French, Amharic, Hindi, Portuguese, Russian, and Turkish (German and Italian were removed 2026-11-20; their users moved to English). Before sign-in the app is in the phone's first language it has (`lib/i18n/deviceLanguage.ts`, English otherwise); the sign-in sends that language and a new account starts in it, while an existing account keeps its own (the cached one before the first frame, then the profile's). Permission prompts are translated too (`app.json` `locales`, `apps/mobile/native-locales/<lang>.json`).
 - ✅ **Dark / light theme** — screens use `useTheme()` with system or manual appearance in
   Settings → Appearance.
 - ✅ **Local todo reminders** — on a device the server holds no push token for, on-device
@@ -1710,7 +1711,7 @@ Still open (non-blocking):
 - ⚠️ **Android keyboard** — the app is edge to edge (enforced from Android 15), so nothing
   resizes for the keyboard. The chat composer follows Reanimated's `useAnimatedKeyboard`, put
   right from React Native's keyboard events when Reanimated loses the keyboard
-  (`hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
+  (`features/chat/hooks/useKeyboardCorrection.ts`); keyboard-avoiding sheets, the to-do add button and a
   memory page in edit lift by the keyboard's height from the screen's edge, navigation bar included
   (`ui/hooks/useKeyboardHeight.ts`); the maths pad holds no field focus on Android, so the phone's
   keyboard never stacks under it (`features/chat/hooks/useMathPadField.ts`). Needs an on-device

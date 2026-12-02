@@ -6,7 +6,7 @@ import {
   startNewChatGlobal,
 } from "@/features/chat/drawer/drawer";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
 describe("deletedIncludesActiveChat", () => {
   it("returns false when nothing is open", () => {

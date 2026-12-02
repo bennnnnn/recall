@@ -93,3 +93,12 @@ it("keeps a fenced block's indentation under an item indented less than its text
   );
   expect(html).toContain("def f():\n    return 1");
 });
+
+it("prints each line under a worked section's heading on its own line, as the chat does", async () => {
+  // Joined as one paragraph, the working ran together (QA walk, 2026-12-02).
+  const html = await body(["**Given**", "Initial speed 20", "Gravity 9.8", "", "Then on."].join("\n"));
+  expect(html).toContain("<p><strong>Given</strong><br>Initial speed 20<br>Gravity 9.8</p>");
+  // A bold line the chat does not read as a section joins its lines, as the chat does.
+  expect(await body("**Tip**\nDrink water\nevery morning.")).toContain("Drink water every morning.");
+  expect(await body("Plain prose that\nwraps on its own.")).toContain("<p>Plain prose that wraps on its own.</p>");
+});

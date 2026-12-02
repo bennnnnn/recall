@@ -12,7 +12,7 @@ import {
   shouldScrollToEndWhenPinned,
 } from "@/features/chat/model/scrollLogic";
 import { clearScheduledTimeout, scheduleTimeout } from "@/lib/scheduleTimeout";
-import type { KeyboardSteps } from "@/hooks/useKeyboardInset";
+import type { KeyboardSteps } from "@/features/chat/hooks/useKeyboardInset";
 import { useLatestRef } from "@/lib/latestRef";
 
 /** What the message list wires to the scroll owner. */

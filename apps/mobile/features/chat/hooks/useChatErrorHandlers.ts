@@ -5,7 +5,7 @@ import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
 import { resolveChatError, type ResolvedChatError } from "@/features/chat/model/errorMessage";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { api } from "@/lib/api";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { useLatestRef } from "@/lib/latestRef";
 
 /** The stream's code for a turn whose chat, or whose message to answer, the server has not. */

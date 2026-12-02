@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-import { CodeBlock } from "@/components/CodeBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { ChipText } from "@/components/rich/ChipText";
 import { richTextLabel } from "@/components/rich/RichMathBody";

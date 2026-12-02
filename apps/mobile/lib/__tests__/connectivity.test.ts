@@ -2,7 +2,7 @@ jest.mock("@/lib/config", () => ({
   getApiUrl: () => "http://test.local",
 }));
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getRefreshToken: jest.fn(),
   setTokenPair: jest.fn(),
 }));

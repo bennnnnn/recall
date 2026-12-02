@@ -1,4 +1,4 @@
-import { shouldRefreshModels } from "@/lib/modelRefresh";
+import { shouldRefreshModels } from "@/lib/models/refresh";
 
 describe("shouldRefreshModels", () => {
   it("refreshes when never fetched before", () => {
