@@ -225,7 +225,11 @@ def asks_of_own_plan(text: str, before: str) -> bool:
     be?": a question about the asker's own thing, right after the asker said what they want
     or need, asks about that plan; cut apart, the reply answered the payment twice, under a
     heading each (walkthrough, 2026-12-02)."""
-    return _WANT.match(request_body(before)) is not None and _OWN.search(text) is not None
+    plan = request_body(before)
+    # The plan states its figures ("$20,000", "5 years"): "I want to learn Spanish. How do I
+    # fix my sleep schedule?" is two requests (review, #2688).
+    stated = any(char.isdigit() for char in plan)
+    return _WANT.match(plan) is not None and stated and _OWN.search(text) is not None
 
 
 def without_connector(text: str) -> str:

@@ -50,6 +50,19 @@ def web_search_tool() -> Iterator[None]:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        # A want with no figures of its own, and a question about something else that is
+        # the asker's own: two requests (review, #2688).
+        "I want to learn Spanish. How do I fix my sleep schedule?",
+        "I want to learn guitar. What's a good gift for my mom's birthday?",
+    ],
+)
+def test_an_own_question_after_a_plan_without_figures_stays_apart(text: str) -> None:
+    assert plan_turn(text).multi
+
+
+@pytest.mark.parametrize(
     ("text", "parts"),
     [
         (
