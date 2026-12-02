@@ -113,14 +113,23 @@ export async function markdownToStructuredPrintHtml(title: string, markdown: str
 }
 
 /**
+ * A worked section's heading alone on its line ("**Substitution**", "**Formula:**"): the app
+ * draws each line under it as a row of its own (`workoutSectionParts`).
+ */
+const SECTION_HEADING_LINE = /^\*\*[^*\n]+\*\*:?\s*$/;
+
+/**
  * A paragraph's lines as one `<p>`: soft breaks join with a space; a line ending in two spaces
  * or a backslash is a Markdown hard break, so the app shows the next line under it and so
- * does the PDF.
+ * does the PDF. Under a worked section's heading every line is its own, as in the app: joined,
+ * "v_f = v₀ − gt", "At the top v_f = 0" and "t = v₀/g" ran together on one line (QA walk,
+ * 2026-12-02).
  */
 function paragraphHtml(lines: string[]): string {
+  const section = lines.length > 1 && SECTION_HEADING_LINE.test(lines[0]?.trim() ?? "");
   const runs: string[][] = [[]];
   for (const line of lines) {
-    const hardBreak = / {2,}$|\\$/.test(line);
+    const hardBreak = section || / {2,}$|\\$/.test(line);
     runs[runs.length - 1]!.push(line.replace(/\\$/, "").trim());
     if (hardBreak) runs.push([]);
   }
