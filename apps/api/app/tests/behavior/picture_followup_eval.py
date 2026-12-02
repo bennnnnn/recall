@@ -56,7 +56,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel
 
-from app.modules.chat.owed_picture import APP_PICTURES
+from app.modules.chat.picture_fences import APP_PICTURES
 
 CORPUS = Path(__file__).with_name("picture_followup_corpus.json")
 _CONCURRENCY = 4
