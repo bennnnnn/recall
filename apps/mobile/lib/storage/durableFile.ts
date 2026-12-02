@@ -1,7 +1,7 @@
 /**
  * A small text file the phone must not lose: an unsent draft, the purchase hold that keeps a
  * second charge away. It lives in the documents directory, which the OS never empties; the
- * cache directory (`lib/cache/cacheFile.ts`) it may purge whenever storage runs low.
+ * cache directory (`lib/storage/cacheFile.ts`) it may purge whenever storage runs low.
  *
  * A write replaces the file whole or not at all, so a kill mid-write keeps the last one. iOS
  * already writes that way (the native write is `Data.write(.atomic)`). Android truncates the

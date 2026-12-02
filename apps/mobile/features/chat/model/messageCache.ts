@@ -11,7 +11,7 @@ import {
 import type { Message } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { getSessionGeneration } from "@/lib/auth";
-import { CONTEXT_REFRESH_STALE_MS } from "@/lib/cache/contextRefresh";
+import { FOREGROUND_STALE_MS, isFresh } from "@/lib/cache/freshness";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { isServerId } from "@/lib/serverId";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
@@ -250,9 +250,7 @@ export function isCachedChatPageFresh(
   now = Date.now(),
 ): boolean {
   const kept = keptPage(chatId);
-  // A clock set back makes the age negative: not fresh.
-  const age = kept ? now - kept.writtenAt : -1;
-  if (!kept || kept.stale || age < 0 || age >= CONTEXT_REFRESH_STALE_MS) return false;
+  if (!kept || kept.stale || !isFresh(kept.writtenAt, FOREGROUND_STALE_MS.chatMessages, now)) return false;
   // A reply still waiting for a photo its socket may never bring (latePhoto.ts): read the chat.
   if (hasPendingPhoto(kept.page.messages)) return false;
   return kept.chatUpdatedAt === undefined || listedUpdatedAt === undefined ||

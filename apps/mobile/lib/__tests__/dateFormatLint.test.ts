@@ -38,7 +38,7 @@ describe("date lint", () => {
     "features/todos/components/TodoRow.tsx",
     "ui/pickers/TimePickerDialog.tsx",
     "lib/money/format.ts",
-    "lib/clockTime.ts",
+    "lib/markdown/assistantMessageContent.ts",
     "components/rich/CircularClockBlock.tsx",
   ])("flags every direct formatter in %s", (file) => {
     expect(flagged(DIRECT, file)).toEqual([1, 2, 3, 4, 5, 6]);

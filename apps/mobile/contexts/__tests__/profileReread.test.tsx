@@ -7,7 +7,7 @@ import { SETTINGS_PROFILE_STALE_MS, useRereadProfile, type RereadProfile } from 
 import { api, setTokenRefreshHandler, type User } from "@/lib/api";
 import { getToken } from "@/lib/auth";
 import { readCachedUser, writeCachedUser } from "@/lib/cachedUser";
-import { trackZoneReport } from "@/lib/zoneReport";
+import { trackZoneReport } from "@/lib/datetime/zoneReport";
 
 jest.mock("@/lib/api", () => ({
   api: { me: jest.fn(), updateMe: jest.fn() },
@@ -36,7 +36,7 @@ jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }))
 jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
-jest.mock("@/lib/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
+jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/lib/pendingLogout", () => ({ endServerSession: jest.fn(async () => undefined), watchPendingLogouts: jest.fn(() => () => {}) }));
 

@@ -32,8 +32,8 @@ jest.mock("@/features/billing/model/purchases", () => ({ isPurchasesConfigured: 
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ attachPushForegroundSync: jest.fn(),
   ensureReminderChannel: jest.fn(async () => undefined), ensureNotificationPermission: jest.fn(async () => true) }));
 jest.mock("@/lib/deviceLocation", () => ({ getDeviceLocationLabel: jest.fn(async () => null) }));
-jest.mock("@/lib/syncRecords", () => ({ recentSyncAt: jest.fn(async () => null), recordSync: jest.fn() }));
-jest.mock("@/lib/filePrefs", () => ({}));
+jest.mock("@/lib/storage/syncRecords", () => ({ recentSyncAt: jest.fn(async () => null), recordSync: jest.fn() }));
+jest.mock("@/lib/storage/filePrefs", () => ({}));
 jest.mock("@/features/todos/model/reminderSeen", () => ({
   ...jest.requireActual("@/features/todos/model/reminderSeen"),
   loadSeenReminderIds: jest.fn(async () => new Set()),

@@ -1,6 +1,6 @@
 /**
  * A durable file lives in the documents directory, which the OS never purges, and a write
- * replaces it whole or not at all (`lib/durableFile.ts`). Earlier versions' cache-directory
+ * replaces it whole or not at all (`lib/storage/durableFile.ts`). Earlier versions' cache-directory
  * copy is taken over once.
  */
 import { writeAsStringAsync } from "expo-file-system/legacy";
@@ -32,14 +32,14 @@ jest.mock("expo-file-system/legacy", () => ({
   }),
 }));
 
-type Module = typeof import("@/lib/durableFile");
+type Module = typeof import("@/lib/storage/durableFile");
 
 /** A fresh launch: nothing in memory, the files as they were. */
 function launch(): Module {
   let loaded!: Module;
   jest.isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- a fresh copy per launch
-    loaded = require("@/lib/durableFile") as Module;
+    loaded = require("@/lib/storage/durableFile") as Module;
   });
   return loaded;
 }
