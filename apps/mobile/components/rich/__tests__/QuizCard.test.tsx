@@ -67,6 +67,7 @@ describe("QuizCard", () => {
     const stale = view.getByTestId("quiz-result", { includeHiddenElements: true });
     expect(stale).toHaveStyle({ opacity: 0.4 });
     expect(stale.props.accessibilityElementsHidden).toBe(true);
+    expect(stale.props.importantForAccessibility).toBe("no-hide-descendants");
     await view.unmount();
     // Scrolled away and back before the new pick's check: the faded result is still there.
     const again = await render(<QuizCard content={quiz("Kept in place.")} />);

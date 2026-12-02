@@ -1,6 +1,7 @@
 /**
  * The height and error state of a WebView preview card (a chart, a Mermaid
- * diagram). The page posts `{ kind: "<page>-size", height }` once drawn and
+ * diagram). The page posts `{ kind: "<page>-size", height, wide? }` once drawn (`wide`: a
+ * Mermaid card kept readable and wider than the card, which then scrolls sideways) and
  * `{ kind: "<page>-error", message }` when it cannot draw; the card follows
  * `rules` (grow-only, capped, expandable). A page that cannot draw is a refused
  * fence: Sentry hears its id and `draw_failed`, never the page's message.

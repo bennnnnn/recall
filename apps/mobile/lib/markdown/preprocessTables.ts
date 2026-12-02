@@ -95,7 +95,7 @@ function isDividerLine(line: string): boolean {
   return compact.length >= 3 && /^[-–—_=*~]+$/.test(compact);
 }
 
-/** `---` between two pipe rows is a fake separator; keep it as an hr / setext otherwise. */
+/** `---` between two pipe rows is a fake separator; otherwise it stays a rule (`dashesAreRules`). */
 function isTableDebrisDivider(prev: string | undefined, next: string | undefined): boolean {
   return Boolean(prev && next && isTableRow(prev) && isTableRow(next));
 }

@@ -40,6 +40,8 @@ export function QuizCard({ content }: Props) {
   );
   // The verdict of a check made here, not one restored when the card scrolls back in.
   const [verdict, setVerdict] = useState<string | null>(null);
+  // Each check remounts the result, so TalkBack's live region speaks every one.
+  const [checks, setChecks] = useState(0);
   useLiveAnnouncement(verdict);
 
   if (!quiz) {
@@ -60,7 +62,8 @@ export function QuizCard({ content }: Props) {
   const pick = (index: number) => {
     selection();
     // The result shown stays: taken away, the card shrank about 185 pt and the options moved
-    // under the finger (QA walk, 2026-12-02).
+    // under the finger (QA walk, 2026-12-02). The verdict clears, so VoiceOver hears the next.
+    setVerdict(null);
     save({ picked: index, checked: false, lastChecked: attempt.checked ? attempt.picked : attempt.lastChecked });
   };
   const check = () => {
@@ -68,6 +71,7 @@ export function QuizCard({ content }: Props) {
     if (attempt.picked === quiz.answer) notifySuccess();
     else notifyWarning();
     save({ ...attempt, checked: true, lastChecked: attempt.picked });
+    setChecks((n) => n + 1);
     setVerdict(i18n.t(attempt.picked === quiz.answer ? "rich.quiz_correct" : "rich.quiz_wrong"));
   };
   const shown = attempt.checked ? attempt.picked : (attempt.lastChecked ?? null);
@@ -109,7 +113,7 @@ export function QuizCard({ content }: Props) {
         disabled={attempt.picked === null || attempt.checked}
       />
       {shown !== null ? (
-        <QuizResult correct={correct} stale={stale} explanation={quiz.explanation} s={s} />
+        <QuizResult key={checks} correct={correct} stale={stale} explanation={quiz.explanation} s={s} />
       ) : null}
     </View>
   );

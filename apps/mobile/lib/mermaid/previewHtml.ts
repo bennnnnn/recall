@@ -46,8 +46,8 @@ const START = `function (config) {
   }
   var el = document.getElementById('diagram');
   el.textContent = config.source;
-  // A card fits the diagram to its width; the full-screen view draws it at
-  // its own size, to pan and pinch.
+  // A card fits the diagram to its width, down to MIN_SCALE (then it scrolls sideways);
+  // the full-screen view draws it at its own size, to pan and pinch.
   var fit = !config.natural;
   mermaid.initialize({
     startOnLoad: false,
@@ -88,7 +88,9 @@ export function buildMermaidPageHtml(mermaidJs: string): string {
 <style>
   body { margin: 0; padding: 8px; font-family: -apple-system, sans-serif; background: var(--bg); }
   #err { color: var(--danger); font-size: 12px; display: none; white-space: pre-wrap; padding: 8px; }
-  #diagram { display: flex; }
+  /* No pre margin: the page is exactly the height it reports, so a wide card scrolls only
+     sideways and never takes a vertical swipe from the chat. */
+  #diagram { display: flex; margin: 0; }
   /* Centred while it fits; a wider diagram starts at its left edge and scrolls. */
   #diagram svg { flex-shrink: 0; margin: 0 auto; }
 </style>

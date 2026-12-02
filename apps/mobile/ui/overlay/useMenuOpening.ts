@@ -29,7 +29,8 @@ export function useMenuOpening({
 }) {
   const firstRowRef = useRef<HostInstance>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const selectedY = useRef<number | null>(null);
+  // The current choice's place and height as laid out: a row grows with Dynamic Type.
+  const selected = useRef<{ y: number; height: number } | null>(null);
   const scrolls = contentHeight != null && contentHeight > maxHeight + 1;
 
   useEffect(() => {
@@ -44,9 +45,9 @@ export function useMenuOpening({
   useEffect(() => {
     if (!visible || !ready || !scrolls) return;
     const frame = requestAnimationFrame(() => {
-      const y = selectedY.current;
-      if (y != null && y + rowHeight > maxHeight) {
-        scrollRef.current?.scrollTo({ y: Math.max(0, y - maxHeight / 2), animated: false });
+      const row = selected.current;
+      if (row && row.y + Math.max(row.height, rowHeight) > maxHeight) {
+        scrollRef.current?.scrollTo({ y: Math.max(0, row.y - maxHeight / 2), animated: false });
       }
       scrollRef.current?.flashScrollIndicators?.();
     });
@@ -54,7 +55,8 @@ export function useMenuOpening({
   }, [visible, ready, scrolls, maxHeight, rowHeight]);
 
   const onSelectedLayout = (event: LayoutChangeEvent) => {
-    selectedY.current = event.nativeEvent.layout.y;
+    const { y, height } = event.nativeEvent.layout;
+    selected.current = { y, height };
   };
 
   return { firstRowRef, scrollRef, scrolls, onSelectedLayout };

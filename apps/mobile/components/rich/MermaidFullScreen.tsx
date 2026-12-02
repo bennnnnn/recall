@@ -1,7 +1,7 @@
 /**
  * A Mermaid diagram on its own screen, drawn at its own size: a wide ER or
- * architecture diagram that the card shrinks to unreadable labels can be
- * panned here and pinched in or out. Same page file, sandbox and data as the
+ * architecture diagram the card shows at its smallest readable size, scrolling
+ * sideways, can be panned here and pinched in or out. Same page file, sandbox and data as the
  * card (usePreviewPage); only the `natural` flag differs.
  */
 import { useMemo } from "react";
@@ -27,7 +27,7 @@ type Props = {
   onClose: () => void;
 };
 
-/** The page's size reports only set a card's height; this screen fills the display. */
+/** The page's size reports set a card's height and sideways scroll; this screen fills the display. */
 const ignoreMessage = () => undefined;
 
 export function MermaidFullScreen({ visible, source, title, onClose }: Props) {
