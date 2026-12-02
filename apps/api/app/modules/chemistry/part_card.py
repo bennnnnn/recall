@@ -27,6 +27,7 @@ from app.services.part.part_cards import (
     one_part_index,
     place_in_section,
     restated_value,
+    without_empty_closing_answer,
 )
 from app.services.part.place import place_after_part
 
@@ -110,4 +111,5 @@ def in_its_part(prose: str, body: str, pictures: Sequence[str]) -> str | None:
                 landed, index, picture
             )
         landed = placed or f"{landed.rstrip()}\n\n{picture}"
-    return landed
+    # A closing Answer no part carded says nothing (review of #2709).
+    return without_empty_closing_answer(landed)

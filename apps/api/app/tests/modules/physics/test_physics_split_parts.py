@@ -8,8 +8,8 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.physics.fence import validate_physics_fences
-from app.services.part.part_cards import land_one_part_card, parts_conflict
 from app.modules.physics.prompt import solve_physics_request
+from app.services.part.part_cards import land_one_part_card, parts_conflict
 from app.services.solving import VerifiedPhysicsBlock
 
 _SETTINGS = Settings(math_tools_enabled=True)

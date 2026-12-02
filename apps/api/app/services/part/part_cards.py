@@ -117,6 +117,20 @@ def _states(
     return states("\n".join(lines[region[0] : region[1]]), card)
 
 
+def _last_written(lines: list[str], heading: int) -> int | None:
+    """The last line above ``heading`` that is no bold heading of its own."""
+    for number in range(heading - 1, -1, -1):
+        line = lines[number].strip()
+        if line and not _BOLD.fullmatch(line):
+            return number
+    return None
+
+
+def without_empty_closing_answer(text: str) -> str:
+    """``text`` without a closing Answer heading left with nothing under it."""
+    return _EMPTY_CLOSING_ANSWER.sub("", text)
+
+
 def one_part_index(
     text: str, card: str, *, states: States = stated_verdict, through_answer: bool = False
 ) -> int | None:
@@ -135,11 +149,22 @@ def one_part_index(
         ]
 
     if through_answer:
-        answered = matching(
-            [(heading + 1, _through_end(lines, heading + 1)) for heading in headings]
-        )
+        # A part states the card in its own answer, under its heading; or, its answer left
+        # empty for the card, by the line its working ends on. A later part's working that
+        # uses the value ("Using M = 44.01 g/mol …") states nothing (review of #2709).
+        own = [(heading + 1, _through_end(lines, heading + 1)) for heading in headings]
+        answered = matching(own)
         if len(answered) == 1:
             return answered[0]
+        ends = [
+            (last, last + 1)
+            if not any(line.strip() for line in lines[top:bottom])
+            and (last := _last_written(lines, heading)) is not None
+            else (heading, heading)
+            for heading, (top, bottom) in zip(headings, own, strict=True)
+        ]
+        found = matching(ends)
+        return found[0] if len(found) == 1 else None
     found = matching(regions)
     return found[0] if len(found) == 1 else None
 
@@ -226,7 +251,7 @@ def land_section_cards(text: str) -> str | None:
     out: list[str] = []
     start = 0
     for heading in headings:
-        end = _answer_end(lines, heading + 1)
+        end = _through_end(lines, heading + 1)
         out.extend(_section_card(lines[start:end]))
         start = end
     out.extend(lines[start:])

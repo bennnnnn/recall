@@ -96,3 +96,16 @@ def test_an_empty_answer_takes_no_given_for_its_value() -> None:
     )
     landed = land_section_cards(text)
     assert landed is None or "159.70\\ \\text{g/mol}\n```" not in landed
+
+
+def test_a_part_left_empty_takes_the_card_its_working_ends_on() -> None:
+    """(a)'s Answer left for the card, (b) quoting the equation in its working: the card is
+    (a)'s, by the line (a)'s working ends on (review of #2709)."""
+    reply = (
+        "**(a) Balanced equation**\n\n4 Fe + 3 O2 -> 2 Fe2O3\n\n**Answer**\n\n"
+        "**(b) Mass of Fe₂O₃**\n\nFrom 4 Fe + 3 O2 -> 2 Fe2O3, 4 mol Fe gives 2 mol.\n\n"
+        "$m = 14.3\\ \\text{g}$\n\n**Answer**\n"
+    )
+    text = validate_chemistry_fences(reply, _verified())
+    assert "verified: true" in _part_a(text)
+    assert not text.rstrip().endswith("**Answer**")
