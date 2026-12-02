@@ -159,12 +159,6 @@
         ]
       },
       "infoPlist": {
-        "NSUserNotificationsUsageDescription": "Recall sends reminders for your to-dos.",
-        "NSLocationWhenInUseUsageDescription": "Recall uses your location for local time and to answer where you are.",
-        "NSPhotoLibraryUsageDescription": "Recall needs access to your photos so you can attach images in chat.",
-        "NSPhotoLibraryAddUsageDescription": "Recall saves generated and chat images to your photo library when you tap Download.",
-        "NSCameraUsageDescription": "Recall uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets.",
-        "NSMicrophoneUsageDescription": "Recall uses the microphone so you can dictate messages and talk with Recall in Live Talk.",
         "CFBundleAllowMixedLocalizations": true,
         "LSApplicationQueriesSchemes": [
           "googlegmail",
@@ -266,26 +260,16 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Recall uses your location for local time and to answer where you are.",
           "locationAlwaysAndWhenInUsePermission": false,
           "locationAlwaysPermission": false,
           "locationFullAccuracyPermission": false,
           "motionUsagePermission": false
         }
       ],
-      [
-        "expo-image-picker",
-        {
-          "photosPermission": "Recall needs access to your photos so you can attach images in chat.",
-          "cameraPermission": "Recall uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets.",
-          "microphonePermission": "Recall uses the microphone so you can dictate messages and talk with Recall in Live Talk."
-        }
-      ],
+      ["expo-image-picker", {}],
       [
         "expo-media-library",
         {
-          "photosPermission": "Recall needs access to your photos so you can attach images in chat.",
-          "savePhotosPermission": "Recall saves generated and chat images to your photo library when you tap Download.",
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": []
         }
@@ -343,27 +327,20 @@
       [
         "expo-audio",
         {
-          "microphonePermission": "Recall uses the microphone so you can dictate messages and talk with Recall in Live Talk.",
           "enableBackgroundPlayback": false
         }
       ],
-      [
-        "@config-plugins/react-native-webrtc",
-        {
-          "microphonePermission": "Recall uses the microphone so you can dictate messages and talk with Recall in Live Talk.",
-          "cameraPermission": "Recall uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets."
-        }
-      ]
+      ["@config-plugins/react-native-webrtc", {}]
     ],
     "locales": {
-      "en": "./locales/en.json",
-      "es": "./locales/es.json",
-      "fr": "./locales/fr.json",
-      "pt": "./locales/pt.json",
-      "ru": "./locales/ru.json",
-      "tr": "./locales/tr.json",
-      "am": "./locales/am.json",
-      "hi": "./locales/hi.json"
+      "en": "./native-locales/en.json",
+      "es": "./native-locales/es.json",
+      "fr": "./native-locales/fr.json",
+      "pt": "./native-locales/pt.json",
+      "ru": "./native-locales/ru.json",
+      "tr": "./native-locales/tr.json",
+      "am": "./native-locales/am.json",
+      "hi": "./native-locales/hi.json"
     },
     "experiments": {
       "typedRoutes": true

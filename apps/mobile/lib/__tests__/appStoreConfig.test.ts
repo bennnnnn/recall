@@ -9,7 +9,8 @@ declare const __dirname: string;
 /**
  * Store-review guards on app.json. Expo decides the order its config plugins write
  * Info.plist in, so every plugin that writes a usage description must carry the text
- * in ios.infoPlist, or whichever plugin happens to run last replaces it.
+ * in ios.infoPlist, or whichever plugin happens to run last replaces it. app.config.ts
+ * writes both from the one copy, native-locales/en.json.
  */
 const USAGE_DESCRIPTION_OPTIONS: Record<string, Record<string, string>> = {
   "expo-location": {
@@ -43,10 +44,28 @@ function pluginOptions(name: string): Map<string, unknown> {
   throw new Error(`app.json has no options for ${name}`);
 }
 
-const infoPlist = new Map<string, unknown>(Object.entries(appJson.expo.ios.infoPlist));
+const resolved: ExpoConfig = appConfig({
+  projectRoot: "",
+  staticConfigPath: null,
+  packageJsonPath: null,
+  config: {},
+});
 
-/** The permissions the app asks for (camera, microphone, photos, saving photos, location). */
+/** A plugin's options as the build sees them, after app.config.ts. */
+function resolvedPluginOptions(name: string): Map<string, unknown> {
+  for (const entry of resolved.plugins ?? []) {
+    if (Array.isArray(entry) && entry[0] === name) {
+      return new Map(Object.entries((entry[1] ?? {}) as Record<string, unknown>));
+    }
+  }
+  throw new Error(`the resolved config has no options for ${name}`);
+}
+
+const infoPlist = new Map<string, unknown>(Object.entries(resolved.ios?.infoPlist ?? {}));
+
+/** The permissions the app asks for (camera, microphone, photos, saving photos, location, notifications). */
 const TRANSLATED_PERMISSIONS = [
+  "NSUserNotificationsUsageDescription",
   "NSCameraUsageDescription",
   "NSMicrophoneUsageDescription",
   "NSPhotoLibraryUsageDescription",
@@ -54,7 +73,7 @@ const TRANSLATED_PERMISSIONS = [
   "NSLocationWhenInUseUsageDescription",
 ] as const;
 
-/** One language's iOS strings, from its file under `locales/`. */
+/** One language's iOS strings, from its file under `native-locales/`. */
 function localeStrings(path: string): Record<string, string> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- a JSON file app.json names
   const file = require(`../../${path.replace(/^\.\//, "")}`) as { ios?: Record<string, string> };
@@ -65,7 +84,7 @@ describe("app store config", () => {
   it.each(Object.entries(USAGE_DESCRIPTION_OPTIONS))(
     "%s writes the same usage descriptions as ios.infoPlist",
     (plugin, options) => {
-      const configured = pluginOptions(plugin);
+      const configured = resolvedPluginOptions(plugin);
       for (const [option, key] of Object.entries(options)) {
         expect(infoPlist.get(key)).toEqual(expect.any(String));
         expect({ [option]: configured.get(option) }).toEqual({ [option]: infoPlist.get(key) });
@@ -114,11 +133,7 @@ describe("app store config", () => {
 
   it("asks for each permission in every language the app speaks", () => {
     // iOS reads <lang>.lproj/InfoPlist.strings, which prebuild writes from app.json `locales`.
-    const asked = [...infoPlist.keys()]
-      .filter((key) => key.endsWith("UsageDescription"))
-      // iOS shows no text of its own when it asks for notifications.
-      .filter((key) => key !== "NSUserNotificationsUsageDescription")
-      .sort();
+    const asked = [...infoPlist.keys()].filter((key) => key.endsWith("UsageDescription")).sort();
     expect(asked).toEqual([...TRANSLATED_PERMISSIONS].sort());
     expect(Object.keys(appJson.expo.locales).sort()).toEqual(LANGUAGES.map(({ code }) => code).sort());
     expect(infoPlist.get("CFBundleAllowMixedLocalizations")).toBe(true);
@@ -135,6 +150,19 @@ describe("app store config", () => {
         if (code === "en") expect(text).toBe(infoPlist.get(key));
         else expect({ code, key, text }).not.toEqual({ code, key, text: infoPlist.get(key) });
       }
+    }
+  });
+
+  it("keeps the usage text only in native-locales/en.json", () => {
+    // app.json carries none of it: app.config.ts writes Info.plist's and each plugin's.
+    const written = Object.keys(appJson.expo.ios.infoPlist).filter((key) => key.endsWith("UsageDescription"));
+    expect(written).toEqual([]);
+    for (const [plugin, options] of Object.entries(USAGE_DESCRIPTION_OPTIONS)) {
+      const configured = pluginOptions(plugin);
+      expect({ plugin, written: Object.keys(options).filter((option) => configured.has(option)) }).toEqual({
+        plugin,
+        written: [],
+      });
     }
   });
 
@@ -339,12 +367,6 @@ describe("iOS privacy manifest", () => {
   });
 
   it("reaches the native build through app.config.ts", () => {
-    const resolved = appConfig({
-      projectRoot: "",
-      staticConfigPath: null,
-      packageJsonPath: null,
-      config: {},
-    });
     expect(manifest).toBeDefined();
     expect(resolved.ios?.privacyManifests).toEqual(manifest);
   });
