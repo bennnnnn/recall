@@ -595,12 +595,14 @@ def start_turn_decision(
     recent: list[Any] | None,
     pictures: asyncio.Future[dict[UUID, ShownPicture]] | None = None,
     steps: bool = True,
+    problem_unseen: bool = False,
 ) -> asyncio.Task[TurnDecision | None] | None:
     """The read, started now so it runs beside the turn's prep; None when it is off.
     ``recent``: the chat's window before this message, oldest first; ``pictures``: the
     labels of the pictures it shows, being read (``shown_pictures.start_labels``). Search
     off still reads: the lane and the thinking come from it too. ``steps``: False for a
-    read that only says whether a picture is asked for (``picture_ask``)."""
+    read that only says whether a picture is asked for (``picture_ask``). ``problem_unseen``:
+    a bare scan, whose problem the read cannot see: its effort is none, as for a photo alone."""
     if not settings.live_read_enabled:
         return None
     lesson = _lesson_questions(recent)
@@ -608,7 +610,7 @@ def start_turn_decision(
 
     async def read() -> TurnDecision | None:
         labels = await shown_pictures.settled_labels(pictures)
-        return await read_decision(
+        decided = await read_decision(
             settings,
             text,
             earlier=earlier_turns(recent, labels),
@@ -616,6 +618,11 @@ def start_turn_decision(
             raw=raw_turns(recent),
             steps=steps,
             asked=asked,
+        )
+        if decided is None or not problem_unseen:
+            return decided
+        return decided.model_copy(
+            update={"effort": "none", "think": False, "hard": False, "hard_odds": None}
         )
 
     task = asyncio.create_task(read())

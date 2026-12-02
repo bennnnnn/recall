@@ -14,6 +14,7 @@ import re
 from urllib.parse import urlsplit
 
 from app.gateways.web_search_gateway import WebSearchHit
+from app.modules.web_search.data_rows import holds_data
 
 _OFFICIAL, _ORDINARY, _WEAK = 0, 1, 2
 
@@ -142,10 +143,10 @@ def _is_status_text(text: str) -> bool:
 
 
 def is_error_page(hit: WebSearchHit) -> bool:
-    """True for a hit whose page is an error, not content: a bare JSON payload, a status
-    page ("404 Not Found", "Just a moment..."), or a bot wall."""
+    """True for a hit whose page is an error, not content: a JSON payload with no data in it
+    (``data_rows``), a status page ("404 Not Found", "Just a moment..."), or a bot wall."""
     snippet = (hit.snippet or "").strip()
-    if snippet.startswith(("{", "[")):
+    if snippet.startswith(("{", "[")) and not holds_data(snippet):
         return True
     if _is_status_text(hit.title or "") or (snippet and _is_status_text(snippet)):
         return True

@@ -173,10 +173,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # contract's own layout line and code rules, and measured clauses said again (DISTRESS_RULE's
 # asked-once answers, KNOWN_DAY_RULE's "tomorrow", CLARIFY_CARD_HINT's plain phrase and typo);
 # then a calculation as the exception to the short answer first, opening with its working and
-# saying its answer once, at the end (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30).
+# saying its answer once, at the end (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30);
+# then a recommended name linked in a list item's bold name too, never bold alone
+# (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02).
 _RULES = 244
-_RULE_GRAMS = 19835
-_RULE_GRAMS_SHA = "6eac9f263a4b6a71"
+_RULE_GRAMS = 19855
+_RULE_GRAMS_SHA = "a239d0174ea80f2b"
 
 
 def _rules() -> list[str]:
