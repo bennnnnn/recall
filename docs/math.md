@@ -291,8 +291,9 @@ Maths, physics and chemistry share one contract for a reply the model works out 
   `modules/chat/prompt_constants/worked.py`). Each record is validated with Pydantic
   (`modules/chat/worked_solution.py`) and the server lays the solution out with
   `render_workout`, the renderer of every verified reply (`modules/chat/worked_render.py`;
-  physics heads the formula with the law's name and cards the value alone, as its verified
-  replies do). The layout streams: `modules/chat/worked_stream.py` sits beside the scaffold
+  physics heads the formula with the law's name and cards a number alone, as its verified
+  replies do; a result in symbols keeps its symbol, and a relation is never set equal to
+  its own symbol). The layout streams: `modules/chat/worked_stream.py` sits beside the scaffold
   filter and puts out each section as its records arrive, never the records themselves.
   A model that writes no block gets today's reply; a block with no valid record is shown as
   written. Which turns ask for it: `modules/chat/worked_turn.py` (nothing verified, a number
