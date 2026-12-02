@@ -25,8 +25,8 @@ import {
   type StyleMap,
 } from "@/components/markdown/markdownContentStyles";
 import { VerifyCheckmark } from "@/components/markdown/VerifyCheckmark";
-import { Space } from "@/lib/space";
-import type { Theme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import type { Theme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 
 /** The list disc's size and drop at the reader's text size. */

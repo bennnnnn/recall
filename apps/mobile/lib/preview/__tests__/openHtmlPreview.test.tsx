@@ -2,7 +2,7 @@ import { writeAsStringAsync } from "expo-file-system/legacy";
 import { openBrowserAsync } from "expo-web-browser";
 import { Linking, Share } from "react-native";
 
-import { darkTheme, lightTheme } from "@/lib/theme";
+import { darkTheme, lightTheme } from "@/lib/theme/colors";
 
 import { openHtmlInBrowser, shareHtmlPreview, wrapFullDocument } from "@/lib/preview/openHtmlPreview";
 import { HTML_EXPORT_CSP } from "@/lib/preview/previewSandbox";

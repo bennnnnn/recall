@@ -16,7 +16,7 @@ import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { api, type AuthSession } from "@/lib/api";
 import { formatDate } from "@/lib/datetime/format";
 import { notifyDestructive } from "@/lib/haptics";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import type { Translate } from "@/lib/i18n/translate";
 
 /** "Last active Tue, Oct 21 · 3:04 PM" in the app's own date format; a missing time says so. */

@@ -7,7 +7,7 @@ import { FieldSheet } from "../FieldSheet";
 jest.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 34, left: 0, right: 0 }),
 }));
-jest.mock("@/lib/reduceMotion", () => ({ useReduceMotion: () => false }));
+jest.mock("@/lib/theme/reduceMotion", () => ({ useReduceMotion: () => false }));
 let mockAnswer: (discard: boolean) => void = () => undefined;
 const mockConfirm = jest.fn(
   (_options: unknown) => new Promise<boolean>((resolve) => { mockAnswer = resolve; }),

@@ -12,9 +12,9 @@ import { StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { MarkdownContent } from "@/components/MarkdownContent";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { lightTheme } from "@/lib/theme";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));

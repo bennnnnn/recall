@@ -11,9 +11,9 @@ import {
   STEP_LABEL_INSET,
   WORK_INDENT,
 } from "@/components/markdown/markdownContentStyles";
-import { Space } from "@/lib/space";
-import { lightTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { lightTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import "@/lib/i18n";
 
 // These check the English copy, so they read the real react-i18next over lib/i18n.

@@ -16,7 +16,7 @@ import { type GraphSpec, graphAxisNames } from "@/lib/math/graphSpec";
 import { type GraphLayers } from "@/lib/math/plotGraph";
 import { inequalityFillPoints, type GraphCmp } from "@/lib/math/graphExpr";
 import { type GraphView } from "@/lib/math/graphViewport";
-import { Theme } from "@/lib/theme";
+import { Theme } from "@/lib/theme/colors";
 
 export const GRAPH_AXIS_PAD = 16;
 const MAX_MARKED_POINTS = 20;

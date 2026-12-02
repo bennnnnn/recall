@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Icon } from "@/ui/icons/Icon";
 import { tap } from "@/lib/haptics";
 import { IconSize } from "@/ui/icons/sizes";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { SearchField } from "@/ui/controls/SearchField";
 
 import type { ConversationListStyles } from "./conversationListStyles";

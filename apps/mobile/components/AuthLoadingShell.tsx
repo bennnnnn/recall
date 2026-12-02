@@ -4,9 +4,9 @@ import { useTranslation } from "react-i18next";
 
 import { Button } from "@/ui/controls/Button";
 import { confirmDialog } from "@/ui/overlay/dialogs";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 type Props = {
   failed: boolean;

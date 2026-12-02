@@ -41,6 +41,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.modules.chat.decider_read import READ_SUBJECTS
 from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.formal_cards import held_to_server
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
@@ -99,9 +100,9 @@ def start_formal(settings: Settings, ctx: StreamContext) -> asyncio.Task[Any] | 
     return asyncio.create_task(_work_out(settings, ctx.live_read, line, maths=maths))
 
 
-# The subjects a model's setup is read for, by the read's name for them: physics, and a
-# maths word problem (``math.formal_read``, 2026-11-30).
-_SUBJECTS: dict[str, SubjectName] = {"physics": "physics", "maths": "math"}
+# The subjects a model's setup is read for: physics, and a maths word problem
+# (``math.formal_read``, 2026-11-30).
+_FORMAL_SUBJECTS: frozenset[SubjectName] = frozenset({"physics", "math"})
 
 
 def _maths_left(ctx: StreamContext) -> bool:
@@ -118,7 +119,8 @@ def _subject(
     turn to the model and the read names no subject of a reading (``_maths_left``)."""
     decision = settled_result(read) if read is not None else None
     read_subject = decision.subject if decision is not None else None
-    subject = _SUBJECTS.get(read_subject) if read_subject is not None else None
+    named = READ_SUBJECTS.get(read_subject) if read_subject is not None else None
+    subject: SubjectName | None = named if named in _FORMAL_SUBJECTS else None
     if subject is None and maths:
         subject = "math"
     if subject == "physics" and settings.physics_enabled:

@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { useAppearance } from "@/contexts/AppearanceContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { normalizeAppearancePreference, type AppearancePreference } from "@/lib/appearance";
+import { normalizeAppearancePreference, type AppearancePreference } from "@/lib/theme/appearance";
 import { api } from "@/lib/api";
 import { writeCachedUser } from "@/lib/cachedUser";
 import type { SettingsProposal } from "@/lib/settingsProposal";

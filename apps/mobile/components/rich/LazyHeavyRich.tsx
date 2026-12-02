@@ -11,8 +11,8 @@ import { FIGURE_TITLE_HEIGHT } from "@/components/rich/figure";
 import { graphPlaceholderHeight } from "@/components/rich/graphPlaceholder";
 import { diagramKind } from "@/lib/physics/diagramKind";
 import { SIMULATION_HEIGHT } from "@/lib/physics/simulation/viewport";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { SkeletonBlock } from "@/ui/feedback/SkeletonLoader";
 
 /** The height each block's placeholder holds while its chunk loads, close to the drawn card. */

@@ -10,7 +10,7 @@ import {
   makeConversationRowStyles,
 } from "@/features/chat/drawer/ConversationRow";
 import type { Chat } from "@/lib/api";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 const chat = { id: "c1", title: "Trip plan", pinned: false, archived: false } as Chat;
 const rowStyles = makeConversationRowStyles(lightTheme);

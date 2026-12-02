@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
-from typing import Any
+from typing import Any, get_args
 
 from app.modules.chat.answer_photo_offer import (
     NO_PHOTO_SUBJECTS,
@@ -111,6 +111,7 @@ from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.day_planning import is_day_planning_question, is_day_reflection_question
 from app.services.draft_fences import has_draft
+from app.services.solving import SubjectName
 
 
 def _layout_format_hint(query_text: str | None, *, picks: bool = False) -> str | None:
@@ -342,7 +343,7 @@ def _format_pack(turn: StyleTurn) -> list[str]:
 # included. Physics' short policy and chemistry's (only beside its solve) do not, so they
 # keep the calculation layout.
 _WORKED_POLICY_SUBJECTS = frozenset({"math"})
-_SCHOOL_SUBJECTS = frozenset({"math", "physics", "chemistry"})
+_SCHOOL_SUBJECTS = frozenset(get_args(SubjectName))
 
 
 def _format_contract(subject: str | None) -> list[str]:
