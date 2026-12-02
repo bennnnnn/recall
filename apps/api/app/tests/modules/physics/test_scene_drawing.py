@@ -232,19 +232,17 @@ def test_a_block_whose_stated_mass_the_description_leaves_out_is_not_drawn() -> 
             _scene(scene="pendulum", values={"length": "1 m"}),
             "pendulum",
         ),
+        # Each a wording the readers read nothing in without its scene's question (review
+        # of #2677: a lens or a collision they already read proved nothing).
         (
-            "Show me a ray diagram for an object 15 cm from a convex lens of focal length 10 cm.",
+            "Animate a convex lens of focal length 10 cm and an object at 15 cm.",
             _scene(scene="lens", values={"focal_length": "10 cm", "object_distance": "15 cm"}),
             "rays",
         ),
         (
-            "Show a 2 kg cart at 3 m/s hitting a 1 kg cart at rest; they stick together.",
-            _scene(
-                scene="collision",
-                sticks=True,
-                values={"mass1": "2 kg", "speed1": "3 m/s", "mass2": "1 kg"},
-            ),
-            "collision",
+            "Animate an Atwood machine with masses of 3 kg and 2 kg.",
+            _scene(scene="atwood", values={"mass1": "3 kg", "mass2": "2 kg"}),
+            "free_body",
         ),
         (
             "Draw a 5 kg block sliding down a 30° ramp with a coefficient of friction of 0.2.",
@@ -310,7 +308,7 @@ def test_a_statement_not_asked_to_be_seen_is_not_read_with_a_question() -> None:
             "projectile_motion",
         ),
         (
-            "A double pendulum with 1 m arms swings.",
+            "A simple pendulum 1 m long swings.",
             {"kind": "scene", "scene": "pendulum", "values": {"length": "1 m"}},
             "pendulum",
         ),
@@ -321,8 +319,7 @@ async def test_the_figure_read_reads_a_setup_with_its_question_only_when_asked_t
 ) -> None:
     """The figure read's teaching picture (``asked=False``) is built under every contract
     but was never asked for: its statement is not read with the scene's question, so a
-    setup the readers misread with one (a double pendulum read as a simple one) is drawn
-    only on the student's own request (review of #2677)."""
+    setup is drawn so only on the student's own request (review of #2677)."""
 
     async def read(settings: Settings, text: str, earlier: Any, *, asked: bool) -> Any:
         return [block]
@@ -332,3 +329,19 @@ async def test_the_figure_read_reads_a_setup_with_its_question_only_when_asked_t
     assert await figure_read.draw_physics_figure(question, [], settings, asked=False) is None
     fence = await figure_read.draw_physics_figure(question, [], settings, asked=True)
     assert fence is not None and _types([fence]) == [drawn]
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Animate a double pendulum with 1 m arms.",
+        "Animate a torsion pendulum with a 1 m wire.",
+        "Animate a compound pendulum 1 m long.",
+    ],
+)
+def test_a_pendulum_no_simple_pendulum_law_gives_is_never_drawn_as_one(question: str) -> None:
+    """Review of #2677: read with its scene's question, a double pendulum was read as a
+    simple one and drawn so. The simple pendulum's laws refuse it (``OTHER_PENDULUMS``), so
+    no reading holds the picture: a refusal, never a picture of another setup."""
+    described = _scene(scene="pendulum", values={"length": "1 m"})
+    assert scene_fences([described], [question]) == []
