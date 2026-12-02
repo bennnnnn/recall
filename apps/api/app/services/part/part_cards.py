@@ -55,11 +55,12 @@ States = Callable[[str, str], Verdict]
 Restates = Callable[[str], bool]
 
 
-def _restated_value(line: str) -> bool:
+def restated_value(line: str) -> bool:
+    """A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s"."""
     return _RESTATED.match(line) is not None
 
 
-def _section_end(lines: list[str], start: int, restates: Restates = _restated_value) -> int:
+def _section_end(lines: list[str], start: int, restates: Restates = restated_value) -> int:
     """Where a part's answer lines end: the first line that is no restated value."""
     number = start
     while number < len(lines) and (not lines[number].strip() or restates(lines[number])):
@@ -76,6 +77,15 @@ def _answer_end(lines: list[str], start: int) -> int:
     return number
 
 
+def _through_end(lines: list[str], start: int) -> int:
+    """Where the answer written under a heading ends: its first line, bold or a heading
+    itself ("**4 Fe + 3 O2 -> 2 Fe2O3**"), and what follows it to the next break."""
+    number = start
+    while number < len(lines) and not lines[number].strip():
+        number += 1
+    return _answer_end(lines, number + 1) if number < len(lines) else number
+
+
 def _answer_regions(
     lines: list[str], *, through_answer: bool = False
 ) -> tuple[list[int], list[tuple[int, int]]]:
@@ -87,16 +97,18 @@ def _answer_regions(
     headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
     if len(headings) >= 2:
         ends = [
-            _answer_end(lines, number + 1) if through_answer else _section_end(lines, number + 1)
+            _through_end(lines, number + 1) if through_answer else _section_end(lines, number + 1)
             for number in headings
         ]
         return headings, [(number + 1, end) for number, end in zip(headings, ends, strict=True)]
     headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
     if len(headings) < 2:
         return [], []
+    if through_answer:
+        ends = [_through_end(lines, number + 1) for number in headings]
+        return headings, list(zip([0, *ends[:-1]], ends, strict=True))
     ends = [_answer_end(lines, number + 1) for number in headings]
-    tops = ends if through_answer else headings
-    return headings, list(zip([0, *ends[:-1]], tops, strict=True))
+    return headings, list(zip([0, *ends[:-1]], headings, strict=True))
 
 
 def _states(
@@ -109,15 +121,27 @@ def one_part_index(
     text: str, card: str, *, states: States = stated_verdict, through_answer: bool = False
 ) -> int | None:
     """Which part (0 for the first) states ``card``: the one part whose lines say its value;
-    None unless exactly one does."""
+    None unless exactly one does. ``through_answer``: the part whose own answer, under its
+    heading, says it comes first, so a later part that quotes the equation in its working
+    ("From 4 Fe + 3 O2 -> 2 Fe2O3, 4 mol of iron …") is not a second match."""
     lines = text.split("\n")
-    _headings, regions = _answer_regions(lines, through_answer=through_answer)
-    matching = [
-        index
-        for index, region in enumerate(regions)
-        if _states(lines, region, card, states) in {"same", "rounded"}
-    ]
-    return matching[0] if len(matching) == 1 else None
+    headings, regions = _answer_regions(lines, through_answer=through_answer)
+
+    def matching(spans: Sequence[tuple[int, int]]) -> list[int]:
+        return [
+            index
+            for index, span in enumerate(spans)
+            if _states(lines, span, card, states) in {"same", "rounded"}
+        ]
+
+    if through_answer:
+        answered = matching(
+            [(heading + 1, _through_end(lines, heading + 1)) for heading in headings]
+        )
+        if len(answered) == 1:
+            return answered[0]
+    found = matching(regions)
+    return found[0] if len(found) == 1 else None
 
 
 def land_one_part_card(
@@ -125,7 +149,7 @@ def land_one_part_card(
     card: str,
     *,
     states: States = stated_verdict,
-    restates: Restates = _restated_value,
+    restates: Restates = restated_value,
     through_answer: bool = False,
     keep_sections: bool = False,
 ) -> str | None:
@@ -152,7 +176,11 @@ def land_one_part_card(
 
 
 # A line of working that states one value: "$m_{Fe_2O_3} = 14.3\\ \\text{g}$".
-_VALUE_LINE = re.compile(r"^\s*\$[^$\n]*=[^$\n]*\$\s*$")
+_BOLD = re.compile(r"\*\*[^*]+\*\*:?")
+_VALUE_LINE = re.compile(
+    r"^\s*\$[^$\n=]*=\s*-?\d[\d.]*(?:\s*\\times\s*10\^\{?-?\d+\}?)?"
+    r"(?:\s*\\?[,;! ]?\s*\\(?:mathrm|text)\s*\{[^{}]*\}|\s*[A-Za-z/]+)?\s*\$\s*$"
+)
 
 
 def _carded(lines: list[str]) -> bool:
@@ -167,10 +195,15 @@ def _section_card(lines: list[str]) -> list[str]:
     if _carded(under):
         return lines
     if not any(line.strip() for line in under):
-        worked = [line for line in lines[:heading] if _VALUE_LINE.match(line)]
-        if not worked:
-            return lines
-        lines = [*lines[: heading + 1], "", worked[-1].strip()]
+        # Only the line the working ends on, right above the heading, and only a value: a
+        # given or a molar mass further up is no answer (review of #2709). Else the empty
+        # heading goes rather than stand alone.
+        above = [
+            line for line in lines[:heading] if line.strip() and not _BOLD.fullmatch(line.strip())
+        ]
+        if not above or not _VALUE_LINE.match(above[-1]):
+            return [*lines[:heading], *under]
+        lines = [*lines[: heading + 1], "", above[-1].strip()]
     return land_answer_card("\n".join(lines), None).split("\n")
 
 

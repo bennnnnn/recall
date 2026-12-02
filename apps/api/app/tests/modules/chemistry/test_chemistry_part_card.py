@@ -62,3 +62,37 @@ def test_an_empty_section_answer_takes_the_value_its_working_ends_on() -> None:
     landed = land_section_cards(text)
     assert landed is not None
     assert landed.endswith("**Answer**\n\n```answer\nverified: false\ny = 7\\,\\mathrm{g}\n```")
+
+
+def _part_a(text: str) -> str:
+    return text.partition("**(b) Mass of Fe₂O₃**")[0]
+
+
+def test_a_bold_answer_is_its_own_part_s() -> None:
+    """(a)'s answer written bold under its heading is (a)'s, never (b)'s (review of #2709)."""
+    reply = _REPLY.replace(
+        "**Answer**\n\n4 Fe + 3 O2 -> 2 Fe2O3", "**Answer**\n\n**4 Fe + 3 O2 -> 2 Fe2O3**"
+    )
+    assert "verified: true" in _part_a(validate_chemistry_fences(reply, _verified()))
+
+
+def test_a_later_part_quoting_the_equation_leaves_it_to_the_part_that_answers_it() -> None:
+    reply = _REPLY.replace(
+        "**(b) Mass of Fe₂O₃**\n\n",
+        "**(b) Mass of Fe₂O₃**\n\nFrom 4 Fe(s) + 3 O2(g) -> 2 Fe2O3(s), 4 mol Fe gives 2 mol.\n\n",
+    )
+    text = validate_chemistry_fences(reply, _verified())
+    assert "verified: true" in _part_a(text)
+    assert "verified: false" in text.partition("**(b) Mass of Fe₂O₃**")[2]
+
+
+def test_an_empty_answer_takes_no_given_for_its_value() -> None:
+    """The working ends in display maths: no card from a molar mass further up; the empty
+    heading goes (review of #2709)."""
+    text = (
+        "**(a)**\n\n$x = 2$\n\n**Answer**\n\n```answer\nverified: true\nx = 2\n```\n\n"
+        "**(b)**\n\n$M = 159.70\\ \\text{g/mol}$\n\n$$m = 10.0 \\times 1.43 = 14.3$$\n\n"
+        "**Answer**\n"
+    )
+    landed = land_section_cards(text)
+    assert landed is None or "159.70\\ \\text{g/mol}\n```" not in landed

@@ -12,6 +12,7 @@ card is stated as every subject's is (``stated_verdict``).
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 
 from app.modules.chemistry.input_text import read_chemistry_text
@@ -25,9 +26,21 @@ from app.services.part.part_cards import (
     land_section_cards,
     one_part_index,
     place_in_section,
+    restated_value,
 )
+from app.services.part.place import place_after_part
 
+_LETTERS = "abcdefgh"
 Reaction = tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]]
+
+
+# A state written after a species: Fe(s), O2(g), NaCl(aq).
+_STATE = re.compile(r"\((?:s|l|g|aq)\)$")
+
+
+def _species(label: str) -> str:
+    """A species as the equation names it, its state left out: Fe(s) is Fe."""
+    return _STATE.sub("", label)
 
 
 def _reactions(text: str) -> list[Reaction]:
@@ -39,8 +52,8 @@ def _reactions(text: str) -> list[Reaction]:
             continue
         found.append(
             (
-                frozenset((t.species.label, t.coefficient) for t in reaction.reactants),
-                frozenset((t.species.label, t.coefficient) for t in reaction.products),
+                frozenset((_species(t.species.label), t.coefficient) for t in reaction.reactants),
+                frozenset((_species(t.species.label), t.coefficient) for t in reaction.products),
             )
         )
     return found
@@ -64,9 +77,11 @@ def _states(lines: str, body: str) -> Verdict:
 def _restates(body: str) -> Callable[[str], bool]:
     """Whether a line under the heading only writes the card's equation again."""
     reaction = _card_reaction(body)
+    if reaction is None:
+        return restated_value  # a value card: a line that only says a value again goes
 
     def restated(line: str) -> bool:
-        return reaction is not None and _reactions(line) == [reaction]
+        return _reactions(line) == [reaction]
 
     return restated
 
@@ -88,6 +103,11 @@ def in_its_part(prose: str, body: str, pictures: Sequence[str]) -> str | None:
     landed = land_part_answer_cards(landed) or land_section_cards(landed) or landed
     index = one_part_index(prose, body, states=_states, through_answer=True)
     for picture in pictures:
-        placed = place_in_section(landed, index, picture) if index is not None else None
+        placed = None
+        if index is not None:
+            # After its own part: by its letter, or, set out by request, by its section.
+            placed = place_after_part(landed, _LETTERS[index], picture) or place_in_section(
+                landed, index, picture
+            )
         landed = placed or f"{landed.rstrip()}\n\n{picture}"
     return landed
