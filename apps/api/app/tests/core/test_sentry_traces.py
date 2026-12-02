@@ -219,21 +219,28 @@ def _span(name: str, attributes: dict[str, Any]) -> Any:
 def test_redis_span_and_breadcrumb_keep_only_the_command() -> None:
     # A PubChem cache key holds the compound the user named.
     key = "pubchem:name:aspirin"
+    # SDK 3's shapes: a command is op ``db.query`` (as SQL is), told apart by its system.
+    redis = {"sentry.op": "db.query", "db.system.name": "redis"}
     spans = [
         _span(
             f"GET '{key}'",
-            {"sentry.op": "db.redis", "db.redis.key": key, "db.operation.name": "GET"},
+            {
+                **redis,
+                "db.query.text": f"GET '{key}'",
+                "db.redis.key": key,
+                "db.operation.name": "GET",
+            },
         ),
-        _span(
-            "redis.pipeline.execute",
-            {"sentry.op": "db.redis", "redis.commands": [f"GET '{key}'"]},
-        ),
-        _span(key, {"sentry.op": "cache.get", "cache.key": [key]}),
+        _span("redis.pipeline.execute", {**redis, "redis.commands": [f"GET '{key}'"]}),
+        _span(key, {"sentry.op": "cache.get", "cache.key": [key], "db.query.text": key}),
     ]
     out = [sentry_mod.before_send_span(span, {}) for span in spans]
     assert key not in json.dumps(out)
     assert [span["name"] for span in out] == ["GET", "redis.pipeline.execute", "cache.get"]
-    assert out[0]["attributes"] == {"sentry.op": "db.redis", "db.operation.name": "GET"}
+    assert out[0]["attributes"] == {**redis, "db.operation.name": "GET"}
+    # A SQL span shares the op and keeps its statement (parameters are never recorded).
+    sql = _span("SELECT 1", {"sentry.op": "db.query", "db.query.text": "SELECT 1"})
+    assert sentry_mod.before_send_span(sql, {})["attributes"]["db.query.text"] == "SELECT 1"
 
     crumb = {
         "type": "redis",
@@ -286,3 +293,50 @@ def test_spans_keep_no_query_body_or_secret_header() -> None:
         "url.full": "https://pubchem.example",
         "http.request.method": "GET",
     }
+
+
+async def test_real_redis_spans_upload_no_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Through the SDK's own Redis integration: no span, breadcrumb or event names the key."""
+    import fakeredis
+    from sentry_sdk.integrations.redis import RedisIntegration
+
+    options = _init_options(monkeypatch)
+    uploaded: list[Any] = []
+
+    class _Capture(Transport):
+        def capture_envelope(self, envelope: Any) -> None:
+            uploaded.extend(item.payload.json for item in envelope.items)
+
+    client_options = {
+        key: value for key, value in options.items() if key not in {"dsn", "integrations"}
+    }
+    client_options["traces_sample_rate"] = 1.0
+    client = sentry_sdk.Client(
+        dsn="https://public@example.com/1",
+        transport=_Capture,
+        default_integrations=False,
+        auto_enabling_integrations=False,
+        integrations=[*options["integrations"], RedisIntegration()],
+        **client_options,
+    )
+    key = f"pubchem:name:{uuid4().hex}"
+    redis = fakeredis.FakeAsyncRedis()
+    with sentry_sdk.isolation_scope() as scope:
+        scope.set_client(client)
+        with sentry_sdk.start_span(name="turn"):
+            await redis.set(key, "1")
+            await redis.get(key)
+            async with redis.pipeline() as pipe:
+                pipe.get(key)
+                pipe.delete(key)
+                await pipe.execute()
+            sentry_sdk.capture_message("after redis", level="error")
+    await redis.aclose()
+    client.flush(timeout=2)
+
+    spans = [span for item in uploaded for span in item.get("items") or []]
+    names = sorted(span["name"] for span in spans)
+    assert names == ["GET", "SET", "redis.pipeline.execute", "turn"], names
+    assert any("breadcrumbs" in item for item in uploaded)
+    assert key not in json.dumps(uploaded)
+    assert key.split(":")[-1] not in json.dumps(uploaded)

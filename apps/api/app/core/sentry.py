@@ -115,10 +115,8 @@ def _origin(url: object) -> str:
     return f"{parts.scheme}://{parts.hostname}{port}"
 
 
-def _without_query(url: object) -> object:
+def _without_query(url: str) -> str:
     """A URL without its query or fragment: what follows ``?`` can be what the user wrote."""
-    if not isinstance(url, str):
-        return url
     return url.split("#", 1)[0].split("?", 1)[0]
 
 
@@ -149,10 +147,20 @@ def _drop_redis_keys(*fields: object) -> None:
                 found.pop(key, None)
 
 
-def _scrub_redis_span(span: dict[str, Any], op: str) -> None:
-    command = str(span.get("description") or "").split(" ", 1)[0]
-    span["description"] = op if op.startswith("cache.") else command
-    _drop_redis_keys(span.get("data"), span.get("tags"))
+def _is_redis_span(op: str, attributes: dict[str, Any]) -> bool:
+    """SDK 3 gives a Redis command the op ``db.query``, which SQL spans share; only its
+    ``db.system.name`` tells them apart. A cache span (``cache.get``) names its key too."""
+    return attributes.get("db.system.name") == "redis" or op.startswith(("db.redis", "cache."))
+
+
+def _scrub_redis_span(span: SpanJSON, op: str, attributes: dict[str, Any]) -> None:
+    """Name the span after its command and drop every place SDK 3 writes the key: the
+    span's own name (``GET 'pubchem:name:aspirin'``), ``db.query.text``, ``db.redis.key``."""
+    name = str(span.get("name") or "")
+    command = attributes.get("db.operation.name") or name.split(" ", 1)[0]
+    span["name"] = op if op.startswith("cache.") else str(command)
+    attributes.pop("db.query.text", None)
+    _drop_redis_keys(attributes)
 
 
 def _scrub_header_attributes(attributes: dict[str, Any]) -> None:
@@ -178,15 +186,14 @@ def before_send_span(span: SpanJSON, hint: Hint) -> SpanJSON:
         method, _, url = name.partition(" ")
         span["name"] = f"{method} {_origin(url)}" if url else method
         _scrub_outgoing_data(attributes)
-    elif op.startswith(("db.redis", "cache.")):
-        span["name"] = op if op.startswith("cache.") else name.split(" ", 1)[0]
-        _drop_redis_keys(attributes)
+    elif _is_redis_span(op, attributes):
+        _scrub_redis_span(span, op, attributes)
     else:
         for key in _QUERY_FIELDS:
             attributes.pop(key, None)
         for key in ("url", "url.full", "http.url"):
-            if key in attributes:
-                attributes[key] = _without_query(attributes[key])
+            if isinstance(value := attributes.get(key), str):
+                attributes[key] = _without_query(value)
     attributes.pop("http.request.body.data", None)
     _scrub_header_attributes(attributes)
     return span
