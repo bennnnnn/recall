@@ -206,7 +206,7 @@ def before_breadcrumb(crumb: dict[str, Any], hint: Hint) -> dict[str, Any] | Non
     if isinstance(record, logging.LogRecord):
         crumb["message"] = str(record.msg)
         crumb["data"] = {}
-    if crumb.get("type") == "http" or crumb.get("category") in ("httplib", "httpx"):
+    if crumb.get("type") == "http" or crumb.get("category") == "httplib":
         _scrub_outgoing_data(crumb.get("data"))
     if crumb.get("category") == "redis":
         crumb["message"] = str(crumb.get("message") or "").split(" ", 1)[0]
