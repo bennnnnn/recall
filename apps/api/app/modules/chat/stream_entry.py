@@ -249,6 +249,14 @@ def _regenerate_images(
     )
 
 
+def is_bare_scan(content: str) -> bool:
+    """The scanner's caption over its photo and nothing else: no typed note, no confirmed
+    reading, only the photo's marker (a regenerate's stored text)."""
+    if not is_scanner_camera_prompt(content):
+        return False
+    return not without_attachment_refs(words_after_scanner_caption(content)).strip()
+
+
 def _turn_settings(
     settings: Settings, user: User, content: str, recent: list[Any]
 ) -> tuple[Settings, asyncio.Task[TurnDecision | None] | None]:
@@ -274,8 +282,7 @@ def _turn_settings(
         content,
         recent=recent,
         pictures=pictures,
-        problem_unseen=is_scanner_camera_prompt(content)
-        and not without_attachment_refs(words_after_scanner_caption(content)).strip(),
+        problem_unseen=is_bare_scan(content),
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)

@@ -54,6 +54,11 @@ def test_the_merged_results_keep_the_live_row_as_lines() -> None:
         '{"errors": [{"message": "bad query"}], "data": null}',
         '{"statusCode": 404, "message": "Not found"}',
         '[{"message": "rate limited"}]',
+        '{"message": "Not Found", "documentation_url": "https://docs.github.com/rest"}',
+        '{"message": "Server Error", "exception": "Error", "file": "a.php", "line": 3}',
+        '{"message": "boom", "stack": "Error: boom"}',
+        # Nested past any data row: no recursion without end.
+        "[" * 500 + "1" + "]" * 500,
         "[]",
         # Cut off by the snippet's length: no payload to read.
         '{"location": {"name": "Den',

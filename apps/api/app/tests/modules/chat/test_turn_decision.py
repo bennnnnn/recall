@@ -837,3 +837,26 @@ async def test_a_bare_scans_read_says_nothing_of_its_effort(
     assert (read.effort, read.hard, read.think) == (
         ("none", False, False) if unseen else ("high", True, True)
     )
+
+
+@pytest.mark.parametrize(
+    ("content", "bare"),
+    [
+        ("Solve the math problem in this image step by step.", True),
+        (
+            "Solve the math problem in this image step by step.\n"
+            "[Image: /attachments/00000000-0000-0000-0000-000000000001/file]",
+            True,
+        ),
+        (
+            "Solve the physics problem in this image step by step.\n\nI read this as: x + 2 = 5",
+            False,
+        ),
+        ("Solve the math problem in this image step by step.\nonly part b please", False),
+        ("Solve x + 2 = 5 step by step", False),
+    ],
+)
+def test_only_a_bare_scan_has_its_problem_unseen(content: str, bare: bool) -> None:
+    from app.modules.chat.stream_entry import is_bare_scan
+
+    assert is_bare_scan(content) is bare

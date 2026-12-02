@@ -21,33 +21,13 @@ from typing import Any
 # {"statusCode": 404, "message": ...}, {"errors": [...], "data": null} (GraphQL).
 _ERROR_KEYS = frozenset(
     {
-        "error",
-        "errors",
-        "message",
-        "msg",
-        "detail",
-        "details",
-        "status",
-        "statuscode",
-        "status_code",
-        "code",
-        "cod",
-        "error_code",
-        "errorcode",
-        "fault",
-        "title",
-        "type",
-        "instance",
-        "success",
-        "ok",
-        "timestamp",
-        "path",
-        "request_id",
-        "requestid",
-        "trace_id",
-        "traceid",
+        "error", "errors", "message", "msg", "detail", "details", "status", "statuscode",
+        "status_code", "code", "cod", "error_code", "errorcode", "fault", "title", "type",
+        "instance", "success", "ok", "timestamp", "path", "request_id", "requestid",
+        "trace_id", "traceid", "documentation_url", "exception", "file", "line", "trace",
+        "stack",
     }
-)
+)  # fmt: skip
 # A key whose truthy value says the payload is an error, whatever else it holds.
 _FAILED = frozenset({"error", "errors", "fault"})
 # A key whose false value says the same ({"success": false, ...}).
@@ -79,9 +59,12 @@ def holds_data(snippet: str) -> bool:
     return _holds_data(payload(snippet))
 
 
-def _holds_data(value: Any) -> bool:
+def _holds_data(value: Any, depth: int = 0) -> bool:
+    # A payload nested past this is no data row (and would recurse without end).
+    if depth > _MAX_DEPTH:
+        return False
     if isinstance(value, list):
-        return any(_holds_data(item) for item in value)
+        return any(_holds_data(item, depth + 1) for item in value)
     if not isinstance(value, dict):
         return value not in (None, "")
     keys = {str(key).casefold(): item for key, item in value.items()}
