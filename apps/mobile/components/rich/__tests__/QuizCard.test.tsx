@@ -67,9 +67,13 @@ describe("QuizCard", () => {
     const stale = view.getByTestId("quiz-result", { includeHiddenElements: true });
     expect(stale).toHaveStyle({ opacity: 0.4 });
     expect(stale.props.accessibilityElementsHidden).toBe(true);
-    await fireEvent.press(view.getByText("rich.quiz_check"));
-    expect(view.getByText("rich.quiz_correct")).toBeTruthy();
-    expect(view.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
+    await view.unmount();
+    // Scrolled away and back before the new pick's check: the faded result is still there.
+    const again = await render(<QuizCard content={quiz("Kept in place.")} />);
+    expect(again.getByTestId("quiz-result", { includeHiddenElements: true })).toHaveStyle({ opacity: 0.4 });
+    await fireEvent.press(again.getByText("rich.quiz_check"));
+    expect(again.getByText("rich.quiz_correct")).toBeTruthy();
+    expect(again.getByTestId("quiz-result")).not.toHaveStyle({ opacity: 0.4 });
   });
 
   it("shows the exercise pill and the code inside the card", async () => {

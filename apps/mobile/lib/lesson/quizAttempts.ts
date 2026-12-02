@@ -1,5 +1,9 @@
-/** What the user picked on a quiz card, and whether they checked it. */
-export type QuizAttempt = { picked: number | null; checked: boolean };
+/**
+ * What the user picked on a quiz card, whether they checked it, and the pick they last
+ * checked: its result stays on the card, faded, while a new pick waits for its check, the
+ * card scrolled away and back too.
+ */
+export type QuizAttempt = { picked: number | null; checked: boolean; lastChecked?: number | null };
 
 // The answer stays picked when the list recycles the message off screen and back.
 const attempts = new Map<string, QuizAttempt>();

@@ -135,7 +135,9 @@ export function MermaidBlock({ content }: Props) {
 function scrollProps(clipped: boolean, wide: boolean) {
   return {
     scrollEnabled: clipped || wide,
-    nestedScrollEnabled: clipped || wide,
+    // Sideways needs no nested scroll: with it, Android's WebView held every swipe, and a
+    // short wide diagram stopped the chat scrolling.
+    nestedScrollEnabled: clipped,
     showsVerticalScrollIndicator: clipped,
     showsHorizontalScrollIndicator: wide,
   };
