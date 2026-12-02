@@ -233,7 +233,8 @@ const makeStyles = (theme: Theme) =>
       gap: Space.xxs,
     },
     // The tabs run on behind Paste and ABC: the cut edge fades, so the last ones read as more.
-    tabScroll: { flex: 1 },
+    // The row's full height, so a compact tab's slop reaches the 44 pt row's edges.
+    tabScroll: { flex: 1, alignSelf: "stretch" },
     tabRow: { flexDirection: "row", alignItems: "center", gap: Space.xxs, paddingRight: Space.xxs },
     keys: { flex: 1, gap: PAD_GAP },
     row: { flexDirection: "row", gap: PAD_GAP },

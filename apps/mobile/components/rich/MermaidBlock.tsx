@@ -34,7 +34,7 @@ export function MermaidBlock({ content }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [showSource, setShowSource] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
-  const { expanded, height, clipped, renderError, onMessage, toggleExpanded } =
+  const { expanded, height, clipped, wide, renderError, onMessage, toggleExpanded } =
     useWebPreviewHeight({
       rules: MERMAID_PREVIEW_HEIGHT,
       page: "mermaid",
@@ -105,9 +105,10 @@ export function MermaidBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              scrollEnabled={clipped}
-              nestedScrollEnabled={clipped}
+              scrollEnabled={clipped || wide}
+              nestedScrollEnabled={clipped || wide}
               showsVerticalScrollIndicator={clipped}
+              showsHorizontalScrollIndicator={wide}
               bounces={false}
               overScrollMode="never"
               style={s.webview}

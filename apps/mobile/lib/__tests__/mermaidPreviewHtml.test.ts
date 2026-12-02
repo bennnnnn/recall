@@ -1,5 +1,6 @@
 import {
   buildMermaidPageHtml,
+  MERMAID_MIN_SCALE,
   MERMAID_PAGE,
   mermaidPreviewConfig,
 } from "@/lib/mermaid/previewHtml";
@@ -79,7 +80,7 @@ describe("buildMermaidPageHtml", () => {
     await settle();
     page.runFrames();
     expect(fake.drawn).toEqual(["graph TD; A-->B"]);
-    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 116 }]);
+    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 116, wide: false }]);
   });
 
   it("keeps a closing script tag in the library from ending its script", () => {
@@ -102,7 +103,7 @@ describe("buildMermaidPageHtml", () => {
 
     await settle();
     page.runFrames();
-    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 116 }]);
+    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 116, wide: false }]);
   });
 
   it("fits a card's diagram to its width and draws the full-screen one at its own size", () => {
@@ -127,6 +128,30 @@ describe("buildMermaidPageHtml", () => {
     );
   });
 
+  it("keeps a wide card diagram readable and says it scrolls sideways", async () => {
+    // A 1,200 px flowchart in a 375 pt card was fitted to about 6 pt words (QA walk, 2026-12-02).
+    const svg = { style: { maxWidth: "1200px" } as Record<string, string>, getBoundingClientRect: () => ({ height: 400 }) };
+    const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.resolve()) });
+    Object.assign(page.document, { querySelector: () => svg, body: { scrollHeight: 100, clientWidth: 359 } });
+    page.loadPage(buildMermaidPageHtml(LIBRARY));
+    page.hand(mermaidPreviewConfig("graph TD; A-->B", LIGHT));
+    await settle();
+    page.runFrames();
+    expect(svg.style).toEqual({ maxWidth: "none", width: `${Math.round(1200 * MERMAID_MIN_SCALE)}px`, height: "auto" });
+    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 416, wide: true }]);
+
+    // One that fits at that scale is fitted as before.
+    const narrow = { style: { maxWidth: "400px" } as Record<string, string>, getBoundingClientRect: () => ({ height: 200 }) };
+    const fits = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.resolve()) });
+    Object.assign(fits.document, { querySelector: () => narrow, body: { scrollHeight: 100, clientWidth: 359 } });
+    fits.loadPage(buildMermaidPageHtml(LIBRARY));
+    fits.hand(mermaidPreviewConfig("graph TD; A-->B", LIGHT));
+    await settle();
+    fits.runFrames();
+    expect(narrow.style).toEqual({ maxWidth: "400px" });
+    expect(fits.posted).toEqual([{ kind: "mermaid-size", height: 216, wide: false }]);
+  });
+
   it("reports a diagram Mermaid cannot read", async () => {
     const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.reject(new Error("Parse error"))) });
     page.loadPage(buildMermaidPageHtml(LIBRARY));
@@ -144,6 +169,7 @@ describe("mermaidPreviewConfig", () => {
       theme: "neutral",
       colors: { bg: LIGHT.bg, danger: LIGHT.danger },
       natural: false,
+      minScale: MERMAID_MIN_SCALE,
     });
     expect(mermaidPreviewConfig("graph TD; A-->B", DARK).theme).toBe("dark");
   });
