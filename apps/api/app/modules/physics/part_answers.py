@@ -3,7 +3,10 @@
 One card holding every value ("v = 10 m/s; s = 25 m") under the last part's heading read
 as that part's answer. When the reply answers part by part (``**Answer (a)**``,
 ``**Answer (b)**``) and the server solved the same parts, each heading gets its own
-card, and the value lines a model wrote under it go: the card states them.
+card, and the value lines a model wrote under it go: the card states them. A reply set out
+by request (``### Image position`` … ``**Answer**``, ``### Magnification`` … ``**Answer**``)
+is read the same way, each request's part matched by the working above its Answer, since
+an answer in a sentence ("formed **30 cm from the lens**") states no value to match.
 """
 
 from __future__ import annotations
@@ -50,33 +53,40 @@ def _answer_end(lines: list[str], start: int) -> int:
     return number
 
 
+def _answer_regions(lines: list[str]) -> tuple[list[int], list[tuple[int, int]]]:
+    """Each part's Answer heading and the lines a card is matched by: under a lettered
+    heading, its answer lines; in a reply set out by request, each with a plain Answer, the
+    working from the last part's answer to its own heading (feature walkthrough,
+    2026-12-02). Fewer than two headings is no question in parts."""
+    headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
+    if len(headings) >= 2:
+        return headings, [(number + 1, _section_end(lines, number + 1)) for number in headings]
+    headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
+    if len(headings) < 2:
+        return [], []
+    ends = [_answer_end(lines, number + 1) for number in headings]
+    return headings, list(zip([0, *ends[:-1]], headings, strict=True))
+
+
+def _states(lines: list[str], region: tuple[int, int], card: str) -> str:
+    return stated_verdict("\n".join(lines[region[0] : region[1]]), card)
+
+
 def land_one_part_card(text: str, card: str) -> str | None:
     """``text`` with the one part the server solved carded under that part's own Answer
-    heading, the part whose stated value is the card's; None unless exactly one is.
+    heading, the part whose stated value is the card's (in a reply set out by request, whose
+    working ends on it, ``_answer_regions``); None unless exactly one is.
 
     "How long … How far …" was solved for the distance alone, and its card sat under the
     reply's closing **Answer**, below both parts, as if it answered the question
     (2026-10-29). The other parts keep the values the model wrote.
     """
     lines = text.split("\n")
-    headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
-    if len(headings) >= 2:
-        regions = [(number + 1, _section_end(lines, number + 1)) for number in headings]
-    else:
-        # Set out by request, each under a plain Answer: the card went under the last one,
-        # over the magnification's own m = -2, with a "verified answer is 30 cm" line
-        # (feature walkthrough, 2026-12-02). Each request's part is matched by its working,
-        # from the last part's answer to its own heading: an answer in a sentence ("formed
-        # **30 cm from the lens**") states no value to match.
-        headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
-        if len(headings) < 2:
-            return None
-        ends = [_answer_end(lines, number + 1) for number in headings]
-        regions = list(zip([0, *ends[:-1]], headings, strict=True))
+    headings, regions = _answer_regions(lines)
     matching = [
         number
-        for number, (start, end) in zip(headings, regions, strict=True)
-        if stated_verdict("\n".join(lines[start:end]), card) in {"same", "rounded"}
+        for number, region in zip(headings, regions, strict=True)
+        if _states(lines, region, card) in {"same", "rounded"}
     ]
     if len(matching) != 1:
         return None
@@ -89,29 +99,34 @@ def land_one_part_card(text: str, card: str) -> str | None:
 
 
 def parts_conflict(text: str, cards: Sequence[str]) -> bool:
-    """True when a part's own Answer lines state another value than its card: the card
-    would replace a worked answer with a different one, unseen (review, 2026-10-29)."""
+    """True when a part's own Answer lines (or, set out by request, its working) state
+    another value than its card: the card would replace a worked answer with a different
+    one, unseen (review, 2026-10-29)."""
     lines = text.split("\n")
-    headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
+    _headings, regions = _answer_regions(lines)
     return any(
-        stated_verdict("\n".join(lines[heading + 1 : _section_end(lines, heading + 1)]), card)
-        == "conflict"
-        for heading, card in zip(headings, cards, strict=False)
+        _states(lines, region, card) == "conflict"
+        for region, card in zip(regions, cards, strict=False)
     )
 
 
 def land_part_cards(text: str, cards: Sequence[str]) -> str | None:
     """``text`` with each part's card under its Answer heading; None when its part answers
-    are not the parts the server solved, one for one and in order."""
+    are not the parts the server solved, one for one and in order: lettered (a), (b), …, or
+    set out by request with each request's working ending on its card's value."""
     lines = text.split("\n")
-    found = [
-        (number, match.group("letter"))
-        for number, line in enumerate(lines)
-        if (match := _PART_ANSWER.match(line)) is not None
-    ]
-    if [letter for _, letter in found] != list("abcdefgh"[: len(cards)]) or len(cards) < 2:
+    if len(cards) < 2:
         return None
-    headings = [number for number, _ in found]
+    found = [match.group("letter") for line in lines if (match := _PART_ANSWER.match(line))]
+    headings, regions = _answer_regions(lines)
+    if found:
+        if found != list("abcdefgh"[: len(cards)]):
+            return None
+    elif len(headings) != len(cards) or any(
+        _states(lines, region, card) not in {"same", "rounded"}
+        for region, card in zip(regions, cards, strict=True)
+    ):
+        return None
     out: list[str] = []
     number = 0
     while number < len(lines):

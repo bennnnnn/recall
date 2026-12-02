@@ -13,7 +13,8 @@ speed (``v = d/t``) has no start or end to tell apart.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import re
+from collections.abc import Mapping, Sequence
 
 from app.services.latex_groups import group_end
 
@@ -132,3 +133,18 @@ def _plain(symbol: str) -> str:
     if script.startswith("{") and script.endswith("}") and len(script) == 3:
         script = script[1]
     return f"{head}_{script}" + "'" * primes
+
+
+# A left side that is an equation to solve, not a symbol set: a space or an operator in it.
+_NOT_A_SYMBOL = re.compile(r"\s|[-+*/]")
+
+
+def solved_formula(formulas: Sequence[str]) -> str | None:
+    """The first of a solve's formulas that sets a symbol ("t = …", "h_{max} = …"): an
+    equation solved first ("\\tfrac{1}{2} g t^2 - v_0 \\sin(\\theta) t - h_0 = 0") sets none,
+    and named the part "½gt² - v₀ sinθ t - h₀" (review of #2696)."""
+    for formula in formulas:
+        left, equals, _right = formula.partition(" = ")
+        if equals and left.strip() and _NOT_A_SYMBOL.search(left.strip()) is None:
+            return formula
+    return formulas[0] if formulas else None

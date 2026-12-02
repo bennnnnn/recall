@@ -320,3 +320,45 @@ def test_a_reply_set_out_by_request_cards_the_request_the_server_solved() -> Non
     assert "$m = -2$\n\nThe image is" in magnification
     # A value no request's working ends on cards none.
     assert land_one_part_card(_BY_REQUEST, r"45\,\mathrm{cm}") is None
+
+
+def test_a_reply_set_out_by_request_gets_each_part_s_card_under_its_own_section() -> None:
+    """Review of #2696: solved as two parts (30 cm; -2), the by-request reply took the
+    joined card under its last Answer, over the magnification's own m = -2, with a "The
+    verified answer is 30 cm; -2" line. Each request's section gets its own part's card."""
+    question = (
+        "An object is placed 15 cm from a convex lens of focal length 10 cm. Find the image "
+        "distance and the magnification."
+    )
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None and len(block.physics_parts) == 2
+    out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
+    image, magnification = out.split("### Magnification")
+    assert "verified answer is" not in out
+    assert "30\\,\\mathrm{cm}\n```" in image and "-2\n```" in magnification
+
+
+def test_a_card_s_picture_follows_its_section_not_its_card() -> None:
+    """Review of #2696: the one request the server solved got its card, and the ray diagram
+    went right under the card, between it and its Answer's own sentence. It goes at the end
+    of the card's section, above the rule before the next request."""
+    question = "An object is 15 cm from a convex lens of focal length 10 cm. Where is the image?"
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None and len(block.physics_parts) < 2
+    out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
+    assert "verified answer is" not in out and "$m = -2$" in out
+    card, said = out.index("```answer"), out.index("The image is formed")
+    picture, rule = out.index("```simulation"), out.index("\n---\n")
+    assert card < said < picture < rule < out.index("### Magnification")
+
+
+def test_a_part_solved_from_an_equation_is_named_by_what_it_finds() -> None:
+    """Review of #2696: a flight solved from ½gt² - v₀ sinθ t - h₀ = 0 named its part by
+    that equation; the part finds t."""
+    question = (
+        "A ball is thrown at 20 m/s at 30 degrees above the horizontal from the top of a 15 m "
+        "cliff. How long is it in the air? How far from the base does it land?"
+    )
+    _outcome, block = solve_physics_request(question, _SETTINGS, None)
+    assert block is not None
+    assert [part.symbol for part in block.physics_parts] == ["t", "R"]

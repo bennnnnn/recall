@@ -41,10 +41,8 @@ def projectile_scene(
     peak: float | None = None,
 ) -> SimulationBlockSpec:
     """The arc from launch to landing, with R, H, θ and any ledge it leaves. ``peak``: the
-    solved top, which the labels give; the highest of the path's samples falls short of it
-    (feature walkthrough, 2026-12-02: 20.38 m under a card of 20.39 m)."""
-    if peak is None:
-        peak = max(point[1] for point in points)
+    solved top the labels give, not the highest sample (20.38 m under a 20.39 m card)."""
+    peak = max(point[1] for point in points) if peak is None else peak
     span = points[-1][0]
     size = max(span, peak, h0) or 1.0
     radius = size * 0.025
