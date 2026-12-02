@@ -54,6 +54,11 @@ class SceneKind:
     tolerates: tuple[str, ...] = ()
     # Parts that name the same bodies in either order (an Atwood machine's two masses).
     unordered: tuple[str, ...] = ()
+    # The question a picture of this setup answers. A request to see a setup asks for no
+    # quantity ("Animate a projectile launched at 25 m/s at 60°"), and the readers read a
+    # setup only by what it asks; read with this question after it, the user's setup is
+    # read as its solve would read it (``describe``). "" for a setup no such question reads.
+    ask: str = ""
 
 
 def _solved(kind: str, op: str) -> Drawn:
@@ -117,6 +122,7 @@ SCENES: dict[str, SceneKind] = {
         },
         _solved("projectile", "time_of_flight"),
         reads=_LAUNCHED,
+        ask="What is its time of flight?",
         setup=("v0", "angle", "h0", "g"),
         tolerates=(_MASS,),
     ),
@@ -129,6 +135,7 @@ SCENES: dict[str, SceneKind] = {
         },
         _solved("friction", "incline_acceleration"),
         reads=frozenset({"incline_acceleration"}),
+        ask="What is its acceleration?",
         setup=("angle", "mu", "m", "g", "motion_sign"),
         tolerates=(_LENGTH,),
     ),
@@ -136,6 +143,7 @@ SCENES: dict[str, SceneKind] = {
         {"mass1": Part("m1", _MASS), "mass2": Part("m2", _MASS), "g": _G},
         _solved("force", "atwood"),
         reads=frozenset({"atwood"}),
+        ask="What is the acceleration of the masses?",
         setup=("m1", "m2", "g"),
         tolerates=(_LENGTH,),
         unordered=("mass1", "mass2"),
@@ -149,12 +157,14 @@ SCENES: dict[str, SceneKind] = {
         },
         _solved("momentum", "final_velocity"),
         reads=frozenset({"final_velocity"}),
+        ask="What is the velocity after the collision?",
         setup=("m1", "v1", "m2", "v2", "elastic"),
     ),
     "pendulum": SceneKind(
         {"length": Part("L", _LENGTH), "g": _G},
         _solved("spring", "pendulum_period"),
         reads=frozenset({"pendulum_period", "pendulum_frequency", "pendulum_bottom_speed"}),
+        ask="What is its period?",
         setup=("L", "g"),
         tolerates=(_MASS, _ANGLE),
     ),
@@ -189,6 +199,7 @@ SCENES: dict[str, SceneKind] = {
         },
         _solved("optics", "image_distance"),
         reads=frozenset({"image_distance"}),
+        ask="Where is the image formed?",
         setup=("focal", "d_obj"),
     ),
     "table_pulley": SceneKind(
@@ -196,6 +207,7 @@ SCENES: dict[str, SceneKind] = {
         {"mass1": Part("m1", _MASS), "mass2": Part("m2", _MASS), "g": _G},
         _table_pulley,
         reads=frozenset({"table_pulley"}),
+        ask="What is the acceleration of the blocks?",
         setup=("m1", "m2"),
         tolerates=(_LENGTH,),
     ),

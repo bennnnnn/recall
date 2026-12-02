@@ -21,6 +21,7 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.ask import asks
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
@@ -77,7 +78,7 @@ def described_scene(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec
         return []
     drawn = None
     if not GUARDS[described.scene](stated, held):
-        readings = [r for r in setup_readings(stated.text) if r.physics_op in kind.reads]
+        readings = _kind_readings(kind, stated.text)
         drawn = next(
             (q for r in readings if (q := _agreed(kind, described, held, r)) is not None), None
         )
@@ -90,6 +91,18 @@ def described_scene(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec
     # The weight resolved along and into the slope, of the reader's mass and g.
     mass, g = (_si(drawn, param) for param in ("m", "g"))
     return [with_weight_parts(spec, mass, g or SCHOOL_GRAVITY["earth"]) for spec in specs]
+
+
+def _kind_readings(kind: SceneKind, text: str) -> list[PhysicsIntent]:
+    """The readers' readings of ``text`` that read this kind's setup. A text that asks for
+    no quantity (a request to see a setup) and that the readers therefore read nothing in
+    is read again with the kind's own question after it: its values are still the user's,
+    each held to the description as any reading is (``_agreed``). A question that asks
+    for something the readers decline stays unread."""
+    readings = setup_readings(text)
+    if not readings and kind.ask and not asks(text):
+        readings = setup_readings(f"{text}\n{kind.ask}")
+    return [reading for reading in readings if reading.physics_op in kind.reads]
 
 
 def _si(drawn: Quantities, param: str) -> float | None:

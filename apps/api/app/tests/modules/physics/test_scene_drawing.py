@@ -215,3 +215,73 @@ def test_a_block_whose_stated_mass_the_description_leaves_out_is_not_drawn() -> 
     feat/physics-scenes)."""
     described = _scene(scene="incline", values={"angle": "35 degrees", "friction": "0.25"})
     assert scene_fences([described], [_INCLINE]) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "description", "drawn"),
+    [
+        (
+            "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+            _scene(scene="projectile", values={"speed": "25 m/s", "angle": "60°"}),
+            "projectile_motion",
+        ),
+        (
+            "Animate a simple pendulum 1 m long swinging.",
+            _scene(scene="pendulum", values={"length": "1 m"}),
+            "pendulum",
+        ),
+        (
+            "Show me a ray diagram for an object 15 cm from a convex lens of focal length 10 cm.",
+            _scene(scene="lens", values={"focal_length": "10 cm", "object_distance": "15 cm"}),
+            "rays",
+        ),
+        (
+            "Show a 2 kg cart at 3 m/s hitting a 1 kg cart at rest; they stick together.",
+            _scene(
+                scene="collision",
+                sticks=True,
+                values={"mass1": "2 kg", "speed1": "3 m/s", "mass2": "1 kg"},
+            ),
+            "collision",
+        ),
+        (
+            "Draw a 5 kg block sliding down a 30° ramp with a coefficient of friction of 0.2.",
+            _scene(scene="incline", values={"angle": "30°", "friction": "0.2", "mass": "5 kg"}),
+            "incline",
+        ),
+    ],
+)
+def test_a_request_to_see_a_setup_that_asks_no_quantity_is_drawn(
+    question: str, description: str, drawn: str
+) -> None:
+    """A request to see a setup asks for nothing, and the readers read a setup by what it
+    asks: it is read with its scene's own question after it (physics QA round, 2026-12-01:
+    five of eight "show me" requests got "I couldn't draw this diagram")."""
+    assert _types(scene_fences([description], [question])) == [drawn]
+
+
+@pytest.mark.parametrize(
+    ("question", "description"),
+    [
+        # The description's values are still held to the setup the user wrote.
+        (
+            "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+            _scene(scene="projectile", values={"speed": "25 m/s", "angle": "30°"}),
+        ),
+        (
+            "Animate a simple pendulum 1 m long swinging.",
+            _scene(scene="pendulum", values={"length": "2 m"}),
+        ),
+        # A setup with no values is no setup the server can confirm.
+        (
+            "Show me an animation of two carts colliding and sticking together.",
+            _scene(
+                scene="collision",
+                sticks=True,
+                values={"mass1": "2 kg", "speed1": "3 m/s", "mass2": "1 kg"},
+            ),
+        ),
+    ],
+)
+def test_a_request_to_see_a_setup_still_holds_every_value(question: str, description: str) -> None:
+    assert scene_fences([description], [question]) == []
