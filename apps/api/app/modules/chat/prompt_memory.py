@@ -44,9 +44,10 @@ logger = logging.getLogger(__name__)
 # off (QA walk, 2026-12-02).
 MEMORY_OFF_HINT = (
     "Memory is off in the user's settings: you can't see what they saved or their earlier "
-    "chats, and nothing from this one is saved. If they ask you to remember something, or "
-    "what you know about them, say memory is off and that they can turn it on in Settings → "
-    "Memory; never say nothing is saved, and never say you will remember anything."
+    "chats, and nothing from this chat is added to their memory. If they ask you to "
+    "remember something, or what you know about them, say memory is off and that they can "
+    "turn it on in Settings → Memory; never say they have nothing saved, and never say you "
+    "will remember anything."
 )
 # What Recall does after the reply with each memory command (``memory.memory_command``).
 # Nothing told the model: "Remember that I want to try cacio e pepe again" was saved, and

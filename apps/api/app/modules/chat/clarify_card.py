@@ -380,14 +380,24 @@ def _asked_words(line: str) -> str:
 
 
 def _without_card_questions(prose: str, card: ClarifyCard) -> str:
-    """The prose without a line that only asks one of the card's questions: "What will you
-    mostly use it for?" stood above the card and again as its first question (QA walk,
-    2026-12-02). A line that says more stays."""
-    asked = {_asked_words(question.question) for question in card.questions}
-    lines = [
-        line for line in prose.split("\n") if _asked_words(line) not in asked or not line.strip()
-    ]
-    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+    """The prose without its last lines when they only ask the card's questions: "What will
+    you mostly use it for?" stood just above the card and again as its first question (QA
+    walk, 2026-12-02). A line that says more stays, and so does a question line with words
+    under it (a section the reply answers)."""
+    asked = {words for question in card.questions if (words := _asked_words(question.question))}
+    lines = prose.rstrip().split("\n")
+    end = len(lines)
+    tail: list[str] = []
+    # Back over the blank lines and our lead-in ("**Let me ask you one thing.**"), which stay.
+    while end and (
+        not lines[end - 1].strip()
+        or _LEAD_IN.match(lines[end - 1].strip())
+        or _asked_words(lines[end - 1]) in asked
+    ):
+        end -= 1
+        if _asked_words(lines[end]) not in asked:
+            tail.insert(0, lines[end])
+    return re.sub(r"\n{3,}", "\n\n", "\n".join([*lines[:end], *tail])).strip()
 
 
 def _without_card_intro(prose: str) -> str:

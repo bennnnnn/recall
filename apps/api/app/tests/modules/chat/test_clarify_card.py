@@ -535,3 +535,13 @@ def test_a_line_that_only_repeats_the_cards_question_goes(lead: str) -> None:
         f"What will you mostly use it for? School needs a light one.\n\n{card}", allowed=True
     )
     assert kept.startswith("What will you mostly use it for? School needs a light one.")
+    led = settle_clarify_cards(
+        f"Happy to help.\n\n{lead}\n\n**Let me ask you one thing.**\n\n{card}", allowed=True
+    )
+    assert led.startswith("Happy to help.\n\n**Let me ask you one thing.**\n\n```clarify")
+    # A question line the reply answers under it is a section heading: it stays.
+    section = settle_clarify_cards(
+        f"**What will you mostly use it for?**\nMost people need it for school.\n\n{card}",
+        allowed=True,
+    )
+    assert section.startswith("**What will you mostly use it for?**\nMost people")
