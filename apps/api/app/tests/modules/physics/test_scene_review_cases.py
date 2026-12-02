@@ -201,22 +201,22 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
     (
         "A 5 kg block starts from rest at the top of a 4 m long incline at 35 degrees. The coefficient of kinetic friction is 0.25.",
         {"scene": "incline", "values": {"angle": "35°", "friction": "0.25", "mass": "5 kg"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A 5 kg block starts from rest at the top of a 4 m long incline at 35 degrees. The coefficient of kinetic friction is 0.25.",
         {"scene": "incline", "values": {"angle": "35 degrees", "friction": "0.25", "mass": "5 kg"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A stone is thrown from the top of a 45 m high cliff with a speed of 20 m/s at 30 degrees above the horizontal.",
         {"scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°", "height": "45 m"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A stone is thrown from the top of a 45 m high cliff with a speed of 20 m/s at 30 degrees above the horizontal. Take g = 10 m/s^2.",
         {"scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°", "height": "45 m"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A ball is thrown at 20 m/s at 30 degrees below the horizontal from a 45 m cliff.",
@@ -295,7 +295,7 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
     (
         "Question 3: A 5 kg block slides down a 35 degree incline; the coefficient of kinetic friction is 0.25. Give answers to 2 significant figures.",
         {"scene": "incline", "values": {"angle": "35°", "friction": "0.25", "mass": "5 kg"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A string 1.2 m long is fixed at both ends. Find the first three harmonics' frequencies when the wave speed is 120 m/s.",
@@ -459,7 +459,7 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
     (
         "A ball is thrown at 15 m/s at an angle of 35 degrees to the horizontal. Where is it after 1.5 s?",
         {"scene": "projectile", "values": {"speed": "15 m/s", "angle": "35°"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A 10 kg box slides down a 30 degree ramp. The coefficient of kinetic friction is 0.2. Take g = 9.8 m/s^2. Find its acceleration.",
@@ -591,7 +591,7 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
             "values": {"speed": "100 m/s", "height": "500 m"},
             "horizontal": True,
         },
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A ball is thrown down at an angle of 30 degrees at 15 m/s from the top of a 45 m cliff.",
@@ -729,7 +729,7 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
     (
         "On the Moon (g = 1.6 m/s^2) a ball is thrown at 10 m/s at 45 degrees.",
         {"scene": "projectile", "values": {"speed": "10 m/s", "angle": "45°"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A ball is kicked at 20 m/s at an angle of 30 degrees to the horizontal. Find its range.",
@@ -767,12 +767,12 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
             "values": {"speed": "12 m/s", "height": "45 m"},
             "horizontal": True,
         },
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A ball is projected at 30 m/s at 60 degrees to the horizontal from the top of a 20 m high tower.",
         {"scene": "projectile", "values": {"speed": "30 m/s", "angle": "60°", "height": "20 m"}},
-        True,  # asks no quantity: read with its scene's own question
+        False,
     ),
     (
         "A 10 kg box slides down a ramp inclined at 30 degrees. The coefficient of kinetic friction is 0.2. Find its acceleration.",

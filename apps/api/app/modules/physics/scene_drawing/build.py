@@ -50,7 +50,7 @@ def scene_fences(
 
 def _setup_picture(body: str, texts: Sequence[str], asked: bool) -> list[SimulationBlockSpec]:
     """The scene, apparatus, arrows, forces or bar one description draws of ``texts``."""
-    specs = described_scene(body, texts) or described_apparatus(body, texts)
+    specs = described_scene(body, texts, asked) or described_apparatus(body, texts)
     if not specs and asked:
         specs = described_vectors(body, texts)
     # The forces on a body and a bar's moments come from the figure read alone

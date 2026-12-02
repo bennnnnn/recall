@@ -285,3 +285,14 @@ def test_a_request_to_see_a_setup_that_asks_no_quantity_is_drawn(
 )
 def test_a_request_to_see_a_setup_still_holds_every_value(question: str, description: str) -> None:
     assert scene_fences([description], [question]) == []
+
+
+def test_a_statement_not_asked_to_be_seen_is_not_read_with_a_question() -> None:
+    """Only the student's own request to see a setup is read with its scene's question: a
+    statement a textbook picture is taught from (``asked=False``) stays as the readers read
+    it, so a setup they misread with a question ("a double pendulum", "with air drag") is
+    never drawn unasked (review of #2677)."""
+    question = "A ball is thrown at 25 m/s at 60° above the horizontal."
+    described = _scene(scene="projectile", values={"speed": "25 m/s", "angle": "60°"})
+    assert scene_fences([described], [question], asked=False) == []
+    assert _types(scene_fences([described], [question], asked=True)) == ["projectile_motion"]
