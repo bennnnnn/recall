@@ -225,16 +225,6 @@ def test_init_sentry_initializes_when_configured(monkeypatch):
     fake_sdk = MagicMock()
     fake_sdk.init = init_mock
     monkeypatch.setitem(__import__("sys").modules, "sentry_sdk", fake_sdk)
-    monkeypatch.setitem(
-        __import__("sys").modules,
-        "sentry_sdk.integrations.fastapi",
-        MagicMock(FastApiIntegration=MagicMock()),
-    )
-    monkeypatch.setitem(
-        __import__("sys").modules,
-        "sentry_sdk.integrations.starlette",
-        MagicMock(StarletteIntegration=MagicMock()),
-    )
 
     sentry_mod.init_sentry(Settings(sentry_dsn="https://example@sentry.io/1", environment="test"))
 
@@ -242,8 +232,15 @@ def test_init_sentry_initializes_when_configured(monkeypatch):
     kwargs = init_mock.call_args.kwargs
     assert kwargs["before_send"] is sentry_mod.before_send
     assert kwargs["before_breadcrumb"] is sentry_mod.before_breadcrumb
-    assert kwargs["send_default_pii"] is False
-    assert kwargs["include_local_variables"] is False
+    assert kwargs["before_send_span"] is sentry_mod.before_send_span
+    # SDK 3: data_collection replaced send_default_pii and include_local_variables.
+    assert kwargs["data_collection"] is sentry_mod.DATA_COLLECTION
+    assert kwargs["data_collection"]["stack_frame_variables"] is False
+    # SDK 3 no longer turns the logging integration on; ours keeps events, drops Sentry Logs.
+    (logging_integration,) = kwargs["integrations"]
+    assert logging_integration._logs_handler is None
+    assert logging_integration._event_handler is not None
+    assert "send_default_pii" not in kwargs
     assert "WebSocketDisconnect" in kwargs["ignore_errors"]
     assert sentry_mod._initialized is True
 
@@ -503,16 +500,20 @@ def test_before_breadcrumb_drops_a_log_lines_arguments():
 
 
 def test_logged_user_text_never_reaches_sentry():
-    """Through the real SDK: an INFO line becomes a breadcrumb, an ERROR line an event."""
+    """Through the real SDK and the app's integrations: an INFO line becomes a breadcrumb,
+    an ERROR line an event, and no line is uploaded as a Sentry log (SDK 3's default)."""
     import sentry_sdk
-    from sentry_sdk.integrations.logging import LoggingIntegration
     from sentry_sdk.transport import Transport
 
+    import app.core.sentry as sentry_mod
+
     events: list[dict] = []
+    kinds: list[str] = []
 
     class _Capture(Transport):
         def capture_envelope(self, envelope):
             for item in envelope.items:
+                kinds.append(item.type)
                 if item.type == "event":
                     events.append(item.payload.json)
 
@@ -520,7 +521,8 @@ def test_logged_user_text_never_reaches_sentry():
         dsn="https://public@example.com/1",
         transport=_Capture,
         default_integrations=False,
-        integrations=[LoggingIntegration(level=logging.INFO, event_level=logging.ERROR)],
+        integrations=sentry_mod.integrations(),
+        data_collection=sentry_mod.DATA_COLLECTION,
         before_send=before_send,
         before_breadcrumb=before_breadcrumb,
     )
@@ -542,3 +544,4 @@ def test_logged_user_text_never_reaches_sentry():
     assert "Reminder email failed subject=%s" in serialized
     assert "To-do saved title=%s" in serialized
     assert reminder not in serialized
+    assert "log" not in kinds

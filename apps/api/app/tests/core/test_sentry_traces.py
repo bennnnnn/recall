@@ -3,7 +3,8 @@
 A traced request used to carry its JSON body (the Starlette integration attaches it to every
 event, transactions included) and its query string, and ``before_send`` scrubbed only
 errors. Here real FastAPI requests are traced at 100% with the options ``init_sentry`` passes,
-and every envelope the SDK would upload is searched for the secrets the requests held.
+and every envelope the SDK would upload (SDK 3 streams each span) is searched for the secrets
+the requests held.
 """
 
 from __future__ import annotations
@@ -17,7 +18,9 @@ import httpx
 import pytest
 import sentry_sdk
 from fastapi import FastAPI, Request
+from sentry_sdk.integrations.fastapi import FastApiIntegration
 from sentry_sdk.integrations.httpx import HttpxIntegration
+from sentry_sdk.integrations.starlette import StarletteIntegration
 from sentry_sdk.transport import Transport
 
 import app.core.sentry as sentry_mod
@@ -36,8 +39,16 @@ def _init_options(monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
 def test_init_sentry_reads_no_body_and_scrubs_traces(monkeypatch: pytest.MonkeyPatch) -> None:
     options = _init_options(monkeypatch)
     assert options["max_request_body_size"] == "never"
-    assert options["before_send_transaction"] is sentry_mod.before_send_transaction
-    assert options["send_default_pii"] is False
+    assert options["before_send_span"] is sentry_mod.before_send_span
+    collection = options["data_collection"]
+    # SDK 3 collects these by default; none may be on (send_default_pii=False under SDK 2).
+    assert collection["user_info"] is False
+    assert collection["http_bodies"] == []
+    assert collection["gen_ai"] == {"inputs": False, "outputs": False}
+    assert collection["stack_frame_variables"] is False
+    assert collection["url_query_params"] == {"mode": "off"}
+    assert collection["cookies"] == {"mode": "off"}
+    assert collection["database_query_data"] is False
 
 
 def _strings(value: Any) -> list[str]:
@@ -118,7 +129,7 @@ async def test_traced_requests_upload_no_body_token_or_query(
     class _Capture(Transport):
         def capture_envelope(self, envelope: Any) -> None:
             for item in envelope.items:
-                if item.type in {"transaction", "event"}:
+                if item.type in {"span", "event"}:
                     envelopes.append({"type": item.type, "payload": item.payload.json})
 
     client_options = {
@@ -130,7 +141,13 @@ async def test_traced_requests_upload_no_body_token_or_query(
         transport=_Capture,
         default_integrations=False,
         auto_enabling_integrations=False,
-        integrations=[*options["integrations"], HttpxIntegration()],
+        # The app's own, and three its SDK turns on by itself (auto-enabling is off here).
+        integrations=[
+            *options["integrations"],
+            StarletteIntegration(),
+            FastApiIntegration(),
+            HttpxIntegration(),
+        ],
         **client_options,
     )
     secrets = _secrets()
@@ -154,7 +171,14 @@ async def test_traced_requests_upload_no_body_token_or_query(
 
     assert all(reply.status_code == 200 for reply in replies)
     kinds = [envelope["type"] for envelope in envelopes]
-    assert kinds.count("transaction") == len(replies), kinds
+    segments = [
+        span
+        for envelope in envelopes
+        if envelope["type"] == "span"
+        for span in envelope["payload"]["items"]
+        if span.get("is_segment")
+    ]
+    assert len(segments) == len(replies), kinds
     assert "event" in kinds
     uploaded = json.dumps(envelopes)
     for name, secret in secrets.items():
@@ -188,33 +212,28 @@ def test_outgoing_breadcrumb_keeps_only_its_host() -> None:
     }
 
 
+def _span(name: str, attributes: dict[str, Any]) -> Any:
+    return {"trace_id": "t", "span_id": "s", "name": name, "attributes": attributes}
+
+
 def test_redis_span_and_breadcrumb_keep_only_the_command() -> None:
     # A PubChem cache key holds the compound the user named.
     key = "pubchem:name:aspirin"
-    event: dict[str, Any] = {
-        "type": "transaction",
-        "spans": [
-            {
-                "op": "db.redis",
-                "description": f"GET '{key}'",
-                "tags": {"redis.key": key, "redis.command": "GET"},
-                "data": {"db.redis.key": key, "db.operation": "GET"},
-            },
-            {
-                "op": "db.redis",
-                "description": "redis.pipeline.execute",
-                "data": {"redis.commands": {"count": 1, "first_ten": [f"GET '{key}'"]}},
-            },
-            {"op": "cache.get", "description": key, "data": {"cache.key": [key]}},
-        ],
-    }
-    out = sentry_mod.before_send_transaction(event, {})  # type: ignore[arg-type]
-    assert out is not None
+    spans = [
+        _span(
+            f"GET '{key}'",
+            {"sentry.op": "db.redis", "db.redis.key": key, "db.operation.name": "GET"},
+        ),
+        _span(
+            "redis.pipeline.execute",
+            {"sentry.op": "db.redis", "redis.commands": [f"GET '{key}'"]},
+        ),
+        _span(key, {"sentry.op": "cache.get", "cache.key": [key]}),
+    ]
+    out = [sentry_mod.before_send_span(span, {}) for span in spans]
     assert key not in json.dumps(out)
-    spans = out.get("spans")
-    assert isinstance(spans, list)
-    assert [span["description"] for span in spans] == ["GET", "redis.pipeline.execute", "cache.get"]
-    assert spans[0]["tags"] == {"redis.command": "GET"}
+    assert [span["name"] for span in out] == ["GET", "redis.pipeline.execute", "cache.get"]
+    assert out[0]["attributes"] == {"sentry.op": "db.redis", "db.operation.name": "GET"}
 
     crumb = {
         "type": "redis",
@@ -228,4 +247,42 @@ def test_redis_span_and_breadcrumb_keep_only_the_command() -> None:
         "category": "redis",
         "message": "GET",
         "data": {"redis.command": "GET"},
+    }
+
+
+def test_spans_keep_no_query_body_or_secret_header() -> None:
+    """The request's own span and an outgoing call's, as SDK 3 names their attributes."""
+    server = _span(
+        "/search",
+        {
+            "sentry.op": "http.server",
+            "url.full": "http://api.test/search?q=divorce+lawyer",
+            "url.query": "q=divorce+lawyer",
+            "http.request.body.data": "{}",
+            "http.request.header.authorization": ["Bearer rt-secret"],
+            "http.request.header.cookie": ["session=1"],
+            "http.request.header.user-agent": ["Recall/1"],
+        },
+    )
+    client = _span(
+        "GET https://pubchem.example/name/aspirin?q=aspirin",
+        {
+            "sentry.op": "http.client",
+            "url.full": "https://pubchem.example/name/aspirin?q=aspirin",
+            "url.query": "q=aspirin",
+            "url.fragment": "x",
+            "http.request.method": "GET",
+        },
+    )
+    server_out = sentry_mod.before_send_span(server, {})
+    client_out = sentry_mod.before_send_span(client, {})
+    assert "divorce" not in json.dumps(server_out)
+    assert "secret" not in json.dumps(server_out)
+    assert server_out["attributes"]["url.full"] == "http://api.test/search"
+    assert server_out["attributes"]["http.request.header.user-agent"] == ["Recall/1"]
+    assert client_out["name"] == "GET https://pubchem.example"
+    assert client_out["attributes"] == {
+        "sentry.op": "http.client",
+        "url.full": "https://pubchem.example",
+        "http.request.method": "GET",
     }
