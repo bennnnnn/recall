@@ -40,7 +40,12 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
-from app.modules.chat.decider_read import NEAR_LIVE_AT, RESUME_QUESTION, lesson_questions
+from app.modules.chat.decider_read import (
+    NEAR_LIVE_AT,
+    READ_SUBJECTS,
+    RESUME_QUESTION,
+    lesson_questions,
+)
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.picture_read import asked_of_the_text_read, raw_turns, unsure_whose_picture
 from app.modules.chat.quiz_cards import (
@@ -72,8 +77,8 @@ _MAX_TOKENS = 120
 _BACKUP_MIN_SECONDS = 0.8
 
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
-# The school subjects, whose pictures the app draws itself (``decider_read.READ_SUBJECTS``).
-_STEM = frozenset({"maths", "physics", "chemistry"})
+# The school subjects, whose pictures the app draws itself.
+_STEM = frozenset(READ_SUBJECTS)
 Effort = Literal["none", "low", "high"]
 Picture = Literal["none", "graph", "diagram", "molecule", "photo", "image"]
 # How the message leans on the last reply. A texted reply is most of a chat ("yap", "nah",
@@ -274,12 +279,12 @@ class TurnDecision(BaseModel):
     @field_validator("subject", mode="before")
     @classmethod
     def _subject(cls, value: Any) -> str | None:
-        return _known(value, ("everyday", "maths", "physics", "chemistry", "money", "code"))
+        return _known(value, get_args(Subject))
 
     @field_validator("picture", mode="before")
     @classmethod
     def _picture(cls, value: Any) -> str | None:
-        return _known(value, ("none", "graph", "diagram", "molecule", "photo", "image"))
+        return _known(value, get_args(Picture))
 
     @field_validator("follow", mode="before")
     @classmethod

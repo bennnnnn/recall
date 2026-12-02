@@ -11,7 +11,7 @@
  */
 import type { TextStyle } from "react-native";
 
-import { UI_FONT_FAMILY } from "@/lib/uiFont";
+import { UI_FONT_FAMILY } from "@/lib/theme/uiFont";
 
 /** Cap for a control that shares a line with a 44pt target. Body copy stays uncapped. */
 export const DYNAMIC_TYPE_MAX = 1.5;

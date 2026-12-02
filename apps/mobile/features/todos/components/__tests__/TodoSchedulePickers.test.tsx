@@ -45,7 +45,7 @@ jest.mock("@/lib/i18n", () => ({
   default: { t: (key: string) => key },
   ensureLocale: jest.fn(),
 }));
-jest.mock("@/lib/theme", () => ({ useTheme: () => ({}) }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({}) }));
 jest.mock("@/ui/icons/Icon", () => ({ Icon: () => null }));
 jest.mock("@/lib/haptics", () => ({ selection: jest.fn(), tap: jest.fn() }));
 // The detail page asks the server for Remind at; signed out here, it asks nothing.

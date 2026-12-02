@@ -6,11 +6,11 @@ import { AccessibleElementChildren } from "@/components/rich/accessibleElement";
 import { RichMathBody, richTextLabel } from "@/components/rich/RichMathBody";
 import { PARAGRAPH_GAP } from "@/components/markdown/markdownContentStyles";
 import i18n from "@/lib/i18n";
-import { Radius } from "@/lib/radius";
+import { Radius } from "@/lib/theme/radius";
 import { stepParts } from "@/lib/richBlocks";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/theme/type";
 import { useMathSpeechWords } from "@/lib/math/speechWords";
 
 type Props = { steps: string[] };

@@ -21,9 +21,9 @@ import { CHART_PAGE, chartPreviewConfig } from "@/lib/chart/previewHtml";
 import { CHART_HEIGHT_EPSILON_PX, CHART_PREVIEW_HEIGHT } from "@/lib/chart/previewHeight";
 import { readChart } from "@/lib/chart/spec";
 import { IconSize } from "@/ui/icons/sizes";
-import { Theme, useTheme } from "@/lib/theme";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 import { getPreviewWebView } from "@/lib/webView";
 
 type Props = { content: string };

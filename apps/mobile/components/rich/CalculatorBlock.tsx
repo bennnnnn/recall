@@ -15,9 +15,9 @@ import {
 } from "@/lib/money/calculator";
 import { calculatorPositions, saveCalculatorPositions } from "@/lib/money/calculatorPositions";
 import { formatCalculatorValue } from "@/lib/money/format";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 import { Slider } from "@/ui/controls/Slider";
 

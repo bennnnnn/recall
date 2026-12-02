@@ -5,11 +5,11 @@ import {
   COMPOSER_INPUT_LINE_HEIGHT,
   COMPOSER_INPUT_MAX_HEIGHT,
 } from "@/features/chat/model/composerLogic";
-import { Layer } from "@/lib/layer";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Layer } from "@/lib/theme/layer";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 const COMPOSER_VERTICAL_PADDING = 6;
 

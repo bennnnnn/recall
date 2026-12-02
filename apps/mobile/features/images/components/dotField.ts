@@ -10,7 +10,7 @@
 import type { SkRuntimeEffect } from "@shopify/react-native-skia";
 
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 /** Waiting state: a fine grid. */
 export const WAVE_PITCH = 13;

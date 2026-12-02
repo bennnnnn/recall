@@ -1,4 +1,4 @@
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 export const FAB_SIZE = 56;
 

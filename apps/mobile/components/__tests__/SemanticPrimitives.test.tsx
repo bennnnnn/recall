@@ -2,11 +2,11 @@ import { StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { CountBadge } from "@/ui/feedback/CountBadge";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

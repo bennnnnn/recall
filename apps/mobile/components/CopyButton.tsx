@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { IconButton } from "@/ui/controls/IconButton";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { IconSize } from "@/ui/icons/sizes";
 import { useCopyText } from "@/ui/share/useCopyText";
 

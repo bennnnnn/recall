@@ -10,9 +10,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 const BAND_WIDTH = 72;
 const SWEEP_MS = 1500;

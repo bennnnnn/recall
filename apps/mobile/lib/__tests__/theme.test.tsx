@@ -1,4 +1,4 @@
-import { darkTheme, lightTheme, withAlpha } from "@/lib/theme";
+import { darkTheme, lightTheme, withAlpha } from "@/lib/theme/colors";
 
 describe("surface hierarchy", () => {
   it("uses a near-white page, a white composer, indigo accent, and tinted user chip", () => {

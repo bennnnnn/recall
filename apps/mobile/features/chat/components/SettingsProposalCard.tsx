@@ -6,11 +6,11 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/ui/controls/Button";
 import { useSettingsProposal } from "@/features/chat/hooks/useSettingsProposal";
 import type { SettingsProposal } from "@/lib/settingsProposal";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { IconSize } from "@/ui/icons/sizes";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 
 type Props = {
   proposal: SettingsProposal;

@@ -13,7 +13,7 @@ import {
   type SupportLayout,
 } from "@/lib/physics/simulation";
 import { trajectoryPointAt } from "@/lib/math/trajectory";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { appendArrowHead, linePath, pointsPath, segmentsPath } from "@/components/rich/skia/paths";
 import {
   boxPath,

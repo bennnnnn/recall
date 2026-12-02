@@ -3,11 +3,11 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 import { selection } from "@/lib/haptics";
-import { Motion, useReduceMotion } from "@/lib/motion";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Motion, useReduceMotion } from "@/lib/theme/motion";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 type Segment<K extends string> = { key: K; label: string };
 

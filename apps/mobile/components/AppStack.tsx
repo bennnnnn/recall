@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { stackBackOptions } from "@/ui/controls/StackBackButton";
-import { useReduceMotion } from "@/lib/reduceMotion";
+import { useReduceMotion } from "@/lib/theme/reduceMotion";
 import { useStackHeaderOptions } from "@/lib/stackHeader";
 import {
   stackAuthTransition,
@@ -10,7 +10,7 @@ import {
   stackPushTransition,
   stackUtilityTransition,
 } from "@/lib/stackTransitions";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 type Props = {
   /** An account is signed in (`useAuth().token`). */

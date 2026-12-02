@@ -8,12 +8,12 @@ import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-na
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
 import type { TimelineRow } from "@/features/billing/model/planCopy";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
 import { getLegalPrivacyUrl, getLegalTermsUrl } from "@/lib/legalUrls";
 import { openAllowedUrl } from "@/lib/linkSchemePolicy";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 /** The page's text grows with the phone's text size up to this, so it still fits one screen. */
 export const PLANS_FONT_SCALE = 1.3;

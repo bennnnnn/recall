@@ -5,7 +5,7 @@ import {
   parentHasType,
 } from "@/components/markdown/markdownAstHelpers";
 import type { MdTableStyles, StyleMap } from "@/components/markdown/markdownContentStyles";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 const HEADING_SIZES = {
   heading1: Type.h1.fontSize,

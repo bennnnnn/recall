@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-na
 import { MarkdownContent } from "@/components/MarkdownContent";
 import { DisplayRow, InlineFlow } from "@/components/markdown/rules/inlineFlow";
 import { MATH_SCRIPT_LINE_HEIGHT } from "@/lib/math/text";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 jest.mock("@/components/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",

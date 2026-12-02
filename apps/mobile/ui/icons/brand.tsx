@@ -1,7 +1,7 @@
 import { memo } from "react";
 import Svg, { Path } from "react-native-svg";
 
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 export type BrandName = "google" | "gmail" | "apple" | "x" | "facebook" | "instagram" | "linkedin";
 

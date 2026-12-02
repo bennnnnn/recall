@@ -1,6 +1,6 @@
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 const CHAT_HEADER_BAR_HEIGHT = 52;
 const CHAT_HEADER_TITLE_LINE_HEIGHT_RATIO = 1.3;

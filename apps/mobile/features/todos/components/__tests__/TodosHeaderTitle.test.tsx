@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react-native";
 
 import { TodosHeaderTitle } from "@/features/todos/components/TodosHeaderTitle";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 // The list is one list now: no line under the title names a view ("Today", "Completed").
 it("draws the To-do title alone, as a header", async () => {

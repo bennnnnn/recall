@@ -5,9 +5,9 @@ import { useTranslation } from "react-i18next";
 import { useClarifyActions } from "@/components/rich/clarifyContext";
 import type { Message } from "@/lib/api";
 import { reportFailure } from "@/lib/sentry";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 
 type Props = {
