@@ -212,11 +212,18 @@ async def test_a_partial_read_is_said_only_when_asked_what_is_saved():
 
 @pytest.mark.asyncio
 async def test_remember_with_memory_off_says_so():
-    """M8: memory off + "remember that I'm vegetarian" → the reply can't promise it."""
-    system = await _system_prompt("remember that I'm vegetarian", memory=False)
-    assert prompt_memory.MEMORY_OFF_HINT in system
-    plain = await _system_prompt("what should I cook tonight?", memory=False)
-    assert prompt_memory.MEMORY_OFF_HINT not in plain
+    """M8: memory off + "remember that I'm vegetarian" → the reply can't promise it. Every
+    memory-off turn is told, whatever its words: "What do you know about me? List
+    everything." read as no memory ask, and the reply said nothing was saved (QA walk,
+    2026-12-02). With memory on, no turn is."""
+    for line in (
+        "remember that I'm vegetarian",
+        "What do you know about me? List everything.",
+        "what should I cook tonight?",
+    ):
+        assert prompt_memory.MEMORY_OFF_HINT in await _system_prompt(line, memory=False), line
+    on = await _system_prompt("What do you know about me? List everything.")
+    assert prompt_memory.MEMORY_OFF_HINT not in on
 
 
 @pytest.mark.asyncio
