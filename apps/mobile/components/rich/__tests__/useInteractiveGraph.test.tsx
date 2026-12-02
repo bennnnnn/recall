@@ -1,4 +1,4 @@
-import { drawGraphSeries, seedGraphSeries } from "@/hooks/useInteractiveGraph";
+import { drawGraphSeries, seedGraphSeries } from "@/components/rich/useInteractiveGraph";
 
 describe("seedGraphSeries", () => {
   it("locks every verified seed curve", () => {

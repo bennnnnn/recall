@@ -1,12 +1,12 @@
 import React, { type ReactNode } from "react";
 import { View } from "react-native";
 
-import { CodeBlock } from "@/components/CodeBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { WORK_INDENT } from "@/components/markdown/markdownContentStyles";
 import { MarkdownPiece, type MarkdownProps } from "@/components/markdown/MarkdownPiece";
 import { AnswerBlock } from "@/components/rich/AnswerBlock";
 import { MathText } from "@/components/rich/MathText";
-import { StreamingCursor, withStreamCaret } from "@/components/StreamingCursor";
+import { StreamingCursor, withStreamCaret } from "@/components/markdown/StreamingCursor";
 import { draftFenceProseText } from "@/lib/copyBlock";
 import { classifyOpenFencePreview, type OpenFencePreviewKind } from "@/lib/fence/dispatch";
 import type { StreamingPreprocessCache } from "@/lib/markdown/preprocessStream";

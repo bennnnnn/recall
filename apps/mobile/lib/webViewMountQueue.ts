@@ -15,7 +15,7 @@
  * slot for the next waiter.
  *
  * Kept framework-free (no React) so the allocation logic is unit-testable
- * without rendering anything — see hooks/useDeferredWebViewMount.ts for the
+ * without rendering anything — see components/rich/useDeferredWebViewMount.ts for the
  * React wrapper that consuming components actually use. Pattern mirrors
  * features/chat/model/streamingDraftStore.ts: private module-level state + a listeners set
  * that gets notified on every change.

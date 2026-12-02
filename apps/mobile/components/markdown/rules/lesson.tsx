@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type StyleProp, type TextStyle } from "react-na
 
 import { MathColumn } from "@/components/rich/mathColumn";
 import { MathText } from "@/components/rich/MathText";
-import { splitStreamCaret } from "@/components/StreamingCursor";
+import { splitStreamCaret } from "@/components/markdown/StreamingCursor";
 import {
   type AstNode,
   astText,

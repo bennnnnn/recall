@@ -10,7 +10,7 @@ import { render } from "@testing-library/react-native";
 import { UserMessageContent } from "@/features/chat/components/UserMessageContent";
 import type { Message } from "@/lib/api/types";
 
-jest.mock("@/components/LinkPreviewCard", () => {
+jest.mock("@/components/markdown/LinkPreviewCard", () => {
   const { Text } = jest.requireActual("react-native");
   const { useLinkPreviewAllowed } = jest.requireActual("@/components/markdown/LinkPreviewTrust");
   return {

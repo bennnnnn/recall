@@ -4,7 +4,7 @@
  * brings the ligatures back, so none may.
  */
 // The lib jest project has no @types/node (see libLayout.test.ts), and no
-// react-native: CODE_FACE itself is checked in components/__tests__/CodeBlock.test.tsx.
+// react-native: CODE_FACE itself is checked in components/markdown/__tests__/CodeBlock.test.tsx.
 declare const __dirname: string;
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- @types/node is not installed, so node:fs is required untyped
 const { readdirSync, readFileSync, statSync } = require("node:fs") as {
@@ -18,7 +18,7 @@ const SOURCE_DIRS = ["app", "components", "features", "lib", "ui"];
 const ALLOWED = new Set([
   "lib/theme/fonts.ts", // CODE_FACE itself
   // react-native-render-html (the dev-only static preview) drops font variants it does not list.
-  "components/StaticHtmlPreview.tsx",
+  "components/markdown/StaticHtmlPreview.tsx",
 ]);
 
 /** Source files under `dir`, relative to the app root; tests and vendored code left out. */

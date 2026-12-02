@@ -2,7 +2,7 @@ import { markdownItInstance } from "@/lib/markdown/parser";
 import { hideUnpairedMarkers } from "@/lib/markdown/streamMarkers";
 
 const HOLD = "\u200b";
-/** The caret's mark (`STREAM_CARET`, components/StreamingCursor.tsx), which this project cannot load. */
+/** The caret's mark (`STREAM_CARET`, components/markdown/StreamingCursor.tsx), which this project cannot load. */
 const STREAM_CARET = "\uE010";
 
 type Drawn = { text: string; bold: string[]; italic: string[]; code: string[]; listItems: number };

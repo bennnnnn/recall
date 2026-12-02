@@ -1,7 +1,7 @@
 import { Fragment, ReactNode } from "react";
 import { StyleSheet, Text, type StyleProp, type TextStyle } from "react-native";
 
-import { splitStreamCaret, StreamingCursor } from "@/components/StreamingCursor";
+import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { formulaMayScroll } from "@/components/rich/mathColumn";
 import { MathText } from "@/components/rich/MathText";
 import {

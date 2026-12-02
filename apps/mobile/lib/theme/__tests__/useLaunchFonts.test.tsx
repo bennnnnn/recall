@@ -2,7 +2,7 @@ import React from "react";
 import { useFonts } from "expo-font";
 import { act, render } from "@testing-library/react-native";
 
-import { useLaunchFonts } from "@/hooks/useLaunchFonts";
+import { useLaunchFonts } from "@/lib/theme/useLaunchFonts";
 import { launchDeadlinePassed, markLaunchReady, subscribeLaunchDeadline } from "@/lib/launchSplash";
 
 jest.mock("expo-font", () => ({ useFonts: jest.fn() }));

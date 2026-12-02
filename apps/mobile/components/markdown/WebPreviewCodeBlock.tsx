@@ -3,7 +3,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
-import { CodeBlock } from "@/components/CodeBlock";
+import { CodeBlock } from "@/components/markdown/CodeBlock";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useFileShare } from "@/hooks/useFileShare";
 import { bundleHtmlPreview, previewHasSiblingAssets } from "@/lib/preview/htmlPreviewBundle";
@@ -17,7 +17,7 @@ import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 
 const HtmlPreviewModalLazy = React.lazy(() =>
-  import("@/components/HtmlPreviewModal").then((m) => ({
+  import("@/components/markdown/HtmlPreviewModal").then((m) => ({
     default: m.HtmlPreviewModal,
   })),
 );

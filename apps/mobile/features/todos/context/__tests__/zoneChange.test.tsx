@@ -14,7 +14,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { TodosProvider } from "@/features/todos/context/TodosContext";
-import { useBootstrapSync } from "@/hooks/useBootstrapSync";
+import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { api, type Todo, type User } from "@/lib/api";
 
 declare const setTestTimeZone: (zone: string) => void;

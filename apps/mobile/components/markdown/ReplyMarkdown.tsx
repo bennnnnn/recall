@@ -1,4 +1,4 @@
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 

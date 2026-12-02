@@ -1,5 +1,5 @@
 /**
- * The phone's zone report to the server while it is in flight (`hooks/useBootstrapSync.ts`
+ * The phone's zone report to the server while it is in flight (`contexts/useBootstrapSync.ts`
  * sends it). Every to-do's `notify_at` is worked out in the server's copy of the zone, so
  * the to-do read a return to the foreground sends waits for the report that same return
  * started: the read the report asks for once it lands (`userUpdated`) is then the only one,

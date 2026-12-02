@@ -2,8 +2,8 @@ import { render } from "@testing-library/react-native";
 
 import type { GraphPoints } from "@/components/rich/graphPoints";
 import { SkiaGraphCanvas } from "@/components/rich/skia/SkiaGraphExplorer";
-import type { DrawnSeries } from "@/hooks/useInteractiveGraph";
-import { useSkiaGraphViewport } from "@/hooks/useSkiaGraphViewport";
+import type { DrawnSeries } from "@/components/rich/useInteractiveGraph";
+import { useSkiaGraphViewport } from "@/components/rich/useSkiaGraphViewport";
 import { lightTheme } from "@/lib/theme/colors";
 
 const BOUNDS = { xMin: -6, xMax: 6, yMin: -4, yMax: 4 };

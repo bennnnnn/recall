@@ -4,7 +4,7 @@ import { render } from "@testing-library/react-native";
 
 import { MarkdownErrorBoundary } from "@/features/chat/components/MarkdownErrorBoundary";
 
-jest.mock("@/components/FallbackMarkdown", () => ({
+jest.mock("@/components/markdown/FallbackMarkdown", () => ({
   FallbackMarkdown: () => {
     throw new Error("fallback boom");
   },

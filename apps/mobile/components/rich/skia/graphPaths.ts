@@ -6,7 +6,7 @@
  */
 import { Skia, type SkFont, type SkPath } from "@shopify/react-native-skia";
 
-import type { DrawnSeries } from "@/hooks/useInteractiveGraph";
+import type { DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import { GRAPH_TICK_FONT_SIZE } from "@/components/rich/graphPaint";
 import {
   axisTicksW,

@@ -41,7 +41,7 @@ jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ bg: "white", primary
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 // The phone's language, which a launch with no account of its own is drawn in.
 jest.mock("@/lib/i18n/deviceLanguage", () => ({ deviceLanguage: () => "pt" }));
-jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
+jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
 jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
@@ -262,7 +262,7 @@ it("does not bootstrap account preferences from cached display defaults", async 
   const me = deferred<User>();
   (api.me as jest.Mock).mockReturnValue(me.promise);
   await mount();
-  const { useBootstrapSync } = jest.requireMock("@/hooks/useBootstrapSync");
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
   expect(current.user?.id).toBe(userA.id);
   expect(useBootstrapSync.mock.calls.at(-1)[0]).toEqual(expect.objectContaining({ token: null, user: null }));
   await act(async () => { me.resolve(userA); });
@@ -362,7 +362,7 @@ it("keeps bootstrap gated when a profile edit supersedes startup validation and 
   (api.me as jest.Mock).mockReturnValueOnce(me.promise);
   (api.updateMe as jest.Mock).mockReturnValueOnce(update.promise);
   await mount();
-  const { useBootstrapSync } = jest.requireMock("@/hooks/useBootstrapSync");
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
   let pending!: Promise<void>;
   await act(async () => { pending = current.updateUser({ name: "Edited" }).catch(() => {}); });
   await act(async () => { me.resolve(verified); });
@@ -383,7 +383,7 @@ it("enables bootstrap when a superseding profile edit adopts a full server profi
   (api.me as jest.Mock).mockReturnValueOnce(me.promise);
   (api.updateMe as jest.Mock).mockReturnValueOnce(update.promise);
   await mount();
-  const { useBootstrapSync } = jest.requireMock("@/hooks/useBootstrapSync");
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
   let pending!: Promise<void>;
   await act(async () => { pending = current.updateUser({ name: "Edited" }); });
   await act(async () => { me.resolve(userA); });
@@ -399,7 +399,7 @@ it("restores an unvalidated cache flag when a failed edit rolls back after token
   (api.me as jest.Mock).mockReturnValueOnce(me.promise);
   (api.updateMe as jest.Mock).mockReturnValueOnce(update.promise);
   await mount();
-  const { useBootstrapSync } = jest.requireMock("@/hooks/useBootstrapSync");
+  const { useBootstrapSync } = jest.requireMock("@/contexts/useBootstrapSync");
   let pending!: Promise<void>;
   await act(async () => { pending = current.updateUser({ name: "Edited" }).catch(() => {}); });
   await act(async () => {

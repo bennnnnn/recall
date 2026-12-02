@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, ReactNode } from "react";
 import { Text } from "react-native";
 
-import { FallbackMarkdown } from "@/components/FallbackMarkdown";
+import { FallbackMarkdown } from "@/components/markdown/FallbackMarkdown";
 import { reportBoundaryError } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";

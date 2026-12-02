@@ -3,7 +3,7 @@ import type { SharedValue } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { renderHook } from "@testing-library/react-native";
 
-import { KEYBOARD_CHECK_MS, KEYBOARD_EVENT_TAIL_MS, useKeyboardCorrection } from "@/hooks/useKeyboardCorrection";
+import { KEYBOARD_CHECK_MS, KEYBOARD_EVENT_TAIL_MS, useKeyboardCorrection } from "@/features/chat/hooks/useKeyboardCorrection";
 import { correctedKeyboardHeight, NO_KEYBOARD_CORRECTION } from "@/lib/keyboardInset";
 
 /** The S23's 3-button navigation bar; React Native's events measure the keyboard above it. */

@@ -8,7 +8,7 @@ import {
   tableShouldFreezeFirstColumn,
   tableViewportWidth,
   resolveFrozenRowHeight,
-} from "@/components/MarkdownTable";
+} from "@/components/markdown/MarkdownTable";
 import { hiddenScrollEdges } from "@/components/markdown/FadingHorizontalScroll";
 import {
   sumWidths,

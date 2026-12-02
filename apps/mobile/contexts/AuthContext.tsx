@@ -47,7 +47,7 @@ import { reportCorruptSessionCleared } from "@/lib/sentry";
 import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { tokenSubject } from "@/lib/auth/tokenSubject";
-import { useBootstrapSync } from "@/hooks/useBootstrapSync";
+import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
 import { ProfileRereadContext } from "@/contexts/profileReread";
 import { useProfileReread } from "@/contexts/useProfileReread";
