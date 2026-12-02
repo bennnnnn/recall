@@ -45,8 +45,9 @@ _MINIMUM_SIZE = 500
 class _TextGZipResponder(GZipResponder):
     """Starlette's responder, compressing only the types above.
 
-    Starlette compresses every type but ``text/event-stream``; this widens that
-    exclusion to every type not listed, and to a small body that arrives in parts
+    Starlette skips only its own list (event streams and the common binary types:
+    archives, audio, video, fonts, images); this widens that exclusion to every type
+    not listed above, and to a small body that arrives in parts
     with its length declared (Starlette's own size check reads only a body sent in
     one message; the rate limiter re-streamed every reply in parts before it was pure
     ASGI). ``test_compression.py`` holds both.

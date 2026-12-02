@@ -117,6 +117,9 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # too, one HGETALL, so the turn that finally names something renames it (review, 2026-11-30).
 # A background memory writer first reads whether a chat "forget …" waits for the lock (one
 # EXISTS, ``memory.locks``): it leaves the lock to that forget (pre-launch test S7, 2026-12-01).
+# That INCRBY runs in a background task: before the 2026-12-01 dependency upgrades one of a
+# three-call turn's landed after the request's count closed, so the follow-ups and the
+# regenerate were held to one fewer than the three their three model calls send.
 CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=20, models=1),
@@ -129,12 +132,12 @@ CEILINGS: dict[str, Ceiling] = {
         _FIRST,
     ),
     "follow-up, short chat": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=25, models=3),
+        Counts(sql=5, checkouts=3, transactions=3, redis=26, models=3),
         Counts(sql=12, checkouts=3, transactions=3, redis=17, models=1, embeds=1),
         _NEXT,
     ),
     "follow-up, long chat": Ceiling(
-        Counts(sql=8, checkouts=5, transactions=5, redis=27, models=3),
+        Counts(sql=8, checkouts=5, transactions=5, redis=28, models=3),
         Counts(sql=18, checkouts=5, transactions=5, redis=24, models=2, embeds=1),
         _NEXT,
     ),
@@ -176,7 +179,7 @@ CEILINGS: dict[str, Ceiling] = {
         ("attachment_index", *_FIRST),
     ),
     "regenerate": Ceiling(
-        Counts(sql=10, checkouts=3, transactions=3, redis=28, models=3),
+        Counts(sql=10, checkouts=3, transactions=3, redis=29, models=3),
         Counts(sql=15, checkouts=4, transactions=4, redis=22, models=1, embeds=1),
         _NEXT,
     ),
