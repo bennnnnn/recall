@@ -362,7 +362,7 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
     if allowed:
         card = next((c for body in bodies if (c := read_card(body))), None)
         if card is not None:
-            prose = _fit_lead_in(prose, len(card.questions))
+            prose = _fit_lead_in(_without_card_questions(prose, card), len(card.questions))
             return f"{prose}\n\n{card.fence()}" if prose else card.fence()
     if after_card:
         return _without_card_intro(prose)
@@ -370,6 +370,42 @@ def settle_clarify_cards(text: str, *, allowed: bool, after_card: bool = False) 
         return prose
     asked = next((q for body in bodies if (q := _questions_only(body))), "")
     return "\n\n".join(part for part in (prose, asked) if part)
+
+
+def _asked_words(line: str) -> str:
+    """A line as the question it asks: no markdown marks, emoji or end punctuation."""
+    plain = re.sub(r"^\s*(?:[#>]+|[-*+]|\d+[.)])\s*", "", line)
+    plain = option_value(plain.replace("*", "").replace("_", "").strip())
+    return " ".join(plain.casefold().split()).rstrip("?.:!").strip()
+
+
+def _without_card_questions(prose: str, card: ClarifyCard) -> str:
+    """The prose without its last lines when they only ask the card's questions: "What will
+    you mostly use it for?" stood just above the card and again as its first question (QA
+    walk, 2026-12-02). A line that says more stays, and so does a question line with words
+    under it (a section the reply answers)."""
+    asked = {words for question in card.questions if (words := _asked_words(question.question))}
+    lines = prose.rstrip().split("\n")
+    end = len(lines)
+    tail: list[str] = []
+    dropped = False
+    # Back over the blank lines and our lead-in ("**Let me ask you one thing.**"), which stay.
+    while end and (
+        not lines[end - 1].strip()
+        or _LEAD_IN.match(lines[end - 1].strip())
+        or _asked_words(lines[end - 1]) in asked
+    ):
+        end -= 1
+        if _asked_words(lines[end]) in asked and lines[end].strip():
+            dropped = True
+        else:
+            tail.insert(0, lines[end])
+    if not dropped:
+        return prose
+    # Only the gap the dropped line leaves closes; code above keeps its blank lines.
+    tail_text = re.sub(r"\n{3,}", "\n\n", "\n".join(tail).strip("\n"))
+    head = "\n".join(lines[:end]).rstrip("\n")
+    return f"{head}\n\n{tail_text}".strip() if tail_text else head.strip()
 
 
 def _without_card_intro(prose: str) -> str:
