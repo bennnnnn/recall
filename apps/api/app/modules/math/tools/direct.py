@@ -30,6 +30,7 @@ from app.modules.math.tools.lesson import (
     with_requested_check,
 )
 from app.modules.math.tools.school.complex import without_form_clause
+from app.services.md_fence_scan import iter_fences, without_fences
 from app.services.solving import VerifiedMathBlock
 
 
@@ -410,7 +411,7 @@ def maybe_direct_math_reply(
         if response_intent.mode == MathResponseMode.ANSWER_ONLY and verified.canonical_answer:
             return f"```answer\n{_chip_answer(verified, answer_only=True)}\n```\n"
         checked = with_requested_check(verified.direct_reply, verified, user_text)
-        return working_above_card(checked, user_text)
+        return _with_working(working_above_card(checked, user_text))
     if not can_direct_verified_math_reply(
         verified,
         user_text,
@@ -427,4 +428,16 @@ def maybe_direct_math_reply(
             include_check=wants_answer_check(user_text),
             include_reasons=wants_detailed_math_explanation(user_text),
         )
-    return working_above_card(reply, user_text)
+    return _with_working(working_above_card(reply, user_text))
+
+
+def _with_working(reply: str) -> str | None:
+    """``reply``, unless it is its answer card alone: a student who asked to factor
+    2x^3 - 8x, solve a system or take 35% of 240 got the checked card and not one line of
+    how (maths QA round, 2026-12-02). With no working the server can write, the model
+    writes it around the checked card, as for a question the server cannot lay out. Only
+    "just the answer" (``ANSWER_ONLY``, above) is a card alone."""
+    fences = list(iter_fences(reply))
+    prose = without_fences(reply).strip()
+    only_cards = bool(fences) and all(fence.lang == "answer" for fence in fences)
+    return None if only_cards and not prose else reply
