@@ -32,10 +32,19 @@ _ARROW_LABELS: dict[ArrowKind, str] = {"velocity": "v", "gravity": "mg"}
 
 
 def projectile_scene(
-    points: list[list[float]], v0: float, theta: float, h0: float, t_flight: float
+    points: list[list[float]],
+    v0: float,
+    theta: float,
+    h0: float,
+    t_flight: float,
+    *,
+    peak: float | None = None,
 ) -> SimulationBlockSpec:
-    """The arc from launch to landing, with R, H, θ and any ledge it leaves."""
-    peak = max(point[1] for point in points)
+    """The arc from launch to landing, with R, H, θ and any ledge it leaves. ``peak``: the
+    solved top, which the labels give; the highest of the path's samples falls short of it
+    (feature walkthrough, 2026-12-02: 20.38 m under a card of 20.39 m)."""
+    if peak is None:
+        peak = max(point[1] for point in points)
     span = points[-1][0]
     size = max(span, peak, h0) or 1.0
     radius = size * 0.025
@@ -157,6 +166,9 @@ def vertical_scene(
     top, bottom = max(heights), min(heights)
     if top - bottom <= 0:
         return None
+    if 0 < v0 / g <= t_end:
+        # The solved top, v0²/2g above the launch: the samples' highest falls short of it.
+        top = h0 + v0 * v0 / (2 * g)
     base = 0.0 if ground else bottom
     size = top - base
     radius = size * 0.04

@@ -16,6 +16,24 @@ from app.modules.physics.solvers.si import gravity_of, params_in_si
 from app.services.solving import SolveServiceError
 
 
+def _flight_from_a_height(
+    v0: float, theta: float, h0: float, g: float
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The time to land from a height, solved as a student writes it: thrown level, the fall
+    alone, t = √(2h₀/g); thrown at an angle, the positive root of ½gt² - v₀ sinθ t - h₀ = 0.
+    The equation alone, then the card, skipped the step that solves it (feature
+    walkthrough, 2026-12-02)."""
+    if math.isclose(math.sin(theta), 0.0, abs_tol=1e-12):
+        return (r"t = \sqrt{\frac{2h_0}{g}}",), (rf"t = \sqrt{{\frac{{2 \cdot {h0:g}}}{{{g:g}}}}}",)
+    degrees = _shown_degrees(theta)
+    root = r"t = \frac{v_0 \sin(\theta) + \sqrt{(v_0 \sin(\theta))^2 + 2 g h_0}}{g}"
+    plugged = (
+        rf"t = \frac{{{v0:g}\sin({degrees}^\circ) + \sqrt{{({v0:g}\sin({degrees}^\circ))^2"
+        rf" + 2 \cdot {g:g} \cdot {h0:g}}}}}{{{g:g}}}"
+    )
+    return (r"\tfrac{1}{2} g t^2 - v_0 \sin(\theta) t - h_0 = 0", root), (plugged,)
+
+
 def _shown_degrees(radians: float) -> str:
     """Degree label for a launch angle that was supplied in degrees."""
     deg = math.degrees(radians)
@@ -100,6 +118,8 @@ def solve_projectile(intent: PhysicsIntent) -> PhysicsResult:
     if t_flight <= 0:
         raise SolveServiceError("projectile has no positive flight time")
 
+    formulas: tuple[str, ...]
+    substitutions: tuple[str, ...]
     if op == "range":
         if h0 > 0:
             r_val = v0 * math.cos(theta) * t_flight
@@ -152,15 +172,8 @@ def solve_projectile(intent: PhysicsIntent) -> PhysicsResult:
                 rf"\sin({math.degrees(theta):.1f}^\circ)}}{{{g:g}}}",
             )
         else:
-            answer_latex = (
-                rf"\tfrac{{1}}{{2}} g t^2 - v_0 \sin(\theta) t - h_0 = 0 "
-                rf"\Rightarrow t \approx {t_flight:.2f} \text{{ s}}"
-            )
-            formulas = (r"\tfrac{1}{2} g t^2 - v_0 \sin(\theta) t - h_0 = 0 \Rightarrow t",)
-            substitutions = (
-                rf"\tfrac{{1}}{{2}} \cdot {g:g} t^2 - {v0:g}\sin({_shown_degrees(theta)}^\circ)"
-                rf" t - {h0:g} = 0",
-            )
+            formulas, substitutions = _flight_from_a_height(v0, theta, h0, g)
+            answer_latex = f"{substitutions[0]} \\approx {t_flight:.2f} \\text{{ s}}"
         quantity = QuantityResult("", t_flight, "s")
     elif op == "impact_speed":
         v_x = v0 * math.cos(theta)
@@ -191,7 +204,9 @@ def solve_projectile(intent: PhysicsIntent) -> PhysicsResult:
 
     # One picture: the arc with its range, height and launch angle on it. A
     # trajectory graph beside it plotted the same samples a second time.
-    scene = projectile_scene(points, v0, theta, h0, t_flight)
+    scene = projectile_scene(
+        points, v0, theta, h0, t_flight, peak=h0 + max(v0 * math.sin(theta), 0.0) ** 2 / (2 * g)
+    )
     return PhysicsResult(
         answer=answer_latex,
         quantities=(quantity,),

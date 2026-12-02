@@ -22,6 +22,13 @@ _RESTATED = re.compile(
 )
 
 
+# One request's own Answer heading in a reply set out by request (``### Image position`` …
+# ``**Answer**``, ``prompt_constants.multi_part``): a part's, when there are two or more.
+_SECTION_ANSWER = re.compile(r"^\s*(?:#{1,4}\s+)?\*\*Answer:?\*\*:?\s*$")
+# Where a part's answer section ends: a rule, a heading, or the next part's Answer.
+_SECTION_BREAK = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|#{1,4}\s|\*\*[^*]+\*\*\s*$)")
+
+
 # The reply's closing "**Answer**" left with nothing under it once its card moved up.
 _EMPTY_CLOSING_ANSWER = re.compile(r"\n+\s*(?:#{1,4}\s+)?\*\*Answer:?\*\*:?\s*$")
 
@@ -30,6 +37,15 @@ def _section_end(lines: list[str], start: int) -> int:
     """Where a part's answer lines end: the first line that is no restated value."""
     number = start
     while number < len(lines) and (not lines[number].strip() or _RESTATED.match(lines[number])):
+        number += 1
+    return number
+
+
+def _answer_end(lines: list[str], start: int) -> int:
+    """Where a part's whole answer ends, its sentences too ("The image is formed **30 cm
+    from the lens**"): the next rule, heading or bold line."""
+    number = start
+    while number < len(lines) and not _SECTION_BREAK.match(lines[number]):
         number += 1
     return number
 
@@ -44,13 +60,23 @@ def land_one_part_card(text: str, card: str) -> str | None:
     """
     lines = text.split("\n")
     headings = [number for number, line in enumerate(lines) if _PART_ANSWER.match(line)]
-    if len(headings) < 2:
-        return None
+    if len(headings) >= 2:
+        regions = [(number + 1, _section_end(lines, number + 1)) for number in headings]
+    else:
+        # Set out by request, each under a plain Answer: the card went under the last one,
+        # over the magnification's own m = -2, with a "verified answer is 30 cm" line
+        # (feature walkthrough, 2026-12-02). Each request's part is matched by its working,
+        # from the last part's answer to its own heading: an answer in a sentence ("formed
+        # **30 cm from the lens**") states no value to match.
+        headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
+        if len(headings) < 2:
+            return None
+        ends = [_answer_end(lines, number + 1) for number in headings]
+        regions = list(zip([0, *ends[:-1]], headings, strict=True))
     matching = [
         number
-        for number in headings
-        if stated_verdict("\n".join(lines[number + 1 : _section_end(lines, number + 1)]), card)
-        in {"same", "rounded"}
+        for number, (start, end) in zip(headings, regions, strict=True)
+        if stated_verdict("\n".join(lines[start:end]), card) in {"same", "rounded"}
     ]
     if len(matching) != 1:
         return None

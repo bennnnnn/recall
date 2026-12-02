@@ -998,3 +998,29 @@ def test_a_resolved_vector_stands_on_axes_through_its_tail() -> None:
 
 def test_a_scene_without_axes_leaves_them_out_of_its_fence() -> None:
     assert "axes" not in _scene(RESULTANT_Q).model_dump()
+
+
+@pytest.mark.parametrize(
+    ("question", "label"),
+    [
+        # v0²/2g: 20.387 m, where the samples' highest point was 20.38.
+        ("A ball is thrown straight up at 20 m/s. How high does it go?", "20.39 m"),
+        ("A ball is thrown straight up at 13 m/s. How high does it go?", "8.61 m"),
+        ("A ball is launched at 20 m/s at 40 degrees. What is its maximum height?", "H = 8.42 m"),
+        ("A ball is launched at 31 m/s at 55 degrees. What is its maximum height?", "H = 32.87 m"),
+    ],
+)
+def test_a_scene_labels_the_solved_top_not_its_highest_sample(question: str, label: str) -> None:
+    """Feature walkthrough (2026-12-02): a vertical throw's picture said 20.38 m under a
+    card of 20.39 m. The path is sampled with the instant of its top among its samples."""
+    from app.modules.physics.extract import extract_physics_intent
+
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    labels = [
+        vector.label
+        for scene in solve_physics(intent).simulation_specs
+        for vector in scene.vectors
+        if vector.role == "measure"
+    ]
+    assert label in labels

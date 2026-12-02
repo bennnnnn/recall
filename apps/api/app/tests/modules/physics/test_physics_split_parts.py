@@ -283,3 +283,40 @@ def test_each_part_s_own_picture_is_one_of_the_solver_s_cards() -> None:
     power: dict[str, object] = {"type": "plot", "title": "power"}
     block = _with_pictures(({"type": "plot", "title": "energy"},), (power,))
     assert scene_fence(power) in solver_cards(block)
+
+
+_BY_REQUEST = r"""### Image position
+
+**Substitution**  
+$d_i = \frac{150\,\mathrm{cm²}}{5\,\mathrm{cm}}$  
+$d_i = 30\,\mathrm{cm}$
+
+**Answer**  
+The image is formed **30 cm from the lens** on the opposite side of the lens.
+
+---
+
+### Magnification
+
+**Substitution**  
+$m = -\frac{30\,\mathrm{cm}}{15\,\mathrm{cm}}$  
+$m = -2$
+
+**Answer**  
+$m = -2$
+
+The image is **twice as large as the object** and **inverted**."""
+
+
+def test_a_reply_set_out_by_request_cards_the_request_the_server_solved() -> None:
+    """Feature walkthrough (2026-12-02): "Where is the image and what is the magnification?"
+    set out by request, each under a plain Answer. The image distance's card went under the
+    last one, over the magnification's own m = -2. It lands under the request whose working
+    ends on its value; the other keeps what the model wrote."""
+    landed = land_one_part_card(_BY_REQUEST, r"30\,\mathrm{cm}")
+    assert landed is not None
+    image, magnification = landed.split("### Magnification")
+    assert "```answer" in image and "```answer" not in magnification
+    assert "$m = -2$\n\nThe image is" in magnification
+    # A value no request's working ends on cards none.
+    assert land_one_part_card(_BY_REQUEST, r"45\,\mathrm{cm}") is None
