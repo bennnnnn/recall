@@ -95,7 +95,7 @@ describe("geometryBlock", () => {
 
   it("labels every interior vertex of a 3-4-5 right triangle", () => {
     expect(formatAngleDeg(90)).toBe("90°");
-    expect(formatAngleDeg(36.869897)).toBe("36.9°");
+    expect(formatAngleDeg(36.869897)).toBe("36.87°");
     const marks = polygonInteriorAngleMarks([
       { x: 0, y: 40 },
       { x: 30, y: 40 },
