@@ -26,10 +26,14 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
   }
 }
 
-/** Cents for a small amount that has them ($964.92); whole units otherwise ($300,000). */
+/**
+ * Cents for an amount that has them ($964.92, $23,761.44), whole units for a whole one
+ * ($300,000): a sum of money is shown to the cent, as the reply above the card writes it.
+ * A total of $23,761.44 showed as $23,761 under a reply saying $23,761.44 (walkthrough,
+ * 2026-12-02). Intl rounds a 5 up, as the server's `to_the_cent` does.
+ */
 function moneyDigits(value: number): number {
-  const whole = Math.abs(value - Math.round(value)) < 0.005;
-  return whole || Math.abs(value) >= 10_000 ? 0 : 2;
+  return Math.abs(value - Math.round(value)) < 0.005 ? 0 : 2;
 }
 
 function money(value: number, { locale, currency }: FormatContext): string {

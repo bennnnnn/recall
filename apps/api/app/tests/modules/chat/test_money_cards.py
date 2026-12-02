@@ -32,6 +32,8 @@ from app.services.rounding_rule import RULE
             "verified: false\n$\\text{final}_{\\text{price}} = \\$32.40$",
         ),
         ("verified: false\n€7.125", "verified: false\n€7.13"),
+        # One bare dollar sign is the currency (the walkthrough's shirt: "T = $43.2").
+        ("verified: false\nT = $43.2", "verified: false\nT = $43.20"),
     ],
 )
 def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
@@ -49,6 +51,8 @@ def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
         "verified: false\n\\$4.00",
         "verified: false\n\\$0.004",
         "verified: false\n\\$12",
+        "verified: false\n$43.2$",  # maths delimiters around a plain number
+        "verified: false\n$x = 43.2$",
         "verified: false\n0.125\\,\\mathrm{USD/pen}",  # a unit price
         "verified: false\nc = 3.459\\ \\text{USD per gallon}",
         "verified: true\nV = 10440.125\\,\\mathrm{USD}",  # a checked card is its solver's

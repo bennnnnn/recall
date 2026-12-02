@@ -40,6 +40,11 @@ _RATE = re.compile(r"/|\bper\b|\\(?:times|cdot)\s*10\s*\^", re.IGNORECASE)
 _SIGNED_AMOUNT = re.compile(r"(?P<sign>\\\$|[€£¥₹])[ \t]*(?P<amount>\d+\.\d+)(?![\d.])")
 
 
+# A dollar sign no backslash escapes, before an amount; and every unescaped "$" in a card.
+_DOLLAR_SIGN = re.compile(r"(?<!\\)\$(?=[ \t]*\d)")
+_MATH_DELIMITER = re.compile(r"(?<!\\)\$")
+
+
 def _amount_to_the_cent(match: re.Match[str]) -> str:
     amount = match["amount"]
     places = len(amount.partition(".")[2])
@@ -55,8 +60,16 @@ def money_to_the_cent(body: str) -> str:
     # A checked card is its solver's, in the form it chose; only the model's own is held.
     if not value or "\n" in value or VERIFIED_ANSWER_MARKER in headers or _RATE.search(value):
         return body
+    if _DOLLAR_SIGN.search(value) and len(_MATH_DELIMITER.findall(value)) % 2:
+        # "T = $43.2": one bare dollar is the currency's sign, no maths delimiter.
+        value = _DOLLAR_SIGN.sub(r"\\$", value)
+        bare = True
+    else:
+        bare = False
     if _SIGNED_AMOUNT.search(value):
         card = _SIGNED_AMOUNT.sub(_amount_to_the_cent, value)
+        if bare:
+            card = card.replace("\\$", "$")
         return "\n".join([*headers, card]) + ("\n" if body.endswith("\n") else "")
     read = read_verified_value(body)
     written = list(WRITTEN_NUMBER.finditer(value))

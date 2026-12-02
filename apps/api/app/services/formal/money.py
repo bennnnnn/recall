@@ -12,11 +12,12 @@ kind ``currency``, so a price never adds to a length.
 from __future__ import annotations
 
 import unicodedata
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
+
+from app.services.school_rounding import to_the_cent
 
 PREFIX = "currency:"
 UNIT = "currency"
-_CENT = Decimal("0.01")
 # A price of a fraction of a cent is written whole up to this many places ($0.004, $3.459).
 _MOST_PLACES = 6
 
@@ -61,7 +62,7 @@ def money_latex(value: float, mark: str) -> str:
 
     value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
     if whole_cents(value):
-        amount = f"{Decimal(repr(value)).quantize(_CENT, rounding=ROUND_HALF_UP):f}"
+        amount = f"{to_the_cent(value):f}"
         approx = ""
     elif _places(value) <= _MOST_PLACES:
         amount, approx = f"{Decimal(repr(value)).normalize():f}", ""  # $0.004 as it is

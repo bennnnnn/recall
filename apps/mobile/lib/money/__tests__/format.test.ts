@@ -13,10 +13,11 @@ describe("numberFormat", () => {
 });
 
 describe("formatCalculatorValue", () => {
-  it("prints money with cents only when a small amount has them", () => {
+  it("prints money to the cent when it has cents, whole when it is whole", () => {
     expect(formatCalculatorValue(964.9185613395013, "money", en)).toBe("$964.92");
     expect(formatCalculatorValue(300000, "money", en)).toBe("$300,000");
-    expect(formatCalculatorValue(47370.68, "money", en)).toBe("$47,371");
+    expect(formatCalculatorValue(47370.68, "money", en)).toBe("$47,370.68");
+    expect(formatCalculatorValue(23761.435, "money", en)).toBe("$23,761.44");
     expect(formatCalculatorValue(500, "money", en)).toBe("$500");
   });
 
