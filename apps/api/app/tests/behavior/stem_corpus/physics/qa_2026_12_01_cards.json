@@ -1,0 +1,38 @@
+[
+ {
+  "id": "qa1201-card-01",
+  "area": "qa_2026_12_01",
+  "prompt": "A wheel turns at 300 revolutions per minute. Find its angular speed in rad/s and the speed of a point 0.40 m from the axle.",
+  "expect": "answer",
+  "parts": [
+   [
+    31.4159,
+    "rad/s"
+   ],
+   [
+    12.5664,
+    "m/s"
+   ]
+  ],
+  "note": "ω = 300·2π/60 = 10π; v = 0.4ω = 4π. Live the model's 31.4 was carded 31.40 rad/s.",
+  "gap": "declined: the model answers"
+ },
+ {
+  "id": "qa1201-card-02",
+  "area": "qa_2026_12_01",
+  "prompt": "A satellite orbits 400 km above the Earth's surface. Find (a) its orbital speed and (b) its period in minutes. Earth's mass is 5.97 × 10^24 kg and its radius is 6.37 × 10^6 m.",
+  "expect": "answer",
+  "parts": [
+   [
+    7671.6,
+    "m/s"
+   ],
+   [
+    92.4126,
+    "min"
+   ]
+  ],
+  "note": "r = 6.77e6 m; v = √(GM/r); T = 2πr/v. Live the model's 92.5 min was carded 92.50 for 92.45.",
+  "gap": "declined: the model answers"
+ }
+]

@@ -30,9 +30,10 @@ from app.modules.chat.worked_answers import (
     sentence_answer,
     without_placeholders,
 )
+from app.modules.chat.worked_figures import finer_answer
 from app.modules.chat.worked_lines import marks_maths, split_line, typed_signs
 from app.modules.chat.worked_prose import prose_maths
-from app.modules.chat.worked_solution import Given, Part, Step, WorkedSolution
+from app.modules.chat.worked_solution import Answer, Given, Part, Step, WorkedSolution
 from app.modules.chat.worked_text import (
     formula_title,
     is_prose,
@@ -384,7 +385,16 @@ def _part_body(
     )
     if not part.answers or answer_heading is None:
         return body
-    return f"{body}\n\n{answer_lines(part.answers, layout)}"
+    return f"{body}\n\n{answer_lines(_finer(part), layout)}"
+
+
+def _finer(part: Part) -> tuple[Answer, ...]:
+    """A part's one answer as its working's last line writes it, when that line writes it
+    more finely: the card rounds the working's value (``worked_figures.finer_answer``)."""
+    working = [step.tex for step in part.working if step.kind != "say"]
+    if len(part.answers) != 1:
+        return part.answers
+    return (finer_answer(part.answers[0], working),)
 
 
 def _staged_body(

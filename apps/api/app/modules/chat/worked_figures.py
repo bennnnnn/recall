@@ -11,7 +11,9 @@ number to round. A column vector of numbers rounds each entry by the same rule
 
 from __future__ import annotations
 
+import math
 import re
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 from app.services.column_vector import round_column
@@ -60,3 +62,56 @@ def card_answer(answer: Answer, asked: tuple[int, int] = (0, -1)) -> Answer:
     unasked = figures <= 0 and places < 0
     note = "" if unasked and _PRECISION_NOTE.match(answer.note or "") else answer.note
     return answer.model_copy(update={"value": value, "note": note})
+
+
+# The value a line of working ends on, after its last "=" or "≈": "31.416\\,\\text{rad/s}".
+_ENDS_ON = re.compile(r"(?:=|\\approx|≈)\s*(?P<number>-?\d+(?:\.\d+)?)(?P<rest>[^=≈]*)$")
+# A unit set upright: "\\text{rad/s}" and "\\mathrm{rad/s}" write one unit.
+_UPRIGHT = re.compile(r"\\(?:text|mathrm|rm)\{([^{}]*)\}")
+# Significant figures a card's value is taken to from the working, as working writes them.
+_WORKING_FIGURES = 6
+
+
+def finer_answer(answer: Answer, working: Sequence[str]) -> Answer:
+    """``answer`` with the value its working's last line ends on, when that line writes the
+    same value more finely: the card rounds the working's value once (the owner's rule,
+    2026-11-13), never pads the answer's own rounding with zeros. "ω ≈ 31.416 rad/s" over an
+    answer of 31.4 was carded 31.40 rad/s for 31.42, and "T = 5547.1 s" over 92.5 min 92.50
+    for 92.45 (physics QA round, 2026-12-01). Only a plain number, a line whose unit is read
+    as the answer's or converts to it for certain, and a value the answer's own places
+    round it to: anything else is left as written."""
+    from app.modules.chat.working_numbers import shown_number
+    from app.modules.chat.working_units import converted, quantity_unit, unit_after
+
+    shown = answer.value.strip()
+    # A whole number is no rounding to undo: a count (5 buses for 4.6) stays whole.
+    rounded = shown_number(shown) if _NUMBER.fullmatch(shown) and "." in shown else None
+    ends = _ENDS_ON.search(working[-1].strip().strip("$")) if working else None
+    if rounded is None or ends is None:
+        return answer
+    value = float(ends["number"])
+    line_unit, card_unit = unit_after(ends["number"] + ends["rest"]), _unit_text(answer.unit)
+    if _UPRIGHT.sub(r"\1", line_unit) != _UPRIGHT.sub(r"\1", card_unit):
+        line, card = quantity_unit(line_unit), quantity_unit(card_unit)
+        found = converted(value, line, card) if line is not None and card is not None else None
+        if found is None:
+            return answer
+        value = found
+    if abs(value - rounded[0]) > rounded[1] * (1 + 1e-9) or value == rounded[0]:
+        return answer
+    return answer.model_copy(update={"value": _figures(value)})
+
+
+def _unit_text(unit: str) -> str:
+    """An answer's unit as ``unit_after`` reads a line's."""
+    from app.modules.chat.working_units import unit_after
+
+    return unit_after(f"1\\,\\mathrm{{{unit.strip()}}}") if unit.strip() else ""
+
+
+def _figures(value: float) -> str:
+    """``value`` to the figures a line of working keeps, written plainly."""
+    if value == 0:
+        return "0"
+    places = max(0, _WORKING_FIGURES - 1 - math.floor(math.log10(abs(value))))
+    return f"{value:.{places}f}".rstrip("0").rstrip(".")

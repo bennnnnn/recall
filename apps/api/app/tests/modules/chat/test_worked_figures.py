@@ -2,9 +2,10 @@
 
 phys30 (2026-11-16): "29.008 N" on a card. Review of the first fix: rounding from the
 working rewrote exact values on every worked block ("6185 students" became 6190, "3 groups
-of 40 from 130" became 3.25): a whole number stays whole, and nothing is ever replaced by the
-working's value. The owner's standard (2026-11-18): two decimal places, zeros kept, at
-least three figures, every subject.
+of 40 from 130" became 3.25): a whole number stays whole. The owner's standard (2026-11-18):
+two decimal places, zeros kept, at least three figures, every subject; a decimal card the
+working's last line writes more finely takes that value first, so the zeros are never padding
+over digits the working has (physics QA round, 2026-12-01).
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import re
 
 import pytest
 
-from app.modules.chat.worked_figures import card_answer
+from app.modules.chat.worked_figures import card_answer, finer_answer
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import Answer, assemble, read_record
 
@@ -81,11 +82,37 @@ def test_a_card_outside_physics_follows_the_rule_and_keeps_its_counts(
     assert re.search(rf"(?<![\d.]){re.escape(shown)}(?![\d.])", card), card
 
 
-def test_a_physics_card_never_takes_the_working_s_value() -> None:
+def test_a_physics_card_rounds_its_working_s_value_once() -> None:
+    """Under the two-places rule a card of 3.2 N padded to 3.20 N gave figures the working
+    contradicts; the card rounds the working's 3.2439 once, as ``card_numbers`` does for any
+    card it can still read as a rounding (physics QA round, 2026-12-01: "ω ≈ 31.416 rad/s"
+    carded 31.40 rad/s, and "T = 5547.1 s" carded 92.50 min for 92.45)."""
     text = _rendered(
         ["substitution: T = 3.2439\\,\\mathrm{N}", "answer: T | 3.2 | N"], physics=True
     )
-    assert "3.24" not in text.split("**Answer**")[-1]
+    assert "3.24" in text.split("**Answer**")[-1]
+
+
+@pytest.mark.parametrize(
+    ("last", "value", "unit", "card"),
+    [
+        ("\\omega \\approx 31.416\\,\\text{rad/s}", "31.4", "rad/s", "31.416"),
+        ("T = 5547.1\\,\\mathrm{s}", "92.5", "min", "92.4517"),
+        ("v \\approx 12.566\\,\\text{m/s}", "12.6", "m/s", "12.566"),
+        # As written: a value the working does not round to, another kind, a count, an
+        # exact form, money, the same value.
+        ("x = 4.6\\,\\mathrm{m}", "4.0", "m", "4.0"),
+        ("x = 3.512\\,\\mathrm{s}", "3.5", "m", "3.5"),
+        ("n = 4.6", "5", "", "5"),
+        ("\\omega = 10\\pi", "31.4", "rad/s", "31.4"),
+        ("C = 12.344", "12.3", "dollars", "12.3"),
+        ("a = 2.5\\,\\mathrm{m/s^2}", "2.5", "m/s^2", "2.5"),
+    ],
+)
+def test_a_card_takes_the_value_its_working_ends_on_more_finely(
+    last: str, value: str, unit: str, card: str
+) -> None:
+    assert finer_answer(Answer(symbol="x", value=value, unit=unit), [last]).value == card
 
 
 @pytest.mark.parametrize("unit", ["$", "dollars", "USD", "€", "£", "cents", "\\$"])
