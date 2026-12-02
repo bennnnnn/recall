@@ -2,7 +2,7 @@ import { ReactNode } from "react";
 import { Text, View, type StyleProp, type TextStyle } from "react-native";
 
 import { MathText } from "@/components/rich/MathText";
-import { splitStreamCaret, StreamingCursor } from "@/components/StreamingCursor";
+import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { mathSizeOf, withGreenTicks } from "@/components/markdown/rules/textWithMath";
 import { splitInlineMath } from "@/lib/markdown/preprocess";
 import { workoutPart } from "@/lib/markdown/workoutSection";

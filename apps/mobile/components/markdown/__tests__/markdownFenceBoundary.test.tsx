@@ -3,7 +3,7 @@
 // named by its fence and never with its body.
 import { render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { MarkdownErrorBoundary } from "@/features/chat/components/MarkdownErrorBoundary";
 import { reportBoundaryError, reportFenceCrash, reportFenceRefused } from "@/lib/sentry";
 
@@ -12,7 +12,7 @@ jest.mock("@/lib/sentry", () => ({
   reportFenceCrash: jest.fn(),
   reportFenceRefused: jest.fn(),
 }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: "LinkPreviewCard" }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
@@ -45,7 +45,7 @@ jest.mock("@/lib/richBlocks", () => {
     },
   };
 });
-jest.mock("@/components/CodeBlock", () => {
+jest.mock("@/components/markdown/CodeBlock", () => {
   const { Text: RNText } = jest.requireActual("react-native");
   return {
     CodeBlock: ({ code, lang }: { code: string; lang: string }) => (

@@ -173,8 +173,8 @@ const NO_ACCOUNT_DATA = [
   "lib/markdown/preprocessStream.ts#formatterIds",
   "lib/markdown/preprocessStream.ts#nextFormatterId",
   "components/LaunchReveal.tsx#played",
-  "components/CodeBlock.tsx#cachedTokenizer",
-  "components/CodeBlock.tsx#tokenStyles",
+  "components/markdown/CodeBlock.tsx#cachedTokenizer",
+  "components/markdown/CodeBlock.tsx#tokenStyles",
   "components/rich/LazyHeavyRich.tsx#simulationSizing",
   "components/rich/LazyHeavyRich.tsx#simulationSizingLoad",
   // Each canvas font's digit widths, a property of the face.

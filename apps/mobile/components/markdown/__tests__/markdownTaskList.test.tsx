@@ -4,9 +4,9 @@
  */
 import { render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",

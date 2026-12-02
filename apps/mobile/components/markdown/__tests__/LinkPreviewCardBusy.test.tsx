@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react-native";
 
-import { LinkPreviewCard } from "@/components/LinkPreviewCard";
+import { LinkPreviewCard } from "@/components/markdown/LinkPreviewCard";
 import { LinkPreviewTrust } from "@/components/markdown/LinkPreviewTrust";
 import { request } from "@/lib/api/client";
 import { ApiRequestError } from "@/lib/api/errorBody";

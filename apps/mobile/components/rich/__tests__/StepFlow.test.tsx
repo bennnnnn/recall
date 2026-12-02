@@ -1,7 +1,7 @@
 import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { StepFlow } from "@/components/rich/StepFlow";
 import { findLatexLeaks } from "@/lib/__tests__/support/latexLeaks";
 import { parseSteps } from "@/lib/richBlocks";
@@ -15,7 +15,7 @@ jest.mock("@/lib/i18n", () => ({
   },
 }));
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 // Display maths draws through MathJax asynchronously; its own tests cover it.
 jest.mock("@/components/rich/MathSvgView", () => {
   const React = jest.requireActual("react");

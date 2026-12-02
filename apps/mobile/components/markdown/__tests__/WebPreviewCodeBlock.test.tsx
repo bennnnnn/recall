@@ -1,6 +1,6 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
 
-import { WebPreviewCodeBlock } from "@/components/WebPreviewCodeBlock";
+import { WebPreviewCodeBlock } from "@/components/markdown/WebPreviewCodeBlock";
 import { bundleHtmlPreview, type PreviewFile } from "@/lib/preview/htmlPreviewBundle";
 import { HtmlPreviewFilesProvider } from "@/lib/preview/htmlPreviewFiles";
 import { openHtmlInBrowser } from "@/lib/preview/openHtmlPreview";
@@ -18,7 +18,7 @@ jest.mock("@/lib/preview/htmlPreviewBundle", () => {
   return { ...actual, bundleHtmlPreview: jest.fn(actual.bundleHtmlPreview) };
 });
 jest.mock("@/lib/preview/openHtmlPreview", () => ({ openHtmlInBrowser: jest.fn(async () => undefined) }));
-jest.mock("@/components/HtmlPreviewModal", () => ({ HtmlPreviewModal: () => null }));
+jest.mock("@/components/markdown/HtmlPreviewModal", () => ({ HtmlPreviewModal: () => null }));
 const mockError = jest.fn();
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => ({ error: mockError }) }));
 

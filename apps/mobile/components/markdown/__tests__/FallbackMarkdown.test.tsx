@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react-native";
 
-import { FallbackMarkdown } from "@/components/FallbackMarkdown";
+import { FallbackMarkdown } from "@/components/markdown/FallbackMarkdown";
 
 const mockLoaded: string[] = [];
 

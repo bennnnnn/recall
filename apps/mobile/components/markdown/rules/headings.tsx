@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View, type TextStyle } from "react-native";
 
-import { splitStreamCaret, StreamingCursor } from "@/components/StreamingCursor";
+import { splitStreamCaret, StreamingCursor } from "@/components/markdown/StreamingCursor";
 import { InlineCode } from "@/components/markdown/InlineCode";
 import type { AstNode } from "@/components/markdown/markdownAstHelpers";
 import {

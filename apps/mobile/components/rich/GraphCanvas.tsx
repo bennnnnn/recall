@@ -3,7 +3,7 @@ import Svg, { Circle, G, Polygon, Polyline } from "react-native-svg";
 import { CartesianAxes } from "@/components/rich/CartesianAxes";
 import { SvgGraphLayers } from "@/components/rich/graphLayers";
 import { NO_GRAPH_POINTS, SvgGraphPoints, type GraphPoints } from "@/components/rich/graphPoints";
-import { type DrawnSeries } from "@/hooks/useInteractiveGraph";
+import { type DrawnSeries } from "@/components/rich/useInteractiveGraph";
 import {
   graphPolylinePoints,
   graphXIntercepts,

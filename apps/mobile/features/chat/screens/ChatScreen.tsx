@@ -50,9 +50,9 @@ import { isComposerMenuOverlayOpen, CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/featu
 import { locationSwitchOf } from "@/features/chat/model/resolveClientGeoForQuery";
 import { useChatImageGeneration } from "@/features/chat/hooks/useChatImageGeneration";
 import { useSendUpload } from "@/features/chat/hooks/useSendUpload";
-import { useScreenHeight } from "@/hooks/useScreenHeight";
+import { useScreenHeight } from "@/features/chat/hooks/useScreenHeight";
 import { sendStatusLine } from "@/features/chat/model/sendUpload";
-import { useKeyboardInset } from "@/hooks/useKeyboardInset";
+import { useKeyboardInset } from "@/features/chat/hooks/useKeyboardInset";
 import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 
 /**

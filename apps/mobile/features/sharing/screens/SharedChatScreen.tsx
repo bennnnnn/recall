@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { useTranslation } from "react-i18next";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { ReplyMarkdown } from "@/components/markdown/ReplyMarkdown";
 import { useAuth } from "@/contexts/AuthContext";
 import { routeShareId, sharedMessageMarkdown } from "@/features/sharing/model/sharedMessage";

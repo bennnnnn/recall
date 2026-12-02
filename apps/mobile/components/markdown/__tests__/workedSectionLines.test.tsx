@@ -7,14 +7,14 @@
  */
 import { cleanup, render, within } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import {
   preprocessMarkdownForStream,
   type StreamingPreprocessCache,
 } from "@/lib/markdown/preprocessStream";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 
 /** The text a reader sees, the pieces in order. */
 function seen(node: unknown): string {

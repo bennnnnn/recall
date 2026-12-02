@@ -90,7 +90,7 @@ jest.mock("@/lib/auth/cachedUser", () => ({
   mergeCachedUser: (value: User) => value,
 }));
 jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
-jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
+jest.mock("@/contexts/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
 jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn(async () => undefined) }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));

@@ -3,7 +3,7 @@ import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { ActionFeedbackContext, type ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
-import { useBootstrapSync } from "@/hooks/useBootstrapSync";
+import { useBootstrapSync } from "@/contexts/useBootstrapSync";
 import { api, type User } from "@/lib/api";
 import { getDeviceLocationLabel, locationAccessDenied } from "@/lib/deviceLocation";
 import { registerPlanChangeListener } from "@/features/billing/model/purchases";

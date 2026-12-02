@@ -131,7 +131,7 @@ const SHARED_ENTRIES: Record<string, string> = {
   "lib/markdown/assistantMessageContent.ts": "a reply's reminder card and To-do button are todos fences",
   "components/Avatar.tsx": "the profile photo is an attachment",
   "contexts/AuthContext.tsx": "a sign-out takes the device's push token with it (notifications)",
-  "hooks/useBootstrapSync.ts": "a signed-in launch starts billing and push sync",
+  "contexts/useBootstrapSync.ts": "a signed-in launch starts billing and push sync",
 };
 
 type Edge = { from: string; to: string };

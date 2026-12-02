@@ -24,7 +24,7 @@ import writing from "../../../../api/app/tests/behavior/sweep_corpus/writing.jso
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
 jest.mock("expo-file-system/legacy", () => ({ cacheDirectory: "file:///cache/" }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 
 type Reply = [name: string, text: string];
 

@@ -13,7 +13,7 @@ import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { usePreviewPage } from "@/components/rich/usePreviewPage";
 import { imageLabelProps } from "@/components/rich/imageLabel";
 import { VisualCard } from "@/components/rich/VisualCard";
-import { useDeferredWebViewMount } from "@/hooks/useDeferredWebViewMount";
+import { useDeferredWebViewMount } from "@/components/rich/useDeferredWebViewMount";
 import { parseChemistryFence } from "@/lib/chemistry/fence";
 import {
   readSmilesDrawerError,

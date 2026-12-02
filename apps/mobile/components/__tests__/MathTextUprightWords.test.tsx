@@ -7,12 +7,12 @@
  */
 import { render } from "@testing-library/react-native";
 
-import { MarkdownContent } from "@/components/MarkdownContent";
+import { MarkdownContent } from "@/components/markdown/MarkdownContent";
 import { MathText } from "@/components/rich/MathText";
 import { latexToSvgMath } from "@/lib/math/svgMath";
 
 jest.mock("expo-web-browser", () => ({ openBrowserAsync: jest.fn() }));
-jest.mock("@/components/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
+jest.mock("@/components/markdown/LinkPreviewCard", () => ({ LinkPreviewCard: () => null }));
 // Display maths drawn by the native fallback, the renderer that painted the emoji.
 const mockDisplayMaths: string[] = [];
 jest.mock("@/components/rich/MathSvgView", () => {

@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { FallbackFence } from "@/components/FallbackMarkdown";
+import { FallbackFence } from "@/components/markdown/FallbackMarkdown";
 import type { FenceReportName } from "@/lib/fence/reports";
 import { reportFenceCrash } from "@/lib/sentry";
 import { Space } from "@/lib/theme/space";

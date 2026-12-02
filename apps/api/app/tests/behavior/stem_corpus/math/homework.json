@@ -209,6 +209,8 @@
   {"id": "wp9", "area": "word", "prompt": "one pipe fills a tank in 6 hours and another fills it in 3 hours. how long if both run together", "expect": "answer", "check": ["num", "2"]},
   {"id": "wp10", "area": "word", "prompt": "tickets cost $8 for adults and $5 for kids. 40 tickets were sold for $260. how many adult tickets", "expect": "answer", "check": ["num", "20"]},
   {"id": "wp11", "area": "word", "prompt": "a shirt costs $25 after a 20% discount. what was the original price", "expect": "answer", "check": ["num", "31.25"]},
+  {"id": "wp-cent1", "area": "word", "prompt": "A car bought for $20,000 loses 15% of its value each year. What is it worth after 4 years?", "expect": "answer", "check": ["num", "10440.125"], "gap": "the formal reader refuses a growth setup (units of an equation): the model works it, its money card now written to the cent ($10440.13, money_cards)", "note": "maths QA round 2026-12-02: the card read 10440.125 USD"},
+  {"id": "wp-cent2", "area": "word", "prompt": "A shirt costs $40 and is 25% off, and then 8% tax is added to the sale price. What is the final price?", "expect": "answer", "check": ["num", "32.4"], "gap": "left to the model and the formal reader; its card read 32.4 USD before money_cards", "note": "maths QA round 2026-12-02 (m20)"},
   {"id": "d1", "area": "decline", "prompt": "solve for x", "expect": "decline"},
   {"id": "d2", "area": "decline", "prompt": "find the area of the triangle", "expect": "decline"},
   {"id": "d3", "area": "decline", "prompt": "whats the hypotenuse if one leg is 6", "expect": "decline"},

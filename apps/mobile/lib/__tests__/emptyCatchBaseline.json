@@ -1,5 +1,5 @@
 {
-  "components/HtmlPreviewModal.tsx": 1,
+  "components/markdown/HtmlPreviewModal.tsx": 1,
   "components/rich/LazyHeavyRich.tsx": 2,
   "contexts/AuthContext.tsx": 3,
   "contexts/ModelsContext.tsx": 1,
@@ -38,7 +38,7 @@
   "features/speech/model/realtimeVoice.ts": 1,
   "features/todos/hooks/useTodosList.ts": 1,
   "features/todos/model/todoReminders.ts": 1,
-  "hooks/useBootstrapSync.ts": 3,
+  "contexts/useBootstrapSync.ts": 3,
   "lib/api/client.ts": 1,
   "lib/auth/session.ts": 1,
   "lib/storage/cacheFile.ts": 1,
