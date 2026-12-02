@@ -33,6 +33,9 @@ _LONE_BACKSLASH = re.compile(r"\\(?![A-Za-z$])")
 _BARE_DOLLAR = re.compile(r"(?<!\\)\$")
 # An underscore inside a word joins two words ("per_sheep"); elsewhere it marks emphasis.
 _JOINED_WORDS = re.compile(r"(?<=[^\W_])_(?=[^\W_])")
+# The same join escaped for text mode ("final\_price"): read as written, its underscore went
+# as emphasis and "final\price" reached the phone as an unknown command (2026-12-01).
+_ESCAPED_JOIN = re.compile(r"(?<=[^\W_])\\_(?=[^\W_])")
 # Where maths starts in words: a command, or a script on what it raises ("v_0", "m^{2}"),
 # never an underscore inside a word ("per_sheep").
 _MATHS_START = re.compile(
@@ -162,7 +165,8 @@ def _trimmed(text: str, start: int, end: int) -> tuple[int, int]:
 
 def _words(text: str) -> str:
     """Words as text: emphasis marks go, a stray backslash goes, a ``$`` stays a sign."""
-    plain = _LONE_BACKSLASH.sub("", _EMPHASIS.sub("", _JOINED_WORDS.sub(" ", text)))
+    joined = _JOINED_WORDS.sub(" ", _ESCAPED_JOIN.sub("_", text))
+    plain = _LONE_BACKSLASH.sub("", _EMPHASIS.sub("", joined))
     return _BARE_DOLLAR.sub(r"\\$", plain)
 
 

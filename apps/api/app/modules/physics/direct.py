@@ -29,7 +29,7 @@ from app.modules.physics.formula_rows import formula_rows
 from app.modules.physics.given_rows import given_value
 from app.modules.physics.glossary import given_meaning
 from app.modules.physics.law_steps import law_steps
-from app.modules.physics.law_titles import law_heading
+from app.modules.physics.law_titles import laws_over
 from app.modules.physics.notation import shown
 from app.modules.physics.parts import asks_more_than_answered
 from app.modules.physics.schemas import PhysicsIntent
@@ -205,7 +205,12 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
     substitutions = list(verified.physics_substitutions)
     result_symbol = result_symbol_for(intent)
     find_symbol = result_symbol or formulas[0].split(" = ", 1)[0]
-    law_rows = [*formula_rows(intent, formulas, find_symbol), *steps.formula]
+    rows: list[str] = formula_rows(intent, formulas, find_symbol)
+    heading: str | None = ""
+    spec = formula_spec(intent.physics_op or "")
+    if spec is not None:
+        rows, heading = laws_over(spec.law_name, spec.formula_laws, formulas, rows)
+    law_rows = [*rows, *steps.formula]
     answer = verified.display_answer or verified.canonical_answer
     worked = carried_to_answer(
         substitutions,
@@ -213,7 +218,6 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
         working_units(intent, formulas, answer),
         verified.answer_values,
     )
-    spec = formula_spec(intent.physics_op or "")
     if spec is not None:
         law_rows.extend(
             text_line(f"Assumes {assumption}.")
@@ -231,7 +235,7 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
             ),
             formula=tuple(law_rows),
             substitution=tuple(math_line(row) for row in (*steps.substitution, *worked)),
-            formula_heading=law_heading(spec.law_name) if spec is not None else "",
+            formula_heading=heading,
         )
     )
 
@@ -283,7 +287,9 @@ def _format_parts(
     for part in verified.physics_parts:
         spec = formula_spec(part.op)
         rows = formula_rows(intent, list(part.formulas), part.symbol, part.op)
+        heading: str | None = ""
         if spec is not None:
+            rows, heading = laws_over(spec.law_name, spec.formula_laws, list(part.formulas), rows)
             params = form_params(spec, intent.physics_params or {})
             rows.extend(text_line(f"Assumes {item}.") for item in visible_assumptions(spec, params))
         working = render_workout(
@@ -298,7 +304,7 @@ def _format_parts(
                         part.answer_values,
                     )
                 ),
-                formula_heading=law_heading(spec.law_name) if spec is not None else "",
+                formula_heading=heading,
             ),
             answer_heading=None,
         )

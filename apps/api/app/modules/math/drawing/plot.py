@@ -34,11 +34,17 @@ from app.modules.math.drawing.plot_items import (
     Touching,
 )
 from app.modules.math.drawing.plot_pieces import formula, formula_shape
-from app.modules.math.drawing.plot_question import PlotQuestion, read_plot_question
+from app.modules.math.drawing.plot_question import (
+    PlotQuestion,
+    adds_onto_a_graph,
+    graph_before,
+    read_plot_question,
+    writes_a_curve,
+)
 from app.modules.math.drawing.plot_scene import DrawnCurve, Scene
 from app.modules.math.drawing.real_curve import X
 from app.modules.math.schemas.plot import PlotGraphSpec
-from app.modules.math.tool_check import written_relations, written_values
+from app.modules.math.tool_check import same_value, written_relations, written_values
 from app.services.card_text import without_emphasis
 from app.services.graph_facts import GraphFactReader
 from app.services.latex_markup import without_markup
@@ -57,8 +63,11 @@ def plot_spec(
     """The checked graph of ``items`` (``vocabulary.read_items``), or None. ``reply``: the
     reply's text, whose working the server's labels are held to; ``facts``: the turn's
     subject's reader of the question's words (``read_plot_question``)."""
-    question = read_plot_question(texts, facts)
     read = _axes_by_name([item for _name, item in items if item is not None])
+    onto = _onto_earlier_graph(read, texts)
+    question = read_plot_question(texts, facts, onto_earlier=onto)
+    if onto:
+        read = [*_earlier_curves(read, question), *read]
     working = _both_signs(reply)
     scene = Scene(
         reply_values=tuple(written_values(working)),
@@ -77,6 +86,42 @@ def plot_spec(
         except Exception:  # SymPy's and numpy's own errors included: that item is left out.
             logger.info("plot item %s failed", type(item).__name__, exc_info=True)
     return draw_plot(scene)
+
+
+def _onto_earlier_graph(read: list[Any], texts: Sequence[str]) -> bool:
+    """The last message adds its curve to the graph earlier messages drew: it says so
+    ("on the same graph", "add", "too"), or the reply draws the last message's curve and,
+    beside it, one only an earlier message writes ("find where y = x - 1 meets it"). An
+    earlier curve described alone is no part of a new graph (a motion's v-t graph after
+    "Sketch y = x²")."""
+    if len(texts) < 2 or not writes_a_curve(texts[0]):
+        return False
+    if adds_onto_a_graph(texts[0]):
+        return True
+    own = read_plot_question(texts[:1]).formulas
+    earlier = read_plot_question(graph_before(texts[1:])).formulas
+    curves = [c for item in read if isinstance(item, Curve) and (c := formula(item.y)) is not None]
+    return any(_written(curve, own) for curve in curves) and any(
+        _written(curve, earlier) and not _written(curve, own) for curve in curves
+    )
+
+
+def _written(curve: Any, formulas: Sequence[Any]) -> bool:
+    return any(w.defines and same_value(w.expr, curve) for w in formulas)
+
+
+def _earlier_curves(read: list[Any], question: PlotQuestion) -> list[Curve]:
+    """The graph's earlier curves the reply's description left out: they stay on it."""
+    drawn = [curve for item in read if isinstance(item, Curve) and (curve := formula(item.y))]
+    return [
+        Curve(item="curve", y=str(w.expr).replace("**", "^"))
+        for w in question.formulas
+        if w.defines and w.name in ("y", "f", "g", "h") and not _drawn_already(w.expr, drawn)
+    ]
+
+
+def _drawn_already(expr: Any, drawn: Sequence[Any]) -> bool:
+    return any(same_value(expr, curve) for curve in drawn)
 
 
 def _axes_by_name(read: list[Any]) -> list[Any]:

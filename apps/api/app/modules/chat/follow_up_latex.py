@@ -62,6 +62,28 @@ _CODE_SPAN = re.compile(r"(`+[^`\n]*`+)")
 _TYPESET = re.compile(r"[\\^_{}]")
 
 
+# A backslash the model typed as a character where a command's own backslash goes:
+# "30\text{\textbackslash}\text%" for "30\%", "50\text{\textbackslash}\text USD" for
+# "50 USD" (a chip, 2026-12-01). It is no character of the question; the command after it is.
+_TYPED_BACKSLASH = re.compile(
+    r"\\text\{\s*\\textbackslash\s*(?:\{\s*\})?\s*\}|\\textbackslash\s*(?:\{\s*\})?"
+)
+# A word command with no group after it ("\text%", "\text USD"): TeX takes one token, and
+# a percent sign starts a comment. Its words in their group, the sign escaped.
+_UNGROUPED = re.compile(r"\\(text|textrm|mathrm)(?![A-Za-z{])[ \t]*(%|[A-Za-z]+)")
+
+
+def _regrouped(found: re.Match[str]) -> str:
+    if found.group(2) == "%":
+        return r"\%"
+    return rf"\{found.group(1)}{{ {found.group(2)}}}"
+
+
+def repaired_tex(tex: str) -> str:
+    """``tex`` without a backslash typed as a character, each word command with its group."""
+    return _UNGROUPED.sub(_regrouped, _TYPED_BACKSLASH.sub("", tex))
+
+
 def _fold(tex: str) -> str:
     text = tex
     for _ in range(3):  # a text group in a text group
@@ -82,8 +104,9 @@ def plain_follow_up(question: str) -> str:
         # A span the phone must still typeset stays as written: it draws every command.
         if "\\" not in match.group(1):
             return match.group(0)
-        folded = _fold(match.group(1)).strip()
-        return match.group(0) if _TYPESET.search(folded) else folded
+        tex = repaired_tex(match.group(1))
+        folded = _fold(tex).strip()
+        return f"${tex}$" if _TYPESET.search(folded) else folded
 
     pieces = _CODE_SPAN.split(question)
     # The split keeps each code span at an odd index; only the prose around them holds maths.

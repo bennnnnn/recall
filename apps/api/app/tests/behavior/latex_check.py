@@ -13,7 +13,9 @@ code or a picture's JSON, not TeX a reader sees. A word group's own text
 pairs with no other: "$9: 12: 15 $ is the $ 3: 4: 5$" read its first dollar as a price's and
 showed the last one, the words between set as maths (2026-11-13). Dollars are paired here as
 the phone pairs them (``chat.math_padding.maths_pair_end``); a price's ("$5") stays a sign.
-TeX itself refuses a group left open and a second script on one base (``v_A_{vec}``,
+A word command needs its group (``\\text%`` comments the rest out), and a backslash typed as
+a character (``\\textbackslash``) is one on screen (a chip, 2026-12-01). TeX itself refuses a
+group left open and a second script on one base (``v_A_{vec}``,
 2026-11-20), so maths holds neither (``chat.tex_form``). Nor does it hold a sum of money in
 a bold or word group (``$M \\approx \\textbf{\\$773}$``, 2026-11-22: ``chat.maths_money``).
 """
@@ -48,6 +50,9 @@ _FORMULA_CHAR = re.compile(r"[^\W_]|[\\\u221e]")
 _TEX_IN_PROSE = re.compile(r"\\[A-Za-z]+|[\^_]\{")
 _COMMAND = re.compile(r"\\([A-Za-z]+)")
 _WORD_GROUP = re.compile(r"\\(?:text|textrm|mathrm|mbox|operatorname)\s*\{")
+_UNGROUPED_WORDS = re.compile(
+    r"\\(?:text|textrm|mathrm|mbox|operatorname)(?![A-Za-z])\s*(?![\s{])\S"
+)
 # What may open a brace inside a word group: an unescaped script mark, or a command.
 _OPENS_A_GROUP = re.compile(r"(?:(?<!\\)[_^]|\\[A-Za-z]+)\s*$")
 # Display maths and bracketed inline maths, which the phone pairs before any lone dollar.
@@ -198,6 +203,15 @@ def latex_problems(reply: str) -> list[str]:
         for body in maths
         if well_formed(body) != body
     ]
+    # A word command with no group takes one token, and "%" after it starts a comment; a
+    # backslash typed as a character is drawn as one (a chip, 2026-12-01:
+    # "30\\text{\\textbackslash}\\text%").
+    problems += [
+        f"a word command with no group: {found.group(0)}"
+        for body in maths
+        for found in _UNGROUPED_WORDS.finditer(body)
+    ]
+    problems += ["a backslash typed as a character" for body in maths if "\\textbackslash" in body]
     problems += [
         f"TeX outside maths: {tex}" for part in prose for tex in _TEX_IN_PROSE.findall(part)
     ]

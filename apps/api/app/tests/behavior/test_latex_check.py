@@ -52,6 +52,23 @@ from app.tests.behavior.latex_check import drawn_commands, latex_problems
         # Dollars a reader is meant to see (the review of 2026-11-13).
         ("The $ sign, $HOME, $.50, a refund of $-5, salary to $Z. Revenue ($M).", []),
         ('{"$schema":"https://vega.github.io/schema/vega-lite/v5.json"}', []),
+        # Free's shirt reply and its chips (pre-launch test, 2026-12-01): a word symbol's line
+        # set as text, its escaped underscore lost, and a backslash typed as a character.
+        (
+            "final\\price = discounted $\\times (1 + \\frac{tax\\_rate}{100})$ — Final Price",
+            ["TeX outside maths: \\price"],
+        ),
+        (
+            "What if $discount_{rate} = 30\\text{\\textbackslash}\\text%$?",
+            ["a word command with no group: \\text%", "a backslash typed as a character"],
+        ),
+        ("What if $price = 50\\text USD$?", ["a word command with no group: \\text U"]),
+        (
+            "$\\text{final}_{\\text{price}} = \\text{discounted} \\times (1 + "
+            "\\frac{\\text{tax}_{\\text{rate}}}{100})$ — Final Price",
+            [],
+        ),
+        ("What if $\\text{discount}_{\\text{rate}} = 30\\%$?", []),
     ],
 )
 def test_latex_problems_flags_what_a_reader_would_see_as_source(

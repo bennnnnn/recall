@@ -12,8 +12,12 @@ formula with (``services.workout.formula_heading``): "Kinetic energy formula".
 from __future__ import annotations
 
 import re
+from typing import TYPE_CHECKING
 
-from app.services.workout import formula_heading
+from app.services.workout import formula_heading, math_line
+
+if TYPE_CHECKING:
+    from app.services.law_binding.spec import FormulaSpec
 
 # Where the rule below reads wrong: a pair of quantities is not one compound noun
 # ("Frequency-period relation" is frequency and period, not a frequency period).
@@ -54,3 +58,32 @@ def law_heading(law_name: str) -> str:
     ``Kinetic energy formula``; ``SUVAT constant-acceleration equation`` →
     ``Constant acceleration formula``; ``Snell's law`` stays."""
     return formula_heading(law_title(law_name))
+
+
+def laws_over(
+    law_name: str, formula_laws: tuple[str, ...], formulas: list[str], rows: list[str]
+) -> tuple[list[str], str | None]:
+    """The formula rows and the heading over them. One law: its heading over every row. A
+    solve whose formulas are several laws' (``FormulaSpec.formula_laws``: a network's
+    resistance, then Ohm's law across it) names each row by its own law and leaves the
+    heading to each (``workout.formula_sections``): "Ohm's law" headed 1/R_p = 1/R_1 + 1/R_2
+    (2026-12-01)."""
+    if (
+        not formula_laws
+        or len(formula_laws) != len(formulas)
+        or rows != [math_line(row) for row in formulas]
+    ):
+        return rows, law_heading(law_name)
+    named = zip(formulas, formula_laws, strict=True)
+    return [math_line(row, law_title(law)) for row, law in named], None
+
+
+def verified_law(spec: FormulaSpec | None, formulas: tuple[str, ...]) -> str | None:
+    """The law a verified solve names for the reply's model: one heading, or, for formulas
+    that are several laws' (a network's resistance, then Ohm's law), each over its own."""
+    if spec is None:
+        return None
+    if not spec.formula_laws or len(spec.formula_laws) != len(formulas):
+        return law_heading(spec.law_name)
+    named = zip(spec.formula_laws, formulas, strict=True)
+    return "; ".join(f"{law_title(name)} over ${row}$" for name, row in named)

@@ -49,6 +49,21 @@ describe("RelatedPromptLines", () => {
     expect(readLine(toJSON() as Element)).toContain("°");
   });
 
+  it("draws a word symbol the server set upright as its words", async () => {
+    // Under Free's shirt reply a chip read "What if $discount_{rate} =
+    // 30\text{\textbackslash}\text%$?" (2026-12-01); the server now sends it repaired.
+    const { toJSON, queryByText } = await render(
+      <RelatedPromptLines
+        prompts={[String.raw`What if $\text{discount}_{\text{rate}} = 30\%$?`]}
+        onSelect={jest.fn()}
+      />,
+    );
+    expect(queryByText(/text|\\/)).toBeNull();
+    const line = readLine(toJSON() as Element);
+    expect(line).toContain("discount");
+    expect(line).toContain("%");
+  });
+
   it("does not offer a fragment or a glued equation", async () => {
     const onSelect = jest.fn();
     const { queryByLabelText, getByLabelText } = await render(

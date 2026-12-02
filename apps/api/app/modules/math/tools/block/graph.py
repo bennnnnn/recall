@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import GraphBlockSpec, GraphSampleInput, MathIntent
+from app.modules.math.solve.graph_frame import (
+    PolynomialGraph,
+    framed_window,
+    graph_caption,
+    polynomial_graph,
+)
 from app.modules.math.solve.inequality_graph import affine_inequality_graph_spec
 from app.modules.math.tools.block.canonical import _diagram_block
 from app.services.solving import VerifiedMathBlock
@@ -52,6 +60,28 @@ def _verified_block_vertical(
     lines.append(f"Vertical line: x = {vx:g}.")
     # No numeric ```answer pill: this turn is the diagram, not "x equals 6".
     return _diagram_block(lines, vert_spec)
+
+
+def _framed(intent: MathIntent) -> tuple[float, float, PolynomialGraph | None]:
+    """The window: the user-named domain ("from 0 to 100"), else a polynomial framed on its
+    roots and turning points (``graph_frame``), else [-10, 10]."""
+    x_min = intent.graph_x_min if intent.graph_x_min is not None else -10.0
+    x_max = intent.graph_x_max if intent.graph_x_max is not None else 10.0
+    if intent.graph_x_min is not None or intent.graph_x_max is not None or not intent.expr:
+        return x_min, x_max, None
+    polynomial = polynomial_graph(intent.expr, intent.variable or "x")
+    framed = framed_window(polynomial) if polynomial is not None else None
+    return (*(framed or (x_min, x_max)), polynomial)
+
+
+def _captioned(
+    lines: list[str], spec: GraphBlockSpec, polynomial: PolynomialGraph | None
+) -> VerifiedMathBlock:
+    """The graph's block with its line from SymPy's values, told to the model too."""
+    caption = graph_caption(polynomial) if polynomial is not None else None
+    if caption is not None:
+        lines.append(f"Verified graph facts (SymPy): {caption}")
+    return replace(_diagram_block(lines, spec), graph_caption=caption)
 
 
 def _verified_block_graph(
@@ -129,8 +159,7 @@ def _verified_block_graph(
     # [-10, 10] default. Without this the verified block always sampled the
     # default window even when the user asked for a specific range, so the
     # model emitted its own (often wrong) spec.
-    x_min = intent.graph_x_min if intent.graph_x_min is not None else -10
-    x_max = intent.graph_x_max if intent.graph_x_max is not None else 10
+    x_min, x_max, polynomial = _framed(intent)
     domain_explicit = intent.graph_x_min is not None and intent.graph_x_max is not None
     region = affine_inequality_graph_spec(intent.expr, x_min=x_min, x_max=x_max)
     if region is not None:
@@ -175,7 +204,7 @@ def _verified_block_graph(
             f"{len(sample.segments)} segments; do not describe it as a single "
             "continuous curve."
         )
-    return _diagram_block(lines, graph_spec)
+    return _captioned(lines, graph_spec, polynomial)
 
 
 def _verified_block_graph_pair(

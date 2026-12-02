@@ -313,6 +313,11 @@ def _numbered_blocks(
     while index < len(steps):
         step = steps[index]
         _collect_formula(step, formulas, variable)
+        # The roots together, each already the last line of its own factor's move: the
+        # answer card states them; written again they read as the last factor's result.
+        if step.label == "Simplify" and _each_root_shown(step.formula, shown):
+            index += 1
+            continue
         # A "Result" row (a word problem's solved letter) finishes the move before it.
         if step.label in ("Simplify", "Result") and blocks:
             _attach_simplify(blocks, step, shown, include_reasons=include_reasons)
@@ -325,7 +330,11 @@ def _numbered_blocks(
             index += 1
         elif index == len(steps) and _shows_move(step) and _single_variable_answer(answer):
             _extend_new(lines, split_equality_chain(answer))
-        if not any(_state_key(line) not in shown for line in lines):
+        # A state shown already says nothing new, unless the step keeps or rejects roots:
+        # "Reject values outside the domain" ends on a root its factor's move reached.
+        if not any(_state_key(line) not in shown for line in lines) and not _SETTLES.match(
+            step.label
+        ):
             continue
         shown.update(_state_key(line) for line in lines)
         reason = step.reason if include_reasons else None
@@ -333,6 +342,16 @@ def _numbered_blocks(
             reason = None
         blocks.append(_NumberedStep(step.label, tuple(lines), reason))
     return formulas, blocks
+
+
+_OR = re.compile(r"\s*\\text\{\s*or\s*\}\s*")
+_SETTLES = re.compile(r"^(?:Check and reject|Reject)\b")
+
+
+def _each_root_shown(formula: str, shown: set[str]) -> bool:
+    """``x = \\frac{1}{2} \\text{ or } x = 3`` after each factor's move ended on its root."""
+    roots = _OR.split(formula)
+    return len(roots) > 1 and all(_state_key(root) in shown for root in roots)
 
 
 def _attach_simplify(
@@ -385,10 +404,14 @@ def _render_numbered(blocks: list[_NumberedStep], formulas: Sequence[str] = ()) 
     for line in formulas:
         stated |= _maths_of(line)
     parts: list[str] = []
+    before: str | None = None
     for number, block in enumerate(blocks, start=1):
         heading = f"**{number}. {block.label}**"
         rule = step_rule(block.label, " ".join(block.formulas))
-        if rule and _maths_of(rule) and _maths_of(rule) <= stated:
+        said, before = rule == before, rule
+        # A rule is said once for the steps in a row that use it: the substitution's three
+        # steps each printed "Substitution: u = g(x), so du = g'(x) dx".
+        if rule and (said or (_maths_of(rule) and _maths_of(rule) <= stated)):
             rule = None
         # The rule that allows the move, then any why-question reason after it.
         note = " · ".join(part for part in (rule, block.reason) if part)

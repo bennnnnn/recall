@@ -215,7 +215,19 @@ const VARIANTS: Record<string, string> = {
     "**Answer (a)**\n\n```answer\nverified: false\n$v_A = (0\\hat{i} + 20\\hat{j})\\ \\mathrm{m/s}$, $v_B = (-16\\hat{i} + 0\\hat{j})\\ \\mathrm{m/s}$ ($\\hat{i}$ east, $\\hat{j}$ north)\n```\n\n" +
     "**Answer (b)**\n\n```answer\nverified: false\n$v_f = 12.50\\,\\mathrm{m/s}$, 39.8° north of west (bearing 320.2°)\n```",
   "worked vector by its components": "**Answer**\n\n```answer\nverified: false\n\\vec{v} = (-16\\hat{i} + 20\\hat{j})\\,\\mathrm{m/s}\n```",
+  // Free's shirt reply and its chips (pre-launch test, 2026-12-01), as the server writes them
+  // now: word symbols upright, the step naming its quantities in words set as maths, the
+  // chip's typed backslash gone. The model's own text is the known gap below.
+  "word symbols upright":
+    "**Given**  \n$\\text{price} = 40\\,\\mathrm{USD}$  \n$\\text{discount}_{\\text{rate}} = 25\\,\\%$  \n" +
+    "where $\\text{price}$ = original price, $\\text{discount}_{\\text{rate}}$ = discount percentage\n\n" +
+    "**Substitution**  \n$\\text{discounted} = 30\\,\\mathrm{USD}$  \n" +
+    "$\\text{final}_{\\text{price}} = \\text{discounted} \\times (1 + \\frac{\\text{tax}_{\\text{rate}}}{100})$ — Final Price\n\n" +
+    "**Answer**\n\n```answer\nverified: true\n\\text{final}_{\\text{price}} = \\$32.40\n```",
+  "chip with its word symbol upright": "What if $\\text{discount}_{\\text{rate}} = 30\\%$?",
   // Known gaps (see KNOWN_GAPS): each is a leak this suite still finds.
+  "word symbol escaped outside maths":
+    "final\\price = discounted $\\times (1 + \\frac{tax\\_rate}{100})$ — Final Price",
   "table abs": "| Expression | Value |\n|---|---|\n| $|x-3|$ | 5 |",
   "bare script": "The area is 25 m^{2}.",
   "bare tex in prose": "The speed is v = 5\\,\\text{m/s} and KE = \\frac{1}{2}mv^{2} here.",
@@ -236,6 +248,8 @@ const KNOWN_GAPS: Record<string, string> = {
   "variant:bare script": "a TeX script outside `$` (`m^{2}`) is not wrapped as maths",
   "variant:bare tex in prose": "a TeX script outside `$` (`mv^{2}`) is not wrapped as maths",
   "variant:table abs": "a `|` inside maths in a table cell splits the cell",
+  "variant:word symbol escaped outside maths":
+    "prose shows its backslash as written: the server sets this line as maths (worked_render)",
 };
 
 function textOf(node: any, seen: { visible: string[]; labels: string[] }): void {

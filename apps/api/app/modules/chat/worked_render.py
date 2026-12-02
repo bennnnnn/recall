@@ -89,13 +89,18 @@ def _line(tex: str, note: str | None = None) -> str:
 _COMMAND_GROUP = re.compile(r"\{[^{}]*\}|\\[A-Za-z]+")
 _SENTENCE_WORD = re.compile(r"[A-Za-z]{3,}")
 _OPENING_WORD = re.compile(r"[A-Z][a-z]{3,}\s+(?![=<>≈≤≥])\S")
+# A name and its subscript, joined by a script mark, escaped or not ("final\_price",
+# "tax_rate"): one symbol, never two words of a sentence.
+_SCRIPTED_NAME = re.compile(r"[A-Za-z]+(?:\\?_\{?[A-Za-z0-9]+\}?)+")
 
 
 def _in_sentences(tex: str) -> bool:
     """A maths field written as words around some maths ("image is as far behind the
     mirror as the object is in front: D = 2d"): three words or more outside commands. Set as
-    one formula, it was an italic sentence run off the screen (G8 t42, t47, 2026-11-18)."""
-    plain = tex
+    one formula, it was an italic sentence run off the screen (G8 t42, t47, 2026-11-18). A
+    word symbol ("final\\_price = discounted \\times …") is a symbol: read as words, the
+    line was set as text and its escaped underscore reached the phone (2026-12-01)."""
+    plain = _SCRIPTED_NAME.sub(" ", tex)
     for _ in range(4):  # nested groups, innermost first
         plain = _COMMAND_GROUP.sub(" ", plain)
     words = len(_SENTENCE_WORD.findall(plain))
@@ -115,6 +120,21 @@ def _as_its_letter(given: Given) -> bool:
     value = _SPACING.sub("", tidy_tex(given.value))
     own = value == _symbol_key(given.symbol)
     return not value or own or in_words(given.value)
+
+
+# What a model wrote as the value of what is asked, which states none: "x | 0 | years | son's
+# age now, the unknown" was listed "Given x = 0" (an age problem, 2026-12-01).
+_NO_VALUE = frozenset({"", "0", "?"})
+_UNKNOWN = re.compile(r"\bunknown\b", re.IGNORECASE)
+
+
+def _the_unknown(given: Given, asked: set[str]) -> bool:
+    """A given that is the question's unknown: no value, a 0 or a "?", and named the unknown
+    or asked under Required, which names it. Under Given it read as a value stated."""
+    value = _symbol_key(given.value)
+    if value not in _NO_VALUE and value != _symbol_key(given.symbol):
+        return False
+    return _symbol_key(given.symbol) in asked or _UNKNOWN.search(given.meaning) is not None
 
 
 def _meaning(given: Given) -> str:
@@ -533,8 +553,12 @@ def render_worked(
 ) -> str:
     """The solution as a worked reply. ``streaming``: the block is still being written, so
     a line that a later record could change is left out until it cannot."""
+    asked = {_symbol_key(ask.symbol) for ask in solution.required}
     solution = solution.model_copy(
-        update={"parts": tuple(without_placeholders(part) for part in solution.parts)}
+        update={
+            "parts": tuple(without_placeholders(part) for part in solution.parts),
+            "given": tuple(given for given in solution.given if not _the_unknown(given, asked)),
+        }
     )
     # While the block streams, what is asked waits until the working shows whether the
     # question is in parts: in parts it is lettered, and a drawn line is never rewritten.

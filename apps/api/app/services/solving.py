@@ -135,6 +135,9 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # ``direct_reply`` it is shown only after every direct-reply guard passes,
     # so "and explain why" still reaches the model.
     worked_reply: str | None = None
+    # A graph-only reply's line above its graph, from SymPy's values: a parabola's vertex,
+    # where the curve crosses each axis (``math.solve.graph_frame``).
+    graph_caption: str | None = None
     # Paired snapshots of the actual Newton solve; never reconstruct iterations.
     newton_input: NewtonMethodInput | None = None
     newton_result: NewtonMethodResult | None = None

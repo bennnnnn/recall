@@ -235,7 +235,8 @@ def test_graph_requires_one_complete_function_and_allows_no_other_answer() -> No
 @pytest.mark.parametrize(
     ("query", "x_min", "x_max"),
     [
-        ("graph y = x^3", -10, 10),
+        # Framed on its root and its flat point (``graph_frame``), its line above it.
+        ("graph y = x^3", -3, 3),
         ("graph y = x^3 from -1 to 1", -1, 1),
         ("graph y = x^3 on [-1, 1]", -1, 1),
     ],
@@ -249,7 +250,7 @@ async def test_exact_cubic_returns_verified_graph_without_model(
     assert verified is not None
     reply = maybe_direct_math_reply(verified, query)
     assert reply is not None
-    graph = json.loads(reply.removeprefix("```graph\n").removesuffix("\n```\n"))
+    graph = json.loads(reply.split("```graph\n", 1)[1].removesuffix("\n```\n"))
     assert graph == verified.canonical_fence
     assert graph["expr"] == "x^3"  # SymPy's reading, in the grammar the phone resamples
     assert len(graph["points"]) == 96
@@ -266,7 +267,8 @@ async def test_quadratic_equation_graph_skips_model(thread_sympy_executor: None)
     assert verified is not None
     reply = maybe_direct_math_reply(verified, query)
     assert reply is not None
-    graph = json.loads(reply.removeprefix("```graph\n").removesuffix("\n```\n"))
+    assert reply.startswith("The vertex of $y = ")
+    graph = json.loads(reply.split("```graph\n", 1)[1].removesuffix("\n```\n"))
     pts = graph["points"]
     x, y = pts[len(pts) // 2]
     assert abs(y - (4.0 * x * x - 5.0 * x - 12.0)) < 1e-3

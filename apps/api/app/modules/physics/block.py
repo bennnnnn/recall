@@ -19,7 +19,7 @@ from app.modules.physics.answer_checks import (
 from app.modules.physics.catalog import formula_spec
 from app.modules.physics.display import conversion_row
 from app.modules.physics.givens import unit_expression
-from app.modules.physics.law_titles import law_heading, law_title
+from app.modules.physics.law_titles import law_title, verified_law
 from app.modules.physics.notation import shown
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import PhysicsResult, solve_physics
@@ -225,7 +225,7 @@ def _build_physics_block(
             "Copy each verified formula; do not recalculate its numbers."
         )
     spec = formula_spec(intent.physics_op or "")
-    law = law_heading(spec.law_name) if spec is not None else None
+    law = verified_law(spec, result.formulas)
     lines.append(
         "Use this user-visible layout for this verified physics solution: "
         f"{PHYSICS_WORKOUT_PROMPT_RULE} Put every equation on its own line. Under Given, list "
