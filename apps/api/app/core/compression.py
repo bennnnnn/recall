@@ -45,8 +45,9 @@ _MINIMUM_SIZE = 500
 class _TextGZipResponder(GZipResponder):
     """Starlette's responder, compressing only the types above.
 
-    Starlette compresses every type but ``text/event-stream``; this widens that
-    exclusion to every type not listed, and to a small body that arrives in parts
+    Starlette skips only its own list (event streams and the common binary types:
+    archives, audio, video, fonts, images); this widens that exclusion to every type
+    not listed above, and to a small body that arrives in parts
     with its length declared (Starlette's own size check reads only a body sent in
     one message; the rate limiter re-streamed every reply in parts before it was pure
     ASGI). ``test_compression.py`` holds both.
@@ -55,13 +56,21 @@ class _TextGZipResponder(GZipResponder):
     async def send_with_compression(self, message: Message) -> None:
         await super().send_with_compression(message)
         if message["type"] == "http.response.start":
+            # Starlette sends the start message at once only for a response it leaves
+            # alone; otherwise it holds it until the first body part. A response this
+            # class leaves alone is passed through from here on, so its start goes now.
+            passed_through = (
+                self.content_encoding_set or self.partial_response or self.content_type_is_excluded
+            )
             headers = Headers(raw=message["headers"])
             declared = headers.get("content-length")
             small = (
                 declared is not None and declared.isdigit() and int(declared) < self.minimum_size
             )
-            if small or not headers.get("content-type", "").startswith(_COMPRESSIBLE_TYPES):
+            excluded = small or not headers.get("content-type", "").startswith(_COMPRESSIBLE_TYPES)
+            if excluded and not passed_through:
                 self.content_type_is_excluded = True
+                await self.send(self.initial_message)
 
 
 class CompressionMiddleware:

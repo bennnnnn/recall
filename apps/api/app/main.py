@@ -70,6 +70,10 @@ def create_app() -> FastAPI:
         docs_url="/docs" if docs_enabled else None,
         redoc_url="/redoc" if docs_enabled else None,
         openapi_url="/openapi.json" if docs_enabled else None,
+        # FastAPI's own body cap (0.164) is one number for every route; ours is per path
+        # (core/body_limit.py: 1 MiB, the upload routes 12 MiB) and each upload route
+        # holds its exact limit, so the framework's stays off.
+        max_body_size=None,
     )
 
     cors_origins = cors_allow_origins(settings)
