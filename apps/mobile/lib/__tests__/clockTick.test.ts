@@ -1,4 +1,4 @@
-import { subscribeClockTick } from "@/lib/clockTick";
+import { subscribeClockTick } from "@/lib/datetime/clockTick";
 
 describe("clockTick", () => {
   let unsubscribers: Array<() => void>;

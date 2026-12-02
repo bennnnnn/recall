@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { getDeviceTimezone } from "@/lib/deviceTimezone";
+import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import {
   configurePurchases,
   isPurchasesConfigured,
@@ -14,7 +14,7 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { emitAppEvent } from "@/lib/appEvents";
 import { onPhoneClockChange } from "@/lib/datetime/phoneClock";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
-import { trackZoneReport } from "@/lib/zoneReport";
+import { trackZoneReport } from "@/lib/datetime/zoneReport";
 import { useLatestRef } from "@/lib/latestRef";
 import { useLocationSync } from "@/hooks/useLocationSync";
 

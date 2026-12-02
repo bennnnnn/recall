@@ -1,7 +1,7 @@
 import type { ClientGeo } from "@/features/chat/model/clientGeo";
 import { clientGeoWsFields } from "@/features/chat/model/clientGeo";
 import { markChatTtftTransport } from "@/features/chat/model/latency";
-import { getDeviceTimezone } from "@/lib/deviceTimezone";
+import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
 import { requestSse } from "@/lib/api/client";
 import { apiPath } from "@/lib/api/path";
 import { ApiRequestError } from "@/lib/api/errorBody";

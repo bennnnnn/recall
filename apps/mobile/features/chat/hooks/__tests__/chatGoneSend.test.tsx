@@ -15,7 +15,7 @@ jest.mock("@/lib/api", () => ({
   api: { listMessages: jest.fn(), getChat: jest.fn(), stopChatStream: jest.fn(() => Promise.resolve()) },
 }));
 const getChat = jest.requireMock("@/lib/api").api.getChat as jest.Mock;
-jest.mock("@/lib/deviceTimezone", () => ({ getDeviceTimezone: () => "UTC" }));
+jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => "UTC" }));
 let mockIds = 0;
 jest.mock("expo-crypto", () => ({ randomUUID: () => `name-${++mockIds}` }));
 jest.mock("@react-native-community/netinfo", () => ({

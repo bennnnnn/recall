@@ -275,6 +275,8 @@ describe("GeometryBlock", () => {
     const { toJSON } = await render(<GeometryBlock content={content} />);
     const tree = JSON.stringify(toJSON());
     expect(tree).toContain("∠");
+    // The rounding rule's two places (it read "32.0°" before).
+    expect(tree).toContain("32.01°");
     expect(tree).toContain("RNSVGPath");
     expect(tree).not.toContain("90°");
   });

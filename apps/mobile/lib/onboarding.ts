@@ -1,5 +1,5 @@
 /** Onboarding is a non-secret device preference; auth credentials stay in SecureStore. */
-import { createFilePref } from "@/lib/filePrefs";
+import { createFilePref } from "@/lib/storage/filePrefs";
 
 const onboardedPref = createFilePref(
   "recall.onboarded.txt",

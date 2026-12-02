@@ -50,7 +50,6 @@ const NOT_A_DOMAIN_WORD = new Set(["app", "use", "is"]);
  * next module of one moves the whole domain into a folder (and leaves this list).
  */
 const FLAT_DOMAINS: Record<string, number> = {
-  device: 3,
   link: 3,
 };
 
@@ -112,10 +111,14 @@ function flatDomains(modules: string[], folders: string[]): Record<string, strin
 }
 
 /** The domains with too many flat modules for no folder: three, or more than recorded. */
-function crowdedDomains(modules: string[], folders: string[]): Record<string, string[]> {
+function crowdedDomains(
+  modules: string[],
+  folders: string[],
+  recorded: Record<string, number> = FLAT_DOMAINS,
+): Record<string, string[]> {
   return Object.fromEntries(
     Object.entries(flatDomains(modules, folders)).filter(
-      ([word, members]) => members.length >= Math.max(FOLDER_AT, (FLAT_DOMAINS[word] ?? 0) + 1),
+      ([word, members]) => members.length >= Math.max(FOLDER_AT, (recorded[word] ?? 0) + 1),
     ),
   );
 }
@@ -155,9 +158,9 @@ describe("lib layout", () => {
     expect(crowdedDomains(charts, ["chart"])).toEqual({});
     expect(crowdedDomains(["appEvents", "appFonts", "appVersion"], [])).toEqual({});
     // A domain still flat may not grow.
-    const device = ["deviceLocation", "deviceSession", "deviceTimezone", "deviceVolume"];
-    expect(crowdedDomains(device.slice(0, 3), [])).toEqual({});
-    expect(crowdedDomains(device, [])).toEqual({ device });
+    const accent = ["accent", "accentPrefs", "accentRuntime", "accentWheel"];
+    expect(crowdedDomains(accent.slice(0, 3), [], { accent: 3 })).toEqual({});
+    expect(crowdedDomains(accent, [], { accent: 3 })).toEqual({ accent });
   });
 
   it("records each domain still flat at its size", () => {
