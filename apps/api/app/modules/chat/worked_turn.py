@@ -10,8 +10,8 @@ still answers a question that asks no calculation in prose; the contract says so
 
 Physics lays the block out as its verified replies are laid out (``WorkedLayout``).
 
-A question with options to choose one of (``school_question.option_choice``) asks for a
-choice, not a value: it gets no block, and its options are never laid out as its parts.
+A question with options to choose one of (``school_question.option_choice``, lettered A),
+B), … as a multiple-choice question prints them) asks for a choice, not a value: it gets no block, and its options are never laid out as its parts.
 
 A message that only states the student's own results and asks whether they are right ("My
 answers: 1) 1 mol 2) 110 g. Did I get them right?") asks for no new value: it gets no block,
@@ -50,6 +50,10 @@ from app.services.student_claim import only_checks_stated_results
 _STEM_SUBJECTS: frozenset[str] = frozenset(get_args(SubjectName))
 # Subject-order steps that read a subject from a word, not from a problem's shape.
 _WORD_CUE_REASONS = frozenset({"chemistry_question"})
+# Options to choose from, lettered in capitals on lines of their own ("A) 55°", "B. 110°"),
+# as a multiple-choice question prints them; an exercise's parts are "a)" or "(a)", and
+# "Solve the following: a) 2x + 3 = 7 b) …" keeps its block, a part each (review).
+_CHOICE_LABELS = re.compile(r"^[ \t]*\(?A[).][ \t]+\S.*\n[ \t]*\(?B[).][ \t]+\S", re.MULTILINE)
 # A number with a unit after it ("100 meters", "4 g"); a digit inside a formula (CO2) or a
 # time (10am) is none.
 _QUANTITY = re.compile(r"(?<![A-Za-z\d.])\d+(?:[.,]\d+)?\s?(?!am\b|pm\b)(?:[a-zA-Zµ°Ω%]{1,12})\b")
@@ -72,7 +76,7 @@ def worked_layout(
         return None
     if not _calculation(content, subject) or only_checks_stated_results(content):
         return None
-    if option_choice(content):
+    if _CHOICE_LABELS.search(content) and option_choice(content):
         # A question with options to choose from asks for a choice, which the block's
         # contract answers as usual: its options were laid out as four lettered parts, each
         # worked to 55° and none named as the answer (maths QA round, 2026-12-02).

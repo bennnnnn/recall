@@ -109,6 +109,25 @@ _FLAGS = {"answered": False, "lightweight": False, "several_requests": False}
 @pytest.mark.parametrize(
     ("content", "subject"),
     [
+        ("Solve the following equations:\na) 2x + 3 = 7\nb) x^2 = 9\nc) 3x - 1 = 8", "math"),
+        ("Convert the following to radians:\na) 150°\nb) 90°\nc) 45°", "math"),
+        ("Calculate the area of each circle.\na) r = 3 cm\nb) r = 5 cm\nc) r = 7 cm", "math"),
+        (
+            "Find the kinetic energy of each object.\na) 2 kg at 3 m/s\nb) 5 kg at 4 m/s\n"
+            "c) 10 kg at 1 m/s",
+            "physics",
+        ),
+    ],
+)
+def test_an_exercise_in_lettered_parts_keeps_its_block(content: str, subject: str) -> None:
+    """Review: the multiple-choice guard reads capital options, never an exercise's parts."""
+    layout = worked_layout(content, subject, Settings(), **_FLAGS)
+    assert layout is not None and len(layout.question_parts) == 3
+
+
+@pytest.mark.parametrize(
+    ("content", "subject"),
+    [
         (_ANSWERS, "chemistry"),
         ("My answers:\n1. 4 m/s^2\n2. 12 N\nAre these right?", "physics"),
         ("I got x = 4 for 3x - 2 = 10, am I right?", "math"),
