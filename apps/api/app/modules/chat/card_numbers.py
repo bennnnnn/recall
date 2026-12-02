@@ -25,6 +25,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
+from app.modules.chat.card_decimals import with_asked_decimals
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.formal_lines import server_valued
@@ -111,6 +112,11 @@ def card_numbers(
     for card in answer_cards(text):
         fence = card.fence
         above, body = text[card.since_card : fence.start], card.body(text)
+        decimals = with_asked_decimals(body, precision)
+        if decimals != body:
+            # An exact value keeps its form and gains the decimal asked (``card_decimals``).
+            changes.append((fence.body_start, fence.body_end, decimals))
+            continue
         if keep_checked and _solver_card(body, solver_numbers):
             if precision == RULE or not _known_to(body, above, precision):
                 continue
