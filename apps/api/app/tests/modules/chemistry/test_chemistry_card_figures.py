@@ -61,3 +61,27 @@ def test_a_card_rounds_to_the_data(
 def test_a_question_that_measured_nothing_leaves_the_rule(question: str) -> None:
     assert stated_values(question) == ()
     assert card_precision(question, 12.345, 3, "") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # A constant in powers of ten is no term of a sum: [HA] ≈ 0.200 M, never 0 M (review).
+        ("0.200 M acetic acid, Ka = 1.8 × 10^-5. [HA] at equilibrium?", 0.200, 3, "M", "0.200"),
+        # "1 mol" defines; the 2.00 mol measured gives three figures, never 2 (review).
+        ("ΔH = -393.5 kJ for 1 mol C. Heat from 2.00 mol C?", -787.0, 1, "kJ", "-787"),
+    ],
+)
+def test_what_defines_or_is_tiny_never_limits(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown
+
+
+def test_a_celsius_card_keeps_the_one_rule() -> None:
+    """A boiling point is water's 100 °C moved by 0.256 °C: 100.26 °C, never 100 °C."""
+    assert (
+        card_precision("0.500 m glucose, Kb = 0.512 °C/m. Boiling point?", 100.256, 3, "°C") is None
+    )

@@ -181,8 +181,22 @@ def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None
     number = read.numbers[0]
     if number.places is None:
         return None
-    worked = _unrounded(number, above) or number
-    return own(float(worked.value), max(number.places, 0), number.unit)
+    worked = _unrounded(number, above)
+    precision = own(float((worked or number).value), max(number.places, 0), number.unit)
+    if precision is None or worked is not None:
+        return precision
+    # Nothing above works the value out further: the card is never padded past the figures
+    # it wrote (58.4 g is no 58.40 g, the true 58.44 says otherwise; review of #2706).
+    return _no_padding(precision, number)
+
+
+def _no_padding(precision: Precision, number: Number) -> Precision:
+    """``precision``, showing no more figures or places than ``number`` was written to."""
+    places = number.places if number.places is not None else 0
+    if precision.places >= 0:
+        return Precision(places=min(precision.places, max(places, 0)))
+    written = len(round_places(number.value, places).as_tuple().digits)
+    return Precision(figures=min(precision.figures, max(written, 1)))
 
 
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:

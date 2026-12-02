@@ -15,11 +15,14 @@ figures), and a unitless constant written as a decimal or in powers of ten (Ka =
 Kc = 0.105). A whole number with no unit is a count (a coefficient, a part's number, "group
 13") and a percentage a share, so neither limits the answer. A card whose value is a sum
 of two or more stated values of one kind, each taken a small whole number or half of
-times, keeps their fewest decimal places. A card near a stated value in its own unit
-(within half as much again) is that value corrected, so it keeps that value's decimal places
-when they show more: a cell potential worked through a logarithm (1.10 V and 0.010 M make
-1.16 V, never 1.2 V), a boiling point raised a little. A product's mass far from the mass
-given is no such correction (6.20 g of P₄ makes 14.2 g, never 14.21 g).
+times, keeps their fewest decimal places; the terms are values the question writes in the
+card's own unit (a list may write it once, at its end), never a constant in powers of ten.
+"1 mol" or "1 atm" defines the amount it speaks of and limits nothing, and a card in °C,
+a reading moved by a change, keeps its places by the one rule. A card near a stated value
+in its own unit (within half as much again) is that value corrected, so it keeps that
+value's decimal places when they show more: a cell potential worked through a logarithm
+(1.10 V and 0.010 M make 1.16 V, never 1.2 V). A product's mass far from the mass given is
+no such correction (6.20 g of P₄ makes 14.2 g, never 14.21 g).
 """
 
 from __future__ import annotations
@@ -49,6 +52,7 @@ _SIGN = str.maketrans({"−": "-"})
 _MOST_TERMS = 6
 _TIMES = (0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 0.5, -0.5)
 _CELSIUS = "°C"
+_ONE = "1"
 # How near a stated value a card is to be that value corrected: within half as much again.
 _NEAR = 2 / 3
 _SHARE = "dimensionless"
@@ -72,16 +76,46 @@ def _celsius_figures(literal: str, value: float) -> int:
     return whole + decimals_of(literal)
 
 
+# A sentence's end: a unit written after it is no list's shared unit.
+_SENTENCE_END = re.compile(r"[.?!;:](?:\s|$)")
+
+
+def _shared_units(read: str, found: list[tuple[int, Stated]]) -> list[Stated]:
+    """Each unitless decimal in a list that writes its unit once at the end ("CH₄ −74.8,
+    CO₂ −393.5, H₂O −285.8 kJ/mol") takes that unit: the next stated value's with one,
+    when only unitless decimals stand between them in the same sentence."""
+    out: list[Stated] = []
+    ordered = sorted(found, key=lambda item: item[0])
+    for index, (at, stated) in enumerate(ordered):
+        if stated.unit or stated.figures == 0:
+            out.append(stated)
+            continue
+        later = next(((where, other) for where, other in ordered[index + 1 :] if other.unit), None)
+        shared = (
+            later is not None
+            and _SENTENCE_END.search(read, at, later[0]) is None
+            and all(not other.unit for where, other in ordered[index + 1 :] if where < later[0])
+        )
+        out.append(
+            Stated(stated.value, later[1].kind, stated.figures, stated.decimals, later[1].unit)
+            if shared and later is not None
+            else stated
+        )
+    return out
+
+
 @lru_cache(maxsize=64)
 def stated_values(text: str) -> tuple[Stated, ...]:
     """Every value ``text`` measured, in written order (the module docstring)."""
     read = EQUATION_RE.sub(" ", read_chemistry_text(text)).translate(_SIGN)
-    found: list[Stated] = []
+    found: list[tuple[int, Stated]] = []
+    constants: list[tuple[int, Stated]] = []
     taken: list[tuple[int, int]] = []
     for match in _POWER_OF_TEN.finditer(read):
         mantissa = match["mantissa"]
         value = float(mantissa) * 10 ** int(match["exp"].replace("−", "-"))
-        found.append(Stated(value, "", figures_of(mantissa.lstrip("-")), 0))
+        # A constant in powers of ten limits the figures but is no term of a sum.
+        constants.append((match.start(), Stated(value, "", figures_of(mantissa.lstrip("-")), 0)))
         taken.append(match.span())
     for given in scan_givens(read, CHEMISTRY_UNITS):
         if any(start <= given.start < end for start, end in taken):
@@ -90,19 +124,20 @@ def stated_values(text: str) -> tuple[Stated, ...]:
         if given.dimension is None:
             if given.unit or "." not in literal:
                 continue  # a count, or a unit the table does not know
-            found.append(Stated(given.value, "", figures_of(literal), decimals_of(literal)))
+            found.append(
+                (given.start, Stated(given.value, "", figures_of(literal), decimals_of(literal)))
+            )
             continue
-        if given.dimension == _SHARE:
-            continue
+        if given.dimension == _SHARE or literal == _ONE:
+            continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
         figures = (
             _celsius_figures(literal, given.value)
             if given.unit == _CELSIUS
             else figures_of(literal)
         )
-        found.append(
-            Stated(given.value, given.dimension, figures, decimals_of(literal), given.unit)
-        )
-    return tuple(found)
+        stated = Stated(given.value, given.dimension, figures, decimals_of(literal), given.unit)
+        found.append((given.start, stated))
+    return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)
 
 
 def _sums(values: Sequence[Stated]) -> list[tuple[float, int, int]]:
@@ -135,26 +170,22 @@ def _sum_places(values: Sequence[Stated], target: float, slack: float) -> int | 
     return best
 
 
-def _kinds(stated: Iterable[Stated]) -> dict[str, list[Stated]]:
-    """The stated values by kind, each with the unitless ones beside it (a list of
-    enthalpies "CH₄ −74.8, CO₂ −393.5, H₂O −285.8 kJ/mol" writes the unit once)."""
-    stated = list(stated)
-    bare = [value for value in stated if not value.kind]
-    kinds = {value.kind for value in stated if value.kind}
-    groups = {kind: [v for v in stated if v.kind == kind] + bare for kind in kinds}
-    return groups or ({"": bare} if bare else {})
+def _in_unit(unit: str) -> str | None:
+    """The unit table's spelling of a card's ``unit``; None for one it does not read whole."""
+    read = CHEMISTRY_UNITS.at(unit, 0) if unit else None
+    return read[0] if read is not None and len(read[0]) == len(unit) else None
 
 
 def _corrected_places(stated: Iterable[Stated], value: float, unit: str) -> int | None:
     """The fewest decimal places of a stated value in the card's own ``unit`` that the
     card's ``value`` is a correction of: within half as much again of it, same sign."""
-    read = CHEMISTRY_UNITS.at(unit, 0) if unit else None
-    if read is None or len(read[0]) != len(unit):
+    spelled = _in_unit(unit)
+    if spelled is None:
         return None
     near = [
         given.decimals
         for given in stated
-        if given.unit == read[0]
+        if given.unit == spelled
         and given.value * value > 0
         and _NEAR <= value / given.value <= 1 / _NEAR
     ]
@@ -174,17 +205,18 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
     ``unit``) takes on a chemistry turn asking ``question``; None when the question measured
     nothing."""
     stated = stated_values(question)
-    if not stated:
+    if not stated or unit == _CELSIUS:
+        # A temperature in Celsius is a reading moved by a change (a boiling point raised
+        # 0.256 °C from water's 100 °C): it keeps its places, by the one rule.
         return None
     slack = 0.5 * 10.0 ** (-places) + 1e-9 * abs(value)
-    sums = [
-        found
-        for values in _kinds(stated).values()
-        if 2 <= len(values) <= _MOST_TERMS
-        and (found := _sum_places(values, value, slack)) is not None
-    ]
-    if sums:
-        return Precision(places=max(0, max(sums)))
+    spelled = _in_unit(unit)
+    # The terms of a sum are values in the card's own unit, each written in it.
+    terms = [given for given in stated if spelled is not None and given.unit == spelled]
+    if 2 <= len(terms) <= _MOST_TERMS:
+        found = _sum_places(terms, value, slack)
+        if found is not None:
+            return Precision(places=max(0, found))
     fewest = min(value.figures for value in stated)
     figures = min(MAX_FIGURES, max(MIN_FIGURES, fewest))
     return _at_least(value, figures, _corrected_places(stated, value, unit))

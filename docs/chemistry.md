@@ -339,10 +339,13 @@ records how each given was typed, and the solve formats every number from that r
   2026-12-02: `14.30 g` from `10.0 g` of iron, `250.23 g` from `2.5 mol`). Its precision is
   read off the question's numbers, never its words: a number with a unit, or a unitless
   constant written as a decimal or in powers of ten (`Ka = 1.8 × 10^-5`); a whole number with
-  no unit is a count and a percentage a share. A card that is a sum of two or more stated
-  values of one kind (a cell potential, Hess's law, `755 − 23.8 mmHg`) keeps their fewest
-  decimal places, and one near a stated value of its own unit, that value corrected (a
-  Nernst potential, `1.10 V` → `1.16 V`), keeps that value's places.
+  no unit is a count, a percentage a share, and `1 mol` or `1 atm` defines rather than
+  measures. A card that is a sum of two or more values the question writes in the card's own
+  unit (a cell potential, Hess's law, `755 − 23.8 mmHg`; a list may write the unit once, at
+  its end) keeps their fewest decimal places, and one near a stated value of its own unit,
+  that value corrected (a Nernst potential, `1.10 V` → `1.16 V`), keeps that value's places.
+  A card in °C (a boiling point moved by its elevation) keeps the one rule, and a card is
+  never padded past the figures it wrote unless its working knows them (`58.4 g` stays).
 - **Trailing zeros are significant**: `pH = 3.00`, `n = 2.0 mol`. The model prompt tells the
   model to copy each verified number exactly, neither adding nor dropping a zero. A percent
   composition from a formula alone has the table's four figures: N in NH4NO3 is `35.00%`.

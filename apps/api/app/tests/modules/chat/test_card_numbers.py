@@ -253,6 +253,16 @@ def test_a_model_card_on_a_chemistry_turn_the_server_did_not_solve_keeps_the_dat
     assert format_card_numbers(state).endswith(_card(shown))  # type: ignore[arg-type]
 
 
+def test_a_model_card_with_no_working_is_never_padded() -> None:
+    """58.4 g of 1.000 mol NaCl is no 58.40 g: the true 58.44 says otherwise (review)."""
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "**Answer**\n\n" + _card("m = 58.4\\,\\mathrm{g}")
+    state = _state(reply, "What is the mass of 1.000 mol NaCl?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state) == reply  # type: ignore[arg-type]
+
+
 def test_a_model_card_on_a_maths_turn_still_follows_the_rule() -> None:
     from app.modules.chat.card_numbers import format_card_numbers
 
