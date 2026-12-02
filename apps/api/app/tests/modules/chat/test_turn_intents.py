@@ -181,6 +181,11 @@ def test_plan_turn_splits_independent_requests(text: str, parts: list[tuple[str,
         # One reminder line; two reminders are the reminder parser's.
         "remind me to call mom at 5pm and to pay rent on friday at 9am",
         "hi! what's the weather in Nairobi?",
+        # A question about the asker's own thing after their plan (walkthrough, 2026-12-02:
+        # cut apart, the loan's payment was answered twice, under a heading each).
+        "I want to borrow $20,000 for a car at 7% interest over 5 years. "
+        "What will my monthly payment be?",
+        "I need to save $5,000 by June. How much should my monthly deposit be?",
     ],
 )
 def test_plan_turn_keeps_one_request_whole(text: str) -> None:

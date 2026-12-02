@@ -216,6 +216,18 @@ def leans_on_definite(text: str) -> bool:
     )
 
 
+# The asker's own thing: "my monthly payment", "our flight".
+_OWN = re.compile(r"\b(?:my|our)\b", re.IGNORECASE)
+
+
+def asks_of_own_plan(text: str, before: str) -> bool:
+    """ "I want to borrow $20,000 for a car at 7% over 5 years. What will my monthly payment
+    be?": a question about the asker's own thing, right after the asker said what they want
+    or need, asks about that plan; cut apart, the reply answered the payment twice, under a
+    heading each (walkthrough, 2026-12-02)."""
+    return _WANT.match(request_body(before)) is not None and _OWN.search(text) is not None
+
+
 def without_connector(text: str) -> str:
     """The clause without the "and also" / "btw" that joined it to the one before."""
     body = text.strip(" ,;")
