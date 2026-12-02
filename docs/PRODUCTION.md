@@ -602,9 +602,10 @@ at the cheaper price, with words arriving per phrase (after each pause) rather t
 permission. Changing any of it is a native change: it changes the native
 fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air-updates-eas-update)).
 
-- **iOS purpose strings** live in `ios.infoPlist`, and every config plugin that
-  writes the same key carries the same text (`lib/__tests__/appStoreConfig.test.ts`
-  checks this), because the plugins' order decides which text wins. One
+- **iOS purpose strings** have one copy, `native-locales/en.json`: `app.config.ts`
+  writes it to `ios.infoPlist` and to every config plugin option that writes the
+  same key (`lib/__tests__/appStoreConfig.test.ts` checks this), because the
+  plugins' order decides which text wins. One
   microphone string covers dictation and Live Talk; one camera string covers
   photo attachments and the maths scanner.
 - **No background audio.** Read-aloud stops and Live Talk hangs up when the app
@@ -618,7 +619,7 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
   out (`EXPO_LOCATION_DISABLE_MOTION`), so the binary uses no motion API and needs
   no `NSMotionUsageDescription` (ITMS-90683 does not apply).
 - **Translated prompts:** each usage description is in every app language
-  (`app.json` `locales`, `locales/<lang>.json`, written to `<lang>.lproj/InfoPlist.strings`
+  (`app.json` `locales`, `native-locales/<lang>.json`, written to `<lang>.lproj/InfoPlist.strings`
   by prebuild); `lib/__tests__/appStoreConfig.test.ts` holds every file to every key.
 - **Export compliance:** `ios.config.usesNonExemptEncryption: false` (HTTPS
   only), so App Store Connect does not ask on every build.

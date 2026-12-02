@@ -1,0 +1,39 @@
+[
+ {
+  "id": "qa1201-show-01",
+  "area": "qa_2026_12_01",
+  "prompt": "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+  "expect": "explain",
+  "visual": "projectile_motion",
+  "note": "A request to see a setup asks no quantity; the scene is drawn from the setup read with its own question (live: 'I couldn't draw this diagram')."
+ },
+ {
+  "id": "qa1201-show-02",
+  "area": "qa_2026_12_01",
+  "prompt": "Animate a simple pendulum 1 m long swinging.",
+  "expect": "explain",
+  "visual": "pendulum",
+  "note": "As qa1201-show-01."
+ },
+ {
+  "id": "qa1201-show-03",
+  "area": "qa_2026_12_01",
+  "prompt": "Show me an animation of two carts colliding and sticking together.",
+  "expect": "explain",
+  "note": "States no values: nothing the server can confirm is drawn (still open)."
+ },
+ {
+  "id": "qa1201-show-other-pendulum",
+  "area": "qa_2026_12_01",
+  "prompt": "A double pendulum has two 1 m arms. What is its period?",
+  "expect": "decline",
+  "note": "Chaotic; no simple-pendulum period. The simple law carded a checked 2.01 s (review of #2677)."
+ },
+ {
+  "id": "qa1201-show-torsion-pendulum",
+  "area": "qa_2026_12_01",
+  "prompt": "A torsion pendulum twists on a 1 m wire. What is its period?",
+  "expect": "decline",
+  "note": "T = 2π√(I/κ): no length law. The simple law carded a checked 2.01 s (review of #2677)."
+ }
+]

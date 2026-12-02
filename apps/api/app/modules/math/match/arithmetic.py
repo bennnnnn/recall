@@ -282,8 +282,11 @@ def bare_arithmetic_expr(text: str) -> str | None:
         any(ch.isdigit() for ch in stripped) or _NUMERIC_CONSTANT.search(stripped)
     ):
         return None
-    stripped = spoken_arithmetic(stripped)
     from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
+    from app.modules.math.solve.typed_fractions import group_divided_fractions
+
+    # Before "divided by" becomes a slash: "3/4 divided by 9/16" divides two fractions.
+    stripped = spoken_arithmetic(group_divided_fractions(stripped))
 
     normalized = normalize_latex_to_sympy(_MIXED_NUMBER.sub(r"(\1+\2/\3)", stripped))
     normalized = _SPACED_CALL.sub(r"\1(", normalized)

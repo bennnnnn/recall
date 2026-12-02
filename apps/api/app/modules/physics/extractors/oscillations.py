@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
+from app.modules.physics.catalog.spring import ENERGY_BALANCE, OTHER_PENDULUMS
 from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
@@ -19,6 +20,7 @@ from app.modules.physics.extractors.unit_patterns import (
 from app.modules.physics.extractors.written_unit import written_unit
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
+from app.services.law_binding.words import word_pattern
 from app.services.text_match import has_equation
 
 _SPRING_CUES = (
@@ -63,9 +65,9 @@ _PENDULUM_PERIOD_RE = re.compile(
 
 def _extract_pendulum_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
-    # A physical or conical pendulum is a different formula. Leaving it here
-    # would answer with the simple-pendulum length.
-    if "physical pendulum" in lower or "conical pendulum" in lower or "compound pendulum" in lower:
+    # Another pendulum is another formula: read here, it is answered with the simple
+    # pendulum's length (one list with the catalog's laws, ``OTHER_PENDULUMS``).
+    if any(word_pattern(kind).search(lower) for kind in OTHER_PENDULUMS):
         return None
     if not has_cue(lower, (), _PENDULUM_CUE_RES):
         return None
@@ -189,11 +191,7 @@ def _extract_spring_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     # Conservation and the work-energy theorem name a speed, not ½kx².
     # The energy extractor owns those sentences.
-    if re.search(
-        r"\b(?:conservation of energy|mechanical energy|energy is conserved"
-        r"|work-energy|work energy theorem|net work)\b",
-        lower,
-    ):
+    if any(word_pattern(phrase).search(lower) for phrase in ENERGY_BALANCE):
         return None
     # Strip "k = 200" before the algebra check: it is a known, not an equation
     # to solve. Without this the whole question is read as algebra — which is

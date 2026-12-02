@@ -1,5 +1,6 @@
 import { splitInlineMath } from "@/lib/markdown/inlineMath";
 import { stripEmbeddedDollarWraps, stripRedundantDollarWrap } from "@/lib/math/fenceRetag";
+import { proseWordCount } from "@/lib/math/proseWords";
 import { rewriteSolutionSeparatorBars } from "@/lib/math/solutionBars";
 import { spokenFormula } from "@/lib/math/spokenFormula";
 import { stripTrailingFenceCloser } from "@/lib/fence/openTail";
@@ -58,7 +59,7 @@ export function answerReadsAsProse(text: string): boolean {
   if (!parts.some((part) => part.type === "math")) return false;
   const prose = parts.filter((part) => part.type === "text").map((part) => part.value);
   if (prose.some((value) => /\\[A-Za-z]/.test(value))) return false;
-  return endsInNote(parts) || prose.flatMap((value) => value.match(/[A-Za-z]{3,}/g) ?? []).length >= 2;
+  return endsInNote(parts) || prose.reduce((words, value) => words + proseWordCount(value), 0) >= 2;
 }
 
 /**

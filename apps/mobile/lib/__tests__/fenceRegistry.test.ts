@@ -14,6 +14,9 @@ import {
   documentFormForLang,
   drawsBareJson,
   fenceSpecForLang,
+  isPlainTextFenceLang,
+  isPrintMathFenceLang,
+  isUnlabelledCodeLang,
 } from "@/lib/fence/registry";
 
 /**
@@ -452,5 +455,35 @@ describe("per-fence predicates accept exactly these fences", () => {
       "geometry",
       "graph",
     ]);
+  });
+});
+
+describe("the two plain-text sets and print's maths tags", () => {
+  // Kept apart on purpose (registry.ts): one lets the body choose what draws, the other only
+  // hides a code card's label and colours. Pinned so a merge of the two is a visible change.
+  it("lets the body decide only for an untagged, text, plain or clike fence", () => {
+    for (const lang of ["", "text", "plain", "clike", " Text "]) {
+      expect(isPlainTextFenceLang(lang)).toBe(true);
+    }
+    for (const lang of ["txt", "plaintext", "code", "none", "output", "example"]) {
+      expect(isPlainTextFenceLang(lang)).toBe(false);
+    }
+  });
+
+  it("names the code cards that grow no label or colours", () => {
+    for (const lang of ["text", "txt", "plaintext", "plain", "code", "none", "output", "example"]) {
+      expect(isUnlabelledCodeLang(lang)).toBe(true);
+    }
+    for (const lang of ["", "clike", "python"]) expect(isUnlabelledCodeLang(lang)).toBe(false);
+  });
+
+  it("draws katex and asciimath as maths only in print", () => {
+    for (const lang of ["math", "latex", "tex", "katex", "AsciiMath"]) {
+      expect(isPrintMathFenceLang(lang)).toBe(true);
+    }
+    expect(isMathFenceLang("katex")).toBe(false);
+    expect(isMathFenceLang("asciimath")).toBe(false);
+    expect(isStructuredFenceLang("katex")).toBe(false);
+    expect(isPrintMathFenceLang("python")).toBe(false);
   });
 });

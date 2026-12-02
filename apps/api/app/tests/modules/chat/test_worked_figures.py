@@ -151,3 +151,56 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
     answer = Answer(symbol="F", value="1.23456789", unit="N")
     assert card_answer(answer, (0, 30)) == answer
     assert card_answer(answer, (40, -1)) == answer
+
+
+@pytest.mark.parametrize(
+    ("answer", "card"),
+    [
+        ("v^2 | u^2 + 2as |", "$v^2 = u^2 + 2as$"),
+        ("I | \\frac{1}{2}MR^2 |", "$I = \\frac{1}{2}MR^2$"),
+        ("a | 2.5 | m/s^2", "$2.50\\,\\mathrm{m/s²}$"),
+        # Review of #2681: a value that already says what it is, or a number with its own
+        # unit, is never given its symbol again.
+        ("F_{net} | F_{net} = ma |", "$F_{net} = ma$"),
+        ("v | v \\approx 3.2 | m/s", "$v \\approx 3.2$"),
+        ("F | 20 N |", "$20 N$"),
+        # Review of #2681: a result opening on its coefficient is still in symbols, and a
+        # relation says what it is.
+        ("T | 2\\pi\\sqrt{L/g} | s", "$T = 2\\pi\\sqrt{L/g}$"),
+        ("v | 2\\sqrt{gh} |", "$v = 2\\sqrt{gh}$"),
+        ("A | 4\\pi r^2 |", "$A = 4\\pi r^2$"),
+        ("v^2 | 2gh |", "$v^2 = 2gh$"),
+        ("\\mu_s | \\mu_s \\geq \\tan\\theta |", "$\\mu_s \\geq \\tan\\theta$"),
+        ("v | v < \\sqrt{gR} |", "$v < \\sqrt{gR}$"),
+        ("x | x >= 2 |", "$x >= 2$"),
+        # Review of #2681 (round 2): an "=" in an index or a limit sets nothing; a number in
+        # powers of ten or with a thin space before its unit stays bare.
+        ("I | \\sum_{i=1}^{n} m_i r_i^2 |", "$I = \\sum_{i=1}^{n} m_i r_i^2$"),
+        ("W | \\int_{x=0}^{L} F\\,dx |", "$W = \\int_{x=0}^{L} F\\,dx$"),
+        ("F | 1.5 \\times 10^3 N |", "$1.5 \\times 10^3 N$"),
+        ("a | 9.8 m/s² |", "$9.8 m/s²$"),
+        ("F | 20\\,N |", "$20\\,N$"),
+    ],
+)
+def test_a_physics_card_in_symbols_keeps_what_it_is(answer: str, card: str) -> None:
+    """A derivation's card read "u^2 + 2as" for v² = u² + 2as (physics QA round,
+    2026-12-01): a value in symbols keeps its symbol; a number stays bare under its law."""
+    text = _rendered(["step: v^2 = u^2 + 2as", f"answer: {answer}"], physics=True)
+    assert text.split("**Answer**")[-1].strip() == card
+
+
+@pytest.mark.parametrize(
+    ("answer", "card"),
+    [
+        ("\\mu_s | \\mu_s \\geq \\tan\\theta |", "$\\mu_s \\geq \\tan\\theta$"),
+        ("x | x < 3 |", "$x < 3$"),
+        ("T | 2\\pi\\sqrt{L/g} | s", "$T = 2\\pi\\sqrt{L/g}$"),
+    ],
+)
+def test_a_card_outside_physics_never_sets_a_relation_equal_to_its_symbol(
+    answer: str, card: str
+) -> None:
+    """Review of #2681: "\\mu_s = \\mu_s \\geq \\tan\\theta" set a relation equal to its own
+    symbol on every card."""
+    text = _rendered(["step: x = 1", f"answer: {answer}"], physics=False)
+    assert text.split("**Answer**")[-1].strip() == card

@@ -14,6 +14,7 @@ from app.modules.math.function_names import (
     TRIG,
     function_name_alternation,
 )
+from app.modules.math.solve.typed_fractions import group_divided_fractions
 from app.modules.math.solve.unicode_normalize import (
     _UNICODE_OP_SUBS,
     _UNICODE_VULGAR,
@@ -349,6 +350,8 @@ def normalize_latex_to_sympy(expr: str) -> str:
     """Expand common LaTeX so pasted/OCR homework can pass the safe-char gate."""
     s = strip_inline_math_delimiters(expr)
     s = _rewrite_inverse_functions(s)
+    # Before the division sign becomes a slash: "3/4 ÷ 9/16" divides two fractions.
+    s = group_divided_fractions(s)
     for glyph, repl in _UNICODE_OP_SUBS:
         s = s.replace(glyph, repl)
     s = _MIXED_GLYPH_RE.sub(lambda m: f"({m.group(1)}+{_VULGAR_VALUE[m.group(2)]})", s)

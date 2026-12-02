@@ -21,7 +21,7 @@ import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
 import { codeSpanOpensWithin, escapedAt } from "@/lib/markdown/inlineCode";
 import { displayMathLines, leaveProseLine, rewriteFenced } from "@/lib/markdown/markdownRegions";
 import { charAt, LETTER } from "@/lib/markdown/unicodeChars";
-import { readFenceMarker } from "@/lib/fence/scan";
+import { parseFenceLang, readFenceMarker } from "@/lib/fence/scan";
 
 const TEXT_COMMANDS = new Set([
   "text",
@@ -480,7 +480,7 @@ function unwrapMathLine(line: string): string {
 
 function rewriteMathFence(opener: string, body: string): string | null {
   const marker = readFenceMarker(opener);
-  const lang = marker?.info.split(/\s+/)[0]?.toLowerCase() ?? "";
+  const lang = parseFenceLang(marker?.info ?? "");
   if (!isMathFenceLang(lang) && lang !== "equation") return null;
   const physical = body.split("\n").filter((line) => line.trim());
   if (physical.length === 0) return null;
