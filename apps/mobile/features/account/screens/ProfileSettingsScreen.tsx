@@ -12,7 +12,7 @@ import {
 } from "@/features/account/components/settingsUi";
 import { useAuth } from "@/contexts/AuthContext";
 import { type User } from "@/lib/api";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 import { alertDialog } from "@/ui/overlay/dialogs";
 
 type AboutField = "age" | "country" | "job";

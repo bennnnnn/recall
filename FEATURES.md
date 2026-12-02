@@ -1254,7 +1254,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Screen transitions** — shared stack presets: iOS-native push + back gestures on nested
   stacks, fade for auth/onboarding, fade-from-bottom for drawer utility screens (memory, todos).
 - ✅ **Shared Button / type / space / motion tokens** — primary CTAs via `ui/controls/Button.tsx`;
-  `lib/type.ts`, `lib/space.ts`, `lib/motion.ts` for high-traffic roles (incremental migration).
+  `lib/theme/type.ts`, `lib/theme/space.ts`, `lib/theme/motion.ts` for high-traffic roles (incremental migration).
 - ✅ **Full typography/spacing ownership on screens** — `app/*` screens and settings
   chrome use `Type` / `Space` for body, caption, label, title, and display roles.
   Compact chip/pill controls stay specialized (not the shared Button). Login

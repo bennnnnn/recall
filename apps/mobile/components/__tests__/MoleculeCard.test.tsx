@@ -17,8 +17,8 @@ jest.mock("@/components/CopyButton", () => {
   };
 });
 
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => actual.lightTheme };
 });
 

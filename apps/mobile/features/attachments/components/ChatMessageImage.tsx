@@ -14,9 +14,9 @@ import { LazyAttachmentImageViewer } from "@/features/attachments/components/Laz
 import { useAuthToken } from "@/contexts/AuthContext";
 import { resolveAttachmentUri, attachmentRequestHeaders } from "@/features/attachments/model/attachmentUri";
 import { fitAttachmentImage, type ImageSize } from "@/features/attachments/model/attachmentImageSize";
-import { motionMs, useReduceMotion } from "@/lib/motion";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
+import { motionMs, useReduceMotion } from "@/lib/theme/motion";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
 
 const AnimatedImage = Animated.createAnimatedComponent(Image);
 const REVEAL_DURATION_MS = 280;

@@ -1,7 +1,7 @@
 import { fireEvent, render } from "@testing-library/react-native";
 import { View } from "react-native";
 
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 import { ListGroup, ListSeparator } from "../ListGroup";
 import { ListRow } from "../ListRow";
 

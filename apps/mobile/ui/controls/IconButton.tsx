@@ -4,8 +4,8 @@ import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from "react-nat
 import { Icon } from "../icons/Icon";
 import type { IconName } from "../icons/names";
 import { IconSize } from "../icons/sizes";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 type Props = {
   name?: IconName;

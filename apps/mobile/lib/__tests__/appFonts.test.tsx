@@ -1,5 +1,5 @@
 import appJson from "../../app.json";
-import { APP_FONT_FACES } from "@/lib/appFonts";
+import { APP_FONT_FACES } from "@/lib/theme/appFonts";
 import { ROOT } from "@/lib/__tests__/support/sourceFiles";
 
 // Asset ids, as Metro hands them over; jest does not transform katex's files.
@@ -31,7 +31,7 @@ describe("app fonts", () => {
   it("points each embedded face at one regular-slot file that exists", () => {
     for (const font of androidFonts()) {
       expect(font.fontDefinitions).toHaveLength(1);
-      // Styles ask for weight 400 on every face (lib/type.ts); a heavier slot draws Roboto.
+      // Styles ask for weight 400 on every face (lib/theme/type.ts); a heavier slot draws Roboto.
       expect(font.fontDefinitions[0].weight).toBe(400);
       expect(existsSync(`${ROOT}/${font.fontDefinitions[0].path.replace(/^\.\//, "")}`)).toBe(true);
     }

@@ -13,9 +13,9 @@ import type { StreamingPreprocessCache } from "@/lib/markdown/preprocessStream";
 import { completeStreamingLatex, prepareStreamingMathText } from "@/lib/math/streaming";
 import { classifyOpenStreamTail } from "@/lib/fence/openTail";
 import { hideUnpairedMarkers } from "@/lib/markdown/streamMarkers";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
-import { useTheme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
+import { useTheme } from "@/lib/theme/colors";
 
 type OpenStreamRegion = ReturnType<typeof classifyOpenStreamTail>;
 

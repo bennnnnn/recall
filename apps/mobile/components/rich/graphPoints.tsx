@@ -9,8 +9,8 @@ import { GRAPH_TICK_FONT_SIZE } from "@/components/rich/graphPaint";
 import { mapGraphPoint } from "@/lib/math/graphBlock";
 import { formatShortW, markLabelW } from "@/lib/math/graphWorklets";
 import { type GraphView } from "@/lib/math/graphViewport";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 export type GraphHoleMarker = {
   point: [number, number];

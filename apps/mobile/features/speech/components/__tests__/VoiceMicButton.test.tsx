@@ -3,7 +3,7 @@ import { render } from "@testing-library/react-native";
 
 import { COMPOSER_CONTROL_SIZE } from "@/features/chat/model/composerLogic";
 import { VoiceMicButton } from "@/features/speech/components/VoiceMicButton";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 describe("VoiceMicButton", () => {
   it("draws the stop mark in the accent on the accent's tint", async () => {

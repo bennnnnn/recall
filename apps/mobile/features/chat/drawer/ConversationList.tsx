@@ -5,7 +5,7 @@ import { clearChatHighlightGlobal, closeDrawer, getActiveChatIdGlobal } from "@/
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import { ActionBanner } from "@/ui/feedback/ActionBanner";
 import { ChatActionsMenu } from "@/features/chat/components/ChatActionsMenu";
 import { ChatRenameSheet } from "@/features/chat/components/ChatRenameSheet";

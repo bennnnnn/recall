@@ -1,7 +1,7 @@
 import { lazy, Suspense, useMemo } from "react";
 import { Text, View } from "react-native";
 
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 import type { ActionShimmerProps } from "./ActionShimmerMotion";
 import { makeActionShimmerStyles } from "./actionShimmerStyles";
 

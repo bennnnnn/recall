@@ -12,8 +12,8 @@ import { parseSimulationSpec, sceneTitle } from "@/lib/physics/simulation";
 
 const HIDDEN = { includeHiddenElements: true };
 
-jest.mock("@/lib/motion", () => ({
-  ...jest.requireActual("@/lib/motion"),
+jest.mock("@/lib/theme/motion", () => ({
+  ...jest.requireActual("@/lib/theme/motion"),
   useReduceMotion: () => false,
   useReduceMotionSetting: () => false,
 }));

@@ -5,9 +5,9 @@ import { MarkdownContent } from "@/components/MarkdownContent";
 import { inlineCodeTextStyle } from "@/components/markdown/markdownContentStyles";
 import { ChipText } from "@/components/rich/ChipText";
 import { RichMathBody } from "@/components/rich/RichMathBody";
-import { CODE_FONT, MATH_FONT } from "@/lib/fonts";
-import { darkTheme, lightTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { CODE_FONT, MATH_FONT } from "@/lib/theme/fonts";
+import { darkTheme, lightTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 jest.mock("@/components/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",

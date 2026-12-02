@@ -46,7 +46,7 @@ import {
 import { selection } from "@/lib/haptics";
 import { formatShortW, mapPointW, nearestTraceSampleW } from "@/lib/math/graphWorklets";
 import { NO_TRACE, traceTickW } from "@/lib/math/traceTicks";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 
 const MAX_SERIES_PATHS = 4;
 const SLOT_INDICES = Array.from({ length: AXIS_SLOTS }, (_, i) => i);

@@ -3,7 +3,7 @@
  * preference, so a simulator build without Keychain entitlements keeps it.
  */
 
-import { DEFAULT_ACCENT, normalizeAccentPreference, type AccentPreference } from "@/lib/accent";
+import { DEFAULT_ACCENT, normalizeAccentPreference, type AccentPreference } from "@/lib/theme/accent";
 import { createFilePref } from "@/lib/filePrefs";
 
 const accentPref = createFilePref<AccentPreference>("recall.accent-preference.txt", normalizeAccentPreference);

@@ -15,7 +15,7 @@ import {
   type VectorLayout,
 } from "@/lib/physics/simulation";
 import { trajectoryPointAt } from "@/lib/math/trajectory";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import type { Rect } from "@/components/rich/simulation/paths";
 import {
   appendArrowHead,

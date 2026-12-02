@@ -40,9 +40,9 @@ import {
   type GalleryItemAction,
 } from "@/features/attachments/model/gallery";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Radius } from "@/lib/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Radius } from "@/lib/theme/radius";
 
 /** One gap between grid tiles, across and down. */
 const GRID_GAP = Space.xs;

@@ -9,7 +9,7 @@ jest.mock("@/lib/i18n", () => ({
   ensureLocale: jest.fn(),
 }));
 
-jest.mock("@/lib/reduceMotion", () => ({
+jest.mock("@/lib/theme/reduceMotion", () => ({
   useReduceMotion: () => false,
 }));
 

@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HEADER_BUTTON_SIZE } from "@/ui/controls/HeaderButton";
 import { StackBackButton } from "@/ui/controls/StackBackButton";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { Type } from "@/lib/theme/type";
 
 /** How far the page scrolls before the bar is fully drawn. */
 const FADE_DISTANCE = Space.xl;

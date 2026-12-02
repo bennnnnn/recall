@@ -3,8 +3,8 @@ import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from "react-nat
 
 import { figureWidth } from "@/components/rich/figure";
 import { figureLayout, type FigureSpec } from "@/lib/math/geometryBlock";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 type Px = { x: number; y: number };
 

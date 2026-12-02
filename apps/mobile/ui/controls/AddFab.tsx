@@ -13,11 +13,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "../icons/Icon";
 import { useKeyboardHeight } from "../hooks/useKeyboardHeight";
 import { tap } from "@/lib/haptics";
-import { useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { shadowElevated } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
+import { useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { shadowElevated } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
 import { IconSize } from "../icons/sizes";
 import { FAB_SIZE, fabBottom } from "./addFabLayout";
 

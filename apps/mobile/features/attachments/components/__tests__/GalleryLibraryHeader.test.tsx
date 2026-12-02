@@ -2,10 +2,10 @@ import { fireEvent, render } from "@testing-library/react-native";
 
 import { GalleryLibraryHeader } from "@/features/attachments/components/GalleryLibraryHeader";
 import { selection, tap } from "@/lib/haptics";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

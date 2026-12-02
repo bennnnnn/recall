@@ -22,8 +22,8 @@ import { interactiveFunctionBounds } from "@/lib/math/graphFit";
 import { type GraphSpec } from "@/lib/math/graphSpec";
 import { expandGraphView } from "@/lib/math/graphViewport";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import { Space } from "@/lib/space";
-import type { Theme } from "@/lib/theme";
+import { Space } from "@/lib/theme/space";
+import type { Theme } from "@/lib/theme/colors";
 
 export const CHART_HEIGHT = 220;
 export const GRAPH_CARD_INSET = Space.sm;

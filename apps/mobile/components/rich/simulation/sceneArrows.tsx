@@ -16,7 +16,7 @@ import {
   type ScreenPoint,
   type VectorLayout,
 } from "@/lib/physics/simulation";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import { appendArrowHead, arrowPath } from "@/components/rich/skia/paths";
 import { AngleArc } from "@/components/rich/simulation/parts";
 import {

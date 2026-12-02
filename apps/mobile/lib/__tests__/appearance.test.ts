@@ -1,7 +1,7 @@
 import {
   normalizeAppearancePreference,
   resolveColorScheme,
-} from "@/lib/appearance";
+} from "@/lib/theme/appearance";
 
 describe("appearance", () => {
   it("normalizeAppearancePreference defaults invalid values to system", () => {
