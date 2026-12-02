@@ -8,6 +8,7 @@ from fractions import Fraction
 from app.modules.math.tools.school.geometry_measures.working import (
     _approx,
     _degrees,
+    _given_degrees,
     _n,
     _Solved,
     _surd_answer,
@@ -135,10 +136,10 @@ def _third_angle(numbers: list[float], words: list[str]) -> _Solved | None:
     if a + b >= 180 or min(a, b) <= 0:
         return None
     return _Solved(
-        (math_line(f"{_degrees(a)},\\ {_degrees(b)}", "two angles"),),
+        (math_line(f"{_given_degrees(a)},\\ {_given_degrees(b)}", "two angles"),),
         (math_line("x", "the third angle"),),
         (math_line(r"\text{angles in a triangle} = 180^\circ"),),
-        (math_line(rf"x = 180^\circ - {_degrees(a)} - {_degrees(b)}"),),
+        (math_line(rf"x = 180^\circ - {_given_degrees(a)} - {_given_degrees(b)}"),),
         _degrees(180 - a - b),
     )
 
@@ -150,20 +151,20 @@ def _isosceles(numbers: list[float], words: list[str]) -> _Solved | None:
         if not 0 < angle < 90:
             return None
         return _Solved(
-            (math_line(_degrees(angle), "each base angle"),),
+            (math_line(_given_degrees(angle), "each base angle"),),
             (math_line("x", "the apex angle"),),
             (math_line(r"x + 2(\text{base angle}) = 180^\circ", "The base angles are equal"),),
-            (math_line(rf"x = 180^\circ - 2({_degrees(angle)})"),),
+            (math_line(rf"x = 180^\circ - 2({_given_degrees(angle)})"),),
             _degrees(180 - 2 * angle),
         )
     if given_kind != "base" and asked_kind == "base":
         if not 0 < angle < 180:
             return None
         return _Solved(
-            (math_line(_degrees(angle), "the apex angle"),),
+            (math_line(_given_degrees(angle), "the apex angle"),),
             (math_line("x", "each base angle"),),
             (math_line(r"2x + \text{apex angle} = 180^\circ", "The base angles are equal"),),
-            (math_line(rf"x = \frac{{180^\circ - {_degrees(angle)}}}{{2}}"),),
+            (math_line(rf"x = \frac{{180^\circ - {_given_degrees(angle)}}}{{2}}"),),
             _degrees((180 - angle) / 2),
         )
     return None
@@ -174,10 +175,10 @@ def _supplement(numbers: list[float], words: list[str]) -> _Solved | None:
     if not 0 < angle < 180:
         return None
     return _Solved(
-        (math_line(_degrees(angle)),),
+        (math_line(_given_degrees(angle)),),
         (math_line("x", "its supplement"),),
         (math_line(r"x + \text{angle} = 180^\circ", "Supplementary angles"),),
-        (math_line(rf"x = 180^\circ - {_degrees(angle)}"),),
+        (math_line(rf"x = 180^\circ - {_given_degrees(angle)}"),),
         _degrees(180 - angle),
     )
 
@@ -187,7 +188,7 @@ def _complement(numbers: list[float], words: list[str]) -> _Solved | None:
     if not 0 < angle < 90:
         return None
     return _Solved(
-        (math_line(_degrees(angle)),),
+        (math_line(_given_degrees(angle)),),
         (math_line("x", "its complement"),),
         (math_line(r"x + \text{angle} = 90^\circ", "Complementary angles"),),
         (math_line(rf"x = 90^\circ - {_degrees(angle)}"),),

@@ -212,8 +212,6 @@ _PART_NAMES = {
     Fraction(1, 4): "quarter circle",
     Fraction(3, 4): "three-quarter circle",
 }
-# A value worked with a stated π is shown in full to this many places (3.14 x 6.25 = 19.625);
-# past it (3.1416 x 64 = 201.0624), as ≈ to two places.
 # A fraction too long to read at a glance is left to its decimal.
 _SHORT_DIGITS = 6
 _THETA = r"\frac{\theta}{360^\circ}"

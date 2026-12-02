@@ -31,7 +31,9 @@ class TestTriangleSidesGeometry:
             TriangleSidesInput(a=1, b=1, c=10)
 
     def test_format_degree_label_rounds_near_integers(self):
-        assert format_degree_label(119.9) == "120°"
+        # Whole only when two places would show it whole (the card rule; review, #2697).
+        assert format_degree_label(119.999) == "120°"
+        assert format_degree_label(119.9) == "119.90°"
         assert format_degree_label(90.0) == "90°"
         assert format_degree_label(36.87) == "36.87°"
 

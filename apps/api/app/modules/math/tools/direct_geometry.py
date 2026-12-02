@@ -20,6 +20,7 @@ from app.modules.math.match.literal_geometry import (
 )
 from app.modules.math.match.units import solid_length_unit, strip_geometry_length_units
 from app.modules.math.solve.geometry import format_geometry_decimal
+from app.modules.math.tools.block.measures import measures_card
 from app.services.solving import VerifiedMathBlock
 
 _DIMENSIONS = re.compile(rf"({_DECIMAL})\s*(?:by|x|\u00d7|\*)\s*({_DECIMAL})")
@@ -68,8 +69,7 @@ def can_direct_rectangle(
                 area is not None
                 and perimeter is not None
                 and answer
-                == rf"A = {format_geometry_decimal(area)}\ \mathrm{{{named.unit}}}^{{2}},\quad "
-                rf"P = {format_geometry_decimal(perimeter)}\ \mathrm{{{named.unit}}}"
+                == measures_card([("area", area, named.unit), ("perimeter", perimeter, named.unit)])
             )
         field = named.target or named.quantity
         field = "height" if field == "length" else field

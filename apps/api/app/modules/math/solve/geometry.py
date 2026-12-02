@@ -30,10 +30,11 @@ from app.modules.math.schemas import (
     TriangleSidesResult,
 )
 from app.modules.math.solve.triangle import cosine_rule_angle, heron_area, sine_rule_side
-from app.services.rounding_rule import PLACES, number_parts
+from app.services.rounding_rule import PLACES, SMALL_BELOW, SMALL_FIGURES, number_parts
+from app.services.school_rounding import round_figures
 from app.services.solving import SolveServiceError
 
-_ANGLE_INT_TOL_DEG = 0.11
+_ANGLE_INT_TOL_DEG = 0.005  # what two places would show as a whole angle
 
 
 def format_geometry_decimal(value: float) -> str:
@@ -43,7 +44,16 @@ def format_geometry_decimal(value: float) -> str:
     stripped (20.2) or four significant figures (150.8). Never in e-notation: a measure too
     large or small for the rule's full form keeps its places."""
     mantissa, exponent = number_parts(value)
-    return mantissa if exponent is None else f"{value:.{PLACES}f}"
+    if exponent is None:
+        return mantissa
+    if abs(value) >= 1 and math.isclose(value, round(value), rel_tol=1e-12):
+        return str(round(value))  # a whole measure too large for the rule's full form
+    if abs(value) >= 1:
+        return f"{value:.{PLACES}f}"
+    # Too small for two places: the rule's three significant figures, written in full
+    # (0.000400, never 0.00).
+    figures, power = round_figures(value, SMALL_FIGURES)
+    return format(figures.scaleb(power), "f")
 
 
 def measure_text(value: float) -> str:
@@ -51,12 +61,18 @@ def measure_text(value: float) -> str:
     return format_geometry_decimal(value)
 
 
+def _stored(value: float) -> float:
+    """A measure as a result keeps it: four places, or four significant figures below 0.1,
+    so a tiny area (0.000314 m²) is not kept as 0.0003."""
+    return round(value, 4) if abs(value) >= SMALL_BELOW or value == 0 else float(f"{value:.4g}")
+
+
 def _rounded(**measures: float) -> frozenset[str]:
     """The measures a result holds only to 4 places: a root, π, a third."""
     return frozenset(
         name
         for name, value in measures.items()
-        if not math.isclose(round(value, 4), value, rel_tol=1e-12, abs_tol=1e-12)
+        if not math.isclose(_stored(value), value, rel_tol=1e-12, abs_tol=1e-12)
     )
 
 
@@ -74,7 +90,6 @@ def answer_is_rounded(answer: str, result: BaseModel | None) -> bool:
         if not isinstance(value, float) or answer not in (
             f"{value:g}",
             format_geometry_decimal(value),
-            measure_text(value),
         ):
             continue
         return name in rounded or not math.isclose(shown, value, rel_tol=1e-12, abs_tol=1e-12)
@@ -138,10 +153,10 @@ def rectangle_geometry(data: RectangleGeometryInput) -> RectangleGeometryResult:
         width=w,
         height=h,
         unit=unit,
-        diagonal=round(diagonal, 4),
+        diagonal=_stored(diagonal),
         angle_deg=round(angle_deg, 2),
-        area=round(area, 4),
-        perimeter=round(perimeter, 4),
+        area=_stored(area),
+        perimeter=_stored(perimeter),
         labels=labels,
     )
 
@@ -162,9 +177,9 @@ def square_geometry(data: SquareGeometryInput) -> SquareGeometryResult:
         rounded=_rounded(diagonal=diagonal, area=area, perimeter=perimeter),
         side=s,
         unit=unit,
-        diagonal=round(diagonal, 4),
-        area=round(area, 4),
-        perimeter=round(perimeter, 4),
+        diagonal=_stored(diagonal),
+        area=_stored(area),
+        perimeter=_stored(perimeter),
         labels=labels,
     )
 
@@ -242,17 +257,16 @@ def solid_geometry(data: SolidGeometryInput) -> SolidGeometryResult:
     else:
         raise SolveServiceError(f"unsupported solid {shape}")
 
-    uses_pi = shape in {"cylinder", "cone", "sphere"}
-    volume_text = format_geometry_decimal(volume) if uses_pi else measure_text(volume)
-    surface_text = format_geometry_decimal(surface) if uses_pi else measure_text(surface)
+    volume_text = format_geometry_decimal(volume)
+    surface_text = format_geometry_decimal(surface)
     vol_label = f"{volume_text} {unit}³"
     sa_label = f"{surface_text} {unit}²"
     labels = {**extra, "volume": vol_label, "surface_area": sa_label}
     return SolidGeometryResult(
         rounded=_rounded(volume=volume, surface_area=surface),
         shape=shape,
-        volume=round(volume, 4),
-        surface_area=round(surface, 4),
+        volume=_stored(volume),
+        surface_area=_stored(surface),
         unit=unit,
         labels=labels,
     )
@@ -272,7 +286,7 @@ def triangle_geometry(data: TriangleGeometryInput) -> TriangleGeometryResult:
         base=b,
         height=h,
         unit=unit,
-        area=round(area, 4),
+        area=_stored(area),
         labels=labels,
     )
 
@@ -298,8 +312,8 @@ def right_triangle_geometry(data: RightTriangleGeometryInput) -> RightTriangleGe
         base=b,
         height=h,
         unit=unit,
-        hypotenuse=round(hypotenuse, 4),
-        area=round(area, 4),
+        hypotenuse=_stored(hypotenuse),
+        area=_stored(area),
         labels=labels,
     )
 
@@ -320,9 +334,9 @@ def circle_geometry(data: CircleGeometryInput) -> CircleGeometryResult:
         rounded=_rounded(diameter=diameter, area=area, circumference=circumference),
         radius=r,
         unit=unit,
-        diameter=round(diameter, 4),
-        area=round(area, 4),
-        circumference=round(circumference, 4),
+        diameter=_stored(diameter),
+        area=_stored(area),
+        circumference=_stored(circumference),
         labels=labels,
     )
 
@@ -360,8 +374,8 @@ def triangle_sides_geometry(data: TriangleSidesInput) -> TriangleSidesResult:
         b=b,
         c=c,
         unit=unit,
-        area=round(area, 4),
-        perimeter=round(perimeter, 4),
+        area=_stored(area),
+        perimeter=_stored(perimeter),
         angle_a_deg=round(angle_a, 2),
         angle_b_deg=round(angle_b, 2),
         angle_c_deg=round(angle_c, 2),
@@ -384,7 +398,7 @@ def trapezoid_geometry(data: TrapezoidInput) -> TrapezoidResult:
         bottom=data.bottom,
         height=data.height,
         unit=unit,
-        area=round(area, 4),
+        area=_stored(area),
         labels=labels,
     )
 
@@ -406,8 +420,8 @@ def parallelogram_geometry(data: ParallelogramInput) -> ParallelogramResult:
         height=data.height,
         side=data.side,
         unit=unit,
-        area=round(area, 4),
-        perimeter=round(perimeter, 4),
+        area=_stored(area),
+        perimeter=_stored(perimeter),
         labels=labels,
     )
 
@@ -429,7 +443,7 @@ def sector_geometry(data: SectorInput) -> SectorResult:
         radius=r,
         angle_deg=theta_deg,
         unit=unit,
-        arc_length=round(arc_length, 4),
-        area=round(area, 4),
+        arc_length=_stored(arc_length),
+        area=_stored(area),
         labels=labels,
     )

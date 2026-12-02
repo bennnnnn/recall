@@ -38,7 +38,13 @@ def _unit(unit: str | None, power: int = 1) -> str:
 
 
 def _degrees(value: float) -> str:
+    """A worked angle, by the card rule (38.21°)."""
     return rf"{_approx(value) if not float(value).is_integer() else _n(value)}^\circ"
+
+
+def _given_degrees(value: float) -> str:
+    """A given angle, as the question wrote it (35.5°): only a result follows the rule."""
+    return rf"{_n(value)}^\circ"
 
 
 def _surd_answer(square: float, unit: str | None) -> str:
