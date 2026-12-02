@@ -21,8 +21,8 @@ _WRONG = (
     "*   **Monthly Payment:** $359.82\n*   **Total Interest Paid:** $71,535.54\n"
     "*   **Total Amount Paid:** $131,535.54"
 )
-_LINE = "The card's figures: **$2,038.47** a month on a $340,000 loan at 6% over 30 years."
-_TOP = "**The card's figures:** $2,038.47 a month on a $340,000 loan at 6% over 30 years."
+_LINE = "The card's figures: **$2,038.47** a month on a $340,000.00 loan at 6% over 30 years."
+_TOP = "**The card's figures:** $2,038.47 a month on a $340,000.00 loan at 6% over 30 years."
 # The live reply on c7a37ce56 (2026-10-26, free model), verbatim.
 _ROUGHLY = (
     "At **6%** interest over a standard **30-year** term, the monthly payment for $60k is "

@@ -1,5 +1,7 @@
-"""A sum of money on a card is written to the cent (maths QA round, 2026-12-02): a car's
-value came back as 10440.125 USD and a price after tax as 32.4 USD."""
+"""A sum of money on a card is written to the cent, its thousands grouped (maths QA round,
+2026-12-02): a car's value came back as 10440.125 USD and a price after tax as 32.4 USD. The
+owner's rule (2026-12-02): every amount to the cent, a 5 rounding up, ``{,}`` between its
+thousands in TeX."""
 
 from __future__ import annotations
 
@@ -15,8 +17,16 @@ from app.services.rounding_rule import RULE
     [
         (
             "verified: false\nV = 10440.125\\,\\mathrm{USD}\n",
-            "verified: false\nV = 10440.13\\,\\mathrm{USD}\n",
+            "verified: false\nV = 10{,}440.13\\,\\mathrm{USD}\n",
         ),
+        # Already to the cent, its thousands grouped.
+        (
+            "verified: false\nA = 12597.12\\,\\mathrm{birr}",
+            "verified: false\nA = 12{,}597.12\\,\\mathrm{birr}",
+        ),
+        # A whole amount is written to the cent too.
+        ("verified: false\n2700\\,\\mathrm{birr}", "verified: false\n2{,}700.00\\,\\mathrm{birr}"),
+        ("verified: false\n\\$12", "verified: false\n\\$12.00"),
         (
             "verified: false\n\\text{final}_{\\text{price}} = 32.4\\,\\mathrm{USD}",
             "verified: false\n\\text{final}_{\\text{price}} = 32.40\\,\\mathrm{USD}",
@@ -43,14 +53,11 @@ def test_money_is_written_to_the_cent(body: str, expected: str) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        "verified: false\nA = 12597.12\\,\\mathrm{birr}",  # already to the cent
-        "verified: false\n2700\\,\\mathrm{birr}",  # a whole amount stays whole
         "verified: false\n0.004\\,\\mathrm{USD}",  # below ten cents keeps its figures
         "verified: false\nv = 12.5\\,\\mathrm{m/s}",  # not money
         "verified: false\nx = 12.5",
         "verified: false\n\\$4.00",
         "verified: false\n\\$0.004",
-        "verified: false\n\\$12",
         "verified: false\n$43.2$",  # maths delimiters around a plain number
         "verified: false\n$x = 43.2$",
         "verified: false\n0.125\\,\\mathrm{USD/pen}",  # a unit price
@@ -64,7 +71,7 @@ def test_other_cards_stay(body: str) -> None:
 
 def test_card_rule_writes_the_money_card_to_the_cent() -> None:
     reply = "**Answer**\n\n```answer\nverified: false\nV = 10440.125\\,\\mathrm{USD}\n```\n"
-    assert "V = 10440.13\\,\\mathrm{USD}" in card_numbers(reply, RULE)
+    assert "V = 10{,}440.13\\,\\mathrm{USD}" in card_numbers(reply, RULE)
 
 
 def test_a_bare_dollar_is_put_back_and_the_card_own_escape_kept() -> None:
@@ -72,7 +79,7 @@ def test_a_bare_dollar_is_put_back_and_the_card_own_escape_kept() -> None:
     body = "verified: false\nT = $43.2\\text{ (tax } \\$3.2\\text{)}"
     assert money_to_the_cent(body) == "verified: false\nT = $43.20\\text{ (tax } \\$3.20\\text{)}"
     kept = "verified: false\nT = $43.20 \\text{ vs } \\$40"
-    assert money_to_the_cent(kept) == kept
+    assert money_to_the_cent(kept) == "verified: false\nT = $43.20 \\text{ vs } \\$40.00"
 
 
 def test_an_ellipsis_goes_with_the_rounding() -> None:

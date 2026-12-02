@@ -69,6 +69,16 @@ def to_the_cent(value: float | str | Fraction | Decimal) -> Decimal:
     return round_places(value, CENT_PLACES)
 
 
+def money_amount(value: float | str | Fraction | Decimal, *, thousands: str = ",") -> str:
+    """A sum of money as every writer shows it (owner, 2026-12-02): to the cent, a 5 rounding
+    up, its thousands grouped: 23,761.44, 300,000.00, 0.50. ``thousands``: the mark between
+    groups, ``"{,}"`` in TeX, where a bare comma is punctuation and spaces the digits."""
+    rounded = to_the_cent(value)
+    whole, _, cents = f"{abs(rounded):.{CENT_PLACES}f}".partition(".")
+    grouped = f"{int(whole):,}".replace(",", thousands)
+    return f"{'-' if rounded < 0 else ''}{grouped}.{cents}"
+
+
 def trim_zeros(text: str) -> str:
     """A written decimal without its trailing zeros: ``2.50`` is ``2.5``, ``3.0`` is ``3``."""
     return text.rstrip("0").rstrip(".") if "." in text else text

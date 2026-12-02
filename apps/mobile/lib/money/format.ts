@@ -27,18 +27,13 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
 }
 
 /**
- * Cents for an amount that has them ($964.92, $23,761.44), whole units for a whole one
- * ($300,000): a sum of money is shown to the cent, as the reply above the card writes it.
- * A total of $23,761.44 showed as $23,761 under a reply saying $23,761.44 (walkthrough,
- * 2026-12-02). The amount is rounded to the cent first, a 5 up as the server's
- * `to_the_cent` rounds it, and only then read as whole or not; a currency with no minor
- * unit (yen) keeps none.
+ * A sum of money as every writer shows it (owner, 2026-12-02): to the cent, a 5 rounding up
+ * as the server's `money_amount` rounds it, thousands grouped by the app's language
+ * ($23,761.44, $300,000.00). A currency with no minor unit (yen) keeps none.
  */
 function money(value: number, { locale, currency }: FormatContext): string {
-  const cents = Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value);
-  const rounded = cents / 100;
-  const minor = currencyDigits(locale, currency);
-  const digits = cents % 100 === 0 ? 0 : minor;
+  const rounded = (Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value)) / 100;
+  const digits = currencyDigits(locale, currency);
   const options = { minimumFractionDigits: digits, maximumFractionDigits: digits };
   if (!currency) return numberFormat(locale, options).format(rounded);
   try {

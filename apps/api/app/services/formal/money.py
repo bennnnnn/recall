@@ -14,7 +14,8 @@ from __future__ import annotations
 import unicodedata
 from decimal import Decimal
 
-from app.services.school_rounding import to_the_cent
+from app.services.rounding_rule import SMALL_BELOW
+from app.services.school_rounding import money_amount
 
 PREFIX = "currency:"
 UNIT = "currency"
@@ -39,7 +40,7 @@ def as_pint(unit: str) -> str:
 def whole_cents(value: float) -> bool:
     """``value`` is a whole number of cents: $4, $10.95; never $0.004 or $35.714…"""
     cents = value * 100
-    return abs(cents - round(cents)) <= 1e-6 * max(1.0, abs(cents))
+    return abs(cents - round(cents)) <= 1e-9 * max(1.0, abs(cents))
 
 
 # What TeX reads as a command inside \text{}: a mark such as "R$" or "US$" is written out.
@@ -53,17 +54,19 @@ def _places(value: float) -> int:
 
 
 def money_latex(value: float, mark: str) -> str:
-    """``value`` in its currency as a card shows it: to the cent when it is whole cents
-    (``\\$4.00``, ``€36.00``, ``650.00\\ \\text{ETB}``); otherwise its real value by the
-    card rule, never rounded to a cent it is not ("A sheet of a $2 pack of 500" is
-    ``\\$0.004``, never ``\\$0.00``), with ≈ where the rule rounds it. A sign goes before
-    the amount; a code or a word after it."""
+    """``value`` in its currency as a card shows it: to the cent, thousands grouped
+    (``\\$4.00``, ``€36.00``, ``\\$10{,}440.13``, ``650.00\\ \\text{ETB}``), with ≈ when that
+    rounds it; below ten cents, a price of a fraction of a cent as it is ("A sheet of a $2
+    pack of 500" is ``\\$0.004``, never ``\\$0.00``). A sign goes before the amount; a code
+    or a word after it."""
     from app.services.rounding_rule import number_latex
 
     value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
     if whole_cents(value):
-        amount = f"{to_the_cent(value):f}"
-        approx = ""
+        amount, approx = money_amount(value, thousands="{,}"), ""
+    elif abs(value) >= SMALL_BELOW:
+        # To the cent, thousands grouped (owner, 2026-12-02): $10,440.125 is ≈ $10,440.13.
+        amount, approx = money_amount(value, thousands="{,}"), "\\approx "
     elif _places(value) <= _MOST_PLACES:
         amount, approx = f"{Decimal(repr(value)).normalize():f}", ""  # $0.004 as it is
     else:

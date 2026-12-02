@@ -1,12 +1,13 @@
-"""A sum of money on a card is written to the cent.
+"""A sum of money on a card is written to the cent, its thousands grouped.
 
 The card rule (``card_numbers``) leaves money as written, to keep it to the cent. A model's
 card was not always there: "What is it worth after 4 years?" had a card of 10440.125 USD,
-and a sale price after tax one of 32.4 USD (maths QA round, 2026-12-02). An amount written
-with one decimal place, or more than two, is now written to two, a 5 rounding up; a whole
-amount stays whole (2700 birr), and so does one below ten cents, which two places would
-show as next to nothing (a sheet of paper at 0.004 USD, ``rounding_rule.SMALL_BELOW``). A
-price per thing (0.125 USD/pen) keeps its figures, and a checked card is its solver's.
+and a sale price after tax one of 32.4 USD (maths QA round, 2026-12-02). Every amount is
+now written by the one money writer (``school_rounding.money_amount``; owner, 2026-12-02):
+to the cent, a 5 rounding up, thousands grouped (10{,}440.13 USD, 2{,}700.00 birr, 32.40
+USD). One below ten cents keeps its figures, which two places would show as next to
+nothing (a sheet of paper at 0.004 USD, ``rounding_rule.SMALL_BELOW``); a price per thing
+(0.125 USD/pen) keeps its figures, and a checked card is its solver's.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from app.modules.chat.written_numbers import WRITTEN_NUMBER
 from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.rounding_rule import PLACES, SMALL_BELOW
-from app.services.school_rounding import format_places
+from app.services.school_rounding import money_amount
 
 
 def is_money(unit: str) -> bool:
@@ -27,8 +28,21 @@ def is_money(unit: str) -> bool:
     return bool(unit) and MONEY.names_currency(unit)
 
 
+# A TeX card's thousands mark (``{,}``, the money writer's), a comma or a thin space.
+_GROUP = re.compile(r"\{,\}|\\,|,")
+
+
+def _shown(amount: float, written: str) -> str:
+    """``amount`` as the money writer shows it, or ``written`` for a price of a fraction of
+    a cent (0.004 keeps its figures)."""
+    places = len(written.partition(".")[2])
+    if abs(amount) < SMALL_BELOW and places > PLACES:
+        return written
+    return money_amount(amount, thousands="{,}")
+
+
 def _to_the_cent(number: Number) -> bool:
-    return number.places not in (None, 0, PLACES) and abs(number.value) >= SMALL_BELOW
+    return number.places is not None
 
 
 # A price per thing or a rate ("0.125 USD/pen", "3.459 USD per gallon") keeps its figures: two
@@ -39,7 +53,8 @@ _RATE = re.compile(r"/|\bper\b|\\(?:times|cdot)\s*10\s*\^", re.IGNORECASE)
 # An amount after its currency's sign: "\\$32.4", "€7.125" (the sign before the number).
 _BARE_MARK = "\u2063"  # stands in for a bare dollar sign while the amounts are read
 _SIGNED_AMOUNT = re.compile(
-    r"(?P<sign>\\\$|\u2063|[€£¥₹])[ \t]*(?P<amount>\d+\.\d+)"
+    r"(?P<sign>\\\$|\u2063|[€£¥₹])[ \t]*"
+    r"(?P<amount>\d{1,3}(?:(?:\{,\}|\\,|,)\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)"
     # The amount ends here: a trailing ellipsis said it goes on, and a rounding ends it.
     r"(?P<dots>[ \t]*(?:\\[lc]?dots(?![A-Za-z])|…|\.\.\.))?(?![\d.])"
 )
@@ -51,11 +66,8 @@ _MATH_DELIMITER = re.compile(r"(?<!\\)\$")
 
 
 def _amount_to_the_cent(match: re.Match[str]) -> str:
-    amount = match["amount"]
-    places = len(amount.partition(".")[2])
-    if (places == PLACES and not match["dots"]) or float(amount) < SMALL_BELOW:
-        return match.group(0)
-    return f"{match['sign']}{format_places(amount, PLACES)}"
+    amount = _GROUP.sub("", match["amount"])
+    return f"{match['sign']}{_shown(float(amount), amount)}"
 
 
 def money_to_the_cent(body: str) -> str:
@@ -87,7 +99,7 @@ def money_to_the_cent(body: str) -> str:
     for match, number in zip(written, read.numbers, strict=True):
         signed = match.group(0)[:1] in "-\u2212"  # the sign stays where the card wrote it
         amount = number.value if signed else abs(number.value)
-        shown = format_places(amount, PLACES) if _to_the_cent(number) else None
+        shown = _shown(float(amount), match.group(0)) if _to_the_cent(number) else None
         pieces += [value[at : match.start()], shown or match.group(0)]
         at = match.end()
     card = "".join([*pieces, value[at:]])

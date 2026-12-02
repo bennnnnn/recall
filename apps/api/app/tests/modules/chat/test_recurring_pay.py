@@ -28,11 +28,11 @@ def test_reported_biweekly_question_uses_local_today_and_shows_assumptions() -> 
     assert "Friday, December 11, 2026" in reply
     assert "76 days = 5 × 14 days + 6 days" in reply
     assert "Oct 10 → Oct 24 → Nov 7 → Nov 21 → Dec 5" in reply
-    assert "5 × $3,400 = $17,000" in reply
-    assert "**Estimated total: $17,000** ✓" in reply
+    assert "5 × $3,400.00 = $17,000.00" in reply
+    assert "**Estimated total: $17,000.00** ✓" in reply
     assert "today is already a payday" in reply
-    assert "6 × $3,400 = $20,400" in reply
-    assert "76 ÷ 14 × $3,400 = $18,457.14" in reply
+    assert "6 × $3,400.00 = $20,400.00" in reply
+    assert "76 ÷ 14 × $3,400.00 = $18,457.14" in reply
     assert "\\times" not in reply
     assert "{,}" not in reply
     assert "```answer" not in reply
@@ -55,10 +55,10 @@ def test_weekly_question_without_space_before_article_is_calculated() -> None:
     assert "Saturday, September 26, 2026" in reply
     assert "Friday, December 11, 2026" in reply
     assert "76 days = 10 × 7 days + 6 days" in reply
-    assert "10 × $1,500 = $15,000" in reply
-    assert "**Estimated total: $15,000** ✓" in reply
-    assert "11 × $1,500 = $16,500" in reply
-    assert "76 ÷ 7 × $1,500 = $16,285.71" in reply
+    assert "10 × $1,500.00 = $15,000.00" in reply
+    assert "**Estimated total: $15,000.00** ✓" in reply
+    assert "11 × $1,500.00 = $16,500.00" in reply
+    assert "76 ÷ 7 × $1,500.00 = $16,285.71" in reply
 
 
 @pytest.mark.parametrize(
