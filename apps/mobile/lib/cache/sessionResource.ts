@@ -1,5 +1,5 @@
 import { isAbortError } from "@/lib/api/abort";
-import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { StaleResourceCache } from "@/lib/cache/staleResource";
 
 /** A read's outcome. A failure says so, and still hands back what was cached. */

@@ -1,7 +1,7 @@
 import { request, requestRaw } from "@/lib/api/client";
 import { apiPath, withQuery } from "@/lib/api/path";
 import type { AttachmentListResponse } from "@/features/attachments/types";
-import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { AttachmentError, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { isGone } from "@/lib/api/gone";
 

@@ -8,7 +8,7 @@ import { readAccentPreferenceSync } from "@/lib/theme/accentPrefs";
 import { setAccentSnapshot } from "@/lib/theme/accentRuntime";
 import { getAppearancePreference, readAppearancePreferenceSync } from "@/lib/theme/appearancePrefs";
 import { setAppearancePreferenceSnapshot } from "@/lib/theme/appearanceRuntime";
-import { readCachedLocaleSync } from "@/lib/cachedUser";
+import { readCachedLocaleSync } from "@/lib/auth/cachedUser";
 import { startLocale } from "@/lib/i18n";
 
 /**

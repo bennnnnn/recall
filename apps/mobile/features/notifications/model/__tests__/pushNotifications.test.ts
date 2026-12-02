@@ -15,7 +15,7 @@ const mockReportUnregisterFailed = jest.fn();
 jest.mock("@/lib/sentry", () => ({
   reportFailure: (area: string, error: unknown) => mockReportUnregisterFailed(area, error),
 }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getToken: jest.fn(async () => "tok"),
   getSessionGeneration: () => mockGeneration,
 }));

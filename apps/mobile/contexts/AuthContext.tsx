@@ -22,8 +22,8 @@ import {
   type AuthResult,
 } from "@/lib/api";
 import { accessTokenNeedsRefresh, freshAccessToken, refreshedAccount } from "@/lib/api/client";
-import { signInWithAppleCredentials } from "@/lib/apple-auth";
-import { signInWithGoogleIdToken } from "@/lib/google-auth";
+import { signInWithAppleCredentials } from "@/lib/auth/apple";
+import { signInWithGoogleIdToken } from "@/lib/auth/google";
 import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { clearImageCaches } from "@/lib/images/imageCaches";
@@ -38,15 +38,15 @@ import {
   getToken,
   setOnboarded,
   setTokenPair,
-} from "@/lib/auth";
-import { cachedUserMatchesToken, clearCachedUser, mergeCachedUser, readCachedUser } from "@/lib/cachedUser";
+} from "@/lib/auth/session";
+import { cachedUserMatchesToken, clearCachedUser, mergeCachedUser, readCachedUser } from "@/lib/auth/cachedUser";
 import { useCachedUserWriter } from "@/contexts/useCachedUserWriter";
 import { AccountSessionContext } from "@/contexts/accountSession";
-import { endServerSession, watchPendingLogouts } from "@/lib/pendingLogout";
+import { endServerSession, watchPendingLogouts } from "@/lib/auth/pendingLogout";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
-import { clearSignedOutAccount } from "@/lib/signOutCleanup";
+import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
-import { tokenSubject } from "@/lib/tokenSubject";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
 import { useBootstrapSync } from "@/hooks/useBootstrapSync";
 import { useUpdateUser } from "@/contexts/useUpdateUser";
 import { ProfileRereadContext } from "@/contexts/profileReread";
@@ -111,7 +111,7 @@ const readDevicePushToken = (): Promise<string | null> =>
     .catch(() => null);
 
 /** The server's half of a sign-out, with this device's push token (or its reminders keep coming);
- * one the server does not hear (offline) is sent again (lib/pendingLogout.ts). */
+ * one the server does not hear (offline) is sent again (lib/auth/pendingLogout.ts). */
 function logOutOfServer(accessToken: string, refreshToken: Promise<string | null>): void {
   void endServerSession(
     Promise.all([refreshToken, readDevicePushToken()]).then(([refresh, push]) => ({

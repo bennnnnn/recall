@@ -5,7 +5,7 @@ import { useDrawerSearch } from "@/features/search/hooks/useDrawerSearch";
 import { api, type SearchResult } from "@/lib/api";
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/lib/api", () => ({ api: { search: jest.fn() } }));
 const search = api.search as jest.Mock;
 const hit = (id: string): SearchResult => ({ match_type: "message", chat_id: "chat", chat_title: "Title", message_id: id, content: id, role: "user", created_at: "2026-09-04T00:00:00Z" });

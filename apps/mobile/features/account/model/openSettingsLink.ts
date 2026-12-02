@@ -1,4 +1,4 @@
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 
 /**
  * Opens a link from a settings page; throws when it did not open (no mail app for a

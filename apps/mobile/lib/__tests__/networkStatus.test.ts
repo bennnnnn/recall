@@ -1,4 +1,4 @@
-import { isNetworkOffline, isNetworkPathChange } from "@/lib/networkStatus";
+import { isNetworkOffline, isNetworkPathChange } from "@/lib/network/status";
 
 describe("networkStatus", () => {
   it("is offline when not connected", () => {

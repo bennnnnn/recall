@@ -2,8 +2,8 @@ import NetInfo from "@react-native-community/netinfo";
 
 import { api } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
-import { getSessionGeneration } from "@/lib/auth";
-import { isNetworkOffline } from "@/lib/networkStatus";
+import { getSessionGeneration } from "@/lib/auth/session";
+import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
 
 export type AttachmentIndexStatus = {

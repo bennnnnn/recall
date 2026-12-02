@@ -3,7 +3,7 @@ import type { TextInputInstance } from "react-native";
 
 import { api, type SearchResult } from "@/lib/api";
 import { isAbortError } from "@/lib/api/abort";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import {
   DRAWER_SEARCH_DEBOUNCE_MS,
   DRAWER_SEARCH_PAGE_SIZE,

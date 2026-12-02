@@ -16,7 +16,7 @@ let mockSessionGeneration = 0;
 /** Each test is a sign-in of its own: a refresh one test made is not another's (`lastRefreshed`). */
 let signIns = 0;
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSessionGeneration,
   requireTokenSession: (...args: unknown[]) => mockRequireTokenSession(...args),
   SessionChangedError: class extends Error {

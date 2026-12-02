@@ -15,7 +15,7 @@ import {
   pickFromPhotoLibrary,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { offerSettings } from "@/ui/overlay/dialogs";
 import type { Translate } from "@/lib/i18n/translate";
 

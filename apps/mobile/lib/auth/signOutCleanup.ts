@@ -1,14 +1,14 @@
 import { resetComposerDraftsForAccount } from "@/features/chat/model/composerDraftReset";
 import { deleteAccountFiles } from "@/lib/accountFiles";
-import { clearCachedModels } from "@/lib/cachedModels";
-import { signOutGoogle } from "@/lib/google-auth";
+import { clearCachedModels } from "@/lib/models/cache";
+import { signOutGoogle } from "@/lib/auth/google";
 import { ensureLocale } from "@/lib/i18n";
 import { deviceLanguage } from "@/lib/i18n/deviceLanguage";
 import { clearImageCaches } from "@/lib/images/imageCaches";
 import { releaseAllScreenAwake } from "@/lib/keepAwake";
 import { clearQuizAttempts } from "@/lib/lesson/quizAttempts";
 import { clearCalculatorPositions } from "@/lib/money/calculatorPositions";
-import { clearLinkPreviewCache } from "@/lib/linkPreview";
+import { clearLinkPreviewCache } from "@/lib/links/preview";
 import { clearSvgMathCache } from "@/lib/math/svgMath";
 import { clearFenceScanMemo } from "@/lib/fence/scan";
 import { clearDisplayDollarsMemo } from "@/lib/markdown/displayDollars";

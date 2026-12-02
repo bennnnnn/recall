@@ -11,7 +11,7 @@ import { attachPushForegroundSync } from "@/features/notifications/model/pushNot
 import { onAppEvent } from "@/lib/appEvents";
 import { ApiRequestError } from "@/lib/api/errorBody";
 
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 0 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 jest.mock("@/lib/api", () => ({ api: { updateMe: jest.fn(), syncSubscription: jest.fn() } }));
 let mockDeviceZone = "America/Los_Angeles";
 jest.mock("@/lib/datetime/deviceTimezone", () => ({ getDeviceTimezone: () => mockDeviceZone }));

@@ -11,7 +11,7 @@ import { File, UploadType } from "expo-file-system";
 
 import type { AttachmentTransfer, UploadTarget } from "@/features/attachments/api";
 import { AttachmentError, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
-import { getSessionGeneration, SessionChangedError } from "@/lib/auth";
+import { getSessionGeneration, SessionChangedError } from "@/lib/auth/session";
 
 /** No byte sent (or no answer after the last one) for this long: the upload has stalled. */
 const UPLOAD_STALL_MS = 30_000;

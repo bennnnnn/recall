@@ -4,11 +4,11 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { AuthProvider, useAuth, useAuthUserReader } from "@/contexts/AuthContext";
 import { api, loginWithDev, logoutSession, setTokenRefreshHandler, type User } from "@/lib/api";
-import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth";
-import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/cachedUser";
+import { clearOnboarded, clearToken, CorruptSessionError, getToken, setTokenPair } from "@/lib/auth/session";
+import { cachedUserMatchesToken, clearCachedUser, readCachedUser, writeCachedUser } from "@/lib/auth/cachedUser";
 import { ensureLocale } from "@/lib/i18n";
 import { reportCorruptSessionCleared } from "@/lib/sentry";
-import { clearSignedOutAccount } from "@/lib/signOutCleanup";
+import { clearSignedOutAccount } from "@/lib/auth/signOutCleanup";
 import { forgetSyncRecords } from "@/lib/storage/syncRecords";
 import { clearImageCaches } from "@/lib/images/imageCaches";
 import { onAppEvent } from "@/lib/appEvents";
@@ -20,7 +20,7 @@ jest.mock("@/lib/api", () => ({
   logoutSession: jest.fn(), setTokenRefreshHandler: jest.fn(), setUnauthorizedHandler: jest.fn(),
   setConsentRequiredHandler: jest.fn(),
 }));
-jest.mock("@/lib/auth", () => {
+jest.mock("@/lib/auth/session", () => {
   let generation = 0;
   return {
     getSessionGeneration: () => generation,
@@ -32,7 +32,7 @@ jest.mock("@/lib/auth", () => {
     CorruptSessionError: class CorruptSessionError extends Error {},
   };
 });
-jest.mock("@/lib/cachedUser", () => ({
+jest.mock("@/lib/auth/cachedUser", () => ({
   cachedUserMatchesToken: jest.fn(() => true),
   readCachedUser: jest.fn(), writeCachedUser: jest.fn(), clearCachedUser: jest.fn(),
   mergeCachedUser: (value: User) => value,
@@ -42,15 +42,15 @@ jest.mock("@/lib/i18n", () => ({ ensureLocale: jest.fn() }));
 // The phone's language, which a launch with no account of its own is drawn in.
 jest.mock("@/lib/i18n/deviceLanguage", () => ({ deviceLanguage: () => "pt" }));
 jest.mock("@/hooks/useBootstrapSync", () => ({ useBootstrapSync: jest.fn() }));
-jest.mock("@/lib/apple-auth", () => ({ signInWithAppleCredentials: jest.fn() }));
-jest.mock("@/lib/google-auth", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
-jest.mock("@/lib/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
+jest.mock("@/lib/auth/apple", () => ({ signInWithAppleCredentials: jest.fn() }));
+jest.mock("@/lib/auth/google", () => ({ signInWithGoogleIdToken: jest.fn(), signOutGoogle: jest.fn() }));
+jest.mock("@/lib/auth/signOutCleanup", () => ({ clearSignedOutAccount: jest.fn() }));
 jest.mock("@/lib/sentry", () => ({ reportCorruptSessionCleared: jest.fn() }));
 jest.mock("@/lib/storage/syncRecords", () => ({ forgetSyncRecords: jest.fn(async () => undefined) }));
 jest.mock("@/lib/images/imageCaches", () => ({ clearImageCaches: jest.fn(async () => undefined) }));
 jest.mock("@/features/notifications/model/pushNotifications", () => ({ devicePushToken: jest.fn(async () => null) }));
-// The owed-logout queue is lib/pendingLogout.test.ts's: here it hands the logout straight on.
-jest.mock("@/lib/pendingLogout", () => ({
+// The owed-logout queue is lib/auth/pendingLogout.test.ts's: here it hands the logout straight on.
+jest.mock("@/lib/auth/pendingLogout", () => ({
   endServerSession: async (logout: Promise<{ accessToken: string; refreshToken: string | null; pushToken: string | null }>) => {
     const { logoutSession: send } = jest.requireMock("@/lib/api");
     const entry = await logout;
@@ -302,7 +302,7 @@ it("signs out when startup validation reports a genuine unauthorized session", a
 
 it("does not authenticate credentials returned by a dismissed native login", async () => {
   const native = deferred<string>();
-  const { signInWithGoogleIdToken } = jest.requireMock("@/lib/google-auth");
+  const { signInWithGoogleIdToken } = jest.requireMock("@/lib/auth/google");
   const { loginWithGoogle } = jest.requireMock("@/lib/api");
   signInWithGoogleIdToken.mockReturnValue(native.promise);
   await mount();
@@ -316,7 +316,7 @@ it("does not authenticate credentials returned by a dismissed native login", asy
 it("waits for local account cleanup before another login, without waiting for backend logout", async () => {
   const cleanup = deferred<void>();
   const logout = deferred<void>();
-  const { clearSignedOutAccount } = jest.requireMock("@/lib/signOutCleanup");
+  const { clearSignedOutAccount } = jest.requireMock("@/lib/auth/signOutCleanup");
   clearSignedOutAccount.mockReturnValueOnce(cleanup.promise);
   (logoutSession as jest.Mock).mockReturnValueOnce(logout.promise);
   await mount();
@@ -336,7 +336,7 @@ it("waits for local account cleanup before another login, without waiting for ba
 
 it("never paints another account's cached profile while validating stored credentials", async () => {
   const me = deferred<User>();
-  const { cachedUserMatchesToken } = jest.requireMock("@/lib/cachedUser");
+  const { cachedUserMatchesToken } = jest.requireMock("@/lib/auth/cachedUser");
   cachedUserMatchesToken.mockReturnValueOnce(false);
   (api.me as jest.Mock).mockReturnValue(me.promise);
   const rendered = await mount();
@@ -516,7 +516,7 @@ it("hands the server this device's push token with the logout", async () => {
 });
 
 it("sends an owed logout at start, reading this device's push token on demand", async () => {
-  const { watchPendingLogouts } = jest.requireMock("@/lib/pendingLogout");
+  const { watchPendingLogouts } = jest.requireMock("@/lib/auth/pendingLogout");
   const { devicePushToken } = jest.requireMock("@/features/notifications/model/pushNotifications");
   devicePushToken.mockResolvedValueOnce("ExponentPushToken[this-phone]");
   await mount();

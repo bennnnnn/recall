@@ -7,7 +7,7 @@ import { syncTodoReminders, cancelTodoReminder } from "@/features/todos/model/to
 import type { TodoDue } from "@/features/todos/model/dueDate";
 
 let mockSession = 0;
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession }));
 jest.mock("@/lib/i18n", () => ({
   __esModule: true,
   default: { t: (key: string) => key },

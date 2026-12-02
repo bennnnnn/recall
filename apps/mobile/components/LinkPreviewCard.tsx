@@ -4,8 +4,8 @@ import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
 
 import { useLinkPreviewAllowed } from "@/components/markdown/LinkPreviewTrust";
-import { busyPreviewRetryAt, fetchLinkPreview, LinkPreview } from "@/lib/linkPreview";
-import { openAllowedUrl } from "@/lib/linkSchemePolicy";
+import { busyPreviewRetryAt, fetchLinkPreview, LinkPreview } from "@/lib/links/preview";
+import { openAllowedUrl } from "@/lib/links/schemePolicy";
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { Radius } from "@/lib/theme/radius";
@@ -17,7 +17,7 @@ type Props = { url: string };
 
 /**
  * Times a card on screen asks again after a busy refusal. This phone asks for three previews
- * at a time, as many as the server loads at once (`lib/linkPreview.ts`), so a refusal means
+ * at a time, as many as the server loads at once (`lib/links/preview.ts`), so a refusal means
  * another install of the account holds slots; its previews end within the server's 8 s
  * deadline. Bounded, since every request counts against the server's 20 a minute.
  */

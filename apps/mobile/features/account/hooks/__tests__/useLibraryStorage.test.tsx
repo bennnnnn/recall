@@ -19,9 +19,9 @@ jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { plan: moc
 jest.mock("@/features/attachments/api", () => ({
   attachmentsApi: { getLibraryStorage: (token: string) => mockGetStorage(token) },
 }));
-jest.mock("@/hooks/useReconnectRefresh", () => ({ useReconnectRefresh: () => undefined }));
+jest.mock("@/lib/network/useReconnectRefresh", () => ({ useReconnectRefresh: () => undefined }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1 }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
 
 const MB = 1024 ** 2;
 

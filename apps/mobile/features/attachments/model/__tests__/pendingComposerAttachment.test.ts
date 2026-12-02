@@ -1,11 +1,11 @@
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import {
   queueComposerAttachment,
   resetComposerAttachmentQueueForTest,
   subscribeComposerAttachmentQueue,
   takeQueuedComposerAttachment,
 } from "@/features/attachments/model/pendingComposerAttachment";
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: jest.fn(() => 0) }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: jest.fn(() => 0) }));
 beforeEach(() => { (getSessionGeneration as jest.Mock).mockReturnValue(0); });
 
 describe("pendingComposerAttachment", () => {

@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 
 import { useDataControls } from "@/features/account/hooks/useDataControls";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import type { AppleDeleteConsent } from "@/lib/apple-auth";
+import type { AppleDeleteConsent } from "@/lib/auth/apple";
 import { shareOneAtATime } from "@/lib/share/file";
 import { shareFailureKey } from "@/lib/share/unavailable";
 
@@ -28,15 +28,15 @@ jest.mock("@/lib/api", () => ({
     deleteAccount: (...args: unknown[]) => mockDeleteAccount(...args),
   },
 }));
-jest.mock("@/lib/apple-auth", () => ({
+jest.mock("@/lib/auth/apple", () => ({
   appleConsentForAccountDelete: () => mockAppleConsent(),
 }));
 jest.mock("@/lib/exportData", () => ({
   formatExportJsonForShare: (raw: string) => raw,
   shareAccountExport: (...args: unknown[]) => mockShare(...args),
 }));
-jest.mock("@/lib/accountDelete", () => ({
-  ...jest.requireActual("@/lib/accountDelete"),
+jest.mock("@/lib/auth/accountDelete", () => ({
+  ...jest.requireActual("@/lib/auth/accountDelete"),
   isAccountDeleteComplete: () => false,
 }));
 

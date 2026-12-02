@@ -15,7 +15,7 @@ import { configurePushNotificationHandler } from "@/features/notifications/model
 
 jest.mock("react-native", () => ({ Platform: { OS: "android" }, AppState: { addEventListener: jest.fn() } }));
 jest.mock("@/lib/api", () => ({ api: {} }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => 1, getToken: jest.fn(async () => "tok") }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1, getToken: jest.fn(async () => "tok") }));
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
 jest.mock("@/lib/expoRuntime", () => ({ isExpoGo: () => false, isPhysicalDevice: () => true }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));

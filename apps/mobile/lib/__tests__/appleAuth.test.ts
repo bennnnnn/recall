@@ -4,7 +4,7 @@ import {
   appleConsentForAccountDelete,
   shouldShowAppleSignInButton,
   signInWithAppleCredentials,
-} from "@/lib/apple-auth";
+} from "@/lib/auth/apple";
 
 jest.mock("expo-constants", () => ({
   __esModule: true,

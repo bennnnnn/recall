@@ -1,6 +1,6 @@
 import { useEffect, type Dispatch, type RefObject, type SetStateAction } from "react";
 
-import { getSessionGeneration } from "@/lib/auth";
+import { getSessionGeneration } from "@/lib/auth/session";
 import { api, type User } from "@/lib/api";
 import { getDeviceLocationLabel, locationAccessDenied } from "@/lib/deviceLocation";
 import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";

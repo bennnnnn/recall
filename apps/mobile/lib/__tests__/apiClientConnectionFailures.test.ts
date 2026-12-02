@@ -8,7 +8,7 @@ jest.mock("@/lib/config", () => ({
 let mockSessionGeneration = 0;
 const mockGetRefreshToken = jest.fn();
 
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => mockSessionGeneration,
   requireTokenSession: () => {},
   SessionChangedError: class extends Error { constructor() { super("Session changed"); this.name = "SessionChangedError"; } },

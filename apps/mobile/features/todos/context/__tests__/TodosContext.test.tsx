@@ -26,7 +26,7 @@ const todo: Todo = { id: "t1", content: "Flight", topic: "Reminders", checked: f
   updated_at: "2026-09-01T00:00:00Z", sort_order: null, chat_id: null, notify_at: null };
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ token: mockToken,
   user: { id: mockUserId, reminder_lead_minutes: mockLead, push_notifications_enabled: true } }) }));
-jest.mock("@/lib/auth", () => ({ getSessionGeneration: () => mockSession, requireTokenSession: jest.fn() }));
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSession, requireTokenSession: jest.fn() }));
 jest.mock("@/lib/storage/filePrefs", () => ({}));
 // The phone's 12/24-hour switch.
 jest.mock("@/lib/datetime/phoneClock", () => ({

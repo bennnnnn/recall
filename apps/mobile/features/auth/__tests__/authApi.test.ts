@@ -5,7 +5,7 @@ import { ApiRequestError, fetchWithTimeout } from "@/lib/api/client";
 import { ensureLocale } from "@/lib/i18n";
 
 jest.mock("@/lib/config", () => ({ getApiUrl: () => "https://api.test" }));
-jest.mock("@/lib/auth", () => ({
+jest.mock("@/lib/auth/session", () => ({
   getSessionGeneration: () => 0,
   requireTokenSession: jest.fn(),
   SessionChangedError: class extends Error {},
@@ -17,7 +17,7 @@ jest.mock("@/lib/api/client", () => ({
   apiUrl: (path: string) => `https://api.test${path}`,
   fetchWithTimeout: jest.fn(),
 }));
-jest.mock("@/lib/deviceSession", () => ({ deviceSessionFields: () => ({}) }));
+jest.mock("@/lib/auth/deviceSession", () => ({ deviceSessionFields: () => ({}) }));
 
 const ACCOUNT_EXISTS = JSON.stringify({
   detail: {

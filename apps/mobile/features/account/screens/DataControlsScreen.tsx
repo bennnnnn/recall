@@ -16,7 +16,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDataControls } from "@/features/account/hooks/useDataControls";
 import { useLocationSwitch } from "@/features/account/hooks/useLocationSwitch";
-import { accountDeleteFailureKey } from "@/lib/accountDelete";
+import { accountDeleteFailureKey } from "@/lib/auth/accountDelete";
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { invalidateChatListCache } from "@/features/chat/model/chatListCache";
