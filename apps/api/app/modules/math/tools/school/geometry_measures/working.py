@@ -42,7 +42,7 @@ def _degrees(value: float) -> str:
     return rf"{_approx(value) if not float(value).is_integer() else _n(value)}^\circ"
 
 
-def _given_degrees(value: float) -> str:
+def given_degrees(value: float) -> str:
     """A given angle, as the question wrote it (35.5°): only a result follows the rule."""
     return rf"{_n(value)}^\circ"
 
