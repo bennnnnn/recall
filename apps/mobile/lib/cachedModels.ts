@@ -1,5 +1,5 @@
 import type { ModelInfo } from "@/lib/api/types";
-import { cacheFile } from "@/lib/cache/cacheFile";
+import { cacheFile } from "@/lib/storage/cacheFile";
 
 const cachedModelsFile = cacheFile("cached-models.json");
 

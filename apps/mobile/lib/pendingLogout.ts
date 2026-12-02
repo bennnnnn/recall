@@ -12,7 +12,7 @@ import { logoutSession } from "@/lib/api/client";
 import { onConnectionAnswered } from "@/lib/api/connectionFailures";
 import { getToken } from "@/lib/auth";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
-import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/secureStore";
+import { SECURE_KEYS, secureDelete, secureGet, secureSet } from "@/lib/storage/secureStore";
 import { reportFailure } from "@/lib/sentry";
 
 export type ServerLogout = {
