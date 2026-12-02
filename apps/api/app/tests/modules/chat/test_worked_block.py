@@ -716,6 +716,16 @@ def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> Non
         (r"answer: v = d/t | 5 m/s", "v", "5", "m/s"),  # the value with its unit
         # A left side that is a number already keeps it (review): never a 2 for m = 5.
         (r"answer: A = 78.5 | 2 | d.p.", "A", "78.5", "2"),
+        # Review (#2707): a value with its unit or power of ten keeps it; words are no value.
+        # (the direction in the unit slot is the base's own reading, unchanged)
+        (
+            r"answer: v = 25.6\,\mathrm{m/s} | 51.3° north of west",
+            "v",
+            r"25.6\,\mathrm{m/s}",
+            "51.3° north of west",
+        ),
+        (r"answer: F = 1.2\times10^{3} | 2 | s.f.", "F", r"1.2\times10^{3}", "2"),
+        (r"answer: E = hf | 3.3\times10^{-19} J", "E", r"3.3\times10^{-19}", "J"),
         # The usual forms are read as before.
         (r"answer: x = 5 | m", "x", "5", "m"),
         (r"answer: s | 2400 | m | east", "s", "2400", "m"),
@@ -727,6 +737,13 @@ def test_a_value_after_its_expression_is_the_value(
     record = read_record(line)
     assert isinstance(record, Answer)
     assert (record.symbol, record.value, record.unit) == (symbol, value, unit)
+
+
+def test_a_value_with_its_unit_keeps_the_direction_after_it() -> None:
+    """Review (#2707): "| 5 m/s | east" is the value, its unit and the direction."""
+    record = read_record(r"answer: v = \frac{d}{t} | 5 m/s | east")
+    assert isinstance(record, Answer)
+    assert (record.value, record.unit, record.note) == ("5", "m/s", "east")
 
 
 def test_a_given_whose_left_side_is_a_number_keeps_it() -> None:

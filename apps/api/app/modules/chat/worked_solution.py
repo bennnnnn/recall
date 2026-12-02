@@ -332,21 +332,39 @@ def _step_fields(fields: dict[str, str]) -> dict[str, str]:
     return fields
 
 
-# A number alone, signed or not: "5", "-1", "-2.5".
-_NUMBER_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d+(?:\.\d+)?|\.\d+)")
 # A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
 # "2.5\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\frac{1}{2}").
 _VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
-# A value written with its unit in one field: "5 m/s", "12.5 cm^2".
+# A value written with its unit in one field: "5 m/s", "12.5 cm^2", "3.3\times10^{-19} J".
 _VALUE_AND_UNIT = re.compile(
-    r"(?P<value>[-+\u2212]?\s*\d+(?:\.\d+)?)\s+(?P<unit>[A-Za-zµ°Ω%][A-Za-zµ°Ω%/^0-9²³·{}]*)"
+    r"(?P<value>[-+\u2212]?\s*\d+(?:\.\d+)?(?:\s*\\(?:times|cdot)\s*10\^\{?[-\u2212]?\d+\}?)?)"
+    r"\s+(?P<unit>[A-Za-zµ°Ω%][A-Za-zµ°Ω%/^0-9²³·{}]*)"
 )
+# What a written number carries besides its digits: a unit, a power of ten, a TeX space.
+_NUMBER_DRESS = re.compile(
+    r"\\(?:mathrm|text|operatorname)\{[^{}]*\}|\\(?:times|cdot)\s*10\s*\^\s*\{?[-\u2212]?\d+\}?"
+    r"|\\[,;:! ]|[\s{},°]"
+)
+# An operation between quantities: the left side works something out ("2 + 3", "mc^2").
+_OPERATION = re.compile(r"(?<=.)[-+*/^\u2212]|\\(?:frac|dfrac|sqrt|times|cdot|div|pm)(?![A-Za-z])")
+# Words in a field: two or more of three letters ("north of west"): a direction, no value.
+_WORD = re.compile(r"(?<!\\)\b[A-Za-z]{3,}\b")
+
+
+def _is_value(text: str) -> bool:
+    """``text`` is a value written out (``25.6\\,\\mathrm{m/s}``, ``1.2\\times10^{3}``),
+    never an expression that works one out."""
+    bare = _NUMBER_DRESS.sub("", text.strip())
+    return bool(_VALUE_FIELD.match(bare)) and not _OPERATION.search(bare)
 
 
 def _worked_out(left: str, field: str) -> bool:
-    """``field`` is the value ``left`` works out: ``left`` an expression, never a number of
-    its own ("m = 5 | 2 | kg" keeps 5), and ``field`` written as a value is."""
-    return not _NUMBER_FIELD.fullmatch(left.strip()) and bool(_VALUE_FIELD.match(field))
+    """``field`` is the value ``left`` works out: ``left`` an expression, never a value of
+    its own ("m = 5 | 2 | kg" keeps 5, "v = 25.6\\,\\mathrm{m/s} | 51.3°" keeps 25.6), and
+    ``field`` a value, never words ("51.3° north of west")."""
+    if _is_value(left) or not _VALUE_FIELD.match(field):
+        return False
+    return len(_WORD.findall(re.sub(r"\\[A-Za-z]+", " ", field))) < 2
 
 
 def _fields(key: str, rest: str) -> dict[str, str]:
@@ -365,8 +383,9 @@ def _fields(key: str, rest: str) -> dict[str, str]:
             # (maths QA round, 2026-12-02: a card read "\frac{4-6}{2}\,\mathrm{-1}").
             value, after = after[0], after[1:]
             with_unit = _VALUE_AND_UNIT.fullmatch(value)
-            if with_unit and not after:
-                value, after = with_unit["value"], [with_unit["unit"]]  # "| 5 m/s"
+            if with_unit:  # "| 5 m/s | east": the value, its unit, then the rest
+                value = with_unit["value"]
+                after = [with_unit["unit"], *after][: len(names) - 2]
         else:
             after = split_fields(tail, len(names) - 2) if tail.strip() else []
         values = [symbol, value, *after]
