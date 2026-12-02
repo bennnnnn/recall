@@ -142,11 +142,30 @@ _EQUATION = re.compile(r"^[^{}]*?(?<![<>!\\])=")
 # A value that relates something itself, never set equal to its symbol again: "v \\approx
 # 3.2", "\\mu_s \\geq \\tan\\theta", "x >= 2", "F \\propto m" (review of #2681).
 _RELATION = re.compile(r"<|>|≈|≤|≥|≠|∝|\\(?:approx|leq?|geq?|neq?|lt|gt|propto|sim)(?![A-Za-z])")
-# A number with only a unit or a side after it ("20 N", "12.5 east", "3 m/s^2"): a number,
+# A number with only a unit or a side after it ("20 N", "12.5 east", "3 m/s^2", "1.5 \\times
+# 10^3 N", "1.6e-19 C", "20\\,N"): a number,
 # where "2\\pi\\sqrt{L/g}", "2gh" and "1/2 mv^2" are results in symbols (review of #2681).
 _NUMBER_AND_WORDS = re.compile(
-    r"^\s*-?\d+(?:\.\d+)?(?:\s+[A-Za-z°%µΩ]+(?:\^-?\d+)?(?:/[A-Za-z]+(?:\^-?\d+)?)*)*\s*$"
+    # The number: "1.5", "1.5 \\times 10^{3}", "1.6e-19".
+    r"^\s*-?\d+(?:\.\d+)?(?:\s*(?:\\times|\\cdot)\s*10\^\{?-?\d+\}?|e-?\d+)?"
+    # Then each word of its unit or side, after a space or a thin space: "N", "m/s²".
+    r"(?:(?:\s+|\\[,;: ]|~)+[A-Za-z°%µΩ]+(?:\^\{?-?\d+\}?|[²³⁻¹])*"
+    r"(?:/[A-Za-z]+(?:\^\{?-?\d+\}?|[²³⁻¹])*)*)*\s*$"
 )
+
+
+def _sets_itself(tex: str) -> bool:
+    """An "=" outside every brace group: "v_{f} = 12" sets its symbol, where the "=" of
+    "\\sum_{i=1}^{n} m_i r_i^2" is only its index's (review of #2681)."""
+    depth = 0
+    for char in tex:
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth = max(0, depth - 1)
+        elif char == "=" and depth == 0:
+            return True
+    return False
 
 
 def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
@@ -185,7 +204,7 @@ def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     # a result only beside what it is: "u^2 + 2as" alone carded a derivation of v² = u² + 2as
     # (physics QA round, 2026-12-01). A number with a unit or a side ("20 N", "12.5 east")
     # or a value that already says what it is ("v_{f} = 12", "v \\approx 3.2") stays as it was.
-    says_itself = "=" in tex or relation or _NUMBER_AND_WORDS.match(tex) is not None
+    says_itself = _sets_itself(tex) or relation or _NUMBER_AND_WORDS.match(tex) is not None
     bare = layout.law_heading and not (in_symbols(tex) and not says_itself)
     shown = value if bare or not symbol or equation or relation else f"{symbol} = {value}"
     if about is not None:

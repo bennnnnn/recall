@@ -173,6 +173,13 @@ def test_a_precision_beyond_what_a_card_keeps_leaves_the_value() -> None:
         ("\\mu_s | \\mu_s \\geq \\tan\\theta |", "$\\mu_s \\geq \\tan\\theta$"),
         ("v | v < \\sqrt{gR} |", "$v < \\sqrt{gR}$"),
         ("x | x >= 2 |", "$x >= 2$"),
+        # Review of #2681 (round 2): an "=" in an index or a limit sets nothing; a number in
+        # powers of ten or with a thin space before its unit stays bare.
+        ("I | \\sum_{i=1}^{n} m_i r_i^2 |", "$I = \\sum_{i=1}^{n} m_i r_i^2$"),
+        ("W | \\int_{x=0}^{L} F\\,dx |", "$W = \\int_{x=0}^{L} F\\,dx$"),
+        ("F | 1.5 \\times 10^3 N |", "$1.5 \\times 10^3 N$"),
+        ("a | 9.8 m/s² |", "$9.8 m/s²$"),
+        ("F | 20\\,N |", "$20\\,N$"),
     ],
 )
 def test_a_physics_card_in_symbols_keeps_what_it_is(answer: str, card: str) -> None:
