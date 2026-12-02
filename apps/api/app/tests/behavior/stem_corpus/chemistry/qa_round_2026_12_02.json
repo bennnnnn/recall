@@ -1,0 +1,11 @@
+[
+ {
+  "id": "q1202-caco3-mass-by-name",
+  "area": "moles",
+  "prompt": "What is the mass of 2.5 mol of calcium carbonate?",
+  "expect": "answer",
+  "answers": [[250.2, "g"]],
+  "gap": "a salt named in words with an amount is not read; the model's card was 250.23 g (2.5 x 10^2 g by the data's figures)",
+  "note": "m = nM = 2.5 x 100.09 (chemistry round, 2026-12-02 w02)"
+ }
+]

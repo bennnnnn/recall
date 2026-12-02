@@ -85,6 +85,7 @@ if TYPE_CHECKING:
 
     # A money turn, from its prompt to its finalize; chat holds it for the turn.
     from app.modules.money.service import MoneyTurn as MoneyTurn
+    from app.services.rounding_rule import Precision
     from app.services.solving import SubjectAugmentation, VerifiedSolveBlock
     from app.services.subject_hints import SubjectHints
 
@@ -247,6 +248,14 @@ class SubjectFence(Protocol):
 
     def tidy(self, text: str, user_text: str, verified: VerifiedSolveBlock | None) -> str:
         """What the subject's prompt forbids and a reply still wrote, taken out."""
+        ...
+
+    def card_precision(
+        self, question: str, value: float, places: int, unit: str
+    ) -> Precision | None:
+        """How the model's own card of ``value`` (written to ``places`` decimal places, in
+        ``unit``) rounds on this subject's turn when the question asks for no precision; None
+        for the one rule's (chemistry's is the data's figures)."""
         ...
 
 
