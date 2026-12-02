@@ -12,7 +12,7 @@ import {
 import { GraphSpec, NumberLineInterval } from "@/lib/math/graphSpec";
 import { formatTick, markLabelRise, numberLineMarkLabels } from "@/lib/math/numberLineMarks";
 import { isSkiaAvailable } from "@/lib/skiaAvailability";
-import { Weight } from "@/lib/type";
+import { Weight } from "@/lib/theme/type";
 
 type Props = {
   spec: GraphSpec;

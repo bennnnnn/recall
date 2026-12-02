@@ -13,11 +13,11 @@ import {
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 
 import { selection } from "@/lib/haptics";
-import { Radius } from "@/lib/radius";
-import { shadowOverlay } from "@/lib/shadow";
-import { Space } from "@/lib/space";
-import { type Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { shadowOverlay } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
+import { type Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 import { menuItemRole } from "../controls/a11yRoles";
 import { useWindowInsets } from "../hooks/useWindowInsets";

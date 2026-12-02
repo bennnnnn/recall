@@ -7,10 +7,10 @@ import { MathConverterUnitSheet } from "@/features/chat/components/MathConverter
 import { KEY_FONT_SCALE_MAX, MathKey } from "@/features/chat/components/MathKey";
 import { selection as hapticSelection } from "@/lib/haptics";
 import { PAD_GAP } from "@/lib/math/keyboardPad";
-import { Space } from "@/lib/space";
-import { Radius } from "@/lib/radius";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Radius } from "@/lib/theme/radius";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import {
   CONVERTER_DEFAULT_DIGITS,
   appendConverterDigit,

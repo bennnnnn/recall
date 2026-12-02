@@ -23,8 +23,8 @@ import {
 import { latexLeanEm } from "@/lib/math/glyphs";
 import { fittedIndent } from "@/lib/math/layout";
 import { useMathSpeechWords } from "@/lib/math/speechWords";
-import { Space } from "@/lib/space";
-import { Type } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Type } from "@/lib/theme/type";
 
 /** MathJax metrics: the SVG viewBox runs 1000 units per em and 1ex ≈ 0.442em (measured). */
 const EX_PER_EM = 0.442;

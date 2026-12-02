@@ -7,7 +7,7 @@ import { useFlashWhenClipped } from "@/components/rich/clippedScroll";
 import { MathText } from "@/components/rich/MathText";
 import { isHeavyInlineMath } from "@/lib/math/fenceRetag";
 import type { InlineMathPart } from "@/lib/markdown/inlineMath";
-import { useTheme } from "@/lib/theme";
+import { useTheme } from "@/lib/theme/colors";
 
 /**
  * One answer line wider than the card scrolls sideways. The scroll bar flashes

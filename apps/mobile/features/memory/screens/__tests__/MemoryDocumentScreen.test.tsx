@@ -51,7 +51,7 @@ jest.mock("react-i18next", () => ({
 }));
 // One palette object, as the real hook keeps (its identity keys the screen's styles).
 const mockTheme = {};
-jest.mock("@/lib/theme", () => ({ useTheme: () => mockTheme }));
+jest.mock("@/lib/theme/colors", () => ({ useTheme: () => mockTheme }));
 jest.mock("@/ui/icons/Icon", () => ({ Icon: () => null }));
 jest.mock("@/ui/feedback/SkeletonLoader", () => ({ SkeletonList: () => null }));
 jest.mock("@/ui/feedback/StateView", () => ({

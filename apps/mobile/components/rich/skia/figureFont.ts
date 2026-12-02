@@ -3,7 +3,7 @@ import { Platform } from "react-native";
 import { matchFont, type SkFont } from "@shopify/react-native-skia";
 
 import { useSkiaFont } from "@/components/rich/skia/skiaFont";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 /**
  * The UI face by the name Skia's font manager knows it. iOS maps "System" to San Francisco;
@@ -31,7 +31,7 @@ function evenlySpaced(font: SkFont): SkFont {
 
 /**
  * The app's own face for the words and numbers on a figure's canvas (a graph's axes, a
- * scene's labels), at the figure's label `size`: the meta role's weight (`lib/type`) in the
+ * scene's labels), at the figure's label `size`: the meta role's weight (`lib/theme/type`) in the
  * system's UI face. Nothing loads, so the labels draw with the figure, and the face carries
  * Greek. `HaloText` sets its digits tabular. On a phone whose font manager has no such face
  * the diagrams' bundled sans is loaded instead, and labels wait for it (null until then).

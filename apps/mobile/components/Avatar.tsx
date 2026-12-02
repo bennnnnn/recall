@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next";
 
 import { getInitials } from "@/lib/profile";
 import { attachmentRequestHeaders, resolveAttachmentUri } from "@/features/attachments/model/attachmentUri";
-import { Theme, useTheme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 /** The profile picture when it loads, otherwise the user's initials (also when it fails). */
 export function Avatar({

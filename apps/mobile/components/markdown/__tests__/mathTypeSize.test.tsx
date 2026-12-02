@@ -6,7 +6,7 @@ import { render, within, type RenderResult } from "@testing-library/react-native
 import { StyleSheet, type TextStyle, type ViewStyle } from "react-native";
 
 import { MarkdownContent } from "@/components/MarkdownContent";
-import { Type } from "@/lib/type";
+import { Type } from "@/lib/theme/type";
 
 jest.mock("@/components/LinkPreviewCard", () => ({
   LinkPreviewCard: "LinkPreviewCard",

@@ -2,7 +2,7 @@ import { StyleSheet } from "react-native";
 import { fireEvent, render } from "@testing-library/react-native";
 
 import { ChatHeader } from "@/features/chat/components/ChatHeader";
-import { lightTheme as mockLightTheme } from "@/lib/theme";
+import { lightTheme as mockLightTheme } from "@/lib/theme/colors";
 
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
@@ -17,8 +17,8 @@ jest.mock("expo-router", () => ({
   }),
 }));
 
-jest.mock("@/lib/theme", () => ({
-  ...jest.requireActual("@/lib/theme"),
+jest.mock("@/lib/theme/colors", () => ({
+  ...jest.requireActual("@/lib/theme/colors"),
   useTheme: () => mockLightTheme,
 }));
 

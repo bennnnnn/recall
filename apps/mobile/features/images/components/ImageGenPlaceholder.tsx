@@ -8,13 +8,13 @@ import {
   imageGenStageIndex,
 } from "@/features/images/model/imageGenProgress";
 import { tap } from "@/lib/haptics";
-import { useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
-import { shadowRaised } from "@/lib/shadow";
-import { Space } from "@/lib/space";
+import { useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
+import { shadowRaised } from "@/lib/theme/shadow";
+import { Space } from "@/lib/theme/space";
 import { streamStatusLabels } from "@/lib/streamStatusLabel";
-import { Theme, useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/type";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX, Type, Weight } from "@/lib/theme/type";
 import { Button } from "@/ui/controls/Button";
 
 import { DotCutoutWave } from "./DotCutoutWave";

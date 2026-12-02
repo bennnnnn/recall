@@ -5,10 +5,10 @@ import { CountingPicture } from "@/components/rich/CountingPicture";
 import { MathText } from "@/components/rich/MathText";
 import { spokenText } from "@/lib/markdown/plain";
 import type { TeachingSpec } from "@/lib/math/teachingBlock";
-import { Radius } from "@/lib/radius";
-import { Space } from "@/lib/space";
-import { Theme, useTheme } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Radius } from "@/lib/theme/radius";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 
 function records(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value)

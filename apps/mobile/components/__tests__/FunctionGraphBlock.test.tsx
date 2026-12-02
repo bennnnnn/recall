@@ -8,7 +8,7 @@ import {
 } from "react-native";
 
 import { FunctionGraphBlock } from "@/components/rich/FunctionGraphBlock";
-import { lightTheme } from "@/lib/theme";
+import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/lib/skiaAvailability", () => ({ isSkiaAvailable: () => false }));
 // Chrome icons are SVG too; keep the path counts about the plotted curves.

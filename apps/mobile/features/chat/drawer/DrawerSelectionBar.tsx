@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
-import type { Theme } from "@/lib/theme";
+import type { Theme } from "@/lib/theme/colors";
 import type { ConversationListStyles } from "./conversationListStyles";
 import { IconSize } from "@/ui/icons/sizes";
 

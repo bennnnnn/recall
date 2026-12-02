@@ -2,7 +2,7 @@ import { render } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
 import { ChemistrySceneBlock } from "@/components/rich/ChemistrySceneBlock";
-import { Space } from "@/lib/space";
+import { Space } from "@/lib/theme/space";
 
 // The real English strings, so a key that is missing from en.json shows up as a raw key.
 jest.mock("react-i18next", () => {
@@ -17,8 +17,8 @@ jest.mock("react-i18next", () => {
   };
 });
 
-jest.mock("@/lib/theme", () => {
-  const actual = jest.requireActual("@/lib/theme");
+jest.mock("@/lib/theme/colors", () => {
+  const actual = jest.requireActual("@/lib/theme/colors");
   return { ...actual, useTheme: () => actual.lightTheme };
 });
 

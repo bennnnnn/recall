@@ -8,10 +8,10 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Ellipse, Line, Path } from "react-native-svg";
 
-import { Motion, motionMs, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
+import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
-import { Theme, useTheme } from "@/lib/theme";
+import { Theme, useTheme } from "@/lib/theme/colors";
 
 /** The shutter's disc. */
 const DISC = 60;

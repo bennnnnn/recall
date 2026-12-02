@@ -63,9 +63,9 @@ import {
 } from "@/features/chat/model/composerLogic";
 import { pasteClipboardText } from "@/lib/clipboard";
 import { caretAfterExpression, caretBeforeExpression } from "@/lib/math/draftSlots";
-import { Space } from "@/lib/space";
-import { useTheme } from "@/lib/theme";
-import { DYNAMIC_TYPE_MAX } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { useTheme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 import type { ActionFeedbackTone } from "@/ui/feedback/ActionBanner";
 import type { IconName } from "@/ui/icons/names";
 

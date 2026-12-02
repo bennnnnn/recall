@@ -2,8 +2,8 @@ import { G, Ellipse, Line, Polygon, Polyline, Text as SvgText } from "react-nati
 
 import { arrowHead, rightAngleSquare, segmentLabelAt, tickStrokes, type Px } from "@/lib/math/planeMarks";
 import { type PlaneRole, type PointsGraph } from "@/lib/math/pointsGraph";
-import { type Theme } from "@/lib/theme";
-import { Weight } from "@/lib/type";
+import { type Theme } from "@/lib/theme/colors";
+import { Weight } from "@/lib/theme/type";
 
 const DASH = "5,4";
 const FILL_OPACITY = 0.12;

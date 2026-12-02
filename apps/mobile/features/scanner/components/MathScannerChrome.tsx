@@ -26,13 +26,13 @@ import {
   SCANNER_SUBJECT_SWITCHER_PX,
   SCANNER_TOP_CONTROL_PX,
 } from "@/lib/math/scannerRegion";
-import { Motion, motionMs, useReduceMotion } from "@/lib/motion";
-import { Radius } from "@/lib/radius";
+import { Motion, motionMs, useReduceMotion } from "@/lib/theme/motion";
+import { Radius } from "@/lib/theme/radius";
 import type { ScannerCameraStatus } from "@/features/scanner/model/cameraStatus";
 import type { ScannerSubject } from "@/lib/scanner/subjects";
-import { Space } from "@/lib/space";
-import { Theme, useTheme, withAlpha } from "@/lib/theme";
-import { Type, Weight } from "@/lib/type";
+import { Space } from "@/lib/theme/space";
+import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
+import { Type, Weight } from "@/lib/theme/type";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
 type Props = {
