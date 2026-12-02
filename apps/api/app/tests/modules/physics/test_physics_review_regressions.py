@@ -238,3 +238,20 @@ def test_a_distance_out_and_back_adds_up_on_every_row() -> None:
     assert reply is not None
     assert r"$s = \frac{221}{6}$" in reply and "36.8333" in reply
     assert "16.67" not in reply
+
+
+def test_a_distance_that_never_turns_back_shows_no_integral() -> None:
+    """Physics QA round (2026-12-01): every distance opened on s = ∫|u + aτ|dτ, an integral
+    a grade-9 student never met; one that never turns back is its displacement's school
+    form."""
+    question = (
+        "A car accelerates uniformly from 15 m/s to 35 m/s in 8.0 s. Find the distance it covers."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None
+    block = build_verified_physics_block(intent, Settings(math_tools_enabled=True))
+    assert block is not None
+    reply = maybe_direct_physics_reply(block, question)
+    assert reply is not None
+    assert r"\int" not in reply
+    assert r"$s = \tfrac{1}{2}(v_i + v_f)t$" in reply
