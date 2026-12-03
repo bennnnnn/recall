@@ -1000,11 +1000,13 @@ pipeline refuses:
   answers;
 - a Doppler speed with no direction, or one speed when both parties move;
 - a magnification from a virtual image's distance, or a convex mirror's focal length, whose
-  sign the conventions disagree on. A virtual image's distance itself is answered as a
-  size and a side ("virtual, on the object's side of the lens"), with no sign to disagree
-  on, and so is a diverging (concave) lens's image, whichever sign its focal length is
+  sign the conventions disagree on, asked alone. A virtual image's distance itself is answered
+  as a size and a side ("virtual, on the object's side of the lens"), with no sign to
+  disagree on, and so is a diverging (concave) lens's image, whichever sign its focal length is
   written with: 20 cm from a lens of focal length −10 cm is 6.67 cm, virtual, on the
-  object's side, magnification 0.333, upright (owner, 2026-11-13);
+  object's side, magnification 0.333, upright (owner, 2026-11-13). Asked together with its
+  size, any mirror's or lens's image is worked real-is-positive and carded as sizes, its side
+  and nature in words (`extractors/optics_image.py`);
 - values listed "respectively" for inputs told apart by words ("primary and secondary coils
   with 100 and 500 turns respectively"); a list the law fills in order still binds;
 - a question in another language, and a number its writer reads otherwise ("1.200 kg"
@@ -1012,4 +1014,4 @@ pipeline refuses:
   grammars, so "Deux résistances de 10 ohms … en parallèle" was one resistor's 0.5 A
   (`turn_reading/readable.py`; chat drops the result whole, `chat/whole_question.py`);
 - every refusal listed under Physics in `FEATURES.md` (an unstated collision type, a
-  convex mirror's image, an absolute temperature written as bare "degrees", and the rest).
+  convex mirror's image asked alone, an absolute temperature written as bare "degrees", and the rest).
