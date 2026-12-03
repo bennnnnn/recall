@@ -8,10 +8,11 @@ from __future__ import annotations
 SHAPE = (
     "Each one is a single short question in the user's own voice, as they would "
     "type it, in the language they wrote in: 3 to 9 words, at most 60 characters, "
-    "ending with ?. One sentence, no "
+    "ending with ?, with I always a capital. One sentence, no "
     "preamble, no number, no label, no quote marks. "
-    "Do not ask what the reply already explained, and do not repeat the user's "
-    "question or one they asked before. "
+    "Each asks something the reply does not already answer, even in other words, and no "
+    "two ask the same thing; never repeat the user's question or one they asked before, "
+    "or suggest what they ruled out. "
     'Return JSON {"questions": ["...", "...", "...", "...", "..."]}.'
 )
 
@@ -47,8 +48,9 @@ GENERAL_SYSTEM = (
     "You write five follow-up questions the user is likely to tap next, best first, "
     "about exactly what they just asked. Each digs one step further into the same "
     "topic: a detail the reply only touched on, the usual next step, or a likely "
-    '"what if". Stay on their topic. '
-    "Return an empty list when nothing would help: small talk, a personal update, "
-    "a message or text they asked you to write, a reminder or a setting. "
+    '"what if". Stay on their topic and fit who they are, never about the app or the '
+    "page itself. "
+    "Return an empty list when nothing would help: small talk, a personal update, a "
+    "correction, a message or text they asked you to write, a reminder or a setting. "
     f"{SHAPE}"
 )

@@ -336,12 +336,28 @@ def answer_excerpt(answer: str) -> str:
 # A line that asks for something to know: a question, or "explain", "tips for", "pros
 # and cons of", "make me a plan". A draft is a writing request and gets none.
 _ASKS_TO_KNOW = re.compile(
-    r"^(?:how|what|what's|whats|why|when|where|which|who|whose|can|could|would|should|"
+    r"^(?:how|what|what's|whats|hows|wheres|whos|whys|isnt|arent|doesnt|"
+    r"why|when|where|which|who|whose|can|could|would|should|"
     r"is|are|was|were|do|does|did|will|explain|tell me|teach me|show me|give me|list|"
     r"compare|describe|summari[sz]e|recommend|suggest|help me|ideas?|tips?|best|"
     r"pros and cons|make me|plan (?:a|an|my|our|the|me)|create)\b",
     re.IGNORECASE,
 )
+# Where a texted question may start after an opener: "ok cool. random but whats a cheap
+# dinner…", "visiting asu campus saturday, wheres a cheap good taco spot near there". Read
+# only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
+# live test, 2026-12-03).
+_CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
+
+
+def _asks_somewhere(text: str) -> bool:
+    """A question mark anywhere, or a clause that opens like a question or an ask."""
+    if "?" in text:
+        return True
+    starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
+    return any(_ASKS_TO_KNOW.match(text[start:]) for start in starts)
+
+
 # A reminder, a saved fact or a setting is done once it is done. "How do I
 # remember vocabulary?" and "best to-do list app?" are questions, not commands.
 _ADMIN_REQUEST = re.compile(
@@ -380,7 +396,7 @@ def general_question(question: str, answer: str) -> bool:
     cleaned = collapse_ws(question)
     if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS:
         return False
-    if not (cleaned.endswith("?") or _ASKS_TO_KNOW.match(cleaned)):
+    if not _asks_somewhere(cleaned):
         return False
     if is_lightweight_chat_turn(cleaned) or is_personal_disclosure_turn(cleaned):
         return False
