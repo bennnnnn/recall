@@ -45,6 +45,8 @@ from app.modules.chat.worked.worked_stream import ReplyFilter
             "joules per kilogram per kelvin",
             "",
         ),
+        # A dollar sign that is the unit is no maths set in words (review of #2747).
+        ("answer: w | 18.375 | $ per hour", "18.375", "$ per hour", ""),
         # A value alone in the symbol's place keeps its unit and note where they are.
         ("answer: 5 | | m | east", "5", "m", "east"),
     ],
@@ -55,6 +57,18 @@ def test_an_answer_reads_its_sentence_as_its_note(
     record = read_record(line)
     assert isinstance(record, Answer)
     assert (record.value, record.unit, record.note) == (value, unit, note)
+
+
+def test_a_long_sentence_never_costs_the_answer_its_value() -> None:
+    """Review of #2747: a note past the record's 160 characters failed the record whole."""
+    line = (
+        "answer: 2.40\\,\\Omega | $R_3$ is the load on the circuit and takes the largest share "
+        "of the current | | it is the one wired straight across the source, so it gets the full "
+        "voltage of the cell"
+    )
+    record = read_record(line)
+    assert isinstance(record, Answer)
+    assert record.value == "2.40\\,\\Omega" and len(record.note) <= 160
 
 
 def test_the_load_answer_lays_out_its_value() -> None:

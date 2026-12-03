@@ -72,9 +72,9 @@ def answer_fields(values: list[str]) -> list[str]:
     if VALUE_FIELD.match(symbol) and not value:
         symbol, value = "", symbol
     elif VALUE_FIELD.match(symbol) and _sentence(value):
-        symbol, value, note = "", symbol, "; ".join(filter(None, (value, note)))
+        symbol, value, note = "", symbol, _note(value, note)
     if _sentence(unit):
-        unit, note = "", "; ".join(filter(None, (unit, note)))
+        unit, note = "", _note(unit, note)
     return [symbol, value, unit, note]
 
 
@@ -86,11 +86,21 @@ _INLINE_MATHS = re.compile(r"\$[^$]+\$")
 _WORD = re.compile(r"[^\W\d_]{2,}")
 
 
+def _note(*parts: str) -> str:
+    """The note the words moved to, within the record's note field (160 characters): a long
+    sentence never costs the answer its value (review of #2747)."""
+    joined = "; ".join(part for part in parts if part)
+    return joined if len(joined) <= _NOTE_CHARS else joined[: _NOTE_CHARS - 1].rstrip() + "…"
+
+
+_NOTE_CHARS = 160
+
+
 def _sentence(field: str) -> bool:
-    """Words around maths set in ``$…$`` ("$R_3$ is the load"): a sentence, never a value or
-    a unit, which carries no ``$`` ("rad", "m/s", "km per hour", "metros por segundo", "cm
-    slant height", "51.3° north of west")."""
-    if "$" not in field or VALUE_FIELD.match(field):
+    """Words around maths set in a closed ``$…$`` ("$R_3$ is the load"): a sentence, never a
+    value or a unit ("rad", "m/s", "km per hour", "metros por segundo", "cm slant height",
+    "51.3° north of west", and "$ per hour", a dollar sign that is the unit)."""
+    if not _INLINE_MATHS.search(field) or VALUE_FIELD.match(field):
         return False
     return len(_WORD.findall(_INLINE_MATHS.sub(" ", field))) >= 2
 
