@@ -126,7 +126,7 @@ _DAYS_AHEAD = 14
 
 
 def _listed(day: datetime, year: int, offset: int) -> str:
-    """"Friday December 4 (tomorrow)", with its year when it is not this one."""
+    """A day as listed, "Friday December 4 (tomorrow)", with its year when not this one."""
     listed = f"{day.strftime('%A')} {day.strftime('%B')} {day.day}"
     if day.year != year:
         listed += f", {day.year}"
