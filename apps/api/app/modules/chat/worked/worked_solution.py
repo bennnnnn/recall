@@ -39,7 +39,7 @@ from pydantic import (
 )
 
 from app.modules.chat.worked.tex_form import well_formed
-from app.modules.chat.worked.worked_fields import separators, split_fields
+from app.modules.chat.worked.worked_fields import answer_fields, separators, split_fields
 
 
 def _drawn(tex: str) -> str:
@@ -397,6 +397,8 @@ def _fields(key: str, rest: str) -> dict[str, str]:
         values = ["", values[0]]  # the value alone, no symbol
     elif key == "formula" and len(values) == 1:
         values = ["", values[0]]  # the formula alone, no name
+    if key == "answer":
+        values = answer_fields(values)
     # A sentence keeps its own ``$…$``: "$P$ is the power … $V$" is no one formula.
     tex_fields = _TEX_FIELDS if key != "say" else frozenset()
     fields = {

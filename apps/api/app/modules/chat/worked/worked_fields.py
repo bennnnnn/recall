@@ -61,6 +61,42 @@ def _paired_bars(text: str, bars: list[int]) -> list[int]:
     return paired
 
 
+def answer_fields(values: list[str]) -> list[str]:
+    """An answer's symbol, value, unit and note, a sentence moved to the note. A model wrote
+    "answer: 2.40\\,\\Omega | $R_3$ is the load" (its value in the symbol's place) and "answer:
+    x = \\frac{\\pi}{6}, \\frac{5\\pi}{6}\\,\\mathrm{rad} | $\\frac{7\\pi}{6}$ is the one that
+    slipped", and the card read "$R_3$ is the load" and the right value stood above it as a
+    loose line (500-turn chat test, 2026-12-03, aisha#35, leo#41). A card holds a value; the
+    words are its note."""
+    symbol, value, unit, note = [*values, "", "", "", ""][:4]
+    if _VALUE_START.match(symbol) and (not value or _sentence(value)):
+        symbol, value, unit, note = "", symbol, "", "; ".join(filter(None, (value, unit, note)))
+    if _sentence(unit):
+        unit, note = "", "; ".join(filter(None, (unit, note)))
+    return [symbol, value, unit, note]
+
+
+# A value's start: a number, a sign before one, a fraction or a root.
+_VALUE_START = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
+# A word in a field, a LaTeX command's name and a \text or \mathrm argument left out.
+_PLAIN_WORD = re.compile(r"(?<![\\A-Za-z])[A-Za-z]{3,}\b")
+_COMMAND = re.compile(r"\\(?:text|mathrm|operatorname)\{[^{}]*\}|\\[A-Za-z]+")
+# The words a unit is written in ("km per hour", "square units", "cubic metres").
+_UNIT_WORDS = frozenset(
+    "units unit per square cubic hour hours second seconds minute minutes degree degrees "
+    "metres meters litres liters year years day days month months week weeks".split()
+)
+
+
+def _sentence(field: str) -> bool:
+    """Words around the maths ("$R_3$ is the load", "the one that slipped"), never a value or
+    a unit ("rad", "m/s", "km per hour", "square units", "51.3° north of west")."""
+    if _VALUE_START.match(field):
+        return False
+    words = _PLAIN_WORD.findall(_COMMAND.sub(" ", field))
+    return sum(word.lower() not in _UNIT_WORDS for word in words) >= 2
+
+
 def split_fields(text: str, count: int) -> list[str]:
     """``count`` fields at most; the last keeps any further ``|``. A field of nothing but
     bars is empty: "1/5 | | |" put a "(|)" after the card's value."""
