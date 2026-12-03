@@ -121,6 +121,8 @@ function ChatMessageListComponent({
     <View
       style={s.messagesArea}
       onLayout={(event) => scroll?.onListLayout(event.nativeEvent.layout.height)}
+      onTouchStart={scroll?.onReaderTouchStart}
+      onTouchEnd={scroll?.onReaderTouchEnd}
     >
       <FlashList
         ref={listRef}

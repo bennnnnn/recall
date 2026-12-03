@@ -34,7 +34,7 @@ export function MermaidBlock({ content }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [showSource, setShowSource] = useState(false);
   const [fullScreen, setFullScreen] = useState(false);
-  const { expanded, height, clipped, wide, renderError, onMessage, toggleExpanded } =
+  const { expanded, height, frameHeight, clipped, wide, renderError, onMessage, toggleExpanded } =
     useWebPreviewHeight({
       rules: MERMAID_PREVIEW_HEIGHT,
       page: "mermaid",
@@ -105,10 +105,10 @@ export function MermaidBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              {...scrollProps(clipped, wide)}
+              {...scrollProps(wide)}
               bounces={false}
               overScrollMode="never"
-              style={s.webview}
+              style={[s.webview, { height: frameHeight }]}
               javaScriptEnabled
               domStorageEnabled={false}
               onLoadEnd={onLoaded}
@@ -131,14 +131,18 @@ export function MermaidBlock({ content }: Props) {
   );
 }
 
-/** A taller diagram scrolls down and a wider one, kept readable, sideways. */
-function scrollProps(clipped: boolean, wide: boolean) {
+/**
+ * A wider diagram, kept readable, scrolls sideways; none scrolls down. The WebView is the
+ * page's whole height and the card clips a taller one (expand or full screen shows the
+ * rest), so a vertical swipe always moves the chat: a tall diagram that scrolled inside
+ * the card held every swipe, and the chat could not move past it.
+ */
+function scrollProps(wide: boolean) {
   return {
-    scrollEnabled: clipped || wide,
-    // Sideways needs no nested scroll: with it, Android's WebView held every swipe, and a
-    // short wide diagram stopped the chat scrolling.
-    nestedScrollEnabled: clipped,
-    showsVerticalScrollIndicator: clipped,
+    scrollEnabled: wide,
+    // With nested scroll, Android's WebView held every swipe.
+    nestedScrollEnabled: false,
+    showsVerticalScrollIndicator: false,
     showsHorizontalScrollIndicator: wide,
   };
 }
@@ -209,8 +213,9 @@ function MermaidActions({
 
 function makeStyles(t: Theme) {
   return StyleSheet.create({
-    webWrap: { backgroundColor: t.bg },
-    webview: { flex: 1, backgroundColor: "transparent" },
+    // Clips the WebView, which is the diagram's whole height, to the card's.
+    webWrap: { backgroundColor: t.bg, overflow: "hidden" },
+    webview: { backgroundColor: "transparent" },
     loadingWrap: {
       height: MERMAID_MIN_HEIGHT,
       backgroundColor: t.bg,

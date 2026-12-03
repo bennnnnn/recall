@@ -4,6 +4,7 @@ import {
   MERMAID_PAGE,
   mermaidPreviewConfig,
 } from "@/lib/mermaid/previewHtml";
+import { MERMAID_MAX_HEIGHT } from "@/lib/mermaid/previewHeight";
 import { PREVIEW_CSP } from "@/lib/preview/previewSandbox";
 
 import { previewPageSandbox, settle } from "./fixtures/previewPageSandbox";
@@ -152,6 +153,49 @@ describe("buildMermaidPageHtml", () => {
     expect(fits.posted).toEqual([{ kind: "mermaid-size", height: 216, wide: false }]);
   });
 
+  it("opens a wide diagram framed on its first rows, not its canvas's blank left edge", async () => {
+    // A tall flowchart's trunk sat right of a blank left edge, "Introdu…" cut off (QA walk, 2026-12-02).
+    const svg = { style: { maxWidth: "1400px" } as Record<string, string>, getBoundingClientRect: () => ({ height: 1800 }) };
+    const node = (left: number, top: number, width: number) => ({
+      getBoundingClientRect: () => ({ left, right: left + width, top, width }),
+    });
+    // Three rows of the trunk in the card's first view; a far-left branch further down.
+    const nodes = [node(470, 20, 100), node(440, 90, 160), node(400, 300, 240), node(10, 1200, 120)];
+    const scrolled: number[] = [];
+    const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.resolve()) });
+    Object.assign(page.document, {
+      querySelector: () => svg,
+      querySelectorAll: () => nodes,
+      body: { scrollHeight: 100, clientWidth: 359 },
+      documentElement: { ...page.document.documentElement, clientWidth: 375, scrollWidth: 996 },
+    });
+    // iOS puts the page back at its left until the app lets the card scroll sideways.
+    let scrollable = false;
+    Object.assign(page.window, {
+      scrollX: 0,
+      scrollTo: (x: number) => {
+        scrolled.push(x);
+        if (scrollable) page.window.scrollX = x;
+      },
+    });
+    page.loadPage(buildMermaidPageHtml(LIBRARY));
+    page.hand(mermaidPreviewConfig("graph TD; A-->B", LIGHT));
+    await settle();
+    page.runFrames();
+    expect(page.posted).toEqual([{ kind: "mermaid-size", height: 1816, wide: true }]);
+    page.runFrames();
+    // The first rows span 400–640: centred in 375 pt, the page opens at 333.
+    expect(scrolled).toEqual([333]);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(scrolled).toEqual([333, 333]);
+    scrollable = true;
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    // It held: no more tries.
+    expect(scrolled).toEqual([333, 333, 333]);
+    expect(page.window.scrollX).toBe(333);
+  });
+
   it("reports a diagram Mermaid cannot read", async () => {
     const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.reject(new Error("Parse error"))) });
     page.loadPage(buildMermaidPageHtml(LIBRARY));
@@ -170,6 +214,7 @@ describe("mermaidPreviewConfig", () => {
       colors: { bg: LIGHT.bg, danger: LIGHT.danger },
       natural: false,
       minScale: MERMAID_MIN_SCALE,
+      firstView: MERMAID_MAX_HEIGHT,
     });
     expect(mermaidPreviewConfig("graph TD; A-->B", DARK).theme).toBe("dark");
   });

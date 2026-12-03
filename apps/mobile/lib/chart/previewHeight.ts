@@ -8,7 +8,8 @@ import { previewHeightRules } from "@/lib/preview/webPreviewHeight";
 export const CHART_MIN_HEIGHT = 140;
 /** Fit a 6-row horizontal bar chart plus title/axes. */
 export const CHART_MAX_HEIGHT = 480;
-export const CHART_MAX_EXPANDED = 800;
+/** Expanded, a tall chart shows whole: the card clips past this and never scrolls inside. */
+export const CHART_MAX_EXPANDED = 3200;
 export const CHART_HEIGHT_EPSILON_PX = 4;
 
 export const CHART_PREVIEW_HEIGHT = previewHeightRules({

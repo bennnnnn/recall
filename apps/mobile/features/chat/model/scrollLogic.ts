@@ -88,3 +88,36 @@ export function opensChat(options: {
   if (options.chatId === options.previousChatId) return !options.streamActive && options.previousCount === 0;
   return !(options.previousChatId === null && options.previousCount > 0);
 }
+
+/** How long after the reader's tap rows that grow are the tap's (a quiz's result, an expanded card). */
+export const TAP_GROWTH_MS = 1500;
+/** A finger that lifts farther than this from where it landed dragged the list; it did not tap. */
+const TAP_SLOP = 10;
+
+/** The reader's last tap in the thread: when, and how many messages there were. */
+export type ReaderTap = { at: number; messages: number };
+
+type Point = { x: number; y: number };
+
+/** Whether a touch that landed at `start` and lifted at `end` was a tap, not a swipe either way. */
+export function isTap(start: Point, end: Point): boolean {
+  return Math.abs(end.x - start.x) <= TAP_SLOP && Math.abs(end.y - start.y) <= TAP_SLOP;
+}
+
+/**
+ * Rows that grow just after the reader tapped in the thread, with no message added since and
+ * no reply streaming, grew from that tap: the list leaves what they tapped where it is and
+ * lets the growth run on below. Followed to the end, a quiz's Check pushed its options up
+ * about 175 pt, the picked one under the header on an iPhone SE (QA walk, 2026-12-02).
+ * A tap that sends a message, or a reply streaming, is followed as ever.
+ */
+export function grewFromReaderTap(options: {
+  tap: ReaderTap | null;
+  now: number;
+  messages: number;
+  streaming: boolean;
+}): boolean {
+  const { tap } = options;
+  if (!tap || options.streaming || options.messages !== tap.messages) return false;
+  return options.now - tap.at <= TAP_GROWTH_MS;
+}

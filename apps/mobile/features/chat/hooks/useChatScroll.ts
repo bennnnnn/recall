@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
+import type {
+  GestureResponderEvent,
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollViewInstance,
+} from "react-native";
 import type { FlashListRef } from "@shopify/flash-list";
 
 import type { Message } from "@/lib/api";
@@ -7,6 +12,9 @@ import { useOpenAtEnd } from "@/features/chat/hooks/useOpenAtEnd";
 import { useReaderDrag } from "@/features/chat/hooks/useReaderDrag";
 import {
   getScrollThresholds,
+  grewFromReaderTap,
+  isTap,
+  type ReaderTap,
   resolveListAnchor,
   resolveScrollAtBottom,
   shouldScrollToEndWhenPinned,
@@ -25,6 +33,9 @@ export type ChatListScroll = {
   onReaderScrollBegin: () => void;
   /** The reader let go: with speed, the flick's momentum follows and the pin keeps waiting. */
   onReaderScrollEndDrag: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
+  /** A finger landed in, and lifted from, the thread: a tap's growth is left where it was tapped. */
+  onReaderTouchStart: (event: GestureResponderEvent) => void;
+  onReaderTouchEnd: (event: GestureResponderEvent) => void;
   /** A chat just opened and is not at its end yet: the list is drawn hidden. */
   hidden: boolean;
 };
@@ -73,6 +84,9 @@ export function useChatScroll({
   const [scrollAwayCount, setScrollAwayCount] = useState(0);
 
   const messagesLenRef = useLatestRef(messagesLength);
+  const streamActiveRef = useLatestRef(streamActive);
+  const touchStartRef = useRef({ x: 0, y: 0 });
+  const tapRef = useRef<ReaderTap | null>(null);
 
   const updateAtBottom = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
@@ -193,11 +207,48 @@ export function useChatScroll({
       followedRef.current[source] = height;
       const still = messagesLenRef.current > 0 && !readerMovingRef.current && !openingRef.current && !heldRef.current;
       if (!grew || !atBottomRef.current || !still) return;
+      const tapped = grewFromReaderTap({
+        tap: tapRef.current,
+        now: Date.now(),
+        messages: messagesLenRef.current,
+        streaming: streamActiveRef.current,
+      });
+      if (tapped) {
+        // The growth runs on below what was tapped: past the bottom's slack, the list has left
+        // its end, and later growth is not followed either.
+        const left = measureScrollMetrics();
+        if (left && left.distanceFromBottom > readScrollThresholds().hideAtBottom) updateAtBottom(false);
+        return;
+      }
       const metrics = measureScrollMetrics();
       if (metrics && !shouldScrollToEndWhenPinned(metrics.maxOffset)) return;
       scrollToEndNow();
     },
-    [measureScrollMetrics, scrollToEndNow, openingRef, readerMovingRef, messagesLenRef],
+    [
+      measureScrollMetrics,
+      readScrollThresholds,
+      scrollToEndNow,
+      updateAtBottom,
+      openingRef,
+      readerMovingRef,
+      messagesLenRef,
+      streamActiveRef,
+    ],
+  );
+
+  const handleReaderTouchStart = useCallback((event: GestureResponderEvent) => {
+    touchStartRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+  }, []);
+
+  // A tap while a reply streams is not one: the reply's settling growth (its follow-up
+  // questions, sources, picture) still follows once the stream has ended.
+  const handleReaderTouchEnd = useCallback(
+    (event: GestureResponderEvent) => {
+      const end = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
+      const tapped = isTap(touchStartRef.current, end) && !streamActiveRef.current;
+      tapRef.current = tapped ? { at: Date.now(), messages: messagesLenRef.current } : null;
+    },
+    [messagesLenRef, streamActiveRef],
   );
 
   useEffect(() => {
@@ -337,9 +388,13 @@ export function useChatScroll({
       onLayoutCommit: handleLayoutCommit,
       onReaderScrollBegin: handleReaderScrollBegin,
       onReaderScrollEndDrag: handleReaderScrollEndDrag,
+      onReaderTouchStart: handleReaderTouchStart,
+      onReaderTouchEnd: handleReaderTouchEnd,
       hidden,
     }),
     [
+      handleReaderTouchStart,
+      handleReaderTouchEnd,
       handleContentSizeChange,
       handleListLayout,
       handleLayoutCommit,

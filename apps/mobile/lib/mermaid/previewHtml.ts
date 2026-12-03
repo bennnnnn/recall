@@ -6,11 +6,14 @@
 import { previewPageStartScript, type PreviewPage } from "@/lib/preview/previewPage";
 import { injectPreviewCsp, inlineScript } from "@/lib/preview/previewSandbox";
 import type { Theme } from "@/lib/theme/colors";
+import { MERMAID_MAX_HEIGHT } from "@/lib/mermaid/previewHeight";
 
 type MermaidPreviewTheme = Pick<Theme, "bg" | "danger" | "isDark">;
 
 /** Runs in the WebView with one block's config. */
 const START = `function (config) {
+  var START_TRIES = 20;
+  var START_RETRY_MS = 100;
   var style = document.documentElement.style;
   style.setProperty('--bg', config.colors.bg);
   style.setProperty('--danger', config.colors.danger);
@@ -32,6 +35,55 @@ const START = `function (config) {
     svg.style.height = 'auto';
     return true;
   }
+  // Where a diagram wider than the view should open: its first rows (the nodes within one
+  // card's height of the top) centred, or, wider than the view, from their left. The canvas's
+  // own left edge was blank beside a tall flowchart's trunk, its nodes cut off at the right.
+  function startOffset() {
+    var nodes = document.querySelectorAll ? document.querySelectorAll('#diagram .node') : [];
+    var boxes = [];
+    var top = Infinity;
+    for (var i = 0; i < nodes.length; i++) {
+      var b = nodes[i].getBoundingClientRect();
+      if (!b.width) continue;
+      boxes.push(b);
+      top = Math.min(top, b.top);
+    }
+    var page = document.documentElement;
+    var view = page.clientWidth;
+    var room = page.scrollWidth - view;
+    if (!boxes.length || !(room > 0)) return 0;
+    var left = Infinity;
+    var right = -Infinity;
+    for (var j = 0; j < boxes.length; j++) {
+      if (boxes[j].top > top + config.firstView) continue;
+      left = Math.min(left, boxes[j].left);
+      right = Math.max(right, boxes[j].right);
+    }
+    var x = (window.scrollX || 0) + (right - left <= view ? (left + right - view) / 2 : left - 8);
+    return Math.round(Math.max(0, Math.min(room, x)));
+  }
+  // The app turns the card's sideways scroll on only once it hears the diagram is wide, and
+  // until then iOS puts the page back at its left: the offset is set again until it holds,
+  // and never after the reader touches the diagram.
+  function openAtStart() {
+    var x = startOffset();
+    if (!x) return;
+    var touched = false;
+    var tries = 0;
+    window.addEventListener('touchstart', function () { touched = true; }, { once: true, passive: true });
+    // The app resizes the card as it takes the page's height, with its sideways scroll on: a
+    // busy app can do so after the tries end, so that resize places it once more.
+    window.addEventListener('resize', function () {
+      if (!touched && Math.abs((window.scrollX || 0) - x) > 1) window.scrollTo(x, 0);
+    }, { once: true });
+    (function place() {
+      if (touched || tries >= START_TRIES) return;
+      if (tries > 0 && Math.abs((window.scrollX || 0) - x) <= 1) return;
+      tries += 1;
+      window.scrollTo(x, 0);
+      setTimeout(place, START_RETRY_MS);
+    })();
+  }
   function reportSize() {
     var svg = document.querySelector('#diagram svg');
     var h = 0;
@@ -43,6 +95,7 @@ const START = `function (config) {
     }
     if (!h) h = document.body.scrollHeight;
     try { window.ReactNativeWebView && window.ReactNativeWebView.postMessage(JSON.stringify({ kind: 'mermaid-size', height: Math.ceil(h + 16), wide: wide })); } catch (e) {}
+    if (wide || !fit) requestAnimationFrame(openAtStart);
   }
   var el = document.getElementById('diagram');
   el.textContent = config.source;
@@ -118,6 +171,8 @@ type MermaidPreviewConfig = {
   natural: boolean;
   /** The smallest a card shrinks the diagram to fit its width; past it the card scrolls. */
   minScale: number;
+  /** How far down a wide diagram's opening view reaches: the card's height. */
+  firstView: number;
 };
 
 /** About 11 pt words, from Mermaid's 16 px. */
@@ -134,5 +189,6 @@ export function mermaidPreviewConfig(
     colors: { bg: theme.bg, danger: theme.danger },
     natural,
     minScale: MERMAID_MIN_SCALE,
+    firstView: MERMAID_MAX_HEIGHT,
   };
 }
