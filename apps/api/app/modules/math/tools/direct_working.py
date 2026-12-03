@@ -13,8 +13,9 @@ import re
 from app.services.answer_fence import answer_header_and_value
 from app.services.card_value import split_working
 from app.services.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
+from app.services.part.answer_cards import ANSWER_BOLD
 
-_ANSWER_HEADING = re.compile(r"^\*\*Answer\b", re.MULTILINE)
+_ANSWER_HEADING = re.compile(rf"^{ANSWER_BOLD}\b", re.MULTILINE)
 _OPERATORS = (("\u00d7", "\\times"), ("\u00f7", "\\div"), ("\u00b7", "\\cdot"), ("\u2212", "-"))
 # 1 ÷ 2 between whole numbers, not part of a chain like 12 ÷ 3 ÷ 2.
 _DIVISION = re.compile(r"(?<!÷ )(?<![\d.])(\d+) ÷ (\d+)(?![\d.])(?! ÷)")

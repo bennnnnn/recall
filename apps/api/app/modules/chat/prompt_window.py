@@ -30,6 +30,7 @@ from app.modules.chat.prompt_context import _load_unsummarized_gap, load_anchore
 from app.modules.chat.shown_pictures import ShownPictures
 from app.services.answer_fence import answer_fence_value
 from app.services.md_fence_scan import map_closed_fences, strip_closed_fences
+from app.services.part.answer_cards import ANSWER_BOLD, ANSWER_CLOSE
 from app.services.prompt_safety import wrap_persisted_attachment_excerpts
 from app.services.subjects.registry import subject_adapter
 
@@ -183,7 +184,9 @@ def _answer_line(body: str) -> str:
 
 # The card's line under its own heading needs no second label: the model copied
 # "**Answer**" then "Answer: …" into its replies, and the reply read Answer twice.
-_LABEL_UNDER_HEADING = re.compile(r"(?m)^(\*\*Answer:?\*\*:?[ \t]*\n(?:[ \t]*\n)*)Answer: ")
+_LABEL_UNDER_HEADING = re.compile(
+    rf"(?m)^({ANSWER_BOLD}{ANSWER_CLOSE}[ \t]*\n(?:[ \t]*\n)*)Answer: "
+)
 
 
 def _todo_screen_line(_body: str) -> str:
