@@ -29,18 +29,14 @@ def test_half_last_place_is_half_the_last_written_place(places: int, half: float
         (14.346, "14.34", False),
         (50.0, "49", False),
         (-4.8, "-4.8", True),
-        (-4.8, "4.8", False),  # signed by default
+        (-4.8, "4.8", False),  # signed: one edge for every caller (S1-1)
+        (4.8, "-4.8", False),
     ],
 )
 def test_rounds_to_holds_a_value_to_its_written_places(
     value: float, written: str, held: bool
 ) -> None:
     assert rounds_to(value, written) is held
-
-
-def test_rounds_to_unsigned_holds_the_size() -> None:
-    assert rounds_to(-4.8, "4.8", signed=False)
-    assert not rounds_to(-4.8, "-4.8", signed=False)
 
 
 def test_rounds_to_noise_widens_the_edge() -> None:
