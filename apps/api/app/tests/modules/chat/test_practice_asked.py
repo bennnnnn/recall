@@ -16,7 +16,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import lesson_calls, practice_asked
+from app.modules.chat import practice_asked
+from app.modules.chat.lesson import lesson_calls
 from app.modules.chat.practice_asked import (
     asked_in_prompt,
     hold_new_practice,

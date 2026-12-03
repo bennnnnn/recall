@@ -27,8 +27,8 @@ from app.modules.chat import response_tone as response_tone_service
 from app.modules.chat.clarify_turn import clarify_reply_hint
 from app.modules.chat.continuation_subject import exchange_pairs, is_resume_request
 from app.modules.chat.json_output import JSON_OUTPUT_HINT, is_json_request
-from app.modules.chat.lesson_layout import lesson_contract, steps_contract
-from app.modules.chat.lesson_progress import resumes_course
+from app.modules.chat.lesson.lesson_layout import lesson_contract, steps_contract
+from app.modules.chat.lesson.lesson_progress import resumes_course
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.prompt_constants import (

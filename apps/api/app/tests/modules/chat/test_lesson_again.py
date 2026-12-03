@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules.chat.lesson_again import (
+from app.modules.chat.lesson.lesson_again import (
     asked_lesson,
     keep_to_lesson_again_pass,
     lesson_again,
