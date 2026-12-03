@@ -30,8 +30,8 @@ _FRAGMENT_LEAD = re.compile(
 # test, 2026-12-03, in the module docstring).
 WRITING_FACTS_RULE = (
     "Writing for them to use states only the facts about them and their people they gave "
-    "or memory holds (a missing one in [brackets]), fixes a corrected fact everywhere, never "
-    "claims an exact word count, and goes whole in a copy block (```message for a text)."
+    "or memory holds (a missing one in [brackets]), fixes a corrected fact everywhere, and "
+    "never claims an exact word count."
 )
 
 WRITING_LINE_HINT = (
@@ -43,13 +43,23 @@ WRITING_LINE_HINT = (
     "or bit about the words."
 )
 
+# Anything the user asks to have written for them to use is a card (the owner, 2026-11-09:
+# "a thesis comes in a draft card, and so does anything the user would copy (messages, posts,
+# emails, essays, cover letters, bios…), never loose text"). One rule, said the same way in
+# each drafting hint that reaches a turn, so no two disagree.
+DRAFT_CARD_RULE = (
+    "put the finished piece whole in one card: ```email or ```message for those, ```copy for "
+    "anything else (a speech, an essay, a letter); text about writing, an explanation or "
+    "code never goes in one."
+)
+
 NON_DRAFT_TURN_HINT = (
     "Reply conversationally in normal Markdown; "
     "do not create an email, message, SMS, social-post, or copy fence. A personal update, goal, "
     "employer/company mention, or career-change statement is context to understand and respond "
     "to—not an implicit request to draft outreach. Only draft when the user explicitly asks you "
     "to write, draft, compose, send, email, message, text, reply, or rewrite something; then "
-    "put only the send-ready text in one ```email or ```message fence."
+    f"{DRAFT_CARD_RULE}"
 )
 
 EMAIL_DRAFT_HINT = (
@@ -208,17 +218,14 @@ PROSE_WRITING_HINT = (
     "with a name.\n"
     "- Outline markers (numbers, letters, or roman numerals) must match what the user asked for.\n"
     "- A length they ask for (~480 words) is written to.\n"
-    "A piece they will use elsewhere (a speech, a toast, a letter) goes whole in one ```copy "
-    "fence."
+    f"Then {DRAFT_CARD_RULE}"
 )
 
 COPY_DELIVERABLE_HINT = (
-    "When the user asked for an email, SMS, reply, caption, or social post they will "
-    "copy and send — not an article, paragraph, essay, letter, or translation unless "
-    "they said they will paste-send it — put ONLY the final send-ready wording inside "
-    "a fenced code block: ```email, ```message, ```sms, ```twitter, ```linkedin, "
-    "```facebook, ```instagram, or "
-    "```copy. "
+    "When the user asks you to write something for them to use (an email, a message, a "
+    "post, an essay, a speech, a letter, a bio), put ONLY the finished piece inside one "
+    "fenced card: ```email, ```message, ```sms, ```twitter, ```linkedin, ```facebook, "
+    "```instagram, or ```copy for the rest. "
     "Use one such fence by default. Use multiple only when the user explicitly requested "
     "multiple alternatives, and return exactly the requested count. "
     "Copy blocks must be ready to paste and send as-is: complete sentences, real names "
@@ -237,7 +244,7 @@ COPY_DELIVERABLE_HINT = (
     "draft it and say in one line that they can copy and send it — never refuse because you "
     "cannot send. "
     "Never use ```copy or ```text for explanations, notes, advice, comparisons, "
-    "articles, paragraphs, essays, or math/numeric final answers — those belong in "
+    "text about writing, or math/numeric final answers — those belong in "
     "plain markdown with `$...$` "
     "(pipe tables for X vs Y; bullets otherwise). Do not emit ```answer / "
     "```graph / ```geometry. "

@@ -186,9 +186,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then anything written for the user holding to the facts they gave, a corrected fact fixed everywhere and no exact word count, in the stable rules (WRITING_FACTS_RULE), a text without a letter greeting, and a speech or note to forward in a copy fence (writing.py; maya#102, #103, aisha#19, daniel#110, 2026-12-03).
-_RULES = 254
-_RULE_GRAMS = 20366
-_RULE_GRAMS_SHA = "534ca6bddbec0e69"
+# then one card rule for a piece written for the user to use, the same in every drafting hint (DRAFT_CARD_RULE; the owner's 2026-11-09 decision; daniel#110, 2026-12-03).
+_RULES = 255
+_RULE_GRAMS = 20354
+_RULE_GRAMS_SHA = "f13c4716c369cba0"
 
 
 def _rules() -> list[str]:
