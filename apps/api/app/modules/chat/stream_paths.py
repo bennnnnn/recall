@@ -36,7 +36,7 @@ from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn, th
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified
-from app.modules.chat.turn_decision import drop_read
+from app.modules.chat.turn_decision import drop_read, stop_query_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
@@ -196,11 +196,15 @@ async def run_tool_loop_path(
             read = await reply_calls.search_the_live_read(
                 settings, redis, ctx, on_status=on_status, should_cancel=should_cancel
             )
+        # Searched or not, nothing more asks the read for a query it may still be writing.
+        stop_query_read(ctx.live_read)
         # A reply that denies live facts is asked again only where the read called the
         # answer settled: with no read in time the reply held the search itself.
         if read is not None and not read.searches:
             ctx.denial_retry_tools = reply_calls.web_search_tool(settings)
         return
+    # A turn that loops never searches with the read's query.
+    stop_query_read(ctx.live_read)
     rounds = await tool_loop.run_tool_rounds(
         settings=settings,
         messages=ctx.prompt_messages,

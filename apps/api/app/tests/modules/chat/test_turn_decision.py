@@ -118,6 +118,7 @@ def test_the_instructions_ask_for_every_field_in_order() -> None:
     assert list(example) == [
         "asked",
         "query",
+        "day",
         "live",
         "subject",
         "think",
@@ -516,7 +517,8 @@ async def test_an_answer_with_no_search_stops_the_text_read(
 @pytest.mark.asyncio
 async def test_a_slow_query_keeps_the_deciders_answer(monkeypatch: pytest.MonkeyPatch) -> None:
     """A live answer waits for its query only as long as the reply waits for the read: past
-    that it comes back without one, its subject kept, and the text read stops."""
+    that it comes back without one, its subject kept, holding the text read for the search to
+    wait on (``late_query``); the text read ends within its own budget."""
     stopped = _slow_text_read(monkeypatch)
     monkeypatch.setattr(
         decider_read,
@@ -529,6 +531,11 @@ async def test_a_slow_query_keeps_the_deciders_answer(monkeypatch: pytest.Monkey
     read = await turn_decision.turn_decision_result(task, settings)
     assert read is not None and (read.subject, read.searches, read.query) == ("physics", True, "")
     await asyncio.sleep(0)
+    assert stopped == []
+    held = read._query_read
+    assert held is not None and not held.done()
+    held.cancel()
+    assert await read.late_query(1.0) is None
     assert stopped == [True]
 
 
@@ -863,3 +870,65 @@ def test_a_scans_problem_is_unseen_until_its_reading_is_confirmed(
     from app.modules.chat.stream_entry import scan_problem_unseen
 
     assert scan_problem_unseen(content) is unseen
+
+
+@pytest.mark.parametrize("zone", ["America/Los_Angeles", "Pacific/Kiritimati", None])
+def test_the_read_knows_the_users_own_day(zone: str | None) -> None:
+    """Told only the month, the read searched "San Francisco weather today" and the pages
+    held this minute's conditions and February's forecasts, never today's high and low (QA
+    walk, 2026-12-02). It is told the user's own calendar day, and a query about one day
+    names that day: the server writes its date (``_dated``)."""
+    from datetime import datetime
+
+    from app.core.timezone import resolve_timezone
+
+    system = turn_decision.decision_messages("weather today?", [], zone)[0]["content"]
+    now = datetime.now(resolve_timezone(zone))
+    assert f"{now:%A, %B} {now.day}, {now.year}." in system
+
+
+@pytest.mark.asyncio
+async def test_the_turns_read_is_told_the_users_timezone(monkeypatch: pytest.MonkeyPatch) -> None:
+    read = AsyncMock(return_value=TurnDecision(live=True))
+    monkeypatch.setattr(turn_decision, "read_decision", read)
+    task = turn_decision.start_turn_decision(
+        isolated_settings(live_read_enabled=True),
+        "weather today?",
+        recent=[],
+        timezone="Africa/Nairobi",
+    )
+    assert task is not None
+    await task
+    assert read.await_args is not None and read.await_args.kwargs["timezone"] == "Africa/Nairobi"
+
+
+@pytest.mark.parametrize(
+    ("day", "date_words"),
+    [
+        ("today", "Wednesday December 2 2026"),
+        ("tomorrow", "Thursday December 3 2026"),
+        ("saturday", "Saturday December 5 2026"),
+        ("wednesday", "Wednesday December 2 2026"),
+        ("Tuesday", "Tuesday December 8 2026"),
+    ],
+)
+def test_a_reads_query_about_a_day_is_searched_with_its_date(day: str, date_words: str) -> None:
+    """The read names the day; the server, which knows the user's calendar, dates the query
+    and keeps it from the year's filter, which dropped the undated forecast pages. Asked to
+    number the days, the read's model put this weekend five days on (2026-12-02)."""
+    from datetime import date
+
+    read = TurnDecision(live=True, query="weather in Paris", day=day)
+    dated = turn_decision._dated(read, date(2026, 12, 2))
+    assert dated is not None
+    assert dated.query == f"weather in Paris {date_words}"
+    assert dated.recent is False
+
+
+@pytest.mark.parametrize("day", [None, 0, 2, "yesterday", "next week", True])
+def test_a_read_with_no_day_is_searched_as_written(day: Any) -> None:
+    from datetime import date
+
+    read = TurnDecision.model_validate({"live": True, "query": "bitcoin price", "day": day})
+    assert read.day is None and read.recent is True
+    assert turn_decision._dated(read, date(2026, 12, 2)) == read
