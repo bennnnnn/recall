@@ -21,7 +21,7 @@ _ANSWER = "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```"
 
 
 def _read(follow: str, subject: str = "physics") -> TurnDecision:
-    return TurnDecision(live=False, subject=subject, follow=follow)
+    return TurnDecision.model_validate({"live": False, "subject": subject, "follow": follow})
 
 
 def _row(role: str, content: str) -> Any:
