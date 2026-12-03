@@ -63,6 +63,10 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
     request the server works, or a value does not stand."""
     if not reading.calculate or not reading.plain or reading.product == "none":
         return None
+    if reading.product == "goal" and any(item.name == "deposit" for item in reading.values):
+        # A monthly deposit given is savings growing ("save up: 780 a month at 4% for 24
+        # months, how much will i have"), never a goal to ask the sum of (live, 2026-12-03).
+        reading = reading.model_copy(update={"product": "savings"})
     found = product(reading.product)
     stated: dict[str, float] = {}
     proposed: list[str] = []
