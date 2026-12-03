@@ -37,7 +37,6 @@ from app.core.config import Settings
 from app.modules.chat.card_numbers import format_card_numbers
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
-from app.modules.chat.closing_values import hold_closing_values
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
 from app.modules.chat.drawing_turn import attach_drawing
 from app.modules.chat.emoji_placement import place_reply_emoji
@@ -404,10 +403,6 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     # Once the cards' numbers are final: the working's last line above a card that rounds it
     # ends on that rounding, "t = 4.82488 s ≈ 4.82 s" (owner, 2026-11-23).
     FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"card_numbers"})),
-    # Then a closing line's point that restates a card with one number wrong says the card's.
-    FinalizePass(
-        "closing_values", hold_closing_values, kind=TEXT, after=frozenset({"rounded_end"})
-    ),
     # Once every picture pass is done and every fence closed (a molecule's enrichment too):
     # what was asked and not drawn is said in one line, never stood in for (``owed_picture``).
     FinalizePass(

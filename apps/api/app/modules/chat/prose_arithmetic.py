@@ -20,7 +20,13 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from app.modules.chat.tex_arithmetic import DISPLAY_MATH, math_statement_spans, prose_only
+from app.modules.chat.tex_arithmetic import (
+    DISPLAY_MATH,
+    evaluate,
+    math_statement_spans,
+    plain_arithmetic,
+    prose_only,
+)
 
 _NUMBER = r"(?:\d+(?:\.\d+)?|½)"
 _TERM = rf"(?:[(√]\s*)*{_NUMBER}(?:\s*[)²³])*"
@@ -29,11 +35,22 @@ _OP = r"(?:[-+−×*÷/·⋅]|\s[x]\s)"
 # the tail of a longer number or a word ("v2 − 3", "1,500 − 20"), nor of a date ("2026-11").
 _SUM = re.compile(
     rf"(?<![\w.,/^\\-])(?P<left>{_TERM}(?:\s*{_OP}\s*{_TERM})+)\s*(?P<rel>=|≈)\s*"
-    rf"(?P<right>[-−]?\d+(?:\.\d+)?)(?![\d²³]|[.,]\d|[ \u00a0\u202f]\d{{3}}(?!\d)|\s*[-+−×*÷/^(√])"
+    rf"(?P<right>[-−]?\d+(?:\.\d+)?)(?![\d²³]|[.,]\d|[ \u00a0\u202f]\d{{3}}(?!\d)|\s*[-+−×*÷/^(√·⋅]|\s[x]\s)"
 )
 # What a sum in a sentence may not follow: another operator or number of the same sum
 # ("−8 + 16 + 1 = 9" is not "16 + 1 = 9").
 _ENDS_A_SUM = re.compile(rf"(?:{_OP}|[\d(√])\s*$")
+# What a sum in a sentence is not (review of #2717): a function's argument or a letter's
+# coefficient before it ("sin 30 × 2", "x 3 + 4"); a range ("pages 10-20"); a question
+# ("True or false: 7 × 8 = 54?"); a sum in a thousands-dot language ("1.500 + 500 = 2.000",
+# every decimal three places).
+_BEFORE = re.compile(r"(?:\b(?:sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt)|\b[b-zB-HJ-Z])\s*$")
+_RANGE = re.compile(r"\d-\d")
+_ASKED = re.compile(r"[^\n.!]{0,24}\?")
+_THOUSANDS_DOT = re.compile(r"\d\.\d{3}(?!\d)")
+_DECIMAL = re.compile(r"\d\.\d+")
+# A line longer than this is no sentence of working: its sums are not read.
+_LONGEST_LINE = 2000
 # A run of raised digits is one power: 2³² is 2^{32}, never (2³)².
 _POWERS = re.compile(r"[²³]+")
 _RAISED = str.maketrans({"²": "2", "³": "3"})
@@ -48,21 +65,68 @@ def _as_maths(side: str) -> str:
     return _POWERS.sub(lambda m: "^{" + m.group(0).translate(_RAISED) + "}", side)
 
 
-def _sums(reply: str) -> Iterator[tuple[str, int, str, re.Match[str]]]:
+def _sums(reply: str) -> Iterator[tuple[str, int, str, _Shifted]]:
     """Each sum in a sentence: its worked side as written, where that side starts, its
     relation and the match."""
     prose = DISPLAY_MATH.sub(lambda m: " " * len(m.group(0)), prose_only(reply))
-    for match in _SUM.finditer(prose):
+    at = 0
+    for line in prose.split("\n"):
+        if len(line) <= _LONGEST_LINE:
+            yield from _line_sums(line, at)
+        at += len(line) + 1
+
+
+def _line_sums(line: str, at: int) -> Iterator[tuple[str, int, str, _Shifted]]:
+    for match in _SUM.finditer(line):
         left, start = match["left"], match.start("left")
         # "(1000 ÷ 20 = 50)": the bracket opens the aside, not the sum.
         while left.startswith("(") and left.count("(") > left.count(")"):
             stripped = left[1:].lstrip()
             start, left = start + len(left) - len(stripped), stripped
-        if left.count("(") != left.count(")"):
+        if left.count("(") != left.count(")") or _not_a_sum(line, match):
             continue
-        if _ENDS_A_SUM.search(prose[max(0, match.start() - 3) : match.start()]):
-            continue
-        yield left, start, match["rel"], match
+        yield left, at + start, match["rel"], _Shifted(match, at)
+
+
+def _not_a_sum(line: str, match: re.Match[str]) -> bool:
+    before = line[max(0, match.start() - 8) : match.start()]
+    written = match.group(0)
+    decimals = _DECIMAL.findall(written)
+    return (
+        _ENDS_A_SUM.search(before[-3:]) is not None
+        or _BEFORE.search(before) is not None
+        or _RANGE.search(written) is not None
+        or _ASKED.match(line, match.end()) is not None
+        or (bool(decimals) and all(_THOUSANDS_DOT.fullmatch(d[-5:]) for d in decimals))
+        or _rounded_count(match)
+    )
+
+
+def _rounded_count(match: re.Match[str]) -> bool:
+    """A whole number of things a division rounds up or down to ("130 ÷ 40 = 4 buses",
+    "47 ÷ 6 = 7 boxes, with 5 left over"): a count the question needs, not its quotient."""
+    right = match["right"].replace("−", "-")
+    if "." in right or not re.search(r"[÷/]", match["left"]):
+        return False
+    plain = plain_arithmetic(_as_maths(match["left"]))
+    value = evaluate(plain) if plain is not None else None
+    return value is not None and not value.is_integer() and abs(value - int(right)) < 1
+
+
+class _Shifted:
+    """A line's match read at its place in the reply."""
+
+    def __init__(self, match: re.Match[str], at: int) -> None:
+        self._match, self._at = match, at
+
+    def __getitem__(self, group: str) -> str:
+        return self._match[group]
+
+    def start(self, group: str = "") -> int:
+        return self._at + (self._match.start(group) if group else self._match.start())
+
+    def end(self, group: str = "") -> int:
+        return self._at + (self._match.end(group) if group else self._match.end())
 
 
 def prose_statement_spans(reply: str, *, exact: bool = False) -> Iterator[tuple[str, bool, int]]:

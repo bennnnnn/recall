@@ -94,7 +94,10 @@ def _put_right(text: str, step: WrongStep, question: str) -> tuple[str, bool]:
         left_over = later - {start for start, _end in carried}
         if mode == _RESTATED and left_over:
             return text, False
-        complete = complete and not (left_over & _still_read(text))
+        # A slip in a sentence has no name to carry by: a later use left as written may
+        # be its own (review of #2717), so the step is named.
+        in_prose = any(start <= fix.start < end for start, end in prose_sum_spans(text))
+        complete = complete and not (left_over & _still_read(text)) and not (in_prose and left_over)
         edits += [(start, end, right.lstrip("-\u2212")) for start, end in carried]
     for start, end, written in sorted(set(edits), reverse=True):
         text = text[:start] + written + text[end:]

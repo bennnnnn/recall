@@ -121,3 +121,40 @@ def test_prose_slip_is_carried_into_the_sums_after_it(reply: str, fixed: str) ->
 @pytest.mark.parametrize("reply", ["So 2³² − 1 = 4294967295.", "Au total 800 + 700 = 1 500 €."])
 def test_prose_powers_and_spaced_thousands_are_read_whole(reply: str) -> None:
     assert put_right(reply, "") == (reply, None)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # Review 2 of #2717: none of these is a slip to put right.
+        "You need 130 ÷ 40 = 4 buses.",
+        "47 ÷ 6 = 7 boxes, with 5 left over.",
+        "19 ÷ 5 = 3 remainder 4",
+        "Insgesamt 1.500 + 500 = 2.000 Euro.",
+        "So sin 30 × 2 = 1.",
+        "Read pages 10-20 = 11 pages.",
+        "3 + 3 + 3 + 3 = 4 x 3.",
+        "True or false: 7 × 8 = 54?",
+    ],
+)
+def test_prose_counts_functions_ranges_questions_and_dot_thousands_stay(reply: str) -> None:
+    assert put_right(reply, "") == (reply, None)
+
+
+def test_a_prose_slip_said_again_after_it_is_named() -> None:
+    text, note = put_right("The net force is 24.5 − 8.5 = 16.5 N, so **16.5 N** is the answer.", "")
+    assert text.startswith("The net force is 24.5 − 8.5 = 16.0 N")
+    assert note is not None and note.startswith("Check this step")
+
+
+def test_a_wrong_sum_quoted_beside_its_right_value_stands() -> None:
+    reply = "Many students compute 3 + 4 × 2 = 14, but the correct answer is 11."
+    assert checked_sums(reply, "") == reply
+
+
+def test_a_long_run_of_operators_is_read_quickly() -> None:
+    import time
+
+    started = time.monotonic()
+    checked_sums("1 + " * 4000, "")
+    assert time.monotonic() - started < 1.0

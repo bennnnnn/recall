@@ -383,11 +383,6 @@ SymPy pool):
   more finely than the card. A card stands when it states another value of its part (the
   largest of several), its size without the sign, a count, the server's value, or a value
   right on the rounded numbers its own working wrote.
-- **A closing line's point** (`closing_values.py`, after `rounded_end`): a bracket set in bold
-  as the closing line's answer, with as many numbers as one card's values and equal to them
-  in all but one place, takes the card's number there ("the midpoint is **(1, −5)**" under
-  `x_m = 1, y_m = -1`); a bracket the question or the reply writes elsewhere, a plain one,
-  and a card of one name's several values (roots) are left as written.
 - **Units, never converted** (`working_units.py`). A card and its chain are compared only
   when the card writes exactly the unit the chain last wrote on one of its own parts (same unit,
   same prefix), read for certain, or neither writes one. A card in kJ under a chain in J, in
