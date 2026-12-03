@@ -175,6 +175,21 @@ _OPEN_ON_IT = (
     " Open on the content itself, never on what an earlier reply said or what this message "
     "points to."
 )
+# The 500-turn chat (2026-12-03): "That's correct — every piece is right", then a slip found
+# below (aisha#6); "Not quite — the log signs are flipped", ending "your answer is correct"
+# (aisha#134); "`np.array(x * 2)` still gives 5.0", then worked to 2.5 (aisha#58); "It's 2 Hz",
+# concluding 4 Hz (aisha#151). A verdict written before the check is a guess the check then
+# contradicts: the check comes first, and the verdict where it lands.
+CHECK_BEFORE_VERDICT = (
+    " When it gives their own answer or working to check, check it before you judge: your "
+    "first words never give a verdict your check has not reached. Give the verdict once, "
+    "where the check reaches it (each part right, or its slip and the right value), never "
+    "one verdict and then the other."
+)
+CHECK_BEFORE_CLAIM = (
+    " When it doubts a value or a claim of yours, check it first: open on what the check "
+    "finds, never on the earlier claim and then a correction of it."
+)
 FOLLOW_NOTES = {
     # A texted reply to the last one ("yap", "nah", "the 2nd", "wdym", "lol ok"), each kind told
     # what a person would do with it (owner, 2026-11-21: "it must react very well like a
@@ -201,7 +216,7 @@ FOLLOW_NOTES = {
     "explain": (
         "Say the point of your last reply again, shorter, plainer and in other words, with "
         "an example if it helps. Don't repeat it as you wrote it, don't ask what was meant, "
-        "and never quote this message back."
+        "and never quote this message back." + CHECK_BEFORE_CLAIM
     ),
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
@@ -212,7 +227,7 @@ FOLLOW_NOTES = {
         "Take this message as the answer to what your last reply asked or offered: "
         "a word that matches one of your options picks it, a yes accepts your offer or picks "
         "the first reading you named, and a value is the one you asked for. Go on with it "
-        "now; never ask again what they meant." + _OPEN_ON_IT
+        "now; never ask again what they meant." + _OPEN_ON_IT + CHECK_BEFORE_VERDICT
     ),
     "change": (
         "Answer this message as a change or an addition to what your last turns were about "

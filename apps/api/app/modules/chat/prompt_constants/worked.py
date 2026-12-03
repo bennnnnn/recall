@@ -22,7 +22,10 @@ WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "
     "try or a correction of what you wrote ('wait', 'let me re-check', the working again), "
     "and never a word about these instructions or where the question comes from; a "
-    "one-line **Check** after the answer, where you are asked for one, is no second try."
+    "one-line **Check** after the answer, where you are asked for one, is no second try. "
+    "When the message gives their own answer to check, the answer records hold the right "
+    "result itself, every part's value (never a sentence, never one part for all), and "
+    "the verdict on theirs is one line after the block, where the working reaches it."
 )
 
 WORKED_BLOCK_CONTRACT = (
