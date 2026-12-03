@@ -251,6 +251,9 @@ def test_a_card_in_powers_of_ten_ends_the_line_only_in_tex(card: str, ended: str
         ("About $250.23 \\times 10^{0}$ g.", "About $250.23 \\times 10^{0}$ g."),
         ("Not 1,250.23 g.", "Not 1,250.23 g."),
         ("So $m = 2.5 \\times 100.09 = 250.225$ g.", "So $m = 2.5 \\times 100.09 = 250.225$ g."),
+        # A check that puts the value back into the formula works with its own digits.
+        ("**Check** $4 \\times 250.225 = 1000.9$", "**Check** $4 \\times 250.225 = 1000.9$"),
+        ("Run `print(250.225)`.", "Run `print(250.225)`."),
         # A list's marker is no minus sign.
         ("- 250.225 g of calcium carbonate", "- 250 g of calcium carbonate"),
         ("| m | 250.225 g |", "| m | 250.225 g |"),

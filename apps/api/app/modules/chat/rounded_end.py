@@ -84,6 +84,9 @@ def rounded_ends(text: str) -> str:
 # What a line says before a value that is an equation's result ("= 250.225 g"): that line
 # works the value out, and a rounded result would make its equation false (review, #2710).
 _RESULT_OF = re.compile(r"=\s*(?:\\[,;! ]\s*)?[-−]?\s*(?:\\[,;! ]\s*)?$")
+# A span of maths or code that works something out (an operator or "=" beside its number):
+# its numbers are its arithmetic's, never rewritten (review of #2710).
+_WORKED_SPAN = re.compile(r"\$[^$\n]*[=+*/^×÷−-][^$\n]*\$|`[^`\n]*`")
 # A list's marker opening a line: no minus sign.
 _LIST_MARKER = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
 
@@ -113,8 +116,12 @@ def _said(line: str, card: tuple[Number, str, str | None], worked: Number) -> st
         return line
     places = card[0].places if card[0].places is not None else 0
 
+    spans = [span.span() for span in _WORKED_SPAN.finditer(line)]
+
     def said(match: re.Match[str]) -> str:
         written = match.group("number")
+        if any(start <= match.start() < end for start, end in spans):
+            return match.group(0)  # worked inside maths or code: "$3(2.3333) - 1 = 6$"
         if power_of(match) is not None or "," in written:
             return match.group(0)
         own = len(written.partition(".")[2])
