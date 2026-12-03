@@ -12,15 +12,19 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import finalize_passes
-from app.modules.chat.finalize_contracts import (
+from app.modules.chat.finalize import finalize_passes
+from app.modules.chat.finalize.finalize_contracts import (
     EVERY_OTHER,
     FALL_BACK,
     STOPPED_REPLY_PASSES,
     OnError,
 )
-from app.modules.chat.finalize_passes import FinalizePass, FinalizeState, run_finalize_passes
-from app.modules.chat.finalize_subjects import (
+from app.modules.chat.finalize.finalize_passes import (
+    FinalizePass,
+    FinalizeState,
+    run_finalize_passes,
+)
+from app.modules.chat.finalize.finalize_subjects import (
     check_math_fences,
     draw_formula_charts,
     recover_math_fences,

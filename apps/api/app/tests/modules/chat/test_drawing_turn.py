@@ -29,7 +29,7 @@ from app.modules.chat.drawing_turn import (
     attach_drawing,
     write_for_a_picture,
 )
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext

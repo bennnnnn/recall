@@ -20,7 +20,8 @@ from app.core import shutdown
 from app.core.access_tokens import create_access_token
 from app.core.config import Settings
 from app.main import create_app
-from app.modules.chat import finalize_registry, ws_limits
+from app.modules.chat import ws_limits
+from app.modules.chat.finalize import finalize_registry
 from app.modules.chat.stream_events import SERVER_RESTARTING_MESSAGE
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import redis_mock

@@ -16,7 +16,7 @@ import pytest
 from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import web_search as web_search_service
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.untrusted_media import loads_nothing, neutralize_media
 from app.tests.modules.chat.chat_test_support import turn_deps
@@ -209,7 +209,7 @@ async def test_a_later_pass_failing_keeps_the_neutralized_reply(monkeypatch) -> 
     def _boom(_text: str) -> str:
         raise RuntimeError("mermaid sanitizer failed")
 
-    monkeypatch.setattr("app.modules.chat.finalize_text.sanitize_mermaid_fences", _boom)
+    monkeypatch.setattr("app.modules.chat.finalize.finalize_text.sanitize_mermaid_fences", _boom)
     persisted = await _finalize(_EXFIL, _ctx(), TurnOutcome())
     assert "![" not in persisted
     assert "[Image: https" not in persisted

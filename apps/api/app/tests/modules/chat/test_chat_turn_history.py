@@ -9,7 +9,8 @@ import pytest
 
 from app.core.config import Settings
 from app.exceptions import ChatBusyError
-from app.modules.chat import finalize_registry, stream_entry
+from app.modules.chat import stream_entry
+from app.modules.chat.finalize import finalize_registry
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps
 
@@ -105,8 +106,12 @@ async def test_next_turn_rejects_busy_before_reading_uncommitted_history(
     )
     try:
         with (
-            patch("app.modules.chat.finalize_registry._FINALIZE_WAIT_TIMEOUT_SECONDS", 0.01),
-            patch("app.modules.chat.finalize_registry._FINALIZE_POLL_INTERVAL_SECONDS", 0.001),
+            patch(
+                "app.modules.chat.finalize.finalize_registry._FINALIZE_WAIT_TIMEOUT_SECONDS", 0.01
+            ),
+            patch(
+                "app.modules.chat.finalize.finalize_registry._FINALIZE_POLL_INTERVAL_SECONDS", 0.001
+            ),
             patch("app.modules.chat.turn_resources.reserve_turn_quota", reserve),
         ):
             kwargs = {"user_id": user.id, "chat_id": chat_id}

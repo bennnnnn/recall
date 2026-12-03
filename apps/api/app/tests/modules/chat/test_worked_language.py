@@ -13,7 +13,7 @@ from typing import Any, cast
 
 import pytest
 
-from app.modules.chat.finalize_passes import FINALIZE_PASSES
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.stream_accum import StreamAccum
 from app.modules.chat.worked_language import WORKED_WORDS, layout_language, localized_working
 from app.modules.chat.worked_render import WorkedLayout

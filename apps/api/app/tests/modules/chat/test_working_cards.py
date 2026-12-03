@@ -191,8 +191,8 @@ def test_the_note_never_lands_inside_a_card_left_open() -> None:
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_subjects import check_working
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_subjects import check_working
     from app.services.md_fence_scan import iter_fences
 
     working = "**Solution**\n\n$\\text{part} = 32$  \n$\\text{total} = 5 + 20$"
@@ -298,8 +298,8 @@ def test_check_working_holds_a_vector_size_and_drops_an_unbacked_sense() -> None
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_subjects import check_working
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_subjects import check_working
 
     moment = "**Answer (a)**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{N·m}$ (clockwise)\n```"
     reply = f"**Solution**\n\n$M = 5 \\times 0.41$\n\n{moment}\n\n" + _JUNCTION

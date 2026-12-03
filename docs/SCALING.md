@@ -25,7 +25,7 @@ Everything a turn or a request must agree on across machines lives in Redis or P
 | Daily tokens, image, voice, search and live-talk allowances, Tavily budget | Redis (`services/quota/`) | One budget per user whichever machine serves the turn |
 | Global daily spend cap (Free; Pro's higher hard cap) and each user's daily dollar ceiling | Redis `spend_musd:<date>`, `spendu:<user>:<date>` (`core/spend_counter.py`) | Every machine adds to and reads the same counters; a check reads both in one MGET |
 | One turn per chat at a time | Redis lock `chatprep:{chat}` (TTL 30 s, refreshed every 10 s) | A second send on another machine gets `busy` |
-| "Wait for the last reply to be saved" | Redis marker `chatfinal:{chat}` (`modules/chat/finalize_registry.py`) | Same machine awaits the task; another machine polls the marker (50 ms, up to 10 s) |
+| "Wait for the last reply to be saved" | Redis marker `chatfinal:{chat}` (`modules/chat/finalize/finalize_registry.py`) | Same machine awaits the task; another machine polls the marker (50 ms, up to 10 s) |
 | Memory, home, link-preview, web-search, query-embedding and follow-up caches; model health | Redis, keyed by user or query, with TTLs | Where a write must invalidate one, it bumps a Redis generation key (`core/cache_generation.py`), so every machine sees it. Memory blocks are tied to the generation read before their facts (query blocks in the key, the question-free `memblock:` blocks in the value, read with it in one MGET), so a write that commits mid-turn never leaves a stale block. Query vectors are cached packed (float32, base64, about 8 KB) for `MEMORY_QUERY_EMBED_CACHE_TTL` 300 s |
 | Memory writes | Redis lock per user (`modules/memory/locks.py`) plus Postgres row locks (user row first) | A busy lock re-enqueues the job with a backoff |
 | Background jobs | One Redis Stream `recall:jobs`, consumer group `workers` (`core/jobs/`) | Each worker has its own consumer name; entries are leased and reclaimed after 60 s idle; `jobdone:<key>` dedupe keeps a job from running twice; a failure retries later from `recall:jobs:delayed` (six attempts over about 50 minutes) before the DLQ; poison entries and timeouts go to the DLQ; the worker trims only delivered, acked entries, and `JOBS_STREAM_MAX_LEN` drops the oldest only when no worker reads for long (the queue metrics warn first) |
@@ -118,7 +118,7 @@ plugs in.
 8. **Move the finalize passes off the event loop when measurements say so**: they are text
    processing over the reply, so the SymPy pool could take them as it takes the readers. Seams:
    `core/sympy_executor.py` (the bounded, injectable pool), `core/readings.py`,
-   `modules/chat/finalize_passes.py`.
+   `modules/chat/finalize/finalize_passes.py`.
    A remote SymPy service would implement `BoundedSympyExecutor` and plug in through
    `set_sympy_executor`.
 9. **Save replies durably** if losing an unsaved reply on a machine crash matters: hand the

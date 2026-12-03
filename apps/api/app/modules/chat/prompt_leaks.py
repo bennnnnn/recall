@@ -32,7 +32,7 @@ from app.services.md_fence_scan import line_fences, map_fence_blocks
 from app.services.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 logger = logging.getLogger(__name__)
 

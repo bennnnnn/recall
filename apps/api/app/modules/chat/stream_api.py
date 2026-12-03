@@ -27,7 +27,7 @@ from app.models.orm import User
 from app.models.schemas import ChatMessageRequest, StreamStopRequest
 from app.modules.chat import stream_entry
 from app.modules.chat.client_message import UNNAMED, ClientMessageClaim, claim_client_message
-from app.modules.chat.finalize_registry import register_inflight_stream
+from app.modules.chat.finalize.finalize_registry import register_inflight_stream
 from app.modules.chat.sse_stop import SseStop
 from app.modules.chat.stream_events import (
     EXPECTED_TURN_ERRORS,

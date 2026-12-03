@@ -612,7 +612,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-22 — Finalization as an ordered list of passes; split `stream_pipeline.py` (908)
 
-- **Status:** done. `chat/finalize_passes.py` runs 20 `FinalizePass`es in one declared order, each with its `on_error`, then the reminder pass; chemistry, physics and maths each have a fence pass that recovers its own fences. The stream paths are in `chat/stream_paths.py`, and `stream_pipeline.py` (297 lines) keeps `stream_and_finalize` and registration. The function-local imports there are module imports now.
+- **Status:** done. `chat/finalize/finalize_passes.py` runs 20 `FinalizePass`es in one declared order, each with its `on_error`, then the reminder pass; chemistry, physics and maths each have a fence pass that recovers its own fences. The stream paths are in `chat/stream_paths.py`, and `stream_pipeline.py` (297 lines) keeps `stream_and_finalize` and registration. The function-local imports there are module imports now.
 - **Problem:** `enrich_final_content` (246 lines, `stream_pipeline.py:392`) is about 25 passes in
   one `try`:
   - prepare model reply
@@ -633,7 +633,7 @@ families below were found by reading the code. Two of them are verified bugs tod
   The file also holds the instant-reply path, the tool-loop path, the token stream, finalize
   registration and terminal-image finalize.
 - **Change** (after ES-03):
-  - `chat/finalize_passes.py`: `FinalizePass(name, run, on_error)` in one declared order, with
+  - `chat/finalize/finalize_passes.py`: `FinalizePass(name, run, on_error)` in one declared order, with
     per-pass timing and logging. Subject fence passes register from each subject's `fence.py`.
   - `chat/stream_paths.py` (instant reply, tool loop, LLM stream)
   - `stream_pipeline.py` keeps `stream_and_finalize` and registration.

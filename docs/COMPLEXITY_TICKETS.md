@@ -134,7 +134,7 @@ then the most recently changed. Still open: done to-dos are never deleted.
 | DB-5 | `modules/chat/turn_load.py:87`; `compaction.py` (`message_count`, `messages_page(offset=…)`) | `COUNT(*)` of the chat on every turn once the 20-row window is full; the compress job counts again and pages with OFFSET | keep `message_count` on `chats` (increment in finalize), or anchor by a `(created_at, id)` cursor |
 | DB-6 | `modules/conversation/chunks_repository.py:78-90` (`prune_beyond_window`) | `ORDER BY created_at DESC OFFSET 2000` on every `message_index` job; the `(user_id, created_at)` index lacks `id`, so ~2000 heap fetches | read the cutoff with `OFFSET 2000 LIMIT 1`, delete `created_at < cutoff`; or prune every Nth turn |
 | DB-7 | `modules/notifications/push.py:332`, `modules/todos/due_reminders.py:228` | one UPDATE per delivered to-do, plus a `session.get(User)` per recurring one (a fresh session, so a real SELECT); ~200 round trips per 100-message Expo chunk, on the hour | **Done:** a chunk's pushes are marked in two statements (one stamps the one-off to-dos, one moves the recurring ones) after one read of their users' zones (`todos.mark_reminders_pushed`) |
-| DB-8 | `modules/chat/finalize_registry.py:173` | waiting for the previous turn's finalize runs `EXISTS` every 50 ms for up to 10 s: up to 200 Upstash commands per wait | exponential backoff, or BLPOP on a completion key |
+| DB-8 | `modules/chat/finalize/finalize_registry.py:173` | waiting for the previous turn's finalize runs `EXISTS` every 50 ms for up to 10 s: up to 200 Upstash commands per wait | exponential backoff, or BLPOP on a completion key |
 
 ### DB-9..DB-15 — Read, low
 

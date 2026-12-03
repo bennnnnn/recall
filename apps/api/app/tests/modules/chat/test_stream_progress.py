@@ -138,7 +138,7 @@ async def test_a_quick_step_sends_no_clearing_status() -> None:
 
 @pytest.mark.asyncio
 async def test_a_slow_answer_photo_is_its_own_phase_and_is_cleared() -> None:
-    from app.modules.chat.finalize_text import attach_answer_photo
+    from app.modules.chat.finalize.finalize_text import attach_answer_photo
 
     statuses = Statuses()
 

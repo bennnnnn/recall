@@ -18,9 +18,13 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat import finalize_passes
-from app.modules.chat.finalize_contracts import TEXT
-from app.modules.chat.finalize_passes import FinalizePass, FinalizeState, run_finalize_passes
+from app.modules.chat.finalize import finalize_passes
+from app.modules.chat.finalize.finalize_contracts import TEXT
+from app.modules.chat.finalize.finalize_passes import (
+    FinalizePass,
+    FinalizeState,
+    run_finalize_passes,
+)
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace

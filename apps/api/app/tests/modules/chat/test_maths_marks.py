@@ -91,8 +91,8 @@ def test_the_finalize_passes_use_the_marks() -> None:
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_text import normalize_prose
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_text import normalize_prose
 
     state = SimpleNamespace(text="So $r = 6% p.a.$ here.")
     assert "6\\%\\ \\text{p.a.}" in normalize_prose(cast(FinalizeState, state))
@@ -102,8 +102,8 @@ def test_a_span_the_phone_shows_as_prose_is_left_and_words_join_after_upright() 
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_text import normalize_prose
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_text import normalize_prose
 
     prose = "$Mass of N = 28 g and mass of O = 32 g$"
     assert tidied_maths_marks(prose) == prose

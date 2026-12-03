@@ -49,7 +49,7 @@ from app.modules.chat.stream_status import announced_if_slow
 from app.services.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 logger = logging.getLogger(__name__)
 

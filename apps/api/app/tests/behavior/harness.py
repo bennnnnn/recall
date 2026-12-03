@@ -42,7 +42,7 @@ from app.modules.chat.decision.posed_read import PosedChange, PosedPick
 from app.modules.chat.decision.referent_read import ContinuationPick, ReferentPick, read_referent
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import app_draws, read_asks
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.json_output import JSON_OUTPUT_HINT
 from app.modules.chat.model_routing import choice as model_choice
 from app.modules.chat.model_routing.route import last_user_turn

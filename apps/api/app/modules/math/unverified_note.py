@@ -3,7 +3,7 @@ tidies every reply: curly apostrophes become straight ones, a run of blank lines
 one, and the ends are stripped.
 
 ``tidy_and_drop_unverified_math_note`` runs on every reply, on the event loop
-(``chat/finalize_subjects.tidy_and_drop_unverified_notes``, trace name
+(``chat/finalize/finalize_subjects.tidy_and_drop_unverified_notes``, trace name
 ``unverified_notes``); ``math.fence`` exports it.
 """
 

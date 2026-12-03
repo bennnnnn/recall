@@ -43,7 +43,7 @@ from app.modules.chat.emoji_placement import place_reply_emoji
 from app.modules.chat.emoji_repeat import repeated_emoji_pass
 from app.modules.chat.evaluated_end import end_on_values
 from app.modules.chat.figure_turn import attach_figure
-from app.modules.chat.finalize_contracts import (
+from app.modules.chat.finalize.finalize_contracts import (
     CARD_PASSES,
     EFFECT,
     EVERY_OTHER,
@@ -56,14 +56,14 @@ from app.modules.chat.finalize_contracts import (
     PassKind,
     fences_pass,
 )
-from app.modules.chat.finalize_money import attach_money_card
-from app.modules.chat.finalize_parts import (
+from app.modules.chat.finalize.finalize_money import attach_money_card
+from app.modules.chat.finalize.finalize_parts import (
     add_settings_card,
     attach_reply_picture,
     divide_request_sections,
     place_pictures_by_part,
 )
-from app.modules.chat.finalize_subjects import (
+from app.modules.chat.finalize.finalize_subjects import (
     CHEMISTRY_ENRICH,
     check_math_fences,
     check_working,
@@ -83,7 +83,7 @@ from app.modules.chat.finalize_subjects import (
     tidy_and_drop_unverified_notes,
     uncaptioned,
 )
-from app.modules.chat.finalize_text import (
+from app.modules.chat.finalize.finalize_text import (
     add_search_sources,
     attach_answer_photo,
     close_open_fences,
@@ -96,7 +96,7 @@ from app.modules.chat.finalize_text import (
     settle_clarify,
     strip_recipient_placeholders,
 )
-from app.modules.chat.finalize_todos import apply_todo_pass
+from app.modules.chat.finalize.finalize_todos import apply_todo_pass
 from app.modules.chat.formal_turn import attach_formal
 from app.modules.chat.generic_closer import strip_generic_closer
 from app.modules.chat.json_output import check_requested_json

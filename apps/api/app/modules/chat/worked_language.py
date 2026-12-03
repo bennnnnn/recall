@@ -27,7 +27,7 @@ from app.modules.chat.reply_language import message_reply_language
 from app.services.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
 
 # The server's words for a worked layout, by app language. "{symbol}" is the unknown's maths.

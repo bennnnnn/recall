@@ -49,7 +49,7 @@ from app.services.workout import REQUIRED_PATTERN
 
 if TYPE_CHECKING:
     from app.core.config import Settings
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # A heading, a list item or a bold label paragraph: its marker, then the text it leads.
 _LABELLED = re.compile(r"^(?P<lead>\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(?P<body>.*)$")

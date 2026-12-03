@@ -18,7 +18,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules import web_search as web_search_service
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.physics.reply_policy import PHYSICS_SHORT_HINT
@@ -205,7 +205,7 @@ async def test_enrichment_failure_never_persists_a_forged_marker(
         deps.todos.read_back = AsyncMock(side_effect=RuntimeError("db"))
     else:
         monkeypatch.setattr(
-            "app.modules.chat.finalize_text.sanitize_mermaid_fences",
+            "app.modules.chat.finalize.finalize_text.sanitize_mermaid_fences",
             MagicMock(side_effect=RuntimeError("sanitizer")),
         )
     reply = "Done.\n\n```answer\nverified: true\nx = 7\n```"

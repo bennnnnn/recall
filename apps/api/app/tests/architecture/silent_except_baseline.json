@@ -22,7 +22,7 @@
   "modules/attachments/lifecycle.py": 2,
   "modules/attachments/ocr.py": 1,
   "modules/chat/chart_loose.py": 1,
-  "modules/chat/finalize_registry.py": 4,
+  "modules/chat/finalize/finalize_registry.py": 4,
   "modules/chat/prompt_builder.py": 1,
   "modules/chat/prompt_memory.py": 1,
   "modules/chat/stream_api.py": 1,
