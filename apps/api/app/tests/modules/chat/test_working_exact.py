@@ -18,6 +18,8 @@ from app.modules.chat.worked.working_units import conversions, quantity_unit, un
     ("reply", "question", "expected"),
     [
         ("$98.1 \\times 0.8660$", "θ = 30°", {"0.8660": math.cos(math.radians(30))}),
+        # By size: cos 150°'s minus written on another factor (S1-1 keeps it explicit).
+        ("$-98.1 \\times 0.8660$", "θ = 150°", {"0.8660": abs(math.cos(math.radians(150)))}),
         ("$\\frac{98}{1.732}$", "at 60° to the ground", {"1.732": math.tan(math.radians(60))}),
         ("$\\frac{171.5}{1.732}$ for $\\frac{171.5}{\\sqrt{3}}$", "", {"1.732": math.sqrt(3)}),
         ("$2 \\times 3.142$ for $2\\pi$", "", {"3.142": math.pi}),
