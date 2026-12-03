@@ -9,6 +9,17 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+# A card's options are what the learner picks between: each bare, so none does the working.
+# "Teach me how to subtract fractions" asked "What is 7/10 - 1/5?" with the option "6/10 in
+# lowest terms is 3/5", a step of the working beside three bare fractions (QA walk, iPhone SE,
+# 2026-12-02). Said once, for a lesson's card and a practice set's alike.
+QUIZ_OPTIONS_BARE = (
+    "Each option is a bare answer of the kind the question asks for (a value with its unit, "
+    "a word, a short phrase, a line of code), all of one form: never working, a reason or a "
+    "sentence that reaches it (`12 m/s`, never `24 ÷ 2 = 12 m/s`); statements only when the "
+    "question asks which statement is true. "
+)
+
 QUIZ_FORMAT_HINT = (
     "Each question (multiple choice, true/false or a flashcard) is its "
     "own ```quiz card the app lets them answer and check: ```quiz alone on its line, the "
@@ -16,7 +27,8 @@ QUIZ_FORMAT_HINT = (
     "card holds it.\n"
     '- Multiple choice: {"label": "Question 1", "question": "...", "options": ["...", '
     '"...", "...", "..."], "answer": <0-based index of the right option>, "explanation": '
-    '"<why, in one or two sentences>"}; make the wrong options real mistakes.\n'
+    '"<why, in one or two sentences>"}; make the wrong options real mistakes. '
+    f"{QUIZ_OPTIONS_BARE}\n"
     '- True/false: the same with "options": ["True", "False"].\n'
     '- Flashcard: {"label": "Card 1", "question": "<the front>", "explanation": "<the '
     'back>"} with no options; the app shows the back when they tap Show answer.\n'

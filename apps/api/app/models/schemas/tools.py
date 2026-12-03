@@ -17,7 +17,10 @@ class WebSearchToolInput(BaseModel):
         default=True,
         description=(
             "Only pages from the last year are searched, for how things stand now. false "
-            "only for a question about the past (an earlier year, a historical event)"
+            "for a question about the past (an earlier year, a historical event), and when "
+            "the query names the dates of the days it asks about: the dates keep the results "
+            "to those days, and the pages that forecast a day carry no date, which this "
+            "filter drops"
         ),
     )
 
