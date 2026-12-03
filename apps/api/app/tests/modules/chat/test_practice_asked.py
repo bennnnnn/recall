@@ -342,3 +342,13 @@ async def test_every_card_of_a_set_asked_before_gets_its_own_fresh_one(
         ]
     )
     assert [card.label for card in practice_cards(out)] == ["Q1", "Q2"]
+
+
+@pytest.mark.asyncio
+async def test_a_card_shown_again_in_another_order_is_still_a_repeat(calls: _Calls) -> None:
+    """Saved cards are shuffled (``quiz_hold``): a repeat in the model's own order is the same
+    card (review of #2745)."""
+    listed = PracticeCard("", _MG, ("25", "12", "13"), 2, "").line
+    reply = f"Here it is again\n\n{_card(_MG)}"
+    [card] = practice_cards(await hold_new_practice(_state(reply, (listed,))))
+    assert card.question == _FRESH["question"]

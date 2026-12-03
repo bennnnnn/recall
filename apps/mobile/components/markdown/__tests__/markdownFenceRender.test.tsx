@@ -480,14 +480,14 @@ describe("server-owned fences while the reply streams", () => {
     expect(toJSON()).not.toBeNull();
   });
 
-  it.each(["simulation", "chem_scene", "molecule3d", "geometry", "graph", "arithmetic", "calculator"] as const)(
+  it.each(["simulation", "chem_scene", "molecule3d", "geometry", "graph", "arithmetic", "calculator", "quiz"] as const)(
     "the registry holds %s while streaming",
     (id) => {
       expect(isHeldWhileStreaming(id)).toBe(true);
     },
   );
 
-  it.each(["answer", "chart", "mermaid", "chemistry", "quiz"] as const)(
+  it.each(["answer", "chart", "mermaid", "chemistry"] as const)(
     "the registry draws %s while streaming",
     (id) => {
       expect(isHeldWhileStreaming(id)).toBe(false);

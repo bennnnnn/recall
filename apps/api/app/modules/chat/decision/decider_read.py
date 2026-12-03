@@ -59,6 +59,9 @@ SEEN_AT = 0.65
 STEPS_AT = 0.6
 # Named real things to look up (``NAMES_QUESTION``): picked on the names-need corpus.
 NAMES_AT = 0.5
+# The place asked about is named (``PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
+# the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
+PLACE_AT = 0.5
 # How long the turn's read waits for the work question's call once its own is in: both
 # start together and answer in about 0.33 s. The cards' call is waited for as long as the
 # read's own budget allows (and the reply waits no longer than ``live_read_wait_seconds``
@@ -299,9 +302,33 @@ NAMES_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     }
 )
 
-# The layout questions, asked together in one call beside the turn's read.
+# Whether the message, or the chat before it, names the place it asks about, so a nearby ask
+# with no location to search from needs none (``instant_by_read``). A word rule read a place
+# only by its capital letter: "Best nursing schools in ohio?", the app's own follow-up chip,
+# and "a cheap oil change near east point" got "I don't have your location yet" (500-turn
+# chat test, 2026-12-03). Asked in the layout questions' call, as the names question is, so
+# it costs no call and no wait. Measured on ``place_named_corpus.json``
+# (``tests/behavior/place_named_eval.py``).
+PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
+    {
+        "place": {
+            "type": "noul",
+            "instructions": (
+                "Does the user's last message name the place its answer is about, in any "
+                "spelling or case (a city, state, country, neighbourhood, street, postcode or "
+                "venue), or point back with there or that place to one the conversation named? "
+                "Near me, nearby, here, around me, close by, my area and where am I mean where "
+                "the user is now: not a named place, whatever places the conversation "
+                "mentioned."
+            ),
+        }
+    }
+)
+
+# The layout questions, and the place question, asked together in one call beside the turn's
+# read.
 LAYOUT_QUESTIONS: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {**STEPS_QUESTION, **NAMES_QUESTION}
+    {**STEPS_QUESTION, **NAMES_QUESTION, **PLACE_QUESTION}
 )
 
 
@@ -526,6 +553,8 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "steps": _yes(get("steps", "noul"), STEPS_AT),
         # None (unasked or late): the rules alone ask for the names' links.
         "names": _yes(get("names", "noul"), NAMES_AT),
+        # None (unasked or late): the word rules say whether a place is named.
+        "place": _yes(get("place", "noul"), PLACE_AT),
     }
 
 
@@ -542,10 +571,10 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names), and with ``lesson`` the questions about the last reply's
-    cards (``lesson_questions``), go in calls of their own begun beside it: the
-    Decider weighs one call's questions together. Each ends when the read does, whatever ends it (an answer,
-    a failure, the reply's wait, a Stop)."""
+    ``ask_steps`` the layout questions (steps, names, place), and with ``lesson`` the
+    questions about the last reply's cards (``lesson_questions``), go in calls of their own
+    begun beside it: the Decider weighs one call's questions together. Each ends when the read
+    does, whatever ends it (an answer, a failure, the reply's wait, a Stop)."""
     from app.gateways.decider_gateway import decide
     from app.gateways.llm_spend import meter_reported_cost
 

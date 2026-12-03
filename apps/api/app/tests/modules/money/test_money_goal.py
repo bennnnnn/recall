@@ -188,3 +188,38 @@ def test_a_goal_that_asks_how_long_is_left_to_the_reply() -> None:
     line = "i have 1800 rn and i want like a 6000 used car. how long till i can buy it"
     reading = _goal([line], ("goal", 6000, "6000"), ("start", 1800, "1800"))
     assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_a_monthly_deposit_read_as_a_goal_is_savings_growing() -> None:
+    """Live, 2026-12-03, after #2753: "save up … 780 a month at 4% for 24 months, how much
+    will i have" was read as a goal with no sum, and the reply asked what the user saves
+    toward. A deposit given is savings: its card works what the deposits grow to."""
+    line = "i want to save up. if i put 780 a month at 4% for 24 months how much will i have"
+    reading = _goal(
+        [line],
+        ("deposit", 780, "780 a month"),
+        ("rate", 4, "at 4%"),
+        ("months", 24, "for 24 months"),
+    )
+    request = checked_request(reading, Chat(user_lines=[line], replies=[]))
+    assert request is not None and request.product.key == "savings"
+    assert request.values == {"deposit": 780, "rate": 4, "years": 2}
+
+
+def test_a_goal_named_beside_a_deposit_stays_a_goal() -> None:
+    """Review of #2758: "how long till i can buy it" with a goal and a deposit is no savings
+    card of 10 years; the goal reading with no term goes to the reply."""
+    line = (
+        "i have 1800 and want a 6000 car, i can put 300 a month aside, how long till i can buy it"
+    )
+    reading = _goal(
+        [line], ("goal", 6000, "6000"), ("start", 1800, "1800"), ("deposit", 300, "300 a month")
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_a_deposit_with_no_term_asks_how_long() -> None:
+    """Review of #2758: "300 a month aside for a car, how long" is no 10-year savings card."""
+    line = "i can put 300 a month aside for a car, how long till i can buy it"
+    reading = _goal([line], ("deposit", 300, "300 a month"))
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
