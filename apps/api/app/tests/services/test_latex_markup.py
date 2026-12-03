@@ -86,3 +86,10 @@ def test_a_hostile_paste_of_braces_reads_in_linear_time(hostile: str) -> None:
     start = time.perf_counter()
     without_markup(hostile)
     assert time.perf_counter() - start < 0.5
+
+
+def test_a_question_reads_only_its_own_greek_letters() -> None:
+    # The question reader's Greek set is narrower than the follow-ups' (``_READ_GREEK``):
+    # Γ stays as written until the two are aligned.
+    assert without_markup(r"\(\alpha = 5\)") == "α = 5"
+    assert without_markup(r"\(\Gamma = 5\)") == r"\Gamma = 5"

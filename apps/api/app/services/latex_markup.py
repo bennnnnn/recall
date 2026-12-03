@@ -46,8 +46,9 @@ _WRAPPERS = frozenset(
 # Commands that space or size, and the bracket commands that only size a bracket.
 _SPACES = {",": " ", ";": " ", ":": " ", " ": " ", "!": "", "quad": " ", "qquad": " "}
 _DROPPED = frozenset({"left", "right", "big", "Big", "bigg", "Bigg", "displaystyle"})
-# Every Greek letter by its command, as its glyph: the one command-to-glyph table (follow-up
-# questions read them all). Reading a question, the readers take those in ``_READ_GREEK``.
+# Every Greek letter by its command, as its glyph (follow-up questions read them all; reading
+# a question, the readers take those in ``_READ_GREEK``). ``math/reading`` keeps an ordered
+# list of its own, a bare ``\circ`` being composition there.
 GREEK_LETTERS = dict(
     zip(
         (
