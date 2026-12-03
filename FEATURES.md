@@ -953,8 +953,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `memory_inject_max_chars`. Similarity bar `memory_min_similarity` (0.28, measured by
   `app/tests/behavior/memory_recall_eval.py --large`); a fact with no vector needs a word in
   common with the question. Scopes (`get_memory_block(scope=…)`): by query; with the profile
-  page (career, "what's my job?"); everything ("what do you know about me", private facts
-  included); **work** (programming and "my app / my backend" turns: the tech-stack page and
+  page (career, "what's my job?"); everything (a line that asks what Recall knows about the
+  user, in any words: the phrase rule, or the Decider's self read beside the turn's read,
+  `modules/chat/decision/self_read.py`; every fact, private ones included, up to
+  `memory_self_max_chars` (12000), with the past-chat snippets about them); **work** (programming and "my app / my backend" turns: the tech-stack page and
   what the user builds, no query embed); **ambient** (any other turn but a greeting or
   homework, "what job do i do again": a small store whole, of a large one the profile page,
   no query embed). An embed timeout
