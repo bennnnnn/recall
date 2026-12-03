@@ -5,8 +5,8 @@
  * calculation row. docs/fixtures/presentation_cases.json holds both sides to
  * the same output.
  *
- * The phone presents only what the server has not: the text still streaming,
- * and rows saved before SERVER_PRESENTATION_CUTOVER.
+ * The phone presents only what the server has not: the text still streaming.
+ * Every saved row was presented by the server before it was saved.
  */
 
 import { layoutCalculations } from "@/lib/markdown/calculationLayout";
@@ -22,33 +22,6 @@ import { holdBackPendingTableHeader } from "@/lib/markdown/streamTableHold";
 import { normalizeImplicitMath } from "@/lib/math/normalizeImplicit";
 import { currencyDollarAt } from "@/lib/math/proseDollars";
 import { unfinishedFormulaAt } from "@/lib/math/streaming";
-import { isServerId } from "@/lib/serverId";
-
-/**
- * Assistant rows saved from this instant on were presented by the API with
- * the contract the corpus holds, so the phone shows them as saved.
- *
- * The finalize path first presented a saved reply in #1525 (07f46a28,
- * 2026-09-28). The contract changed on both sides after that: currency
- * dollars (d3df9cc0, 2026-10-04), REPL transcripts (9d125106, 2026-10-14),
- * inline code beside maths (9d95f5bd / 3e4aa89b, 2026-10-15), and ES-06
- * (2026-10-16: display formulas, price tiers, letters in every script,
- * live-talk rows). API deploys are manual and not in git, so the cut-over is
- * a month after the last change. Older rows are presented here, as before. A
- * rule change that must reach rows the server saved moves this date.
- */
-export const SERVER_PRESENTATION_CUTOVER = Date.parse("2026-11-16T00:00:00Z");
-
-/** True for a saved row (a server id, not `streaming` or `streamed-…`) that
- * the server presented before saving it. */
-export function isServerPresentedRow(row: {
-  id: string;
-  created_at: string;
-}): boolean {
-  if (!isServerId(row.id)) return false;
-  const created = Date.parse(row.created_at);
-  return Number.isFinite(created) && created >= SERVER_PRESENTATION_CUTOVER;
-}
 
 /** `workedAbove`: the text is a later part of a worked reply (`separateLeadLines`). */
 export function presentAssistantMarkdown(text: string, workedAbove = false): string {

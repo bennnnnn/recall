@@ -4,8 +4,7 @@ import { useAssistantMessageContent } from "@/features/chat/hooks/useAssistantMe
 import type { Message } from "@/lib/api";
 
 const SAVED_ID = "0192f5c4-6f1e-7c3a-9a55-0c2f3e4d5a6b";
-const AFTER_CUTOVER = "2026-12-01T10:00:00.000000Z";
-const BEFORE_CUTOVER = "2026-10-01T10:00:00.000000Z";
+const SAVED_AT = "2026-12-01T10:00:00.000000Z";
 
 function row(id: string, createdAt: string): Message {
   return {
@@ -35,30 +34,30 @@ async function presented(
 
 describe("useAssistantMessageContent markdownPresented", () => {
   it("is true for a reply the server presented and saved", async () => {
-    expect(await presented(row(SAVED_ID, AFTER_CUTOVER))).toBe(true);
+    expect(await presented(row(SAVED_ID, SAVED_AT))).toBe(true);
   });
 
-  it("is false for a reply saved before the cut-over, so the phone presents it", async () => {
-    expect(await presented(row(SAVED_ID, BEFORE_CUTOVER))).toBe(false);
+  it("is true for any saved reply, however old: the server presents every row it saves", async () => {
+    expect(await presented(row(SAVED_ID, "2026-10-01T10:00:00.000000Z"))).toBe(true);
   });
 
   it("is false while the draft streams and for a locally kept stopped reply", async () => {
-    expect(await presented(row("streaming", AFTER_CUTOVER), { liveContent: "Turn at**40" })).toBe(
+    expect(await presented(row("streaming", SAVED_AT), { liveContent: "Turn at**40" })).toBe(
       false,
     );
-    expect(await presented(row(SAVED_ID, AFTER_CUTOVER), { liveContent: "Turn at**40" })).toBe(
+    expect(await presented(row(SAVED_ID, SAVED_AT), { liveContent: "Turn at**40" })).toBe(
       false,
     );
-    expect(await presented(row("streamed-1798761600000", AFTER_CUTOVER))).toBe(false);
+    expect(await presented(row("streamed-1798761600000", SAVED_AT))).toBe(false);
   });
 
   it("is false for the reply that just streamed in, so it stays as it was drawn", async () => {
-    const streamedHere = { ...row(SAVED_ID, AFTER_CUTOVER), renderKey: "stream-1798761600000" };
+    const streamedHere = { ...row(SAVED_ID, SAVED_AT), renderKey: "stream-1798761600000" };
     expect(await presented(streamedHere)).toBe(false);
   });
 
   it("is false for the user's own message", async () => {
-    expect(await presented(row(SAVED_ID, AFTER_CUTOVER), { isUser: true })).toBe(false);
+    expect(await presented(row(SAVED_ID, SAVED_AT), { isUser: true })).toBe(false);
   });
 });
 
@@ -66,7 +65,7 @@ describe("useAssistantMessageContent old reminder card", () => {
   const card = '```reminder_proposal\n{"proposal_id":"p1","items":[]}\n```';
 
   async function shown(content: string) {
-    const message: Message = { ...row(SAVED_ID, AFTER_CUTOVER), content };
+    const message: Message = { ...row(SAVED_ID, SAVED_AT), content };
     const { result } = await renderHook(() =>
       useAssistantMessageContent({ message, layoutFrozen: false, isGenerating: false, isUser: false }),
     );
