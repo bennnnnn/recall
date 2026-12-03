@@ -22,7 +22,7 @@ import re
 
 from app.modules.chat.tex_arithmetic import change_of_base, evaluate, plain_arithmetic
 from app.services.answer_fence import answer_header_and_value
-from app.services.rounding_rule import RULE, Precision, number_latex
+from app.services.rounding_rule import RULE, Precision, number_latex, without_form
 
 # Two values of one card: "x = 2 \text{ or } x = -3".
 _OR = re.compile(r"\s*\\text\s*\{\s*or\s*\}\s*")
@@ -49,7 +49,7 @@ def _value(tex: str) -> float | None:
 def with_asked_decimals(body: str, precision: Precision) -> str:
     """``body`` with each exact value followed by its decimal in ``precision``, or as it
     was (the module docstring)."""
-    if precision == RULE or precision.unrounded or precision.data:
+    if without_form(precision) == RULE or precision.unrounded or precision.data:
         return body
     headers, value = answer_header_and_value(body)
     if not value or "\n" in value:

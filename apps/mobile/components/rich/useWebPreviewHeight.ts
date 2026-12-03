@@ -5,6 +5,11 @@
  * `{ kind: "<page>-error", message }` when it cannot draw; the card follows
  * `rules` (grow-only, capped, expandable). A page that cannot draw is a refused
  * fence: Sentry hears its id and `draw_failed`, never the page's message.
+ *
+ * An inline card never scrolls up and down: the WebView is as tall as its whole page
+ * (`frameHeight`) and the card shows `height` of it, clipping the rest. A page taller than
+ * its WebView scrolled inside the card, and a tall diagram kept every vertical swipe from
+ * the chat (QA walk, iPhone SE, 2026-12-02).
  */
 import { useCallback, useRef, useState } from "react";
 
@@ -43,6 +48,7 @@ export function useWebPreviewHeight({
   const maxHeight = expanded ? policy.maxExpanded : policy.max;
   const height = Math.min(previewHeight, maxHeight);
   const clipped = rules.isClipped(reportedHeight, height);
+  const frameHeight = Math.max(height, Math.ceil(reportedHeight));
 
   const onMessage = useCallback((event: { nativeEvent: { data?: string } }) => {
     try {
@@ -79,5 +85,5 @@ export function useWebPreviewHeight({
     });
   }, [reportedHeight, rules]);
 
-  return { expanded, height, clipped, wide, renderError, onMessage, toggleExpanded };
+  return { expanded, height, frameHeight, clipped, wide, renderError, onMessage, toggleExpanded };
 }

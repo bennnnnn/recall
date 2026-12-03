@@ -31,12 +31,8 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chat.tex_arithmetic import (
-    masked,
-    math_statement_spans,
-    plain_arithmetic,
-    prose_only,
-)
+from app.modules.chat.prose_arithmetic import prose_sum_spans, statement_spans
+from app.modules.chat.tex_arithmetic import masked, plain_arithmetic, prose_only
 from app.modules.chat.working_check import (
     NAME,
     OPERATOR,
@@ -98,7 +94,10 @@ def _put_right(text: str, step: WrongStep, question: str) -> tuple[str, bool]:
         left_over = later - {start for start, _end in carried}
         if mode == _RESTATED and left_over:
             return text, False
-        complete = complete and not (left_over & _display_starts(text))
+        # A slip in a sentence has no name to carry by: a later use left as written may
+        # be its own (review of #2717), so the step is named.
+        in_prose = any(start <= fix.start < end for start, end in prose_sum_spans(text))
+        complete = complete and not (left_over & _still_read(text)) and not (in_prose and left_over)
         edits += [(start, end, right.lstrip("-\u2212")) for start, end in carried]
     for start, end, written in sorted(set(edits), reverse=True):
         text = text[:start] + written + text[end:]
@@ -145,8 +144,13 @@ def _later_uses(text: str, fix: Fix) -> set[int]:
     return {match.start() for match in _standalone(fix.number).finditer(shown, fix.end)}
 
 
-def _display_starts(text: str) -> set[int]:
-    return {index for block in _DISPLAY.finditer(masked(text)) for index in range(*block.span())}
+def _still_read(text: str) -> set[int]:
+    """Where a number left as written is still read: display maths and a sum in a sentence
+    whose side is rewritten to be read (² or √), which the carry does not reach."""
+    blocks = [block.span() for block in _DISPLAY.finditer(masked(text))]
+    return {
+        index for start, end in [*blocks, *prose_sum_spans(text)] for index in range(start, end)
+    }
 
 
 def _unit_after(after: str) -> str:
@@ -164,7 +168,7 @@ def _carry_edits(text: str, fix: Fix, name: str, mode: str) -> list[tuple[int, i
     edits: list[tuple[int, int]] = []
     pattern = _standalone(fix.number)
     everywhere = mode == _ALL
-    for segment, _follows, at in math_statement_spans(text):
+    for segment, _follows, at in statement_spans(text, exact=True):
         if at < fix.end:
             continue
         parts, starts = statement_parts(segment, at)

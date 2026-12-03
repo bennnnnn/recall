@@ -30,10 +30,10 @@ _VALUE = re.compile(
 )
 
 
-def listed_values(value: str) -> bool:
+def listed_values(value: str, *, named: bool = False) -> bool:
     """``value`` is a list of values, each a number or a vector's components, at least one
-    of them a vector or a second value. A sum of money is no such list: it stays to the cent
-    as written."""
+    of them a vector or a second value, or (``named``: the card named it, "\\bar{x} = ") one
+    bare number. A sum of money is no such list: it stays to the cent as written."""
     from app.services.subjects.registry import MONEY
 
     text = _BRACKETS.sub(" ", plain_text(_UNIT_VECTOR.sub(" ", value)))
@@ -43,6 +43,8 @@ def listed_values(value: str) -> bool:
         return False
     if any(match["unit"] and MONEY.names_currency(match["unit"]) for match in read if match):
         return False
+    if named and len(pieces) == 1 and _BARE.fullmatch(pieces[0]):
+        return True
     return len(pieces) > 1 or _UNIT_VECTOR.search(value) is not None
 
 

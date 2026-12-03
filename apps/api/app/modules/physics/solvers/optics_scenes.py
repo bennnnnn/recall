@@ -214,7 +214,11 @@ def optics_scene(
     op: str, p: dict[str, float], given: dict[str, float], unit: str, value: float
 ) -> list[SimulationBlockSpec]:
     """The picture for one optics answer, or nothing for one with no geometry."""
-    if op == "image_distance":
+    # An image's place and size asked together: the same picture, for a converging element
+    # (``extractors.optics_image``).
+    if op == "image_place_and_size" and given.get("diverging") == 1.0:
+        return []
+    if op in ("image_distance", "image_place_and_size"):
         shown = unit if unit in ("cm", "mm") else "m"
         u, f = (given["d_obj"], given["focal"]) if shown != "m" else (p["d_obj"], p["focal"])
         if given.get("mirror"):

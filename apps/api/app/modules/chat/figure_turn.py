@@ -203,7 +203,9 @@ def _figure_wanted(
     maths shape left to the figure was drawn by no one (review)."""
     decision = settled_result(read)
     subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
-    if decision is None or subject is None:
+    # A practice problem is the student's to picture: the earlier problem's figure, drawn
+    # under it, showed the old values (``practice_offer``).
+    if decision is None or subject is None or decision.follow == "practice":
         return None
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the

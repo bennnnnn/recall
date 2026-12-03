@@ -35,7 +35,7 @@ export function ChartBlock({ content }: Props) {
   const { t } = useTranslation();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const [viewWidth, setViewWidth] = useState(0);
-  const { expanded, height, clipped, renderError, onMessage, toggleExpanded } =
+  const { expanded, height, frameHeight, clipped, renderError, onMessage, toggleExpanded } =
     useWebPreviewHeight({
       rules: CHART_PREVIEW_HEIGHT,
       page: "chart",
@@ -106,10 +106,9 @@ export function ChartBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              style={[s.webview, { height, width: viewWidth > 0 ? viewWidth : 320 }]}
-              scrollEnabled={clipped}
-              nestedScrollEnabled={clipped}
-              showsVerticalScrollIndicator={clipped}
+              // The chart's whole height, clipped by the card: it never scrolls inside the chat.
+              style={[s.webview, { height: frameHeight, width: viewWidth > 0 ? viewWidth : 320 }]}
+              scrollEnabled={false}
               javaScriptEnabled
               domStorageEnabled={false}
               onLoadEnd={onLoaded}

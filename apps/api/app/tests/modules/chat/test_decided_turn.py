@@ -595,6 +595,11 @@ def _follow_turn(content: str, read: TurnDecision, **fields: Any) -> StreamConte
         ("change", "maths", FOLLOW_NOTES["change"]),
         ("answer", "physics", FOLLOW_NOTES["answer"]),
         ("change", "money", FOLLOW_NOTES["change"]),
+        # "Give me a similar one" (physics QA round 2): a practice card, in a school subject;
+        # any other "another one" is a change.
+        ("practice", "physics", FOLLOW_NOTES["practice"]),
+        ("practice", "maths", FOLLOW_NOTES["practice"]),
+        ("practice", "everyday", FOLLOW_NOTES["change"]),
     ],
 )
 @pytest.mark.asyncio
@@ -1203,3 +1208,16 @@ async def test_a_follow_up_asking_it_explained_is_talked_through_not_laid_out(fo
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.worked is None
     assert FOLLOW_NOTES[follow] in [m["content"] for m in ctx.prompt_messages]
+
+
+@pytest.mark.asyncio
+async def test_a_practice_request_is_no_worked_layout() -> None:
+    """Physics QA round 2 (2026-12-02): "give me a similar one to practise" got the new problem
+    worked out whole, Given to the card. A practice card leaves it to the student."""
+    layout = WorkedLayout(law_heading=False)
+    ctx = _follow_turn("give me a similar one", _follow_read("practice", "physics"), worked=layout)
+    # The earlier problem solved again beside it: the practice note still goes on.
+    ctx.verified_subject = MagicMock(subject="physics")
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.worked is None
+    assert FOLLOW_NOTES["practice"] in [m["content"] for m in ctx.prompt_messages]
