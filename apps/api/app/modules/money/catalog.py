@@ -264,6 +264,11 @@ _TO_SAVE = (
     f"(((goal - start*{_GROWN})*(rate/1200)/({_GROWN} - 1)) if rate > 0 else (goal - start)/months)"
 )
 _NEEDED = f"({_TO_SAVE} if {_TO_SAVE} > 0 else 0)"
+# What the goal's saving ends on: the goal, or more when the start grows past it alone; the
+# interest is that less what was put in, never below 0 (review of #2753: a start past the goal
+# read "interest earned -$3,000").
+_ENDS = f"(start*{_GROWN} if start*{_GROWN} > goal else goal)"
+_GOAL_INTEREST = f"({_ENDS} - start - {_NEEDED}*months)"
 
 
 def _years(low: float, high: float) -> Input:
@@ -469,7 +474,10 @@ PRODUCTS: tuple[Product, ...] = (
             Output("needed", "money.deposit_needed", "money", _NEEDED, primary=True),
             Output("deposited", "money.total_deposited", "money", f"start + {_NEEDED}*months"),
             Output(
-                "interest", "money.interest_earned", "money", f"goal - start - {_NEEDED}*months"
+                "interest",
+                "money.interest_earned",
+                "money",
+                f"({_GOAL_INTEREST} if {_GOAL_INTEREST} > 0 else 0)",
             ),
         ),
         defaults={"start": 0, "rate": 0},

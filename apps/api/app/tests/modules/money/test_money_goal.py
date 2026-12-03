@@ -11,14 +11,15 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 
 from app.modules.money.block import money_block
 from app.modules.money.fence import calculator_fence
-from app.modules.money.model_read import MoneyReading, this_month
-from app.modules.money.read_check import Chat, checked_request
+from app.modules.money.model_read import MoneyReading, StatedValue, this_month
+from app.modules.money.read import sized
+from app.modules.money.read_check import Chat, _deadline_holds, checked_request
 from app.modules.money.solve import work
 
 _AUGUST = "i wanna have 2000 saved by august for when i transfer to asu, how much a month is that"
@@ -111,6 +112,45 @@ def test_a_goal_with_no_sum_asks_for_it() -> None:
     )
     assert request is not None and "goal" not in request.values
     assert work(request, None) is None
+    # It keeps the term the user gave and asks for the goal alone (review of #2753).
+    assert request.values == {"months": 24}
+    assert sized(request) is False
+    block = money_block(request, None, None)
+    assert "goal" in block and "term" not in block
+
+
+def test_a_start_past_the_goal_needs_nothing_and_earns_no_negative_interest() -> None:
+    """Review of #2753: a start of 5,000 for a goal of 2,000 read "interest earned -$3,000"."""
+    line = "i have 5000 saved, i want 2000 by august"
+    for rate, quote in ((None, ""), (4, "4%")):
+        values = [("goal", 2000, "2000"), ("start", 5000, "5000"), ("months", 8, "8 months")]
+        if rate is not None:
+            values.append(("rate", rate, quote))
+        lines = [f"{line} at 4% over 8 months"]
+        request = checked_request(_goal(lines, *values), Chat(user_lines=lines, replies=[]))
+        assert request is not None
+        worked = work(request, None)
+        assert worked is not None
+        assert worked.outputs["needed"] == 0
+        assert worked.outputs["interest"] is not None and worked.outputs["interest"] >= 0
+
+
+@pytest.mark.parametrize(
+    ("quote", "months", "holds"),
+    [
+        # From 3 December 2026 (review of #2753: the year and the wrap, pinned to a date).
+        ("by june 2027", 6, True),
+        ("by march", 3, True),
+        ("by december 2026", 0, False),  # this month: no time to save
+        ("by august", 8, True),
+        ("by Sept", 9, True),
+        ("by aug 2027", 8, True),
+        ("by aug 2028", 8, False),
+    ],
+)
+def test_a_deadline_counts_the_months_from_this_month(quote: str, months: int, holds: bool) -> None:
+    item = StatedValue.model_validate({"name": "months", "value": months, "quote": quote})
+    assert _deadline_holds(item, today=date(2026, 12, 3)) is holds
 
 
 def test_the_read_counts_a_deadline_from_this_month() -> None:

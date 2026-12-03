@@ -21,6 +21,7 @@ from app.modules.money.fits import term_fits
 from app.modules.money.model_read import MoneyReading, StatedValue
 from app.modules.money.phrases import AMOUNT, MULTIPLIERS, TERM, amount_value, count_value
 from app.modules.money.read import MoneyRequest, named_currency
+from app.services.time.calendar_dates import MONTH_NAME, MONTHS
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
 _PROPOSED = frozenset({"price", "amount", "balance", "start"})
@@ -91,38 +92,20 @@ def _deadline_holds(item: StatedValue, today: date | None = None) -> bool:
     from this month to that one. "2000 saved by august" in December is 8 months."""
     if item.name != "months":
         return False
-    words = item.quote.lower()
-    named = [
-        at
-        for at, month in enumerate(_MONTH_NAMES, 1)
-        if re.search(rf"\b(?:{month}|{month[:3]})\b", words)
-    ]
+    named = {MONTHS[word.lower()] for word in _MONTH_WORD.findall(item.quote)}
     if len(named) != 1:
         return False
     now = today or datetime.now(UTC).date()
-    year = re.search(r"\b(20\d\d)\b", words)
+    year = re.search(r"\b(20\d\d)\b", item.quote)
     months = (int(year.group(1)) - now.year) * 12 if year else 0
-    months += named[0] - now.month
+    months += named.pop() - now.month
     if not year and months <= 0:
         months += 12  # "by march" in December is next March
     return months > 0 and math.isclose(item.value, months)
 
 
-# Month names as a deadline says them ("by aug", "by august").
-_MONTH_NAMES = (
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-)
+# A month as a deadline names it ("by aug", "by Sept", "by june"): the one shared table.
+_MONTH_WORD = re.compile(rf"\b({MONTH_NAME})\b", re.IGNORECASE)
 
 
 def _other_period(item: StatedValue) -> bool:
@@ -235,6 +218,12 @@ def _unsized(
     """A request with nothing to size it yet: the block asks for what is missing (the
     amount, or for what an income affords the income), no card."""
     values: dict[str, float] = {name: stated[name] for name in ("rate", "apr") if name in stated}
+    if found.family == "goal":
+        # A goal with no sum yet keeps what the user did say: the block asks for the goal alone
+        # (review of #2753: "save each month for 2 years" was asked its term again).
+        _, term = _fitted(found, stated)
+        values.update(term or {})
+        values.update({"start": stated["start"]} if "start" in stated else {})
     variant = _variant(found, used, chat)
     return MoneyRequest(found, values, _currency(chat), variant=variant, price=price)
 
