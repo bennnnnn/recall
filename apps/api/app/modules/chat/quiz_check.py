@@ -17,11 +17,11 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
-from app.core.readings import reads_aside
+from app.core.readings import read_aside, reads_aside
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
-from app.modules.chat.turn_prep.reading import plan_of
+from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.whole_question import answers_with
 from app.services.subjects.dispatch import build_subject_augmentation
 
@@ -50,11 +50,18 @@ async def _server_verdict(
     card: dict[str, Any], question: str, settings: Settings
 ) -> Verdict | None:
     """The server's word on one card, or None when no solver checked its question."""
-    if plan_of(question, settings).multi:
-        # "Solve 2x + 1 = 7. What is x squared?" asks two things; the solve answers the
-        # first (review of #2745).
-        return None
     with reads_aside():
+        # Read in the pool, as every reading of a text is (``core/readings``).
+        plan = await read_aside(
+            plan_turn,
+            question,
+            chemistry_enabled=settings.chemistry_enabled,
+            timeout=settings.subject_read_timeout_seconds,
+        )
+        if plan is None or plan.multi:
+            # "Solve 2x + 1 = 7. What is x squared?" asks two things; the solve answers the
+            # first (review of #2745).
+            return None
         found = await build_subject_augmentation(question, settings, pair=False)
     solved = found.verified
     if solved is None or solved.question_parts or not solved.canonical_answer:
