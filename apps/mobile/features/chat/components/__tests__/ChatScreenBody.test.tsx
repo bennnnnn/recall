@@ -102,6 +102,8 @@ const listScroll = {
   onLayoutCommit: jest.fn(),
   onReaderScrollBegin: jest.fn(),
   onReaderScrollEndDrag: jest.fn(),
+  onReaderTouchStart: jest.fn(),
+  onReaderTouchEnd: jest.fn(),
   hidden: false,
 };
 const renderItem = jest.fn(({ item }: { item: Message }) => <Text>{item.content}</Text>);

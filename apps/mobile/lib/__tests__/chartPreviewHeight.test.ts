@@ -50,6 +50,6 @@ describe("chartTogglePreviewHeight", () => {
   });
 
   it("caps expand at CHART_MAX_EXPANDED", () => {
-    expect(chartTogglePreviewHeight(1200, true)).toBe(CHART_MAX_EXPANDED);
+    expect(chartTogglePreviewHeight(CHART_MAX_EXPANDED + 400, true)).toBe(CHART_MAX_EXPANDED);
   });
 });

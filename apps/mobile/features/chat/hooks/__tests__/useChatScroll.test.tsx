@@ -1,5 +1,5 @@
 import { act, renderHook } from "@testing-library/react-native";
-import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import type { GestureResponderEvent, NativeScrollEvent, NativeSyntheticEvent } from "react-native";
 
 import { useChatScroll } from "@/features/chat/hooks/useChatScroll";
 import { MOMENTUM_WAIT_MS } from "@/features/chat/hooks/useReaderDrag";
@@ -182,6 +182,166 @@ describe("useChatScroll pins to the bottom from layout", () => {
       result.current.listScroll.onLayoutCommit();
     });
     expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+});
+
+type TouchScroll = {
+  onReaderTouchStart: (e: GestureResponderEvent) => void;
+  onReaderTouchEnd: (e: GestureResponderEvent) => void;
+};
+
+/** A finger landing at `from` and lifting at `to` (and `toX` across) in the thread. */
+async function touch(scroll: TouchScroll, from: number, to = from, toX = 200) {
+  await act(async () => {
+    scroll.onReaderTouchStart({ nativeEvent: { pageX: 200, pageY: from } } as GestureResponderEvent);
+    scroll.onReaderTouchEnd({ nativeEvent: { pageX: toX, pageY: to } } as GestureResponderEvent);
+  });
+}
+
+describe("useChatScroll leaves what the reader tapped in place", () => {
+  const idle: Props = { chatId: "chat-a", messagesLength: 4, streamActive: false };
+
+  async function atEnd(props: Props) {
+    const fake = fakeList(1000);
+    fake.state.offset = 400;
+    const hook = await mountScroll(fake, props);
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    return { fake, hook };
+  }
+
+  it("lets a quiz's result grow below its options, and leaves the end", async () => {
+    // Followed to the end, Check pushed the options up about 175 pt (QA walk, 2026-12-02).
+    const { fake, hook } = await atEnd(idle);
+    await touch(hook.result.current.listScroll, 520);
+    fake.state.rows = 1175;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+    expect(hook.result.current.showScrollToBottom).toBe(true);
+    // Nor is later growth followed: the reader is no longer at the end.
+    fake.state.rows = 1260;
+    await act(async () => {
+      jest.advanceTimersByTime(3000);
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+
+  it("follows growth long after a tap, after a drag, and while a reply streams", async () => {
+    const late = await atEnd(idle);
+    await touch(late.hook.result.current.listScroll, 520);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    late.fake.state.rows = 1060;
+    await act(async () => {
+      late.hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(late.fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+
+    const dragged = await atEnd(idle);
+    await touch(dragged.hook.result.current.listScroll, 520, 380);
+    dragged.fake.state.rows = 1060;
+    await act(async () => {
+      dragged.hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(dragged.fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+
+    // A sideways swipe (a wide table, a diagram) is no tap.
+    const swiped = await atEnd(idle);
+    await touch(swiped.hook.result.current.listScroll, 520, 520, 40);
+    swiped.fake.state.rows = 1060;
+    await act(async () => {
+      swiped.hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(swiped.fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+
+    const streaming = await atEnd({ ...idle, streamActive: true });
+    await touch(streaming.hook.result.current.listScroll, 520);
+    streaming.fake.state.rows = 1060;
+    await act(async () => {
+      streaming.hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(streaming.fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows a reply's settling growth after a tap made while it streamed", async () => {
+    // Follow-up questions, sources and a picture land just after the stream ends.
+    const { fake, hook } = await atEnd({ ...idle, streamActive: true });
+    await touch(hook.result.current.listScroll, 520);
+    await hook.rerender(idle);
+    fake.state.rows = 1180;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
+    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
+    const { fake, hook } = await atEnd({ ...idle, streamActive: true });
+    await hook.rerender(idle);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await touch(hook.result.current.listScroll, 520);
+    fake.state.rows = 1180;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows the keyboard's spacer after a tap (content, not rows)", async () => {
+    const { fake, hook } = await atEnd(idle);
+    await touch(hook.result.current.listScroll, 520);
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1000);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1300);
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("leaves a small result in place, its content change too", async () => {
+    const { fake, hook } = await atEnd(idle);
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1100);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await touch(hook.result.current.listScroll, 520);
+    fake.state.rows = 1040;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+      hook.result.current.listScroll.onContentSizeChange(390, 1140);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+
+  it("keeps its list handlers across renders", async () => {
+    const { hook } = await atEnd(idle);
+    const before = hook.result.current.listScroll;
+    await hook.rerender(idle);
+    expect(hook.result.current.listScroll.onContentSizeChange).toBe(before.onContentSizeChange);
+    expect(hook.result.current.listScroll.onLayoutCommit).toBe(before.onLayoutCommit);
+    expect(hook.result.current.listScroll.onReaderTouchEnd).toBe(before.onReaderTouchEnd);
+  });
+
+  it("follows a tap that sent a message (a follow-up question)", async () => {
+    const { fake, hook } = await atEnd(idle);
+    await touch(hook.result.current.listScroll, 700);
+    await hook.rerender({ ...idle, messagesLength: 5 });
+    fake.state.rows = 1120;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
   });
 });
 
