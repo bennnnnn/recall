@@ -351,7 +351,10 @@ is no year's. Only an amount the last reply proposed, which the user asked it to
 up with the loan amount"), may be quoted from a reply; it is said as the reply's in the block.
 A rate or a term only a reply assumed is dropped, and the default or today's average stands
 in, said as assumed. A value that fails, two values for one slot, a rate above the product's
-plausible range or a share down outside 0 to 100% works nothing: the reply's model answers.
+plausible range, a share down outside 0 to 100%, or a term ("for 24 months") or a percent the
+user's last line states for a slot the reading left empty (its default or today's average would
+take the user's own value's place: "780 a month at 4% for 24 months" got a 10-year card) works
+nothing: the reply's model answers.
 A loan's term off its product's slider (a "mortgage" over 36 months) is the plain loan's. A
 request with values but nothing to size it (no amount yet) gets a block that asks for it and
 works nothing; a reading with no value at all is left to the reply. The turn's read is

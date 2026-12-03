@@ -128,7 +128,8 @@ def test_a_start_past_the_goal_needs_nothing_and_earns_no_negative_interest() ->
         values = [("goal", 2000, "2000"), ("start", 5000, "5000"), ("months", 8, "8 months")]
         if rate is not None:
             values.append(("rate", rate, quote))
-        lines = [f"{line} at 4% over 8 months"]
+        # The line says its rate only when the reading has it: a rate left out is no card.
+        lines = [f"{line} over 8 months" + (" at 4%" if rate is not None else "")]
         request = checked_request(_goal(lines, *values), Chat(user_lines=lines, replies=[]))
         assert request is not None
         worked = work(request, None)
