@@ -548,7 +548,7 @@ The binder reads these laws, beside the extractors' own:
   also writes the card's rounding after the value, as a textbook does (`t = 4.82488 s ≈ 4.82
   s`), whoever wrote the working (`chat/rounded_end.py`, a finalize pass after the card's
   numbers; the owner's phone read `4.82488 s` over `4.82 s` as two answers). A card of several values
-  takes each from the working line that reached it (`chat/card_numbers.py`). A value the working
+  takes each from the working line that reached it (`chat/worked/card_numbers.py`). A value the working
   reaches on the way is whole when it ends within six figures (8372, 0.0025) and four
   figures otherwise (sin 70° = 0.9397, 2π = 6.283; `display.latex_working`); until
   November 2026 those printed six figures (`0.939693`). One formatter does

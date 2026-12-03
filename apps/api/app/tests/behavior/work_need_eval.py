@@ -63,7 +63,7 @@ def load(path: Path = CORPUS) -> list[WorkTurn]:
 def rules_work(turn: WorkTurn) -> bool:
     """The rule a turn falls back on with no read: a number, and a subject's calculation."""
     from app.core.config import Settings
-    from app.modules.chat.worked_turn import worked_layout
+    from app.modules.chat.worked.worked_turn import worked_layout
 
     subject = _SUBJECTS.get(turn.area, "math")
     layout = worked_layout(

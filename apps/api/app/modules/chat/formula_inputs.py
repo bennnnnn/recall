@@ -13,8 +13,8 @@ from __future__ import annotations
 import re
 from difflib import SequenceMatcher
 
-from app.modules.chat.working_check import NAME
-from app.modules.chat.working_claims import plain_name
+from app.modules.chat.worked.working_check import NAME
+from app.modules.chat.worked.working_claims import plain_name
 
 # A formula's own number that converts nothing: a small count or factor (2πr, ½mv²).
 _PURE_FACTOR = 4

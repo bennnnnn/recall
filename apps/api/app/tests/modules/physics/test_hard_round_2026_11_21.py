@@ -19,7 +19,7 @@ import re
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.card_numbers import card_numbers
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.modules.physics.direct import maybe_direct_physics_reply
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.peak_conflict import stated_peak_conflict

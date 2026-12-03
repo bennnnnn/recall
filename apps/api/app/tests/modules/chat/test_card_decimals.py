@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_decimals import with_asked_decimals
-from app.modules.chat.card_numbers import card_numbers
+from app.modules.chat.worked.card_decimals import with_asked_decimals
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.services.rounding_rule import RULE, Precision, asked_precision
 
 TWO_PLACES = asked_precision("Give your answers to 2 decimal places.")

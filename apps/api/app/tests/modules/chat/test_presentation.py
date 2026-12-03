@@ -17,9 +17,9 @@ from typing import Any
 
 import pytest
 
-from app.modules.chat.calculation_layout import split_math_expression
 from app.modules.chat.inline_boundaries import repair_inline_token_boundaries
 from app.modules.chat.presentation import drop_orphan_leading_answer, present_assistant_markdown
+from app.modules.chat.worked.calculation_layout import split_math_expression
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "presentation_cases.json"
 CASES: list[dict[str, Any]] = json.loads(FIXTURE.read_text())["cases"]

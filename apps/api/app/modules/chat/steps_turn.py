@@ -25,7 +25,7 @@ from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
 from app.modules.chat.turn_trace import note_prompt_rule
-from app.modules.chat.worked_turn import states_a_quantity
+from app.modules.chat.worked.worked_turn import states_a_quantity
 
 if TYPE_CHECKING:
     from app.modules.chat.decision.turn_decision import TurnDecision

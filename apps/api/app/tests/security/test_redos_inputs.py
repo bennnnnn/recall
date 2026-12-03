@@ -311,7 +311,7 @@ def test_the_names_and_options_passes_read_long_runs_once() -> None:
 
 def test_a_card_s_label_reads_a_run_of_underscores_once() -> None:
     """The slow-regex check on #2604: a card label's runs could split "_" * 3456 three ways."""
-    from app.modules.chat.card_numbers import _without_label
+    from app.modules.chat.worked.card_numbers import _without_label
 
     assert _without_label("_" * N) == "_" * N
     assert _without_label("_" * N + " = 1") == "_" * N + " = 1"  # no name is that long
@@ -359,9 +359,9 @@ def test_display_dollars_read_runs_of_blanks_once(text):
 def test_display_dollars_a_line_of_many_pairs_is_read_once(line):
     """Review #2606 round 2: each inline reader asked about every ``$$`` of a line, and each
     question read the line again from its start (k² · n)."""
-    from app.modules.chat.calculation_layout import layout_calculations
     from app.modules.chat.display_dollars import display_dollar_pair_end
     from app.modules.chat.inline_boundaries import repair_inline_token_boundaries
+    from app.modules.chat.worked.calculation_layout import layout_calculations
 
     repair_inline_token_boundaries(line)
     layout_calculations(line)

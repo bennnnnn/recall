@@ -6,7 +6,7 @@ Maths QA round (2026-12-02): "Calculate (3.2 × 10^5)(4 × 10^-2) and write the 
 scientific notation" worked to 1.28 × 10^4 and carded "P = 12800"; "Solve 5 − 2x > 11 and
 write the solution in interval notation" said "In interval notation, this is written as:"
 over a card of "x < -3". Like a precision, the form is the card's to show, whoever wrote it
-(``chat.card_numbers``, ``chat.card_intervals``).
+(``chat.worked.card_numbers``, ``chat.worked.card_intervals``).
 """
 
 from __future__ import annotations

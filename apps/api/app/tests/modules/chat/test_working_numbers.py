@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.tex_spread import half_place
-from app.modules.chat.working_numbers import (
+from app.modules.chat.worked.tex_spread import half_place
+from app.modules.chat.worked.working_numbers import (
     half_last_place,
     rounds_to,
     shown_number,

@@ -115,7 +115,7 @@ answer disagreed with the server's: that is why finalize requires them to agree.
   out.
 - **At finalize** (`formal_answer` pass, after `working_check` has made the reply's answers
   cards), waiting at most `formal_wait_seconds` (2 s), one authority for the answer
-  (`chat/formal_cards.py`, G8 round 2026-11-18):
+  (`chat/worked/formal_cards.py`, G8 round 2026-11-18):
   - the question's values break a check (a lever "used to balance" 1200 N by 80 N at 2 m
     and 3 m): the reply opens with one line per broken relation in the reply's language
     ("These values can't all be right: a balanced lever has equal moments on each side,

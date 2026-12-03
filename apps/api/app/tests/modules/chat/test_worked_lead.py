@@ -10,7 +10,7 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.quality import _collect_format_signals
-from app.modules.chat.worked_lead import drop_guessed_lead, drop_restated_tail
+from app.modules.chat.worked.worked_lead import drop_guessed_lead, drop_restated_tail
 
 _WORKED = (
     "**Given**\n$m_1 = 160\\ \\text{kg}$\n\n**Formula**\n$E = \\frac{1}{2}Mv^2$\n\n"
@@ -342,7 +342,7 @@ def test_a_heading_whose_lines_went_goes_with_them() -> None:
 
 def test_a_bold_summary_kept_after_a_recap_is_no_heading() -> None:
     """Review (#2527): "**Roots: 1 and 3**" after a recap is the summary itself, kept."""
-    from app.modules.chat.worked_lead import drop_recap_tail
+    from app.modules.chat.worked.worked_lead import drop_recap_tail
 
     recap = "The car went 100 m in 5 s, so its speed is 20 m/s; the train 300 m in 10 s, 30 m/s."
     summary = "**Car 20 m/s, train 30 m/s**"

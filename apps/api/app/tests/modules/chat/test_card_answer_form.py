@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_intervals import as_interval, interval_cards
-from app.modules.chat.card_numbers import card_numbers
+from app.modules.chat.worked.card_intervals import as_interval, interval_cards
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.services.question_form import asks_interval, asks_power_form
 from app.services.rounding_rule import RULE, asked_precision, number_latex
 
@@ -135,7 +135,7 @@ def test_the_card_pass_shows_the_interval_a_question_asks_for() -> None:
     """The finalize pass itself, not only its helper."""
     from types import SimpleNamespace
 
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     ctx = SimpleNamespace(
         user_message_content="Solve 5 - 2x > 11 and write the solution in interval notation.",

@@ -343,7 +343,7 @@ records how each given was typed, and the solve formats every number from that r
   `2.00 mol/L`), and a Celsius reading counts the figures of its kelvin value (`25 °C` is
   `298 K`, three).
 - **The card keeps them.** The finalize pass that writes every card by the two-decimal rule
-  (`chat/card_numbers.py`) leaves a chemistry solver's card as the solver wrote it
+  (`chat/worked/card_numbers.py`) leaves a chemistry solver's card as the solver wrote it
   (`VerifiedSolveBlock.card_precision_own`, set on `VerifiedChemistry`): a titration to four
   figures shows `0.1298 M`, not `0.130 M`, and a dilution `0.0500 M`, not `0.05 M`. A
   precision the question asks for ("to 2 decimal places", "3 sig figs") still applies, as

@@ -44,8 +44,8 @@ from app.modules.chat.transport.stream_status import (
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist
-from app.modules.chat.worked_stream import ReplyFilter
-from app.modules.chat.worked_turn import without_worked_contract
+from app.modules.chat.worked.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_turn import without_worked_contract
 from app.modules.memory.switch import memory_switch_on
 from app.services.prompt_safety import holds_earlier_chats
 

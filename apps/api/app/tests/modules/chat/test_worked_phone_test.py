@@ -16,11 +16,11 @@ import itertools
 import pytest
 
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.worked_prose import prose_maths
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_stream import ReplyFilter, WorkedFilter
-from app.modules.chat.worked_text import greek_as_commands
-from app.modules.chat.worked_units import unit_tex
+from app.modules.chat.worked.worked_prose import prose_maths
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_stream import ReplyFilter, WorkedFilter
+from app.modules.chat.worked.worked_text import greek_as_commands
+from app.modules.chat.worked.worked_units import unit_tex
 from app.tests.behavior.latex_check import latex_problems
 
 PHYSICS = WorkedLayout(law_heading=True)
@@ -334,6 +334,6 @@ def test_the_phone_test_blocks_stream_without_a_rewrite(block: str) -> None:
     ],
 )
 def test_eulers_e_is_a_number_and_its_unit_is_written(tex: str, symbolic: bool) -> None:
-    from app.modules.chat.worked_render import in_symbols
+    from app.modules.chat.worked.worked_render import in_symbols
 
     assert in_symbols(tex) is symbolic

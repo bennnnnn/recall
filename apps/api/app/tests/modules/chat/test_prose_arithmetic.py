@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.prose_arithmetic import prose_statement_spans
-from app.modules.chat.working_fix import put_right
-from app.modules.chat.working_pass import checked_sums
+from app.modules.chat.worked.working_fix import put_right
+from app.modules.chat.worked.working_pass import checked_sums
 
 
 @pytest.mark.parametrize(

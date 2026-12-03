@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_numbers import card_numbers
 from app.modules.chat.money_cards import money_to_the_cent
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.services.rounding_rule import RULE
 
 

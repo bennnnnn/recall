@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
-from app.modules.chat.working_approximations import corrected_approximations
-from app.modules.chat.working_check import working_note, wrong_steps
-from app.modules.chat.working_fix import put_right
+from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.working_approximations import corrected_approximations
+from app.modules.chat.worked.working_check import working_note, wrong_steps
+from app.modules.chat.worked.working_fix import put_right
 
 
 def corrected_working(reply: str, question: str = "") -> str:

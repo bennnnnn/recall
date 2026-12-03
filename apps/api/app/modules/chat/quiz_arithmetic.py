@@ -23,8 +23,8 @@ import re
 from itertools import pairwise
 from typing import Any
 
-from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
-from app.modules.chat.working_numbers import rounds_to
+from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.worked.working_numbers import rounds_to
 
 # The pieces of an explanation a chain of "=" runs within: a line, a sentence or a clause.
 # A sentence's stop is one after a digit too ("x = 3 + 4 = 7. 7 x 2 = 14"; review of #2715).

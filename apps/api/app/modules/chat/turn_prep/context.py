@@ -34,7 +34,7 @@ from app.modules.chat.turn_prep.request import (
 )
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import note_lightweight, note_plan, note_subject, note_teaching
-from app.modules.chat.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.conversation import history as conversation_history
 from app.modules.turn_reading.plan import TurnPlan
 from app.repositories import users as users_repo

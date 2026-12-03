@@ -1,7 +1,7 @@
 /**
  * A worked layout's own words in each app language. The API writes them in the language of
  * the reply ("Un coche acelera de 0 a 25 m/s en 5 s…" is worked under **Datos**, not
- * **Given**; `modules/chat/worked_language.py`), and the phone lays a worked reply out by its
+ * **Given**; `modules/chat/worked/worked_language.py`), and the phone lays a worked reply out by its
  * headings in any of them. `docs/fixtures/worked_words.json` holds this table and the
  * API's to one (`workedWords.test.ts`).
  */

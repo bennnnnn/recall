@@ -34,7 +34,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.core.config import Settings
-from app.modules.chat.card_numbers import format_card_numbers
 from app.modules.chat.chart_turn import attach_chart
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.control_tokens import drop_control_tokens, strip_control_tokens
@@ -122,9 +121,10 @@ from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import note_pass, note_pass_failed
 from app.modules.chat.untrusted_media import drop_media_lines, neutralize_untrusted_media
-from app.modules.chat.worked_again import drop_working_again_pass
-from app.modules.chat.worked_language import localize_working_pass
-from app.modules.chat.worked_lead import drop_guessed_lead, sent_a_picture
+from app.modules.chat.worked.card_numbers import format_card_numbers
+from app.modules.chat.worked.worked_again import drop_working_again_pass
+from app.modules.chat.worked.worked_language import localize_working_pass
+from app.modules.chat.worked.worked_lead import drop_guessed_lead, sent_a_picture
 from app.services.subjects.registry import FENCE_FALLBACK, SUBJECTS
 
 logger = logging.getLogger(__name__)

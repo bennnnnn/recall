@@ -15,10 +15,10 @@ import pytest
 
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.worked_language import WORKED_WORDS, layout_language, localized_working
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_solution import read_language
-from app.modules.chat.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_language import WORKED_WORDS, layout_language, localized_working
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_solution import read_language
+from app.modules.chat.worked.worked_stream import ReplyFilter
 
 _FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "worked_words.json"
 

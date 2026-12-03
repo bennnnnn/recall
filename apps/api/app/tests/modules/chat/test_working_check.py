@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.working_approximations import corrected_approximations
-from app.modules.chat.working_check import (
+from app.modules.chat.worked.working_approximations import corrected_approximations
+from app.modules.chat.worked.working_check import (
     is_worked_solution,
     working_note,
     wrong_steps,
 )
-from app.modules.chat.working_systems import unheld_equations
+from app.modules.chat.worked.working_systems import unheld_equations
 
 
 @pytest.mark.parametrize(

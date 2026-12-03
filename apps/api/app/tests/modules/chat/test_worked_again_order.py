@@ -14,7 +14,7 @@ from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.modules.chat.worked_again import drop_working_again_pass
+from app.modules.chat.worked.worked_again import drop_working_again_pass
 from app.tests.modules.chat.test_worked_again import BLOCK, PHYSICS, QUESTION, RECAP, _streamed
 
 
