@@ -187,9 +187,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then the broad self answer working nothing out from a fact and saying what is not saved
 # (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
-_RULES = 253
-_RULE_GRAMS = 20348
-_RULE_GRAMS_SHA = "bcffc118b456c2f3"
+# then the note a photo asked for that no lookup answered opens the reply with
+# (PHOTO_ASKED_NOTE; aisha#51, 2026-12-03).
+_RULES = 254
+_RULE_GRAMS = 20380
+_RULE_GRAMS_SHA = "25033b68ac1426d7"
 
 
 def _rules() -> list[str]:

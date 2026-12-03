@@ -49,10 +49,10 @@ def test_a_delete_with_no_text_keeps_its_default() -> None:
     assert op.text == ""
 
 
-def test_the_week_names_seven_days_each_with_its_weekday() -> None:
+def test_the_coming_days_each_carry_their_weekday() -> None:
     week = memory_llm.local_week("America/New_York")
     days = re.findall(r"(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day [A-Z][a-z]+ \d{1,2}", week)
-    assert len(days) == 7
+    assert len(days) >= 7
 
 
 def test_the_dates_rule_carries_the_week_beside_today() -> None:

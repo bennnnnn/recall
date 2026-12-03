@@ -175,13 +175,13 @@ def test_format_now_awareness_never_checks_their_news_against_the_date():
     assert "What they say has happened has happened" in text
 
 
-def test_format_now_awareness_lists_the_coming_week():
+def test_format_now_awareness_lists_the_coming_two_weeks():
     # "What is Tuesday" on Sunday, October 18 got "Wednesday, October 21".
     with patch.object(time_context, "datetime") as clock:
         clock.now.return_value = datetime(2026, 10, 18, 14, 0, tzinfo=ZoneInfo("America/New_York"))
         text = format_now_awareness("America/New_York", "en")
-    assert "The next seven days: Monday October 19, Tuesday October 20," in text
-    assert text.endswith("Sunday October 25.")
+    assert "The next 14 days: Monday October 19 (tomorrow), Tuesday October 20," in text
+    assert "Sunday November 1. Read every weekday's date here" in text
 
 
 def test_format_now_awareness_includes_year_month_and_time():

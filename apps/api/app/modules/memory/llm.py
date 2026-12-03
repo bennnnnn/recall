@@ -227,8 +227,8 @@ def local_today(user_timezone: str | None) -> str:
 
 
 def local_week(user_timezone: str | None) -> str:
-    """The user's coming week, each day with its weekday ("The next seven days: Saturday
-    October 24, ..."): "next thursday" is read off it, never counted."""
+    """The user's coming days, each with its weekday ("The next 14 days: Saturday October 24
+    (tomorrow), ..."): "next thursday" is read off them, never counted."""
     from app.services.time import time_context as time_context_service
     from app.services.time.calendar_facts import calendar_lines
 

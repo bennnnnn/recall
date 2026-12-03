@@ -79,6 +79,15 @@ ANSWER_PHOTO_HINT = (
     "concepts, code, math, advice, how-tos, comparisons, lessons or small talk."
 )
 
+# The turn's read says the message asks to see a photo and no lookup answered it
+# (``chat.photo_asked``): the reply writes the search and answers the rest.
+PHOTO_ASKED_NOTE = (
+    "Open the reply with a ```photo fence holding a short image search, on one line, for the "
+    "real thing to be shown, for example ```photo\nEntoto mountains Addis Ababa\n```; the app "
+    "swaps it for a real photo. Never describe the photo or say you can't show one. Then "
+    "answer the rest of the message briefly."
+)
+
 WHERE_IS_PHOTO_HINT = (
     "Open the reply with "
     "```photo\n<place> location map\n```, then say where the place is in 1-3 sentences: the region it is "
