@@ -11,7 +11,8 @@ from app.modules.chat.maths_marks import tidied_maths_marks, unglued_fence_close
     ("text", "tidy"),
     [
         # Maths w02 (2026-12-02): TeX read the rest of the line as a comment.
-        ("$r = 6% per year$", "$r = 6\\%\\ \\text{per year}$"),
+        ("$r = 6% p.a.$", "$r = 6\\%\\ \\text{p.a.}$"),
+        ("$I = 5000 \\times 6% = 300$", "$I = 5000 \\times 6\\% = 300$"),
         ("$p = 15%$", "$p = 15\\%$"),
         # Maths s05: "requiresshowing".
         ("$P(k+1) \\text{requires} \\text{showing}: 1$", "$P(k+1) \\text{requires showing}: 1$"),
@@ -93,5 +94,19 @@ def test_the_finalize_passes_use_the_marks() -> None:
     from app.modules.chat.finalize_passes import FinalizeState
     from app.modules.chat.finalize_text import normalize_prose
 
-    state = SimpleNamespace(text="So $r = 6% per year$ here.")
-    assert "6\\%\\ \\text{per year}" in normalize_prose(cast(FinalizeState, state))
+    state = SimpleNamespace(text="So $r = 6% p.a.$ here.")
+    assert "6\\%\\ \\text{p.a.}" in normalize_prose(cast(FinalizeState, state))
+
+
+def test_a_span_the_phone_shows_as_prose_is_left_and_words_join_after_upright() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize_text import normalize_prose
+
+    prose = "$Mass of N = 28 g and mass of O = 32 g$"
+    assert tidied_maths_marks(prose) == prose
+    state = SimpleNamespace(text="So $P(k+1) requires showing: 1$ here.")
+    out = normalize_prose(cast(FinalizeState, state))
+    assert "\\text{requires} \\text{showing}" not in out

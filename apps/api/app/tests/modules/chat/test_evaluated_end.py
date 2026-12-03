@@ -123,3 +123,20 @@ def test_the_pass_reads_the_turns_subject_for_maths_exact_forms() -> None:
     text = _reply(r"v = \sqrt{784}", r"v = 28")
     state = SimpleNamespace(text=text, ctx=SimpleNamespace(live_read=None))
     assert "$v = 28$" in end_on_values(cast(FinalizeState, state)).split("**Answer**")[0]
+
+
+def test_a_rounded_value_is_written_only_where_rounded_end_ends_it() -> None:
+    # Review 2 of #2720: a card of several values is never rounded by ``rounded_end``.
+    text = (
+        "$v_b = \\sqrt{294}$\n\n**Answer**\n\n```answer\nverified: false\n"
+        "v_a = 28\\,\\mathrm{m/s},\\quad v_b = 17.15\\,\\mathrm{m/s}\n```\n"
+    )
+    assert evaluated_ends(text) == text
+
+
+def test_a_display_line_that_works_it_out_counts() -> None:
+    text = (
+        "$v = \\sqrt{784}$\n\n$$v = 28\\,\\mathrm{m/s}$$\n\n**Answer**\n\n```answer\n"
+        "verified: false\nv = 28\\,\\mathrm{m/s}\n```\n"
+    )
+    assert evaluated_ends(text) == text

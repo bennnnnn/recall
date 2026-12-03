@@ -126,6 +126,8 @@ def normalize_prose(state: FinalizeState) -> str:
     (``maths_words``: ``$discount_{rate}$``)."""
     normalized = without_math_padding(money_out_of_maths(normalize_prose_artifacts(state.text)))
     normalized = upright_words_in_reply(tidied_maths_marks(normalized))
+    # Its word groups, each word now set upright on its own, joined (review of #2720).
+    normalized = tidied_maths_marks(normalized)
     return normalized if prose_changed(state.text, normalized) else state.text
 
 

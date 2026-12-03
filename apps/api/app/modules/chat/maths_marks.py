@@ -28,7 +28,7 @@ import re
 
 from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
-from app.modules.chat.math_padding import maths_pair_end
+from app.modules.chat.math_padding import maths_span_end
 from app.services.md_fence_scan import read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")
@@ -93,7 +93,7 @@ def _joined_groups(maths: str) -> str:
 
 def tidied_maths_marks(text: str) -> str:
     """``text`` with its percents, word names and word groups in inline maths drawn as
-    written. Maths is what the phone pairs as maths (``maths_pair_end``): a price's dollars
+    written. Maths is what the phone draws as maths (``maths_span_end``: a span it shows as prose is left): a price's dollars
     ("$400,000 at 6% over 30 years is about $2,398") are no pair; code and fences stay."""
     if "$" not in text:
         return text
@@ -115,7 +115,7 @@ def _line(line: str) -> str:
         if code_end is not None:
             index = code_end
             continue
-        end = maths_pair_end(line, index) if line[index] == "$" else None
+        end = maths_span_end(line, index) if line[index] == "$" else None
         if end is None:
             index += 1
             continue

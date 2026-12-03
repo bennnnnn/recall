@@ -28,9 +28,9 @@ import re
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
-from app.modules.chat.card_numbers import rounding_of
+from app.modules.chat.card_numbers import plain_numbers, rounding_of
 from app.modules.chat.card_walk import answer_cards
-from app.modules.chat.tex_arithmetic import INLINE_MATH, evaluate, plain_arithmetic
+from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH, evaluate, plain_arithmetic
 from app.modules.chat.working_cards import only_headings, without_closing_headings
 from app.modules.chat.working_check import NAME, OPERATOR
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
@@ -89,7 +89,10 @@ def evaluated_ends(text: str, *, exact_forms_end: bool = False) -> str:
         above_start = card.since_fence
         above = text[above_start : card.fence.start]
         for piece in pieces:
-            insert = _evaluated(piece, above, alone=len(pieces) == 1, exact=exact_forms_end)
+            rounds = len(pieces) == 1 and plain_numbers(card.body(text)) is not None
+            insert = _evaluated(
+                piece, above, alone=len(pieces) == 1, exact=exact_forms_end, rounds=rounds
+            )
             if insert is not None:
                 inserts.append((above_start + insert[0], insert[1]))
     for at, line in sorted(set(inserts), reverse=True):
@@ -97,7 +100,9 @@ def evaluated_ends(text: str, *, exact_forms_end: bool = False) -> str:
     return text
 
 
-def _evaluated(piece: str, above: str, *, alone: bool, exact: bool) -> tuple[int, str] | None:
+def _evaluated(
+    piece: str, above: str, *, alone: bool, exact: bool, rounds: bool
+) -> tuple[int, str] | None:
     """Where to add the line that works out ``piece``'s value, and the line; None to add
     nothing."""
     read = read_verified_value(piece)
@@ -117,7 +122,9 @@ def _evaluated(piece: str, above: str, *, alone: bool, exact: bool) -> tuple[int
     if plain is None or worked is None or not OPERATOR.search(_POWER_OF_TEN.sub("1", plain)):
         return None
     shown = Number(Fraction(worked).limit_denominator(10**9), card.places + 3, card.unit)
-    if not (_equal(worked, float(card.value)) or rounding_of(card, shown)):
+    # A value the card only rounds is written where ``rounded_end`` ends it on the card's
+    # rounding: a card of one plain value (review of #2720).
+    if not (_equal(worked, float(card.value)) or (rounds and rounding_of(card, shown))):
         return None
     whole = math.isclose(worked, round(worked), rel_tol=0, abs_tol=1e-9)
     if exact and not whole and _EXACT_FORM.fullmatch(plain):
@@ -169,8 +176,12 @@ def _rounds_name(following: str, statement: str) -> bool:
 
 def _next_maths(above: str, after: int) -> str:
     """The maths after ``after`` in ``above``, or ""."""
-    found = INLINE_MATH.search(above, after)
-    return found.group(1) if found is not None else ""
+    found = [m for m in (INLINE_MATH.search(above, after), DISPLAY_MATH.search(above, after)) if m]
+    if not found:
+        return ""
+    first = min(found, key=lambda match: match.start())
+    body = next(group for group in first.groups() if group is not None)
+    return body.strip()
 
 
 def _alone_on_line(text: str, match: re.Match[str]) -> bool:
