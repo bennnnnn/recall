@@ -13,7 +13,8 @@ figures (``card_precision_own``), and the model's own takes them from its subjec
   (``card_numbers``); a card the model rounded with nothing to work it from keeps the figures
   it wrote (43.9°, never 43.90° for 43.877°).
 - Written in full below 10⁹; a power of ten only from 10⁹, or below 0.001, to three
-  significant figures (6.02 × 10²³, 1.60 × 10⁻¹⁹).
+  significant figures (6.02 × 10²³, 1.60 × 10⁻¹⁹), or at any size when the question asks for
+  scientific notation (``question_form``), with the figures the value has.
 - No thousands separators: the card reads like the working above it.
 - A sum of money is the exception to both (owner, 2026-12-02): always to the cent and its
   thousands grouped, whole or not ($300,000.00, ¥1,500 in a currency with no cents;
@@ -33,8 +34,8 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
-from app.services.answer_form import asks_power_form
 from app.services.number_text import count_word_pattern, number_word_value
+from app.services.question_form import asks_power_form
 from app.services.school_rounding import (
     MOST_DIGITS,
     asked_rounding,
@@ -63,11 +64,18 @@ class Precision:
     # "To the correct number of significant figures": the data's own precision, which only
     # the values a solver read can say (``data_precision``); unresolved, it is the rule.
     data: bool = False
-    # "In scientific notation": a power of ten at any size (``answer_form``).
+    # "In scientific notation": a power of ten at any size (``question_form``).
     power: bool = False
 
 
 RULE = Precision()
+
+
+def without_form(precision: Precision) -> Precision:
+    """``precision`` with no form asked: a form (scientific notation) is no precision, so a
+    card asked only its form keeps the figures its value has."""
+    return replace(precision, power=False)
+
 
 # "don't round", "without rounding", "no rounding", "unrounded", "the exact value".
 _UNROUNDED = re.compile(
@@ -152,7 +160,7 @@ def asked_precision(text: str) -> Precision:
     values it read, never from any number written (a list's "1." is no datum):
     ``data_precision`` resolves it."""
     precision = _asked_rounding(text)
-    # The form asked beside it: "write the answer in scientific notation" (``answer_form``).
+    # The form asked beside it: "write the answer in scientific notation" (``question_form``).
     return replace(precision, power=True) if asks_power_form(text) else precision
 
 

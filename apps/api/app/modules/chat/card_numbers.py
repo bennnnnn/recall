@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING
@@ -54,7 +55,7 @@ from app.services.answer_fence import (
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
 )
-from app.services.answer_form import asks_interval
+from app.services.question_form import asks_interval
 from app.services.rounding_rule import (
     PLACES,
     RULE,
@@ -64,6 +65,7 @@ from app.services.rounding_rule import (
     data_precision,
     number_latex,
     number_parts,
+    without_form,
 )
 from app.services.school_rounding import round_places, trim_zeros
 from app.services.subjects.registry import subject_adapter
@@ -92,7 +94,7 @@ def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision |
     none: the solving subject's, else the one the turn's read names."""
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
-    if asked not in (RULE, Precision(data=True)):
+    if without_form(asked) not in (RULE, Precision(data=True)):
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -164,15 +166,20 @@ def card_numbers(
             continue
         # A sum of money to the cent: by the rule only (a precision asked wins), and never a
         # server's own value, which writes a price of a fraction of a cent as it is.
-        cents = money_to_the_cent(body) if precision == RULE and not server_valued(above) else body
+        ruled = without_form(precision) == RULE
+        cents = money_to_the_cent(body) if ruled and not server_valued(above) else body
         if cents != body:
             changes.append((fence.body_start, fence.body_end, cents))
             continue
         if keep_checked and _solver_card(body, solver_numbers):
-            if precision == RULE or not _known_to(body, above, precision):
+            # A form asked (scientific notation) is no precision: a checked card keeps its
+            # data's figures (review of #2716).
+            if ruled or not _known_to(body, above, precision):
                 continue
         server = server_valued(above)
         card_precision = _own_precision(body, above, own) if own and not server else None
+        if card_precision is not None:
+            card_precision = replace(card_precision, power=precision.power)
         shown = _shown(body, above, card_precision or precision, model=model_cards and not server)
         if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
@@ -489,17 +496,20 @@ def _no_new_figures(
     1.242 x 10^-4) as 1.20 x 10^-4 claimed a precision it never had, and a θ of 43.9° (from
     43.879°) as 43.90° a digit the true value contradicts (owner, 2026-11-25). A value the
     working knows, or one the card wrote to more places, is written by the rule."""
-    if precision != RULE:
+    if without_form(precision) != RULE:
         return precision
     mantissa, exponent = number_parts(abs(number.value), precision)
     digits = _written_digits(match, unchecked=unchecked, above=above)
     written = _figures(digits)
+    if precision.power and "." not in digits:
+        # Asked in scientific notation, 12800 has the figures 128 (8, never 8.00 × 10⁰).
+        written = _figures(digits.rstrip("0") or "0")
     if _figures(mantissa) <= written:
         return precision
     # Places come only from a number written in full: "1.5 \times 10^{3}" has one place in
     # its mantissa, and 1500 none (review, #2591: it read 1500.0 J).
     if exponent is not None or power_of(match) is not None or abs(number.value) < SMALL_BELOW:
-        return Precision(figures=written)
+        return Precision(figures=written, power=precision.power)
     return Precision(places=len(digits.partition(".")[2]))
 
 

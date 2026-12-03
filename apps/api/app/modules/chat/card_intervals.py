@@ -3,7 +3,7 @@
 
 Maths QA round (2026-12-02): "Solve 5 − 2x > 11 and write the solution in interval notation"
 got "In interval notation, this is written as:" over a card of "x < -3". The solution is the
-same set either way, so on a question that asks for interval notation (``answer_form``) a
+same set either way, so on a question that asks for interval notation (``question_form``) a
 card that states it as one variable's inequalities ("x < -3", "-2 \\le x < 5", "x < 1 or
 x \\ge 4") shows it as the interval: (-\\infty, -3). Anything else on the card (an equation,
 two variables, an endpoint that is no number) leaves it as written.
@@ -36,6 +36,7 @@ _BETWEEN = re.compile(
 )
 _OR = re.compile(r"\s*(?:\\text\s*\{\s*or\s*\}|\bor\b|\\lor(?![A-Za-z])|\\vee(?![A-Za-z]))\s*")
 _INF = r"\infty"
+_TEX_SPACE = re.compile(r"\\(?:q?quad(?![A-Za-z])|[,;:! ])")
 
 
 def _kind(op: str) -> tuple[str, bool]:
@@ -99,7 +100,9 @@ def _piece(text: str) -> tuple[str, str, float | None] | None:
 def as_interval(value: str) -> str | None:
     """The card's value as an interval, or a union of them; None when it is no inequality
     of one variable."""
-    pieces = [_piece(part) for part in _OR.split(value.strip()) if part.strip()]
+    # TeX spacing is no part of an inequality: "x \\le -2 \\quad \\text{or} \\quad x \\ge 2".
+    plain = _TEX_SPACE.sub(" ", value).strip()
+    pieces = [_piece(part) for part in _OR.split(plain) if part.strip()]
     if not pieces or any(piece is None for piece in pieces):
         return None
     found = [piece for piece in pieces if piece is not None]

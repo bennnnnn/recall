@@ -6,7 +6,7 @@ import pytest
 
 from app.modules.chat.card_intervals import as_interval, interval_cards
 from app.modules.chat.card_numbers import card_numbers
-from app.services.answer_form import asks_interval, asks_power_form
+from app.services.question_form import asks_interval, asks_power_form
 from app.services.rounding_rule import RULE, asked_precision, number_latex
 
 
@@ -100,3 +100,54 @@ def test_a_solution_card_asked_in_interval_notation_shows_the_interval() -> None
 )
 def test_a_card_of_named_values_is_shown_by_the_rule(value: str, shown: str) -> None:
     assert _value(card_numbers(_card(value, "verified: true"), RULE)) == shown
+
+
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        # A form is no precision: the card keeps the figures its value has (review of #2716).
+        (r"5.2 \times 10^{-4}", r"5.2 \times 10^{-4}"),
+        (r"8 \times 10^{8}", r"8 \times 10^{8}"),
+        ("12000", r"1.2 \times 10^{4}"),
+        (r"0.000523\,\mathrm{m}", r"5.23 \times 10^{-4}\,\mathrm{m}"),
+    ],
+)
+def test_a_form_asked_never_pads_a_card(value: str, shown: str) -> None:
+    asked = asked_precision("Write it in scientific notation.")
+    assert _value(card_numbers(_card(value), asked)) == shown
+
+
+def test_an_exact_value_gains_no_decimal_for_a_form_alone() -> None:
+    asked = asked_precision("Write it in scientific notation.")
+    assert _value(card_numbers(_card(r"x = \frac{1}{3}"), asked)) == r"x = \frac{1}{3}"
+
+
+def test_the_data_s_figures_keep_the_form_asked() -> None:
+    from app.services.rounding_rule import Precision, data_precision
+
+    asked = asked_precision("To the correct number of significant figures, in scientific notation.")
+    assert data_precision(asked, 2) == Precision(figures=2, power=True)
+
+
+def test_the_card_pass_shows_the_interval_a_question_asks_for() -> None:
+    """The finalize pass itself, not only its helper."""
+    from types import SimpleNamespace
+
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    ctx = SimpleNamespace(
+        user_message_content="Solve 5 - 2x > 11 and write the solution in interval notation.",
+        verified_subject=None,
+        worked=None,
+        live_read=None,
+        photo_uncertain=None,
+    )
+    state = SimpleNamespace(ctx=ctx, text=_card("x < -3", "verified: true"))
+    assert _value(format_card_numbers(state)) == r"(-\infty, -3)"  # type: ignore[arg-type]
+
+
+def test_tex_spacing_is_no_part_of_an_inequality() -> None:
+    assert (
+        as_interval(r"x \le -2 \quad \text{or} \quad x \ge 2") == r"(-\infty, -2] \cup [2, \infty)"
+    )
+    assert as_interval(r"x < -3\,") == r"(-\infty, -3)"
