@@ -216,3 +216,10 @@ def test_a_goal_named_beside_a_deposit_stays_a_goal() -> None:
         [line], ("goal", 6000, "6000"), ("start", 1800, "1800"), ("deposit", 300, "300 a month")
     )
     assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+def test_a_deposit_with_no_term_asks_how_long() -> None:
+    """Review of #2758: "300 a month aside for a car, how long" is no 10-year savings card."""
+    line = "i can put 300 a month aside for a car, how long till i can buy it"
+    reading = _goal([line], ("deposit", 300, "300 a month"))
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
