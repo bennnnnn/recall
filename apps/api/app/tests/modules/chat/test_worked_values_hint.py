@@ -41,3 +41,36 @@ def test_worked_values_hint_needs_a_worked_reply_last() -> None:
     assert worked_values_hint("explain that", (("assistant", _REPLY), ("user", "hi"))) is None
     no_given = _REPLY.split("**Required**")[1]
     assert worked_values_hint("explain that", (("assistant", no_given),)) is None
+
+
+def test_worked_values_hint_keeps_a_converted_given_and_every_meaning_of_a_group() -> None:
+    reply = (
+        "**Given**  \n"
+        "$v = 72\\,\\mathrm{km/h} = 72 \\times 1000/3600\\,\\mathrm{m/s} = 20\\,\\mathrm{m/s}$  \n"
+        "$m_1 = 2\\,\\mathrm{kg}$  \n$m_2 = 3\\,\\mathrm{kg}$  \n$d = 5\\,\\mathrm{m}$  \n"
+        "where $v$ = speed; $m_1$, $m_2$ = masses; $d$ = distance along the slope\n\n"
+        "**Answer**\n\n```answer\nverified: false\n4\\,\\mathrm{s}\n```\n"
+    )
+    hint = worked_values_hint("explain that", (("assistant", reply),))
+    assert hint is not None
+    assert "v = 72 km/h = 20 m/s (speed)" in hint
+    assert "m_1 = 2 kg (masses); m_2 = 3 kg (masses)" in hint
+    assert "d = 5 m (distance along the slope)" in hint
+
+
+def test_message_notes_put_the_values_before_the_say_it_again_note() -> None:
+    from types import SimpleNamespace
+
+    from app.modules.chat.message_notes import message_notes
+    from app.modules.chat.prompt_constants.reply_missed import REPLY_MISSED_HINT
+
+    user = SimpleNamespace(locale="en", custom_instructions=None, emoji_use="some")
+    exchange = [SimpleNamespace(role=role, content=text) for role, text in _PRIOR]
+    notes = message_notes("I don't get it", exchange, user)
+    values = next(at for at, note in enumerate(notes) if note.startswith("Your last reply worked"))
+    missed = next(at for at, note in enumerate(notes) if note.startswith(REPLY_MISSED_HINT))
+    assert values < missed
+    assert not any(
+        n.startswith("Your last reply worked")
+        for n in message_notes("what if it is 5 kg?", exchange, user)
+    )

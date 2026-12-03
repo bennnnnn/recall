@@ -31,10 +31,12 @@ _GIVEN = re.compile(
     r"^\s*\*\*Given:?\*\*:?\s*$(?P<body>.*?)(?=^\s*\*\*[^*\n]+\*\*\s*$|^---|\Z)", re.M | re.S
 )
 _INLINE = re.compile(r"(?<!\$)\$([^$\n]+)\$(?!\$)")
-# One given: a name, one "=", a value with a digit.
-_GIVEN_VALUE = re.compile(r"^\s*(?P<name>[^=]{1,24}?)\s*=\s*(?P<value>[^=]*\d[^=]*)$")
-# "where $m$ = mass of the block, $h$ = initial height": each name's meaning.
-_MEANING = re.compile(r"\$([^$\n]+)\$\s*=\s*([^,$\n]+?)(?=,\s*\$|\s*$|\.\s*$)")
+_DIGIT = re.compile(r"\d")
+# "where $m$ = mass, $h$ = height", or groups: "where $m_1$, $m_2$ = masses; $d$ = distance".
+# A line with a group parts at its semicolons only (``given_names.where_line``).
+_GROUPED_PARTS = re.compile(r";\s*")
+_WHERE_PARTS = re.compile(r",\s*(?=\$[^$\n]+\$\s*=)")
+_SYMBOL = re.compile(r"\$([^$\n]+)\$")
 _UNIT_WRAP = re.compile(r"\\(?:mathrm|text|textrm|rm|operatorname)\s*\{([^{}]*)\}")
 _SPACES = re.compile(r"\\[,;:! ]|~")
 _MOST_VALUES = 12
@@ -47,27 +49,45 @@ def _plain(tex: str) -> str:
     return re.sub(r"\s+", " ", text.replace("{", "").replace("}", "")).strip()
 
 
+def _meanings(line: str) -> dict[str, str]:
+    """Each symbol's meaning in a "where" line, every symbol of a group with the group's."""
+    found: dict[str, str] = {}
+    body = line.strip()[len("where") :]
+    parts = (_GROUPED_PARTS if ";" in body else _WHERE_PARTS).split(body)
+    for part in parts:
+        symbols, equals, meaning = part.rpartition("=")
+        if not equals or "$" in meaning:
+            continue
+        for symbol in _SYMBOL.findall(symbols):
+            found[_plain(symbol)] = _plain(meaning).rstrip(".")
+    return found
+
+
+def _given(maths: str) -> tuple[str, str] | None:
+    """A given's name and value: "v = 72 km/h = 20 m/s" keeps its first and last forms."""
+    name, *values = (part.strip() for part in maths.split("="))
+    if not values or len(name) > 24 or not all(values) or not _DIGIT.search(values[0]):
+        return None
+    shown = values[0] if len(values) == 1 else f"{values[0]} = {values[-1]}"
+    return _plain(name), _plain(shown)
+
+
 def _givens(reply: str) -> list[str]:
     """The reply's givens, each with its meaning when the reply says it."""
     found: list[str] = []
     for section in _GIVEN.finditer(reply):
-        body = section["body"]
-        meanings = {
-            _plain(name): _plain(meaning)
-            for line in body.splitlines()
-            if line.strip().lower().startswith("where")
-            for name, meaning in _MEANING.findall(line)
-        }
-        for line in body.splitlines():
-            if line.strip().lower().startswith("where"):
+        lines = section["body"].splitlines()
+        wheres = [line for line in lines if line.strip().lower().startswith("where")]
+        meanings = {name: meaning for line in wheres for name, meaning in _meanings(line).items()}
+        for line in lines:
+            if line in wheres:
                 continue
             for maths in _INLINE.findall(line):
-                given = _GIVEN_VALUE.match(maths)
+                given = _given(maths)
                 if given is None:
                     continue
-                name, value = _plain(given["name"]), _plain(given["value"])
-                meaning = meanings.get(name)
-                found.append(f"{name} = {value}" + (f" ({meaning})" if meaning else ""))
+                meaning = meanings.get(given[0])
+                found.append(f"{given[0]} = {given[1]}" + (f" ({meaning})" if meaning else ""))
     return found
 
 
@@ -96,7 +116,8 @@ def worked_values_hint(query: str, prior: Sequence[tuple[str, str]]) -> str | No
     return (
         f"Your last reply worked a problem from these values: {values}. Its answers: "
         f"{results}. Answer this message as it asks (an explanation stays an explanation, "
-        "in the words it asks for). Whenever you write a number about that problem, it is "
+        "in the words it asks for); a value it changes replaces the one above. Whenever you "
+        "write a number about that problem, it is "
         "one of these, or worked from them in a step you show, and each value stands for "
         "what its meaning says (a length along a slope is not a height): never use a value "
         "for a quantity it does not name."
