@@ -38,12 +38,14 @@ def within_rounding(value: float, number: float, places: int, *, noise: float = 
     return abs(value - number) <= half_last_place(places) * ROUNDING_EDGE + noise
 
 
-def rounds_to(value: float, written: str, *, signed: bool = True, noise: float = 0.0) -> bool:
-    """``written`` is ``value`` rounded to its own places: 14.34 for 14.339, never 49 for 50.
-    ``signed=False`` holds the value's size to it (-4.8 rounds to "4.8"). The caller strips
-    what the number is written with (spaces, a thousands comma; a Unicode minus to "-") first."""
+def rounds_to(value: float, written: str, *, noise: float = 0.0) -> bool:
+    """``written`` is ``value`` rounded to its own places: 14.34 for 14.339, never 49 for 50,
+    and signed: "4.8" is no rounding of -4.8 (structure audit S1-1). A check that holds a size
+    (a vector's component, whose sign the card writes apart; a cosine's size under a minus
+    written elsewhere) passes ``abs(value)`` itself. The caller strips what the number is
+    written with (spaces, a thousands comma; a Unicode minus to "-") first."""
     places = len(written.partition(".")[2])
-    return within_rounding(value if signed else abs(value), float(written), places, noise=noise)
+    return within_rounding(value, float(written), places, noise=noise)
 
 
 def shown_number(plain: str, *, coarse: bool = False) -> tuple[float, float] | None:

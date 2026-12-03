@@ -80,10 +80,32 @@ def test_explicit_phases_drop_out_of_the_equilibrium_expression() -> None:
 
 
 def test_school_units_convert_to_the_solvers_units() -> None:
-    assert to_kelvin(25, "C") == 298.15
+    assert to_kelvin(25, "°C") == 298.15
     assert to_liters(500, "mL") == 0.5
     assert to_atm(101.3, "kPa") == pytest.approx(1, rel=1e-3)
     assert to_atm(750, "mmHg") == pytest.approx(750 / 760)
+
+
+def test_a_bare_c_is_never_celsius() -> None:
+    """In chemistry a bare "C" is carbon or the coulomb (owner, 2026-12-03): a Celsius
+    reading needs its degree sign, in every table chemistry reads a unit from."""
+    from app.modules.chemistry.extractors.parsing import temperature_kelvin
+    from app.modules.chemistry.given_units import CHEMISTRY_UNITS
+
+    with pytest.raises(ValueError, match="unsupported"):
+        to_kelvin(25, "C")
+    assert CHEMISTRY_UNITS.expression("C") is None
+    assert temperature_kelvin("T = 25 C") is False  # a value with no usable unit declines
+    assert temperature_kelvin("T = 25 °C") == pytest.approx(298.15)
+    gas = "How many grams of H2O from 22.4 L of H2 at 1 atm and 0 C in 2H2 + O2 -> 2H2O"
+    intent = extract_chemistry_intent(gas)
+    assert intent is None or intent.chemistry_op != "gas_stoichiometry"
+    wet = extract_chemistry_intent("Gas collected over water at 25 C with total pressure=760 mmHg")
+    assert wet is None or "temperature_c" not in wet.params
+    calorimeter = extract_chemistry_intent(
+        "Find calorimetry heat when calorimeter constant Ccal=200 J/C and ΔT=2 °C"
+    )
+    assert calorimeter is None or calorimeter.chemistry_op != "calorimetry"
 
 
 def test_beer_lambert_solves_absorptivity_and_path() -> None:

@@ -380,8 +380,10 @@ def held_vector_sizes(text: str) -> str:
         numbers = [match for match in _CARD_NUMBER.finditer(plain) if not match["angle"]]
         count = len(components)
         listed = zip(components, numbers, strict=False)
+        # By size: the card writes each component's sign apart from its digits, and a size
+        # is the same whatever the signs.
         if len(numbers) != count + 1 or not all(
-            rounds_to(c, m["number"], signed=False, noise=_NOISE) for c, m in listed
+            rounds_to(abs(c), m["number"], noise=_NOISE) for c, m in listed
         ):
             continue
         # The size carries the components' unit: "12.30 m/s" after "-9.04 m/s, 8.70 m/s",
@@ -399,7 +401,7 @@ def held_vector_sizes(text: str) -> str:
         shown = numbers[count]["number"]
         # Within the card's rounding of the size: 12.60 for 12.546 is a slip, not a rounding
         # (u4-11 again, round 2 of #2604: a 0.5% allowance let it stand).
-        if rounds_to(size, shown, signed=False, noise=_NOISE):
+        if rounds_to(size, shown, noise=_NOISE):  # a size, never negative
             continue
         at = answer.fence.body_start + body.rfind(value) + numbers[count].start()
         if text[at : at + len(shown)] != shown:
