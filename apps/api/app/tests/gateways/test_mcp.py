@@ -11,7 +11,7 @@ from app.core.config import Settings
 from app.gateways.mcp.registry import get
 from app.modules.math.tool import SympyAdapter
 from app.modules.web_search import WebSearchAdapter
-from app.services.mcp import setup_mcp_adapters
+from app.process_bootstrap import setup_mcp_adapters
 from app.tests.tool_context import tool_context
 
 

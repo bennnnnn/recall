@@ -97,7 +97,7 @@ from app.modules.money.block import (
 )
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.turn_reading.lesson_flow import active_lesson_step
-from app.services.mcp import setup_mcp_adapters
+from app.process_bootstrap import setup_mcp_adapters
 from app.services.md_fence_scan import iter_fences
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
 from app.services.subjects.dispatch import subject_shows_it

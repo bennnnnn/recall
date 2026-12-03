@@ -26,12 +26,17 @@ from app.core.sentry import init_sentry
 from app.core.sympy_executor import shutdown_sympy_executor, warm_sympy_pool
 from app.gateways import email_gateway
 from app.gateways.http_client import aclose_pooled_clients
+from app.gateways.mcp.registry import register
 from app.models.model_removal import check_routing_lanes
 from app.modules.attachments import reaper as attachment_orphan_reaper
 from app.modules.chat.shutdown_drain import begin_stream_drain, wait_for_stream_drain
 from app.modules.chat.turn_prep.reading import warm_pool_worker
 from app.modules.chat.ws_limits import open_socket_count
-from app.services.mcp import setup_mcp_adapters
+from app.modules.images.gen_tool import ImageGenAdapter
+from app.modules.images.search_tool import ImageSearchAdapter
+from app.modules.math.tool import SympyAdapter
+from app.modules.memory.recall_tool import RecallChatsAdapter
+from app.modules.web_search import WebSearchAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +54,19 @@ def validate_process_role(settings: Settings) -> str:
             f"expected one of {sorted(VALID_PROCESS_ROLES)}"
         )
     return role
+
+
+def setup_mcp_adapters(settings: Settings) -> None:
+    """Register each module's model tools with the tool loop's registry (``gateways/mcp``)."""
+    register(WebSearchAdapter(settings))
+    if settings.chat_history_rag_enabled:
+        register(RecallChatsAdapter(settings))
+    if settings.math_tools_enabled:
+        register(SympyAdapter(settings))
+    if settings.image_generation_enabled:
+        register(ImageGenAdapter(settings))
+    if settings.image_search_enabled:
+        register(ImageSearchAdapter(settings))
 
 
 async def initialize_process(settings: Settings) -> None:

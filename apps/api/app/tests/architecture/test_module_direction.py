@@ -31,8 +31,9 @@ _LAYER_OF = {
     "services.subjects": 2,
     "modules.turn_reading": 0,
 }
-# A composition root wires every module together (test_outside_modules.py).
-_ROOTS = frozenset({"app.services.mcp"})
+# A composition root wires every module together (test_outside_modules.py); the model
+# tools are registered in ``process_bootstrap``, outside ``services``.
+_ROOTS: frozenset[str] = frozenset()
 
 # Upward imports, each with why it stays. Take one off when its import goes.
 _UPWARD = {

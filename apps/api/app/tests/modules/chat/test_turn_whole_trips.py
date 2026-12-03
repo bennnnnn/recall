@@ -56,7 +56,7 @@ from app.gateways.mcp import registry as mcp_registry
 from app.gateways.mock_llm import mock_image_bytes
 from app.models.orm import Attachment, Chat, Memory, Message, TodoItem, User
 from app.modules.chat.decision import turn_decision
-from app.services.mcp import setup_mcp_adapters
+from app.process_bootstrap import setup_mcp_adapters
 from app.services.quota import tokens as quota_tokens
 from app.tests.modules.chat.chat_test_support import picture_reads
 from app.tests.modules.chat.turn_ledger import (
