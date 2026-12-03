@@ -17,6 +17,7 @@ from functools import partial
 from app.modules.chemistry.block import VerifiedChemistry
 from app.modules.chemistry.caption_names import caption_name, checked_name
 from app.modules.chemistry.notation import typeset, typeset_json
+from app.modules.chemistry.part_card import in_its_part
 from app.modules.chemistry.schemas.scene import dump_scene
 from app.modules.chemistry.smiles import (
     MAX_SMILES_LENGTH,
@@ -383,6 +384,14 @@ def validate_chemistry_fences(
         # The Answer gives the card's own quantity one other value: the reply keeps it, with
         # no check and no solver picture (``math/fence_conflict.py``).
         return land_answer_card(prose.strip(), None)
+    if answer:
+        # A reply in parts: the card under the part it answers, each other part its own
+        # card (``part_card``), never the last part's heading (walkthrough B4, 2026-12-02).
+        body = _answer_body(answer, verbatim=verified.result.verbatim)
+        fences = _solver_fences(verified, marked=True)
+        landed = in_its_part(prose, body, fences[1:])
+        if landed is not None:
+            return f"{landed.strip()}\n"
     correction = _correction(prose, verified) if correct else None
     return assemble_chemistry_reply(prose, verified, marked=True, correction=correction)
 

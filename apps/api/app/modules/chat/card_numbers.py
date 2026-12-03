@@ -14,21 +14,26 @@ figures give it. An exact value gains the decimal a question asks for (``card_de
 
 A chemistry solver's checked cards keep the significant figures of the question's data, the
 rule chemistry textbooks teach (``chemistry.sig_figs``; owner, 2026-11-23); only a precision
-the question asks for rounds them again here. The model's own unchecked card on that turn
-follows the rule.
+the question asks for rounds them again here. The model's own unchecked card on a chemistry
+turn, solved or not, takes the same rule from its subject (``card_precision``): "14.30 g"
+from 10.0 g of iron is 14.3 g (chemistry round, 2026-12-02).
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
+from collections.abc import Callable
 from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
+from app.core.aio import settled_result
 from app.modules.chat.card_decimals import with_asked_decimals
 from app.modules.chat.card_intervals import interval_cards
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
+from app.modules.chat.decider_read import READ_SUBJECTS
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.written_numbers import (
@@ -61,6 +66,7 @@ from app.services.rounding_rule import (
     number_parts,
 )
 from app.services.school_rounding import round_places, trim_zeros
+from app.services.subjects.registry import subject_adapter
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -74,6 +80,37 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 ROUNDED_TO = re.compile(r"\\approx(?![A-Za-z])|≈")
 
 
+# A decimal comma between digits: "10,0 g", "25,0 °C".
+_DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
+# How the model's own card of a value (its decimal places, its unit) rounds on the turn's
+# subject; None for the rule's.
+OwnPrecision = Callable[[float, int, str], Precision | None]
+
+
+def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision | None:
+    """The turn's subject's rounding of the model's own cards, when the question asks for
+    none: the solving subject's, else the one the turn's read names."""
+    # "To the correct number of significant figures" asks for the data's figures, which the
+    # subject reads as when nothing is asked (review of #2706).
+    if asked not in (RULE, Precision(data=True)):
+        return None
+    verified = state.ctx.verified_subject
+    live = getattr(state.ctx, "live_read", None)
+    decision = settled_result(live) if isinstance(live, asyncio.Future) else None
+    name = (
+        verified.subject
+        if verified is not None
+        else READ_SUBJECTS.get(getattr(decision, "subject", None) or "")
+    )
+    if name is None:
+        return None
+    fence = subject_adapter(name).fence
+    question = state.ctx.user_message_content or ""
+    if _DECIMAL_COMMA.search(question):
+        return None  # "10,0 g": the subject reads no number written with a decimal comma
+    return lambda value, places, unit: fence.card_precision(question, value, places, unit)
+
+
 def format_card_numbers(state: FinalizeState) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
@@ -81,22 +118,23 @@ def format_card_numbers(state: FinalizeState) -> str:
     question = state.ctx.user_message_content or ""
     text = interval_cards(state.text) if asks_interval(question) else state.text
     asked = asked_precision(question)
+    own = _subject_precision(state, asked)
     verified = state.ctx.verified_subject
     # Only a physics solve says its data's figures; chemistry's checked card keeps its own
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(text, precision, model_cards=not laid_out)
+        return card_numbers(text, precision, model_cards=not laid_out, own=own)
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
-    # known by its numbers. The model's own card there follows the rule.
+    # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
     if state.ctx.photo_uncertain is True:
         answers = (verified, *verified.question_parts)
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked)
+    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked, own=own)
 
 
 def card_numbers(
@@ -106,13 +144,15 @@ def card_numbers(
     keep_checked: bool = False,
     solver_numbers: frozenset[str] = frozenset(),
     model_cards: bool = True,
+    own: OwnPrecision | None = None,
 ) -> str:
     """``keep_checked``: a card the server checked keeps its solver's precision, and takes a
     precision the question asks for only when the working knows the value to it (a card of
     2.4 is no 2.400). ``solver_numbers``: the solver's answers' numbers, which an unchecked
     card that is the solver's (a photo read uncertainly) holds. The model's own unchecked
-    card on that turn follows the rule. ``model_cards``: the unchecked cards are the model's
-    own writing, not the worked layout's (``_written_digits``)."""
+    card on that turn takes ``own`` when given, else the rule. ``model_cards``: the unchecked cards are the model's
+    own writing, not the worked layout's (``_written_digits``). ``own``: the turn's subject's
+    rounding of the model's own unchecked cards (``_subject_precision``)."""
     changes: list[tuple[int, int, str]] = []
     for card in answer_cards(text):
         fence = card.fence
@@ -131,12 +171,41 @@ def card_numbers(
         if keep_checked and _solver_card(body, solver_numbers):
             if precision == RULE or not _known_to(body, above, precision):
                 continue
-        shown = _shown(body, above, precision, model=model_cards and not server_valued(above))
+        server = server_valued(above)
+        card_precision = _own_precision(body, above, own) if own and not server else None
+        shown = _shown(body, above, card_precision or precision, model=model_cards and not server)
         if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]
     return text
+
+
+def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
+    """The subject's precision for a model's unchecked card of one value, worked out from the
+    working's unrounded value when the card rounds it."""
+    headers, _value = answer_header_and_value(body)
+    read = read_verified_value(body)
+    if UNCHECKED_ANSWER_MARKER not in headers or read is None or len(read.numbers) != 1:
+        return None
+    number = read.numbers[0]
+    if number.places is None:
+        return None
+    known = _unrounded(number, above) or number
+    precision = own(float(known.value), max(number.places, 0), number.unit)
+    # The card is never padded past the figures its working (or, with none, the card itself)
+    # knows: 58.4 g is no 58.40 g, the true 58.44 says otherwise, and a working of 3.0 g no
+    # 3.000 g (review of #2706).
+    return None if precision is None else _no_padding(precision, known)
+
+
+def _no_padding(precision: Precision, number: Number) -> Precision:
+    """``precision``, showing no more figures or places than ``number`` was written to."""
+    places = number.places or 0
+    if precision.places >= 0:
+        return Precision(places=min(precision.places, max(places, 0)))
+    written = len(round_places(number.value, places).as_tuple().digits)
+    return Precision(figures=min(precision.figures, max(written, 1)))
 
 
 def _solver_card(body: str, solver_numbers: frozenset[str]) -> bool:

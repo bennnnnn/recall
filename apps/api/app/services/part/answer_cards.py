@@ -72,7 +72,8 @@ def answers_by_letter(text: str) -> str:
     return "\n".join([*lines[:start], "\n\n".join(parts), *lines[end + 1 :]])
 
 
-def _cards(text: str) -> int:
+def count_cards(text: str) -> int:
+    """How many answer cards ``text`` holds."""
     return sum(fence.opener.lang in ANSWER_FENCE_LANGS for fence in iter_fences(text))
 
 
@@ -112,4 +113,4 @@ def land_part_answer_cards(text: str) -> str | None:
         out.extend(landed)
     out.extend(lines[closing:])
     joined = "\n".join(out)
-    return joined if _cards(joined) > _cards(text) else None
+    return joined if count_cards(joined) > count_cards(text) else None
