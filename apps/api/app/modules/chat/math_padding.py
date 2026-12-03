@@ -61,7 +61,7 @@ def _trim_line(line: str) -> str:
     index = 0
     while index < len(line):
         code_end = read_inline_code_span(line, index) if line[index] == "`" else None
-        end = code_end if code_end is not None else _maths_end(line, index)
+        end = code_end if code_end is not None else maths_span_end(line, index)
         if end is None:
             out.append(line[index])
             index += 1
@@ -91,7 +91,7 @@ def _pairs(line: str) -> list[str]:
     return bodies
 
 
-def _maths_end(line: str, start: int) -> int | None:
+def maths_span_end(line: str, start: int) -> int | None:
     """The end of the ``$…$`` maths span opening at ``start``, as the phone pairs it; None
     for prose between two dollars, which the phone shows as text."""
     end = maths_pair_end(line, start)

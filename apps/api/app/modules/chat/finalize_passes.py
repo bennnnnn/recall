@@ -41,6 +41,7 @@ from app.modules.chat.control_tokens import drop_control_tokens, strip_control_t
 from app.modules.chat.drawing_turn import attach_drawing
 from app.modules.chat.emoji_placement import place_reply_emoji
 from app.modules.chat.emoji_repeat import repeated_emoji_pass
+from app.modules.chat.evaluated_end import end_on_values
 from app.modules.chat.figure_turn import attach_figure
 from app.modules.chat.finalize_contracts import (
     CARD_PASSES,
@@ -402,7 +403,10 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     ),
     # Once the cards' numbers are final: the working's last line above a card that rounds it
     # ends on that rounding, "t = 4.82488 s ≈ 4.82 s" (owner, 2026-11-23).
-    FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"card_numbers"})),
+    # Once the cards' numbers are final: a working that stops on a sum it never works out
+    # gets the row that reaches the card's value ("v_a = \\sqrt{784}", then "v_a = 28 m/s").
+    FinalizePass("evaluated_end", end_on_values, kind=TEXT, after=frozenset({"card_numbers"})),
+    FinalizePass("rounded_end", round_working_ends, kind=TEXT, after=frozenset({"evaluated_end"})),
     # Once every picture pass is done and every fence closed (a molecule's enrichment too):
     # what was asked and not drawn is said in one line, never stood in for (``owed_picture``).
     FinalizePass(

@@ -119,6 +119,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "instant_usage",
         "close_fences",
         "card_numbers",
+        "evaluated_end",
         "rounded_end",
         "owed_picture",
         "clarify_card",
