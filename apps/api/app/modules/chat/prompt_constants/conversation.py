@@ -116,11 +116,14 @@ CORRECTION_HINT = (
 # is checked against what the chat already worked out before agreeing. "no thats wrong its
 # 212" after "206 bones" got "The 212 figure is sometimes quoted for newborns", then "it may
 # come from a source that counts the sesamoid bones" (2026-11-06): nothing is made up to fit.
+# "wait is it 2 Hz or 4 Hz?" opened "It's 2 Hz, and my wording was loose", then concluded 4 Hz
+# (aisha#151, 2026-12-03): a doubt, whatever the read labels it, opens on the check.
 OWN_MISTAKE_HINT = (
     'If this message says you took it the wrong way ("I meant …", "not that one"), '
     "they know what they meant: open with a short apology in your own words, then answer "
-    "what they meant. If it says a fact or answer of yours is wrong, first check: if it is, "
-    'apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
+    "what they meant. If it says or asks whether a fact or answer of yours is wrong (is it 2 Hz "
+    "or 4 Hz?), first check, and open on what the check finds, never on your earlier claim: "
+    'if it is, apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
     'point" included): thank them for checking and explain in a sentence or two why it '
     "stands. A figure of theirs that is wrong gets no explanation or excuse: never say "
     "where it might come from or name a case, source or way of counting where it holds. "
@@ -186,10 +189,6 @@ CHECK_BEFORE_VERDICT = (
     "where the check reaches it (each part right, or its slip and the right value), never "
     "one verdict and then the other."
 )
-CHECK_BEFORE_CLAIM = (
-    " When it doubts a value or a claim of yours, check it first: open on what the check "
-    "finds, never on the earlier claim and then a correction of it."
-)
 FOLLOW_NOTES = {
     # A texted reply to the last one ("yap", "nah", "the 2nd", "wdym", "lol ok"), each kind told
     # what a person would do with it (owner, 2026-11-21: "it must react very well like a
@@ -216,7 +215,7 @@ FOLLOW_NOTES = {
     "explain": (
         "Say the point of your last reply again, shorter, plainer and in other words, with "
         "an example if it helps. Don't repeat it as you wrote it, don't ask what was meant, "
-        "and never quote this message back." + CHECK_BEFORE_CLAIM
+        "and never quote this message back."
     ),
     "react": (
         "Answer the way a friend texts back: a few warm words, an emoji only where the Emoji "
