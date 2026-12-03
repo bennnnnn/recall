@@ -49,6 +49,8 @@ async def read_picture_ask(
         decision = await asyncio.wait_for(task, settings.live_read_timeout_seconds + _GRACE)
     except TimeoutError:
         return None
+    if decision is not None:
+        decision.stop_query_read()  # Only the picture is read here; nothing searches.
     if read_asks(decision, "image"):
         return "image"
     return "photo" if read_asks(decision, "photo") else None

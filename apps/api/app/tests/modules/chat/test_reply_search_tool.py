@@ -942,3 +942,89 @@ async def test_only_the_first_call_must_search(web_search_tool: dict[str, Any]) 
     assert text == "Spain won it."
     assert seen[0]["require_tool"] == "web_search"
     assert seen[1]["require_tool"] is None
+
+
+@pytest.mark.parametrize("day", [None, "tomorrow"])
+@pytest.mark.asyncio
+async def test_a_read_query_about_one_day_is_searched_without_the_year_filter(
+    day: str | None,
+) -> None:
+    """Searched with the year filter, "San Francisco weather forecast Wednesday December 2,
+    2026" found prediction markets and news, never the undated pages that forecast the day
+    (QA walk, 2026-12-02). A read that names the day is searched with no year filter."""
+    import json
+
+    from app.modules.chat.turn_decision import TurnDecision
+
+    async def done() -> TurnDecision:
+        return TurnDecision(live=True, query="Denver weather forecast December 3", day=day)
+
+    ctx = _context("what's the weather like in Denver tomorrow?")
+    ctx.live_read = asyncio.ensure_future(done())
+    answer = AsyncMock()
+    with patch.object(reply_calls, "answer_into_turn", answer):
+        await reply_calls.search_the_live_read(
+            _SETTINGS, redis_mock(), ctx, on_status=None, should_cancel=None
+        )
+    assert answer.await_args is not None
+    calls = answer.await_args.args[3]
+    assert json.loads(calls[0]["function"]["arguments"]) == {
+        "query": "Denver weather forecast December 3",
+        "recent": day is None,
+    }
+
+
+@pytest.mark.asyncio
+async def test_the_search_waits_for_a_query_the_read_is_still_writing() -> None:
+    """The Decider called the turn live before the text read wrote its query: the search
+    waits for that query rather than leave it to the reply's model, which searched "weather
+    in Paris today" and found the live conditions alone (2026-12-02)."""
+    import json
+
+    from app.modules.chat.turn_decision import TurnDecision
+
+    async def writing() -> TurnDecision:
+        await asyncio.sleep(0.01)
+        return TurnDecision(live=True, query="Paris weather forecast December 2 2026", day="today")
+
+    async def came_back() -> TurnDecision:
+        read = TurnDecision(live=True)
+        read.hold_query_read(asyncio.ensure_future(writing()))
+        return read
+
+    ctx = _context("weather in Paris today?")
+    ctx.live_read = asyncio.ensure_future(came_back())
+    answer = AsyncMock()
+    with patch.object(reply_calls, "answer_into_turn", answer):
+        await reply_calls.search_the_live_read(
+            _SETTINGS, redis_mock(), ctx, on_status=None, should_cancel=None
+        )
+    assert answer.await_args is not None
+    assert json.loads(answer.await_args.args[3][0]["function"]["arguments"]) == {
+        "query": "Paris weather forecast December 2 2026",
+        "recent": False,
+    }
+    assert ctx.reply_requires is None
+
+
+@pytest.mark.asyncio
+async def test_a_query_the_read_never_writes_leaves_the_search_to_the_reply() -> None:
+    from app.modules.chat.turn_decision import TurnDecision
+
+    async def failed() -> TurnDecision | None:
+        return None
+
+    async def came_back() -> TurnDecision:
+        read = TurnDecision(live=True)
+        read.hold_query_read(asyncio.ensure_future(failed()))
+        return read
+
+    ctx = _context("weather in Paris today?")
+    ctx.live_read = asyncio.ensure_future(came_back())
+    answer = AsyncMock()
+    with patch.object(reply_calls, "answer_into_turn", answer):
+        await reply_calls.search_the_live_read(
+            _SETTINGS, redis_mock(), ctx, on_status=None, should_cancel=None
+        )
+    answer.assert_not_awaited()
+    assert ctx.reply_requires == "web_search"

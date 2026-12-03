@@ -49,7 +49,7 @@ from app.modules.chat.working_claims import Claim
 from app.modules.chat.working_numbers import shown_like, shown_number
 from app.modules.chat.working_units import quantity_unit, unit_after
 from app.services.md_fence_scan import iter_fences
-from app.services.rounding_rule import RULE, Precision, number_latex
+from app.services.rounding_rule import RULE, Precision, number_latex, without_form
 
 # The fences whose text is a picture's data, not lines the student reads: the app's
 # pictures, a Mermaid chart's source and a described drawing.
@@ -150,7 +150,11 @@ def _rounded_again(
     """A card that holds its chain's value more coarsely than the rule shows it takes the
     value, with no note, so the rule rounds it once: only under the rule's own precision, a
     card with places or zeros to fill, and a chain that knows the value more finely."""
-    if precision != RULE or not _coarse(card.number) or (shown[0] < 0) != (chain.value < 0):
+    if (
+        without_form(precision) != RULE
+        or not _coarse(card.number)
+        or (shown[0] < 0) != (chain.value < 0)
+    ):
         return None
     if not math.isfinite(chain.reach) or chain.reach >= shown[1]:
         return None
