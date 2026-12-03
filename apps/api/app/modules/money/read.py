@@ -98,7 +98,7 @@ _RATES_QUESTION = re.compile(
     r"this\s(?:week|month|year))\b",
     re.I,
 )
-# Yearly simple or compound interest is a school exercise maths works (math.school), and
+# Yearly simple or compound interest is a school exercise maths works (math.solve.school_ops), and
 # interest said to be simple ("if interest is simple", "no compounding", "I = PRT") is no
 # amortised loan or compounded saving.
 _HOMEWORK_INTEREST = re.compile(

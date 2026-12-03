@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.math import school as math_school
 from app.modules.math.ode import solve_ode
+from app.modules.math.solve import school_ops as math_school
 
 
 def test_imaginary_unit_mapping_skips_sin_and_pi() -> None:

@@ -3,7 +3,7 @@
 A solver, catalog or extractor turns text and numbers into an answer. It never reaches a
 database, a cache, the network or the web framework, so it runs anywhere: in a SymPy
 worker, in a test, in a sweep. The edges that do (each subject's ``api``, the camera and
-LLM readers, ``math/tool.py``, ``chemistry/context.py``) are outside these packages.
+LLM readers, ``math/sympy_tool.py``, ``chemistry/context.py``) are outside these packages.
 """
 
 from typing import get_args

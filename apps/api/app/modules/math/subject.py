@@ -283,7 +283,7 @@ def _call_asked(raw_args: Any, user_texts: list[str], matched: str) -> bool:
 
 @dataclass(frozen=True)
 class MathTool:
-    """The ``sympy`` model tool (``tool.py``), as the tool loop checks its calls."""
+    """The ``sympy`` model tool (``sympy_tool.py``), as the tool loop checks its calls."""
 
     def refuses(self, name: str, raw_args: Any, user_text: str) -> bool:
         # The trig solver owns all-real solutions: the tool schema cannot express the

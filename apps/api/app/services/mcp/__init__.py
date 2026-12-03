@@ -4,7 +4,7 @@ from app.core.config import Settings
 from app.gateways.mcp.registry import register
 from app.modules.images.gen_tool import ImageGenAdapter
 from app.modules.images.search_tool import ImageSearchAdapter
-from app.modules.math.tool import SympyAdapter
+from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.memory.recall_tool import RecallChatsAdapter
 from app.modules.web_search import WebSearchAdapter
 
