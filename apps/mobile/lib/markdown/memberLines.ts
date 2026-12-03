@@ -33,7 +33,8 @@ const CODE_INDENT = /^(?: {4,}|\t)/;
 // it go on with the sentence, so only a formula among them is a member.
 const MID_SENTENCE = /(?:[\p{L}\p{N}]|,)$/u;
 
-type Item = { indent: string; mark: string; line: string };
+// `content`: the column where the item's own text starts ("1. " puts it at 3).
+type Item = { indent: string; mark: string; line: string; content: number };
 
 function width(indent: string): number {
   return indent.replace(/\t/g, "    ").length;
@@ -57,20 +58,16 @@ function member(line: string, above: string, owner: Item | null): string | null 
   if (indented == null || NOT_A_MEMBER.test(indented[2]!)) return null;
   if (hardBreak(line) || hardBreak(above)) return null;
   if (MID_SENTENCE.test(owner.line.trimEnd()) && !indented[2]!.startsWith("$")) return null;
-  const depth = width(indented[1]!) - width(owner.indent);
-  // Four or more past the member column is code ("1. Run this:" then "        npm install").
-  if (depth <= 0 || depth >= memberIndent(owner).length - width(owner.indent) + 4) return null;
+  const indent = width(indented[1]!);
+  // Four or more past the item's content column is code, as CommonMark reads it.
+  if (indent <= width(owner.indent) || indent >= owner.content + 4) return null;
   return `${memberIndent(owner)}- ${indented[2]!}`;
 }
 
-/** The end of the indented block at `start` when every line holds typeset maths. The text's
- * last line counts when a line above it in the block does: while streaming it is the line still
- * being written, and the block must not flip back to code until its dollar closes. */
 function formulaBlock(lines: string[], start: number, display: boolean[]): number {
   let end = start;
   while (end < lines.length && lines[end]!.trim() && CODE_INDENT.test(lines[end]!)) {
-    const last = end === lines.length - 1 && end > start;
-    if (display[end] || !(typeset(lines[end]!) || last)) return start;
+    if (display[end] || !typeset(lines[end]!)) return start;
     end += 1;
   }
   return end;
@@ -81,8 +78,7 @@ function nest(prose: string): string {
   const display = displayMathLines(lines);
   const out: string[] = [];
   let owner: Item | null = null;
-  // The text's start counts: a streaming tail starts at the block, its paragraph above it.
-  let underParagraph = true;
+  let underParagraph = false;
   // A fence indented under a list item ("    ```bash"): its lines are its own.
   let inner: OpenFence | null = null;
   let index = 0;
@@ -118,7 +114,9 @@ function nest(prose: string): string {
       continue;
     }
     const item = ITEM.exec(line);
-    if (item != null) owner = { indent: item[1]!, mark: item[2]!, line };
+    if (item != null) {
+      owner = { indent: item[1]!, mark: item[2]!, line, content: width(item[0].slice(0, -1)) };
+    }
     else if (!line.startsWith(" ") && !line.startsWith("\t")) owner = null;
     underParagraph = false;
     out.push(line);

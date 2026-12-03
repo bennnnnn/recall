@@ -55,6 +55,11 @@ def _hard_break(line: str) -> bool:
     return line.endswith(("  ", "\\"))
 
 
+def _content_column(item: re.Match[str]) -> int:
+    """Where the item's own text starts ("1. " puts it at 3)."""
+    return _width(item.string[: item.end() - 1])
+
+
 def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
     """``line`` as a nested member of ``owner``, or None when it is no member of it."""
     if owner is None:
@@ -71,9 +76,10 @@ def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
         return None
     if _MID_SENTENCE.search(owner.string.rstrip()) and not indented.group("body").startswith("$"):
         return None
-    depth = _width(indented.group("indent")) - _width(owner.group("indent"))
-    # Four or more past the member column is code ("1. Run this:" then "        npm install").
-    if depth <= 0 or depth >= len(_member_indent(owner)) - _width(owner.group("indent")) + 4:
+    width = _width(indented.group("indent"))
+    # Four or more past the item's content column is code, as CommonMark reads it ("1. Run
+    # this:" then "       npm install": content at 3, code from 7).
+    if width <= _width(owner.group("indent")) or width >= _content_column(owner) + 4:
         return None
     return f"{_member_indent(owner)}- {indented.group('body')}"
 
@@ -84,14 +90,10 @@ def _typeset(line: str) -> bool:
 
 
 def _formula_block(lines: list[str], start: int, display: list[bool]) -> int:
-    """The end of the indented block at ``start`` when every line holds typeset maths. The
-    text's last line counts when a line above it in the block does: while a reply streams it
-    is the line still being written ("    into: $mg\\cos"), and the block must not flip back to
-    code until its dollar closes."""
+    """The end of the indented block at ``start`` when every line holds typeset maths."""
     end = start
     while end < len(lines) and lines[end].strip() and _CODE_INDENT.match(lines[end]):
-        last = end == len(lines) - 1 and end > start
-        if display[end] or not (_typeset(lines[end]) or last):
+        if display[end] or not _typeset(lines[end]):
             return start
         end += 1
     return end
@@ -104,8 +106,7 @@ def _nest(prose: str) -> str:
     # The item the lines just above belong to, while no blank line has come between.
     owner: re.Match[str] | None = None
     # The line above is blank, and the text before it a paragraph or a heading, not a list.
-    # The text's start counts: a streaming tail starts at the block, its paragraph above it.
-    under_paragraph = True
+    under_paragraph = False
     # A fence indented under a list item ("    ```bash"): its lines are its own.
     inner: FenceMarker | None = None
     index = 0

@@ -1490,16 +1490,10 @@
       "expected": "1. Run this:\n        npm install\n2. Then start it."
     },
     {
-      "id": "formula-block-with-its-last-line-still-streaming",
+      "id": "code-seven-spaces-under-an-item-stays",
       "area": "lists",
-      "input": "Parts:\n\n    along: $mg\\sin\\theta$\n    into: $mg\\cos",
-      "expected": "Parts:\n\n- along: $mg\\sin\\theta$\n- into: $mg\\cos"
-    },
-    {
-      "id": "formula-block-at-the-start-of-a-streaming-tail",
-      "area": "lists",
-      "input": "    along: $mg\\sin\\theta$\n    into: $mg\\cos\\theta$",
-      "expected": "- along: $mg\\sin\\theta$\n- into: $mg\\cos\\theta$"
+      "input": "1. Run this:\n       npm install\n2. Then start it.",
+      "expected": "1. Run this:\n       npm install\n2. Then start it."
     }
   ]
 }
