@@ -226,3 +226,26 @@ def test_the_search_block_says_when_each_page_was_published() -> None:
         in block
     )
     assert "2. winners (https://example.com/w) — 2025 Dodgers" in block
+
+
+@pytest.mark.asyncio
+async def test_a_query_naming_its_day_keeps_its_news_but_no_year_filter(fake_redis):
+    """A turn about now still adds its news; a query dated with its own day ("weather in
+    Paris Wednesday December 2 2026", ``recent`` false) keeps its general search off the
+    year's filter, which dropped the undated pages that forecast the day (QA walk,
+    2026-12-02)."""
+    settings = Settings(web_search_max_results=5)
+    asked: list[tuple[str, bool]] = []
+
+    async def search(
+        _settings, query, *, max_results, skip_tavily=False, topic="general", recent=False
+    ):
+        asked.append((topic, recent))
+        return [_hit(f"{topic}-page")]
+
+    with patch("app.modules.web_search.search_cache.web_search_gateway.search_web", search):
+        await _run_search(
+            settings, ["weather in Paris"], redis=fake_redis, dated=True, recent=False
+        )
+
+    assert sorted(asked) == [("general", False), ("news", False)]
