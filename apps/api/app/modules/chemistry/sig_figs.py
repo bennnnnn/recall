@@ -77,6 +77,12 @@ def figures_of(literal: str) -> int:
     return mantissa_figures(literal)
 
 
+def kelvin_figures(kelvin: float, typed: str) -> int:
+    """A Celsius reading's figures, its kelvin value's: adding 273.15 keeps the reading's
+    decimal places, so 25 °C is 298 K, three figures, and 25.0 °C 298.2 K, four."""
+    return figures_of(f"{kelvin:.{decimals_of(typed)}f}")
+
+
 def decimals_of(literal: str) -> int:
     """Decimal places of a typed number: 4.50 has 2."""
     mantissa = re.split(r"[eE]", literal)[0]
@@ -194,7 +200,7 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
             elif how == "celsius" or key in CELSIUS_KEYS:
                 # 25 °C is 298 K: adding 273.15 keeps the decimal places, not the figures.
                 kelvin = value if how == "celsius" else value + CELSIUS_OFFSET_K
-                figures.append(figures_of(f"{kelvin:.{decimals_of(typed)}f}"))
+                figures.append(kelvin_figures(kelvin, typed))
             else:
                 figures.append(figures_of(typed))
     # A concentration from a typed pH has as many figures as the pH has decimals.
