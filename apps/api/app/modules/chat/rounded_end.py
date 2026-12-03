@@ -40,7 +40,12 @@ from app.modules.chat.card_numbers import (
 )
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
-from app.modules.chat.working_cards import closing_end, only_headings, without_closing_headings
+from app.modules.chat.working_cards import (
+    NOT_PROSE,
+    closing_end,
+    only_headings,
+    without_closing_headings,
+)
 from app.modules.chat.written_numbers import WRITTEN_NUMBER, in_tex, power_of
 from app.services.answer_check import Number, read_verified_value
 from app.services.school_rounding import round_places
@@ -76,8 +81,11 @@ def rounded_ends(text: str) -> str:
     return _closing_says_the_card(text)
 
 
-# A closing line that is no sentence: a table row, a heading, a quote.
-_NOT_PROSE = ("|", "#", ">")
+# What a line says before a value that is an equation's result ("= 250.225 g"): that line
+# works the value out, and a rounded result would make its equation false (review, #2710).
+_RESULT_OF = re.compile(r"=\s*(?:\\[,;! ]\s*)?[-−]?\s*(?:\\[,;! ]\s*)?$")
+# A list's marker opening a line: no minus sign.
+_LIST_MARKER = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
 
 
 def _closing_says_the_card(text: str) -> str:
@@ -101,7 +109,7 @@ def _closing_says_the_card(text: str) -> str:
 def _said(line: str, card: tuple[Number, str, str | None], worked: Number) -> str:
     """``line`` with each number that is the working's value, written to more places than
     the card and with its sign, said as the card says it."""
-    if line.lstrip().startswith(_NOT_PROSE):
+    if line.lstrip().startswith(NOT_PROSE):
         return line
     places = card[0].places if card[0].places is not None else 0
 
@@ -110,7 +118,10 @@ def _said(line: str, card: tuple[Number, str, str | None], worked: Number) -> st
         if power_of(match) is not None or "," in written:
             return match.group(0)
         own = len(written.partition(".")[2])
-        negative = line[: match.start()].rstrip("$ ").endswith(("-", "−"))
+        before = _LIST_MARKER.sub("", line[: match.start()])
+        if _RESULT_OF.search(before.replace("$", "")):
+            return match.group(0)  # "= 250.225" ends an equation: its result, as worked out
+        negative = re.sub(r"\\[,;! ]", "", before).rstrip("$ ").endswith(("-", "−"))
         if own <= places or negative != (worked.value < 0):
             return match.group(0)
         again = round_places(abs(worked.value), own)

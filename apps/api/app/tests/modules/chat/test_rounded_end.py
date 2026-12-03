@@ -246,8 +246,13 @@ def test_a_card_in_powers_of_ten_ends_the_line_only_in_tex(card: str, ended: str
             "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
             "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
         ),
-        # A power of ten, a table row: left as written.
-        ("About $2.50225 \\times 10^{2}$ g.", "About $2.50225 \\times 10^{2}$ g."),
+        # A power of ten, a thousands comma, a table row, an equation's own result: left as
+        # written (review of #2710).
+        ("About $250.23 \\times 10^{0}$ g.", "About $250.23 \\times 10^{0}$ g."),
+        ("Not 1,250.23 g.", "Not 1,250.23 g."),
+        ("So $m = 2.5 \\times 100.09 = 250.225$ g.", "So $m = 2.5 \\times 100.09 = 250.225$ g."),
+        # A list's marker is no minus sign.
+        ("- 250.225 g of calcium carbonate", "- 250 g of calcium carbonate"),
         ("| m | 250.225 g |", "| m | 250.225 g |"),
         # Said as the card says it: left as written.
         ("That is 250 g.", "That is 250 g."),
