@@ -75,6 +75,8 @@ _CARD_CHARS = 300
 _CLOSING_CHARS = 200
 # Nine short keys: about 60 tokens of JSON.
 _MAX_TOKENS = 120
+# The longest query a read keeps, its date included (``_dated``).
+_QUERY_CHARS = 200
 # The backup read is asked only with this much of the budget left: it answers in about 0.7 s
 # (p95 0.82 s on the decider corpus).
 _BACKUP_MIN_SECONDS = 0.8
@@ -117,7 +119,7 @@ class TurnDecision(BaseModel):
     # settled. A search of their own chats or memory is not one: its words would go to the
     # web, and ``recall_chats`` is what they meant.
     asked: bool = False
-    query: str = Field(default="", max_length=200)
+    query: str = Field(default="", max_length=_QUERY_CHARS)
     # The day from the user's today on that a live answer is about ("today", "tomorrow", a
     # weekday: "saturday" for this weekend): the query is searched with its date
     # (``_dated``). None: no such day. A small model named days by number wrongly (a
@@ -207,10 +209,8 @@ class TurnDecision(BaseModel):
             self._query_read.cancel()
 
     async def late_query(self, seconds: float) -> TurnDecision | None:
-        """The text read this read came back without, once it has written its query; None
-        when there is none, it failed, it wrote no query or it took more than ``seconds``
-        (it ends within its own budget, ``_text_read``, well before the reply's model could
-        write and search one). A turn stopped meanwhile stops it too."""
+        """The text read this read came back without, once it wrote its query (within its own
+        budget, before the reply's model could); None past ``seconds`` or with no query."""
         task = self._query_read
         if task is None:
             return None
@@ -219,7 +219,7 @@ class TurnDecision(BaseModel):
         finally:
             if not task.done():
                 task.cancel()
-        if task.cancelled() or task.exception() is not None:
+        if not task.done() or task.cancelled() or task.exception() is not None:
             return None
         late = task.result()
         return late if late is not None and late.query.strip() else None
@@ -529,7 +529,8 @@ def _dated(read: TurnDecision | None, today: date | None) -> TurnDecision | None
     """``read`` with its query naming the day it is about (``read_day``)."""
     if read is None or today is None or read.day is None or not read.query.strip():
         return read
-    return read.model_copy(update={"query": dated_query(read.query, read.day, today)})
+    dated = dated_query(read.query, read.day, today, _QUERY_CHARS)
+    return read.model_copy(update={"query": dated})
 
 
 def _followed(read: TurnDecision | None, earlier: list[tuple[str, str]]) -> TurnDecision | None:
@@ -670,8 +671,14 @@ def drop_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
 
 
 def stop_query_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
-    """The text read a finished read holds stops: nothing will search with its query."""
-    if task is None or not task.done() or task.cancelled() or task.exception() is not None:
+    """The text read the read holds stops, now or once the read is back: nothing will search
+    with its query."""
+    if task is None:
+        return
+    if not task.done():
+        task.add_done_callback(stop_query_read)
+        return
+    if task.cancelled() or task.exception() is not None:
         return
     read = task.result()
     if read is not None:

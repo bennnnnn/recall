@@ -16,11 +16,13 @@ WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", 
 DAYS = ("today", "tomorrow", *WEEKDAYS)
 
 
-def dated_query(query: str, day: str, today: date) -> str:
-    """``query`` naming the date of ``day`` (one of ``DAYS``), counted from ``today``."""
+def dated_query(query: str, day: str, today: date, limit: int) -> str:
+    """``query`` naming the date of ``day`` (one of ``DAYS``), counted from ``today``, in at
+    most ``limit`` characters: the query is cut to make room for the date."""
     if day in ("today", "tomorrow"):
         ahead = 0 if day == "today" else 1
     else:
         ahead = (WEEKDAYS.index(day) - today.weekday()) % 7
     when = today + timedelta(days=ahead)
-    return f"{query.strip()} {when:%A %B} {when.day} {when.year}"
+    suffix = f" {when:%A %B} {when.day} {when.year}"
+    return f"{query.strip()[: limit - len(suffix)].rstrip()}{suffix}"

@@ -932,3 +932,74 @@ def test_a_read_with_no_day_is_searched_as_written(day: Any) -> None:
     read = TurnDecision.model_validate({"live": True, "query": "bitcoin price", "day": day})
     assert read.day is None and read.recent is True
     assert turn_decision._dated(read, date(2026, 12, 2)) == read
+
+
+def test_a_dated_query_stays_within_the_reads_length() -> None:
+    from datetime import date
+
+    read = TurnDecision(live=True, query="weather " * 25, day="tomorrow")
+    dated = turn_decision._dated(read, date(2026, 12, 2))
+    assert dated is not None and len(dated.query) <= 200
+    assert dated.query.endswith(" Thursday December 3 2026")
+    TurnDecision.model_validate(dated.model_dump())
+
+
+@pytest.mark.asyncio
+async def test_the_text_read_dates_its_query(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import date
+
+    read = TurnDecision(live=True, query="weather in Paris", day="today")
+    monkeypatch.setattr(turn_decision, "_ask", AsyncMock(return_value=read))
+    got = await turn_decision._text_read(_SETTINGS, [], frozenset(), date(2026, 12, 2))
+    assert got is not None and got.query == "weather in Paris Wednesday December 2 2026"
+
+
+@pytest.mark.asyncio
+async def test_a_query_the_search_gave_up_waiting_for_is_none() -> None:
+    read = TurnDecision(live=True)
+    writing = asyncio.ensure_future(asyncio.sleep(30))
+    read.hold_query_read(writing)
+    assert await read.late_query(0.01) is None
+    await asyncio.sleep(0)
+    assert writing.cancelled()
+
+
+@pytest.mark.parametrize("done_first", [True, False])
+@pytest.mark.asyncio
+async def test_a_read_nothing_searches_with_stops_its_held_text_read(done_first: bool) -> None:
+    """Intercepted, looping or with search off, the turn never searches the read's query:
+    the text read it holds stops, whether the read is back yet or not."""
+    writing = asyncio.ensure_future(asyncio.sleep(30))
+    gate = asyncio.get_running_loop().create_future()
+
+    async def came_back() -> TurnDecision:
+        await gate
+        read = TurnDecision(live=True)
+        read.hold_query_read(writing)
+        return read
+
+    task = asyncio.ensure_future(came_back())
+    if done_first:
+        gate.set_result(None)
+        await task
+        turn_decision.drop_read(task)
+    else:
+        turn_decision.stop_query_read(task)
+        gate.set_result(None)
+        await task
+    await asyncio.sleep(0)
+    assert writing.cancelled()
+
+
+def test_every_card_written_says_its_options_are_bare() -> None:
+    from app.modules.chat import lesson_calls
+    from app.modules.chat.prompt_constants.practice import QUIZ_FORMAT_HINT, QUIZ_OPTIONS_BARE
+    from app.modules.chat.prompt_constants.teaching import LESSON_PRACTICE
+
+    for prompt in (
+        lesson_calls._PRACTICE_SYSTEM,
+        lesson_calls._FRESH_SYSTEM,
+        QUIZ_FORMAT_HINT,
+        LESSON_PRACTICE,
+    ):
+        assert QUIZ_OPTIONS_BARE in prompt

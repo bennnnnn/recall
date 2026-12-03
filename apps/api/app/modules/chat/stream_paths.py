@@ -185,6 +185,7 @@ async def run_tool_loop_path(
 ) -> None:
     gate = _LoopGate.of(ctx)
     if await _tool_spend_blocked(deps, redis, settings, ctx):
+        stop_query_read(ctx.live_read)
         return
     # Whether to search is the turn's read's call, or the reply's own call's, which carries
     # ``web_search``; the selection round of a turn that loops never offers it.
