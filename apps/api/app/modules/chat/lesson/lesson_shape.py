@@ -15,6 +15,10 @@ holds the shape, for the turn whose prompt carried the lesson contract
 
 - A walkthrough is a lesson, unless the reply only asks back in a few lines ("Can you paste
   the message?"): the model read the message as no topic, and there is nothing to practise.
+  Found by its words alone, it is held only when the card's own model call reads the exchange
+  as a lesson (``LessonPractice.teaches``): "good first cars that dont break down a lot" got
+  "### Lesson 1: A lot" (maya#70, 2026-12-03); the call is asked even when the model wrote
+  its own card, for its reading alone.
   A teach-me is a lesson when the reply teaches (a title, a card, code, numbered sections,
   or a long explanation with no topic list); a reply picking up a course memory has stays.
 - A lesson missing its card gets one written from the lesson by a cheap model
@@ -23,8 +27,8 @@ holds the shape, for the turn whose prompt carried the lesson contract
   A lesson missing its title gets ``### Lesson N: <topic>`` after its opening hook: the topic
   as the learner named it, N one past the chat's last lesson. Title and card land together
   or not at all: a call that fails leaves the reply as written.
-- The next lesson (the turn after one, ``lesson_layout``'s "next") gets its missing card
-  when the reply titles it: a reply without a title answered something else (a question, a
+- The next lesson (the turn after one, ``lesson_layout``'s "next"), and a wrong answer's
+  retry of the same lesson ("retry"), get their missing card when the reply titles it: a reply without a title answered something else (a question, a
   cheat sheet) and stays as written.
 
 The practice heading is never numbered: "### 6. Your turn" after five taught sections read
@@ -194,14 +198,23 @@ def _heading_name(heading: str) -> str:
     return _folded(_HEADING_NAME.sub("", heading.strip()).rstrip(" :!.?*"))
 
 
-async def hold_lesson(state: FinalizeState, text: str, copy: LessonCopy) -> str:
-    """The pass's lesson step: the missing title and card, both or neither."""
+async def hold_lesson(
+    state: FinalizeState, text: str, copy: LessonCopy, *, by_words: bool = False
+) -> str:
+    """The pass's lesson step: the missing title and card, both or neither. ``by_words``: only
+    the message's words made it a lesson (a walkthrough), so the card's own call decides
+    whether the exchange is one (``LessonPractice.teaches``)."""
     titled = has_lesson_title(text)
     quizzed = any(fence.lang == "quiz" for fence in iter_fences(text))
     if titled and quizzed:
         return text
-    practice = None if quizzed else await lesson_practice(state)
+    # A walkthrough by its words alone, untitled: the card's call reads whether the exchange
+    # is a lesson, also when the model wrote its own card (review of #2757).
+    asks = not quizzed or (by_words and not titled)
+    practice = await lesson_practice(state) if asks else None
     if not quizzed and practice is None:
+        return text
+    if by_words and not titled and practice is not None and not practice.teaches:
         return text
     if not titled:
         topic = lesson_topic(state.ctx.user_message_content) or (practice and practice.topic)
@@ -212,7 +225,9 @@ async def hold_lesson(state: FinalizeState, text: str, copy: LessonCopy) -> str:
             state.ctx.recent_messages, redoing=backup.message_id if backup else None
         )
         text = with_title(text, f"### {copy.lesson} {number}: {topic}")
-    return with_practice(text, practice.quiz, copy) if practice is not None else text
+    if quizzed or practice is None:
+        return text
+    return with_practice(text, practice.quiz, copy)
 
 
 async def hold_lesson_shape(state: FinalizeState) -> str:
@@ -227,7 +242,7 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
         return text
     text = unnumbered_practice(text)
     layout = prompt_lesson_layout(state.ctx.prompt_messages)
-    if layout is None or (layout == "next" and not has_lesson_title(text)):
+    if layout is None or (layout in ("next", "retry") and not has_lesson_title(text)):
         return text
     user = state.ctx.user
     copy = lesson_copy(state.ctx.user_message_content or "", user.locale if user else None)
@@ -240,4 +255,4 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
     # practice card under it would quiz nothing.
     if layout in ("walkthrough", "teaching") and asks_back(text):
         return text
-    return await hold_lesson(state, text, copy)
+    return await hold_lesson(state, text, copy, by_words=layout == "walkthrough")

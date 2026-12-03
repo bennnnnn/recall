@@ -181,13 +181,14 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2);
 # then a picture asked for never refused, offered as code or given made-up numbers
 # (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
+# then a wrong lesson answer tried again (lesson_continue_hint; daniel#27, 2026-12-03) and the chat's card list leaving a lesson its card (practice_asked_notes).
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then the broad self answer working nothing out from a fact and saying what is not saved
 # (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
-_RULES = 251
-_RULE_GRAMS = 20237
-_RULE_GRAMS_SHA = "c2f14ef45fdde53f"
+_RULES = 252
+_RULE_GRAMS = 20242
+_RULE_GRAMS_SHA = "9b5d661ea62e9bfe"
 
 
 def _rules() -> list[str]:
