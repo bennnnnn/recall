@@ -15,7 +15,7 @@ from app.modules.math.tools.school.equation_features.forms import (
     _tex,
 )
 from app.modules.math.tools.school.equation_features.parsing import equation_sides
-from app.services.workout import Workout, math_line
+from app.services.stem.workout import Workout, math_line
 
 
 def _vertex(intent: MathIntent) -> _Solved | None:

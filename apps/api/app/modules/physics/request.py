@@ -34,7 +34,7 @@ from app.modules.physics.registry import has_supported_physics_cue
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.intent import ProjectileQuantity
 from app.modules.physics.unread import logged, unread_in_request
-from app.services.number_text import numeric_spans
+from app.services.text.number_text import numeric_spans
 
 if TYPE_CHECKING:
     from app.services.law_binding.spec import FormulaSpec

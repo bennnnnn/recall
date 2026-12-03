@@ -24,7 +24,7 @@ from app.core.validation import unify_devanagari
 from app.modules.chemistry import extract_compound_name
 from app.modules.images.gen_intent_drawable import is_entry, names_drawable
 from app.modules.images.gen_intent_languages import ALSO, ARTICLES, LANGUAGES, Language, Shape
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.text_normalize import straighten_apostrophes
 
 _MAX_CHARS = 500
 _WORDS = re.compile(r"\S+")

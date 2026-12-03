@@ -11,7 +11,7 @@ from app.modules.math.function_names import variable_letters
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 # ``i^23`` is a power of the imaginary unit, as in ``(1 + i)/(1 - i)``; read as a
 # letter it was left unsimplified behind a verified card.
@@ -186,7 +186,7 @@ def _verified_block_complex(
     if working is None:
         return finish_with_answer(lines, answer)
 
-    from app.services.workout import math_line
+    from app.services.stem.workout import math_line
 
     lines.append(f"Working: ${working}$ (i^2 = -1)")
     note = "using $i^2 = -1$" if "i^{2}" in working else None

@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001, RUF002, RUF003 -- the module reads × and − as a card writes them.
-"""Every answer card's number shown by the one rule (``services.rounding_rule``), whoever
+"""Every answer card's number shown by the one rule (``services.stem.rounding_rule``), whoever
 wrote the card: a subject's solver, the worked layout, the formal check or the model; a
 chemistry solver's checked card is the exception (below).
 
@@ -43,20 +43,20 @@ from app.modules.chat.written_numbers import (
     first_number,
     power_of,
 )
-from app.services.answer_check import (
+from app.services.stem.answer_check import (
     TRAILING_DOTS,
     Number,
     VerifiedValue,
     read_verified_value,
 )
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     CHEMISTRY_NOTATION_LINE,
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
 )
-from app.services.question_form import asks_interval
-from app.services.rounding_rule import (
+from app.services.stem.question_form import asks_interval
+from app.services.stem.rounding_rule import (
     PLACES,
     RULE,
     SMALL_BELOW,
@@ -67,7 +67,7 @@ from app.services.rounding_rule import (
     number_parts,
     without_form,
 )
-from app.services.school_rounding import round_places, trim_zeros
+from app.services.stem.school_rounding import round_places, trim_zeros
 from app.services.subjects.registry import subject_adapter
 
 if TYPE_CHECKING:

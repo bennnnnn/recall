@@ -8,7 +8,7 @@ the confirmed line and solves that text.
 from __future__ import annotations
 
 from app.core.config import Settings
-from app.services.scan_text import read_problem_text
+from app.services.stem.scan_text import read_problem_text
 
 CHEMISTRY_READ_PROMPT = (
     "Read the chemistry problem written in this image. "

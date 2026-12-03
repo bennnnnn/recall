@@ -1,4 +1,4 @@
-"""A question in LaTeX markup reads as its plain twin (``services/latex_markup``)."""
+"""A question in LaTeX markup reads as its plain twin (``services/stem/latex_markup``)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app.services.latex_markup import without_markup
+from app.services.stem.latex_markup import without_markup
 
 
 @pytest.mark.parametrize(

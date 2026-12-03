@@ -23,7 +23,7 @@ from app.modules.money.periods import rate_words
 from app.modules.money.rates import MarketRate
 from app.modules.money.read import MoneyRequest
 from app.modules.money.solve import Worked, rate_name
-from app.services.text_normalize import SENTENCE_OR_LINE_BREAK
+from app.services.text.text_normalize import SENTENCE_OR_LINE_BREAK
 
 
 def reading_note(request: MoneyRequest, reply: str = "") -> str | None:

@@ -12,8 +12,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.services.md_fence_scan import line_fences
-from app.services.sketches import PLAIN_FENCE_TAGS, could_be_plot_row, is_text_plot
+from app.services.stem.sketches import PLAIN_FENCE_TAGS, could_be_plot_row, is_text_plot
+from app.services.text.md_fence_scan import line_fences
 
 _GRAPH_FENCE_TYPES = frozenset({"function", "vertical", "number_line", "trajectory", "inequality"})
 

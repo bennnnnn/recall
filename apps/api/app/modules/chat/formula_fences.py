@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.inline_code import read_inline_code_span
-from app.services.md_fence_scan import Fence, block_end, line_fences, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, line_fences, map_fence_blocks
 
 _MAX_LINES = 3
 _MAX_CHARS = 90

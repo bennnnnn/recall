@@ -13,8 +13,8 @@ import pytest
 from app.core.config import Settings
 from app.modules.math.fence_conflict import contradicted_reading
 from app.modules.math.match.asked_quantities import asked_quantities
-from app.services.answer_fence import land_answer_card
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_fence import land_answer_card
 from app.services.subjects.dispatch import build_subject_augmentation
 
 

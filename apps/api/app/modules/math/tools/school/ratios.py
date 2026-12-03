@@ -10,7 +10,7 @@ from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import (
     _colon_ratio_parts,
 )
-from app.services.number_text import DECIMAL_LITERAL
+from app.services.text.number_text import DECIMAL_LITERAL
 
 # A letter beside a number is a term ("3n", "2(m"), never a quantity in a ratio.
 _TERM = re.compile(r"\d[a-z(]|[a-z)]\s*[+\-*/^]", re.IGNORECASE)

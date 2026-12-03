@@ -23,7 +23,7 @@ from app.modules.math.match.numerical_methods import (
     worked_rule,
 )
 from app.modules.math.schemas import MathIntent, declined_reading
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.number_text import SIGNED_DECIMAL
 
 _DECLINED = "numerical_method"
 # Euler's equation: "y' = x + y", "dy/dx = x + y", up to the clause that ends it.

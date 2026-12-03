@@ -35,7 +35,7 @@ from app.modules.math.tools.block.answer_text import format_quantity
 from app.modules.math.tools.block.canonical import _diagram_block, finish_with_answer
 from app.modules.math.tools.block.measures import measures_card
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _finish_geometry(

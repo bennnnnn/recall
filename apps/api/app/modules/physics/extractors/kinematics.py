@@ -34,7 +34,7 @@ from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, VELOCITY_UNIT_PATTERN
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.stated_peak import without_stated_peaks
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _TIME_UNITS = r"milliseconds?|ms|seconds?|secs?|sec|s|minutes?|mins?|min|hours?|hrs?|hr|h"
 

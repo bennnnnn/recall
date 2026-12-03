@@ -9,7 +9,7 @@ from app.modules.turn_reading.writing_kind import (
     writing_request_kind,
 )
 from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 # Relative / subordinating leads that are not a complete question.
 _FRAGMENT_LEAD = re.compile(

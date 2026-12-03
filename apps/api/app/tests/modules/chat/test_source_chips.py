@@ -25,7 +25,7 @@ from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.finalize.finalize_text import add_search_sources
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.services.md_fence_scan import iter_closed_fences
+from app.services.text.md_fence_scan import iter_closed_fences
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _STORE = WebSearchHit(

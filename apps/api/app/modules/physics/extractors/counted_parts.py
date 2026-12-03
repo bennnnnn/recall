@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from app.modules.physics.givens import Given, scan_givens
 from app.services.law_binding.units import dimension_of
-from app.services.number_text import count_word_pattern, number_word_value
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 # Any count a school question writes: "fifteen 40 W bulbs" and "a dozen 60 W bulbs" were read
 # as one bulb (2026-11-01). A solve that cannot use the count declines (``physics.counted``).

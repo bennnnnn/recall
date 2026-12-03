@@ -1,5 +1,5 @@
 """A particle's motion along a line as the question states it, and what follows from it:
-physics' reading of a question's words for the graph a reply draws (``services.graph_facts``,
+physics' reading of a question's words for the graph a reply draws (``services.stem.graph_facts``,
 asked by maths' plot through the subject's adapter).
 
 "With acceleration 3.5t m/s². When t = 2 s, P is 10 m from O and has velocity 15 m/s"
@@ -27,8 +27,8 @@ from sympy.parsing.sympy_parser import (
     standard_transformations,
 )
 
-from app.services.graph_facts import GraphFacts, GraphFormula
-from app.services.number_text import count_word_pattern, number_word_value
+from app.services.stem.graph_facts import GraphFacts, GraphFormula
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 _T = Symbol("t")
 # A number read from its first digit only (never again from inside a digit run: linear).
@@ -430,7 +430,7 @@ def motion_interval(text: str) -> tuple[str, Any, Any] | None:
 
 
 def read_graph_facts(text: str) -> GraphFacts:
-    """Physics' reader for maths' plot (``services.graph_facts``): the motion's formulas in
+    """Physics' reader for maths' plot (``services.stem.graph_facts``): the motion's formulas in
     t and the interval it is asked about, as SymPy text. Runs in the SymPy pool. The text
     keeps its case: a point is a capital letter."""
     readable = text.translate(_PLAIN)

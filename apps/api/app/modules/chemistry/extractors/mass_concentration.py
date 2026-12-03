@@ -17,7 +17,7 @@ from app.modules.chemistry.request import FORMULA_END, SAMPLE_FORMULA
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species_facts import is_formula, without_formulas
 from app.modules.chemistry.stoichiometry import molar_mass
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 
 _N = TEXT_NUMBER
 

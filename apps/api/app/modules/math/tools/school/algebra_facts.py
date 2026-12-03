@@ -17,8 +17,8 @@ from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import _SIDE_ASKED
 from app.modules.math.tools.school.equation_features.count_conditions import has_condition
-from app.services.number_text import DECIMAL
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import DECIMAL
 
 ALGEBRA_FACT_OPS = frozenset({"complete_square", "cosine_rule", "polynomial_remainder"})
 

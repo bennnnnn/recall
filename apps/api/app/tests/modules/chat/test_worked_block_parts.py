@@ -24,7 +24,7 @@ from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import Given, assemble, read_record
 from app.modules.chat.worked.worked_stream import ReplyFilter
-from app.services.workout import asked_line
+from app.services.stem.workout import asked_line
 
 PHYSICS = WorkedLayout(law_heading=True)
 

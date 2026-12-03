@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.physics.law_titles import law_heading
-from app.services.workout import (
+from app.services.stem.workout import (
     Workout,
     formula_heading,
     formula_sections,

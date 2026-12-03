@@ -9,7 +9,7 @@ import re
 from collections.abc import Callable
 
 from app.modules.chat.display_dollars import Closer, scan_display_line
-from app.services.md_fence_scan import FenceMarker, read_fence_marker
+from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 # Restaurant price tiers, ($) to ($$$$), are not maths.
 PRICE_TIER = re.compile(r"\(\s*\$+\s*\)")

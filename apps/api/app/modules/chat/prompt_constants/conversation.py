@@ -18,7 +18,7 @@
 Patterns read text passed through ``collapse_ws`` (one space) and lowercased.
 """
 
-from app.services.picture_copy import PICTURE_PLACEMENT_RULE
+from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 # Its name, on every chat and live talk turn. Live talk (2026-11-02): told "his name is
 # ChatGPT", the voice answered "You can call me ChatGPT or Recall, either is fine."

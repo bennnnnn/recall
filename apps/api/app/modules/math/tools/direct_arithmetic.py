@@ -10,7 +10,7 @@ from app.modules.math.response_intent import MathResponseMode, classify_math_res
 from app.modules.math.schemas import ArithmeticWorkSpec, FractionWorkSpec
 from app.modules.math.tools.lesson import lesson_math_text
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 
 def equation_line_hides_for_answer_only(verified: VerifiedMathBlock) -> bool:

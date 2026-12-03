@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import line_fences
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 _EMPHASIS = r"(?:\*\*|__|\*|_)?"
 # The callout's first line: its indent, then the label and whatever follows on that line.

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import line_fences
+from app.services.text.md_fence_scan import line_fences
 
 QUESTION_MARKS = ("?", "？", "፧")
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s")

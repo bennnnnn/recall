@@ -23,7 +23,7 @@ from app.modules.math.tools.school.curve_point_patterns import (
     STATIONARY,
     TANGENT,
 )
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 CURVE_POINT_OPS = frozenset(
     {

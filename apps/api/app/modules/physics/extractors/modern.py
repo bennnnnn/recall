@@ -27,7 +27,7 @@ from app.modules.physics.extractors.quantum import (
     _uncertainty,
 )
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _MODERN_CUES = (
     "photon",

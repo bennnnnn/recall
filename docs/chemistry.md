@@ -35,7 +35,7 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    ASCII (`input_text.py`), since a student often copies the app's own typeset reply back:
    `H₂SO₄` is `H2SO4`, `Fe³⁺` is `Fe^3+`, `10⁻³` is `10^-3`, and a hydrate's dot (`.`, `·`,
    `•`, `*`) is one `·`, so `CuSO4.5H2O` is one formula with its water. A question pasted
-   in LaTeX is its plain text first (`services/latex_markup.py`, shared with physics):
+   in LaTeX is its plain text first (`services/stem/latex_markup.py`, shared with physics):
    `\(0.50 \text{ mol}\)` is `0.50 mol`, `\mathrm{H_2SO_4}` and `\ce{H2SO4}` are `H2SO4`,
    `\ce{Fe^{3+}}` is `Fe^3+`. A count written as a subscript is part of its formula
    (`\text{H}_2\text{SO}_4`, `CO_{2}`, `CO_2`), and no reader takes a formula a `_` goes on
@@ -56,7 +56,7 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    extractor never invents a value. A number that carries a unit is converted, and a
    unit the registry cannot convert declines the problem instead of being read as the
    default unit. `1.8 × 10^-5` is read whole, never as `1.8`, by the shared
-   `services/number_text` reader. One line is extracted once per turn: the result is
+   `services/text/number_text` reader. One line is extracted once per turn: the result is
    cached per text and each caller gets its own copy. The templates in `extractors/`,
    one module per topic, read labelled phrasings ("Strong acid: 0.01 M HCl", "M1 = 2 M,
    V1 = 50 mL"). The first that returns an intent wins, so `registry.py` lists them in
@@ -365,7 +365,7 @@ records how each given was typed, and the solve formats every number from that r
   model to copy each verified number exactly, neither adding nor dropping a zero. A percent
   composition from a formula alone has the table's four figures: N in NH4NO3 is `35.00%`.
 - **A 5 rounds up**, as a class rounds: `62.5 mL` to two figures is `63 mL`, never the `62` of
-  round-half-even. Every subject shares this rule (`services/school_rounding.py`).
+  round-half-even. Every subject shares this rule (`services/stem/school_rounding.py`).
 - **Typed values are echoed as typed**: `E° = 1.10 V` stays `1.10 V`, `Kc = 0.02370` keeps its zero.
 - **A pH, pOH or pK** is a logarithm, so it has as many decimals as its data have
   figures: `[H+] = 2.5 × 10^-4` gives `pH = 3.60`. A concentration from a typed pH has as

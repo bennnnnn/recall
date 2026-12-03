@@ -34,15 +34,15 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
-from app.services.number_text import count_word_pattern, number_word_value
-from app.services.question_form import asks_power_form
-from app.services.school_rounding import (
+from app.services.stem.question_form import asks_power_form
+from app.services.stem.school_rounding import (
     MOST_DIGITS,
     asked_rounding,
     format_places,
     round_figures,
     trim_zeros,
 )
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 PLACES = 2
 SMALL_FIGURES = 3

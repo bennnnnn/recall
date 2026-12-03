@@ -13,7 +13,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school.teaching import _attach_picture
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def expression_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:

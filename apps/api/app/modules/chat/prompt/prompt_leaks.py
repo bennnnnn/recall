@@ -28,8 +28,8 @@ from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.narration import without_narration
 from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
-from app.services.md_fence_scan import line_fences, map_fence_blocks
-from app.services.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences, map_fence_blocks
+from app.services.text.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

@@ -41,7 +41,7 @@ def test_the_set_is_whole() -> None:
 @pytest.mark.parametrize("reply", [r for r in REPLIES if "```" in r.reply], ids=lambda r: r.id)
 def test_a_fenced_draft_never_reaches_the_check(reply: Reply) -> None:
     """ "Text my coach: I can't check the live scores tonight." is the user's line."""
-    from app.services.md_fence_scan import without_fences
+    from app.services.text.md_fence_scan import without_fences
 
     state = live_denial._quoted(reply.message, reply.reply)
     for line in reply.reply.split("```")[1].splitlines()[1:]:

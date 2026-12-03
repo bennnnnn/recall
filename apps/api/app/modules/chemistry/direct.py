@@ -14,9 +14,9 @@ from app.modules.chemistry.notation import typeset
 from app.modules.chemistry.questions import asks_more_questions
 from app.modules.chemistry.solvers.types import ChemistryResult
 from app.modules.chemistry.tex import chemistry_tex, law_symbols, symbol_tex
-from app.services.question_parts import asks_more_parts
-from app.services.student_claim import has_stated_result
-from app.services.workout import (
+from app.services.stem.question_parts import asks_more_parts
+from app.services.stem.student_claim import has_stated_result
+from app.services.stem.workout import (
     Workout,
     formula_heading,
     math_line,

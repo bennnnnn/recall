@@ -14,7 +14,7 @@ from app.modules.web_search.source_dates import (
     stale_note,
 )
 from app.modules.web_search.source_tables import flowed_snippet
-from app.services.md_fence_scan import (
+from app.services.text.md_fence_scan import (
     iter_fences,
     strip_closed_fences,
 )

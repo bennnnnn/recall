@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.services.md_fence_scan import Fence, iter_fences
+from app.services.text.md_fence_scan import Fence, iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

@@ -38,7 +38,7 @@ from app.modules.chat.prompt_constants.teaching import (
     WALKTHROUGH_HINT,
 )
 from app.modules.turn_reading.lesson_flow import lesson_step, lesson_topic
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 _QUIZ: dict[str, Any] = {
     "question": "What will this code print?",

@@ -32,7 +32,7 @@ from app.modules.chat.follow_up_units import (
     unit_kind,
 )
 from app.modules.chat.follow_up_words import LATIN, MEASURES, TOPIC_WORD, topic_words
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.text_normalize import straighten_apostrophes
 
 # Enough of the problem's ground: two of its nouns, a noun and a number, a step of its
 # maths and its variable, or one number with its unit.

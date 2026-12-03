@@ -20,11 +20,11 @@ from app.core.readings import reading
 from app.modules.physics.extractors.cues import FROM_REST_RE
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.givens import PHYSICS_UNITS
-from app.services.latex_markup import without_markup
 from app.services.law_binding.ask import ASK_VERBS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
-from app.services.number_text import fold_scientific
+from app.services.stem.latex_markup import without_markup
+from app.services.text.number_text import fold_scientific
 
 # Where a sentence ends: a full stop not inside a number ("1.5").
 _SENTENCE_END = re.compile(r"[.;?!](?!\d)")

@@ -17,12 +17,12 @@ from app.modules.math.fence_conflict import contradicted_reading
 from app.modules.math.match.shape_words import shape_call_answers
 from app.modules.math.tool_check import tool_call_matches_user_text
 from app.modules.math.tools.extract import extract_math_intent
-from app.services.answer_check import (
+from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_check import (
     answer_of_another_kind,
     read_verified_value,
     stated_verdict,
 )
-from app.services.solving import VerifiedMathBlock
 
 
 @pytest.mark.parametrize(

@@ -11,7 +11,7 @@ from app.modules.chemistry.fence import (
     replace_unclosed_chemistry_fences_safe,
     validate_chemistry_fences,
 )
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     mark_server_answer_fences,

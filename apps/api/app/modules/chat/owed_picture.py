@@ -41,7 +41,7 @@ from app.modules.chat.picture_talk import (
 )
 from app.modules.chat.reply_language import line_language
 from app.modules.turn_reading.diagrams import is_mermaid_question
-from app.services.md_fence_scan import iter_fences, line_fences
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

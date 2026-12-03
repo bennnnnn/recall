@@ -14,8 +14,8 @@ from app.modules.todos.classification import query_implies_todos
 from app.modules.todos.due_day import describe_due, has_time, overdue_from
 from app.modules.todos.prompt_hint import TODO_HINT
 from app.modules.todos.repository import DEFAULT_TOPIC
-from app.services import day_planning as day_planning_service
-from app.services import time_context as time_context_service
+from app.services.time import day_planning as day_planning_service
+from app.services.time import time_context as time_context_service
 
 # Voice inject stays shorter than typed-chat prompt_limit (48).
 _VOICE_TODO_LIMIT = 12

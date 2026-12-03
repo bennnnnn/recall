@@ -21,9 +21,9 @@ from app.modules.math.solve.unicode_normalize import (
     rewrite_unicode_sqrts,
 )
 from app.modules.math.tool_check import parse_formula, written_relations
-from app.services.glyphs import OPERATOR_GLYPHS
+from app.services.text.glyphs import OPERATOR_GLYPHS
 
-# The reader's own glyphs, on top of the shared operator table (services/glyphs).
+# The reader's own glyphs, on top of the shared operator table (services/text/glyphs).
 _READER_GLYPHS = {
     "≤": "<=", "≥": ">=", "≠": " != ", "π": "pi", "\\pi": "pi"
 }  # fmt: skip

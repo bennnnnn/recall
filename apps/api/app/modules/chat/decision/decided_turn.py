@@ -108,9 +108,9 @@ from app.modules.turn_reading.lesson_flow import (
 )
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.draft_fences import draft_langs
-from app.services.md_fence_scan import line_fences
-from app.services.picture_copy import DRAWN_PICTURE_NOTE
+from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE
+from app.services.text.draft_fences import draft_langs
+from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.context import StreamContext

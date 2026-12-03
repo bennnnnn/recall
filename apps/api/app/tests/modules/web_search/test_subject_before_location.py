@@ -21,7 +21,7 @@ from app.modules.web_search.geo_intent import (
     is_distance_query,
     is_geo_query,
 )
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _SETTINGS = Settings.model_validate({})
 

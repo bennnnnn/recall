@@ -39,8 +39,8 @@ from app.modules.conversation import history as conversation_history
 from app.modules.turn_reading.plan import TurnPlan
 from app.repositories import users as users_repo
 from app.services import model_health as model_health_service
-from app.services import time_context as time_context_service
 from app.services.solving import VerifiedSolveBlock
+from app.services.time import time_context as time_context_service
 
 logger = logging.getLogger(__name__)
 

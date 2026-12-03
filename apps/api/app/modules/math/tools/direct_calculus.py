@@ -12,8 +12,8 @@ from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.calculus_variable import implied_variable
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
-from app.services.number_text import bounded_decimal
-from app.services.text_match import parens_balanced
+from app.services.text.number_text import bounded_decimal
+from app.services.text.text_match import parens_balanced
 
 _NUMBER = bounded_decimal(12)
 # ``pi``, ``2pi``, ``pi/2`` and ``e`` are exact bounds, as common as numbers.

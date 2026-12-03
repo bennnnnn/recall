@@ -15,7 +15,7 @@ import re
 
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import STANDARD_TEMPERATURE_K
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 from app.services.units import CELSIUS_OFFSET_K
 
 # A number and a temperature unit. A capital K alone is kelvin; "2 K + Cl2" and "2 K(s)" are

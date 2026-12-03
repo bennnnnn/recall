@@ -15,7 +15,12 @@ from app.modules.chemistry.solvers.types import format_number
 from app.modules.math.formulas import round_decimal_places, round_significant_figures
 from app.modules.math.solve.teaching_elementary import rounding_spec
 from app.modules.physics.display import plain_number
-from app.services.school_rounding import format_places, round_figures, round_places, to_the_cent
+from app.services.stem.school_rounding import (
+    format_places,
+    round_figures,
+    round_places,
+    to_the_cent,
+)
 
 
 @pytest.mark.parametrize(
@@ -125,7 +130,7 @@ def test_every_money_writer_rounds_a_tie_up_to_the_cent(value: float | Decimal, 
     ],
 )
 def test_money_amount_by_currency(value: float, currency: str, shown: str) -> None:
-    from app.services.school_rounding import money_amount
+    from app.services.stem.school_rounding import money_amount
 
     assert money_amount(value, currency=currency) == shown
 
@@ -135,13 +140,13 @@ def test_money_amount_by_currency(value: float, currency: str, shown: str) -> No
     [("JPY", 0), ("yen", 0), ("\\text{yen}", 0), ("₩", 0), ("USD", 2), ("¥", 2), ("", 2)],
 )
 def test_minor_places(currency: str, places: int) -> None:
-    from app.services.school_rounding import minor_places
+    from app.services.stem.school_rounding import minor_places
 
     assert minor_places(currency) == places
 
 
 def test_sign_currency_reads_yen_by_its_amount() -> None:
-    from app.services.school_rounding import sign_currency
+    from app.services.stem.school_rounding import sign_currency
 
     assert sign_currency("¥", written_whole=True) == "JPY"
     assert sign_currency("¥", written_whole=False) == "CNY"

@@ -13,9 +13,9 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 
 from app.modules.physics.givens import ANGLE, unit_at, unit_dimension
-from app.services.number_text import LITERAL_START, NUMERIC_LITERAL
-from app.services.symbolic_text import _MAX_PHYSICS_REQUEST
-from app.services.text_match import after_spaces
+from app.services.stem.symbolic_text import _MAX_PHYSICS_REQUEST
+from app.services.text.number_text import LITERAL_START, NUMERIC_LITERAL
+from app.services.text.text_match import after_spaces
 
 _GROUPED_CANDIDATE = re.compile(r"(?<![\w.])[+-]?\d(?:[\d,]*\d)?(?:\.\d+)?(?:[eE][+-]?\d+)?")
 _GROUPED_LITERAL = re.compile(r"[+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?(?:[eE][+-]?\d+)?")

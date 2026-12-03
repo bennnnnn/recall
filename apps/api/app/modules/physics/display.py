@@ -2,7 +2,7 @@
 """How physics shows a number and a unit: one formatter for every answer.
 
 A verified answer is written by the rule every answer card follows
-(``services.rounding_rule``, owner 2026-11-18): two decimal places, zeros kept, a small
+(``services.stem.rounding_rule``, owner 2026-11-18): two decimal places, zeros kept, a small
 value three significant figures, in full below 10⁹ and a power of ten only for a huge or
 tiny one, never calculator notation, and upright units. A given is echoed with the
 figures the user typed (up to six), never rounded to the answer's precision.
@@ -17,10 +17,9 @@ from __future__ import annotations
 import math
 import re
 
-from app.services.glyphs import TO_SUPERSCRIPT
-from app.services.rounding_rule import number_parts
-from app.services.school_rounding import round_figures, trim_zeros
-from app.services.unit_text import (
+from app.services.stem.rounding_rule import number_parts
+from app.services.stem.school_rounding import round_figures, trim_zeros
+from app.services.stem.unit_text import (
     CELSIUS_TEX,
     DEGREE_TEX,
     LENGTH_UNITS,
@@ -28,6 +27,7 @@ from app.services.unit_text import (
     PERCENT_TEX,
     TIME_UNITS,
 )
+from app.services.text.glyphs import TO_SUPERSCRIPT
 
 # Figures a worked value and the answer agree to (``working_steps``); an answer itself is
 # written by the rule (``figures=None``).
@@ -43,7 +43,7 @@ _SCIENTIFIC_FROM = 1e5
 def _parts(value: float, figures: int | None) -> tuple[str, int | None]:
     """(mantissa, exponent) after rounding half up, exponent None for plain form.
 
-    An answer is written by the one rule every card follows (``services.rounding_rule``:
+    An answer is written by the one rule every card follows (``services.stem.rounding_rule``:
     two decimal places, zeros kept, in full below 10⁹): physics' own three figures made the
     instant reply's card 66.6 m and the finished one 66.61 m, and a litre answer 49.2 L
     read back as 49.20 L (audit, 2026-11-25). A given or a working value keeps its figures:

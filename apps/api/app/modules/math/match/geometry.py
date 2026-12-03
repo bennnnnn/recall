@@ -14,8 +14,8 @@ from app.modules.math.match.dimensions import (
 )
 from app.modules.math.match.stated_pi import stated_pi
 from app.modules.math.schemas.operations import SolidShape
-from app.services.number_text import DECIMAL_LITERAL
-from app.services.text_match import word_index
+from app.services.text.number_text import DECIMAL_LITERAL
+from app.services.text.text_match import word_index
 
 _SOLID_ALGEBRA_PHRASES = (
     "cube root",

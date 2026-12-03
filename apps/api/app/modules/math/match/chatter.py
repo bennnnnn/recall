@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.text_normalize import SENTENCE_BREAK
+from app.services.text.text_normalize import SENTENCE_BREAK
 
 _CHAT_LEAD = re.compile(
     r"^(?:(?:lol|lmao|haha|ha|ok(?:ay)?|cool|nice|so|and|also|anyway|btw|by\s+the\s+way|hey|"

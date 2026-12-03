@@ -19,7 +19,7 @@ from app.modules.turn_reading.teaching import (
     TeachingReason,
     is_teaching_request,
 )
-from app.services.text_normalize import SENTENCE_BREAK
+from app.services.text.text_normalize import SENTENCE_BREAK
 
 # Why the plan is what it is: one request, several, or the pool read gave up (the whole
 # message as one request, as every turn before plans).

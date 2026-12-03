@@ -26,7 +26,7 @@ from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

@@ -45,9 +45,9 @@ from app.modules.math.drawing.plot_scene import DrawnCurve, Scene
 from app.modules.math.drawing.real_curve import X
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.tool_check import same_value, written_relations, written_values
-from app.services.card_text import without_emphasis
-from app.services.graph_facts import GraphFactReader
-from app.services.latex_markup import without_markup
+from app.services.stem.card_text import without_emphasis
+from app.services.stem.graph_facts import GraphFactReader
+from app.services.stem.latex_markup import without_markup
 
 logger = logging.getLogger(__name__)
 _MOST_LINE_CURVES = 4

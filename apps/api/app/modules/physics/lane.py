@@ -104,7 +104,7 @@ def _physics_solves(content: str) -> bool:
         return False
     if outcome != "verified" or block is None:
         return False
-    from app.services.question_parts import labelled_parts
+    from app.services.stem.question_parts import labelled_parts
 
     # Only a question in lettered parts the solve leaves some of: a message whose other ask
     # is the weather or a café nearby keeps the fast model for its physics.
@@ -123,7 +123,7 @@ def physics_fast_lane(content: str, *, tools_on: bool, claimed: bool = False) ->
     late, and its range came back 26.0 m for 16.7 m (2026-11-16).
     """
     from app.modules.physics import extract_physics_intent, needs_physics
-    from app.services.question_parts import labelled_parts
+    from app.services.stem.question_parts import labelled_parts
 
     cues = _looks_like_physics_homework(content)
     # The guard first: a line no physics cue or claim names is never extracted (Gemini on

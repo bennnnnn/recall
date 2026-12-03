@@ -75,7 +75,7 @@ app/
   repositories/        # shared persistence still used while domains migrate
   routers/             # legacy HTTP until that domain is a module
   services/            # leaves several owners share (quota, time, STEM text); not one module's code
-    law_binding/ mcp/ quota/ subjects/
+    formal/ law_binding/ part/ quota/ stem/ subjects/ text/ time/
   exceptions.py        # shared domain exceptions
   models/              # orm/ (SQLAlchemy) + schemas/ (Pydantic: HTTP, math/, tools)
   background/          # job handlers + periodic schedulers
@@ -149,7 +149,7 @@ What exists in code today. Product caveats: FEATURES.md.
 
 **HTTP surfaces registered in** `main.py`: the module-owned Memory, To-do, Search, Chat history, Attachments, Images, Speech, Account (`/auth`), Billing webhooks, Notifications push-token (`/users`), Analytics, Link preview and Shared links (`/chats/{id}/share`, `/chats/shares`, `/shares/{id}`, and the public page `/s/{id}`) APIs plus the legacy health, legal, admin, and models routers. Chat history (`/chats`) and the chat stream (`/ws/chat`, SSE) are both `modules/chat/`.
 
-**Domain packages:** every product domain lives under `modules/`. `services/` holds only what several owners share (quota, time context, the STEM text leaves); a root file one owner uses moves into that owner (`apps/api/app/tests/architecture/test_services_root.py`). The model catalog is `models/model_catalog.py`. New chat-loop code belongs in `modules/chat/`; new external IO belongs in a gateway, not an API surface.
+**Domain packages:** every product domain lives under `modules/`. `services/` holds only what several owners share, grouped by what it is about: `services/stem/` (the STEM text leaves), `services/text/`, `services/time/`, `quota/`, `subjects/`, `law_binding/`, `formal/`, `part/`; a root file one owner uses moves into that owner (`apps/api/app/tests/architecture/test_services_root.py`). The model catalog is `models/model_catalog.py`. New chat-loop code belongs in `modules/chat/`; new external IO belongs in a gateway, not an API surface.
 
 ## Seams (plug in / plug out)
 

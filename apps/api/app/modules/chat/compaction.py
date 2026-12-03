@@ -17,7 +17,7 @@ from app.modules.chat.context_window import FoldRule, cap_summary, trim_message_
 from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.summarize import summarize_conversation
 from app.modules.conversation import history as conversation_history
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 

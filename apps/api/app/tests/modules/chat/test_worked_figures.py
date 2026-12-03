@@ -1,4 +1,4 @@
-"""A worked answer's card shows its value by the one rule (``services.rounding_rule``).
+"""A worked answer's card shows its value by the one rule (``services.stem.rounding_rule``).
 
 phys30 (2026-11-16): "29.008 N" on a card. Review of the first fix: rounding from the
 working rewrote exact values on every worked block ("6185 students" became 6190, "3 groups
@@ -188,7 +188,7 @@ def test_a_measured_quantity_still_rounds(value: str, unit: str, card: str) -> N
 )
 def test_a_card_keeps_the_precision_the_question_asks(question: str, value: str, card: str) -> None:
     """Claude on #2489: "to 4 s.f." came back to 3, its note dropped."""
-    from app.services.school_rounding import asked_rounding
+    from app.services.stem.school_rounding import asked_rounding
 
     figures, places, _ = asked_rounding(question)
     answer = Answer(symbol="F", value=value, unit="N", note="to 4 s.f.")
@@ -211,7 +211,7 @@ def test_a_card_keeps_the_precision_the_question_asks(question: str, value: str,
     ],
 )
 def test_the_asked_precision_is_read_on_one_line(question: str, asked: tuple[int, int]) -> None:
-    from app.services.school_rounding import asked_rounding
+    from app.services.stem.school_rounding import asked_rounding
 
     figures, places, _ = asked_rounding(question)
     assert (figures, places) == asked

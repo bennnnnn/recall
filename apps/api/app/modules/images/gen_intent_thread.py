@@ -33,7 +33,7 @@ from app.modules.images.gen_intent_words import (
     VERBS_IMAGE,
 )
 from app.modules.images.schemas import PHOTO_LOOKUP_MODEL
-from app.services.text_normalize import fold_token
+from app.services.text.text_normalize import fold_token
 
 _MODALS = frozenset({"can", "can't", "cant", "cannot", "could", "couldn't", "will", "won't"})
 _YOU = frozenset({"you", "u"})

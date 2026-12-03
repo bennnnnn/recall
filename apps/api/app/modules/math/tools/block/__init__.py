@@ -65,11 +65,11 @@ from app.modules.math.tools.block.solid import _verified_block_solid
 from app.modules.math.tools.block.statistics import _verified_block_statistics
 from app.modules.math.tools.block.word import _verified_block_word_problem
 from app.modules.math.tools.block.work import _verified_block_work_check
-from app.services.asked_value import QUANTITY_NAMES
 from app.services.solving import (
     VerifiedMathBlock as VerifiedMathBlock,
 )
 from app.services.solving import wrap_verified_math
+from app.services.stem.asked_value import QUANTITY_NAMES
 
 logger = logging.getLogger(__name__)
 

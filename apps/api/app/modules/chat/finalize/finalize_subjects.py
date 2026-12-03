@@ -25,7 +25,9 @@ from app.modules.chat.worked.working_check import is_worked_solution
 from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import writes_decimal_comma
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.answer_fence import (
+from app.services.part.fences import keep_part_fences
+from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     SERVER_DRAWN_LANGS,
     UNCHECKED_ANSWER_MARKER,
@@ -37,10 +39,7 @@ from app.services.answer_fence import (
     normalize_owned_fences,
     strip_forged_verified_markers,
 )
-from app.services.md_fence_scan import iter_fences, map_closed_fences
-from app.services.part.fences import keep_part_fences
-from app.services.solving import VerifiedPhysicsBlock, strip_verified_solve_markers
-from app.services.structure_captions import STRUCTURE_LANGS, without_structure_captions
+from app.services.stem.structure_captions import STRUCTURE_LANGS, without_structure_captions
 from app.services.subjects.registry import (
     FENCE_FALLBACK,
     SUBJECTS,
@@ -49,6 +48,7 @@ from app.services.subjects.registry import (
     fence_owner,
     subject_adapter,
 )
+from app.services.text.md_fence_scan import iter_fences, map_closed_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

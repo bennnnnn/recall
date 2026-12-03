@@ -19,7 +19,7 @@ from app.modules.math.tools.school.equation_features.forms import (
     _symbols,
     _tex,
 )
-from app.services.workout import Workout, math_line, solve_for_line
+from app.services.stem.workout import Workout, math_line, solve_for_line
 
 
 def _y_intercept(intent: MathIntent) -> _Solved | None:

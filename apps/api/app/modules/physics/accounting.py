@@ -32,8 +32,8 @@ from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.set_aside import uses_set_aside_part
 from app.modules.physics.solvers.si import PARAM_SI_DIMENSIONS, to_si
 from app.services.law_binding.units import dimension_of
-from app.services.number_text import count_word_pattern, number_word_value
 from app.services.solving import SolveServiceError
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 logger = logging.getLogger(__name__)
 

@@ -21,7 +21,7 @@ from app.modules.physics.extractors.school_extensions import blocks_fluids
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.modules.physics.extractors.unit_patterns import MASS_UNITS
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _FLUIDS_CUES = (
     "upthrust",

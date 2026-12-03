@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-# The separator of a move's note after its state (``services/workout``).
+# The separator of a move's note after its state (``services/stem/workout``).
 _NOTE_SEPARATOR = " — "
 
 

@@ -16,8 +16,8 @@ from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
-from app.services.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 
 # The keypad's trig row: sin, cos, tan and their reciprocals sec, csc, cot.
 _TRIG_FUNCS = (

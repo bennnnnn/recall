@@ -16,8 +16,8 @@ from app.modules.chat.prompt_constants import (
 )
 from app.modules.chat.tool_loop.reply_calls import search_switches_on
 from app.modules.chat.turn_prep.saved_place import profile_place
-from app.services import time_context as time_context_service
 from app.services.prompt_safety import wrap_saved_memory, wrap_untrusted
+from app.services.time import time_context as time_context_service
 
 
 def _geo_hints(query_text: str | None, prompt_location: str | None) -> list[str]:

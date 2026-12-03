@@ -26,7 +26,7 @@ from app.modules.turn_reading.see_request import asks_to_see
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import unit_dimension
-from app.services.problem_followup import (
+from app.services.stem.problem_followup import (
     EXPLAIN_RE,
     GivenRewriter,
     adjacent_problem,
@@ -44,7 +44,7 @@ from app.services.problem_followup import (
     with_sentences,
     written_value,
 )
-from app.services.scaled_followup import scaled_given
+from app.services.stem.scaled_followup import scaled_given
 
 PHYSICS_FOLLOWUP_HINT = (
     "Read the short request as part of the physics problem just before it. "

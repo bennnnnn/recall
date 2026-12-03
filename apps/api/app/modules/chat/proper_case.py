@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 _SINGLE = frozenset("hbcnofpskvyiwu")
 _DOUBLE = frozenset(

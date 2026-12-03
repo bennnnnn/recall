@@ -17,8 +17,8 @@ from typing import Literal
 
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
-from app.services.number_text import fold_scientific
-from app.services.question_parts import PART_LETTER
+from app.services.stem.question_parts import PART_LETTER
+from app.services.text.number_text import fold_scientific
 
 _CHARGE_DIMENSION = "[current]^1 * [time]^1"
 _MINUS = frozenset({"-", "\u2212"})

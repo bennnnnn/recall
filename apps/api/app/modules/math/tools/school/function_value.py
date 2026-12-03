@@ -19,7 +19,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import request_body
 from app.modules.turn_reading.derivative_notation import CONSTANT_POINT, point_value
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 _MAX = 300
 _ASK = r"(?:find|what\s+is|what's|whats|evaluate|calculate|compute|determine|work\s+out)"

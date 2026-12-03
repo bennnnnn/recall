@@ -1,6 +1,6 @@
 import pytest
 
-from app.services.locale import REPLY_LANGUAGE_ORDER, locale_display_name, locale_system_hint
+from app.services.text.locale import REPLY_LANGUAGE_ORDER, locale_display_name, locale_system_hint
 
 
 @pytest.mark.parametrize(

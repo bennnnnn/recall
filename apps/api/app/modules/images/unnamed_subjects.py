@@ -9,7 +9,7 @@ to search.
 
 from __future__ import annotations
 
-from app.services.text_normalize import fold_token
+from app.services.text.text_normalize import fold_token
 
 _COUNT_WORDS = frozenset(
     {

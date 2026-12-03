@@ -29,9 +29,8 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.services.md_fence_scan import iter_fences
 from app.services.part.answer_cards import ANSWER_BOLD
-from app.services.workout import (
+from app.services.stem.workout import (
     ANSWER,
     GIVEN,
     REQUIRED,
@@ -39,6 +38,7 @@ from app.services.workout import (
     SOLUTION,
     asked_line,
 )
+from app.services.text.md_fence_scan import iter_fences
 
 _HARD_BREAK = "  \n"
 # "$v_0$ = initial speed" or "$m_1$, $m_2$ = masses": one name in a where-line.

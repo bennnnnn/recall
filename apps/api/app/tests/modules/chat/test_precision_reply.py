@@ -7,7 +7,7 @@ import pytest
 
 from app.modules.chat.precision_reply import rounded_again
 from app.modules.chat.worked.card_numbers import card_numbers
-from app.services.rounding_rule import asked_precision
+from app.services.stem.rounding_rule import asked_precision
 
 _SPEED = (
     "**Substitution**  \n$v = \\sqrt{1\\,\\mathrm{m} \\times 9.81\\,\\mathrm{m/s²}}$  \n"

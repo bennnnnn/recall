@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.physics.catalog import CATALOG
 from app.modules.physics.glossary import given_meaning
-from app.services.workout import where_line
+from app.services.stem.workout import where_line
 
 
 def test_every_visible_catalog_variable_has_a_meaning() -> None:

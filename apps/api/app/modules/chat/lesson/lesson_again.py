@@ -21,8 +21,8 @@ from typing import TYPE_CHECKING, Any
 
 from app.modules.turn_reading.lesson_flow import active_lesson_step, lesson_after_gap, lesson_titles
 from app.modules.turn_reading.turn import teaching_of
-from app.services.md_fence_scan import iter_fences
-from app.services.text_normalize import SENTENCE_BREAK, straighten_apostrophes
+from app.services.text.md_fence_scan import iter_fences
+from app.services.text.text_normalize import SENTENCE_BREAK, straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

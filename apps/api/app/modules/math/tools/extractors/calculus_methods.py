@@ -17,7 +17,7 @@ from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.extractors.derivative_givens import derivative_givens
 from app.modules.math.tools.function_def import peel_function_definition
 from app.modules.math.tools.request_text import strip_trailing_filler
-from app.services.number_text import DECIMAL_LITERAL
+from app.services.text.number_text import DECIMAL_LITERAL
 
 # dy/dx or y': the derivative of y in x, which a relation in both asks implicitly.
 _DY_DX = re.compile(r"(?<![A-Za-z])dy\s*/\s*dx(?![A-Za-z])", re.IGNORECASE)

@@ -37,8 +37,8 @@ from app.modules.chat.inline_code import escaped_at, read_inline_code_span
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.math_padding import maths_pair_end
 from app.modules.chat.name_links import Page, is_a_name, name_target, name_text, own_site
-from app.services.md_fence_scan import iter_fences
 from app.services.prompt_safety import text_before_attachment_markers
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

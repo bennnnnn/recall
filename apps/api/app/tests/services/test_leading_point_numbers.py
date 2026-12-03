@@ -1,12 +1,12 @@
 """A number written with a leading point (".5") is one half in every reader of a reply's or a
-message's numbers, never a 5 (``services.number_text.DECIMAL``)."""
+message's numbers, never a 5 (``services.text.number_text.DECIMAL``)."""
 
 from __future__ import annotations
 
 from collections import Counter
 
 from app.services.part.place import _picture_numbers
-from app.services.problem_followup import stated_numbers
+from app.services.stem.problem_followup import stated_numbers
 
 
 def test_stated_numbers_read_a_leading_point_as_a_fraction() -> None:

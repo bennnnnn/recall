@@ -10,7 +10,7 @@ from collections.abc import Sequence
 
 from app.modules.todos import TODO_CHANGE_RULE
 from app.modules.turn_reading.plan import PartKind, TurnPart, TurnPlan
-from app.services.picture_copy import PICTURE_PLACEMENT_RULE
+from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 MULTI_PART_MARKER = "Answer every request in this message."
 

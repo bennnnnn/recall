@@ -36,7 +36,7 @@ back as ˣ·e·sin(2x)/2 and the derivative of 2ˣ as 0 (grade 12 textbook round
 
 from __future__ import annotations
 
-from app.services.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
 
 # A power's last character is never an operator or an opening bracket: those end a charge
 # ("Fe³⁺", "SO₄²⁻") or begin nothing.

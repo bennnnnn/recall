@@ -15,8 +15,8 @@ import math
 import unicodedata
 from decimal import Decimal
 
-from app.services.rounding_rule import SMALL_BELOW
-from app.services.school_rounding import minor_places, money_amount, sign_currency
+from app.services.stem.rounding_rule import SMALL_BELOW
+from app.services.stem.school_rounding import minor_places, money_amount, sign_currency
 
 PREFIX = "currency:"
 UNIT = "currency"
@@ -63,7 +63,7 @@ def money_latex(value: float, mark: str) -> str:
     rounds it; below ten cents, a price of a fraction of a cent as it is ("A sheet of a $2
     pack of 500" is ``\\$0.004``, never ``\\$0.00``). A sign goes before the amount; a code
     or a word after it."""
-    from app.services.rounding_rule import number_latex
+    from app.services.stem.rounding_rule import number_latex
 
     value = float(f"{value:.12g}")  # 2/500 is 0.004, not 0.004000000000000001
     currency = sign_currency(mark, value == round(value))

@@ -115,11 +115,11 @@ from app.modules.turn_reading.teaching import (
     is_standing_preference,
 )
 from app.modules.turn_reading.turn import teaching_of
-from app.services import locale as locale_service
-from app.services import time_context as time_context_service
-from app.services.day_planning import is_day_planning_question
 from app.services.prompt_safety import wrap_saved_memory, wrap_untrusted
 from app.services.subjects.registry import SUBJECTS, SubjectName
+from app.services.text import locale as locale_service
+from app.services.time import time_context as time_context_service
+from app.services.time.day_planning import is_day_planning_question
 
 if TYPE_CHECKING:
     from app.modules.memory import ChatMemoryDone

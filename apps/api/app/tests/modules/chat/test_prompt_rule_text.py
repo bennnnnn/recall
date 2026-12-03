@@ -60,7 +60,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # model never says it cannot draw, never gives sketching steps and never draws a number line
 # in characters (GRAPH_NO_SUBSTITUTE_CLAUSE, the textbook run 2026-11-13), then a given that
 # carries no part's letter but where one symbol has a value per part, in the layout a model
-# writes (services/workout._GIVEN_ONCE) and in a ```worked block's records, then a lesson's
+# writes (services/stem/workout._GIVEN_ONCE) and in a ```worked block's records, then a lesson's
 # shape that follows what it teaches (a language's words, a concept, a process as a ```steps
 # card), its practice an unnumbered `### Your turn`, the next lesson's contract and the grading
 # of a card's answer (prompt_constants.teaching, lesson_flow, practice), and a how-to's steps
@@ -80,7 +80,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # exception to its never-draw rule (math.drawing.contract.DRAW_CONTRACT, 2026-11-15), its
 # graphs too (the "plot" items: curves, tangents, asymptotes, shading, rectangles, slices);
 # then a picture asked beside a solved problem left to the solve, and no reply placing or
-# promising a picture (multi_part.PROBLEM_PICTURE_NOTE, services.picture_copy), and a
+# promising a picture (multi_part.PROBLEM_PICTURE_NOTE, services.stem.picture_copy), and a
 # ```worked block naming the language of its reply first (prompt_constants.worked, live and
 # review 2026-11-15); then a ```worked measured answer to 3 significant figures and a yes-or-no
 # part answered in words (prompt_constants.worked, phys30 2026-11-16); then maths' reply
@@ -103,7 +103,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # round, 2026-11-18); then a ```worked part asked in words, said in `say` lines and answered in one
 # sentence (prompt_constants.worked, G8 round t42, 2026-11-18), and its answer record's value and
 # its substitution left unrounded, the "3 significant figures" gone: the server rounds every card by
-# one rule (services.rounding_rule, the owner, 2026-11-18); then a conversation about the user's own
+# one rule (services.stem.rounding_rule, the owner, 2026-11-18); then a conversation about the user's own
 # life answered as one (an 80-message chat, 2026-11-19): no offer or list in it, no news read as a
 # yes to an offer, a concern said once, a known day not dated again, emoji that fit their line, a
 # safety check asked once and 911 kept for a stated threat (FORMAT_CONTRACT, READER_NOTE,

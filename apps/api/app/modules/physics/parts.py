@@ -15,7 +15,7 @@ from app.modules.physics.ask import QUANTITY, SENTENCE, ask_clause, asks
 from app.modules.physics.claims import CHECK_ONLY
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ASK_VERBS
-from app.services.question_parts import labelled_parts
+from app.services.stem.question_parts import labelled_parts
 
 # A second quantity joined to the first: "the deceleration and the braking force". Every
 # space run is possessive: what follows each starts with a letter, so giving spaces back never

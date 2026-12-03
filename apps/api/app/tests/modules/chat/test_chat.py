@@ -37,7 +37,7 @@ from app.modules.conversation import chats_repository, messages_repository
 from app.modules.turn_reading.personal import is_personal_advice_question, needs_rich_context
 from app.modules.turn_reading.routing import is_broad_self_question, is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import is_writing_deliverable_request
-from app.services.locale import locale_system_hint
+from app.services.text.locale import locale_system_hint
 from app.tests.fakes import FakeSessionCM, make_user
 from app.tests.modules.chat.chat_test_support import system_prompt
 
@@ -2089,7 +2089,7 @@ async def test_build_prompt_passes_client_timezone():
             AsyncMock(return_value=None),
         ),
         patch(
-            "app.services.time_context.format_time_context",
+            "app.services.time.time_context.format_time_context",
             return_value="LOCAL_TIME_BLOCK",
         ) as format_time,
     ):

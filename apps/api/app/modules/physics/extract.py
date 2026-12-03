@@ -15,14 +15,14 @@ from app.modules.physics.registry import (
     has_supported_physics_cue,
 )
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.latex_markup import without_markup
-from app.services.number_text import fold_scientific
-from app.services.symbolic_text import (
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.symbolic_text import (
     _MAX_PHYSICS_REQUEST,
     _MAX_SUBJECT_TEXT,
     normalize_symbolic_request,
 )
-from app.services.text_normalize import cap_text_head_tail
+from app.services.text.number_text import fold_scientific
+from app.services.text.text_normalize import cap_text_head_tail
 
 if TYPE_CHECKING:
     from app.modules.physics.request import PhysicsRequest

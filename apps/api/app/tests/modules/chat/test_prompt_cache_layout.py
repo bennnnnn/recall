@@ -42,8 +42,8 @@ from app.modules.chat.transport.stream_pipeline import _prior_window
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY
 from app.modules.physics.reply_policy import PHYSICS_REPLY_POLICY
 from app.modules.web_search import WEB_SEARCH_HINT
-from app.services.locale import locale_system_hint
-from app.services.workout import MATH_WORKOUT_PROMPT_RULE
+from app.services.stem.workout import MATH_WORKOUT_PROMPT_RULE
+from app.services.text.locale import locale_system_hint
 from app.tests.behavior import harness
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.sweep import frozen_clock

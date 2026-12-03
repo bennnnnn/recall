@@ -1,6 +1,6 @@
 """Physics prompt hints. A physics turn must not be told it is doing math."""
 
-from app.services.workout import PHYSICS_WORKOUT_PROMPT_SHORT
+from app.services.stem.workout import PHYSICS_WORKOUT_PROMPT_SHORT
 
 # The app draws its physics pictures, or none: "Draw the pattern of the electric field around
 # a positive charge" came back as slashes in a code block, a table of arrows and a Mermaid

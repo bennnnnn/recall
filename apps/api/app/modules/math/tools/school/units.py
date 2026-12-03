@@ -18,8 +18,8 @@ from app.modules.math.tools.school.worded_units import (
     extract_worded_conversion,
 )
 from app.modules.math.unit_conversion import convert_unit
-from app.services.number_text import SIGNED_DECIMAL
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import SIGNED_DECIMAL
 
 _UNIT_PATTERN = r"[A-Za-zµμ°][A-Za-z0-9µμ°*/^._-]{0,63}"
 _TWICE_HOT_TAIL = re.compile(
@@ -216,7 +216,7 @@ def _shown(value: str) -> str:
 
 
 def _extract_unit_intent(cleaned: str) -> MathIntent | None:
-    from app.services.unit_text import QUANTITY_NUMBER
+    from app.services.stem.unit_text import QUANTITY_NUMBER
 
     how_many = read(extract_how_many_in_intent, cleaned)
     if how_many is not None:

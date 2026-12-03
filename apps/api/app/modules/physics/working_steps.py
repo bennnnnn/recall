@@ -48,8 +48,8 @@ from app.modules.physics.solvers.results import PhysicsResult
 from app.services.law_binding.inverse import form_params
 from app.services.law_binding.reduction import Reduction, reduce_substitution
 from app.services.law_binding.symbols import plain_symbol
-from app.services.rounding_rule import number_parts
-from app.services.school_rounding import round_figures
+from app.services.stem.rounding_rule import number_parts
+from app.services.stem.school_rounding import round_figures
 from app.services.units import get_unit_registry
 
 # How a verified answer joins its values (solvers/chip.py render_chip_latex).

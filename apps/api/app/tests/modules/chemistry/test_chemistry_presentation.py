@@ -17,7 +17,7 @@ from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.solvers import solve_chemistry
 from app.modules.chemistry.solvers.display import verified
 from app.modules.chemistry.solvers.types import ChemistryResult
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 
 
 def _solve(question: str) -> ChemistryResult:

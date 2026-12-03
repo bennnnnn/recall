@@ -26,7 +26,7 @@ from app.modules.physics.schemas import (
 )
 from app.modules.physics.schemas.scene_titles import TitleKey
 from app.services.law_binding.givens import Given
-from app.services.rounding_rule import number_parts
+from app.services.stem.rounding_rule import number_parts
 
 # The SI unit of each quantity a picture draws: the unit its values are compared in, and the
 # one a worked-out size is written in when the question states its values in several.

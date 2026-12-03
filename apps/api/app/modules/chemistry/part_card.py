@@ -18,8 +18,6 @@ from collections.abc import Callable, Sequence
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.species import parse_reaction
-from app.services.answer_check import Verdict, stated_verdict
-from app.services.answer_fence import answer_header_and_value
 from app.services.part.answer_cards import land_part_answer_cards
 from app.services.part.part_cards import (
     land_one_part_card,
@@ -30,6 +28,8 @@ from app.services.part.part_cards import (
     without_empty_closing_answer,
 )
 from app.services.part.place import place_after_part
+from app.services.stem.answer_check import Verdict, stated_verdict
+from app.services.stem.answer_fence import answer_header_and_value
 
 _LETTERS = "abcdefgh"
 Reaction = tuple[frozenset[tuple[str, int]], frozenset[tuple[str, int]]]

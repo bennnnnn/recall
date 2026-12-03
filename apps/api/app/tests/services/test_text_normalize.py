@@ -1,6 +1,6 @@
 """Tests for shared text normalization helpers."""
 
-from app.services.text_normalize import cap_text_head_tail, collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import cap_text_head_tail, collapse_ws, straighten_apostrophes
 
 
 def test_collapse_ws():

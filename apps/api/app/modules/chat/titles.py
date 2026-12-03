@@ -34,10 +34,10 @@ from app.modules.turn_reading.readable import (
     in_other_script,
 )
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
-from app.services.glyphs import TO_SUPERSCRIPT
+from app.services.stem.symbolic_text import fold_braced_powers, fold_latex_marks
 from app.services.subject_scan import words_after_scanner_caption
-from app.services.symbolic_text import fold_braced_powers, fold_latex_marks
-from app.services.text_normalize import collapse_ws
+from app.services.text.glyphs import TO_SUPERSCRIPT
+from app.services.text.text_normalize import collapse_ws
 
 GREETING_CHAT_TITLE = "Greeting"
 

@@ -12,8 +12,8 @@ from pathlib import Path
 import pytest
 
 from app.modules.chat.decision.posed_read import _unlatexed
-from app.services.answer_check import _clean, read_value
-from app.services.latex_markup import without_markup
+from app.services.stem.answer_check import _clean, read_value
+from app.services.stem.latex_markup import without_markup
 
 _APP = Path(__file__).resolve().parents[2]
 
@@ -69,8 +69,8 @@ def test_the_posed_read_knows_every_command() -> None:
 @pytest.mark.parametrize(
     "path",
     [
-        "services/answer_check.py",
-        "services/asked_value.py",
+        "services/stem/answer_check.py",
+        "services/stem/asked_value.py",
         "modules/chat/decision/posed_read.py",
         "modules/physics/read.py",
     ],

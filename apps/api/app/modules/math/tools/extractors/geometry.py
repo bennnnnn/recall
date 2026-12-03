@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from app.modules.math.match import circle_parts as parts
 from app.modules.math.schemas import MathIntent
-from app.services.number_text import DECIMAL_LITERAL
-from app.services.text_match import word_index
+from app.services.text.number_text import DECIMAL_LITERAL
+from app.services.text.text_match import word_index
 
 
 def _wants_geometry_angles(lower: str) -> bool:

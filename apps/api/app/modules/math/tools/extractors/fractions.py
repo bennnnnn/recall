@@ -7,7 +7,7 @@ import re
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.lesson import lesson_math_text
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _F = r"\d+\s*/\s*\d+"
 # A fraction, or a mixed number such as ``2 1/2``.

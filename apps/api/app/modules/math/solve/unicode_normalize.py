@@ -3,8 +3,8 @@ superscripts and subscripts, and root signs."""
 
 from __future__ import annotations
 
-from app.services.glyphs import OPERATOR_GLYPHS, SUPERSCRIPT_GLYPHS
-from app.services.script_runs import (
+from app.services.text.glyphs import OPERATOR_GLYPHS, SUPERSCRIPT_GLYPHS
+from app.services.text.script_runs import (
     fold_subscript_runs,
     fold_superscript_runs,
     root_index_at,
@@ -14,7 +14,7 @@ from app.services.script_runs import (
 # OCR / homework unicode operators → ASCII before the allowlist runs.
 # Do NOT widen `_SAFE_EXPR_CHARS`; map glyphs here instead.
 # Escapes (not literals) keep RUF001 from flagging lookalike punctuation.
-# The operators are the shared table (services/glyphs.py); π and ∞ are the solver's own.
+# The operators are the shared table (services/text/glyphs.py); π and ∞ are the solver's own.
 # π is bracketed so a letter beside it stays a factor: "sin(πx)" was the one name "pix".
 _UNICODE_OP_SUBS: tuple[tuple[str, str], ...] = (
     *OPERATOR_GLYPHS.items(),
@@ -43,7 +43,7 @@ _UNICODE_VULGAR: tuple[tuple[str, str], ...] = (
 
 def rewrite_unicode_script_runs(s: str) -> str:
     """``x²`` → ``x**2``, ``eˣ`` → ``e**x``, ``e⁻ˣ`` → ``e**(-x)``, ``x₁`` → ``x_1``: the
-    one reading every reader shares (``services/script_runs.py``)."""
+    one reading every reader shares (``services/text/script_runs.py``)."""
     return fold_subscript_runs(fold_superscript_runs(s, mark="**", group_numbers=True))
 
 
@@ -101,7 +101,7 @@ def _rewrite_unicode_higher_roots(s: str) -> str:
 
 def _after_unclear_index(s: str, root_at: int) -> bool:
     """Raised digits glued to what they could raise stand before the root sign at
-    ``root_at``: ``2³√27`` is 2∛27 or 2³·√27 (``services/script_runs.py``)."""
+    ``root_at``: ``2³√27`` is 2∛27 or 2³·√27 (``services/text/script_runs.py``)."""
     start = root_at
     while (
         start and s[start - 1] in SUPERSCRIPT_GLYPHS and SUPERSCRIPT_GLYPHS[s[start - 1]].isdigit()

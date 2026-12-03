@@ -7,7 +7,7 @@ import re
 from app.modules.physics.extractors.suvat import _SUVAT_TIME_UNITS
 from app.modules.physics.extractors.unit_patterns import NUMBER, VELOCITY_UNIT_PATTERN
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.unit_text import TIME_UNITS
+from app.services.stem.unit_text import TIME_UNITS
 
 _REACT_WORD_RE = re.compile(r"\breact(?:s|ion|ing)?\b", re.IGNORECASE)
 _BRAKE_WORD_RE = re.compile(r"\bbrak(?:e|es|ing)\b", re.IGNORECASE)

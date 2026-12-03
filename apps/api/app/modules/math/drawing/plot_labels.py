@@ -16,7 +16,7 @@ from sympy.printing.str import StrPrinter
 from app.modules.math.drawing.real_curve import X
 from app.modules.math.figure.drawing import number_text as decimal_text
 from app.modules.math.tangent_line import slope_intercept
-from app.services.glyphs import TO_SUPERSCRIPT
+from app.services.text.glyphs import TO_SUPERSCRIPT
 
 _MINUS = "\u2212"
 _COMMON_LOG = re.compile(r"\bln( ?)(\([^()]*\)|\w+)/ln ?\(?10\)?")

@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.todos import repository as todos_repo
 from app.modules.todos.due_day import has_time
 from app.modules.todos.recurrence import RecurrenceRule, is_recurrence_rule
-from app.services import time_context as time_context_service
+from app.services.time import time_context as time_context_service
 
 # The rows a read-back may list from.
 _READ_ROWS = 500

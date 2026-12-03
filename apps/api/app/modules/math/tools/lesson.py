@@ -15,8 +15,7 @@ from app.modules.math.response_intent import (
 from app.modules.math.solve.key_steps import KeyStep
 from app.modules.math.solve.step_rules import step_rule
 from app.services.solving import VerifiedMathBlock
-from app.services.times_sign import with_times
-from app.services.workout import (
+from app.services.stem.workout import (
     GIVEN,
     REQUIRED,
     Workout,
@@ -25,6 +24,7 @@ from app.services.workout import (
     split_equality_chain,
     text_line,
 )
+from app.services.times_sign import with_times
 
 
 def wants_math_explanation(text: str) -> bool:

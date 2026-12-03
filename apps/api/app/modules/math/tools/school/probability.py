@@ -18,8 +18,8 @@ from app.modules.math.tools.school.probability_formulas import (
     extract_probability_formulas,
     probability_formula_block,
 )
-from app.services.number_text import SIGNED_DECIMAL, count_word_pattern
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import SIGNED_DECIMAL, count_word_pattern
 
 _BINOMIAL_PARAM = re.compile(
     rf"\b([nkp])\s*=\s*({SIGNED_DECIMAL}(?:\s*/\s*{SIGNED_DECIMAL})?)(?=\s|[,;.!?]|$)",

@@ -26,9 +26,9 @@ from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.notation import solved_formula
 from app.modules.physics.numbers import normalize_physics_units
 from app.services.law_binding.ask import ASK_VERBS
-from app.services.question_parts import PART_LETTER
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
-from app.services.workout import PHYSICS_WORKOUT_PARTS_PROMPT
+from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT
 
 logger = logging.getLogger(__name__)
 

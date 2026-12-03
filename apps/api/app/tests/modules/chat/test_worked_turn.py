@@ -25,8 +25,8 @@ from app.modules.chat.worked.worked_turn import (
     without_worked_contract,
     worked_layout,
 )
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import offline_deps
 from app.tests.modules.chat.test_verified_answer_card import _cards, _finalize

@@ -21,9 +21,9 @@ from dataclasses import dataclass
 from fractions import Fraction
 
 from app.modules.math.tex_numbers import fraction_tex
-from app.services.md_fence_scan import has_closed_fence, without_fences
-from app.services.script_runs import fold_superscript_runs
-from app.services.text_normalize import collapse_ws
+from app.services.text.md_fence_scan import has_closed_fence, without_fences
+from app.services.text.script_runs import fold_superscript_runs
+from app.services.text.text_normalize import collapse_ws
 from app.services.times_sign import with_times
 
 # "What is 3x", "what does 3x mean", "meaning of 3x", "3x meaning".

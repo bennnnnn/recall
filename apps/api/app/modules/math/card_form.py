@@ -28,9 +28,9 @@ from typing import Any
 from app.modules.math.fence_answer import same_spelling
 from app.modules.math.solve.latex_normalize import rewrite_abs_bars
 from app.modules.math.tool_check import parse_latex_formula
-from app.services.answer_fence import answer_fence_value, stated_answers
-from app.services.card_text import card_maths, whole_maths
 from app.services.latex_groups import map_groups
+from app.services.stem.answer_fence import answer_fence_value, stated_answers
+from app.services.stem.card_text import card_maths, whole_maths
 
 logger = logging.getLogger(__name__)
 

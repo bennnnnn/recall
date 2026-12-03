@@ -6,7 +6,7 @@ from app.modules.chemistry.block import build_verified_chemistry
 from app.modules.chemistry.direct import maybe_direct_chemistry_reply
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.read import CHEMISTRY_READ_PROMPT
-from app.services.scan_text import reading_from_vision
+from app.services.stem.scan_text import reading_from_vision
 
 
 def test_the_vision_prompt_asks_for_plain_text() -> None:

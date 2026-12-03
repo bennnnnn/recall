@@ -22,10 +22,10 @@ from app.modules.chat.worked.worked_text import is_prose, names_nothing, tidy_sy
 from app.modules.chat.worked.worked_units import quantity_tex, unit_tex
 from app.modules.chat.worked.worked_values import a_sum, one_value_each, writes_its_unit
 from app.modules.turn_reading.routing import is_short_reply
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER
-from app.services.column_vector import without_matrix_markup
-from app.services.final_value import UNIT_VECTOR
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
+from app.services.stem.column_vector import without_matrix_markup
+from app.services.stem.final_value import UNIT_VECTOR
+from app.services.stem.workout import Workout, math_line, render_workout
 
 _HARD_BREAK = "  \n"
 _COMMAND = re.compile(r"\\[A-Za-z]+")
@@ -43,7 +43,7 @@ class WorkedLayout:
     # as ``school_rounding.asked_rounding`` reads them): the card keeps to it.
     asked: tuple[int, int] = (0, -1)
     # The question's own lettered parts, each one's words ("The altitude.", "The lengths of
-    # both legs."), as ``services.question_parts`` reads them: the layout's parts are these
+    # both legs."), as ``services.stem.question_parts`` reads them: the layout's parts are these
     # (``worked_asks``), none when the question has no labels.
     question_parts: tuple[str, ...] = ()
     # The question writes its vectors as columns (``turn_reading.vector_notation``): the
@@ -171,7 +171,7 @@ def _sets_itself(tex: str) -> bool:
 def _answer_line(answer: Answer, layout: WorkedLayout) -> str:
     """The value with its unit in maths, and a note after it in brackets: a short label
     ("east") stays on the card, and a remark ("about 1.20√(gh); option A gives …") goes
-    in a sentence under it (``services.remark_after_answer``), its maths drawn as maths."""
+    in a sentence under it (``services.stem.remark_after_answer``), its maths drawn as maths."""
     if concludes(answer):
         # A conclusion ("yes", "all the ice melts") is words, set upright: in maths its
         # letters were italic variables, under an invented symbol (phys30, 2026-11-16).

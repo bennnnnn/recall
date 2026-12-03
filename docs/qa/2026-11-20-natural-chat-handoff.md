@@ -40,7 +40,7 @@ chat as `Case.history`) and reading it.
 |---|---|---|
 | ends on a question or offer | "Ending: at most one short plain line, **a question or an offer** of one concrete next step" | `app/modules/chat/prompt_constants/format.py`, `FORMAT_CONTRACT` |
 | answers its own offer | "**A message after a question you asked is its answer**": news after "Would it help to plan what to ask your bank?" was read as yes | `prompt_constants/unclear.py`, `UNCLEAR_MESSAGE_HINT` |
-| full dates | "When you name the weekday of a date, **write the full date with it**", which contradicts `NO_RECAP_NOTE`'s "a known day is just its weekday" | `app/services/time_context.py` (the clock block) |
+| full dates | "When you name the weekday of a date, **write the full date with it**", which contradicts `NO_RECAP_NOTE`'s "a known day is just its weekday" | `app/services/time/time_context.py` (the clock block) |
 | lists, bold, length | "Write it to be scanned on a phone … three or more parallel points are bullets", beside every message | `prompt_constants/format.py`, `READER_NOTE` (added by `message_notes.py`) |
 | bank / $500,000 / the daughter in every reply | nothing limits repeating a concern | `prompt_constants/conversation.py`, `NO_RECAP_NOTE` |
 | 💛 on 58 replies | the user's Emoji setting is "Lots": "a short friendly line may carry one", and nothing stops the same one every time. The finalize pass (`emoji_placement.py`) keeps emoji as written at "Lots" by design; at "A few" it already strips a 💛 between sentences | `app/modules/chat/response_tone.py`, `EMOJI_HINTS["more"]`, `emoji_note` |

@@ -5,7 +5,7 @@ check share.
 "the nth derivative of e^(2x)" a checked 2e^(2x): the reader knew "second", "third" and
 their digits, and read every other order as the first. "The 2ⁿᵈ derivative of eˣsin x" came
 back as the first derivative too (2026-11-14); its raised suffix is the plain ordinal here
-(``services/script_runs.py``). An ordinal, a Leibniz power (``d^2y/dx^2``) or Lagrange's
+(``services/text/script_runs.py``). An ordinal, a Leibniz power (``d^2y/dx^2``) or Lagrange's
 primes name an order; one no number gives ("the nth derivative", ``d^ny/dx^n``) is read as
 ``None``, and no reading answers it.
 

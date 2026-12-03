@@ -16,12 +16,12 @@ from app.modules.math.match.letter_runs import (
     looks_like_math_expr,
 )
 from app.modules.turn_reading.readable import equation_beside_instruction
-from app.services.number_text import fold_scientific
-from app.services.symbolic_text import (
+from app.services.stem.symbolic_text import (
     normalize_symbolic_request,
     strip_inline_math_delimiters,
 )
-from app.services.text_match import has_equation, word_index
+from app.services.text.number_text import fold_scientific
+from app.services.text.text_match import has_equation, word_index
 
 _MAX = 1000
 # Math keyboard / Unicode units: m/s² and m/s^{2} must match m/s^2.

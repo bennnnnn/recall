@@ -17,7 +17,7 @@ from app.modules.physics.extractors.rotational_readings import _INERTIA_PATTERN
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.extractors.unit_patterns import DECIMAL, LENGTH_UNIT_PATTERN, MASS_UNITS
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation, word_index
+from app.services.text.text_match import has_equation, word_index
 
 _ROTATION_CUES = (
     "moment of inertia",

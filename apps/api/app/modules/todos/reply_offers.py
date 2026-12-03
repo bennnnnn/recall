@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import iter_fences, line_fences
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 _ASKS = (
     r"(?:(?:would|do) you (?:like|want) me to|want me to|shall i|should i|can i)\s+"

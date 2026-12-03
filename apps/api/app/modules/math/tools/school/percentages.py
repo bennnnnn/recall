@@ -14,14 +14,14 @@ from app.modules.math.tools.school._parse import (
     _exactly_n_numbers,
 )
 from app.modules.math.tools.school.percent_terms import leading_addend
-from app.services.number_text import (
+from app.services.stem.workout import math_line
+from app.services.text.number_text import (
     DECIMAL,
     DECIMAL_LITERAL,
     finite_match_value,
     number_immediately_before,
 )
-from app.services.text_match import has_any_word, word_index
-from app.services.workout import math_line
+from app.services.text.text_match import has_any_word, word_index
 
 _PERCENT_INCREASE_WORDS = ("increase", "increased", "increasing", "markup", "marked up")
 _PERCENT_DECREASE_WORDS = ("decrease", "decreased", "decreasing")

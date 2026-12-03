@@ -30,10 +30,10 @@ from app.modules.memory.profile_reply import reply_for_profile_question
 from app.modules.memory.switch import memory_switch_on
 from app.modules.turn_reading.plan import TurnPlan
 from app.modules.turn_reading.profile_ask import profile_question_to_answer
-from app.services import time_context as time_context_service
 from app.services.subject_scan import without_photo_reading
 from app.services.subjects.registry import subject_adapter
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
+from app.services.time import time_context as time_context_service
 
 logger = logging.getLogger(__name__)
 

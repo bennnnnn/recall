@@ -13,8 +13,8 @@ checked, leaves the turn to the model.
 from __future__ import annotations
 
 from app.modules.chat.worked.card_numbers import cards_again
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
-from app.services.rounding_rule import precision_only
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.rounding_rule import precision_only
 
 
 def rounded_again(content: str, prior_reply: str | None) -> str | None:

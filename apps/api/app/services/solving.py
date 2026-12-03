@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
-from app.services.workout import GIVEN
+from app.services.stem.workout import GIVEN
 
 # TYPE_CHECKING only: `math.solve` imports `SolveServiceError` from this module
 # (see below), so a real import of `math.solve.key_steps` here — which would
@@ -156,7 +156,7 @@ class VerifiedMathBlock(VerifiedSolveBlock):
     # typed: a reply working it to another value leaves it unchecked (``math.fence_conflict``).
     read_from_words: bool = False
     # The asked quantity's symbol and names ("A", "area"): the value a reply writes against
-    # them is the one held to the card (``services.asked_value``).
+    # them is the one held to the card (``services.stem.asked_value``).
     asked: tuple[str, ...] = ()
     # The value is an indefinite integral's antiderivative, its + C the constant of
     # integration: the one card a reply's own equal form may take (``math.card_form``).

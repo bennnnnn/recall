@@ -24,7 +24,7 @@ from app.modules.math.tools.school.equation_features.quadratics import (
     _vertex,
 )
 from app.modules.math.tools.school.equation_features.sinusoids import _amplitude, _period
-from app.services.workout import render_workout
+from app.services.stem.workout import render_workout
 
 
 def equation_feature_block(intent: MathIntent, lines: list[str]) -> VerifiedMathBlock | None:

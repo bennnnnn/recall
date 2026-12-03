@@ -21,7 +21,7 @@ from app.models.orm import PushToken, TodoItem
 from app.modules.notifications import push as push_service
 from app.modules.todos import advance_recurring_without_device
 from app.repositories import users as users_repo
-from app.services.reminder_timing import OVERDUE_MAX_HOURS
+from app.services.time.reminder_timing import OVERDUE_MAX_HOURS
 from app.tests.services import push_cycle_support as push_cycle
 
 # Far from any row another test may leave behind; both scans are global.

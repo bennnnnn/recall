@@ -30,7 +30,7 @@ from app.modules.math.tools.block.integrals import (
     _log_over_x_reply,
 )
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import REQUIRED, Workout, math_line, render_workout, text_line
+from app.services.stem.workout import REQUIRED, Workout, math_line, render_workout, text_line
 
 _FUNCTION_ANALYSIS_OPS = {
     "function_domain",

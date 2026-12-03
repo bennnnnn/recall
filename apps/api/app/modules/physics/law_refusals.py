@@ -57,8 +57,8 @@ from app.services.law_binding.labels import holds
 from app.services.law_binding.roles import variable_role
 from app.services.law_binding.spec import FormulaSpec, result_variable, variable_for
 from app.services.law_binding.words import words_before
-from app.services.scaled_followup import scaled_given
 from app.services.solving import SolveServiceError
+from app.services.stem.scaled_followup import scaled_given
 
 # Where the body gets to: "first reach a height of 15 m", "rises to 20 m", "climbs to".
 _REACHED = re.compile(

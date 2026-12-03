@@ -15,7 +15,7 @@ from app.modules.chemistry.notation import typeset, typeset_json
 from app.modules.chemistry.solvers import solve_chemistry
 from app.modules.chemistry.solvers.solver import CHEMISTRY_SOLVERS
 from app.modules.chemistry.solvers.types import ChemistryResult
-from app.services.answer_fence import mark_server_answer_fences
+from app.services.stem.answer_fence import mark_server_answer_fences
 from app.tests.behavior.latex_check import latex_problems
 from app.tests.modules.chemistry.new_law_cases import NEW_LAW_CASES
 from app.tests.modules.chemistry.test_chemistry_solver_expanded import (

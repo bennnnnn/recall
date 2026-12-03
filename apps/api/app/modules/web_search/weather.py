@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 from app.modules.turn_reading.turn import is_homework
-from app.services.text_match import NextMatch
+from app.services.text.text_match import NextMatch
 
 # Weather is always live; "under the weather" or a poem about it is no forecast.
 _WEATHER = re.compile(

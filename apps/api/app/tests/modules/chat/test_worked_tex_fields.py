@@ -103,7 +103,7 @@ def test_a_direction_by_its_angle_stays_on_the_card() -> None:
 def test_a_speed_and_its_angle_share_one_card() -> None:
     """Live (2026-11-20): the speed stayed above Answer (b) as working, and the angle's card
     ended "North of west |"."""
-    from app.services.answer_fence import land_answer_card
+    from app.services.stem.answer_fence import land_answer_card
 
     reply = land_answer_card(
         _laid_out(
@@ -133,7 +133,7 @@ def test_a_closing_absolute_value_bar_stays() -> None:
 
 def test_a_vector_in_sized_brackets_is_one_value() -> None:
     """Codex on #2509: \\left( … \\right) around the components."""
-    from app.services.final_value import is_final_value
+    from app.services.stem.final_value import is_final_value
 
     assert is_final_value(r"v_A = \left(0\hat{i} + 20\hat{j}\right)\,\mathrm{m/s}")
     assert not is_final_value(r"y = \left(x + 1\right)")
@@ -141,7 +141,7 @@ def test_a_vector_in_sized_brackets_is_one_value() -> None:
 
 def test_a_degree_sign_is_a_unit_after_a_number_only() -> None:
     """Claude on #2509: \\sin 30^\\circ is working still to evaluate, never a card's value."""
-    from app.services.final_value import is_final_value
+    from app.services.stem.final_value import is_final_value
 
     assert is_final_value(r"\theta = 45^\circ")
     assert not is_final_value(r"x = \sin 30^\circ")

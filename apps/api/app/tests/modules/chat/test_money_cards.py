@@ -9,7 +9,7 @@ import pytest
 
 from app.modules.chat.money_cards import money_to_the_cent
 from app.modules.chat.worked.card_numbers import card_numbers
-from app.services.rounding_rule import RULE
+from app.services.stem.rounding_rule import RULE
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def test_an_ellipsis_goes_with_the_rounding() -> None:
 
 def test_a_precision_asked_or_a_server_value_keeps_the_card() -> None:
     """Review (#2693): "to 3 decimal places" wins; a formal reader's \\$0.125 is its own."""
-    from app.services.rounding_rule import asked_precision
+    from app.services.stem.rounding_rule import asked_precision
 
     reply = "**Answer**\n\n```answer\nverified: false\nV = \\$10440.125\n```\n"
     assert "10440.125" in card_numbers(reply, asked_precision("to 3 decimal places"))
@@ -112,7 +112,7 @@ def test_a_decimal_comma_or_a_scale_word_keeps_the_amount(body: str) -> None:
 
 def test_the_writer_card_reads_back() -> None:
     """Review (#2702): a card in the writer's TeX form is read as its number."""
-    from app.services.answer_check import read_verified_value
+    from app.services.stem.answer_check import read_verified_value
 
     read = read_verified_value("verified: false\nV = 10{,}440.13")
     assert read is not None and float(read.numbers[0].value) == 10440.13

@@ -26,8 +26,8 @@ from app.modules.chat.worked.worked_turn import (
 )
 from app.modules.physics.reply_policy import PHYSICS_VECTORS, physics_prompt_hints
 from app.modules.turn_reading.vector_notation import writes_column_vectors
-from app.services.column_vector import round_column
-from app.services.final_value import is_final_value
+from app.services.stem.column_vector import round_column
+from app.services.stem.final_value import is_final_value
 from app.tests.behavior.latex_check import latex_problems
 from app.tests.modules.chat.test_verified_answer_card import _cards, _finalize
 
@@ -288,6 +288,6 @@ async def test_the_card_never_takes_the_product_above_it(monkeypatch: pytest.Mon
     ],
 )
 def test_round_column(tex: str, shown: str | None) -> None:
-    from app.services.rounding_rule import number_latex
+    from app.services.stem.rounding_rule import number_latex
 
     assert round_column(tex, number_latex) == shown

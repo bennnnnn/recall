@@ -2,7 +2,7 @@
 
 A reply that asks for missing information gets no verified answer pinned
 under it. Plain numbers are compared as numbers in
-``app.services.answer_check``; the string check here covers expressions that
+``app.services.stem.answer_check``; the string check here covers expressions that
 are not plain values.
 """
 
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_check import asks_without_answering
+from app.services.stem.answer_check import asks_without_answering
 
 
 def _normalize_answer_token(text: str) -> str:

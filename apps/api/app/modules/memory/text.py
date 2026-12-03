@@ -12,7 +12,7 @@ from app.modules.memory.commands import is_explicit_memory_command, is_memory_co
 from app.modules.memory.ops import normalize_memory_text
 from app.modules.turn_reading.routing import REPLY_WORDS, SOCIAL_WORDS
 from app.services.prompt_safety import said_by_user
-from app.services.text_normalize import SENTENCE_BREAK
+from app.services.text.text_normalize import SENTENCE_BREAK
 
 _AS_OF_PREFIX_RE = re.compile(r"^As of \d{4}-\d{2}-\d{2}:\s*", re.IGNORECASE)
 

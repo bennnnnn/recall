@@ -14,9 +14,9 @@ from app.modules.physics.constants import (
     NEUTRON_MASS,
     PROTON_MASS,
 )
-from app.services.text_match import word_index
-from app.services.unit_text import MASS_UNITS as MASS_UNIT_TABLE
-from app.services.unit_text import alternation
+from app.services.stem.unit_text import MASS_UNITS as MASS_UNIT_TABLE
+from app.services.stem.unit_text import alternation
+from app.services.text.text_match import word_index
 
 if TYPE_CHECKING:
     from app.services.law_binding.spec import FormulaSpec

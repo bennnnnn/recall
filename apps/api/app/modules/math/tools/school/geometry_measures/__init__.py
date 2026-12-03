@@ -63,7 +63,7 @@ from app.modules.math.tools.school.geometry_measures.triangle_trig import (
     _sine_rule,
 )
 from app.modules.math.tools.school.geometry_measures.working import _Solved
-from app.services.workout import Workout, render_workout
+from app.services.stem.workout import Workout, render_workout
 
 __all__ = [
     "extract_geometry_measure_intent",

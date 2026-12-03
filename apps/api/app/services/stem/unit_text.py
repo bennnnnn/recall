@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.number_text import SIGNED_DECIMAL
 
 # The LaTeX of a unit written with a sign rather than letters: a degree of angle, a degree
 # Celsius and a percent, spaced from their number as a textbook sets them.

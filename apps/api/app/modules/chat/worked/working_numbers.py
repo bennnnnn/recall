@@ -12,7 +12,7 @@ import re
 from decimal import InvalidOperation
 
 from app.modules.chat.worked.tex_arithmetic import MAX_EXPONENT, plain_arithmetic
-from app.services.school_rounding import round_places
+from app.services.stem.school_rounding import round_places
 
 # A written result: 14.8, -3, or 1.204 * 10^24 once it is plain text.
 _SHOWN = re.compile(

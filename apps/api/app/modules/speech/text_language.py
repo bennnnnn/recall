@@ -36,7 +36,7 @@ import re
 import unicodedata
 from collections import Counter
 
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.text_normalize import straighten_apostrophes
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 # A dot inside a token makes it a web address or a file name ("example.com", "main.py"): no

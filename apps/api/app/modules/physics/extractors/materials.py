@@ -15,7 +15,7 @@ from app.modules.physics.extractors.stated_values import (
 )
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _MATERIALS_CUES = ("young's modulus", "youngs modulus", "young modulus", "tensile stress")
 

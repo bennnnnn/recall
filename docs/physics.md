@@ -40,13 +40,13 @@ flowchart LR
    module-level physics regex is checked for linear time against adversarial text in
    `test_physics_detection_speed.py`.
 2. **Read markup and numbers.** A question pasted in LaTeX is read as its plain text first
-   (`services/latex_markup.py`, shared with chemistry): `\(q_1 = +2.0 \, \mu\text{C}\)`
+   (`services/stem/latex_markup.py`, shared with chemistry): `\(q_1 = +2.0 \, \mu\text{C}\)`
    is `q_1 = +2.0 μC`, `\(R_1 = 4.0 \, \Omega\)` is `R_1 = 4.0 Ω`, `\frac{\text{m}}{\text{s}^2}`
    is `m/s^2`. A text run, a space command, a Greek letter or sign by its command, a braced
    script, a fraction and a root are written plain; a command it does not know is left as
    written. The model still sees what the student typed. Unread, five pasted questions
    whose plain twins were verified went to the model (phone test 2026-11-11).
-   Numbers (`services/number_text.py`): `2 × 10^-6`, `2x10^-6`, `2·10⁻⁶` and
+   Numbers (`services/text/number_text.py`): `2 × 10^-6`, `2x10^-6`, `2·10⁻⁶` and
    `2 \times 10^{-6}` are all one number, folded to `2e-6` before anything scans the text.
    Without that, "2 × 10^-6 C" was a charge of −6 C. `numbers.py` then expands every literal
    to a plain decimal, or refuses a malformed one. A number written in words, a scale word
@@ -533,11 +533,11 @@ The binder reads these laws, beside the extractors' own:
 
 ## Numbers and units
 
-- **Answers** are written by the rule every card follows (`services/rounding_rule.py`, owner
+- **Answers** are written by the rule every card follows (`services/stem/rounding_rule.py`, owner
   2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
   significant figures only below 0.1 (`0.0649`), in full below 10⁹ and a power of ten only
   for a huge or tiny value, or when the question asks for scientific notation
-  (`services/question_form.py`). The instant reply's card is the finished one. That is the card's
+  (`services/stem/question_form.py`). The instant reply's card is the finished one. That is the card's
   precision: the Substitution ends on the value it reaches, unrounded (`a = 4.905 m/s²`
   over a card of `4.91 m/s²`, `R = 31.0357 m` over `31.04 m`, `R_p = 1.78723 Ω` over `1.79 Ω`;
   `working_steps._unrounded`), or the card's own value when nothing rounds (`v = 15 km/h`
@@ -553,7 +553,7 @@ The binder reads these laws, beside the extractors' own:
   figures otherwise (sin 70° = 0.9397, 2π = 6.283; `display.latex_working`); until
   November 2026 those printed six figures (`0.939693`). One formatter does
   this, `display.py`; a solver never picks its own format. A 5 rounds up, as a class rounds:
-  490.5 N is 491 N (`services/school_rounding.py`, the rule every subject shares).
+  490.5 N is 491 N (`services/stem/school_rounding.py`, the rule every subject shares).
 - **Givens** are echoed with the figures the user typed, up to six. A given is never rounded
   to answer precision.
 - **Constants** (c, e, mₑ, h, G, ε₀, …) are CODATA values from Pint, read once in
@@ -581,7 +581,7 @@ The binder reads these laws, beside the extractors' own:
   interval ("sur [0 ; 5]") is no column (`turn_reading.vector_notation` reads the question,
   its units from a closed table; `WORKED_COLUMN_VECTORS_NOTE` tells the model). A column's
   unit is written after it and each entry on its card is rounded by the card's rule
-  (`services/column_vector.py`). An impulse no solver checked is worked as a textbook works
+  (`services/stem/column_vector.py`). An impulse no solver checked is worked as a textbook works
   it: the momentum before and after, each on its line, then their change, final minus
   initial, and a force only when one is asked (`reply_policy.PHYSICS_VECTORS`, beside the
   worked contract through `SubjectHints.worked`; a verified impulse keeps its solver's
@@ -715,7 +715,7 @@ the reply already shows one of its kind; a solve that drew its scene still gets 
 asked for, and a setup's scene goes above graphs the reply ended on. A question in many
 parts (live, 2026-11-27: a block on a 30° slope and an Atwood machine, ten parts each, drew
 nothing) is read for its pictures as the statement before its first part
-(`services/question_parts.statement_before_parts`, numbered lines or lettered parts) when the
+(`services/stem/question_parts.statement_before_parts`, numbered lines or lettered parts) when the
 whole question, its asks, times and distances, reads as no one scene; a value listed again
 as a symbol's ("Given: m = 10 kg" after "a block of mass 10 kg") and a starting speed of 0
 beside "from rest" are the same values said twice. The motion of a block sliding down a

@@ -18,9 +18,9 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
-from app.services.glyphs import TO_SUPERSCRIPT
 from app.services.latex_groups import map_groups
-from app.services.unit_text import CELSIUS_TEX, DEGREE_TEX, PERCENT_TEX
+from app.services.stem.unit_text import CELSIUS_TEX, DEGREE_TEX, PERCENT_TEX
+from app.services.text.glyphs import TO_SUPERSCRIPT
 
 _POWER = re.compile(r"\^\{?(-?\d+)\}?")
 _TEXT_WRAP = re.compile(r"^\\(?:text|mathrm)\s*\{(?P<unit>[^{}]*)\}$")

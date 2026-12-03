@@ -1,4 +1,4 @@
-"""Code fences are read with one grammar (``services/md_fence_scan.py``), not by hand.
+"""Code fences are read with one grammar (``services/text/md_fence_scan.py``), not by hand.
 
 Three grammars and about nineteen ad-hoc readers disagreed: backtick-only checks let
 any run close any fence, a regex closed a fence on the first ``` anywhere, and line
@@ -17,7 +17,7 @@ import pytest
 
 from .boundary_support import APP_ROOT
 
-_OWNER = APP_ROOT / "services" / "md_fence_scan.py"
+_OWNER = APP_ROOT / "services" / "text" / "md_fence_scan.py"
 _USER_CUE = "reads the user's message, where a fence anywhere is a cue, not a block"
 # path under app/ -> why it may read a fence by hand.
 _ALLOWED = {
@@ -104,7 +104,7 @@ def test_no_production_code_reads_fences_by_hand() -> None:
         and (relative := str(relative_path)) not in _ALLOWED
         for line in _hand_reads(path.read_text())
     ]
-    assert not found, "Read fences with services/md_fence_scan:\n" + "\n".join(found)
+    assert not found, "Read fences with services/text/md_fence_scan:\n" + "\n".join(found)
 
 
 def test_every_allowance_still_applies() -> None:

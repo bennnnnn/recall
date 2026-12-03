@@ -8,8 +8,8 @@ import re
 
 from app.core.readings import kept_per_turn
 from app.modules.turn_reading.writing_locales import DraftTails, locale_draft_kind, opening_at
-from app.services.text_match import after_spaces
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_match import after_spaces
+from app.services.text.text_normalize import collapse_ws
 
 # The words that name what an email or message is for may stand between the
 # verb and the noun: "write a resignation email", "a follow-up email".

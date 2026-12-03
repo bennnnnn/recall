@@ -12,8 +12,8 @@ from app.modules.turn_reading.writing_kind import (
 )
 from app.modules.turn_reading.writing_locales import is_locale_draft_change
 from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request
-from app.services.draft_fences import draft_langs
-from app.services.text_normalize import collapse_ws
+from app.services.text.draft_fences import draft_langs
+from app.services.text.text_normalize import collapse_ws
 
 _KIND_FENCE = {"email": "email", "message": "message", "social": "social"}
 

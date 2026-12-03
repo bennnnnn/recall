@@ -7,7 +7,7 @@ import math
 from dataclasses import dataclass
 
 from app.modules.chemistry.schemas.scene import ChemistryScene
-from app.services.school_rounding import round_figures, trim_zeros
+from app.services.stem.school_rounding import round_figures, trim_zeros
 
 # A textbook answer carries as many figures as its least precise input, and the inputs a
 # student types have two to four. Four is enough to check a hand calculation without printing

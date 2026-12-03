@@ -45,7 +45,7 @@ from app.modules.math.match.scan import (
 from app.modules.math.match.statistics import bivariate_stats_signal
 from app.modules.math.match.units import strip_geometry_length_units
 from app.modules.math.match.written import spoken_power_request, written_arithmetic_request
-from app.services.text_match import has_equation, word_index
+from app.services.text.text_match import has_equation, word_index
 
 NeedSignal = Callable[[str, str], bool]
 """``(cleaned, lower) -> bool``: one reason a prepared line is maths."""

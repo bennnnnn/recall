@@ -15,8 +15,8 @@ import re
 from app.models.orm import User
 from app.modules import memory as memory_service
 from app.modules.memory.switch import memory_switch_on
-from app.services.md_fence_scan import line_fences
-from app.services.text_normalize import SENTENCE_BREAK, straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences
+from app.services.text.text_normalize import SENTENCE_BREAK, straighten_apostrophes
 
 _ADDED_TO_TODOS = re.compile(
     r"\b(?:i(?:'ve|\s+have)?|i'll|i\s+will)\s+(?:just\s+|also\s+|now\s+|gone\s+ahead\s+and\s+)?"

@@ -13,7 +13,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.work_check import WorkCheck, check_work
 from app.modules.math.tools.block.canonical import _answer_canonical
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _verified_block_work_check(

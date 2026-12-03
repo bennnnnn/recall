@@ -2,7 +2,7 @@
 
 Headings, paragraphs, lists (nested by indent), tables, quotes, rules, display maths and
 code blocks; each line through ``page_inline``. Fences are read with the one grammar
-(``services/md_fence_scan``). A card the page can draw is drawn: maths, the answer card,
+(``services/text/md_fence_scan``). A card the page can draw is drawn: maths, the answer card,
 and prose cards (a drafted email, a callout, a quote). One it cannot (a chart, a graph,
 a simulation, a molecule, a calculator, a quiz) is a small "Open in Recall to see this"
 box. Any other fence is code, escaped.
@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from app.modules.sharing.page_copy import CopyKey
 from app.modules.sharing.page_inline import inline_html, math_html
 from app.modules.sharing.snapshot import FILE_LINE, HIDDEN_FENCE_LANGS, PHOTO_LINE
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 _MATH_LANGS = frozenset({"math", "latex", "tex"})
 _ANSWER_LANGS = frozenset({"answer", "result", "final"})

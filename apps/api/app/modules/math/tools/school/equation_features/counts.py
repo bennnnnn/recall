@@ -17,7 +17,7 @@ from typing import Any
 
 from app.modules.math.schemas import EquationInput, MathIntent
 from app.modules.math.tools.school.equation_features.parsing import equation_sides, parse_side
-from app.services.workout import Workout, math_line, note_from_label
+from app.services.stem.workout import Workout, math_line, note_from_label
 
 _MAX_DEGREE = 4
 # Counted below the readers' cycle: ``forms`` imports back into the school readers, so

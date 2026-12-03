@@ -47,7 +47,7 @@ from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_prep.mode import continues_a_draft
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.md_fence_scan import without_fences
+from app.services.text.md_fence_scan import without_fences
 
 logger = logging.getLogger(__name__)
 

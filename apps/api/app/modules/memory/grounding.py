@@ -46,7 +46,7 @@ from app.modules.memory.name_claim import assigned_user_names
 from app.modules.memory.slots import asked_about_themselves, frame_words, sensitive_slots
 from app.modules.memory.user_name import user_name_given
 from app.modules.turn_reading.writing_kind import writing_ask_start
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # How a fact was said (``schemas.MemoryFactOp.stated_as``): only this one is kept.
 OWN_LIFE = "own_life"

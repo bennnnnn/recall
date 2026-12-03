@@ -21,7 +21,7 @@ from app.modules.physics.extractors.unit_patterns import (
 )
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import to_si
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _TENSION_CUE_RES: tuple[re.Pattern[str], ...] = (
     re.compile(

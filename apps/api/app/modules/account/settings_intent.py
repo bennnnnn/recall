@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from app.services.draft_fences import has_draft
+from app.services.text.draft_fences import has_draft
 
 SettingsField = Literal["appearance"]
 

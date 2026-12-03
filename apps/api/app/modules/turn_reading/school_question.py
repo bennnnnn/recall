@@ -8,7 +8,7 @@ from app.modules.turn_reading.question_kinds import (
     anyones,
     mentions_science,
 )
-from app.services.question_parts import labelled_parts
+from app.services.stem.question_parts import labelled_parts
 
 # "a) …", "(b) …", "C. …", "[D] …", "(iii) …": an option's label, after a space or the start.
 _OPTION = re.compile(r"(?:^|(?<=[\s\[(]))\(?([a-dA-D]|i{1,3}|iv)[).\]]\s+", re.MULTILINE)

@@ -13,7 +13,7 @@ import pytest
 
 from app.gateways.model_output import parse_model_json, unwrap_model_fence
 from app.modules.math.image_extract import _read_extract
-from app.services.scan_text import reading_from_vision
+from app.services.stem.scan_text import reading_from_vision
 
 # As the model writes it inside the JSON string: one backslash, unescaped.
 _RAW_TEXT = "\\frac{1}{2}x = 3"

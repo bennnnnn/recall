@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 
 from app.services.law_binding.units import UnitTable, unit_dimension
-from app.services.number_text import numeric_spans
+from app.services.text.number_text import numeric_spans
 
 # Not quantities: "to 3 s.f.", "2 decimal places", "the 2nd ball", "m/s^2".
 _NOT_A_GIVEN_AFTER = re.compile(

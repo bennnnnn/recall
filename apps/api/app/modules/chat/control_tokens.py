@@ -16,8 +16,8 @@ from __future__ import annotations
 import re
 from collections.abc import AsyncGenerator, AsyncIterator
 
-from app.services.answer_fence import OWNED_FENCE_LANGS
-from app.services.md_fence_scan import iter_fences, last_fence, read_fence_marker
+from app.services.stem.answer_fence import OWNED_FENCE_LANGS
+from app.services.text.md_fence_scan import iter_fences, last_fence, read_fence_marker
 
 # "<|im_end|>", "</|im_end|>", "<|endoftext|>", "<|eot_id|>", and the full-width bar form
 # one provider ends a sentence with.

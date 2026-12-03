@@ -8,7 +8,7 @@ import re
 
 from app.modules.turn_reading.stuck import names_a_thing, stuck_on_a_topic, stuck_topic
 from app.modules.turn_reading.teaching import PROCEDURE
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # Paperwork is a task: steps to take, nothing to practise ("walk me through the visa
 # requirements for Kenya", "the paperwork for renting an apartment"). Only as a phrase:

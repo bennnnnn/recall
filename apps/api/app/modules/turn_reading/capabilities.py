@@ -7,7 +7,7 @@ import unicodedata
 
 from app.core.validation import unify_devanagari
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _SETTING_WORDS = frozenset(
     {

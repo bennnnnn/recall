@@ -18,7 +18,7 @@ from app.modules.money.rates import MarketRate
 from app.modules.money.read import MoneyRequest
 from app.modules.money.solve import Worked, missing, rate_name
 from app.modules.money.standing import term_name
-from app.services.workout import WORKOUT_PROMPT_RULE
+from app.services.stem.workout import WORKOUT_PROMPT_RULE
 
 # Every money block opens with this: the turn's numbers are the app's.
 MONEY_HEADER = "Money, worked by the app"
@@ -30,7 +30,7 @@ MONEY_REPLY_RULES = (
     "chart or market-rate note, and do not state any average or market rate yourself."
 )
 # A lesson's money problem (``worked_problem``): the working a student hands in, in the
-# layout every subject's worked reply uses (``services/workout.py``: the formula heading
+# layout every subject's worked reply uses (``services/stem/workout.py``: the formula heading
 # names its formula, never a bare **Formula**), with every number the app's.
 MONEY_WORKED_RULES = (
     "Lay the answer out for the student as a worked problem from a lesson. "

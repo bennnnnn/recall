@@ -30,7 +30,7 @@ from app.modules.chat.response_tone import (
     EMOJI_MAIN_ITEMS_ONLY,
     emoji_note,
 )
-from app.services.time_context import KNOWN_DAY_RULE, format_now_awareness
+from app.services.time.time_context import KNOWN_DAY_RULE, format_now_awareness
 
 _USER = SimpleNamespace(emoji_use="more", locale="en", custom_instructions=None)
 _AFTER_A_REPLY = [

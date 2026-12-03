@@ -15,12 +15,25 @@ from pathlib import Path
 from .boundary_support import APP_ROOT
 
 _SERVICES = APP_ROOT / "services"
-# Root file -> why it stays with one owner.
+# The groups of shared leaves (structure audit S2-5): each file in them is held to the
+# same rule as a root file, named ``stem.workout``.
+_LEAF_GROUPS = ("stem", "text", "time")
+# Leaf -> why it stays with one owner.
 _ONE_OWNER = {
-    "calendar_facts": "time_context's calendar half, split from it for size",
-    "given_names": "workout's where line, split from it for size",
-    "remark_after_answer": "answer_fence's card value and the remark under it, split for size",
+    "stem.given_names": "workout's where line, split from it for size",
+    "stem.remark_after_answer": "answer_fence's card value and the remark under it, split for size",
+    "time.calendar_facts": "time_context's calendar half, split from it for size",
 }
+
+
+def _leaf(module: str) -> str | None:
+    """``app.services.stem.workout`` -> ``stem.workout``; a root file -> its name."""
+    parts = module.split(".")
+    if parts[:2] != ["app", "services"] or len(parts) < 3:
+        return None
+    if parts[2] in _LEAF_GROUPS and len(parts) >= 4:
+        return f"{parts[2]}.{parts[3]}"
+    return parts[2]
 
 
 def _owner(path: Path) -> str:
@@ -28,34 +41,47 @@ def _owner(path: Path) -> str:
     if parts[0] == "modules":
         return f"modules.{parts[1]}"
     if parts[0] == "services":
+        if len(parts) > 2 and parts[1] in _LEAF_GROUPS:
+            return f"services.{parts[1]}.{path.stem}"
         return f"services.{parts[1] if len(parts) > 2 else path.stem}"
     return parts[0] if len(parts) > 1 else path.stem
 
 
-def _root_owners() -> dict[str, set[str]]:
+def _leaves() -> set[str]:
     roots = {path.stem for path in _SERVICES.glob("*.py") if path.stem != "__init__"}
-    owners: dict[str, set[str]] = {name: set() for name in roots}
+    grouped = {
+        f"{group}.{path.stem}"
+        for group in _LEAF_GROUPS
+        for path in (_SERVICES / group).glob("*.py")
+        if path.stem != "__init__"
+    }
+    return roots | grouped
+
+
+def _root_owners() -> dict[str, set[str]]:
+    leaves = _leaves()
+    owners: dict[str, set[str]] = {name: set() for name in leaves}
     found: dict[str, set[str]] = defaultdict(set)
     for path in APP_ROOT.rglob("*.py"):
         if "tests" in path.relative_to(APP_ROOT).parts:
             continue
         me = _owner(path)
         for node in ast.walk(ast.parse(path.read_text())):
-            names: list[str] = []
-            if isinstance(node, ast.ImportFrom) and node.module == "app.services":
-                names = [alias.name for alias in node.names]
+            modules: list[str] = []
+            if isinstance(node, ast.ImportFrom) and node.module in {
+                "app.services",
+                *(f"app.services.{group}" for group in _LEAF_GROUPS),
+            }:
+                modules = [f"{node.module}.{alias.name}" for alias in node.names]
             elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith(
                 "app.services."
             ):
-                names = [(node.module or "").split(".")[2]]
+                modules = [node.module or ""]
             elif isinstance(node, ast.Import):
-                names = [
-                    alias.name.split(".")[2]
-                    for alias in node.names
-                    if alias.name.startswith("app.services.")
-                ]
-            for name in names:
-                if name in roots and me != f"services.{name}":
+                modules = [alias.name for alias in node.names]
+            for module in modules:
+                name = _leaf(module)
+                if name in leaves and me != f"services.{name}":
                     found[name].add(me)
     owners.update(found)
     return owners

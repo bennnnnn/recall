@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.modules.chat.quiz_arithmetic import held_arithmetic
-from app.services.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
 QUIZ_LANG = "quiz"
 

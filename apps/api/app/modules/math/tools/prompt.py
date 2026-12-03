@@ -36,7 +36,7 @@ from app.modules.math.tools.llm_extract import llm_extract_math_intent
 from app.modules.math.tools.model_readings import image_intent_on_the_page, unchecked_setup
 from app.modules.math.tools.solve_timeouts import note as note_solve_timeout
 from app.services.solving import VERIFIED_MATH_BEGIN, VERIFIED_MATH_END
-from app.services.workout import SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
 

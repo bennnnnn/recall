@@ -46,7 +46,7 @@ from app.modules.chat.claim_evidence import costs_its_sentence
 from app.modules.chat.claim_sources import SOURCES_USED_RULE, PagesUsed, pages_used
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

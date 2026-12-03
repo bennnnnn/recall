@@ -26,7 +26,7 @@ from app.models.routing_lanes import ROUTING
 from app.modules.chemistry.compound_lookup import structure_by_name as pubchem_structure
 from app.modules.chemistry.condensed import condensed_smiles, may_be_condensed
 from app.services.solving import VerifiedSolveBlock
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 

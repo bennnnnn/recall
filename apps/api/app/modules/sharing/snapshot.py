@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 # The lines a link holds where a photo or a file was; the page and the phone word them.
 PHOTO_LINE = "[photo]"

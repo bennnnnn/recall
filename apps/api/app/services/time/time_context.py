@@ -5,10 +5,10 @@ from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.timezone import DEFAULT_TIMEZONE, resolve_timezone
-from app.services.calendar_facts import calendar_lines
-from app.services.calendar_facts import correct_weekday_dates as correct_weekday_dates
-from app.services.number_text import count_word_pattern, number_word_value
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.time.calendar_facts import calendar_lines
+from app.services.time.calendar_facts import correct_weekday_dates as correct_weekday_dates
 
 __all__ = ["DEFAULT_TIMEZONE", "resolve_timezone"]
 

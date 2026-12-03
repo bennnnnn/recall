@@ -20,7 +20,7 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers import solve_chemistry
 from app.modules.chemistry.solvers.types import format_number
 from app.services.solving import SolveServiceError
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 from app.tests.modules.chemistry.new_law_cases import NEW_LAW_CASES
 
 PIPELINE_CASES: list[tuple[str, str, str]] = [

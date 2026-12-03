@@ -38,10 +38,10 @@ from app.modules.turn_reading.question_kinds import is_science_question
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import current_turn_reading, teaching_of
 from app.modules.turn_reading.vector_notation import writes_column_vectors
-from app.services.question_parts import labelled_part_texts
-from app.services.school_rounding import asked_rounding
 from app.services.solving import SubjectName
-from app.services.student_claim import only_checks_stated_results
+from app.services.stem.question_parts import labelled_part_texts
+from app.services.stem.school_rounding import asked_rounding
+from app.services.stem.student_claim import only_checks_stated_results
 
 # Every registered subject's line is a calculation's when it states one.
 _STEM_SUBJECTS: frozenset[str] = frozenset(get_args(SubjectName))

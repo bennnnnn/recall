@@ -20,7 +20,7 @@ from app.modules.physics.fence import validate_physics_fences
 from app.modules.physics.parts import asks_count
 from app.modules.physics.prompt import build_physics_augmentation, solve_physics_request
 from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 
 _SETTINGS = Settings(math_tools_enabled=True)
 _KICK = "A ball is kicked at 20 m/s at 30 degrees. How far does it land and why does air resistance matter?"

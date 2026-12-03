@@ -67,7 +67,7 @@ def test_left_as_written(reply: str) -> None:
 
 
 def test_a_law_heading_after_given_reads_as_formula_for_a_checker() -> None:
-    from app.services.workout import as_formula_heading
+    from app.services.stem.workout import as_formula_heading
 
     # A follow-up that changes one given skips Find; its law still heads inputs.
     reply = (

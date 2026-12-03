@@ -14,7 +14,7 @@ from app.modules.math.tools.school.geometry_measures.working import (
     _unit,
     given_degrees,
 )
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 
 def _square_from_diagonal(numbers: list[float], words: list[str]) -> _Solved | None:

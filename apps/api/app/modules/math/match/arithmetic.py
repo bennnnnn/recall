@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import re
 
-from app.services.glyphs import OPERATOR_GLYPHS
-from app.services.text_match import parens_balanced, word_index
-from app.services.text_normalize import collapse_ws
+from app.services.text.glyphs import OPERATOR_GLYPHS
+from app.services.text.text_match import parens_balanced, word_index
+from app.services.text.text_normalize import collapse_ws
 
 _MAX = 1000
 

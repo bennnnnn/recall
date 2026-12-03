@@ -12,7 +12,7 @@ import re
 from decimal import ROUND_HALF_UP, Context, Decimal
 from fractions import Fraction
 
-from app.services.number_text import count_word_pattern, number_word_value
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 # Decimal's default precision. A wider value gets the digits it needs, since 1e20 to twelve
 # places has 33 and quantize would otherwise refuse it.

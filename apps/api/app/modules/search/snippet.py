@@ -23,13 +23,13 @@ from __future__ import annotations
 import json
 import re
 
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     CHEMISTRY_NOTATION_LINE,
     answer_header_and_value,
 )
-from app.services.md_fence_scan import iter_fences
-from app.services.text_normalize import collapse_ws
+from app.services.text.md_fence_scan import iter_fences
+from app.services.text.text_normalize import collapse_ws
 
 # How far a cut moves to land between words; a longer word is cut where it falls.
 _WORD_REACH = 15

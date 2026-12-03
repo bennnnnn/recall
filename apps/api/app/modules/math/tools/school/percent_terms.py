@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import DECIMAL
+from app.services.text.number_text import DECIMAL
 
 # The ways a question asks for the value.
 _STEM = (

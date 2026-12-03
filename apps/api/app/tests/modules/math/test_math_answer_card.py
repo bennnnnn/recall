@@ -13,8 +13,8 @@ from __future__ import annotations
 import pytest
 
 from app.modules.math.fence import validate_math_fences
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 
 
 def _verified(answer: str) -> VerifiedMathBlock:

@@ -34,9 +34,9 @@ import re
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.lowercase_formulas import lowercase_substance
-from app.services.glyphs import SUBSCRIPT_DIGITS, SUPERSCRIPT_SIGNED
-from app.services.latex_markup import without_markup
-from app.services.number_text import DECIMAL
+from app.services.stem.latex_markup import without_markup
+from app.services.text.glyphs import SUBSCRIPT_DIGITS, SUPERSCRIPT_SIGNED
+from app.services.text.number_text import DECIMAL
 
 _SUBSCRIPTS = SUBSCRIPT_DIGITS
 _SUPERSCRIPTS = SUPERSCRIPT_SIGNED

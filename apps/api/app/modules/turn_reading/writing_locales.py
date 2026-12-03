@@ -15,8 +15,8 @@ from __future__ import annotations
 import re
 
 from app.core.validation import unify_devanagari
-from app.services.text_match import NextMatch
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_match import NextMatch
+from app.services.text.text_normalize import collapse_ws
 
 _POLITE_WORD = (
     r"(?:por favor|s'il (?:te|vous) pla[iî]t|stp|пожалуйста|lütfen|"

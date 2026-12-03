@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.services.number_text import DECIMAL
+from app.services.text.number_text import DECIMAL
 
 ChemistryKind = Literal[
     "equations",

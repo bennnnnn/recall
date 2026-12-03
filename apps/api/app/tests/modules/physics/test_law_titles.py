@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.physics.catalog import CATALOG
 from app.modules.physics.law_titles import law_heading, law_title
-from app.services.workout import FORMULA
+from app.services.stem.workout import FORMULA
 
 
 def test_every_catalog_law_has_a_short_heading() -> None:

@@ -331,7 +331,7 @@ def test_one_change_never_rewrites_a_value_several_bodies_share() -> None:
     still gives each charge its own value."""
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
-    from app.services.scaled_followup import counted
+    from app.services.stem.scaled_followup import counted
 
     problem = (
         "Two identical 4 Ω resistors and a 6 Ω resistor are connected in series to "
@@ -368,7 +368,7 @@ def test_a_group_count_is_shared_only_by_the_one_value_after_it() -> None:
     point charges of 3.0 C and 2.0 C" counted "two" as sharing 3.0 C (Gemini, PR #2482)."""
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
-    from app.services.scaled_followup import counted
+    from app.services.stem.scaled_followup import counted
 
     def counts(problem: str, unit: str) -> list[bool]:
         kind = [g for g in read_givens(problem, PHYSICS_UNITS) if g.unit == unit]
@@ -495,7 +495,7 @@ def test_a_clause_with_no_value_of_the_kind_ends_no_counted_group() -> None:
     #2482); "and two identical 6 Ω resistors" starts a group of its own."""
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
-    from app.services.scaled_followup import counted
+    from app.services.stem.scaled_followup import counted
 
     def counts(problem: str, unit: str) -> list[bool]:
         kind = [g for g in read_givens(problem, PHYSICS_UNITS) if g.unit == unit]
@@ -549,7 +549,7 @@ def test_a_sharing_word_on_the_value_counts_it_whatever_follows() -> None:
     them was 10 Ω" rewrote both 4 Ω and certified 20/26 A (Gemini, PR #2482)."""
     from app.modules.physics.givens import PHYSICS_UNITS
     from app.services.law_binding.fit import read_givens
-    from app.services.scaled_followup import counted
+    from app.services.stem.scaled_followup import counted
 
     problem = (
         "Two identical 4 Ω resistors are connected in series with a 6 Ω resistor "

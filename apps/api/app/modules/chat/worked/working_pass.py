@@ -28,10 +28,10 @@ from app.modules.chat.worked.working_cards import (
 from app.modules.chat.worked.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.worked.working_fix import put_right
 from app.modules.chat.worked.working_numbers import shown_like
-from app.services.answer_fence import land_answer_card
-from app.services.md_fence_scan import close_unclosed_fences
 from app.services.part.answer_cards import land_part_answer_cards
-from app.services.rounding_rule import asked_precision
+from app.services.stem.answer_fence import land_answer_card
+from app.services.stem.rounding_rule import asked_precision
+from app.services.text.md_fence_scan import close_unclosed_fences
 
 
 def checked_working(

@@ -21,9 +21,9 @@ import re
 from app.modules.chat.prompt.prompt_builder import SubjectFetch
 from app.modules.turn_reading.derivative_notation import asks_at_a_point
 from app.modules.turn_reading.readable import unreadable
-from app.services.question_parts import labelled_parts
 from app.services.solving import VerifiedSolveBlock
-from app.services.text_match import NextMatch
+from app.services.stem.question_parts import labelled_parts
+from app.services.text.text_match import NextMatch
 
 # A reaction: "→", "->", "⟶", "=>" between two sides.
 _ARROW = re.compile(r"→|⟶|->|=>|⇌")

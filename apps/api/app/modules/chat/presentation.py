@@ -16,12 +16,12 @@ from app.modules.chat.lead_lines import separate_lead_lines
 from app.modules.chat.notation_spans import code_notation
 from app.modules.chat.repl_transcript import fence_repl_transcripts
 from app.modules.chat.worked.calculation_layout import layout_calculations
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
 )
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 _WHY_QUESTION = re.compile(r"\b(?:why|explain)\b", re.IGNORECASE)
 _BARE_NUMBER_LINE = re.compile(r"\d+(?:\.\d+)?")

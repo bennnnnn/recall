@@ -21,7 +21,7 @@ from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import GraphSampleInput
 from app.modules.math.tools.block import verified_curves
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 

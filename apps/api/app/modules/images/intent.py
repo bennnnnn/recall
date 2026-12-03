@@ -42,7 +42,7 @@ from app.modules.images.gen_intent_words import (
 )
 from app.modules.images.lookup_intent import extract_image_lookup_query, is_reference_subject
 from app.modules.turn_reading.see_request import asks_to_see
-from app.services.text_normalize import fold_token
+from app.services.text.text_normalize import fold_token
 
 if TYPE_CHECKING:
     from app.core.config import Settings

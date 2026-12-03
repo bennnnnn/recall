@@ -24,7 +24,7 @@ from app.modules.physics.extractors.unit_patterns import (
 from app.modules.physics.givens import unit_dimension, unit_expression
 from app.modules.physics.motion import rolling_body
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _ENERGY_CUES = (
     "kinetic energy",

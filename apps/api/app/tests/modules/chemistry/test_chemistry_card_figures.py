@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chemistry.card_figures import card_precision, stated_values
-from app.services.rounding_rule import number_latex
+from app.services.stem.rounding_rule import number_latex
 
 
 @pytest.mark.parametrize(

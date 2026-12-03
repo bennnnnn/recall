@@ -27,7 +27,7 @@ from __future__ import annotations
 import re
 
 from app.modules.memory.name_claim import user_claimed_name
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'"})
 # A name runs to the end of its clause: "User's name is Sam; they nurse", "Sam and …".

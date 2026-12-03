@@ -26,14 +26,14 @@ from app.modules.physics.solver import PhysicsResult, solve_physics
 from app.modules.physics.solvers.chip import render_quantity, render_quantity_latex
 from app.modules.physics.solvers.results import PartResult, QuantityResult
 from app.modules.physics.working_steps import carried_to_answer, result_units
-from app.services.picture_copy import PICTURE_PLACEMENT_RULE
 from app.services.solving import (
     PhysicsPartWorking,
     SolveServiceError,
     VerifiedPhysicsBlock,
     wrap_verified_physics,
 )
-from app.services.workout import PHYSICS_WORKOUT_PROMPT_RULE
+from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
+from app.services.stem.workout import PHYSICS_WORKOUT_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
 

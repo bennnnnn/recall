@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.reply_language import message_reply_language
-from app.services.md_fence_scan import line_fences
+from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -114,7 +114,7 @@ WORKED_WORDS: dict[str, dict[str, str]] = {
     },
 }
 
-# The server's own English, as it writes it (``services/workout``, ``given_names``).
+# The server's own English, as it writes it (``services/stem/workout``, ``given_names``).
 _HEADING = re.compile(
     r"^(?P<lead>[ \t]*)\*\*(?P<name>Given|Required|Solution|Substitution|Steps|Answer)"
     r"(?P<part> \([a-h]\))?(?P<colon>:?)\*\*(?P<tail>[ \t]*)$"

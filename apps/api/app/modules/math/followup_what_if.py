@@ -126,7 +126,7 @@ def changed_amount_problem(line: str, prior: str) -> str | None:
     there once as a plain number, or the result is no maths problem."""
     from app.modules.math.tools.prompt import needs_symbolic_math
     from app.modules.math.unit_conversion import unit_key
-    from app.services.problem_followup import followup_line
+    from app.services.stem.problem_followup import followup_line
 
     written = followup_line(line)
     match = _NEW_AMOUNT.fullmatch(written) if written else None

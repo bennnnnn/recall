@@ -26,7 +26,7 @@ from app.modules.todos.recurrence import (
 from app.modules.todos.schedule_repository import advance_schedules_if_current
 from app.modules.todos.schemas import SubtaskIn
 from app.modules.todos.subtasks import stored_subtasks
-from app.services.time_context import normalize_due_at
+from app.services.time.time_context import normalize_due_at
 
 
 class TodosError(DomainError):

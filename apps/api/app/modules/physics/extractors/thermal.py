@@ -26,7 +26,7 @@ from app.modules.physics.extractors.thermal_readings import (
 )
 from app.modules.physics.extractors.unit_patterns import DEGREE_WORD, MASS_UNITS, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 # Warming through a change of state: boiling a liquid away, melting a solid,
 # freezing or condensing. Heating "to boiling" only reaches the boiling point.

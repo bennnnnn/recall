@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.glyphs import TO_SUBSCRIPT, TO_SUPERSCRIPT_CHARGE
+from app.services.text.glyphs import TO_SUBSCRIPT, TO_SUPERSCRIPT_CHARGE
 
 # ``^2-``  ``^3+``  ``^-4``  ``^{-4}``  ``^(−4)``  ``^2``: a body of digits and one sign only.
 # ``e^(-kt)`` and ``x^(1/2)`` are expressions, not exponents, and keep their caret.

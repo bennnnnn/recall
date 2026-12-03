@@ -8,7 +8,7 @@ only, so a word for something written later in the scene no longer turns a pictu
 from __future__ import annotations
 
 from app.modules.images.gen_intent_words import ARTICLES, POSSESSIVES
-from app.services.text_normalize import fold_token
+from app.services.text.text_normalize import fold_token
 
 MARKUP_WORDS = frozenset({"html", "css", "javascript", "typescript"})
 

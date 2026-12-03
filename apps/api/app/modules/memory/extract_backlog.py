@@ -20,7 +20,7 @@ from app.core.redis import get_redis_client
 from app.modules.conversation import history as chat_history
 from app.modules.memory.grounding import SourceLine
 from app.modules.memory.text import memory_extract_user_text
-from app.services.text_normalize import cap_text_head_tail
+from app.services.text.text_normalize import cap_text_head_tail
 
 if TYPE_CHECKING:
     from app.models.orm import Message

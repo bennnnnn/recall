@@ -57,7 +57,7 @@ Each ticket's PR runs these before and after and shows the diff is empty:
 | Chat files importing a subject directly | 22 | 22 | |
 | `services/subject_solving.py` reaching into subject internals | `EQUATION_RE`, `parse_reaction`, `curve_points` | 16 subject imports, 13 of them deferred (`chemistry.request`, `.species`, `.input_text`, `.context`, `.reading`, `.block`, `.direct`; `math.tools.school.curve_points`, `math.tools.direct`; `physics.direct`, …); importers: `chat` (11 files) and `images` (2) | 494 lines |
 | Two `FormulaSpec` types | yes | `modules/chemistry/catalog.py:19` and `services/law_binding/spec.py:122`, beside `chemistry/formula_record.py:13 FormulaLaw` and `law_record.py:24 ChemistryLaw` | |
-| Multi-part splitters | 4 | 6 files: `services/question_parts.py`, `physics/split_parts.py`, `physics/parts.py`, `chat/prompt_constants/multi_part.py`, `chat/tool_loop/parts.py`, `chat/finalize/finalize_parts.py` | |
+| Multi-part splitters | 4 | 6 files: `services/stem/question_parts.py`, `physics/split_parts.py`, `physics/parts.py`, `chat/prompt_constants/multi_part.py`, `chat/tool_loop/parts.py`, `chat/finalize/finalize_parts.py` | |
 | `ChatScreen` | 480-line function, 47 hooks, 5 refs | lines 48–527 (480), 47 hook calls, 1 `useRef` of its own (the other refs arrive from hooks) | `features/chat/screens/ChatScreen.tsx` |
 | Files calling `setMessages` | 10 | 9: `features/chat/hooks/useChat`, `useChatActions`, `useChatPaging`, `useChatRouteLoader`, `useChatSend`, `useRestoreFailedSend`, `features/chat/model/chatTurnEffects`, `features/images/hooks/useImageGeneration`, `features/speech/hooks/useLiveTalk` | |
 | Flat `lib/` files | 155 (about 35 feature code) | 155 | `lib/*.ts(x)` |
@@ -513,7 +513,7 @@ printed "no decision changed".
   - Each subject's `__init__` registers one adapter. `subject_solving.py` loops over the registry.
   - The `Literal`s become the registry's names. Chat imports the registry, never a subject.
   - Precedence between subjects moves into ST-05's arbiter, with money registered as a peer.
-  - The part splitters converge on `services/question_parts.py` in a follow-up ticket.
+  - The part splitters converge on `services/stem/question_parts.py` in a follow-up ticket.
 - **Seam:** biology is a new module plus one registration line.
 - **Proof:** the decision diff and STEM snapshot are unchanged. `test_module_direction` gains "chat
   imports no subject", and the #2151 cycle baseline loses the subject edges.
@@ -541,7 +541,7 @@ printed "no decision changed".
   - Registration is the tuple, not a call in each subject's `__init__`: the SymPy pool's
     spawned workers import only what a job names (the direct reply runs there), so a call in
     an `__init__` registers nothing until something imports every subject; the tuple is that
-    import, typed and in one place, as `services/mcp` registers the model's tools.
+    import, typed and in one place, as `process_bootstrap.setup_mcp_adapters` registers the model's tools.
   - The order between subjects stays `order.py`'s (ST-05), so a subject that competes with
     another for a line also adds its step there. Dispatcher-only public files left the
     subjects' lists: `math.tools.direct`, `physics.direct` and `.prompt`, `chemistry.block`,
@@ -561,7 +561,7 @@ printed "no decision changed".
     `MathFollowups.problem`), `continuation_subject`, `prompt_window` and `turn_intercepts`
     (chemistry's "show me both" after a shape answer; the pool reads the adapter's bound
     method).
-  - The maths-notation rule moved to `services/math_notation.py`: maths' pack and chat's
+  - The maths-notation rule moved to `services/stem/math_notation.py`: maths' pack and chat's
     every-turn maths-ink rule both state it.
   - What only chat's prompt and follow-ups read left the subjects' public lists:
     `math.followup` and `.reply_policy`; `physics.followup`, `PHYSICS_REPLY_POLICY` and

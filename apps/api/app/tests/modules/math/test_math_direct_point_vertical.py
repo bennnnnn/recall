@@ -18,8 +18,8 @@ from app.modules.math.schemas import GraphBlockSpec
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import build_math_augmentation
-from app.services.answer_fence import mark_server_answer_fences
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.answer_fence import mark_server_answer_fences
 
 
 @pytest.mark.asyncio

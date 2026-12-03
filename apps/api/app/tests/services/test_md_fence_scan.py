@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.md_fence_scan import (
+from app.services.text.md_fence_scan import (
     close_unclosed_fences,
     iter_fences,
     line_fences,
@@ -240,7 +240,7 @@ def test_a_scan_reads_only_the_lines_that_may_be_fences(
     """Prose lines are passed over by a pattern, not read one by one: the finalize passes
     scan a reply's fences about eighteen times (a 16,000-character reply's passes took
     23.7 ms, 21.0 ms with this)."""
-    from app.services import md_fence_scan
+    from app.services.text import md_fence_scan
 
     read: list[str] = []
     real = md_fence_scan.read_fence_marker

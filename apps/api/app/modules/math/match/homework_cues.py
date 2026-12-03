@@ -10,8 +10,8 @@ import re
 
 from app.modules.math.match.calculus import y_prime_math_cue
 from app.modules.math.match.need_signals import has_digit
-from app.services.number_text import count_word_pattern
-from app.services.text_match import has_any_word, has_equation, word_index
+from app.services.text.number_text import count_word_pattern
+from app.services.text.text_match import has_any_word, has_equation, word_index
 
 _CHANCE_WORD = re.compile(r"\b(?:probability|chance|likelihood)\b", re.IGNORECASE)
 _COUNTED_OUTCOME = re.compile(

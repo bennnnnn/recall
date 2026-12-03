@@ -66,7 +66,7 @@ def query_implies_todos(query_text: str | None) -> bool:
 
     if has_locale_cue(text, "todos"):
         return True
-    from app.services.time_context import is_scheduled_event_time_question
+    from app.services.time.time_context import is_scheduled_event_time_question
 
     if is_scheduled_event_time_question(text):
         return True

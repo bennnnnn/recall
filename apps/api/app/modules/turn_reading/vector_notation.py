@@ -25,8 +25,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.column_vector import writes_column
 from app.services.law_binding.units import UnitTable
+from app.services.stem.column_vector import writes_column
 
 # One entry of a stacked or semicolon column: a signed number (a decimal point or comma, a
 # simple fraction) or a letter. Compiled, so no reader of the prompt's copy takes a pattern

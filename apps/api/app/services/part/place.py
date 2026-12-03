@@ -14,9 +14,9 @@ import json
 import math
 import re
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS
-from app.services.md_fence_scan import Fence, block_end, iter_fences
-from app.services.number_text import DECIMAL
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
+from app.services.text.md_fence_scan import Fence, block_end, iter_fences
+from app.services.text.number_text import DECIMAL
 
 # A part's letter or number as a reply writes it: "b", "(b)", "Part b", "2".
 _KEY = re.compile(r"^(?:part\s*)?\(?([a-h]|[1-8])\)?$", re.IGNORECASE)

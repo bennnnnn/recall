@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.rounding_rule import Precision, asked_precision, number_latex
+from app.services.stem.rounding_rule import Precision, asked_precision, number_latex
 
 
 @pytest.mark.parametrize(
@@ -76,7 +76,7 @@ def test_no_ask_is_the_rule() -> None:
     ],
 )
 def test_a_precision_said_alone(said: str, precision: Precision) -> None:
-    from app.services.rounding_rule import precision_only
+    from app.services.stem.rounding_rule import precision_only
 
     assert precision_only(said) == precision
     assert asked_precision(said) == precision
@@ -97,7 +97,7 @@ def test_a_precision_said_alone(said: str, precision: Precision) -> None:
     ],
 )
 def test_a_message_that_asks_more_than_a_precision(said: str) -> None:
-    from app.services.rounding_rule import precision_only
+    from app.services.stem.rounding_rule import precision_only
 
     assert precision_only(said) is None
 
@@ -113,7 +113,7 @@ def test_a_message_that_asks_more_than_a_precision(said: str) -> None:
 def test_the_data_s_precision_is_asked_and_left_to_the_solver(question: str) -> None:
     """Which figures are the data's is the solver's to say (review of #2604: a list's "1."
     read as data showed a checked 3.62 m/s as "4 m/s")."""
-    from app.services.rounding_rule import RULE, data_precision
+    from app.services.stem.rounding_rule import RULE, data_precision
 
     asked = asked_precision(question)
     assert asked == Precision(data=True)
@@ -125,7 +125,7 @@ def test_the_data_s_precision_is_asked_and_left_to_the_solver(question: str) -> 
     ("digits", "figures"), [("1.20", 3), ("0.050", 2), ("12", 2), ("3000", 0), ("4.345", 4)]
 )
 def test_a_number_is_written_to_its_figures(digits: str, figures: int) -> None:
-    from app.services.rounding_rule import written_figures
+    from app.services.stem.rounding_rule import written_figures
 
     assert written_figures(digits) == figures
 
@@ -143,6 +143,6 @@ def test_a_number_is_written_to_its_figures(digits: str, figures: int) -> None:
     ],
 )
 def test_a_number_s_figures_are_its_mantissa_s(digits: str, figures: int) -> None:
-    from app.services.rounding_rule import written_figures
+    from app.services.stem.rounding_rule import written_figures
 
     assert written_figures(digits) == figures

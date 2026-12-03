@@ -21,8 +21,8 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.worked.tex_arithmetic import change_of_base, evaluate, plain_arithmetic
-from app.services.answer_fence import answer_header_and_value
-from app.services.rounding_rule import RULE, Precision, number_latex, without_form
+from app.services.stem.answer_fence import answer_header_and_value
+from app.services.stem.rounding_rule import RULE, Precision, number_latex, without_form
 
 # Two values of one card: "x = 2 \text{ or } x = -3".
 _OR = re.compile(r"\s*\\text\s*\{\s*or\s*\}\s*")

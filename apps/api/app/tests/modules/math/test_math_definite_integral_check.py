@@ -159,7 +159,7 @@ def test_the_fundamental_theorem_working_shows_the_cards_antiderivative(
     expr: str, low: str, high: str, line: str
 ) -> None:
     from app.modules.math.solve.parse import parse_expression
-    from app.services.workout import render_workout
+    from app.services.stem.workout import render_workout
 
     intent = MathIntent(
         kind="calculus",

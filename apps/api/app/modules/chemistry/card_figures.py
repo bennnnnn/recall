@@ -46,7 +46,7 @@ from app.modules.chemistry.sig_figs import (
     kelvin_figures,
 )
 from app.services.law_binding.givens import scan_givens
-from app.services.rounding_rule import Precision
+from app.services.stem.rounding_rule import Precision
 from app.services.units import CELSIUS_OFFSET_K
 
 # "1.8 × 10^-5", "5.0 x 10^-13", "6.8*10^-4": a constant in powers of ten.

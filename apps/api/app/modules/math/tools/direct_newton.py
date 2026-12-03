@@ -10,9 +10,9 @@ from typing import Any
 
 from app.modules.math import solve as math_solve
 from app.modules.math.tools.direct_calculus import _compact, _expression
-from app.services.number_text import DECIMAL_LITERAL, bounded_decimal
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout, text_line
+from app.services.stem.workout import Workout, math_line, render_workout, text_line
+from app.services.text.number_text import DECIMAL_LITERAL, bounded_decimal
 
 _NUMBER = bounded_decimal(12)
 _START = re.compile(

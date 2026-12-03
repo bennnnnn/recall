@@ -32,7 +32,7 @@ from app.modules.memory import (
 from app.modules.memory.switch import memory_switch_on
 from app.modules.turn_reading.lesson_flow import lesson_step
 from app.services import quota as quota_service
-from app.services.text_normalize import cap_text_head_tail
+from app.services.text.text_normalize import cap_text_head_tail
 
 logger = logging.getLogger(__name__)
 

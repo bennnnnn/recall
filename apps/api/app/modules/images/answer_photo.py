@@ -23,7 +23,7 @@ from app.core.config import Settings
 from app.models.orm import User
 from app.modules.attachments.markers import image_marker
 from app.modules.images import search as image_search
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 

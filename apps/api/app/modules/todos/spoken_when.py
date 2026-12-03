@@ -16,7 +16,7 @@ import re
 from dataclasses import dataclass, field
 from typing import NamedTuple
 
-from app.services.calendar_dates import read_dates
+from app.services.time.calendar_dates import read_dates
 
 _WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _LEAD = r"\b(?:(?:on|for|by|this|coming)\s+){0,2}"

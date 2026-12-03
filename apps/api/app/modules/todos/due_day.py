@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import UTC, date, datetime, time, timedelta
 
 from app.core.timezone import resolve_timezone
-from app.services import time_context as time_context_service
+from app.services.time import time_context as time_context_service
 
 
 def has_time(todo: object) -> bool:

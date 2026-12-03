@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.closing_summary import closing_summary, with_closing_summary
+from app.services.stem.closing_summary import closing_summary, with_closing_summary
 from app.tests.behavior.finalize_probe import finalize_reply
 
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")

@@ -32,15 +32,15 @@ from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentat
 from app.modules.math.tools.prompt import needs_symbolic_math as needs_symbolic_math
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.modules.turn_reading.see_request import asks_to_see
-from app.services.graph_facts import GraphFactReader
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedMathBlock
+from app.services.stem.graph_facts import GraphFactReader
 from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
     from app.services.formal.answer import FormalAnswer
-    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
+    from app.services.stem.rounding_rule import Precision
     from app.services.subjects.registry import SubjectRequest
 
 
@@ -90,7 +90,7 @@ class MathFollowups:
     ) -> bool:
         # Every number the line writes is in the rewrite, as often: "What if it were
         # 5x + 3 = 13?" read as only 2x -> 5x would solve 5x + 3 = 7.
-        from app.services.problem_followup import stated_numbers
+        from app.services.stem.problem_followup import stated_numbers
 
         return not stated_numbers(line) - stated_numbers(rewritten)
 

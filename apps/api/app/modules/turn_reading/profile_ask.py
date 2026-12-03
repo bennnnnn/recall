@@ -16,7 +16,7 @@ rules at my university"), something the school or grade does ("when does my scho
 
 import re
 
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _NOUN = r"(?:education|school|university|college|degree|grades?|languages?|langauges?)"
 

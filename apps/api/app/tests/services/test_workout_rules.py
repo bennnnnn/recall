@@ -10,7 +10,7 @@ import re
 
 import pytest
 
-from app.services import workout
+from app.services.stem import workout
 
 # A sentence's full stop with the next sentence (or its bold heading) straight after it.
 _RUN_ON = re.compile(r"[a-z][.!?;:](?:\*\*)?[A-Z]")

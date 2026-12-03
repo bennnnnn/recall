@@ -29,7 +29,7 @@ from app.modules.todos.due_reminders import (
     reminder_instant,
 )
 from app.repositories import users as users_repo
-from app.services.reminder_timing import OVERDUE_MAX_HOURS
+from app.services.time.reminder_timing import OVERDUE_MAX_HOURS
 from app.tests.fakes import make_user
 
 NEW_YORK = ZoneInfo("America/New_York")

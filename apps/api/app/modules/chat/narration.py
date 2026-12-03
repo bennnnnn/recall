@@ -36,8 +36,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from app.services.md_fence_scan import line_fences
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 # The person who asked, as the model's notes call them, or memory as the source.
 _NAMES_THE_ASKER = re.compile(

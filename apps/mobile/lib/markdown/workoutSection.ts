@@ -136,7 +136,7 @@ const NEXT_SENTENCE = /[.!?]["'”’)\]]*\s+\p{Lu}/u;
  * meters per second"), never more. "A line from $(-3, -5)$ to $(3, 7)$ — slope $2$,
  * $y$-intercept $1$." was boxed as drawn, its note above it: "slope 2, y-intercept 1. A line
  * from (−3, −5) to (3, 7)", two sentences (2026-11-13). Maths is never a sentence's end.
- * Twin: the API's `services/card_text.sentence_answer`, which keeps more than one sentence
+ * Twin: the API's `services/stem/card_text.sentence_answer`, which keeps more than one sentence
  * out of a card.
  */
 export function isAnswerValue(line: string): boolean {
@@ -166,7 +166,7 @@ export function isRequiredHeading(heading: string): boolean {
 /**
  * ``$v$ — speed`` → ``$v$ (speed)``: what is asked reads as one line, the unknown with its
  * meaning beside it in brackets, symbol first as in Given, never a move's note. The API
- * writes it this way since November 2026 (`services/workout.asked_line`); older replies
+ * writes it this way since November 2026 (`services/stem/workout.asked_line`); older replies
  * and a model's own reply are drawn the same.
  */
 export function askedLine(line: string): string {

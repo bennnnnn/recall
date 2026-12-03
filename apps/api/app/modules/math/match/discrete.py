@@ -12,7 +12,7 @@ from app.modules.math.schemas.operations import (
     NumberTheoryOp,
     StatsOp,
 )
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 # Longest/most-specific phrase first so e.g. "standard deviation" is found
 # before a later, coincidental bare "deviation" would matter. "sample …"

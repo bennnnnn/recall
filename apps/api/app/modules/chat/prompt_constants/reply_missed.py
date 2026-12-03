@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 _END = r"[\s?!.]*$"
 # Phrases in English: the reply comes back in English.

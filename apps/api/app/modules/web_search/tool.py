@@ -28,9 +28,9 @@ from app.modules.web_search.source_dates import (
     stale_note,
 )
 from app.modules.web_search.source_tables import tables_as_rows
-from app.services.number_text import NUMBER_WORDS
 from app.services.prompt_safety import wrap_untrusted
 from app.services.quota.messages import reset_on_their_clock
+from app.services.text.number_text import NUMBER_WORDS
 
 # The tool result the model reads: a search that errored is not one that found nothing.
 _NO_RESULTS = (

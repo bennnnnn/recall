@@ -11,7 +11,7 @@ from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.direct_calculus import calculus_direct_request
 from app.modules.math.tools.extract import extract_math_intent
-from app.services.answer_fence import mark_server_answer_fences
+from app.services.stem.answer_fence import mark_server_answer_fences
 
 _CASES = [
     ("Differentiate x^3", "3 x^{2}"),

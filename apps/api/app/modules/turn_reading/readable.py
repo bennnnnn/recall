@@ -32,7 +32,7 @@ import unicodedata
 from typing import Literal
 
 from app.core.validation import normalize_locale_code
-from app.services.md_fence_scan import without_fences
+from app.services.text.md_fence_scan import without_fences
 
 Unreadable = Literal["other_language", "number_marks"]
 

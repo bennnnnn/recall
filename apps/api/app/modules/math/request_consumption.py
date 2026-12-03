@@ -9,7 +9,7 @@ from app.modules.math.function_calls import functions_dropped
 from app.modules.math.match.asked_operations import unasked_reading
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.turn_reading.readable import RESTRICTING_WORDS
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.number_text import SIGNED_DECIMAL
 
 _ADDITIONAL_OPERATION = re.compile(
     r"\b(?:and|then|also|plus)\s+(?:then\s+)?"

@@ -6,7 +6,7 @@ text like a typed question: verified, with the five-part reply. A vision
 model often answers in LaTeX (``2 \\times 10^{-6}\\,\\mathrm{C}``,
 ``30^{\\circ}``), which the student should not have to read, so the
 reading is turned into plain text first (``2 × 10^-6 C``, ``30°``) by the one
-LaTeX converter (``services.latex_markup``).
+LaTeX converter (``services.stem.latex_markup``).
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ from __future__ import annotations
 import re
 
 from app.core.config import Settings
-from app.services.latex_markup import without_markup
-from app.services.scan_text import read_problem_text
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.scan_text import read_problem_text
 
 PHYSICS_READ_PROMPT = (
     "Read the physics problem written in this image. "

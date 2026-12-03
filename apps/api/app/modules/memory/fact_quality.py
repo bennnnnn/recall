@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.text_normalize import straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.memory.commands import MemoryCommand

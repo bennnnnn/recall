@@ -22,8 +22,8 @@ import re
 import unicodedata
 
 from app.modules.chat.markdown_regions import display_math_lines, map_prose_outside_fences
-from app.services.question_parts import PART_LETTER
-from app.services.workout import (
+from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.workout import (
     ANSWER,
     FORMULA,
     GIVEN,

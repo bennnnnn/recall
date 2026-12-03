@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.services.school_rounding import money_amount
+from app.services.stem.school_rounding import money_amount
 
 
 def money_text(value: float, currency: str = "") -> str:

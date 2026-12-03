@@ -48,15 +48,15 @@ from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
-from app.services.md_fence_scan import iter_fences
 from app.services.part.place import part_key, place_after_part
-from app.services.question_parts import labelled_parts_by_label
 from app.services.solving import (
     SubjectName,
     VerifiedMathBlock,
     VerifiedPhysicsBlock,
 )
+from app.services.stem.question_parts import labelled_parts_by_label
 from app.services.subjects.registry import SubjectFigure, subject_adapter
+from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState

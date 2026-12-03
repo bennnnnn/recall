@@ -98,11 +98,11 @@ from app.modules.money.block import (
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 from app.process_bootstrap import setup_mcp_adapters
-from app.services.md_fence_scan import iter_fences
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
+from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
 from app.services.subjects.dispatch import subject_shows_it
 from app.services.subjects.registry import subject_adapter
-from app.services.workout import SELF_CHECK_PROMPT_RULE
+from app.services.text.md_fence_scan import iter_fences
 from app.tests.behavior.cases import Case, Expect
 from app.tests.fakes import fake_session
 

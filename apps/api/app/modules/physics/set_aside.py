@@ -6,7 +6,7 @@ import re
 from collections.abc import Mapping
 
 from app.services.law_binding.units import UnitTable, dimension_of
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 
 _VERB = r"(?:ignor(?:e|es|ing)|neglect(?:s|ing)?|disregard(?:s|ing)?)"
 _DETERMINER = r"(?:the|a|an|its|their|his|her|this|that|any)"

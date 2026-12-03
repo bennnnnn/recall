@@ -205,7 +205,7 @@ Each probe was run in a worktree of each PR, and of #2500 and #2501 merged toget
 **Server against server:**
 - **Open-fence repair, in five places:** `drop_cut_reminder_fence`; the maths
   (`math/fence.py:84,130`), physics (`physics/fence.py:224`) and chemistry
-  (`chemistry/fence.py:392`) repairs; and `close_fences` (`services/md_fence_scan.py:451`).
+  (`chemistry/fence.py:392`) repairs; and `close_fences` (`services/text/md_fence_scan.py:451`).
   Hazard 6 is the cost: `after=FENCE_READERS` puts the general closer after the checks it should
   feed.
 - **Placing the answer card, in five passes:** see the table in section 2. Three of the
@@ -465,7 +465,7 @@ Shorthand in the table:
 
 #### Sub-steps of `prepare_model_reply` (`finalize_subjects.py:84-111`; server text is skipped)
 
-1. `strip_forged_verified_markers` (`app/services/answer_fence.py`): a model `verified: true` line goes.
+1. `strip_forged_verified_markers` (`app/services/stem/answer_fence.py`): a model `verified: true` line goes.
 2. `drop_open_fences(…, SERVER_DRAWN_LANGS + STRUCTURE_LANGS)` (`simulation_fences.py`): an unclosed model scene or structure fence goes.
 3. `normalize_owned_fences`: every spelling of an answer fence becomes ```answer.
 4. `strip_verification_claims(text, card_turn=_may_show_a_card(state))` (`verification_claims.py`). On a card turn every "✅ Verified with SymPy"-style claim goes; on other turns only a claim naming the checker goes. `_may_show_a_card` (:114) reads `verified_subject`, `solver_unverified`, `worked`, `money` and the turn's read; an unknown read counts as a card turn.
@@ -508,7 +508,7 @@ Shorthand in the table:
   - **rewrites `drawn_picture.py`**: `app_draws` and the new `read_lets`, so passes 18/19's draws_pic changes meaning.
 - **#2501** (one answer authority):
   - **moves `formal_answer`** out of the 24–27 tuple to after `worked_lead`, with `after={working_check, worked_lead, data_chart}` (review-pr-2501 `finalize_passes.py` −298, +313-322).
-  - **adds `card_numbers`** (`format_card_numbers`, `card_numbers.py` new), TEXT, `after={formal_answer, server_answer_cards, working_check}`: every card's numbers by `services/rounding_rule.py`.
+  - **adds `card_numbers`** (`format_card_numbers`, `card_numbers.py` new), TEXT, `after={formal_answer, server_answer_cards, working_check}`: every card's numbers by `services/stem/rounding_rule.py`.
   - `formal_turn.attach_formal` is rewritten: stated-relation conflicts open the reply with a line and change no card; otherwise each card is held card to card (`formal_cards.held_to_server`); **a card is never added**.
 - **Cross-PR:** #2500's `owed_picture` declares `after formal_answer`. Under #2501 `formal_answer` still exists but moves later, still before `close_fences`, so the constraint holds and the order is valid. The two do not conflict on order. Both are EFFECT passes after the picture passes: `owed_picture` may add a line saying a picture is owed, while `formal_answer` may prepend a conflict line at the top. Separately, `card_numbers` reformats cards, and #2500's chart answers read the **previous** reply's cards. Those were formatted by `card_numbers` when that reply saved, so the values match only to the rounding rule's precision.
 

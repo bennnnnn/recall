@@ -33,7 +33,7 @@ from app.services.law_binding.same_law import (
     zeroed_symbol,
 )
 from app.services.law_binding.spec import FormulaSpec
-from app.services.workout import math_line, solve_for_line, text_line
+from app.services.stem.workout import math_line, solve_for_line, text_line
 
 # A script of one character with or without braces (v^{2}, v^2), and a function of one
 # argument with or without brackets (\sin(\theta), \sin\theta; \arcsin(\frac{1}{n}),

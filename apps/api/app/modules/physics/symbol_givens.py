@@ -21,7 +21,7 @@ from functools import lru_cache
 
 from app.modules.physics.givens import unit_at
 from app.services.law_binding.units import dimension_of
-from app.services.number_text import SIGNED_DECIMAL_SCI
+from app.services.text.number_text import SIGNED_DECIMAL_SCI
 
 # Symbol → (quantity name, SI unit) in order of preference.
 _SYMBOLS: dict[str, tuple[tuple[str, str], ...]] = {

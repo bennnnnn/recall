@@ -21,7 +21,7 @@ from app.modules.physics import extract
 from app.modules.physics.extractors.circuit_patterns import resistor_values
 from app.modules.physics.extractors.stated_values import find_value_with_specific_unit
 from app.modules.physics.solvers.arithmetic import quadratic_roots
-from app.services.symbolic_text import _MAX_PHYSICS_REQUEST, _MAX_SUBJECT_TEXT
+from app.services.stem.symbolic_text import _MAX_PHYSICS_REQUEST, _MAX_SUBJECT_TEXT
 
 _PATTERN_BUDGET_SECONDS = 0.15
 _CALL_BUDGET_SECONDS = 0.5

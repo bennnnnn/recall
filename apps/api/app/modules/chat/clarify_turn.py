@@ -13,7 +13,7 @@ from collections.abc import Sequence
 
 from app.modules.chat.clarify_card import CLARIFY_FENCE, ClarifyCard, read_card
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 
 def card_in_reply(reply: str | None) -> ClarifyCard | None:

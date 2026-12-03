@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
-from app.services.time_context import is_remote_time_question, is_scheduled_event_time_question
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.time.time_context import is_remote_time_question, is_scheduled_event_time_question
 
 # Linear substrings, one per way a model says it has no clock or no live data.
 _DENIALS = (

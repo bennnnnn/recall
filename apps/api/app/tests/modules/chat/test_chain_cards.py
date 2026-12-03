@@ -396,7 +396,7 @@ def test_a_card_that_is_not_the_last_chains_own_stands(reply: str) -> None:
     ],
 )
 def test_a_card_in_a_unit_the_check_is_not_sure_of_stands(reply: str, question: str) -> None:
-    from app.services.rounding_rule import asked_precision
+    from app.services.stem.rounding_rule import asked_precision
 
     text, notes = held_to_chains(reply, question, asked_precision(question))
     assert text == reply

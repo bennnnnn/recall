@@ -7,7 +7,7 @@ import re
 from typing import Literal
 
 from app.core.validation import unify_devanagari
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # Asking to be taught, in the app's languages. A task ("teach me how to
 # install Docker") keeps its how-to steps; see ``PROCEDURE``.

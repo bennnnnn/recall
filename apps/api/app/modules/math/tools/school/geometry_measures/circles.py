@@ -23,10 +23,10 @@ from app.modules.math.schemas import CircleGeometryBlockSpec, SectorGeometryBloc
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tex_numbers import fraction_tex
 from app.modules.math.tools.school.geometry_measures.working import _approx, _n, _Solved, _unit
-from app.services.asked_value import QUANTITY_NAMES
-from app.services.number_text import NUMBER_WORDS
-from app.services.school_rounding import format_places, round_figures
-from app.services.workout import math_line
+from app.services.stem.asked_value import QUANTITY_NAMES
+from app.services.stem.school_rounding import format_places, round_figures
+from app.services.stem.workout import math_line
+from app.services.text.number_text import NUMBER_WORDS
 
 
 def _pi_times(coefficient: Fraction) -> str:

@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.glyphs import fold_primes
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.glyphs import fold_primes
+from app.services.text.number_text import SIGNED_DECIMAL
 
 _MAX_TEXT = 2000
 # d/dx, dy/dx, d^2y/dx^2, d²y/dx², d^{2}y/dx^{2}, d3y/dx3, d^ny/dx^n: the order written on

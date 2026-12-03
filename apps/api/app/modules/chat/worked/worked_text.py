@@ -34,8 +34,8 @@ from app.modules.chat.worked.worked_units import (
     units_upright,
 )
 from app.services.latex_groups import group_end, map_groups
+from app.services.stem.workout import formula_heading
 from app.services.times_sign import with_times
-from app.services.workout import formula_heading
 
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 # An escaped underscore (``\_``) is a character, never a script: ``\_pigment`` stays whole.
@@ -260,7 +260,7 @@ _REMARK = re.compile(r"\s*(?:[(:;—–]|,\s| - )")
 
 def formula_title(name: str) -> str:
     """The heading over the model's formula, by the one rule every subject heads a formula
-    with (``services.workout.formula_heading``: "Average speed" reads Average speed
+    with (``services.stem.workout.formula_heading``: "Average speed" reads Average speed
     formula, "Ohm's law" stays), its maths drawn as maths ("Substitution $x = \\tan t$").
     A name too long to read as a heading keeps its words up to a remark ("Conservation of
     energy (the potential energy …)"). None is "": the formula follows **Solution** with

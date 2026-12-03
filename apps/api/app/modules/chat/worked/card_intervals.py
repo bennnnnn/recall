@@ -15,7 +15,7 @@ import re
 from fractions import Fraction
 
 from app.modules.chat.worked.card_walk import answer_cards
-from app.services.answer_fence import answer_header_and_value
+from app.services.stem.answer_fence import answer_header_and_value
 
 # The comparisons, as a card writes them: "<", "\le", "\leq", "≤", "\geqslant", "\lt".
 _LESS = r"(?:<|\\lt(?![A-Za-z]))"

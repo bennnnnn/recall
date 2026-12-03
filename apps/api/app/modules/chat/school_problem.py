@@ -12,7 +12,7 @@ import logging
 from collections.abc import Sequence
 
 from app.core.config import Settings
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 

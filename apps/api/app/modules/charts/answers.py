@@ -18,9 +18,9 @@ from collections.abc import Sequence
 from app.modules.charts.build import chart_fence
 from app.modules.charts.grounding import grounded_title, number_value
 from app.modules.charts.request import ChartRequest
-from app.services.latex_markup import without_markup
-from app.services.md_fence_scan import iter_closed_fences
-from app.services.number_text import fold_scientific
+from app.services.stem.latex_markup import without_markup
+from app.services.text.md_fence_scan import iter_closed_fences
+from app.services.text.number_text import fold_scientific
 
 # The first number of a card's value, as the markup-free text writes it ("1.03e5 Pa").
 _NUMBER = re.compile("[-\u2212]?" r"\d+(?:\.\d+)?(?:[eE][-+]?\d+)?")

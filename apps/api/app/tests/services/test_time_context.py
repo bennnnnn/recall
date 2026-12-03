@@ -4,8 +4,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.services import time_context
-from app.services.time_context import (
+from app.services.time import time_context
+from app.services.time.time_context import (
     KNOWN_DAY_RULE,
     correct_weekday_dates,
     describe_due_at,
@@ -229,7 +229,7 @@ def test_format_now_awareness_includes_year_month_and_time():
     ],
 )
 def test_is_scheduled_event_time_question(text, expected):
-    from app.services.time_context import is_scheduled_event_time_question
+    from app.services.time.time_context import is_scheduled_event_time_question
 
     assert is_scheduled_event_time_question(text) is expected
 
@@ -246,7 +246,7 @@ def test_is_scheduled_event_time_question(text, expected):
     ],
 )
 def test_is_remote_time_question(text, expected):
-    from app.services.time_context import is_remote_time_question
+    from app.services.time.time_context import is_remote_time_question
 
     assert is_remote_time_question(text) is expected
 

@@ -31,7 +31,7 @@ from typing import Any
 
 from app.modules.math.figure.quads import POLYGON_SIDES
 from app.modules.math.figure.request import ANGLE_WHATS, FigureRequest
-from app.services.number_text import number_word_value
+from app.services.text.number_text import number_word_value
 
 _NUMBER = re.compile(
     r"(?P<whole>\d+)\s+(?P<top>\d+)\s*/\s*(?P<bottom>\d+)"

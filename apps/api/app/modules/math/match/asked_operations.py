@@ -31,9 +31,9 @@ from app.modules.math.match.derivative_order import leibniz_order, orders_before
 from app.modules.math.match.scan import CALC_OP, CALC_OP_SPELLINGS
 from app.modules.math.schemas import MathIntent
 from app.modules.turn_reading.derivative_notation import LEIBNIZ, asks_at_a_point
-from app.services.glyphs import fold_operator_glyphs, fold_primes
-from app.services.script_runs import fold_superscript_runs
-from app.services.text_match import has_equation
+from app.services.text.glyphs import fold_operator_glyphs, fold_primes
+from app.services.text.script_runs import fold_superscript_runs
+from app.services.text.text_match import has_equation
 
 _MAX_TEXT = 2000
 # A sentence asks when it asks (``ASKS``) or names the operation to do.

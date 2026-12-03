@@ -37,8 +37,8 @@ from app.modules.images.gen_intent_words import (
 )
 from app.modules.images.gen_intent_words import IMAGE_NOUNS as IMAGE_NOUNS  # chat reads it here
 from app.modules.images.subject_phrase import MARKUP_WORDS, first_phrase
-from app.services.diagram_kinds import names_diagram_kind, names_idea_curve
-from app.services.text_normalize import fold_token
+from app.services.stem.diagram_kinds import names_diagram_kind, names_idea_curve
+from app.services.text.text_normalize import fold_token
 
 if TYPE_CHECKING:
     from app.services.subjects.dispatch import SubjectName

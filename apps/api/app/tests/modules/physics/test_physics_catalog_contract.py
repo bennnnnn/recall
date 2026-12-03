@@ -13,7 +13,7 @@ from app.modules.physics.direct import format_direct_physics_working
 from app.modules.physics.notation import shown
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import solve_physics
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 from app.tests.modules.physics.support import build_verified_physics_block, extract_physics_intent
 
 # A constant result with no quantity to insert. Everything else must show a given.

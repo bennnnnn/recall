@@ -24,9 +24,9 @@ from app.modules.notifications.email_copy import (
     STORE_NAMES,
     TEMPLATES,
 )
-from app.services import locale as locale_service
+from app.services.text import locale as locale_service
 
-# Locale codes supported by the mobile app (mirrors services/locale.py).
+# Locale codes supported by the mobile app (mirrors services/text/locale.py).
 _SUPPORTED_LOCALES = frozenset(locale_service.LOCALE_NAMES.keys())
 
 

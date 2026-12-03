@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.script_runs import fold_operator_subscripts, fold_superscript_runs
-from app.services.text_normalize import collapse_ws
+from app.services.text.script_runs import fold_operator_subscripts, fold_superscript_runs
+from app.services.text.text_normalize import collapse_ws
 
 _MAX_SYMBOLIC_REQUEST = 1000
 # A physics problem and its givens fit in a few hundred characters. Four
@@ -75,7 +75,7 @@ def fold_latex_marks(text: str) -> str:
 
 def fold_superscripts(text: str) -> str:
     """Unicode and braced numeric powers in caret notation: ``x²`` → ``x^2``, ``eˣ`` →
-    ``e^x``, ``e⁻ˣ`` → ``e^(-x)``, ``x^{2}`` → ``x^2`` (``services/script_runs.py``)."""
+    ``e^x``, ``e⁻ˣ`` → ``e^(-x)``, ``x^{2}`` → ``x^2`` (``services/text/script_runs.py``)."""
     return fold_braced_powers(fold_superscript_runs(text))
 
 

@@ -14,8 +14,8 @@ from app.modules.chemistry.elements import BY_NUMBER, BY_SYMBOL, Element
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.display import verified
 from app.modules.chemistry.solvers.types import ChemistryResult
-from app.services.glyphs import TO_SUPERSCRIPT_CHARGE
 from app.services.solving import ImpossibleProblemError, SolveServiceError
+from app.services.text.glyphs import TO_SUPERSCRIPT_CHARGE
 
 _SHELLS = (2, 8, 8, 2)
 _SCHOOL_SHELL_LIMIT = 20

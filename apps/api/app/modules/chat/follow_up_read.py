@@ -37,8 +37,8 @@ from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick
-from app.services.question_parts import named_label, part_named
-from app.services.text_normalize import collapse_ws
+from app.services.stem.question_parts import named_label, part_named
+from app.services.text.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
     from app.core.config import Settings

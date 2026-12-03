@@ -22,7 +22,8 @@ from app.modules.chat.finalize.finalize_subjects import (
 )
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.subjects.dispatch import build_subject_augmentation
 from app.services.subjects.registry import subject_adapter
 from app.services.worked_parts import (
@@ -32,7 +33,6 @@ from app.services.worked_parts import (
     read_worked_reply,
     render_parts,
 )
-from app.services.workout import Workout, math_line, render_workout
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _SETTINGS = Settings.model_validate({})

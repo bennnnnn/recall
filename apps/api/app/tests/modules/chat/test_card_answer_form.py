@@ -6,8 +6,8 @@ import pytest
 
 from app.modules.chat.worked.card_intervals import as_interval, interval_cards
 from app.modules.chat.worked.card_numbers import card_numbers
-from app.services.question_form import asks_interval, asks_power_form
-from app.services.rounding_rule import RULE, asked_precision, number_latex
+from app.services.stem.question_form import asks_interval, asks_power_form
+from app.services.stem.rounding_rule import RULE, asked_precision, number_latex
 
 
 def _card(value: str, check: str = "verified: false") -> str:
@@ -125,7 +125,7 @@ def test_an_exact_value_gains_no_decimal_for_a_form_alone() -> None:
 
 
 def test_the_data_s_figures_keep_the_form_asked() -> None:
-    from app.services.rounding_rule import Precision, data_precision
+    from app.services.stem.rounding_rule import Precision, data_precision
 
     asked = asked_precision("To the correct number of significant figures, in scientific notation.")
     assert data_precision(asked, 2) == Precision(figures=2, power=True)

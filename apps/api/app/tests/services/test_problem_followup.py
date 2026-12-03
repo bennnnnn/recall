@@ -7,7 +7,7 @@ import pytest
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.units import unit_dimension
-from app.services.problem_followup import (
+from app.services.stem.problem_followup import (
     GivenRewriter,
     asked_unit,
     changes_relatively,
@@ -18,7 +18,7 @@ from app.services.problem_followup import (
     scaled_value,
     with_sentences,
 )
-from app.services.scaled_followup import (
+from app.services.stem.scaled_followup import (
     Scaling,
     counted,
     owns,

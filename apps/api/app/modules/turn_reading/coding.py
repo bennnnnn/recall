@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 CodeAsk = Literal["explain", "debug", "run"]
 

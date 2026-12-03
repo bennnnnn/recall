@@ -15,9 +15,9 @@ from app.modules.physics.parts import answers_part_of, asks_count
 from app.modules.physics.place_parts import solve_at_places
 from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY, PHYSICS_REPLY_POLICY
 from app.modules.physics.split_parts import solve_in_parts
-from app.services.latex_markup import without_markup
 from app.services.solving import VerifiedPhysicsBlock, wrap_verified_physics
-from app.services.workout import PHYSICS_WORKOUT_PARTS_PROMPT, SELF_CHECK_PROMPT_RULE
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT, SELF_CHECK_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
 

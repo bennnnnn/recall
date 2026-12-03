@@ -36,12 +36,12 @@ from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.working import result_symbol_for
 from app.modules.physics.working_steps import carried_to_answer, working_units
-from app.services.glyphs import SUPERSCRIPT_SIGNED
-from app.services.latex_markup import without_markup
 from app.services.law_binding.inverse import form_params
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.workout import Workout, math_line, render_workout, text_line, where_line
+from app.services.text.glyphs import SUPERSCRIPT_SIGNED
 from app.services.worked_parts import WorkedPart, render_parts
-from app.services.workout import Workout, math_line, render_workout, text_line, where_line
 
 _EXTRA_REQUEST = re.compile(
     r"\b(?:hint|air resistance|(?<!stokes )(?<!stokes' )drag|wind|"

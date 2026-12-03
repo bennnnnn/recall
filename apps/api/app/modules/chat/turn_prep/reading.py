@@ -293,7 +293,7 @@ async def read_turn_message(
     """
     from app.modules.chat.model_routing.route import last_user_turn
     from app.modules.turn_reading.lesson_flow import active_lesson_step
-    from app.services.problem_followup import message_role_content
+    from app.services.stem.problem_followup import message_role_content
 
     earlier = list(recent)
     # The message's own row may already be in the window: it is not the line before it.
@@ -326,8 +326,8 @@ def earlier_user_lines(recent: Sequence[Any], content: str) -> tuple[str, ...]:
     replaces). A line with no text (a photo alone) is kept, unplanned: it ends a money run.
     The money turn and the pool's read of its requests take this one list, so the reading
     the pool made is the one the turn asks."""
-    from app.services.problem_followup import message_role_content
-    from app.services.text_normalize import collapse_ws
+    from app.services.stem.problem_followup import message_role_content
+    from app.services.text.text_normalize import collapse_ws
 
     rows = list(recent)
     own = collapse_ws(content)
@@ -354,7 +354,7 @@ def earlier_user_lines(recent: Sequence[Any], content: str) -> tuple[str, ...]:
 
 def _earlier_user_lines(earlier: Sequence[Any]) -> tuple[str, ...]:
     """The user's lines in the last four exchanges, as far back as a follow-up looks."""
-    from app.services.problem_followup import message_role_content
+    from app.services.stem.problem_followup import message_role_content
 
     lines: list[str] = []
     for message in reversed(earlier):

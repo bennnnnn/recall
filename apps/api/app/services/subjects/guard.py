@@ -30,8 +30,8 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import AbstractContextManager, nullcontext
 from typing import TYPE_CHECKING, Any, TypeGuard
 
-from app.services.graph_facts import GraphFactReader
 from app.services.solving import PhotoReading, SubjectAugmentation
+from app.services.stem.graph_facts import GraphFactReader
 
 if TYPE_CHECKING:
     from redis.asyncio import Redis

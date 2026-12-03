@@ -18,7 +18,7 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta
 
-from app.services.calendar_dates import YEAR_SUFFIX, read_dates
+from app.services.time.calendar_dates import YEAR_SUFFIX, read_dates
 
 # Fixed-date days people ask about by name, as (month, day).
 _HOLIDAYS = {

@@ -2,11 +2,11 @@
 (a chemistry solver's checked card keeps its data's figures, ``card_precision_own``).
 
 The working ends on its value unrounded and the card rounds it once (the owner's rule,
-2026-11-13), by ``services.rounding_rule`` (2026-11-18: two decimal places, whole numbers
+2026-11-13), by ``services.stem.rounding_rule`` (2026-11-18: two decimal places, whole numbers
 whole, a power of ten only past 10⁹ or below 0.001), or to the precision the question asks.
 A sum of money is exact to the cent as written, and a value in symbols or words is no
 number to round. A column vector of numbers rounds each entry by the same rule
-(``services.column_vector``).
+(``services.stem.column_vector``).
 """
 
 from __future__ import annotations
@@ -15,9 +15,9 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
-from app.services.column_vector import round_column
-from app.services.rounding_rule import WORKING_FIGURES, Precision, number_latex
-from app.services.school_rounding import MOST_DIGITS, round_figures, trim_zeros
+from app.services.stem.column_vector import round_column
+from app.services.stem.rounding_rule import WORKING_FIGURES, Precision, number_latex
+from app.services.stem.school_rounding import MOST_DIGITS, round_figures, trim_zeros
 
 if TYPE_CHECKING:
     from app.modules.chat.worked.worked_solution import Answer

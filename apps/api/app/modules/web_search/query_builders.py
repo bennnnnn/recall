@@ -9,7 +9,7 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.web_search.patterns import (
     _NEWS,
 )
-from app.services import time_context as time_context_service
+from app.services.time import time_context as time_context_service
 
 
 def _today_label(user_timezone: str | None) -> str:

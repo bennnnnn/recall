@@ -36,8 +36,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.services.given_names import named_givens, note_at
-from app.services.given_names import where_line as where_line
+from app.services.stem.given_names import named_givens, note_at
+from app.services.stem.given_names import where_line as where_line
 from app.services.times_sign import with_times
 
 GIVEN = "Given"

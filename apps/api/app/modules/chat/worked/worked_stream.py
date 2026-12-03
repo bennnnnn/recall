@@ -30,7 +30,7 @@ from app.modules.chat.worked.worked_solution import (
     read_record,
 )
 from app.modules.chat.worked.worked_text import units_in_working
-from app.services.md_fence_scan import FenceMarker, read_fence_marker
+from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 logger = logging.getLogger(__name__)
 

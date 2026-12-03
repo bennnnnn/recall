@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.latex_markup import GREEK_LETTERS, SIGN_GLYPHS
+from app.services.stem.latex_markup import GREEK_LETTERS, SIGN_GLYPHS
 
 # Commands that name one character, as a reader writes it; a bare ``\circ`` is a degree here.
 _SYMBOLS = {

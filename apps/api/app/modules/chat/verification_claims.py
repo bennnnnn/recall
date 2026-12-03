@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import map_outside_fences
+from app.services.stem.answer_fence import map_outside_fences
 
 _CHECK_MARKS = "✅✔☑✓"  # ✅ ✔ ☑ ✓
 _EMPHASIS = r"(?:\*\*|__|\*|_)"

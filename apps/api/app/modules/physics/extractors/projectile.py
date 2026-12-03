@@ -26,7 +26,7 @@ from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.stated_peak import without_stated_peaks
 from app.services.law_binding.fit import named_but_unstated
 from app.services.law_binding.words import angle_to, word_pattern
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _PROJECTILE_CUES = (
     "projectile",
