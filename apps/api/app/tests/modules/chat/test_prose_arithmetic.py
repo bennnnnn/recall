@@ -60,10 +60,10 @@ def test_prose_statement_spans_place_the_number_where_the_reply_writes_it() -> N
 
 def test_checked_sums_names_a_slip_it_cannot_carry() -> None:
     # "46" has two figures: carried only to its restatements, so the step is named.
-    out = checked_sums("Then 12 × 4 = 46 and 46 + 2 = 48 in all.", "")
+    out = checked_sums("Then 12 × 4 = 46 and 46 + 3 = 49 in all.", "")
     assert out.startswith("Then 12 × 4 = 46")
     assert out.rstrip().endswith("The lines after it depend on it.")
-    assert "48" in out
+    assert "49" in out
 
 
 def test_checked_sums_lands_no_card() -> None:
