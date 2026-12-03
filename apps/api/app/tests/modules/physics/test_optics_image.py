@@ -147,3 +147,56 @@ def test_an_ask_beside_place_and_size_is_left_to_the_model() -> None:
         "15 cm. Find the position and height of the image and describe it."
     )
     assert described is not None and answers_count(described) == 3
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #2721: a length from the focal point, light said to diverge, a given's
+        # "high" in the question's sentence, a height asked of an object with none.
+        "A 2 cm tall object is placed 20 cm from the focal point of a concave mirror of focal "
+        "length 10 cm. Find the position and height of the image.",
+        "Light diverging from a 2 cm tall object placed 10 cm in front of a lens of focal "
+        "length 15 cm passes through it. Find the position and height of the image.",
+        "An object 3 cm high is placed 10 cm in front of a concave mirror of focal length 15 "
+        "cm; where is the image and what is the radius of curvature?",
+        "An object is placed 40 cm in front of a concave mirror of focal length 10 cm. Find the "
+        "position and height of the image.",
+    ],
+)
+def test_lookalikes_are_not_read_as_place_and_size(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is None or intent.physics_op != "image_place_and_size"
+
+
+@pytest.mark.parametrize(
+    ("question", "drawn"),
+    [
+        (
+            "An object 3.0 cm tall is placed 40 cm in front of a concave mirror of focal length "
+            "10 cm. Find the position and height of the image.",
+            True,
+        ),
+        (
+            "An object 2 cm tall is placed 30 cm from a converging lens of focal length 10 cm. "
+            "Find the position and size of the image.",
+            True,
+        ),
+        (
+            "An object 2.0 cm tall is placed 10 cm in front of a convex mirror of focal length "
+            "15 cm. Where is the image and how tall is it?",
+            False,
+        ),
+        (
+            "An object is placed 30 cm from a concave lens of focal length 10 cm. Find the "
+            "image distance and the magnification.",
+            False,
+        ),
+    ],
+)
+def test_a_converging_element_s_image_is_drawn_a_diverging_one_s_not(
+    question: str, drawn: bool
+) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.physics_op == "image_place_and_size"
+    assert bool(solve_physics(intent).simulation_specs) is drawn

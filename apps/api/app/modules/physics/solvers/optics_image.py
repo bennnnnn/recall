@@ -53,10 +53,11 @@ def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> Ph
     image = obj * focal / (obj - focal)
     m = -image / obj
     real = image > 0
+    f_, o_, i_ = (rf"{_num(v)}\,\mathrm{{{unit}}}" for v in (focal, obj, image))
     rows = [
-        rf"\frac{{1}}{{d_i}} = \frac{{1}}{{{_num(focal)}}} - \frac{{1}}{{{_num(obj)}}}",
-        rf"d_i = {_num(image)}\,\mathrm{{{unit}}}",
-        rf"m = -\frac{{d_i}}{{d_o}} = -\frac{{{_num(image)}}}{{{_num(obj)}}} = {_num(m)}",
+        rf"\frac{{1}}{{d_i}} = \frac{{1}}{{{f_}}} - \frac{{1}}{{{o_}}}",
+        rf"d_i = {i_}",
+        rf"m = -\frac{{d_i}}{{d_o}} = -\frac{{{i_}}}{{{o_}}} = {_num(m)}",
     ]
     quantities = [QuantityResult("d_i", abs(image), unit, detail=_side(real=real, mirror=mirror))]
     formulas = [r"\frac{1}{f} = \frac{1}{d_o} + \frac{1}{d_i}", r"m = -\frac{d_i}{d_o}"]
@@ -65,7 +66,8 @@ def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> Ph
     if height and given.get("height") == 1.0:
         h_img = m * height
         rows.append(
-            rf"h_i = m h_o = {_num(m)} \times {_num(height)} = {_num(h_img)}\,\mathrm{{{unit}}}"
+            rf"h_i = m h_o = {_num(m)} \times {_num(height)}\,\mathrm{{{unit}}} = "
+            rf"{_num(h_img)}\,\mathrm{{{unit}}}"
         )
         formulas.append(r"h_i = m h_o")
         quantities.append(QuantityResult("h_i", abs(h_img), unit, detail=_size(m)))

@@ -36,25 +36,47 @@ _FOCAL = re.compile(rf"\bfocal(?:\s+length)?\b\s*(?:of|is|=|:)?\s*{_LENGTH}", re
 # The object's distance: "placed 10 cm in front of", "10 cm from the mirror", "an object
 # distance of 10 cm". A height ("4.0 cm tall") is never it.
 _DISTANCE = re.compile(
-    rf"{_LENGTH}\s+(?:in\s+front\s+of|from|away\s+from|before)\b"
+    # The length is the object's from the element itself: "20 cm from the focal point of a
+    # mirror" or "from the centre of curvature" is no object distance (review of #2721).
+    rf"{_LENGTH}\s+(?:in\s+front\s+of|from|away\s+from|before)\s+"
+    r"(?:(?:the|a|an|this|its)\s+)?(?:[a-z-]+\s+){0,2}?(?:mirror|lens|it)\b"
     rf"|\bobject\s+distance\b\s*(?:of|is|=|:)?\s*{_LENGTH}",
     re.IGNORECASE,
 )
 _HEIGHT = re.compile(rf"{_LENGTH}\s+(?:tall|high)\b|\bheight\s+(?:of\s+)?{_LENGTH}", re.IGNORECASE)
 _MIRROR = re.compile(r"(?<!plane )\bmirrors?\b", re.IGNORECASE)
 _LENS = re.compile(r"\blens(?:es)?\b", re.IGNORECASE)
+# A kind word names the element only beside it ("a diverging lens", "the mirror is
+# concave"): "light diverging from the object" names no lens (review of #2721).
+_ELEMENT_AFTER = (
+    r"(?:(?:thin|spherical|glass|curved|small|large|big)\s+)?(?:mirrors?|lens(?:es)?)\b"
+)
+_ELEMENT_IS = r"\b(?:mirror|lens)\s+(?:is|was)\s+(?:a\s+)?"
+
+
 # The element's own name gives its sign, never a nature stated or asked ("is it a real or
 # virtual image?" names no diverging element; review of #2721).
-_CONVEX = re.compile(r"\b(?:bi)?convex\b", re.IGNORECASE)
-_CONCAVE = re.compile(r"\b(?:bi)?concave\b", re.IGNORECASE)
-_CONVERGING = re.compile(r"\bconverging\b", re.IGNORECASE)
-_DIVERGING_WORD = re.compile(r"\bdiverging\b", re.IGNORECASE)
+_CONVEX = re.compile(
+    rf"\b(?:bi)?convex\s+{_ELEMENT_AFTER}|{_ELEMENT_IS}(?:bi)?convex\b", re.IGNORECASE
+)
+_CONCAVE = re.compile(
+    rf"\b(?:bi)?concave\s+{_ELEMENT_AFTER}|{_ELEMENT_IS}(?:bi)?concave\b", re.IGNORECASE
+)
+_CONVERGING = re.compile(
+    rf"\bconverging\s+{_ELEMENT_AFTER}|{_ELEMENT_IS}converging\b", re.IGNORECASE
+)
+_DIVERGING_WORD = re.compile(
+    rf"\bdiverging\s+{_ELEMENT_AFTER}|{_ELEMENT_IS}diverging\b", re.IGNORECASE
+)
 # A length that is the image's own ("forms an image 30 cm from the lens") or a screen's: the
 # object's distance is then no given here.
 _IMAGE_LENGTH = re.compile(rf"\b(?:image|screen)\b[^.?!]{{0,40}}?{_LENGTH}", re.IGNORECASE)
 # The image's place and its size, in the asked clause ("the position and height of the
 # image", "where is the image and how tall is it").
 _PLACE = re.compile(r"\b(?:position|location|where|distance|place)\b", re.IGNORECASE)
+_ASK_WORD = re.compile(
+    r"\b(?:find|where|what|how|calculate|determine|locate|give|state|work\s+out)\b", re.IGNORECASE
+)
 _HEIGHT_ASK = re.compile(r"\b(?:height|tall|size|big|high)\b", re.IGNORECASE)
 _MAGNIFICATION_ASK = re.compile(r"\bmagnifi(?:cation|ed)\b", re.IGNORECASE)
 # Its nature asked beside them ("describe it", "real or virtual?"): the card says it in words.
@@ -100,6 +122,10 @@ def image_place_and_size(cleaned: str) -> PhysicsIntent | None:
     sentences = [part for part in re.split(r"(?<=[.?!])\s+", cleaned.strip()) if part]
     last = sentences[-1] if sentences and sentences[-1].rstrip().endswith("?") else ""
     asked = f"{ask_clause(cleaned) or ''} {last}"
+    # What is asked starts at its question word: a given in the question's sentence ("an
+    # object 3 cm high ...; where is the image") asks nothing (review of #2721).
+    start = _ASK_WORD.search(asked)
+    asked = asked[start.start() :] if start is not None else asked
     sized = _HEIGHT_ASK.search(asked) is not None or _MAGNIFICATION_ASK.search(asked) is not None
     if "image" not in asked.lower() or not (_PLACE.search(asked) and sized):
         return None
@@ -118,6 +144,8 @@ def image_place_and_size(cleaned: str) -> PhysicsIntent | None:
     height = _length(_HEIGHT.search(cleaned))
     if height is not None and height[1] == distance[1]:
         params["h_obj"], units["h_obj"] = height
+    elif re.search(r"\b(?:height|tall|high)\b", asked, re.IGNORECASE):
+        return None  # a height asked of an object with none stated: no size to give
     flags = {
         "mirror": mirror,
         "diverging": diverging,
