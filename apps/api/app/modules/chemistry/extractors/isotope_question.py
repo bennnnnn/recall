@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chemistry.extractors.parsing import _N
-from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.question_parts import PART_NAMES
 
 # A whole number, never a prefix of one: "6.01" is not read out of "6.015".
 NUMBER = rf"{_N}(?!\d|\.\d)"
@@ -45,8 +45,8 @@ _STATED_AVERAGE = re.compile(
 _ISOTOPE_TOKEN = re.compile(r"\^?\d{1,3}[A-Z][a-z]?|[A-Za-z]+-\d{1,3}")
 
 # Clauses end at sentence or clause punctuation, a line break or a part label "(b)".
-_CLAUSE = re.compile(rf"[.?!;:](?!\d)|\n|\((?:{PART_LETTER}|i{{1,3}}|iv|v)\)")
-_PARENTHETICAL = re.compile(rf"\((?!(?:{PART_LETTER}|i{{1,3}}|iv|v)\))[^()]*\)")
+_CLAUSE = re.compile(rf"[.?!;:](?!\d)|\n|\((?:{PART_NAMES})\)")
+_PARENTHETICAL = re.compile(rf"\((?!(?:{PART_NAMES})\))[^()]*\)")
 _ASK_WORDS = (
     r"calculate|find|determine|compute|work\s+out|what|how|why|explain|show|verify|prove"
     r"|check|confirm|compare|estimate|evaluate|give|predict|deduce|describe|identify"
