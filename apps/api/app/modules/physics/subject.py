@@ -51,6 +51,7 @@ from app.services.subject_hints import SubjectHints
 if TYPE_CHECKING:
     from app.core.config import Settings
     from app.services.formal.answer import FormalAnswer
+    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
     from app.services.subjects.registry import SubjectRequest
 
@@ -223,6 +224,11 @@ class PhysicsFence:
             or _read_as_physics()
         )
         return without_sketches(text) if physics else text
+
+    def card_precision(
+        self, question: str, value: float, places: int, unit: str
+    ) -> Precision | None:
+        return None  # the one rule
 
 
 def _read_as_physics() -> bool:
