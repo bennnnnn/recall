@@ -150,7 +150,10 @@ async def read_once(settings: Any, turn: Turn) -> tuple[bool, str, float, bool]:
     seconds = time.monotonic() - started
     if read is None:
         return False, "", seconds, False
-    return read.searches, read.query, seconds, True
+    # As the live turn does: a query the read is still writing is waited for, then searched.
+    late = None if read.query or not read.searches else await read.late_query(2.0)
+    read.stop_query_read()
+    return read.searches, late.query if late is not None else read.query, seconds, True
 
 
 async def _inline(fn: Any, *args: Any, **_kwargs: Any) -> Any:

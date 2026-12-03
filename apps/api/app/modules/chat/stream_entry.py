@@ -12,7 +12,6 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager
-from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -34,7 +33,7 @@ from app.modules.chat.model_routing.thinking import thinking_level
 from app.modules.chat.posed_read import start_posed_read, stop_posed_read
 from app.modules.chat.stream_pipeline import stream_and_finalize
 from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
-from app.modules.chat.turn_decision import TurnDecision, drop_read
+from app.modules.chat.turn_decision import TurnDecision, drop_read, stop_query_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_intercepts import (
     intercept_new_turn,
@@ -72,6 +71,7 @@ from app.modules.chat.turn_resources import (
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
+from app.services import time_context as time_context_service
 from app.services.quota import quota_exceeded_message
 from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
 
@@ -210,6 +210,7 @@ def _reads_stopped_on_error(live_read: asyncio.Task[TurnDecision | None] | None)
 def _stop_pictures(ctx: StreamContext) -> None:
     """A turn that ends before its reply saved draws nothing, and reads nothing more."""
     stop_posed_read()
+    stop_query_read(ctx.live_read)
     if ctx.reply_picture is not None:
         ctx.reply_picture.cancel()
     stop_figure(ctx)
@@ -253,18 +254,27 @@ def scan_problem_unseen(content: str) -> bool:
 
 
 def _turn_settings(
-    settings: Settings, user: User, content: str, recent: list[Any]
+    settings: Settings,
+    turn: NewTurn | RegenerateTurn,
+    client_timezone: str | None,
+    content: str = "",
 ) -> tuple[Settings, asyncio.Task[TurnDecision | None] | None]:
     """The user's own switches (web search off) narrow the server's for this turn, and
     the turn's read starts under them as early as the turn allows, beside the intercepts and
-    the prep: how to handle the message, live facts included (``chat.turn_decision``). An
-    intercepted turn stops both reads once the intercept has answered (the live read in
-    ``turn_intercepts``, the follow-up read with ``stop_posed_read``). ``recent``: the chat
-    before the line, oldest first.
+    the prep: how to handle the message, live facts included (``chat.turn_decision``), in the
+    user's own day (``client_timezone``, else their profile's). An intercepted turn stops both
+    reads once the intercept has answered (the live read in ``turn_intercepts``, the follow-up
+    read with ``stop_posed_read``). ``content``: a new turn's line; a line answered again is
+    its turn's own, read against the chat before it.
 
     A line answered again is read the same way: left to the reply's model alone, GPT-6
     Luna with its thinking raised searched a textbook physics problem (2026-11-09). A short
     line's follow-up read starts here too (``posed_read.start_posed_read``)."""
+    user = turn.user
+    if isinstance(turn, RegenerateTurn):
+        content, recent = turn.content, turn.before_line
+    else:
+        recent = turn.recent
     settings = profile_service.settings_for_user(settings, user)
     start_posed_read(settings, content, recent)
     # What each picture shown so far was, for the read and the prompt (``shown_pictures``).
@@ -278,6 +288,7 @@ def _turn_settings(
         recent=recent,
         pictures=pictures,
         problem_unseen=scan_problem_unseen(content),
+        timezone=time_context_service.effective_timezone(user.timezone, client_timezone),
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
@@ -337,7 +348,7 @@ async def stream_chat_response(
             skip_usage_seed=skip_usage_seed,
         )
         await _refuse_a_spent_day(deps, settings, res, turn, content, attachment_ids)
-        settings, live_read = _turn_settings(settings, turn.user, content, turn.recent)
+        settings, live_read = _turn_settings(settings, turn, client_timezone, content)
         misses: set[str] = set()
         with _reads_stopped_on_error(live_read):
             if not attachment_ids and await _new_turn_intercepted(
@@ -523,7 +534,7 @@ async def stream_regenerate_response(
         if outcome is not None:
             outcome.mark_user_message_saved()  # The message answered again just loaded.
         await _refuse_a_spent_regenerate(deps, settings, res, turn)
-        settings, live_read = _turn_settings(settings, turn.user, turn.content, turn.before_line)
+        settings, live_read = _turn_settings(settings, turn, client_timezone)
         misses: set[str] = set()
         with _reads_stopped_on_error(live_read):
             if await _regenerate_intercepted(

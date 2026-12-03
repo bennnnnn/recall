@@ -12,6 +12,7 @@ projects, and milestones rather than entering the one-step-at-a-time tutor.
 
 from __future__ import annotations
 
+from app.modules.chat.prompt_constants.practice import QUIZ_OPTIONS_BARE
 from app.modules.turn_reading.teaching import programming_tag
 
 LEARNING_PLAN_HINT = (
@@ -96,8 +97,9 @@ LESSON_PROCESS_SHAPE = (
     "line, its steps in one ```steps card, then one worked example. Never a ```mermaid "
     "flowchart or a plain numbered list for the steps.\n"
 )
-# The practice, last: never numbered, so never read as one more taught item.
-LESSON_PRACTICE = (
+# The practice, last: never numbered, so never read as one more taught item. Its card's
+# options are bare answers (``QUIZ_OPTIONS_BARE``), said between its two parts.
+_LESSON_PRACTICE_CARD = (
     "- The practice comes last, under an unnumbered `### Your turn` heading (in the reply "
     "language; it is no section, so it has no number), plus what it asks when it helps (code: "
     "`— predict the output`; history: `— check your understanding`). One practice question as "
@@ -107,13 +109,17 @@ LESSON_PRACTICE = (
     '<0-based index of the right option>, "explanation": "<why, in one or two sentences>"}. '
     "The app draws the label, question and code in one card; never repeat the code above it. "
     'For code prefer "predict the output" or "what should it return"; make the wrong options '
-    "real mistakes. Ask only what this lesson or an earlier one taught, and never a "
+    "real mistakes. "
+)
+_LESSON_PRACTICE_CHECKS = (
+    "Ask only what this lesson or an earlier one taught, and never a "
     "question this chat already asked. Exactly one option is right: check that each wrong "
     "option is false for the question as written (asked what two things share, no wrong "
     "option is something else they share). Options and the explanation may use `inline "
     "code`; the explanation may end with a short fenced code block. The app lets the learner "
     "pick and check; never reveal the answer in the text.\n"
 )
+LESSON_PRACTICE = _LESSON_PRACTICE_CARD + QUIZ_OPTIONS_BARE + _LESSON_PRACTICE_CHECKS
 
 _LESSON_SHAPE = (
     "- Title: `### Lesson N: <topic>` (the word Lesson in the reply language), N counting the "
