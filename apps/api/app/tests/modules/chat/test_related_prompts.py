@@ -1124,10 +1124,13 @@ async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
     [
         "Write an email to my landlord about the leaking sink",
         "Remind me to feed the starter tomorrow at 9",
+        "I just started baking sourdough bread",
+        "Set my reply style to short",
+        "thanks so much",
         "Turn on the dark theme for me please",
     ],
 )
-async def test_drafts_reminders_and_settings_make_no_follow_up_call(
+async def test_drafts_reminders_updates_and_small_talk_get_no_follow_ups(
     question: str, fake_redis
 ) -> None:
     with patch(

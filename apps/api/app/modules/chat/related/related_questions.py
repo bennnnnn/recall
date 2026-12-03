@@ -342,6 +342,30 @@ _ASKS_TO_KNOW = re.compile(
     r"pros and cons|make me|plan (?:a|an|my|our|the|me)|create)\b",
     re.IGNORECASE,
 )
+# Where a texted question may start after an opener: "ok cool. random but whats a cheap
+# dinner…", "visiting asu campus saturday, wheres a cheap good taco spot near there". Read
+# only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
+# live test, 2026-12-03). A light gate: the chip model decides the rest (``asks``).
+_CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
+# What opens a question after an opener: a question word or a plain ask, never a word news
+# opens with too ("…, did a double shift", "…, best night ever", "no, was 400").
+_CLAUSE_ASK = re.compile(
+    r"(?:how|hows|what|what's|whats|why|whys|when|where|wheres|which|who|whos|whose|"
+    r"isnt|arent|doesnt|(?:can|could|would|should|will) (?:u|you|i|we)|"
+    r"tell me|teach me|show me|give me|explain|recommend|suggest|help me|make me)\b",
+    re.IGNORECASE,
+)
+
+
+def _may_ask(text: str) -> bool:
+    """A light gate before the chip model: a "?", a line that opens like a question or an
+    ask, or a clause after an opener that opens with a question word or a plain ask."""
+    if "?" in text or _ASKS_TO_KNOW.match(text):
+        return True
+    starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
+    return any(_CLAUSE_ASK.match(text, start) for start in starts)
+
+
 # A reminder, a saved fact or a setting is done once it is done. "How do I
 # remember vocabulary?" and "best to-do list app?" are questions, not commands.
 _ADMIN_REQUEST = re.compile(
@@ -381,7 +405,7 @@ def general_question(question: str, answer: str) -> bool:
     student's 90 everyday turns (leo, live test, 2026-12-03).
     """
     cleaned = collapse_ws(question)
-    if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS:
+    if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS or not _may_ask(cleaned):
         return False
     if is_lightweight_chat_turn(cleaned) or is_personal_disclosure_turn(cleaned):
         return False
