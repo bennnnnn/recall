@@ -7,7 +7,10 @@ Two instant replies are decided by word rules before the read is in:
   everyday chats (QA, 2026-11-22) it answered "you think it means I am sad?" after a dream,
   "where do i find the table of contents" and "can i just check bestbuy.com", word for word.
   It stays only when the read says the answer needs facts that change (a place near them,
-  today's weather): the read's ``live``.
+  today's weather): the read's ``live``; and only when the read says neither the message nor
+  the chat names the place: the read's ``place``. A capital letter was the rules' only sign
+  of one, so "Best nursing schools in ohio?", the app's own follow-up chip, and "a cheap oil
+  change near east point" were asked for a location (500-turn chat test, 2026-12-03).
 - A subject's verified reply for a message the read says asks the last answer explained or
   carried on ("explain it simpler pls", "go on"): the same working again is no explanation.
 
@@ -130,6 +133,9 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
         if not read.searches:
             ctx.instant_reply = None
             note_prompt_rule("read.no_location_needed")
+        elif read.place:
+            ctx.instant_reply = None
+            note_prompt_rule("read.place_named")
         return
     if read.follow not in TALKED_THROUGH:
         return

@@ -22,6 +22,7 @@ from typing import Any, Literal
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
+from app.modules.chat.decision.beside_questions import PLACE_QUESTION, TODOS_QUESTION
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
 
@@ -62,6 +63,9 @@ NAMES_AT = 0.5
 # Only a question about the user's own to-dos (``TODOS_QUESTION``): every threshold from 0.2
 # to 0.8 split the todos-need corpus's tuning half cleanly; 0.5 is that range's middle.
 TODOS_AT = 0.5
+# The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
+# the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
+PLACE_AT = 0.5
 # How long the turn's read waits for the work question's call once its own is in: both
 # start together and answer in about 0.33 s. The cards' call is waited for as long as the
 # read's own budget allows (and the reply waits no longer than ``live_read_wait_seconds``
@@ -302,34 +306,10 @@ NAMES_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
     }
 )
 
-# Whether the message only asks what the user's own saved to-dos hold, which the server then
-# answers from the rows (``chat.finalize.finalize_todos``). A word rule read only the openings
-# it listed: "whats on my to do list rn", "do i have anything on my to do list" and "ok cool.
-# totally different, whats on my to do list this week" went to the model, which said it could
-# not see the list or made an item up from the chat (500-turn chat test, 2026-12-03). Asked in
-# the layout questions' call, as the names question is, so it costs no call and no wait.
-# Measured on ``todos_need_corpus.json`` (``tests/behavior/todos_need_eval.py``).
-TODOS_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {
-        "todos": {
-            "type": "noul",
-            "instructions": (
-                "Apart from chatter, does the user's last message only ask what their own "
-                "saved to-do list or reminders in this app hold, in any words or language: "
-                "what is on it, what is due, whether they have any or it is empty? Not a "
-                "request to add, set, change or remove one, a question about tasks or dates "
-                "the user told in the chat, a list or plan to write, advice on what to do, a "
-                "to-do app, anyone else's schedule, or a message that also asks something "
-                "else."
-            ),
-        }
-    }
-)
-
-# The layout questions, and the to-dos question, asked together in one call beside the
-# turn's read.
+# The layout questions, and the to-dos and place questions, asked together in one call
+# beside the turn's read.
 LAYOUT_QUESTIONS: Mapping[str, dict[str, Any]] = MappingProxyType(
-    {**STEPS_QUESTION, **NAMES_QUESTION, **TODOS_QUESTION}
+    {**STEPS_QUESTION, **NAMES_QUESTION, **TODOS_QUESTION, **PLACE_QUESTION}
 )
 
 
@@ -556,6 +536,8 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "names": _yes(get("names", "noul"), NAMES_AT),
         # None (unasked or late): the word rules read the to-dos back (``todos.read_asks``).
         "todos": _yes(get("todos", "noul"), TODOS_AT),
+        # None (unasked or late): the word rules say whether a place is named.
+        "place": _yes(get("place", "noul"), PLACE_AT),
     }
 
 
@@ -572,7 +554,7 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names, to-dos), and with ``lesson`` the
+    ``ask_steps`` the layout questions (steps, names, to-dos, place), and with ``lesson`` the
     questions about the last reply's cards (``lesson_questions``), go in calls of their own
     begun beside it: the Decider weighs one call's questions together. Each ends when the read
     does, whatever ends it (an answer, a failure, the reply's wait, a Stop)."""

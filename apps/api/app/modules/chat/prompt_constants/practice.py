@@ -20,6 +20,20 @@ QUIZ_OPTIONS_BARE = (
     "question asks which statement is true. "
 )
 
+# A card's answer is worked before its options are written, and its explanation is that
+# working, settled. The 500-turn chat (2026-12-03) found keys none of whose options was right
+# (a log equation keyed x = 4; its root is 1 + √13), a key on one option beside an
+# explanation reaching another, and cards that worked aloud ("Wait—the correct option is
+# 13.2 g, so the answer index should be 0"). The server holds each card to its own working
+# and a solve of its question (``chat.quiz_hold``): a card it cannot hold goes.
+QUIZ_ANSWER_WORKED = (
+    "Work each card's answer out before you write it, then write its options around that "
+    "value. Its explanation is that short working, settled, ending on the right option's "
+    "value: never a second thought or a word about the card itself (wait, let me re-check, "
+    "the options, the index); a card you doubt, you rewrite before you write it. Maths in a "
+    "question or an option is written as maths ($\\\\log_3(x+1)$, never log base 3 of). "
+)
+
 QUIZ_FORMAT_HINT = (
     "Each question (multiple choice, true/false or a flashcard) is its "
     "own ```quiz card the app lets them answer and check: ```quiz alone on its line, the "
@@ -35,7 +49,8 @@ QUIZ_FORMAT_HINT = (
     "Each asks only what the chat has taught or the user asked about, never a question this "
     "chat already asked. Exactly one option is right: check that each wrong option is false "
     "for the question as written. "
-    "As many as they asked for (five when they named no number, at most ten). One short "
+    + QUIZ_ANSWER_WORKED
+    + "As many as they asked for (five when they named no number, at most ten). One short "
     "line before the first card and one line after the last offering another round. No "
     "headings, no numbered list, no answer key."
 )
@@ -82,5 +97,8 @@ def practice_asked_notes(cards: Sequence[str]) -> list[str]:
     return [
         f"{PRACTICE_ASKED_OPENING}; a new card asks something else: never one of these again, "
         "nor its example and numbers reworded. A question's words may repeat with a new "
-        'example ("What will this code print?" over new code):\n' + listed
+        'example ("What will this code print?" over new code). Set a new card only where '
+        "this turn asks for practice or a quiz or lesson goes on: an answer to a card, or a "
+        "question about one, is answered in prose with no card of its own, unless a lesson's "
+        "contract beside this message asks for one:\n" + listed
     ]

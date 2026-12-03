@@ -166,10 +166,10 @@ class TurnDecision(BaseModel):
     # (``decider_read.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
     # None from the text read, and the rules alone ask for the links (``chat.names_turn``).
     names: bool | None = None
-    # Whether the message only asks what the user's saved to-dos hold, answered from the rows
-    # (``decider_read.TODOS_QUESTION``, asked with the steps question). The Decider's alone:
-    # None from the text read, and the word rules decide (``chat.finalize.finalize_todos``).
+    # Only a question about the saved to-dos; the place asked about named (``beside_questions``,
+    # asked with the steps question). The Decider's alone: None, and the word rules decide.
     todos: bool | None = None
+    place: bool | None = None
     # The text read still writing the query when the Decider's answer came back (``_join``).
     _query_read: asyncio.Task[TurnDecision | None] | None = PrivateAttr(default=None)
 

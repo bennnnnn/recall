@@ -5,7 +5,7 @@ added and changed in the To-do screen. So:
 
 - a question about what is saved ("what's on my to-do list?") is answered from the saved
   rows, never the model's list (``todos.read_back``): the turn's read says which message only
-  asks that, in any words or language (``decider_read.TODOS_QUESTION``), and the word rules
+  asks that, in any words or language (``beside_questions.TODOS_QUESTION``), and the word rules
   decide when it has no answer. "whats on my to do list rn" went to the model, which said it
   could not see the list, or listed an item made up from the chat (2026-12-03);
 - a ```todo_link button the model wrote, whole or broken ("…the allergy referral.

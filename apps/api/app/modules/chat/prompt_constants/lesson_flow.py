@@ -30,10 +30,11 @@ def lesson_continue_hint(number: int, *, after_gap: bool = False) -> str:
         f"A lesson is in progress. The learner has ALREADY SEEN Lesson {number}, which ended "
         "with a practice ```quiz (they can check it in the app) and a preview of the next "
         f"lesson. Do not repeat Lesson {number}. Read the latest message first:\n"
-        '- An answer to the practice question: if right, start with "Correct! 🎉" and say why '
-        'in one sentence; if wrong or partial, start with "Not quite", fix that one '
-        "misunderstanding in 1-3 sentences with a fresh tiny example, and do not ask them to "
-        f"try again. Then teach Lesson {nxt}; never ask whether to go on or try another first.\n"
+        '- An answer to the practice question: if right, start with "Correct! 🎉", say why '
+        f"in one sentence, then teach Lesson {nxt}; never ask whether to go on. If wrong or "
+        'partial, start with "Not quite", fix that one misunderstanding in 1-3 sentences '
+        f"with a fresh tiny example under the same `### Lesson {number}: ...` title, and end "
+        f"with one fresh ```quiz on the same idea: Lesson {nxt} comes once they get one right.\n"
         f"- 'next', 'ok', 'got it', 'continue' or similar: teach Lesson {nxt}.\n"
         "- A yes or a pick answering another offer the reply ended on (a drawing, a harder "
         "one): do what it offered, not the next lesson.\n"
@@ -104,6 +105,43 @@ def lesson_next_contract(number: int, *, words: bool = False) -> str:
         'an answer to the card ("Correct! 🎉", or "Not quite" and the fix); a message that '
         "only says to go on ('next', 'ok', 'continue') gets no grade and no word about the "
         "card or about what it said. Never ask whether to go on, and never end on a question."
+    )
+
+
+# Beside a message whose answer to a lesson's card the server graded wrong: "172.16.8.224?",
+# graded "Not quite", was followed by Lesson 3 at once (daniel#27), and "b", wrong, by Lesson 4
+# (aisha#4; the 500-turn chat, 2026-12-03). A tutor has them try the idea again first.
+LESSON_RETRY_OPENING = "The learner's answer to the card of Lesson "
+
+
+def _retry(number: int) -> str:
+    return (
+        f'Open with "Not quite" and the one fix in 1 to 3 sentences, then the same title '
+        f"`### Lesson {number}: <its topic>`, the idea again in other words with a fresh tiny "
+        "example, and an unnumbered `### Your turn` heading holding one new ```quiz card on "
+        f"the same idea with new values. Teach nothing new and preview nothing: Lesson "
+        f"{number + 1} comes once they get one right. Never ask whether to try again, and "
+        "never end on a question."
+    )
+
+
+def lesson_retry_contract(number: int) -> str:
+    """What the reply holds when the message answers Lesson ``number``'s card wrongly."""
+    return f"{LESSON_RETRY_OPENING}{number} is wrong. {_retry(number)}"
+
+
+def lesson_judge_contract(number: int, *, words: bool = False) -> str:
+    """What the reply holds when the message answers Lesson ``number``'s card with a value
+    none of its options is: right when it means the right one, else tried again. Read back
+    as the retry is (``lesson_layout``): either way the reply is a titled lesson with a card."""
+    nxt = number + 1
+    sections = _NEXT_WORDS if words else _NEXT_SECTIONS
+    return (
+        f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right one "
+        '(the same value, rounded or reworded), open with "Correct! 🎉" and why in one '
+        f"sentence, then teach Lesson {nxt}: the title `### Lesson {nxt}: <topic>`, "
+        f"{sections}, an unnumbered `### Your turn` heading holding one new ```quiz card, and "
+        f"one sentence previewing the next lesson. If it does not, it is wrong: {_retry(number)}"
     )
 
 

@@ -88,6 +88,13 @@ class StemSettings(BaseModel):
     math_formal_reader_enabled: bool = True
     formal_read_timeout_seconds: float = 6.0
     formal_wait_seconds: float = 2.0
+    # A practice card's question is solved by the checked solvers (``chat.quiz_check``): a
+    # card none of whose options is the server's answer goes, and a key on another option
+    # moves only when the card's own working reaches the server's. Finalize waits at most
+    # ``quiz_check_wait_seconds`` for every card at once. Off: only the card's own working is
+    # read (its second thoughts, its arithmetic).
+    quiz_check_enabled: bool = True
+    quiz_check_wait_seconds: float = 3.0
     # A physics turn a solver did answer is read the same way, and the solver's answer is
     # held to that reading: one that differs leaves the question to the model, unverified,
     # never the solver's value checked (``physics.cross_check``). The turn waits at most
