@@ -120,6 +120,7 @@ def _state_law(
             result_words=stated_answer,
             nonnegative=True,
         ),
+        graded_in_figures=True,
     )
 
 

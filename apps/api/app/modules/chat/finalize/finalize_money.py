@@ -30,6 +30,16 @@ async def attach_money_card(state: FinalizeState) -> str:
     if not MONEY.owns(turn) or state.was_cancelled or state.user_stopped:
         return text
     english = todos_service.message_language(state.ctx.user_message_content) is None
-    text = await MONEY.finish(turn, text, state.settings, english=english)
+    # The chat's earlier replies, never the one a regenerate replaces: its note goes with it.
+    backup = state.ctx.regenerate_backup
+    redone = backup.message_id if backup is not None else None
+    earlier = [
+        content
+        for row in state.ctx.recent_messages or ()
+        if getattr(row, "role", None) == "assistant"
+        and getattr(row, "id", None) != redone
+        and isinstance(content := getattr(row, "content", None), str)
+    ]
+    text = await MONEY.finish(turn, text, state.settings, english=english, earlier=earlier)
     state.committed = fallback_text(text, server_text=state.server_text)
     return text

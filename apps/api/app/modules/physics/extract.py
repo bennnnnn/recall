@@ -186,6 +186,14 @@ def extract_physics_intent(text: str) -> PhysicsIntent | None:
     return None if intent is None else intent.model_copy(deep=True)
 
 
+def kept_physics_intent(text: str) -> PhysicsIntent | None:
+    """The intent this turn already read in ``text``, never read here: None when it read none
+    or did not read it (``core.readings.kept_reading``)."""
+    from app.core.readings import kept_reading
+
+    return kept_reading(_extract_physics_intent, text)
+
+
 def _answers_another_kind(intent: PhysicsIntent) -> bool:
     """An extractor's law whose catalog result is not what the question asks.
 

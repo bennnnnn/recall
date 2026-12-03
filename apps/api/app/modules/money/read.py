@@ -443,6 +443,7 @@ def _principal_names(product: Product) -> tuple[str, ...]:
         "card_payoff": ("balance",),
         "savings": ("start", "deposit"),
         "afford": ("income",),
+        "goal": ("goal",),
     }[product.family]
 
 

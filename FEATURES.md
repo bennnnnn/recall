@@ -507,7 +507,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Physics** — server-side extractors and pure solvers (see
   [docs/physics.md](./docs/physics.md)). Verified operations are the
   formula catalog, one entry per `physics_op`. Answers follow the card rule (two decimal places,
-  three significant figures below 0.1, `services/stem/rounding_rule.py`) with upright units, in the unit the question asks for
+  three significant figures below 0.1, `services/stem/rounding_rule.py`), but a gas law's card keeps
+  its data's significant figures as chemistry grades them (owner, 2026-12-03), with upright units, in the unit the question asks for
   ("in kWh", "in psi"); scientific notation is read whole (`2 × 10^-6 C`); a solve that skips
   a stated value of a kind it uses, leaves out a stated force, speed, length or angle, or
   answers a different quantity than the one asked, is declined. A student's own result
@@ -1476,7 +1477,7 @@ The dedicated language-learning product (vocabulary classes, lesson maps, SM-2 p
 
 - "What is my mortgage for 300k at 1%?", a car payment, a card payoff, a savings goal: the server reads the numbers, works them from the catalog's formulas (`modules/money/`) and the model writes the words around them.
 - A new term or rate right after a money reply ("what if i only do 3 years instead", "what about 6.5%?") is the last request with that change, worked by the server with a new card; any other what-if (a new price, a down payment, a payment) and a what-if about something else ("3 sets instead" after a workout) are the model's, as before.
-- Today's average rate comes from one web search read into a checked structured answer (plausible for the product, recent, from a page the search returned), cached per product (a used car apart from a new one), term and country. The server's note compares the user's rate with it ("1% is not a realistic 30-year fixed mortgage rate…"), with its date and a source link; no checked average, no note.
+- Today's average rate comes from one web search read into a checked structured answer (plausible for the product, recent, from a page the search returned that gives the date itself), cached per product (a used car apart from a new one), term and country. The server's note compares the user's rate with it ("1% is not a realistic 30-year fixed mortgage rate…"), with its date and a source link; no checked average, no note.
 - A `calculator` card under the reply has sliders for the inputs and live readouts; the phone evaluates the server's formula tree and never solves. Design and contract: `docs/money.md`.
 
 ## Deferred to upcoming version(s)

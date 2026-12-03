@@ -4,7 +4,8 @@ The model says what the request is (``model_read``); every value it gives must s
 the chat as it says: its quote is found in a user's line (or, for an amount the assistant
 proposed, in a reply), and the quote holds that number ("40k" holds 40000, "The interest
 is 6" holds 6). A value that fails, two values for one slot, a rate the product is never
-charged, a share down that is no part of the price, or a term off the product's slider
+charged, a share down that is no part of the price, a term off the product's slider, or a
+term or a percent the last line states for a slot the reading left empty (``_left_out``)
 leave no request: the reply's model answers as before. Nothing here calls a model.
 """
 
@@ -14,12 +15,23 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 from app.modules.money.catalog import Product, plausible_rates, product
 from app.modules.money.fits import term_fits
 from app.modules.money.model_read import MoneyReading, StatedValue
-from app.modules.money.phrases import AMOUNT, MULTIPLIERS, TERM, amount_value, count_value
+from app.modules.money.phrases import (
+    AMOUNT,
+    MULTIPLIERS,
+    PERCENT,
+    TERM,
+    amount_value,
+    count_value,
+)
 from app.modules.money.read import MoneyRequest, named_currency
+from app.modules.money.solve import rate_name
+from app.modules.money.terms import no_term, said_as_term
+from app.services.time.calendar_dates import MONTH_NAME, MONTHS
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
 _PROPOSED = frozenset({"price", "amount", "balance", "start"})
@@ -29,6 +41,7 @@ _USES = {
     "card_payoff": frozenset({"balance", "apr", "rate", "payment"}),
     "savings": frozenset({"start", "deposit", "rate", "years", "months"}),
     "afford": frozenset({"income", "monthly_income", "debts", "price", "rate", "years", "months"}),
+    "goal": frozenset({"goal", "start", "rate", "years", "months"}),
 }
 _MONTHLY = re.compile(r"\bmonth(?:ly)?\b|/\s?mo\b|\bpm\b")
 _YEARLY = re.compile(r"\byear(?:ly)?\b|\bannual(?:ly)?\b|/\s?yr\b|\bp\.?a\b")
@@ -61,7 +74,8 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             # default or today's average stands in, said as assumed.
             continue
         line = _quoted_in(item, chat)
-        if line is None or not _holds(item.quote, item.value) or _other_period(item):
+        held = _holds(item.quote, item.value) or _deadline_holds(item)
+        if line is None or not held or _other_period(item):
             return None
         if item.name in stated and not math.isclose(stated[item.name], item.value):
             return None  # two values for one slot: a comparison, never one of them
@@ -71,7 +85,50 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             proposed.append("amount" if item.name == "price" else item.name)
     if not stated:
         return None  # nothing the user said to work from: the reply's model answers
+    if _left_out(found, reading, stated, chat):
+        return None
     return _request(found, stated, tuple(proposed), reading.used, chat)
+
+
+def _left_out(found: Product, reading: MoneyReading, stated: dict[str, float], chat: Chat) -> bool:
+    """A term or a rate the user's last line states that no value which stood quotes: the card
+    would put the product's default or today's average in its place. "780 a month at 4% for 24
+    months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year loan (500-turn
+    chat test, 2026-12-03, daniel#14 and #139). The reply's model answers instead, as with a
+    value that does not stand.
+
+    Only the product's own slots count, and only what is said as one (reviews of #2751): a rate
+    said as a rate ("at 6.5%", "6.5% APR", "rate is 6.5%") when the product's rate did not
+    stand (a loan's "6.5% APR" read as a card's APR did not), never "20% down" or "if inflation
+    is 3%"; and a term said as one ("for 24 months", "over 30 years") when a product with a
+    term has none, never an age, time gone by or another thing's length ("i'm 30 years old",
+    "we've had our loan for 5 years", "my 4 years of school")."""
+    last = chat.user_lines[-1] if chat.user_lines else ""
+    quotes = " | ".join(_plain(item.quote) for item in reading.values if item.name in stated)
+    said: list[str] = []
+    has_term = found.input("years") is not None or found.input("months") is not None
+    if has_term and not stated.keys() & {"years", "months"}:
+        said += [
+            match.group(0)
+            for match in TERM.finditer(last)
+            if _OPENS_TERM.search(last[: match.start()])
+            and not no_term(last, match)
+            and said_as_term(last, match, found.words)
+        ]
+    if rate_name(found) not in stated and not (found.family == "card_payoff" and "rate" in stated):
+        said += [match.group("said") for match in _SAID_RATE.finditer(last)]
+    return any(_plain(phrase) not in quotes for phrase in said)
+
+
+# What opens a term: "for 24 months", "over 30 years", "in 2 years", "within 5 years".
+_OPENS_TERM = re.compile(r"\b(?:for|over|in|within)\s+$", re.I)
+# A percent said as a rate: "at 6.5%", "6.5% APR", "rate is 6.5%", "6% interest".
+_PERCENT = PERCENT.replace("?P<pct>", "?:")
+_SAID_RATE = re.compile(
+    rf"(?P<said>(?:\bat\s+|\b(?:rate|apr|apy|interest)\s+(?:is\s+|of\s+|at\s+)?){_PERCENT}"
+    rf"|{_PERCENT}\s*(?:interest|apr|apy|rate|a\s+year|per\s+year|annually|p\.?a\b))",
+    re.I,
+)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
@@ -81,6 +138,29 @@ def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
         return None
     lines = chat.replies if item.said_by == "assistant" else chat.user_lines
     return next((line for line in lines if quote in _plain(line)), None)
+
+
+def _deadline_holds(item: StatedValue, today: date | None = None) -> bool:
+    """A savings goal's months said as a deadline ("by august", "by June 2027"): the months
+    from this month to that one. "2000 saved by august" in December is 8 months."""
+    if item.name != "months":
+        return False
+    found = list(_MONTH_WORD.finditer(item.quote))
+    if len({MONTHS[match.group(1).lower()] for match in found}) != 1:
+        return False
+    now = today or datetime.now(UTC).date()
+    # A year only right after the month ("june 2027"): "2000 saved by august" names a sum.
+    year = _YEAR_AFTER.match(item.quote, found[0].end())
+    months = (int(year.group(1)) - now.year) * 12 if year else 0
+    months += MONTHS[found[0].group(1).lower()] - now.month
+    if not year and months <= 0:
+        months += 12  # "by march" in December is next March
+    return months > 0 and math.isclose(item.value, months)
+
+
+# A month as a deadline names it ("by aug", "by Sept", "by june"): the one shared table.
+_MONTH_WORD = re.compile(rf"\b({MONTH_NAME})\b", re.IGNORECASE)
+_YEAR_AFTER = re.compile(r"\.?,?\s+(20\d\d)\b")
 
 
 def _other_period(item: StatedValue) -> bool:
@@ -155,7 +235,7 @@ def _request(
                 return None
             values["debts"] = stated["debts"]
     else:
-        for name in ("start", "deposit"):
+        for name in ("goal", "start", "deposit"):
             if name in stated:
                 values[name] = stated[name]
     if found.family != "card_payoff" and "rate" in stated:
@@ -166,7 +246,15 @@ def _request(
     if term is None:
         return None
     values.update(term)
-    if not any(name in values for name in ("amount", "balance", "start", "deposit", "income")):
+    sizes = ("amount", "balance", "start", "deposit", "income", "goal")
+    if found.family == "goal" and not term:
+        # A goal with no time to save it in asks how long, which the card does not answer
+        # ("120 a weekend … how long till i can buy it"): the reply's model answers (review of
+        # #2753).
+        return None
+    if found.family == "goal" and "goal" not in values:
+        return _unsized(found, stated, used, chat)
+    if not any(name in values for name in sizes):
         return _unsized(found, stated, used, chat)
     return MoneyRequest(
         found,
@@ -190,6 +278,12 @@ def _unsized(
     """A request with nothing to size it yet: the block asks for what is missing (the
     amount, or for what an income affords the income), no card."""
     values: dict[str, float] = {name: stated[name] for name in ("rate", "apr") if name in stated}
+    if found.family == "goal":
+        # A goal with no sum yet keeps what the user did say: the block asks for the goal alone
+        # (review of #2753: "save each month for 2 years" was asked its term again).
+        _, term = _fitted(found, stated)
+        values.update(term or {})
+        values.update({"start": stated["start"]} if "start" in stated else {})
     variant = _variant(found, used, chat)
     return MoneyRequest(found, values, _currency(chat), variant=variant, price=price)
 

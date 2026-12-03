@@ -110,6 +110,7 @@ _INPUT_WORDS = {
     "deposit": "monthly deposit",
     "income": "yearly gross income",
     "debts": "monthly payments on other debts",
+    "goal": "goal",
 }
 # How often savings compound (``per_year``), in the reply's words.
 _COMPOUNDING_WORDS = {
@@ -129,6 +130,7 @@ _OUTPUT_WORDS = {
     "deposited": "total deposited",
     "most_loan": "the most the income can borrow",
     "most_payment": "the most monthly payment for the home",
+    "needed": "monthly deposit needed",
 }
 
 

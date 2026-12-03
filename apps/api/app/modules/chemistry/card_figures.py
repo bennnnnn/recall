@@ -39,14 +39,12 @@ from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.sig_figs import (
-    MAX_FIGURES,
-    MIN_FIGURES,
     decimals_of,
     figures_of,
-    kelvin_figures,
 )
 from app.services.law_binding.givens import scan_givens
-from app.services.stem.rounding_rule import Precision
+from app.services.law_binding.labels import said_as_a_change
+from app.services.stem.rounding_rule import Precision, graded_figures, kelvin_figures
 from app.services.units import CELSIUS_OFFSET_K
 
 # "1.8 × 10^-5", "5.0 x 10^-13", "6.8*10^-4": a constant in powers of ten.
@@ -73,6 +71,20 @@ _MOST_EXPONENT = 300
 # its pressure by a third, no correction (review of #2706).
 _NEAR = 0.9
 _SHARE = "dimensionless"
+
+
+# A value named as a change before it: "ΔT = 6.5 °C", "a ΔT of 6.5 °C".
+# How far before a temperature its words are read for a change: "rises by", "ΔT =".
+_CHANGE_WORDS = 40
+# Possessive: every run gives nothing back, so no tail of spaces backtracks (CI's ReDoS check).
+_DELTA_NAMED = re.compile(r"(?:Δ|\\Delta)\s*+\w*+\s*+(?:(?:=|:|of|is)\s*+)?$")
+
+
+def _a_change(before: str) -> bool:
+    """A temperature said as a change, a rise of so many degrees ("rises by 6.5 °C", "ΔT =
+    6.5 °C"): its own figures, never a kelvin reading's, since a change of 6.5 °C is 6.5 K
+    and adding 273.15 to it means nothing (chemistry round 2, 2026-12-02)."""
+    return said_as_a_change(before.lower()) or _DELTA_NAMED.search(before) is not None
 
 
 @dataclass(frozen=True)
@@ -119,6 +131,8 @@ def stated_values(text: str) -> tuple[Stated, ...]:
     """Every value ``text`` measured, in written order (the module docstring)."""
     read = EQUATION_RE.sub(" ", read_chemistry_text(text)).translate(_SIGN)
     found: list[tuple[int, Stated]] = []
+    changes: list[tuple[int, Stated]] = []  # temperatures said as a change (``_a_change``)
+    readings = False  # a temperature stated as a reading
     constants: list[tuple[int, Stated]] = []
     taken: list[tuple[int, int]] = []
     for match in _POWER_OF_TEN.finditer(read):
@@ -142,13 +156,23 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             continue
         if given.dimension == _SHARE or literal == _ONE:
             continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
+        temperature = given.dimension == _TEMPERATURE
+        celsius = temperature and given.unit not in _KELVIN
+        change = celsius and _a_change(read[max(0, given.start - _CHANGE_WORDS) : given.start])
         figures = (
             kelvin_figures(given.value + CELSIUS_OFFSET_K, literal)
-            if given.dimension == _TEMPERATURE and given.unit not in _KELVIN
+            if celsius and not change
             else figures_of(literal)
         )
         stated = Stated(given.value, figures, decimals_of(literal), given.unit)
-        found.append((given.start, stated))
+        (changes if change else found).append((given.start, stated))
+        readings = readings or (temperature and not change)
+    # A change in Celsius limits by its own figures only where no reading is stated (q =
+    # mcΔT); beside one (25.0 °C heated by 50 °C) it may be added to it, and a sum keeps the
+    # reading's places, not the change's figures, so it limits nothing. A change in kelvin
+    # was never a Celsius reading, and counts as written.
+    if not readings:
+        found = sorted([*found, *changes], key=lambda item: item[0])
     return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)
 
 
@@ -241,5 +265,5 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
         if found is not None:
             return Precision(places=max(0, found))
     fewest = min(value.figures for value in stated)
-    figures = min(MAX_FIGURES, max(MIN_FIGURES, fewest))
+    figures = graded_figures(fewest)
     return _at_least(value, figures, _corrected_places(stated, value, unit))

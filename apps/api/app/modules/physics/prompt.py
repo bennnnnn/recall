@@ -125,6 +125,16 @@ def solved_already(user_content: str, settings: Settings) -> bool:
     return kept is not None and kept[0] == "verified"
 
 
+def kept_block(user_content: str) -> VerifiedPhysicsBlock | None:
+    """The block this turn's solve of ``user_content`` reached, never solved here: None when
+    the turn solved none (``core.readings.kept_answer``)."""
+    for needs_subject in (True, None, False):
+        kept = kept_answer(_solved_once, user_content, needs_subject)
+        if kept is not None:
+            return kept[1]
+    return None
+
+
 def _solve_physics_request(
     user_content: str, settings: Settings, needs_subject: bool | None
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:
@@ -166,14 +176,18 @@ def _solve_physics_request(
     if block is None:
         return _picture_or(user_content, "note" if intent is None else "failed")
     partial = answers_part_of(user_content, block.physics_intent, len(block.physics_parts))
-    from app.modules.physics.data_precision import bound_figures
+    from app.modules.physics.data_precision import data_figures, graded_law
 
+    intent_op = block.physics_intent.physics_op if block.physics_intent is not None else None
+    ops: list[str | None] = [part.op for part in block.physics_parts] or [intent_op]
+    graded = all(graded_law(op) for op in ops)
     return "verified", replace(
         block,
         text=wrap_verified_physics(block.text),
         partial=partial,
         read_text=read_text,
-        data_figures=bound_figures(block.physics_intent, user_content),
+        data_figures=data_figures(block.physics_intent, user_content, graded=graded),
+        figures_graded=graded,
     )
 
 

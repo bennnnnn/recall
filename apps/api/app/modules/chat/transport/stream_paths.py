@@ -111,7 +111,8 @@ class _LoopGate:
             has_verified_math=ctx.verified_subject is not None,
             has_search_sources=bool(sources),
             skip_tools=tool_loop.spent_tools(
-                solve_timed_out=getattr(ctx, "solve_timed_out", False) is True,
+                solve_timed_out=getattr(ctx, "solve_timed_out", False) is True
+                or getattr(ctx, "solve_set_aside", False) is True,
                 photo_missed=getattr(ctx, "photo_missed", False) is True,
                 picture_declined=getattr(ctx, "picture_declined", False) is True,
             ),

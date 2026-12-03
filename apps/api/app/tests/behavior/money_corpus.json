@@ -1484,5 +1484,66 @@
    ]
   ],
   "expect": "none"
+ },
+ {
+  "id": "goal-01",
+  "prompt": "i wanna have 2000 saved by august for when i transfer to asu, how much a month is that",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "goal": 2000
+  },
+  "products": [
+   "goal"
+  ]
+ },
+ {
+  "id": "goal-02",
+  "prompt": "damn ok. so how much should we save each month to have like 20k in 2 years",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "goal": 20000,
+   "months": 24
+  },
+  "products": [
+   "goal"
+  ]
+ },
+ {
+  "id": "goal-03",
+  "prompt": "sure rerun at 3% but tell me how much i need per month to hit 3500",
+  "history": [
+   [
+    "user",
+    "summer 2028 is more like 19 months from now, redo it"
+   ],
+   [
+    "assistant",
+    "At 4%, 150 a month for 19 months comes to $2,937.14."
+   ]
+  ],
+  "expect": "request",
+  "values": {
+   "goal": 3500,
+   "rate": 3,
+   "months": 19
+  },
+  "products": [
+   "goal"
+  ]
+ },
+ {
+  "id": "goal-like-01",
+  "prompt": "ok so im saving for a car. i have 1800 rn and i make like 120 a weekend at the bakery. i want like a 6000 used car. how long till i can buy it",
+  "history": [],
+  "expect": "none"
+ },
+ {
+  "id": "goal-like-02",
+  "prompt": "how much should i save each month for 2 years",
+  "history": [],
+  "expect": "ask",
+  "or_none": true
  }
 ]

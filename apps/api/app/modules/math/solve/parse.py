@@ -16,6 +16,7 @@ from sympy.parsing.sympy_parser import (
 
 from app.core.config import get_settings
 from app.core.sympy_notation import use_school_log_notation
+from app.modules.math.mixed_number import mixed_number
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.bare_arguments import close_bare_arguments
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
@@ -115,7 +116,7 @@ _MIXED_NUMBER = re.compile(r"(?<![\w.^*/)])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\d.])")
 def _normalize_expr(text: str) -> str:
     s = text.strip()
     s = normalize_latex_to_sympy(s)
-    s = _MIXED_NUMBER.sub(r"(\1+\2/\3)", s)
+    s = _MIXED_NUMBER.sub(mixed_number, s)
     # Lift `x2` before `^` becomes `**`, so a real caret (`x2^3`) is not
     # reread as a glued exponent.
     s = _lift_glued_exponents(s)
@@ -172,6 +173,17 @@ def _reject_unsafe_expr(normalized: str) -> None:
         raise SolveServiceError("Invalid expression")
 
 
+# Numbers side by side are a list, never a product: "62 71 68 80 85" is five scores, and "1..5"
+# runs from 1 to 5. Read as products (2035484800, and 1 times 0.5), a trend line's data, "x = 1..5,
+# y = 62 71 68 80 85", got a checked "x = 0.5, y = 2.04e9" (500-turn chat test, 2026-12-03).
+# A mixed number ("2 1/2") is read whole before this, and a power's or a quotient's digit
+# (``x^2 1/2``) starts no list.
+_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+# A fraction then another ("1/2 3/4 5/6") is a list too: a quotient's digit starts no list
+# of its own, but the next number being a numerator is one (review of #2748).
+_LISTED_NUMBERS = re.compile(rf"(?<![\w.*^/]){_NUMBER}\s+\.?\d|\d\s*\.\s*\.|/\s*\d+\s+\d+\s*/")
+
+
 def parse_expression(
     expr: str,
     variable_names: list[str] | None = None,
@@ -183,6 +195,8 @@ def parse_expression(
     if len(normalized) > get_settings().math_max_expr_length:
         raise SolveServiceError("Expression too long")
     _reject_unsafe_expr(normalized)
+    if _LISTED_NUMBERS.search(normalized):
+        raise SolveServiceError("A list of numbers is no expression")
     local_dict = dict(_LOCALS)
     for name in [*(variable_names or []), *lone_quantity(expr)]:
         local_dict[name] = Symbol(name, real=True) if real else Symbol(name)

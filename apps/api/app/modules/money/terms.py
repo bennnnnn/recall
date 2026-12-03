@@ -172,11 +172,11 @@ def read_term(
         before = text[max(0, match.start() - 30) : match.start()]
         if _SCALE_BEFORE.search(before) or _LEFT_AFTER.match(text, match.end()):
             return None
-        if _no_term(text, match):
+        if no_term(text, match):
             continue
         if _TERM_CHOICE.search(before):
             return None
-        if not _said_as_term(text, match, names):
+        if not said_as_term(text, match, names):
             continue
         terms.add(tuple(term_in(product, count_value(match["n"]), match["unit"]).items()))
     unread = stray = False
@@ -187,7 +187,7 @@ def read_term(
             continue
         if (
             sentence is None
-            or _no_term(text, match)
+            or no_term(text, match)
             or not _is_term(text, match, sentence, _OPENS_TERM)
             or not owned(text, match.start(), match.end(), own_names)
             or not clean_after(text, match.end(), own_names)
@@ -211,7 +211,7 @@ def read_term(
     for match in OTHER_DURATION.finditer(text):
         own_sentence = _within(match.start(), loan)
         sentence = own_sentence if own_sentence is not None else _within(match.start(), about)
-        if sentence is None or _no_term(text, match):
+        if sentence is None or no_term(text, match):
             continue
         if not (
             _is_term(text, match, sentence, _LENGTH_OPENS) or _NAMES_LOAN.match(text, match.end())
@@ -242,7 +242,7 @@ def _count_over(term: Mapping[str, float], per_year: int) -> float:
     return term.get("months", 0.0) * per_year / 12
 
 
-def _said_as_term(text: str, match: re.Match[str], names: tuple[str, ...]) -> bool:
+def said_as_term(text: str, match: re.Match[str], names: tuple[str, ...]) -> bool:
     """The length at ``match`` is not another thing's: see ``_OPENS_LENGTH``."""
     own = {word.lower() for word in names} | _TERM_NAMES
     after = _WORD_AFTER.match(text, match.end())
@@ -307,7 +307,7 @@ def whole_payments(
     return math.isclose(count, round(count), abs_tol=1e-9)
 
 
-def _no_term(text: str, match: re.Match[str]) -> bool:
+def no_term(text: str, match: re.Match[str]) -> bool:
     """The length at ``match`` is no term: an age, time gone by, a gap, payments made."""
     before = text[max(0, match.start() - 30) : match.start()]
     breaks = [end.end() for end in _CLAUSE_BREAK.finditer(text, 0, match.start())]

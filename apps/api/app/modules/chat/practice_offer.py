@@ -1,5 +1,8 @@
 """A worked school answer ends on one offer: a similar problem to try. A yes takes it.
 
+Not after a no (the read's "decline") or while the chat is practising (a card in one of its
+last three replies): the offer again was a nag (leo#2, #13; 2026-12-03).
+
 Physics QA round 2 (2026-12-02): a kinetic energy question answered by its solver, Given to
 the card, ended on the card; the student's "yes" then got "You're welcome.", as a yes after
 a reply that offered nothing reads as thanks. A tutor ends a worked answer on what comes
@@ -115,13 +118,38 @@ def server_answered(state: FinalizeState) -> bool:
     after = without_fences(state.text[cards[-1].fence.end :]).strip()
     if after.rstrip("*_ ").endswith("?"):
         return False
-    if ctx.verified_subject is not None and ctx.instant_reply:
-        return True
     live = getattr(ctx, "live_read", None)
     read = settled_result(live) if live is not None else None
+    # Declined ("nah im good. how long is it in the air tho") or already practising: the
+    # offer again was a nag (leo#2, #13; 2026-12-03).
+    if (read is not None and read.follow == "decline") or practising(ctx):
+        return False
+    if ctx.verified_subject is not None and ctx.instant_reply:
+        return True
     if read is None or read.follow == "practice":
         return False
     return read.subject in READ_SUBJECTS and read.work is not False
+
+
+# How many of the chat's last replies a practice card in one of keeps the offer away.
+_PRACTISED_REPLIES = 3
+
+
+def practising(ctx: Any) -> bool:
+    """The chat is practising already: one of its last few replies set a practice card."""
+    from app.modules.chat.quiz_cards import practice_cards
+
+    backup = getattr(ctx, "regenerate_backup", None)
+    redoing = getattr(backup, "message_id", None)
+    replies = [
+        content
+        for message in reversed(list(getattr(ctx, "recent_messages", None) or []))
+        if getattr(message, "role", None) == "assistant"
+        # A regenerate's window ends on the reply being redone: no reply of the chat's.
+        and (redoing is None or getattr(message, "id", None) != redoing)
+        and isinstance(content := getattr(message, "content", None), str)
+    ][:_PRACTISED_REPLIES]
+    return any(practice_cards(reply) for reply in replies)
 
 
 def offer_practice(state: FinalizeState) -> str:

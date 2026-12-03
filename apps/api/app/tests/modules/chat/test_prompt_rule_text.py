@@ -182,9 +182,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a picture asked for never refused, offered as code or given made-up numbers
 # (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
 # then a wrong lesson answer tried again (lesson_continue_hint; daniel#27, 2026-12-03) and the chat's card list leaving a lesson its card (practice_asked_notes).
-_RULES = 249
-_RULE_GRAMS = 20085
-_RULE_GRAMS_SHA = "f08b9c59a0a597e3"
+# then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
+# then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
+_RULES = 252
+_RULE_GRAMS = 20211
+_RULE_GRAMS_SHA = "b70ffc2078ce7f0e"
 
 
 def _rules() -> list[str]:
