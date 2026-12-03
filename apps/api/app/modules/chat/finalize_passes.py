@@ -434,7 +434,7 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
     FinalizePass("proper_case", restore_case, kind=TEXT),
     FinalizePass("presentation", present_markdown, kind=TEXT),
     FinalizePass("clock", fix_clock, kind=TEXT),
-    # After every picture: a server-written answer ends on its offer, in its layout's language.
+    # After every picture: a worked school answer ends on its offer, in the reply's language.
     FinalizePass("practice_offer", offer_practice, kind=TEXT),
     # Last: every pass above reads the worked layout's words in English.
     FinalizePass("worked_language", localize_working_pass, kind=TEXT),

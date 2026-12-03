@@ -209,3 +209,63 @@ async def test_a_model_worked_school_answer_ends_on_the_offer_too() -> None:
     # Everyday chat, or a reply that is itself the practice: no offer.
     assert offer_practice(with_read("none", "everyday")) == _ANSWER
     assert offer_practice(with_read("practice", "maths")) == _ANSWER
+
+
+@pytest.mark.parametrize(
+    ("explanation", "options"),
+    [
+        # A decimal comma, a thousands comma, an option named, a sentence's stop after a
+        # digit, an estimate (review of #2715): each left as written.
+        ("15 ÷ 4 = 3,75", ["3,75", "4", "3,5", "15"]),
+        ("W = 1500 * 2 = 3,000", ["3000", "3,000", "1500", "750"]),
+        ("s = 0.5 * 15 * 3 = 45 m, so the answer is B.", ["22.5 m", "45 m", "30 m", "60 m"]),
+        ("x = 3 + 4 = 7. 7 * 2 = 14", ["15.4", "14", "7", "21"]),
+        ("v = 9.8 * 3 ≈ 30 m/s", ["29.4 m/s", "30 m/s", "3 m/s", "98 m/s"]),
+    ],
+)
+def test_a_written_result_is_no_slip(explanation: str, options: list[str]) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    assert held_arithmetic({"options": options, "answer": 1, "explanation": explanation}) is None
+
+
+def test_no_offer_beside_a_quiz_card_an_offer_of_its_own_or_a_cut_off_reply() -> None:
+    quiz = f"{_ANSWER}\n\n```quiz\n{{}}\n```"
+    assert offer_practice(_state(quiz, instant=quiz, verified=object())) == quiz
+    own = f"{_ANSWER}\n\nWould you like me to plot the energy against speed?"
+    assert offer_practice(_state(own, instant=own, verified=object())) == own
+    cut = _state(_ANSWER, instant=_ANSWER, verified=object())
+    cut.cut_off = True
+    assert offer_practice(cut) == _ANSWER
+
+
+def test_the_offer_follows_the_reply_s_own_language() -> None:
+    reply = (
+        "Porque la pelota que lanzamos ayer en el parque cayó tan rápido al suelo, la energía "
+        "es grande.\n\n" + _ANSWER
+    )
+    state = _state(reply, instant=reply, verified=object())
+    assert offer_practice(state).rstrip().endswith(OFFERS["es"])
+
+
+def test_practice_outside_school_subjects_is_a_change() -> None:
+    taken = taken_offer(_read("practice", "everyday"), [])
+    assert taken is not None and taken.follow == "change"
+
+
+def test_a_practice_read_draws_no_figure() -> None:
+    import asyncio
+
+    from app.modules.chat.figure_turn import _figure_wanted
+
+    async def read() -> TurnDecision:
+        return TurnDecision.model_validate(
+            {"live": False, "subject": "physics", "follow": "practice", "picture": "graph"}
+        )
+
+    async def run() -> object:
+        task = asyncio.ensure_future(read())
+        await task
+        return _figure_wanted(task)
+
+    assert asyncio.run(run()) is None

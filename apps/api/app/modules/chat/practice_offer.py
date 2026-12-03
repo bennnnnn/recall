@@ -1,4 +1,4 @@
-"""A server-written answer ends on one offer: a similar problem to try. A yes takes it.
+"""A worked school answer ends on one offer: a similar problem to try. A yes takes it.
 
 Physics QA round 2 (2026-12-02): a kinetic energy question answered by its solver, Given to
 the card, ended on the card; the student's "yes" then got "You're welcome.", as a yes after
@@ -16,10 +16,12 @@ picture of the earlier problem.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decider_read import READ_SUBJECTS
+from app.services.md_fence_scan import without_fences
 from app.services.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
@@ -60,9 +62,15 @@ def with_practice_offer(text: str, language: str) -> str:
 
 
 def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> TurnDecision | None:
-    """The read, its acceptance of the server's practice offer read as a request for
-    practice: the offer is the last reply's own last line."""
-    if decision is None or decision.follow != "accept" or decision.subject not in READ_SUBJECTS:
+    """The read as the turn takes it: an acceptance of the server's practice offer (the
+    last reply's own last line) is a request for practice, and practice outside maths,
+    physics and chemistry is a change ("write another one" after an email), so every check
+    of the read sees one follow (review of #2715)."""
+    if decision is None:
+        return decision
+    if decision.follow == "practice" and decision.subject not in READ_SUBJECTS:
+        return decision.model_copy(update={"follow": "change"})
+    if decision.follow != "accept" or decision.subject not in READ_SUBJECTS:
         return decision
     last = next(
         (
@@ -99,7 +107,13 @@ def server_answered(state: FinalizeState) -> bool:
     ctx = state.ctx
     if state.cut_off or state.user_stopped or not state.text.strip():
         return False
-    if next(answer_cards(state.text), None) is None or f"```{QUIZ_LANG}" in state.text:
+    cards = list(answer_cards(state.text))
+    if not cards or f"```{QUIZ_LANG}" in state.text:
+        return False
+    # The reply ends on an offer of its own ("Want me to plot it?"): a second would take its
+    # yes (review of #2715).
+    after = without_fences(state.text[cards[-1].fence.end :]).strip()
+    if after.rstrip("*_ ").endswith("?"):
         return False
     if ctx.verified_subject is not None and ctx.instant_reply:
         return True
@@ -114,8 +128,17 @@ def offer_practice(state: FinalizeState) -> str:
     """Finalize's pass: a server-written answer ends on the offer, in the language its worked
     layout is written in (``worked_language.layout_language``): one rule for both, so an
     English reply from a French app never ends on a French line (review of #2715)."""
+    from app.modules.chat.reply_language import plain_language
     from app.modules.chat.worked_language import layout_language
 
     if not server_answered(state):
         return state.text
-    return with_practice_offer(state.text, layout_language(state.ctx))
+    # The reply's own prose says its language when no worked block names it ("¿Cuál es la
+    # energía…?" answered in Spanish; review of #2715).
+    prose = "\n".join(
+        line
+        for line in without_fences(state.text).splitlines()
+        if not re.fullmatch(r"\s*\*\*[^*]+\*\*\s*", line)  # a heading the layout writes
+    )
+    language = plain_language(prose) or layout_language(state.ctx)
+    return with_practice_offer(state.text, language)

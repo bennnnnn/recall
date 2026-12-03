@@ -224,8 +224,9 @@ FOLLOW_NOTES = {
     # out at once, its answer and all, under the old problem's graphs (physics QA round 2,
     # 2026-12-02): nothing was left to practise. A lesson's own practice card is the shape.
     "practice": (
-        "Write one new problem like the one this chat just worked, for them to solve: the "
-        "same skill, new values and a new setting. Give it as one ```quiz card under a "
+        "Write one new problem like the one this chat just worked (or as many as the message "
+        "asks), for them to solve: the same skill, new values and a new setting. Give each as "
+        "its own ```quiz card under a "
         "`### Your turn` heading, the heading and the label in the reply's language: "
         '```quiz alone on its line, then the JSON {"label": '
         '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '

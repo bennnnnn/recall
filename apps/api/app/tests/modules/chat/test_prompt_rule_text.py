@@ -180,8 +180,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # walk, 2026-12-02), the lesson's practice rule split in two around it; then the practice
 # note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2).
 _RULES = 248
-_RULE_GRAMS = 20025
-_RULE_GRAMS_SHA = "4048621344e30968"
+_RULE_GRAMS = 20031
+_RULE_GRAMS_SHA = "f85da82e0e30aafc"
 
 
 def _rules() -> list[str]:

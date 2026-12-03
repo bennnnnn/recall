@@ -24,7 +24,8 @@ from typing import Any
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
 
 # The pieces of an explanation a chain of "=" runs within: a line, a sentence or a clause.
-_SEGMENTS = re.compile(r"\n|;|(?<=[.!?])\s+(?=[A-Z])")
+# A sentence's stop is one after a digit too ("x = 3 + 4 = 7. 7 x 2 = 14"; review of #2715).
+_SEGMENTS = re.compile(r"\n|;|(?<=[.!?])\s+(?=[A-Z])|(?<=\d)\.\s+")
 _EQUALS = re.compile(r"=|≈|\\approx(?![A-Za-z])")
 # A stated result: the number a side opens with, its sign and places.
 _RESULT = re.compile(r"\s*\$?\s*(?P<number>[-−]?\d+(?:\.\d+)?)")
@@ -37,7 +38,7 @@ _TEX_ARITHMETIC = re.compile(
 # unit. A comma's digits, a power, a fraction or a percent make it another number ("3,000",
 # "2.45 x 10^3", "1/4", "25%"), and words another reading ("10 in binary").
 _AFTER_RESULT = re.compile(
-    r"\s*(?:\\[,;]\s*)?(?P<unit>\\(?:text|mathrm)\{[^{}]*\}|[A-Za-zµΩ°²³/]{1,6})?\s*(?:[.;,)]\s*|\$|$)"
+    r"\s*(?:\\[,;]\s*)?(?P<unit>\\(?:text|mathrm)\{[^{}]*\}|[A-Za-zµΩ°²³/]{1,6})?\s*(?:[.;,)](?!\d)\s*|\$|$)"
 )
 # An operation between numbers: a side with none is a number, never working.
 _OPERATION = re.compile(r"[-+*/^×÷]|\\(?:times|cdot|frac|div|sqrt)(?![A-Za-z])|\d\s*\(")
@@ -68,6 +69,8 @@ def _last_slip(explanation: str) -> tuple[float, re.Match[str], int] | None:
             left = text[left_start:left_end]
             if _OPERATION.search(left) is None or _TEX_ARITHMETIC.sub("", left).strip():
                 continue
+            if text[left_end:right_start].strip() != "=":
+                continue  # a result after "≈" is an estimate, held to no places
             plain = plain_arithmetic(left)
             value = evaluate(plain) if plain is not None else None
             result = _RESULT.match(text, right_start)
@@ -120,6 +123,12 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
     # would contradict itself. Left as written.
     later = explanation[start + result.end() :]
     if len(holding) != 1 or re.search(rf"(?<![\d.]){re.escape(stated)}(?![\d.])", later):
+        return None
+    # The explanation names its pick by letter ("so the answer is B", "Option B"): fixed, the
+    # words would contradict the card (review of #2715).
+    letter = chr(ord("A") + given) if 0 <= given < 26 else ""
+    picked = rf"\b(?:option|choice|answer|is)\s*\(?{letter}\)?(?![A-Za-z])|\({letter}\)"
+    if letter and re.search(picked, explanation, re.IGNORECASE):
         return None
     right = holding[0]
     written = _OPTION_NUMBER.search(options[right])
