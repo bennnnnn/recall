@@ -24,7 +24,7 @@ _ROUNDED_FIGURES = 3
 
 
 # A float's own error at the edge of a rounding: 14.35 for 14.3 or 14.4 is held both ways.
-_EDGE = 1 + 1e-9
+ROUNDING_EDGE = 1 + 1e-9
 
 
 def half_last_place(places: int) -> float:
@@ -35,7 +35,7 @@ def half_last_place(places: int) -> float:
 def within_rounding(value: float, number: float, places: int, *, noise: float = 0.0) -> bool:
     """``number`` is ``value`` rounded to ``places`` decimals: within half its last place,
     plus ``noise`` (an absolute allowance for a value worked in floats)."""
-    return abs(value - number) <= half_last_place(places) * _EDGE + noise
+    return abs(value - number) <= half_last_place(places) * ROUNDING_EDGE + noise
 
 
 def rounds_to(value: float, written: str, *, signed: bool = True, noise: float = 0.0) -> bool:
