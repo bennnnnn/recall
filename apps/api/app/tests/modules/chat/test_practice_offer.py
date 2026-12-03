@@ -400,3 +400,17 @@ async def test_no_offer_after_a_no_thanks_or_while_practising() -> None:
     practising = _state(_ANSWER, instant=_ANSWER, verified=object())
     practising.ctx.recent_messages = [_row("assistant", card), _row("user", "x=3?")]
     assert offer_practice(practising) == _ANSWER
+
+
+def test_the_offer_comes_back_once_the_cards_are_four_replies_back() -> None:
+    """The cap on how far back a practice card keeps the offer away (review of #2755)."""
+    card = '```quiz\n{"label": "Exercise 1", "question": "Solve 2x = 6", "options": ["3", "4"], "answer": 0}\n```'
+
+    def with_card_back(replies_back: int) -> Any:
+        rows = [_row("assistant", card)] + [_row("assistant", "Sure.")] * (replies_back - 1)
+        state = _state(_ANSWER, instant=_ANSWER, verified=object())
+        state.ctx.recent_messages = rows
+        return state
+
+    assert offer_practice(with_card_back(3)) == _ANSWER
+    assert offer_practice(with_card_back(4)).rstrip().endswith(OFFERS["en"])
