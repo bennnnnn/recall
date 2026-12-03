@@ -14,11 +14,11 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.modules.chat.clarify_card import CLARIFY_FENCE
-from app.modules.chat.follow_up_latex import MATH_SPAN, plain_follow_up
-from app.modules.chat.follow_up_repeats import changes_a_kept_symbol, repeats_earlier
 from app.modules.chat.follow_up_thread import Followed, subject_for_related, thread_problem
 from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topic_words
 from app.modules.chat.maths_words import upright_words
+from app.modules.chat.related.latex import MATH_SPAN, plain_follow_up
+from app.modules.chat.related.repeats import changes_a_kept_symbol, repeats_earlier
 from app.modules.chat.tex_form import well_formed
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
@@ -188,7 +188,7 @@ def _a_word(first: re.Match[str]) -> bool:
 
 def _prepare_question(candidate: str) -> str | None:
     """A short full question with a variable and a number kept apart, or none."""
-    # Plain text first: a chip showed the model's "45^\textdegree" (``follow_up_latex``).
+    # Plain text first: a chip showed the model's "45^\textdegree" (``related.latex``).
     cleaned = sentence_case(
         _typeset_symbols(plain_follow_up(collapse_ws(candidate).strip("\"'“”")))
     )

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.related_questions import (
+from app.modules.chat.related.related_questions import (
     accepted_questions,
     general_question,
     topic_anchors,

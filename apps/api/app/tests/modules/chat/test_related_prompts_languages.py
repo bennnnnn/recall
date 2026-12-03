@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.modules.chat.follow_up_prompts import GENERAL_SYSTEM, SHAPE, SUBJECT_SYSTEM
-from app.modules.chat.related_questions import (
+from app.modules.chat.related.model_prompts import GENERAL_SYSTEM, SHAPE, SUBJECT_SYSTEM
+from app.modules.chat.related.related_questions import (
     accepted_questions,
     answer_excerpt,
     follow_up_topic,

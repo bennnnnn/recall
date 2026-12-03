@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.related_questions import accepted_questions, sentence_case
+from app.modules.chat.related.related_questions import accepted_questions, sentence_case
 
 
 @pytest.mark.parametrize(

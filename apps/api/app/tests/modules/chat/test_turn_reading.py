@@ -19,7 +19,7 @@ import pytest
 from app.core.config import Settings
 from app.core.readings import begin_turn, read_off_loop
 from app.core.sympy_executor import set_sympy_executor
-from app.modules.chat.related_questions import follow_up_topic
+from app.modules.chat.related.related_questions import follow_up_topic
 from app.modules.chat.turn_prep.followups import read_prompt_inputs
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import plan_of, read_turn, read_turn_message

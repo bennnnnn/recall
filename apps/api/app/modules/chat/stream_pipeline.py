@@ -30,7 +30,7 @@ from app.modules.chat.late_photo import follow_late_photo
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
 from app.modules.chat.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
-from app.modules.chat.related_prompts import schedule_related_prompts
+from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.stream_accum import StreamAccum
 from app.modules.chat.stream_events import await_ignoring_cancel, clear_task_cancellation
 from app.modules.chat.stream_paths import (

@@ -2,7 +2,7 @@
 
 A reworded question writes the same quantity another way ("2 s" and "2 seconds", "45 m"
 and "45 meters", "9.8 m/s²" and "9.8 m/s^2", "4 Ω" and "4 ohm", "$1,200" and "$1200"), and
-a reply restates a problem's quantities in its own words. ``follow_up_repeats`` and
+a reply restates a problem's quantities in its own words. ``related.repeats`` and
 ``follow_up_ground`` read each number here: its sign or root, the number (a fraction or a
 ratio whole), and its unit or currency, each in one written form.
 """
