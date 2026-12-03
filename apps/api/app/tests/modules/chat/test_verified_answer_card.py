@@ -181,7 +181,7 @@ async def test_the_server_never_corrects_its_own_instant_reply(
     """Working lines in server text are not the model's claims, whatever they say."""
     instant = "**1. Halve it**  \n$x = 12$\n\n**Answer**\n\n```answer\nx = 6\n```\n"
     out = await _finalize(monkeypatch, instant, verified=_math(), instant=instant)
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
     assert _cards(out) == [f"{VERIFIED_ANSWER_MARKER}\nx = 6"]
 
 
@@ -298,7 +298,7 @@ async def test_a_claim_beside_a_wrong_value_goes_on_a_verified_turn_too(
     reply = "Subtract 5 then divide by 2: $x = 7$. ✅ Verified with SymPy."
     out = await _finalize(monkeypatch, reply, verified=_math())
     assert "sympy" not in out.lower()
-    assert "The verified answer is $x = 6$." in out
+    assert "The correct answer is $x = 6$." in out
     assert _cards(out) == [f"{VERIFIED_ANSWER_MARKER}\nx = 6"]
 
 

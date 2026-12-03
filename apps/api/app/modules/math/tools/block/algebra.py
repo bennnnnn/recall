@@ -401,6 +401,19 @@ def _verified_block_system(
     )
 
 
+def _exact_root(newton_input: NewtonMethodInput, shown: str) -> bool:
+    """The value shown is a root exactly: f(2) is 0 for x^2 - 5x + 6, so its card is x = 2."""
+    from sympy import Rational, Symbol
+
+    from app.modules.math.solve.parse import parse_expression
+
+    try:
+        expr = parse_expression(newton_input.expr, [newton_input.variable])
+        return bool(expr.subs(Symbol(newton_input.variable), Rational(shown)) == 0)
+    except Exception:  # an unreadable value keeps the approximation's sign
+        return False
+
+
 def _verified_block_numerical_method(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -436,10 +449,12 @@ def _verified_block_numerical_method(
         f"Converged after {newton_result.iterations_used} iterations: root ≈ {newton_result.root}"
     )
     answer = f"{newton_result.root:g}"
+    relation = "=" if _exact_root(newton_input, answer) else r"\approx"
     return replace(
         finish_with_answer(lines, answer),
-        # A numerical root is an approximation of the variable; its card says so.
-        display_answer=rf"{newton_input.variable} \approx {answer}",
+        # A numerical root is an approximation of the variable; its card says so, unless
+        # the value shown is the root itself (x ≈ 2 on an exact 2, live 2026-12-03).
+        display_answer=rf"{newton_input.variable} {relation} {answer}",
         newton_input=newton_input.model_copy(deep=True),
         newton_result=newton_result.model_copy(deep=True),
     )

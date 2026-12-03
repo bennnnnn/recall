@@ -253,6 +253,11 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
 
     guess, text_for_eq = _parse_newton_guess(cleaned)
+    if "newton" not in lower and "numerically" not in lower and text_for_eq == cleaned:
+        # "the root of" with no method and no start asks the equation's roots, which the
+        # equation reader solves exactly. Newton from a default start found the root nearest
+        # it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03).
+        return None
     text_for_eq = _strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:

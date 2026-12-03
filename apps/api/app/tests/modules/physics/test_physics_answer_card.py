@@ -45,7 +45,7 @@ def test_a_follow_up_offer_keeps_the_card_and_the_scene(
     assert _card(projectile) in out
     assert "```simulation" in out
     assert "Want me to find the maximum height too?" in out
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 def test_a_wrong_value_before_a_question_is_corrected(projectile: VerifiedPhysicsBlock) -> None:
@@ -54,7 +54,7 @@ def test_a_wrong_value_before_a_question_is_corrected(projectile: VerifiedPhysic
         "Want me to find the maximum height too?"
     )
     out = validate_physics_fences(prose, verified=projectile)
-    correction = "The verified answer is $35.31\\,\\mathrm{m}$."
+    correction = "The correct answer is $35.31\\,\\mathrm{m}$."
     assert correction in out
     assert out.index(correction) < out.index(_card(projectile))
     assert "```simulation" in out
@@ -104,7 +104,7 @@ def test_a_restated_answer_line_gives_way_to_the_card(projectile: VerifiedPhysic
     out = validate_physics_fences(prose, verified=projectile)
     assert "$R = 35.3\\ \\text{m}$" not in out
     assert "**Answer**\n\n" + _card(projectile) in out
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 def test_steps_under_the_answer_heading_move_above_the_card(

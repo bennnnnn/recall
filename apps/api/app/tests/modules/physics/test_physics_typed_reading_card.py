@@ -41,7 +41,7 @@ def test_a_typed_reading_of_their_words_keeps_its_card_over_the_models_value(
     """PHYS-02: the model's 3800 N used to replace the server's 3000 N, unchecked."""
     out = validate_physics_fences(_MODEL, verified=force, user_text=_FORCE)
     assert f"```answer\n{VERIFIED_ANSWER_MARKER}\n3000\\,\\mathrm{{N}}\n```" in out
-    assert "The verified answer is $3000\\,\\mathrm{N}$." in out
+    assert "The correct answer is $3000\\,\\mathrm{N}$." in out
     assert UNCHECKED_ANSWER_MARKER not in out
 
 

@@ -44,7 +44,7 @@ def test_wrong_prose_beside_the_card_gets_one_correction_line() -> None:
     prose = "HCl fully dissociates, so [H⁺] = 0.1 M, which gives pH = 1.00 because −log(0.1) = 1."
     out = validate_chemistry_fences(prose, verified=_verified(_HCL))
     assert "pH = 1.00" in out
-    correction = "The verified answer is $\\mathrm{pH} = 2.00$."
+    correction = "The correct answer is $\\mathrm{pH} = 2.00$."
     assert out.count(correction) == 1
     assert out.index(correction) < out.index("```answer")
 
@@ -67,7 +67,7 @@ def test_steps_under_the_answer_heading_move_above_the_card() -> None:
 def test_matching_prose_is_not_corrected() -> None:
     prose = "HCl is a strong acid, so [H⁺] = 0.01 M and pH = 2.00."
     out = validate_chemistry_fences(prose, verified=_verified(_HCL))
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 @pytest.mark.parametrize(

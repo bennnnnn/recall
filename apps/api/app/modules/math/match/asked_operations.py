@@ -446,6 +446,43 @@ def call_answers_reading(args: dict[str, Any], intent: MathIntent) -> bool:
 
 _SOLUTION_SETS = frozenset({"equation", "system", "inequality"})
 _DIFFERENTIATED_READINGS = frozenset({None, "implicit"})
+# What an asking sentence asks the value of: "What is x squared?", "find 3x - 2", "the value
+# of x^2 + 1". The run of maths after the ask stops at the first word that is no maths ("if",
+# "in", "when", "and"); "squared" and "cubed" are maths.
+_VALUE_OF = re.compile(
+    r"\b(?:what\s+is|what's|whats|find|calculate|compute|evaluate|work\s+out|determine)\s+"
+    r"(?:the\s+value\s+of\s+)?(?P<expr>(?:[a-zA-Z](?![a-zA-Z])|squared\b|cubed\b|[\d\s.^²³√+\-*/()])+)",
+    re.IGNORECASE,
+)
+_SPOKEN_POWER = re.compile(r"\b(?:squared|cubed)\b|[\^²³√]", re.IGNORECASE)
+
+
+def asks_value_of_expression(text: str, unknowns: set[str]) -> bool:
+    """An asking sentence of ``text`` asks the value of an expression in the ``unknowns``,
+    not an unknown itself: "Solve 2x+1=7. What is x squared?" had x = 3 as its checked card,
+    the asked 9 left below it (live, 2026-12-03). "Find x if 2x + 1 = 7" asks x; an
+    expression set equal to something ("find x^2 + 1 = 10") is the equation."""
+    for sentence in _asking_sentences(text):
+        for match in _VALUE_OF.finditer(sentence):
+            expr = match["expr"].strip()
+            if sentence[match.end() :].lstrip().startswith("="):
+                continue
+            letters = set(re.findall(r"(?<![a-zA-Z])[a-zA-Z](?![a-zA-Z])", expr))
+            if not letters or not letters <= unknowns:
+                continue
+            if (
+                len(expr) > 1
+                and (expr not in unknowns)
+                and (_SPOKEN_POWER.search(expr) or re.search(r"[\d+\-*/]", expr))
+            ):
+                return True
+    return False
+
+
+def _unknowns(intent: MathIntent) -> set[str]:
+    if intent.system_variables:
+        return set(intent.system_variables)
+    return {intent.variable} if intent.variable else set()
 
 
 def unasked_reading(text: str, intent: MathIntent) -> list[str]:
@@ -466,6 +503,8 @@ def unasked_reading(text: str, intent: MathIntent) -> list[str]:
     why: list[str] = []
     if intent.kind in _SOLUTION_SETS and asked.calculus:
         why.append("a derivative, integral, limit or rate asked, not solutions")
+    if intent.kind in _SOLUTION_SETS and asks_value_of_expression(text, _unknowns(intent)):
+        why.append("the value of an expression in the unknown asked, not the unknown")
     differentiated = intent.kind == "calculus" and intent.operation == "differentiate"
     if differentiated and not asked.derivative_orders and asked.derivative_given:
         # "Check that f, g, h and k all have the same derivative 2x + 3" differentiated the
