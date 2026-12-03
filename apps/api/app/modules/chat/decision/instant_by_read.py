@@ -43,26 +43,40 @@ TALKED_THROUGH = frozenset({"explain", "more"})
 
 def _solved_its_own_words(ctx: StreamContext) -> bool:
     """A subject solved the line itself, not a problem it points back to, after earlier turns,
-    and the line's numbers are mostly the last reply's: the solve the read may say the line
-    never asked for. A new problem the read takes for a follow-up ("how do I solve 3x + 4 = 19
-    step by step?" after a reply about something else) keeps its check (review of #2746)."""
+    and every number in the line is the last reply's: the solve the read may say the line never
+    asked for. A new problem the read takes for a follow-up keeps its check: "how do I solve
+    3x + 4 = 19 step by step?" after a reply about something else, or "2x + 5 = 21" after one
+    that solved 2x + 5 = 17 (review of #2746)."""
     if ctx.verified_subject is None or ctx.followup_problem is not None or ctx.prior_count <= 0:
         return False
     said = _NUMBER.findall(ctx.user_message_content or "")
-    shown = set(_NUMBER.findall(_last_reply(ctx)))
-    return bool(said) and 2 * sum(number in shown for number in said) >= len(said)
+    replies = [row for row in _exchange(ctx) if getattr(row, "role", None) == "assistant"]
+    last = getattr(replies[-1], "content", "") if replies else ""
+    shown = set(_NUMBER.findall(last if isinstance(last, str) else ""))
+    return bool(said) and all(number in shown for number in said)
 
 
-# A number as written in a line or a reply: "3.33", "10", the 2.4 of "2.4\,\Omega".
-_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)?(?![\d.])")
+# A number as written in a line or a reply: "3.33", "10", the 2.4 of "2.4\,\Omega", the 6 of
+# a sentence's "x = 6.".
+_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)?(?!\d|\.\d)")
 
 
-def _last_reply(ctx: StreamContext) -> str:
-    for row in reversed(list(ctx.recent_messages or [])):
-        content = getattr(row, "content", None)
-        if getattr(row, "role", None) == "assistant" and isinstance(content, str):
-            return content
-    return ""
+def _exchange(ctx: StreamContext) -> list[object]:
+    """The chat before the line, as the read and the notes see it: on a regenerate, never the
+    reply being redone, which solved this same line (review of #2746)."""
+    rows = list(ctx.recent_messages or [])
+    line = (ctx.user_message_content or "").strip()
+    own = [
+        at
+        for at, row in enumerate(rows)
+        if getattr(row, "role", None) == "user"
+        and str(getattr(row, "content", "") or "").strip() == line
+    ]
+    if own:
+        return rows[: own[-1]]
+    backup = getattr(ctx, "regenerate_backup", None)
+    redone = backup.message_id if backup is not None else None
+    return [row for row in rows if getattr(row, "id", None) != redone or redone is None]
 
 
 def _without_the_solve(ctx: StreamContext) -> None:
@@ -88,10 +102,7 @@ def _without_the_solve(ctx: StreamContext) -> None:
                 continue
             message = {**message, "content": content}
         messages.append(message)
-    exchange = list(ctx.recent_messages or [])
-    if exchange and getattr(exchange[-1], "role", None) == "user":
-        exchange = exchange[:-1]  # the completed exchange, as the notes read it
-    if not lays_out_its_own(ctx.user_message_content or "", exchange):
+    if not lays_out_its_own(ctx.user_message_content or "", _exchange(ctx)):
         messages = with_reader_note(messages)
     ctx.prompt_messages = messages
     ctx.verified_subject = None

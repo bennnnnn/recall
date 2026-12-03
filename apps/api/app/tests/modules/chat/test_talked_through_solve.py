@@ -21,9 +21,12 @@ _CIRCUIT = (
     "my hw: a 12 V battery, R1 = 4 ohm in series, then R2 = 6 ohm and R3 = 3 ohm in parallel. "
     "teach me thevenin"
 )
+# The lesson reply before the doubt (aisha#31), as far as the doubt's numbers go: its R_Th
+# worked as 24/10.
 _LESSON = (
     "Take your circuit: a 12 V battery, R1 = 4 Ω in series, then R2 = 6 Ω and R3 = 3 Ω in "
-    "parallel. With R3 as the load, V_Th is the voltage across R2 with R3 removed."
+    "parallel. With R3 as the load, V_Th is the voltage across R2 with R3 removed, and "
+    "$R_{Th} = \\frac{24}{10} = 2.4\\,\\Omega$."
 )
 _COMPLAINT = (
     "ok this is making it worse honestly. where did 3.33 A come from?? and your quiz says the "
@@ -49,6 +52,12 @@ _EXPLAINED = (
     "load. With the load removed no current flows, so $V_{Th} = 10\\,\\text{V}$, and with the "
     "source shorted $R_{Th} = 2\\,\\Omega$. Reattached: $I = \\frac{10}{2+3} = 2\\,\\text{A}$."
 )
+# The doubt's reply as it was saved (aisha#32): the stray 3.33 A and the quiz's 1.2 Ω in it,
+# which the complaint after it quotes.
+_EXPLAINED_SAVED = (
+    f"{_EXPLAINED} Your turn: across the 2 Ω, R_Th is 2 × 3 / (2 + 3) = 1.2 Ω.\n\n"
+    "The verified answer is $3.33\\,\\mathrm{A}$."
+)
 # A maths line with its own equation, asking why the last answer is what it is (review of
 # #2746): aisha#108's data list is the maths reader's to decline, a fix of its own.
 _SOLVED = "solve 2x + 5 = 17"
@@ -62,7 +71,12 @@ _EXPLAIN = TurnDecision(live=False, think=False, subject="physics", follow="expl
 
 CASES = [
     pytest.param(
-        _COMPLAINT, _REDONE, ((_CIRCUIT, _LESSON),), ("9.99", "```simulation"), "7.2", id="aisha-33"
+        _COMPLAINT,
+        _REDONE,
+        ((_CIRCUIT, _LESSON), (_DOUBT, _EXPLAINED_SAVED)),
+        ("9.99", "```simulation"),
+        "7.2",
+        id="aisha-33",
     ),
     pytest.param(_DOUBT, _EXPLAINED, ((_CIRCUIT, _LESSON),), ("3.33",), "", id="aisha-32"),
     pytest.param(_WHY, _WHY_REPLY, ((_SOLVED, _SOLVED_REPLY),), (), "", id="maths-why"),

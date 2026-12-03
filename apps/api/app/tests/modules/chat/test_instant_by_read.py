@@ -137,6 +137,44 @@ async def test_a_new_problem_the_read_takes_for_a_follow_up_keeps_its_check() ->
     assert ctx.verified_subject is _BLOCK
 
 
+_SOLVED = "$2x + 5 = 17$  \n$2x = 12$  \n$x = 6$."
+
+
+@pytest.mark.parametrize(
+    ("chat", "line", "goes"),
+    [
+        # A variant of the last problem is a new one (review of #2746).
+        ([_SOLVED], "explain how to solve 2x + 5 = 21 step by step", False),
+        # A number at a sentence's end is still the reply's: "so R_Th = 2.4.".
+        (["Short the source: so R_Th = 2.4."], "why is R_Th 2.4?", True),
+        # A regenerate: the reply being redone solved this same line; the one before it is
+        # the last reply the line could be about.
+        (
+            ["Plants make sugar from light.", "LINE", "$3x + 4 = 19$, so $x = 5$."],
+            "how do I solve 3x + 4 = 19 step by step?",
+            False,
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_only_a_line_made_of_the_last_reply_s_numbers_loses_its_solve(
+    chat: list[str], line: str, goes: bool
+) -> None:
+    rows = [
+        SimpleNamespace(role="user" if text == "LINE" else "assistant", content=text)
+        for text in chat
+    ]
+    rows = [
+        SimpleNamespace(role=row.role, content=line if row.role == "user" else row.content)
+        for row in rows
+    ]
+    if not any(row.role == "user" for row in rows):
+        rows.append(SimpleNamespace(role="user", content=line))
+    ctx = _turn(_read(follow="explain"), user_message_content=line, recent_messages=rows)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert (ctx.verified_subject is None) is goes
+
+
 @pytest.mark.asyncio
 async def test_a_lesson_s_line_gets_no_scan_layout_note_back() -> None:
     """A lesson lays out its own sections: the note was never there to give back."""
