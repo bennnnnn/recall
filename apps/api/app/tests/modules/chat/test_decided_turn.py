@@ -37,6 +37,7 @@ from app.modules.chat.prompt_constants.conversation import (
 )
 from app.modules.chat.prompt_constants.lesson_flow import (
     LESSON_ASIDE_NOTE,
+    lesson_judge_contract,
     lesson_next_contract,
     lesson_retry_contract,
 )
@@ -939,6 +940,8 @@ async def test_an_answer_to_the_card_is_graded_by_the_server(
     # judges.
     wrong = pick in ("a", "c")
     expected = lesson_retry_contract(2) if wrong else lesson_next_contract(2)
+    if pick == "other":
+        expected = lesson_judge_contract(2)
     assert any(m["content"] == expected for m in ctx.prompt_messages)
     assert ("read.lesson_retry" in trace.prompt_rules) is wrong
 

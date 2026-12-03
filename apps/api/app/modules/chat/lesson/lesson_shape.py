@@ -214,7 +214,7 @@ async def hold_lesson(
     practice = await lesson_practice(state) if asks else None
     if not quizzed and practice is None:
         return text
-    if by_words and not titled and (practice is None or not practice.teaches):
+    if by_words and not titled and practice is not None and not practice.teaches:
         return text
     if not titled:
         topic = lesson_topic(state.ctx.user_message_content) or (practice and practice.topic)

@@ -114,15 +114,34 @@ def lesson_next_contract(number: int, *, words: bool = False) -> str:
 LESSON_RETRY_OPENING = "The learner's answer to the card of Lesson "
 
 
+def _retry(number: int) -> str:
+    return (
+        f'Open with "Not quite" and the one fix in 1 to 3 sentences, then the same title '
+        f"`### Lesson {number}: <its topic>`, the idea again in other words with a fresh tiny "
+        "example, and an unnumbered `### Your turn` heading holding one new ```quiz card on "
+        f"the same idea with new values. Teach nothing new and preview nothing: Lesson "
+        f"{number + 1} comes once they get one right. Never ask whether to try again, and "
+        "never end on a question."
+    )
+
+
 def lesson_retry_contract(number: int) -> str:
     """What the reply holds when the message answers Lesson ``number``'s card wrongly."""
+    return f"{LESSON_RETRY_OPENING}{number} is wrong. {_retry(number)}"
+
+
+def lesson_judge_contract(number: int, *, words: bool = False) -> str:
+    """What the reply holds when the message answers Lesson ``number``'s card with a value
+    none of its options is: right when it means the right one, else tried again. Read back
+    as the retry is (``lesson_layout``): either way the reply is a titled lesson with a card."""
+    nxt = number + 1
+    sections = _NEXT_WORDS if words else _NEXT_SECTIONS
     return (
-        f'{LESSON_RETRY_OPENING}{number} is wrong. Open with "Not quite" and the one fix in '
-        f"1 to 3 sentences, then the same title `### Lesson {number}: <its topic>`, the idea "
-        "again in other words with a fresh tiny example, and an unnumbered `### Your turn` "
-        "heading holding one new ```quiz card on the same idea with new values. Teach "
-        f"nothing new and preview nothing: Lesson {number + 1} comes once they get one right. "
-        "Never ask whether to try again, and never end on a question."
+        f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right one "
+        '(the same value, rounded or reworded), open with "Correct! 🎉" and why in one '
+        f"sentence, then teach Lesson {nxt}: the title `### Lesson {nxt}: <topic>`, "
+        f"{sections}, an unnumbered `### Your turn` heading holding one new ```quiz card, and "
+        f"one sentence previewing the next lesson. If it does not, it is wrong: {_retry(number)}"
     )
 
 

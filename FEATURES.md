@@ -246,7 +246,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `modules/chat/prompt_constants/teaching.py` and `lesson_flow.py`, the shape restated beside
   the message. The server holds the parts the app reads (`modules/chat/lesson/lesson_shape.py`): a
   lesson the model wrote without its title or card gets `### Lesson N: <topic>` (N one past
-  the chat's highest lesson) and a `quiz` card written from the lesson by a cheap model; an
+  the chat's highest lesson) and a `quiz` card written from the lesson by a cheap model,
+  save a walkthrough found by its words alone that the card's call reads as no lesson
+  (“good first cars that dont break down a lot”, maya#70), which stays as written; an
   outline gets bold topic names, its topics when it only asked about the level, and its
   question last. “I'm stuck on X” teaches a subject, never a thing of the user's own (“I
   don't understand the error”, “the email my landlord sent”). Procedures (“teach me how to
