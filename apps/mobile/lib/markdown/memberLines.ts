@@ -20,7 +20,14 @@ const MARGIN_BULLET = /^[-*+][ \t]+\S/;
 const INDENTED = /^( {2,}|\t+)(\S.*)$/;
 const NOT_A_MEMBER = /^(?:[0-9]{1,3}[.)][ \t]|[-*+][ \t]|\||>|\$\$|\\\[)/;
 // Inline maths with a TeX command inside dollars: PHP's "$user_id" or "$HOME" has none.
-const TYPESET_MATHS = /\$[^$\n]*\\[A-Za-z][^$\n]*\$/;
+const MATH_SPAN = /\$([^$\n]*)\$/g;
+const TEX_COMMAND = /\\[A-Za-z]/;
+
+/** A maths span on `line` holds a TeX command (spans read once each: linear). */
+function typeset(line: string): boolean {
+  for (const span of line.matchAll(MATH_SPAN)) if (TEX_COMMAND.test(span[1]!)) return true;
+  return false;
+}
 const CODE_INDENT = /^(?: {4,}|\t)/;
 // An item whose own line stops mid-sentence, on a word or a comma: the indented lines under
 // it go on with the sentence, so only a formula among them is a member.
@@ -57,7 +64,7 @@ function member(line: string, above: string, owner: Item | null): string | null 
 function formulaBlock(lines: string[], start: number, display: boolean[]): number {
   let end = start;
   while (end < lines.length && lines[end]!.trim() && CODE_INDENT.test(lines[end]!)) {
-    if (display[end] || !TYPESET_MATHS.test(lines[end]!)) return start;
+    if (display[end] || !typeset(lines[end]!)) return start;
     end += 1;
   }
   return end;

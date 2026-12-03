@@ -33,7 +33,8 @@ _INDENTED = re.compile(r"^(?P<indent> {2,}|\t+)(?P<body>\S.*)$")
 _NOT_A_MEMBER = re.compile(r"^(?:[0-9]{1,3}[.)][ \t]|[-*+][ \t]|\||>|\$\$|\\\[)")
 # Inline maths with a TeX command inside dollars ("$mg\\sin\\theta$"): PHP's "$user_id" or a
 # shell's "$HOME" has none.
-_TYPESET_MATHS = re.compile(r"\$[^$\n]*\\[A-Za-z][^$\n]*\$")
+_MATH_SPAN = re.compile(r"\$([^$\n]*)\$")
+_TEX_COMMAND = re.compile(r"\\[A-Za-z]")
 _CODE_INDENT = re.compile(r"^(?: {4,}|\t)")
 # An item whose own line stops mid-sentence, on a word or a comma: the indented lines under
 # it go on with the sentence ("1. It's a" then "   **linear equation**"), so only a formula
@@ -75,11 +76,16 @@ def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
     return f"{_member_indent(owner)}- {indented.group('body')}"
 
 
+def _typeset(line: str) -> bool:
+    """A maths span on ``line`` holds a TeX command (spans read once each: linear)."""
+    return any(_TEX_COMMAND.search(span) for span in _MATH_SPAN.findall(line))
+
+
 def _formula_block(lines: list[str], start: int, display: list[bool]) -> int:
     """The end of the indented block at ``start`` when every line holds typeset maths."""
     end = start
     while end < len(lines) and lines[end].strip() and _CODE_INDENT.match(lines[end]):
-        if display[end] or _TYPESET_MATHS.search(lines[end]) is None:
+        if display[end] or not _typeset(lines[end]):
             return start
         end += 1
     return end
