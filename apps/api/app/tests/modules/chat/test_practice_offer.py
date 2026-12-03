@@ -94,3 +94,29 @@ def test_yes_to_another_offer_stays_accept() -> None:
 )
 def test_practises_is_a_school_subject_s(follow: str, subject: str, expected: bool) -> None:
     assert practises(_read(follow, subject)) is expected
+
+
+@pytest.mark.parametrize(
+    ("explanation", "answer", "fixed"),
+    [
+        # Physics QA round 2: 0.5 * 15 * 3 marked 45 m, an option of 22.5 m beside it.
+        ("s = 0.5 * (15 + 0) * 3 = 45 m", 0, "s = 0.5 * (15 + 0) * 3 = 22.5 m"),
+        # Arithmetic that holds, to the places it is written to: as written.
+        ("s = 0.5 * (20 + 0) * 4.5 = 45 m", 1, None),
+        ("n = 45 / 18.015 ≈ 2.5 mol", 1, None),
+        # No arithmetic, or no option that holds the worked value: as written.
+        ("Halve the sum of the speeds and multiply by the time.", 1, None),
+        ("s = 0.5 * (15 + 0) * 5 = 45 m", 1, None),
+    ],
+)
+def test_a_practice_card_marks_the_value_its_arithmetic_reaches(
+    explanation: str, answer: int, fixed: str | None
+) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    card = {"options": ["22.5 m", "45 m", "30 m", "60 m"], "answer": 1, "explanation": explanation}
+    held = held_arithmetic(card)
+    if fixed is None:
+        assert held is None
+    else:
+        assert held is not None and held["answer"] == answer and held["explanation"] == fixed

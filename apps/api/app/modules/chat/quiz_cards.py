@@ -23,6 +23,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from app.modules.chat.quiz_arithmetic import held_arithmetic
 from app.services.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
 QUIZ_LANG = "quiz"
@@ -222,7 +223,8 @@ def _repaired(card: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def repair_quiz_fences(text: str) -> str:
-    """Each quiz card with its answer set to the one its explanation reaches."""
+    """Each quiz card with its answer set to the one its explanation reaches, and to the
+    value its arithmetic reaches (``quiz_arithmetic``)."""
     if f"```{QUIZ_LANG}" not in text:
         return text
 
@@ -232,7 +234,11 @@ def repair_quiz_fences(text: str) -> str:
             card = json.loads(body)
         except ValueError:
             return original
-        fixed = _repaired(card) if isinstance(card, dict) else None
+        if not isinstance(card, dict):
+            return original
+        settled = _repaired(card) or card
+        # Its arithmetic held too: the option its own working reaches (``quiz_arithmetic``).
+        fixed = held_arithmetic(settled) or (settled if settled is not card else None)
         if fixed is None:
             return original
         closer = text[fence.body_end : block_end(text, fence)]

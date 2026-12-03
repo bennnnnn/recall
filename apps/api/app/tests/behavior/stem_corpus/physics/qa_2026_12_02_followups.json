@@ -1,0 +1,62 @@
+[
+ {
+  "id": "qa1202-fu-01",
+  "area": "qa_2026_12_02_followup",
+  "prompt": "What is the kinetic energy of a 3.0 kg ball moving at 4.0 m/s?",
+  "expect": "answer",
+  "answers": [
+   [
+    24.0,
+    "J"
+   ]
+  ],
+  "note": "u06: the server's answer ends on its offer of a similar problem (practice_offer)"
+ },
+ {
+  "id": "qa1202-fu-02",
+  "area": "qa_2026_12_02_followup",
+  "prompt": "yes",
+  "expect": "explain",
+  "history": [
+   [
+    "user",
+    "What is the kinetic energy of a 3.0 kg ball moving at 4.0 m/s?"
+   ],
+   [
+    "assistant",
+    "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "u06: a yes to the offer is practice, never the kinetic energy worked again nor \"You're welcome\""
+ },
+ {
+  "id": "qa1202-fu-03",
+  "area": "qa_2026_12_02_followup",
+  "prompt": "A car moving at 20 m/s brakes uniformly to a stop in 4.0 s. How far does it travel while braking?",
+  "expect": "answer",
+  "answers": [
+   [
+    40.0,
+    "m"
+   ]
+  ],
+  "note": "u05's problem"
+ },
+ {
+  "id": "qa1202-fu-04",
+  "area": "qa_2026_12_02_followup",
+  "prompt": "give me a similar one to practise",
+  "expect": "explain",
+  "history": [
+   [
+    "user",
+    "A car moving at 20 m/s brakes uniformly to a stop in 4.0 s. How far does it travel while braking?"
+   ],
+   [
+    "assistant",
+    "**Answer**\n\n```answer\nverified: true\n40\\,\\mathrm{m}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "u05: a practice card, the earlier braking distance never solved again or drawn under it"
+ }
+]
