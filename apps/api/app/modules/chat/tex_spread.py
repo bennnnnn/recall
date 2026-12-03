@@ -17,6 +17,7 @@ import math
 from collections.abc import Callable
 
 from app.modules.chat.tex_arithmetic import CALLS, CONSTANTS, evaluate, in_domain, power
+from app.modules.chat.working_numbers import half_last_place
 
 Range = tuple[float, float]
 
@@ -44,7 +45,7 @@ def half_place(number: str) -> float:
     """Half the last place a number is written to: "4.82" → 0.005, "1.6e-19" → 5e-21."""
     mantissa, _e, power_text = number.lower().partition("e")
     decimals = len(mantissa.partition(".")[2])
-    return 0.5 * 10.0 ** (int(power_text or 0) - decimals)
+    return half_last_place(decimals - int(power_text or 0))
 
 
 def _walk(
