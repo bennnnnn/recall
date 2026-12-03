@@ -22,7 +22,7 @@ from app.modules.chat.maths_marks import unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
 from app.modules.chat.working_check import is_worked_solution
-from app.modules.chat.working_pass import checked_working
+from app.modules.chat.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import writes_decimal_comma
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.answer_fence import (
@@ -333,15 +333,21 @@ async def check_working(state: FinalizeState) -> str:
         return text
     school = school_question(ctx)
     worked = is_worked_solution(text, school=school)
-    if not (ctx.solver_unverified is True or worked or boxes_its_answer(text)):
-        return text
     question = ctx.user_message_content or ""
-    job = functools.partial(
-        checked_working,
-        school=school,
-        laid_out=getattr(ctx, "worked", None) is not None,
-        decimal_comma=reply_writes_decimal_comma(ctx),
-    )
+    job: Callable[[str, str], str]
+    if ctx.solver_unverified is True or worked or boxes_its_answer(text):
+        job = functools.partial(
+            checked_working,
+            school=school,
+            laid_out=getattr(ctx, "worked", None) is not None,
+            decimal_comma=reply_writes_decimal_comma(ctx),
+        )
+    elif school:
+        # A school reply with no working of its own (an explanation, "I don't get why it
+        # works"): its sums, in maths or in its sentences, are still held to their values.
+        job = checked_sums
+    else:
+        return text
     if sympy_executor.get_sympy_executor().can_start_now() is False:
         return job(text, question)
     try:

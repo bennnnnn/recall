@@ -338,7 +338,9 @@ Maths, physics and chemistry share one contract for a reply the model works out 
 
 The server then recomputes the working (`modules/chat/working_check.py`):
 - **What it checks:** every `$...$` equality whose two sides are plain numbers once units are
-  dropped, on unverified STEM turns and on any worked solution: roots of any degree, sin, cos
+  dropped, and every sum written in a sentence ("16.0 ÷ 5 = 3.21 m/s²", `prose_arithmetic.py`),
+  on unverified STEM turns and on any worked solution; on a school reply with no working of
+  its own (an explanation) only these sums, with no card landed (`working_pass.checked_sums`): roots of any degree, sin, cos
   and tan of degrees or radians, ln and log, e, π, powers of ten, and both roots of a ±.
   When a line writes a piece of the line before as a number (the root in
   `\frac{14.339 + 33.11}{9.81}`), that piece is held on its own (`working_align.py`).
@@ -348,7 +350,9 @@ The server then recomputes the working (`modules/chat/working_check.py`):
 - **What it does:** the wrong number is written again to its value, to the places it was
   shown with, and the lines after it that use that number, say it again or give it in a
   sentence with its unit take the right one; then the working is read again, so a result
-  built on it and the answer follow (`working_fix.py`). A number written before the slip is
+  built on it and the answer follow (`working_fix.py`); a sum in a sentence written as it
+  is read is carried into, one rewritten to be read (`5.66²`, `√98`) is not, and a slip
+  still written there is named. A number written before the slip is
   a given and is not carried; a short number ("38") is carried only to its restatements. A
   step that cannot be put right in place (two exact forms that differ) gets one line under
   the reply, "Check this step: …", and nothing after it is changed.
