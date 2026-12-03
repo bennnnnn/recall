@@ -314,10 +314,12 @@ PLACE_QUESTION: Mapping[str, dict[str, Any]] = MappingProxyType(
         "place": {
             "type": "noul",
             "instructions": (
-                "Does the user's last message, or the conversation before it, name the place "
-                "its answer is about, in any spelling or case: a city, state, country, "
-                "neighbourhood, street, postcode or venue? Not near me, nearby, here, around "
-                "me, my area or close by with no place named."
+                "Does the user's last message name the place its answer is about, in any "
+                "spelling or case (a city, state, country, neighbourhood, street, postcode or "
+                "venue), or point back with there or that place to one the conversation named? "
+                "Near me, nearby, here, around me, close by, my area and where am I mean where "
+                "the user is now: not a named place, whatever places the conversation "
+                "mentioned."
             ),
         }
     }
@@ -569,10 +571,10 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names), and with ``lesson`` the questions about the last reply's
-    cards (``lesson_questions``), go in calls of their own begun beside it: the
-    Decider weighs one call's questions together. Each ends when the read does, whatever ends it (an answer,
-    a failure, the reply's wait, a Stop)."""
+    ``ask_steps`` the layout questions (steps, names, place), and with ``lesson`` the
+    questions about the last reply's cards (``lesson_questions``), go in calls of their own
+    begun beside it: the Decider weighs one call's questions together. Each ends when the read
+    does, whatever ends it (an answer, a failure, the reply's wait, a Stop)."""
     from app.gateways.decider_gateway import decide
     from app.gateways.llm_spend import meter_reported_cost
 

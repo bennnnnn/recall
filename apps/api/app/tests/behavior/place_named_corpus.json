@@ -4,7 +4,7 @@
  {"id": "named-03", "named": true, "prompt": "i literally said east point. east point GA", "history": [["user", "where can i get a cheap oil change, like saturday morning"], ["assistant", "I don't have your location yet. Tell me the city."]]},
  {"id": "named-04", "named": true, "prompt": "taco spots near tempe"},
  {"id": "named-05", "named": true, "prompt": "good coffee shops around capitol hill seattle"},
- {"id": "named-06", "named": true, "prompt": "any good hikes nearby?", "history": [["user", "im visiting denver next week"], ["assistant", "Nice! Denver is great in winter."]]},
+ {"id": "near-16", "named": false, "prompt": "any good hikes nearby?", "history": [["user", "im visiting denver next week"], ["assistant", "Nice! Denver is great in winter."]]},
  {"id": "named-07", "named": true, "prompt": "cheap hotels near the airport in addis"},
  {"id": "named-08", "named": true, "prompt": "whats open late near asu"},
  {"id": "named-09", "named": true, "prompt": "pharmacies in bole open now"},
@@ -23,6 +23,9 @@
  {"id": "near-10", "named": false, "prompt": "where's the closest Walmart"},
  {"id": "near-11", "named": false, "prompt": "farmacias cerca de mí"},
  {"id": "near-12", "named": false, "prompt": "what's open right now around me"},
+ {"id": "near-13", "named": false, "prompt": "coffee shops near me", "history": [["user", "i grew up in boston"], ["assistant", "Boston is a great city to grow up in."]]},
+ {"id": "near-14", "named": false, "prompt": "where am I?", "history": [["user", "im visiting denver next week"], ["assistant", "Nice! Denver is great in winter."]]},
+ {"id": "near-15", "named": false, "prompt": "any good tacos around here?", "history": [["user", "my mom lives in el paso"], ["assistant", "That's a long way from you!"]]},
  {"id": "hold-named-01", "named": true, "holdout": true, "prompt": "best bbq in kansas city?"},
  {"id": "hold-named-02", "named": true, "holdout": true, "prompt": "laundromats near west end atlanta"},
  {"id": "hold-named-03", "named": true, "holdout": true, "prompt": "things to do in columbus this weekend"},
@@ -38,5 +41,7 @@
  {"id": "hold-near-05", "named": false, "holdout": true, "prompt": "where can i get my nails done close to me"},
  {"id": "hold-near-06", "named": false, "holdout": true, "prompt": "any good sushi spots near me?", "history": [["user", "i love japanese food"], ["assistant", "Same! Ramen or sushi?"]]},
  {"id": "hold-near-07", "named": false, "holdout": true, "prompt": "what's the nearest Apple store"},
- {"id": "hold-near-08", "named": false, "holdout": true, "prompt": "gyms in my neighborhood"}
+ {"id": "hold-near-08", "named": false, "holdout": true, "prompt": "gyms in my neighborhood"},
+ {"id": "hold-near-09", "named": false, "holdout": true, "prompt": "pharmacy near me open now", "history": [["user", "my sister just moved to chicago"], ["assistant", "Exciting! How is she liking it?"]]},
+ {"id": "hold-near-10", "named": false, "holdout": true, "prompt": "where am i right now", "history": [["user", "flying to lisbon on friday"], ["assistant", "Have a great trip!"]]}
 ]
