@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 
 from app.modules.money.catalog import product
 from app.modules.money.note import market_note, said_before
@@ -98,6 +99,16 @@ def test_a_note_for_reference_is_said_once_a_chat() -> None:
     # Another average is another note.
     mortgage = market_note(_worked(amount=300000, rate=6), average(), 2.0)
     assert mortgage is not None and not said_before(mortgage, earlier)
+
+
+def test_a_changed_average_is_said_again() -> None:
+    """Review of #2750: next day's 0.41% would have been left unsaid beside yesterday's
+    0.37%, while the card's marker showed the new one."""
+    first = market_note(_savings(deposit=150, rate=4, years=2), _savings_average(), 2.0)
+    newer = replace(_savings_average(), value=0.41, as_of=date(2026, 10, 23))
+    again = market_note(_savings(deposit=150, rate=4, years=2), newer, 2.0)
+    assert first is not None and again is not None
+    assert not said_before(again, [first])
 
 
 def test_a_note_about_this_turns_rate_is_said_every_time() -> None:

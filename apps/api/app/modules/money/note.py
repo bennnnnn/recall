@@ -139,5 +139,6 @@ def said_before(note: str, earlier: Sequence[str]) -> bool:
     this turn's numbers."""
     if not note.startswith(_FOR_REFERENCE):
         return False
-    head = note.split(" is ", 1)[0]
+    # The average, its level and its date: a changed average is said again.
+    head = note.split(" ([", 1)[0]
     return any(head in reply for reply in earlier)
