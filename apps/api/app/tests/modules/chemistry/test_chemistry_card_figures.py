@@ -94,3 +94,40 @@ def test_a_change_far_from_a_given_is_no_correction_of_it() -> None:
     precision = card_precision(question, 1.33333, 5, "atm")
     assert precision is not None
     assert number_latex(1.33333, precision) == "1.3"
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # Hess's law with the card in kJ and the givens in kJ/mol: still their sum.
+        ("ΔHf: CH4 −74.8, CO2 −393.5, H2O(l) −285.8 kJ/mol. ΔH?", -890.3, 1, "kJ", "-890.3"),
+        # A sum that cancels to a sliver of its terms is a coincidence, never the sum.
+        (
+            "Dissolve 5.22 g of A and 24.9 g of B in 100 g of water. Mass of C?",
+            4.8226,
+            2,
+            "g",
+            "4.82",
+        ),
+        # "25 degrees C" is 298 K, three figures: 745 mmHg and 0.500 g keep three.
+        ("0.500 g at 25 degrees C and 745 mmHg in 0.255 L. Molar mass?", 48.92, 2, "", "48.9"),
+        # 0.34 V and −0.76 V make 1.10 V: their places, never two figures' 1.1 V.
+        ("E°(Cu2+/Cu) = +0.34 V and E°(Zn2+/Zn) = −0.76 V. E°cell?", 1.1, 2, "V", "1.10"),
+    ],
+)
+def test_the_review_s_cases(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown
+
+
+def test_a_ph_is_no_measured_figure() -> None:
+    assert [given.value for given in stated_values("pH 3.50, a volume of 250.0 mL")] == [250.0]
+
+
+def test_a_celsius_reading_counts_its_kelvin_figures() -> None:
+    """25.0 °C is 298.2 K, four figures: with 1.000 L the card keeps four, never three."""
+    precision = card_precision("1.000 L of gas at 25.0 °C. Find something.", 12.3456, 4, "")
+    assert precision is not None and precision.figures == 4

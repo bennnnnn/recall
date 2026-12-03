@@ -58,7 +58,15 @@ _SIGN = str.maketrans({"−": "-"})
 _MOST_TERMS = 6
 _TIMES = (0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0, -4.0, 0.5, -0.5)
 _CELSIUS = "°C"
+_TEMPERATURE = "[temperature]^1"
+# A temperature in kelvin is read as written; any other ("25 °C", "25 degrees C") is Celsius.
+_KELVIN = frozenset({"K", "kelvin", "kelvins"})
+# A sum that cancels down to under a twentieth of its largest term is a coincidence of the
+# numbers ("5.22 + 4 x 24.9 - 100" for 4.82 g), never the question's sum (review of #2706).
+_LEAST_SHARE = 0.05
 _ONE = "1"
+# A pH, pOH or pK just before a value: a logarithm, whose places are its precision.
+_LOGARITHM = re.compile(r"\bp(?:H|OH|K[ab]?)\s*(?:=|of|is)?\s*$")
 _MOST_EXPONENT = 300
 # How near a stated value a card is to be that value corrected by a small term (a Nernst
 # potential's logarithm): within a tenth of it. A gas compressed from 2.0 L to 1.5 L moves
@@ -126,8 +134,8 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             continue
         literal = read[given.start : given.end].lstrip("+-")
         if given.dimension is None:
-            if given.unit or "." not in literal:
-                continue  # a count, or a unit the table does not know
+            if given.unit or "." not in literal or _LOGARITHM.search(read, 0, given.start):
+                continue  # a count, a unit the table does not know, or a pH's decimals
             found.append(
                 (given.start, Stated(given.value, figures_of(literal), decimals_of(literal)))
             )
@@ -136,7 +144,7 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
         figures = (
             kelvin_figures(given.value + CELSIUS_OFFSET_K, literal)
-            if given.unit == _CELSIUS
+            if given.dimension == _TEMPERATURE and given.unit not in _KELVIN
             else figures_of(literal)
         )
         stated = Stated(given.value, figures, decimals_of(literal), given.unit)
@@ -144,15 +152,16 @@ def stated_values(text: str) -> tuple[Stated, ...]:
     return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)
 
 
-def _sums(values: Sequence[Stated]) -> list[tuple[float, int, int]]:
+def _sums(values: Sequence[Stated]) -> list[tuple[float, int, int, float]]:
     """Every sum of ``values`` each taken some of ``_TIMES``: the sum, how many terms it
-    has, and the fewest decimal places among them."""
-    out: list[tuple[float, int, int]] = []
+    has, the fewest decimal places among them and its largest term."""
+    out: list[tuple[float, int, int, float]] = []
     for times in itertools.product(_TIMES, repeat=len(values)):
-        used = [stated for stated, k in zip(values, times, strict=True) if k]
-        total = math.fsum(k * stated.value for stated, k in zip(values, times, strict=True))
-        places = min((stated.decimals for stated in used), default=99)
-        out.append((total, len(used), places))
+        used = [(stated, k) for stated, k in zip(values, times, strict=True) if k]
+        total = math.fsum(k * stated.value for stated, k in used)
+        places = min((stated.decimals for stated, _k in used), default=99)
+        largest = max((abs(k * stated.value) for stated, k in used), default=0.0)
+        out.append((total, len(used), places, largest))
     return out
 
 
@@ -161,13 +170,13 @@ def _sum_places(values: Sequence[Stated], target: float, slack: float) -> int | 
     middle: each half's sums, the second sorted and searched for what the first lacks."""
     half = len(values) // 2
     first, second = _sums(values[:half]), sorted(_sums(values[half:]))
-    keys = [total for total, _terms, _places in second]
+    keys = [total for total, _terms, _places, _largest in second]
     best: int | None = None
-    for total, terms, places in first:
+    for total, terms, places, largest in first:
         at = bisect.bisect_left(keys, target - total - slack)
         while at < len(second) and second[at][0] <= target - total + slack:
-            _other, more, fewest = second[at]
-            if terms + more >= 2:
+            _other, more, fewest, larger = second[at]
+            if terms + more >= 2 and abs(target) >= _LEAST_SHARE * max(largest, larger):
                 shown = min(places, fewest)
                 best = shown if best is None else max(best, shown)
             at += 1
@@ -178,6 +187,12 @@ def _in_unit(unit: str) -> str | None:
     """The unit table's spelling of a card's ``unit``; None for one it does not read whole."""
     read = CHEMISTRY_UNITS.at(unit, 0) if unit else None
     return read[0] if read is not None and len(read[0]) == len(unit) else None
+
+
+def _per_reaction(unit: str) -> str:
+    """An enthalpy's unit as a sum of them reads it: Hess's law takes kJ/mol of each
+    species, times its coefficient, to the reaction's kJ."""
+    return unit.removesuffix("/mol")
 
 
 def _corrected_places(stated: Iterable[Stated], value: float, unit: str) -> int | None:
@@ -216,7 +231,11 @@ def card_precision(question: str, value: float, places: int, unit: str = "") -> 
     slack = 0.5 * 10.0 ** (-places) + 1e-9 * abs(value)
     spelled = _in_unit(unit)
     # The terms of a sum are values in the card's own unit, each written in it.
-    terms = [given for given in stated if spelled is not None and given.unit == spelled]
+    terms = [
+        given
+        for given in stated
+        if spelled is not None and _per_reaction(given.unit) == _per_reaction(spelled)
+    ]
     if 2 <= len(terms) <= _MOST_TERMS:
         found = _sum_places(terms, value, slack)
         if found is not None:

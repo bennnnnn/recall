@@ -267,6 +267,25 @@ def test_asking_for_the_data_s_figures_gives_them() -> None:
     assert format_card_numbers(state).endswith(_card("m = 14.3\\,\\mathrm{g}"))  # type: ignore[arg-type]
 
 
+def test_a_model_card_is_never_padded_past_its_working() -> None:
+    """A working of 3.0 g is no 3.000 g, whatever the data's four figures (review)."""
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "$m = 3.0\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 3\\,\\mathrm{g}")
+    state = _state(reply, "What is the mass of 1.000 mol of X?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert "3.000" not in format_card_numbers(state)  # type: ignore[arg-type]
+
+
+def test_a_question_with_a_decimal_comma_keeps_the_rule() -> None:
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "$m = 14.297\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 14.30\\,\\mathrm{g}")
+    state = _state(reply, "Quelle masse de Fe2O3 se forme à partir de 10,0 g de fer ?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(_card("m = 14.30\\,\\mathrm{g}"))  # type: ignore[arg-type]
+
+
 def test_a_model_card_with_no_working_is_never_padded() -> None:
     """58.4 g of 1.000 mol NaCl is no 58.40 g: the true 58.44 says otherwise (review)."""
     from app.modules.chat.card_numbers import format_card_numbers

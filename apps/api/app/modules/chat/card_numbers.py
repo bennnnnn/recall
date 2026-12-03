@@ -78,6 +78,8 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 ROUNDED_TO = re.compile(r"\\approx(?![A-Za-z])|≈")
 
 
+# A decimal comma between digits: "10,0 g", "25,0 °C".
+_DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
 # subject; None for the rule's.
 OwnPrecision = Callable[[float, int, str], Precision | None]
@@ -102,6 +104,8 @@ def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision |
         return None
     fence = subject_adapter(name).fence
     question = state.ctx.user_message_content or ""
+    if _DECIMAL_COMMA.search(question):
+        return None  # "10,0 g": the subject reads no number written with a decimal comma
     return lambda value, places, unit: fence.card_precision(question, value, places, unit)
 
 
@@ -183,18 +187,17 @@ def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None
     number = read.numbers[0]
     if number.places is None:
         return None
-    worked = _unrounded(number, above)
-    precision = own(float((worked or number).value), max(number.places, 0), number.unit)
-    if precision is None or worked is not None:
-        return precision
-    # Nothing above works the value out further: the card is never padded past the figures
-    # it wrote (58.4 g is no 58.40 g, the true 58.44 says otherwise; review of #2706).
-    return _no_padding(precision, number)
+    known = _unrounded(number, above) or number
+    precision = own(float(known.value), max(number.places, 0), number.unit)
+    # The card is never padded past the figures its working (or, with none, the card itself)
+    # knows: 58.4 g is no 58.40 g, the true 58.44 says otherwise, and a working of 3.0 g no
+    # 3.000 g (review of #2706).
+    return None if precision is None else _no_padding(precision, known)
 
 
 def _no_padding(precision: Precision, number: Number) -> Precision:
     """``precision``, showing no more figures or places than ``number`` was written to."""
-    places = number.places if number.places is not None else 0
+    places = number.places or 0
     if precision.places >= 0:
         return Precision(places=min(precision.places, max(places, 0)))
     written = len(round_places(number.value, places).as_tuple().digits)
