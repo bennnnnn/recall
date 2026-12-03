@@ -16,6 +16,7 @@ from typing import Any
 
 from app.modules.chat.clarify_turn import clarify_reply_hint
 from app.modules.chat.continuation_subject import exchange_pairs
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt.prompt_repeats import without_part as _without
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.conversation import NO_RECAP_NOTE, OWN_MISTAKE_HINT
@@ -61,7 +62,7 @@ def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str 
     recap = NO_RECAP_NOTE if after_reply and not lesson_like else None
     # A lesson lays out its own sections; every other reply is written to be scanned, the
     # answer after a clarify card too ("best laptop for me?", then the picks).
-    reader = None if lesson or teaching else READER_NOTE
+    reader = None if lays_out_its_own(query, exchange) else READER_NOTE
     notes = (
         shared_numbers_hint(query),
         # The problem's values, then what the message asks of them nearer it.
@@ -79,6 +80,22 @@ def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str 
         language,
     )
     return [note for note in notes if note]
+
+
+def lays_out_its_own(query: str, exchange: list[Any]) -> bool:
+    """A lesson's step, an outline awaiting a pick, or a lesson asked for: it lays out its own
+    sections, with no scan-layout note."""
+    return _in_lesson(exchange) or teaching_of(query)
+
+
+def with_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """``messages`` with the scan-layout note again, beside the user's line, when a verified
+    solve's turn took it away and the solve then went (``decision.instant_by_read``)."""
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, str) and READER_NOTE in content:
+            return messages
+    return inject_before_last_user(messages, READER_NOTE)
 
 
 def without_reader_note(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:

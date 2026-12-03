@@ -12,6 +12,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat.decision.instant_by_read import instant_reply_by_read
 from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.web_search import LOCATION_ASK_OPENING
 from app.services.solving import VerifiedSolveBlock
 
@@ -36,7 +37,15 @@ def _ctx(
     verified: object = None,
     **fields: Any,
 ) -> Any:
-    turn = {"followup_problem": None, "prior_count": 0, "prompt_messages": [], **fields}
+    turn = {
+        "followup_problem": None,
+        "prior_count": 0,
+        "prompt_messages": [],
+        "recent_messages": [],
+        "user_message_content": "",
+        "solve_set_aside": False,
+        **fields,
+    }
     return SimpleNamespace(instant_reply=reply, live_read=read, verified_subject=verified, **turn)
 
 
@@ -89,11 +98,50 @@ _PROMPT = [
 @pytest.mark.asyncio
 async def test_a_solve_of_a_line_about_the_last_reply_goes(follow: str) -> None:
     """A line about the last reply is no new problem: its solve goes, card, pictures and the
-    block that told the reply its result."""
+    result told to the reply. Its subject's policy stays, the scan-layout note the solve took
+    away comes back, and the tool loop does not solve the line again (review of #2746)."""
     ctx = _ctx(None, _read(follow=follow), _BLOCK, prior_count=6, prompt_messages=list(_PROMPT))
     await instant_reply_by_read(ctx, _SETTINGS)
-    assert ctx.verified_subject is None
-    assert [m["content"] for m in ctx.prompt_messages] == ["Rules.", _PROMPT[2]["content"]]
+    assert ctx.verified_subject is None and ctx.solve_set_aside is True
+    contents = [m["content"] for m in ctx.prompt_messages]
+    assert contents == ["Rules.", "Policy.", READER_NOTE, _PROMPT[2]["content"]]
+
+
+@pytest.mark.asyncio
+async def test_a_lesson_s_line_gets_no_scan_layout_note_back() -> None:
+    """A lesson lays out its own sections: the note was never there to give back."""
+    lesson = [
+        SimpleNamespace(role="assistant", content="### Lesson 1: Thevenin\n\nWhich is it, a or b?"),
+        SimpleNamespace(role="user", content="wouldnt V_th just be 10 V?"),
+    ]
+    ctx = _ctx(
+        None,
+        _read(follow="explain"),
+        _BLOCK,
+        prior_count=6,
+        prompt_messages=list(_PROMPT),
+        recent_messages=lesson,
+        user_message_content="wouldnt V_th just be 10 V?",
+    )
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert READER_NOTE not in [m["content"] for m in ctx.prompt_messages]
+
+
+def test_a_solve_set_aside_is_not_offered_to_the_tool_loop() -> None:
+    from app.modules.chat.transport.stream_paths import _LoopGate
+
+    turn = SimpleNamespace(
+        user_message_content="wait, why does 2x + 5 = 17 give x = 6?",
+        lightweight_turn=False,
+        instant_reply=None,
+        verified_subject=None,
+        search_sources=[],
+        solve_timed_out=False,
+        photo_missed=False,
+        picture_declined=False,
+        solve_set_aside=True,
+    )
+    assert "sympy" in _LoopGate.of(turn).skip_tools  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(

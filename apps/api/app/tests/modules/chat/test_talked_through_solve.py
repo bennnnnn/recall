@@ -5,7 +5,8 @@ A Thévenin lesson went wrong, and the student's complaints were solved as probl
 3.33 A come from?? … the answer is 3 ohm" as V = IR (a checked 9.99 V card and a circuit of
 3.33 A through 3 Ω under the reply's right 7.2 V and 2.4 Ω), and "wouldnt V_th just be 10 V?"
 as I = V / R ("The verified answer is 3.33 A"). In another chat "x = 1..5, y = 62 71 68 80 85",
-asked worked step by step, got a checked "x = 0.5, y = 2.04e9" under a right trend line.
+asked worked step by step, got a checked "x = 0.5, y = 2.04e9" under a right trend line (that
+data list is the maths reader's to decline; a maths line it does solve stands in for it).
 The turn's read called each line an ask about the last reply (``follow`` explain).
 """
 
@@ -48,12 +49,14 @@ _EXPLAINED = (
     "load. With the load removed no current flows, so $V_{Th} = 10\\,\\text{V}$, and with the "
     "source shorted $R_{Th} = 2\\,\\Omega$. Reattached: $I = \\frac{10}{2+3} = 2\\,\\text{A}$."
 )
-_TREND = "Can you add a trend line? quiz 1 62, quiz 2 71, quiz 3 68, quiz 4 80, quiz 5 85"
-_TREND_REPLY = "The linear trend line is **y = 5.8x + 59.2**, where $x$ is the quiz number."
-_DATA = "can you actually compute it step by step? x = 1..5, y = 62 71 68 80 85"
-_FITTED = (
-    "**Solution**\n\n$\\bar{x} = 3$  \n$\\bar{y} = 73.2$  \n$m = \\frac{55}{10}$  \n$m = 5.5$  \n"
-    "$b = 73.2 - (5.5)(3)$  \n$b = 56.7$\n\n**Answer**\n\n```answer\ny = 5.5x + 56.7\n```"
+# A maths line with its own equation, asking why the last answer is what it is (review of
+# #2746): aisha#108's data list is the maths reader's to decline, a fix of its own.
+_SOLVED = "solve 2x + 5 = 17"
+_SOLVED_REPLY = "**Answer**\n\n```answer\nx = 6\n```"
+_WHY = "huh? how do you solve 2x + 5 = 17"
+_WHY_REPLY = (
+    "You subtract 5 from both sides first, so $2x = 12$; then divide by 2, and $x = 6$. The 17 "
+    "stays on the right: it is what the left side equals."
 )
 _EXPLAIN = TurnDecision(live=False, think=False, subject="physics", follow="explain")
 
@@ -62,9 +65,7 @@ CASES = [
         _COMPLAINT, _REDONE, ((_CIRCUIT, _LESSON),), ("9.99", "```simulation"), "7.2", id="aisha-33"
     ),
     pytest.param(_DOUBT, _EXPLAINED, ((_CIRCUIT, _LESSON),), ("3.33",), "", id="aisha-32"),
-    pytest.param(
-        _DATA, _FITTED, ((_TREND, _TREND_REPLY),), ("0.5", "10^{9}"), "5.5x", id="aisha-108"
-    ),
+    pytest.param(_WHY, _WHY_REPLY, ((_SOLVED, _SOLVED_REPLY),), (), "", id="maths-why"),
 ]
 
 
@@ -77,7 +78,7 @@ def _history(turns: tuple[tuple[str, str], ...]) -> tuple[tuple[str, str], ...]:
 async def test_the_solve_of_a_line_about_the_last_reply_goes(
     line: str, reply: str, turns: tuple[tuple[str, str], ...], wrong: tuple[str, ...], card: str
 ) -> None:
-    subject = "maths" if "trend" in turns[0][0] else "physics"
+    subject = "maths" if "solve" in turns[0][0] else "physics"
     read = _EXPLAIN.model_copy(update={"subject": subject})
     route, saved = await finalize_reply(line, reply, history=_history(turns), read=read)
     assert route.context.verified_subject is None
@@ -86,13 +87,11 @@ async def test_the_solve_of_a_line_about_the_last_reply_goes(
     assert [card in body for body in answer_cards(saved)] == ([True] if card else [])
 
 
-@pytest.mark.parametrize(("line", "reply", "turns", "wrong", "card"), CASES[:2])
+@pytest.mark.parametrize(("line", "reply", "turns", "wrong", "card"), CASES)
 @pytest.mark.asyncio
 async def test_without_the_read_the_line_is_still_solved(
     line: str, reply: str, turns: tuple[tuple[str, str], ...], wrong: tuple[str, ...], card: str
 ) -> None:
-    """What the read now stops: each line, read alone, is solved as a problem of its own.
-    (aisha#108's data list is no longer solved alone either: the maths reader reads a list
-    of numbers as no product, a fix of its own.)"""
+    """What the read now stops: each line, read alone, is solved as a problem of its own."""
     route, _saved = await finalize_reply(line, reply, history=_history(turns))
     assert route.context.verified_subject is not None

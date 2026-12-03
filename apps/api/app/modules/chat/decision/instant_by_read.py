@@ -30,6 +30,8 @@ import asyncio
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
+from app.modules.chat.prompt.prompt_repeats import without_part
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
@@ -45,20 +47,34 @@ def _solved_its_own_words(ctx: StreamContext) -> bool:
 
 
 def _without_the_solve(ctx: StreamContext) -> None:
-    """The line's solve goes: no card, no picture, and no block telling the reply its result."""
+    """The line's solve goes: no card, no picture, and no result told to the reply. The
+    subject's reply policy the block carried stays (the rules message gave its copy up for
+    it), the scan-layout note the solve took away comes back, and the tool loop is not offered
+    SymPy to solve the line again (``solve_set_aside``)."""
     verified = ctx.verified_subject
     blocks = [
         block.text.strip()
         for block in (verified, *(verified.question_parts if verified else ()))
         if block is not None and block.text.strip()
     ]
-    ctx.prompt_messages = [
-        message
-        for message in ctx.prompt_messages
-        if message.get("role") != "system"
-        or not any(block in str(message.get("content") or "") for block in blocks)
-    ]
+    messages: list[dict[str, str]] = []
+    for message in ctx.prompt_messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, str):
+            for block in blocks:
+                content = without_part(content, block)
+            if not content.strip():
+                continue
+            message = {**message, "content": content}
+        messages.append(message)
+    exchange = list(ctx.recent_messages or [])
+    if exchange and getattr(exchange[-1], "role", None) == "user":
+        exchange = exchange[:-1]  # the completed exchange, as the notes read it
+    if not lays_out_its_own(ctx.user_message_content or "", exchange):
+        messages = with_reader_note(messages)
+    ctx.prompt_messages = messages
     ctx.verified_subject = None
+    ctx.solve_set_aside = True
     note_prompt_rule("read.explain_not_solved")
 
 
