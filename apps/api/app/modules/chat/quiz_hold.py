@@ -16,7 +16,8 @@ Each card is held here, after the reply's own repair (``quiz_cards``):
   is none of its options (``quiz_arithmetic.working_misses``), goes.
 - The options of a card that stands are shuffled, the key following its option: the same
   card always the same way, so a regenerate or a re-read moves nothing. A card whose options
-  name each other ("all of the above") or whose words name one by letter keeps its order.
+  name each other ("all of the above") or whose words name one by letter keeps its order; a
+  symbol in its maths ("$F = ma$"), a unit ("2.0 A") or a part's "(a)" names none.
 - A label ending in a number ("Exercise 1") counts on from the same label's highest number on
   the chat's earlier cards.
 
@@ -50,19 +51,48 @@ _ABOUT_THE_CARD = re.compile(
 )
 # An option that names others: it has its place among them. Said in the app's languages.
 _NAMES_OTHERS = re.compile(
-    r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|\babove\b|"
+    r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|"
+    r"\b(?:the|options?|answers?|choices?) above\b|\babove (?:options?|answers?|choices?)\b|"
     r"\b[A-H] (?:and|or|y|o|et|ou|e|и|или|ve|veya) [A-H]\b|anteriores|ci-dessus|précédent|acima|"
     r"выше|перечисленн|yukarıdaki|hepsi|hiçbiri|उपरोक्त|ከላይ",
     re.IGNORECASE,
 )
-# Its options named by letter: "option B", "The correct answer is B.", "Answer: C", "(c)".
+# Its options named by letter: "option B", "The correct answer is B.", "Answer: C", "(c)",
+# "C)". Read in the words around the maths, a letter after "option" or before ")" a capital:
+# "$H = 13.2$ m" and "J/(kg°C)" name no option, nor does a part's "(a)" on a card whose
+# question has parts (the key stayed first on 11 of 42 STEM cards, 2026-12-03).
 _BY_LETTER = re.compile(
-    r"\b(?:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|\([A-H]\)|\b[A-H]\)",
-    re.IGNORECASE,
+    r"\b(?i:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|"
+    r"(?<![\w°/])\([A-Ha-h]\)|(?<![\w°/(])[A-H]\)"
 )
-# A capital A to H standing alone, in any language ("la A", "вариант B"): an
-# article "A" before a word is none ("A gas has…").
+# A question's parts: "(a) Find the 30th term. (b) …".
+_PART = re.compile(r"\([a-h]\)")
+# A capital A to H standing alone in the words, in any language ("la A", "вариант B"): an
+# article "A" before a word is none ("A gas has…"), nor is a quantity's symbol or a unit, a
+# letter with an operator or a number beside it ("F = ma", "2 A", "+ C").
 _LONE_LETTER = re.compile(r"(?<![\w'’])(?:[B-H]|A(?!\s+\w))(?![\w'’])")
+_BESIDE_A_SYMBOL = re.compile(r"[\d+\-−*/=×·(^_]")
+# Maths in the words: a symbol in it is no option's letter. Kept as a number, so a unit after
+# it ("$I = 2.0$ A") still reads as one.
+_MATHS = re.compile(r"\$[^$]*\$|\\\(.*?\\\)")
+
+
+def _words(text: str) -> str:
+    """``text`` with its maths as a stand-in number."""
+    return _MATHS.sub(" 0 ", text)
+
+
+def _names_a_letter(explanation: str) -> bool:
+    """The explanation names an option by a letter standing alone in its words."""
+    words = _words(explanation)
+    for found in _LONE_LETTER.finditer(words):
+        before = words[: found.start()].rstrip()[-1:]
+        after = words[found.end() :].lstrip()[:1]
+        if not _BESIDE_A_SYMBOL.match(before or " ") and not _BESIDE_A_SYMBOL.match(after or " "):
+            return True
+    return False
+
+
 # A label that counts: "Exercise 2", "Question 10", "Ejercicio 3"; not "Question 1 of 3",
 # "Question 1/3", "Exercise 1.2" or "Q1".
 _COUNTED = re.compile(r"^(?P<stem>[^\d\s]+(?: [^\d\s]+)*)(?P<space>\s)(?P<number>\d{1,3})$")
@@ -174,8 +204,11 @@ def shuffled(card: dict[str, Any]) -> dict[str, Any]:
     options = _options(card)
     if options is None or len(options) < 3:
         return card
-    words = " ".join([str(card.get("question", "")), str(card.get("explanation", ""))])
-    named = _BY_LETTER.search(words) or _LONE_LETTER.search(str(card.get("explanation", "")))
+    question = str(card.get("question", ""))
+    words = _words(" ".join([question, str(card.get("explanation", ""))]))
+    if _PART.search(question):
+        words = _PART.sub(" ", words)
+    named = _BY_LETTER.search(words) or _names_a_letter(str(card.get("explanation", "")))
     if any(_NAMES_OTHERS.search(option) for option in options) or named:
         return card
     seed = hashlib.sha256(json.dumps([card.get("question"), options]).encode()).digest()
