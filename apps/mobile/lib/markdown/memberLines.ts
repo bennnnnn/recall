@@ -12,16 +12,21 @@
  * docs/fixtures/presentation_cases.json.
  */
 
+import { closesFence, readFenceMarker, type OpenFence } from "@/lib/fence/scan";
 import { displayMathLines, rewriteFenced } from "@/lib/markdown/markdownRegions";
 
-const ITEM = /^([ \t]*)(\d{1,3}[.)]|[-*+])[ \t]+\S/;
+const ITEM = /^([ \t]*)([0-9]{1,3}[.)]|[-*+])[ \t]+\S/;
 const MARGIN_BULLET = /^[-*+][ \t]+\S/;
 const INDENTED = /^( {2,}|\t+)(\S.*)$/;
-const NOT_A_MEMBER = /^(?:\d{1,3}[.)][ \t]|[-*+][ \t]|`{3}|~{3}|\||>|\$\$|\\\[)/;
-const TYPESET_MATHS = /\$[^$\n]*[\\^_][^$\n]*\$/;
+const NOT_A_MEMBER = /^(?:[0-9]{1,3}[.)][ \t]|[-*+][ \t]|\||>|\$\$|\\\[)/;
+// Inline maths with a TeX command inside dollars: PHP's "$user_id" or "$HOME" has none.
+const TYPESET_MATHS = /\$[^$\n]*\\[A-Za-z][^$\n]*\$/;
 const CODE_INDENT = /^(?: {4,}|\t)/;
+// An item whose own line stops mid-sentence, on a word or a comma: the indented lines under
+// it go on with the sentence, so only a formula among them is a member.
+const MID_SENTENCE = /(?:[\p{L}\p{N}]|,)$/u;
 
-type Item = { indent: string; mark: string };
+type Item = { indent: string; mark: string; line: string };
 
 function width(indent: string): number {
   return indent.replace(/\t/g, "    ").length;
@@ -44,6 +49,7 @@ function member(line: string, above: string, owner: Item | null): string | null 
   const indented = INDENTED.exec(line);
   if (indented == null || NOT_A_MEMBER.test(indented[2]!)) return null;
   if (hardBreak(line) || hardBreak(above)) return null;
+  if (MID_SENTENCE.test(owner.line.trimEnd()) && !indented[2]!.startsWith("$")) return null;
   if (width(indented[1]!) <= width(owner.indent)) return null;
   return `${memberIndent(owner)}- ${indented[2]!}`;
 }
@@ -63,9 +69,19 @@ function nest(prose: string): string {
   const out: string[] = [];
   let owner: Item | null = null;
   let underParagraph = false;
+  // A fence indented under a list item ("    ```bash"): its lines are its own.
+  let inner: OpenFence | null = null;
   let index = 0;
   while (index < lines.length) {
     const line = lines[index]!;
+    const marker = readFenceMarker(line.replace(/^[ \t]+/, ""));
+    if (inner != null || (marker != null && !marker.info.includes("|"))) {
+      if (inner == null) inner = { char: marker!.char, len: marker!.len };
+      else if (marker != null && closesFence(marker, inner)) inner = null;
+      out.push(line);
+      index += 1;
+      continue;
+    }
     if (!line.trim()) {
       underParagraph = owner == null && out.length > 0 && out[out.length - 1]!.trim() !== "";
       owner = null;
@@ -88,7 +104,7 @@ function nest(prose: string): string {
       continue;
     }
     const item = ITEM.exec(line);
-    if (item != null) owner = { indent: item[1]!, mark: item[2]! };
+    if (item != null) owner = { indent: item[1]!, mark: item[2]!, line };
     else if (!line.startsWith(" ") && !line.startsWith("\t")) owner = null;
     underParagraph = false;
     out.push(line);

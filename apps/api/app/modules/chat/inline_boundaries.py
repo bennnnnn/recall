@@ -234,27 +234,40 @@ def _in_word(span: str, neighbour: str) -> bool:
 
 # A word's head in bold or italics, a mnemonic's syllable: "**He**ard **Li**ttle **Be**es"
 # became "**He** ard **Li** ttle **Be** es" (maya#106, live test 2026-12-03). One capital and
-# one small letter at a word's start, the rest of the word in small letters after it;
-# "the**US**economy" and "**at**40" are still a missing space.
+# one small letter at a word's start, the rest of the word in small letters after it, on a
+# line with two such heads or more (a mnemonic's shape); "**No**problem", "the**US**economy"
+# and "**at**40" are still a missing space.
 _WORD_HEAD = re.compile(r"(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1")
 _SMALL_LETTER = re.compile(r"[a-z\u00df-\u00ff]")
+_HEADS_IN_LINE = re.compile(
+    r"(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1(?=[a-z\u00df-\u00ff])"
+)
 
 
-def _word_head(span: str, previous: str, nxt: str) -> bool:
+def _mnemonic(line: str) -> bool:
+    return len(_HEADS_IN_LINE.findall(line)) >= 2
+
+
+def _word_head(span: str, previous: str, nxt: str, mnemonic: bool) -> bool:
     return (
-        _WORD_HEAD.fullmatch(span) is not None
+        mnemonic
+        and _WORD_HEAD.fullmatch(span) is not None
         and _ALPHABET_LETTER.fullmatch(previous) is None
         and _SMALL_LETTER.fullmatch(nxt) is not None
     )
 
 
-def _emit(out: list[str], span: str, nxt: str) -> None:
+def _emit(out: list[str], span: str, nxt: str, mnemonic: bool = False) -> None:
     previous = out[-1][-1:] if out else ""
     if out and _glue_before(previous) and not _in_word(span, previous):
         out.append(" ")
     out.append(span)
     after = nxt[:1]
-    if _glue_after(after) and not _in_word(span, after) and not _word_head(span, previous, after):
+    if (
+        _glue_after(after)
+        and not _in_word(span, after)
+        and not _word_head(span, previous, after, mnemonic)
+    ):
         out.append(" ")
 
 
@@ -265,6 +278,7 @@ _INERT = re.compile(r"(?:[^\\(`$!\[*hw]|h(?!ttps?://)|w(?!ww\.))+")
 
 
 def _repair_line(line: str) -> str:
+    mnemonic = _mnemonic(line)
     out: list[str] = []
     index = 0
     length = len(line)
@@ -289,7 +303,7 @@ def _repair_line(line: str) -> str:
             span_end = reader(line, index)
             if span_end is None:
                 continue
-            _emit(out, line[index:span_end], line[span_end : span_end + 1])
+            _emit(out, line[index:span_end], line[span_end : span_end + 1], mnemonic)
             index = span_end
             break
         else:

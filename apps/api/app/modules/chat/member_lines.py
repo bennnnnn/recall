@@ -22,17 +22,23 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.markdown_regions import display_math_lines, map_prose_outside_fences
+from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 # A list item: its indent, its mark ("1." or "-"), then words.
-_ITEM = re.compile(r"^(?P<indent>[ \t]*)(?P<mark>\d{1,3}[.)]|[-*+])[ \t]+\S")
+_ITEM = re.compile(r"^(?P<indent>[ \t]*)(?P<mark>[0-9]{1,3}[.)]|[-*+])[ \t]+\S")
 _MARGIN_BULLET = re.compile(r"^[-*+][ \t]+\S")
 _INDENTED = re.compile(r"^(?P<indent> {2,}|\t+)(?P<body>\S.*)$")
-# What an indented line may hold that is no member: a list item, a fence, a table row, a
-# quote, a display formula.
-_NOT_A_MEMBER = re.compile(r"^(?:\d{1,3}[.)][ \t]|[-*+][ \t]|`{3}|~{3}|\||>|\$\$|\\\[)")
-# Inline maths that needs typesetting: a command or a script inside dollars.
-_TYPESET_MATHS = re.compile(r"\$[^$\n]*[\\^_][^$\n]*\$")
+# What an indented line may hold that is no member: a list item, a table row, a quote, a
+# display formula (a fence is read as one, ``_nest``).
+_NOT_A_MEMBER = re.compile(r"^(?:[0-9]{1,3}[.)][ \t]|[-*+][ \t]|\||>|\$\$|\\\[)")
+# Inline maths with a TeX command inside dollars ("$mg\\sin\\theta$"): PHP's "$user_id" or a
+# shell's "$HOME" has none.
+_TYPESET_MATHS = re.compile(r"\$[^$\n]*\\[A-Za-z][^$\n]*\$")
 _CODE_INDENT = re.compile(r"^(?: {4,}|\t)")
+# An item whose own line stops mid-sentence, on a word or a comma: the indented lines under
+# it go on with the sentence ("1. It's a" then "   **linear equation**"), so only a formula
+# among them is a member.
+_MID_SENTENCE = re.compile(r"(?:[^\W_]|,)$")
 
 
 def _width(indent: str) -> int:
@@ -62,6 +68,8 @@ def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
     # under their item (``layout_calculations``).
     if _hard_break(line) or _hard_break(above):
         return None
+    if _MID_SENTENCE.search(owner.string.rstrip()) and not indented.group("body").startswith("$"):
+        return None
     if _width(indented.group("indent")) <= _width(owner.group("indent")):
         return None
     return f"{_member_indent(owner)}- {indented.group('body')}"
@@ -85,9 +93,20 @@ def _nest(prose: str) -> str:
     owner: re.Match[str] | None = None
     # The line above is blank, and the text before it a paragraph or a heading, not a list.
     under_paragraph = False
+    # A fence indented under a list item ("    ```bash"): its lines are its own.
+    inner: FenceMarker | None = None
     index = 0
     while index < len(lines):
         line = lines[index]
+        marker = read_fence_marker(line.lstrip(" \t"))
+        if inner is not None or (marker is not None and "|" not in marker.info):
+            if inner is None:
+                inner = marker
+            elif marker is not None and marker.closes(inner):
+                inner = None
+            out.append(line)
+            index += 1
+            continue
         if not line.strip():
             under_paragraph = owner is None and bool(out) and bool(out[-1].strip())
             owner = None

@@ -1458,6 +1458,30 @@
       "area": "lists",
       "input": "1. **Split the force**\n\n    $F_x = F\\cos\\theta$ and $F_y = F\\sin\\theta$",
       "expected": "1. **Split the force**\n\n    $F_x = F\\cos\\theta$ and $F_y = F\\sin\\theta$"
+    },
+    {
+      "id": "fence-under-a-list-item-stays",
+      "area": "lists",
+      "input": "1. Install it:\n    ```bash\n    pip install numpy\n    ```\n2. Import it.",
+      "expected": "1. Install it:\n    ```bash\n    pip install numpy\n    ```\n2. Import it."
+    },
+    {
+      "id": "wrapped-item-sentence-stays",
+      "area": "lists",
+      "input": "1. It's a\n   **linear equation**\n   in slope-intercept form.",
+      "expected": "1. It's a\n   **linear equation**\n   in slope-intercept form."
+    },
+    {
+      "id": "indented-php-stays-code",
+      "area": "lists",
+      "input": "Set it:\n\n    $user_id = $_GET['id'];\n\nDone.",
+      "expected": "Set it:\n\n    $user_id = $_GET['id'];\n\nDone."
+    },
+    {
+      "id": "one-glued-bold-word-still-spaced",
+      "area": "boundaries",
+      "input": "**No**problem, see you then.",
+      "expected": "**No** problem, see you then."
     }
   ]
 }
