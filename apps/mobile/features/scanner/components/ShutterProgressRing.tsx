@@ -61,7 +61,7 @@ function makeStyles(theme: Theme) {
       borderRadius: Radius.full,
       borderWidth: RING_WIDTH,
     },
-    // A quarter-and-a-bit of the rim in the accent; the rest lets the white rim show.
+    // Half the rim (top and right) in the accent; the other half lets the white rim show.
     arc: {
       borderColor: "transparent",
       borderTopColor: theme.primary,

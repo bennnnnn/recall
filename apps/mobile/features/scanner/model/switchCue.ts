@@ -46,11 +46,13 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
  * (owner, 2026-12-02). The warm-up spends that first play where nobody hears it.
  */
 async function warmCue(player: CuePlayer, epoch: number): Promise<void> {
+  // Marked before the load wait: a switch tapped while the cue loads takes it over, and the
+  // warm-up then leaves it alone rather than muting it.
+  warming.add(player);
   for (let waited = 0; player.isLoaded === false && waited < LOAD_WAIT_MS; waited += LOAD_POLL_MS) {
     await wait(LOAD_POLL_MS);
   }
-  if (epoch !== cueEpoch) return;
-  warming.add(player);
+  if (!warming.has(player) || epoch !== cueEpoch) return;
   player.volume = 0;
   player.play();
   await wait(WARM_MS);

@@ -105,6 +105,28 @@ it("frees both cues when the scanner closes, and a cue made as it closes is not 
   expect(made.at(-2)?.play).toHaveBeenCalledTimes(2);
 });
 
+it("never mutes a switch tapped while its cue is still loading", async () => {
+  let loaded = false;
+  const create = jest.mocked(loadExpoAudio).getMockImplementation();
+  jest.mocked(loadExpoAudio).mockReturnValue({
+    createAudioPlayer: (uri: string) => {
+      const player = (create?.() as unknown as { createAudioPlayer: (uri: string) => FakePlayer }).createAudioPlayer(uri);
+      Object.defineProperty(player, "isLoaded", { get: () => loaded });
+      return player;
+    },
+  } as unknown as ReturnType<typeof loadExpoAudio>);
+  const preparing = prepareScannerSwitchCue();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const forward = made[0];
+  await playScannerSwitchCue(1);
+  loaded = true;
+  await preparing;
+  // The switch took the cue over while it loaded: the warm-up neither muted nor paused it.
+  expect(forward.play).toHaveBeenCalledTimes(1);
+  expect(forward.pause).not.toHaveBeenCalled();
+  expect(forward.volume).toBe(0.2);
+});
+
 it("stays quiet in a build without audio", async () => {
   jest.mocked(loadExpoAudio).mockReturnValue(null);
   await expect(playScannerSwitchCue(1)).resolves.toBeUndefined();
