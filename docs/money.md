@@ -332,7 +332,7 @@ one value, or none, and "The interest is 6" has no percent), so every turn was `
 and the reply's model did the sums: $542 for 72 months where the loan costs $530.33, and a
 "correction" of $4,563.29 to a wrong $4,550.63.
 
-A turn no word rule reads, whose read (`chat.turn_decision`) says it is about the user's
+A turn no word rule reads, whose read (`chat.decision.turn_decision`) says it is about the user's
 money (`subject` money), now has a model write the chat's request down (`model_read`,
 `ROUTING.money_read`, `money_read_enabled`, waited on at most `money_read_timeout_seconds`):
 whether the last message asks for a figure (advice, "is 3 per hour a good salary?", "should

@@ -77,8 +77,8 @@ async def measure_read(turns: list[NamesTurn], runs: int) -> tuple[list[Outcome]
     from app.gateways.decider_gateway import decide
     from app.models import model_catalog
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat.decider_read import LAYOUT_QUESTIONS
-    from app.modules.chat.turn_decision import decision_messages
+    from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS
+    from app.modules.chat.decision.turn_decision import decision_messages
 
     settings = Settings()
     model = model_catalog.get(ROUTING.decider).model.removeprefix("openrouter/")

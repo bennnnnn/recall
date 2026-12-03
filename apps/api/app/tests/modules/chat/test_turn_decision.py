@@ -15,8 +15,8 @@ import pytest
 from app.gateways.litellm_gateway import _call_kwargs
 from app.gateways.stream_tool_calls import ToolOffer
 from app.models import model_catalog
-from app.modules.chat import decider_read, picture_read, turn_decision
-from app.modules.chat.turn_decision import Follow, Picture, Subject, TurnDecision
+from app.modules.chat.decision import decider_read, picture_read, turn_decision
+from app.modules.chat.decision.turn_decision import Follow, Picture, Subject, TurnDecision
 from app.tests.fakes import isolated_settings
 
 _SETTINGS = isolated_settings(web_search_enabled=True, mcp_tool_loop_enabled=True)

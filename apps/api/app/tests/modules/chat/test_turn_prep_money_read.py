@@ -18,7 +18,7 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.turn_prep import money as money_prep
 from app.modules.chat.turn_prep.reading import read_turn_message
 from app.modules.money import service

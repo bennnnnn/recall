@@ -758,7 +758,7 @@ async def test_a_held_mark_of_the_denial_never_reaches_the_answer(
 def _read(
     live: bool | None, query: str = "", *, asked: bool = False, odds: float | None = None
 ) -> asyncio.Future[Any]:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def done() -> TurnDecision | None:
         if live is None:
@@ -900,7 +900,7 @@ async def test_a_live_read_searches_its_query_before_the_reply(
 
 @pytest.mark.asyncio
 async def test_a_read_still_running_shows_thinking(web_search_tool: dict[str, Any]) -> None:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def slow() -> TurnDecision | None:
         await asyncio.sleep(0.05)
@@ -954,7 +954,7 @@ async def test_a_read_query_about_one_day_is_searched_without_the_year_filter(
     (QA walk, 2026-12-02). A read that names the day is searched with no year filter."""
     import json
 
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def done() -> TurnDecision:
         return TurnDecision(live=True, query="Denver weather forecast December 3", day=day)
@@ -981,7 +981,7 @@ async def test_the_search_waits_for_a_query_the_read_is_still_writing() -> None:
     in Paris today" and found the live conditions alone (2026-12-02)."""
     import json
 
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def writing() -> TurnDecision:
         await asyncio.sleep(0.01)
@@ -1009,7 +1009,7 @@ async def test_the_search_waits_for_a_query_the_read_is_still_writing() -> None:
 
 @pytest.mark.asyncio
 async def test_a_query_the_read_never_writes_leaves_the_search_to_the_reply() -> None:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def failed() -> TurnDecision | None:
         return None

@@ -158,7 +158,7 @@ async def test_graph_it_with_nothing_to_plot_asks_instead_of_drawing() -> None:
     ],
 )
 def test_what_an_earlier_message_draws_as(text: str, drawn: str | None) -> None:
-    """The message a model read as the "it" of "draw it" (``chat.referent_read``)."""
+    """The message a model read as the "it" of "draw it" (``chat.decision.referent_read``)."""
     assert drawing_of(text) == drawn
 
 

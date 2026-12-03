@@ -11,8 +11,8 @@ from __future__ import annotations
 import pytest
 
 from app.content.legal import contact_markdown, markdown_to_html
+from app.modules.chat.decision.posed_read import without_cheer
 from app.modules.chat.notation_spans import code_notation, is_notation
-from app.modules.chat.posed_read import without_cheer
 from app.modules.chemistry.extractors.atom_particles import _placeholder
 from app.modules.math.match.asked_operations import asked_operations
 from app.modules.math.match.derivative_order import derivative_orders

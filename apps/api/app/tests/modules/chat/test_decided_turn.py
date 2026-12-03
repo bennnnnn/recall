@@ -1,4 +1,4 @@
-"""The turn's read decides Auto's lane and the thinking level (``chat.decided_turn``).
+"""The turn's read decides Auto's lane and the thinking level (``chat.decision.decided_turn``).
 
 A 100-chat check-up on Pro (2026-11-10) sent 76 of 134 turns to the everyday model by word
 rules: easy STEM questions the readers missed thought for up to 28 s there, a hard question
@@ -18,7 +18,8 @@ import pytest
 
 from app.models.orm import User
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.lesson_layout import prompt_lesson_layout
 from app.modules.chat.model_routing.decided import (
     Effort,
@@ -37,7 +38,6 @@ from app.modules.chat.prompt_constants.conversation import (
 from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.prompt_constants.privacy import ADVICE_PERSONALIZE_HINT
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.worked_render import WorkedLayout
@@ -324,8 +324,8 @@ def test_the_word_rules_skip_thinking_only_for_a_resume_after_a_cut() -> None:
 
 
 def test_the_read_asks_whether_the_message_goes_on_only_after_a_cut() -> None:
-    from app.modules.chat.decider_read import decision_fields
-    from app.modules.chat.turn_decision import _lesson_questions
+    from app.modules.chat.decision.decider_read import decision_fields
+    from app.modules.chat.decision.turn_decision import _lesson_questions
 
     assert "resumes" in (_lesson_questions(_cut_off_rows()) or {})
     assert _lesson_questions(_cut_off_rows()[:1]) is None

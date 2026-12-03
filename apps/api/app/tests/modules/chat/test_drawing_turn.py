@@ -21,6 +21,7 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat import drawing_turn, figure_turn
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.draw_stream import DrawScan, without_draw_blocks
 from app.modules.chat.drawing_turn import (
     ReplyDrawing,
@@ -30,7 +31,6 @@ from app.modules.chat.drawing_turn import (
 )
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked_stream import ReplyFilter

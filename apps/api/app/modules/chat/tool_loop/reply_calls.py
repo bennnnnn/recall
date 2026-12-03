@@ -4,7 +4,7 @@ Word rules used to decide search, and each one misfired on its look-alikes: "Wha
 going on" opening a chat matched a news pattern and was answered with a song. The
 model writing the reply decided, carrying ``web_search`` on every turn; it answers at
 once, or calls the tool and answers in a second call that reads the results. A fast read
-of the message now decides first (``chat.turn_decision``): live, and its query is
+of the message now decides first (``chat.decision.turn_decision``): live, and its query is
 searched before the reply; settled, and the reply carries no ``web_search`` (GPT-6 Luna
 searched how-tos and history it was offered the tool for). Only with no answer from the
 read in time does the reply's model decide. ``recall_chats`` (``memory.recall_tool``) is offered the same way,
@@ -27,13 +27,13 @@ from app.gateways.mcp import registry as mcp_registry
 from app.gateways.mcp.base import TavilyBudget, ToolContext
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models.orm import User
+from app.modules.chat.decision.turn_decision import TurnDecision, turn_decision_result
 from app.modules.chat.stream_status import StreamStatusFn
 from app.modules.chat.tool_loop.calls import CallRound, execute_calls
 from app.modules.chat.tool_loop.parts import open_parts
 from app.modules.chat.tool_loop.results import ToolResults
 from app.modules.chat.tool_loop.rounds import first_unanswered_tool_turn
 from app.modules.chat.tool_loop.selection import last_user_content, user_words
-from app.modules.chat.turn_decision import TurnDecision, turn_decision_result
 from app.modules.memory.recall_tool import RECALL_TOOL
 from app.modules.web_search import turn_search_budget
 from app.services.prompt_safety import saved_memory_facts
@@ -250,7 +250,7 @@ async def search_the_live_read(
     on_status: StreamStatusFn | None,
     should_cancel: Callable[[], bool] | None,
 ) -> TurnDecision | None:
-    """A model read the message beside the prep (``chat.turn_decision``). An answer that
+    """A model read the message beside the prep (``chat.decision.turn_decision``). An answer that
     depends on facts that change is searched with the read's own query, so the reply
     answers from the results in one call, and so is one the user asked to search; with no
     query, the reply's call must search. A read that found nothing that changes takes

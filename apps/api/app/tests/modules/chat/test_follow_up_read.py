@@ -20,7 +20,9 @@ import pytest
 from app.core import readings
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat import posed_read
+from app.modules.chat.decision import posed_read
+from app.modules.chat.decision.posed_read import PosedPick, read_posed, start_posed_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.follow_up_read import (
     FollowUp,
     follow_up_for_turn,
@@ -29,8 +31,6 @@ from app.modules.chat.follow_up_read import (
     note_the_follow_up,
 )
 from app.modules.chat.follow_up_thread import Followed, thread_problem
-from app.modules.chat.posed_read import PosedPick, read_posed, start_posed_read
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings

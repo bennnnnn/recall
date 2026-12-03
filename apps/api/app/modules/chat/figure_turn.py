@@ -1,6 +1,6 @@
 """A maths question's picture: started beside the reply, added under it.
 
-The turn's read (``chat.turn_decision``) says what the message asks to see. When it is a
+The turn's read (``chat.decision.turn_decision``) says what the message asks to see. When it is a
 maths question asking for a graph or a diagram, and no solve drew the whole picture already
 (a graph), maths reads what to draw and draws it from the question's own values
 (``SubjectFigure``), while the reply streams. A maths question that asks to see nothing is
@@ -27,9 +27,9 @@ from app.core.config import Settings
 # The turn's read is kept for the turn under the one key ``core.readings`` owns (the stream
 # keeps it, every module asks it there).
 from app.core.readings import LIVE_READ
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize_subjects import fallback_text
-from app.modules.chat.turn_decision import TurnDecision
 from app.services.md_fence_scan import iter_fences
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.registry import SubjectFigure, subject_adapter
@@ -302,7 +302,7 @@ async def _topic(
     it") or continuation read ("find the diagonal"): "Draw it" after "If a rectangle is 4 by
     5 …" and "Find the diagonal" read the three last messages, vectors among them, and drew
     nothing. With neither read, the last few user messages, as before."""
-    from app.modules.chat.referent_read import (
+    from app.modules.chat.decision.referent_read import (
         asks_for_a_referent,
         continuation_for_turn,
         referent_for_turn,

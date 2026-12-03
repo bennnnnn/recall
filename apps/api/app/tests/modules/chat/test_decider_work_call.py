@@ -16,7 +16,7 @@ import pytest
 
 from app.gateways import decider_gateway, llm_spend
 from app.gateways.decider_gateway import DeciderReply
-from app.modules.chat import decider_read
+from app.modules.chat.decision import decider_read
 from app.modules.chat.quiz_cards import PracticeCard
 from app.tests.fakes import isolated_settings
 

@@ -24,6 +24,7 @@ from app.gateways.litellm_gateway import ModelUnavailableError
 from app.models.orm import User
 from app.modules.chat import tool_loop
 from app.modules.chat.control_tokens import until_control_run
+from app.modules.chat.decision.turn_decision import drop_read, stop_query_read
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
@@ -36,7 +37,6 @@ from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn, th
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified
-from app.modules.chat.turn_decision import drop_read, stop_query_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext, await_user_message_persist

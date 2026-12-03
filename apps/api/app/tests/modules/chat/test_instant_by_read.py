@@ -10,8 +10,8 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.instant_by_read import instant_reply_by_read
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.instant_by_read import instant_reply_by_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.web_search import LOCATION_ASK_OPENING
 
 _SETTINGS = Settings(_env_file=None)  # type: ignore[call-arg]

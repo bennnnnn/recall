@@ -1,6 +1,6 @@
 """The turn's read, applied before the reply's call: Auto's lane, the thinking, the layout.
 
-The read (``chat.turn_decision``) starts when the turn loads and answers in about a second.
+The read (``chat.decision.turn_decision``) starts when the turn loads and answers in about a second.
 The turn's lane was chosen by word rules then, and the prep ran beside the read; by the
 reply's call the read says the subject and how hard the question is. Its answer replaces
 the rules' (``model_routing.decided``):
@@ -49,12 +49,19 @@ from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
-from app.modules.chat.decider_read import NO_ANSWER, OTHER_ANSWER, READ_SUBJECTS, stem_effort
+from app.modules.chat.decision.decider_read import (
+    NO_ANSWER,
+    OTHER_ANSWER,
+    READ_SUBJECTS,
+    stem_effort,
+)
+from app.modules.chat.decision.instant_by_read import TALKED_THROUGH
+from app.modules.chat.decision.referent_read import asks_for_a_referent
+from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.follow_up_read import note_the_follow_up
-from app.modules.chat.instant_by_read import TALKED_THROUGH
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson_again import lesson_again
 from app.modules.chat.model_routing.decided import (
@@ -85,9 +92,7 @@ from app.modules.chat.prompt_format import without_confirmation_hints
 from app.modules.chat.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_sections import with_problem_pictures
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
-from app.modules.chat.referent_read import asks_for_a_referent
 from app.modules.chat.steps_turn import lay_out_the_steps
-from app.modules.chat.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule, note_route
 from app.modules.chat.worked_turn import (

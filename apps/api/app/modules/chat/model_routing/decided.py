@@ -1,4 +1,4 @@
-"""Auto's lane and thinking level for a turn its read decided (``chat.turn_decision``).
+"""Auto's lane and thinking level for a turn its read decided (``chat.decision.turn_decision``).
 
 The word rules (``route``) chose Auto's lane from trigger words, a length, a code fence and
 the subject readers; whatever they missed fell to the everyday lane. In a 100-chat check-up
@@ -16,7 +16,7 @@ from typing import Literal
 from app.gateways.reasoning import ThinkingLevel
 from app.models.routing_lanes import ROUTING
 from app.modules.billing.plan import pick_math_lane, pick_preferred_tier
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 
 Effort = Literal["none", "low", "high"]
 _EFFORTS: tuple[Effort, ...] = ("none", "low", "high")

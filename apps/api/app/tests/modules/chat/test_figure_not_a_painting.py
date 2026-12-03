@@ -17,7 +17,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.turn_intercepts import intercept_new_turn
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import make_user

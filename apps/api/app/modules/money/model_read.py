@@ -6,7 +6,7 @@ line before, by a positive grammar, and leave everything else to the model. In o
 and "72 months" came over five lines, and "What would be my exact monthly payment?" asked
 for it: no rule read any of them, so the reply's model did the sums, and a "correction" it
 made was wrong ($4,550.63 for $4,563.29). When the turn's read says the message is about
-the user's money (``chat.turn_decision``: ``subject`` money), a model reads the chat and
+the user's money (``chat.decision.turn_decision``: ``subject`` money), a model reads the chat and
 writes the request down as it stands now: the product, whether a figure is asked, and each
 value with the words that state it (``MoneyReading``). The server holds each value to those
 words in the chat and works the numbers (``read_check``); the model never does a sum.

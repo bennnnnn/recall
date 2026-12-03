@@ -70,7 +70,7 @@ def resolve_subject_followup(
     asked: bool = False,
 ) -> SubjectFollowup:
     """``referent``: the earlier problem a model read as the "it" of "draw it" or "show it"
-    (``chat.referent_read``). A curve or a shape is drawn by maths, a scene by physics; a
+    (``chat.decision.referent_read``). A curve or a shape is drawn by maths, a scene by physics; a
     maths follow-up of the line's own (the working of the solve before it) comes first.
     ``asked``: the turn's read says the line asks to see that problem, whatever its words
     ("can u show me a picture", ``figure_turn.read_shows_it``).
@@ -108,7 +108,7 @@ Change = tuple[str | None, str | None]
 def resolve_posed_followup(
     content: str, problem: str, reply: str, changes: Sequence[Change] | None
 ) -> SubjectFollowup:
-    """The follow-up to a problem a model read the line as referring to (``chat.posed_read``):
+    """The follow-up to a problem a model read the line as referring to (``chat.decision.posed_read``):
     solved whole, as typed. ``changes`` (each the given as the problem writes it, and the
     line's new value: "20 seconds", "10 s") are first read by the subject's follow-up readers,
     as if the user had stated the problem; else the problem's subject puts each new value in

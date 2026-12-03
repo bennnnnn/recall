@@ -34,7 +34,7 @@ from app.modules.chat.card_decimals import with_asked_decimals
 from app.modules.chat.card_intervals import interval_cards
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.formal_lines import server_valued
 from app.modules.chat.money_cards import is_money, money_to_the_cent
 from app.modules.chat.written_numbers import (

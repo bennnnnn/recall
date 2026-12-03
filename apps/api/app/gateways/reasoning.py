@@ -4,7 +4,7 @@ Each catalog model names one value per level, taken from the efforts OpenRouter
 lists for it (GET /api/v1/models): ``thinking_off`` for an ordinary question,
 ``thinking_on`` for a genuinely hard one, ``thinking_escalate`` when the user
 said the answer was wrong. So a level a model does not support is never sent.
-"deep" is a question the turn's read calls long or hard (``chat.turn_decision``'s
+"deep" is a question the turn's read calls long or hard (``chat.decision.turn_decision``'s
 high effort): the most a turn asks of a model, the escalate value.
 """
 

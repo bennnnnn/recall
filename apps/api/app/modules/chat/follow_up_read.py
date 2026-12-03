@@ -31,8 +31,8 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled, settled_result
 from app.core.readings import keep_for_turn, kept_for_turn
+from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
-from app.modules.chat.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
 from app.modules.chat.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
