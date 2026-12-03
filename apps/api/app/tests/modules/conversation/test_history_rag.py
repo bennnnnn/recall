@@ -6,7 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -17,6 +17,7 @@ from app.modules.conversation.history_rag import (
     HistoryEmbeddingUnavailable,
     _embed_and_store,
     embed_query_for_prompt,
+    in_said_order,
     index_turn_messages,
     one_per_chat,
     prepare_message_text,
@@ -951,3 +952,27 @@ async def test_snippets_are_shown_in_the_order_they_were_said():
         )
     assert block.index("being calm matters") < block.index("its kinda cheesy")
     assert block.index("its kinda cheesy") < block.index("didn't feel like a hero")
+
+
+def _v7(at: datetime) -> UUID:
+    """A UUIDv7 said at ``at`` (RFC 9562: Unix ms in the first 48 bits, version 7)."""
+    ms = int(at.timestamp() * 1000)
+    return UUID(int=(ms << 80) | (0x7 << 76) | (0x2 << 62) | 1)
+
+
+def test_a_snippet_indexed_late_still_comes_in_the_order_it_was_said():
+    """A retried index job, or the backfill, stores an earlier message's snippet after a later
+    one's (review of #2765): the message's own time orders them, not the store's."""
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    draft = MagicMock(message_id=_v7(said), chunk_index=0, created_at=said + timedelta(minutes=5))
+    revised = MagicMock(
+        message_id=_v7(said + timedelta(seconds=10)), chunk_index=0, created_at=said
+    )
+    assert in_said_order([revised, draft]) == [draft, revised]
+
+
+def test_an_older_id_with_no_time_falls_back_to_when_it_was_stored():
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    older = MagicMock(message_id=uuid4(), chunk_index=1, created_at=said)
+    newer = MagicMock(message_id=uuid4(), chunk_index=0, created_at=said + timedelta(hours=1))
+    assert in_said_order([newer, older]) == [older, newer]

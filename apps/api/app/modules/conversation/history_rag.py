@@ -354,18 +354,33 @@ async def retrieve_for_prompt(
 
 
 def in_said_order(rows: list[MessageChunk]) -> list[MessageChunk]:
-    """The snippets in the order they were said: when, then which message (time-ordered ids)
-    and which piece of it. Nearest first, "remind me what the first paragraph was" got the
-    draft the user had called cheesy above the version that replaced it two lines later,
-    and the reply recalled the rejected one (live chat, 2026-12-03, maya#117)."""
-    return sorted(rows, key=lambda row: (_said_at(row), str(row.message_id), row.chunk_index))
+    """The snippets in the order they were said, then each message's pieces in order.
+    Nearest first, "remind me what the first paragraph was" got the draft the user had
+    called cheesy above the version that replaced it two lines later, and the reply
+    recalled the rejected one (live chat, 2026-12-03, maya#117)."""
+    return sorted(rows, key=lambda row: (said_at(row), str(row.message_id), row.chunk_index))
 
 
-def _said_at(row: MessageChunk) -> datetime:
+def said_at(row: MessageChunk) -> datetime:
+    """When the snippet's message was said: the time in its UUIDv7 id. A snippet is stored
+    when its message is indexed (``created_at``), which a retried job or the backfill puts
+    after later messages (review of #2765); that time stands in only for an older id with
+    no time in it."""
+    try:
+        message_id = UUID(str(row.message_id))
+    except (TypeError, ValueError):
+        message_id = None
+    if message_id is not None and message_id.version == _TIME_ORDERED:
+        return datetime.fromtimestamp((message_id.int >> _V7_MS_SHIFT) / 1000, tz=UTC)
     created_at = row.created_at
     if not isinstance(created_at, datetime):
         return datetime.min.replace(tzinfo=UTC)
     return created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
+
+
+# A UUIDv7 holds the Unix time in milliseconds in its first 48 bits (RFC 9562).
+_TIME_ORDERED = 7
+_V7_MS_SHIFT = 80
 
 
 # Of the snippets a search returns, how many are kept for today's chats: the nearest line of
