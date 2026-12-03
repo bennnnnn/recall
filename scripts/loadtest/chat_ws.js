@@ -41,7 +41,7 @@ const PROMPTS = [
   "What are some tips for sleeping better?",
 ];
 
-// The codes a turn's error frame carries (modules/chat/stream_events.py), plus the test's own.
+// The codes a turn's error frame carries (modules/chat/transport/stream_events.py), plus the test's own.
 const ERROR_CODES = [
   "busy",
   "rate_limited",

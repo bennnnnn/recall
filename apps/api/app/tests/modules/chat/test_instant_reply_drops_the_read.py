@@ -9,8 +9,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.stream_paths import run_instant_reply_path
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_paths import run_instant_reply_path
 from app.modules.chat.turn_prep import StreamContext
 
 

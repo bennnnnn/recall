@@ -14,7 +14,7 @@ from typing import cast
 import pytest
 
 from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked_again import drop_working_again_pass, relations_in
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.chat.worked_stream import ReplyFilter

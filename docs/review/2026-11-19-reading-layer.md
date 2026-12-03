@@ -265,7 +265,7 @@ disagreement instead of a check mark.
 Appendix D has the detail.
 
 - **No model read runs offline.** `route_case` (`app/tests/behavior/harness.py:391`) runs in mock
-  mode and never calls `stream_entry._attach_reads` (`app/modules/chat/stream_entry.py:102`).
+  mode and never calls `stream_entry._attach_reads` (`app/modules/chat/transport/stream_entry.py:102`).
   - The live read, the formal reader, figures and charts are `None` offline.
   - The sweep judges the deterministic subject (`harness.py:557`).
   - In production, the formal reader runs on exactly the corpus's `gap` and `decline` entries, and
@@ -533,7 +533,7 @@ All paths are relative to `apps/api/app/`. Sizes come from `wc -l`.
      maybe_direct_physics_reply`)** writes the instant reply.
 10. **The formal reader** (`physics/formal_read.py:69`; the server solves in
     `services/formal/solve.py`, 423 lines).
-    - It is started at `chat/stream_entry.py:114` → `formal_turn.py:67 start_formal`
+    - It is started at `chat/transport/stream_entry.py:114` → `formal_turn.py:67 start_formal`
       **only when no solver verified the turn** (`ctx.verified_subject is None`, `:75`), and only
       when the **model's** read says physics (`:82-87`).
     - **It never checks a verified extractor answer.** The two paths are exclusive. The model only
@@ -882,7 +882,7 @@ Paths are `apps/api/app/tests/behavior/…` unless they start with `app/`.
   provider keys (harness.py:289-300).
 - **No reads attached.** It builds the context with `build_stream_prompt_context` and
   `stream_context_from_bundle` (harness.py:510-532). It never calls `stream_entry._attach_reads`
-  (`app/modules/chat/stream_entry.py:102-114`). So `ctx.live_read`, `ctx.formal`, `ctx.figure` and
+  (`app/modules/chat/transport/stream_entry.py:102-114`). So `ctx.live_read`, `ctx.formal`, `ctx.figure` and
   `ctx.chart` stay `None`, their defaults (`turn_prep/context.py:144`).
 
 | decision | offline | evidence |

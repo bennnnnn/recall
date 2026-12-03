@@ -33,8 +33,8 @@ from app.modules.chat.decision.turn_decision import TurnDecision, drop_read, sto
 from app.modules.chat.figure_turn import start_figure, stop_figure
 from app.modules.chat.formal_turn import start_formal, stop_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.stream_pipeline import stream_and_finalize
-from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize
+from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_intercepts import (
     intercept_new_turn,

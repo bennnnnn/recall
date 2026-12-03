@@ -236,7 +236,7 @@ async def test_day_planning_snapshot_skips_learning_extract():
 @pytest.mark.parametrize("spend_read", _CAPPED_OR_DOWN)
 async def test_tool_loop_path_skips_when_spend_capped(spend_read):
     """An admitted turn answers without tools: an outage here does not fail it."""
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.instant_reply = None
@@ -270,7 +270,7 @@ async def test_tool_loop_path_skips_when_heuristic_math_already_verified():
     The loop's sympy/graph adapter is redundant in that case — skip it so math
     turns stay on the fast 1-call path. Ordinary non-tool turns skip the loop
     too (see turn_needs_tool_loop)."""
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.instant_reply = None
@@ -295,7 +295,7 @@ async def test_tool_loop_path_skips_when_heuristic_math_already_verified():
 
 @pytest.mark.asyncio
 async def test_tool_loop_path_skips_ordinary_explain_turn():
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.instant_reply = None
@@ -323,7 +323,7 @@ async def test_tool_loop_path_skips_ordinary_explain_turn():
 
 @pytest.mark.asyncio
 async def test_tool_loop_path_does_not_dump_leftover_as_instant_reply():
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.instant_reply = None

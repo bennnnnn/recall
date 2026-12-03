@@ -16,7 +16,7 @@ from app.core.config import Settings
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.gateways.stream_signals import StreamAttempt
 from app.models import model_catalog
-from app.modules.chat.stream_health import StreamEnd, health_samples
+from app.modules.chat.transport.stream_health import StreamEnd, health_samples
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.services import model_health
 from app.services.model_health import Breakers
@@ -119,7 +119,7 @@ def _ctx() -> Any:
 
 
 async def _run(fake_stream: Any, outcome: TurnOutcome | None = None) -> AsyncMock:
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     record = AsyncMock()
     outcome = outcome or TurnOutcome()
@@ -129,7 +129,7 @@ async def _run(fake_stream: Any, outcome: TurnOutcome | None = None) -> AsyncMoc
         )
         stack.enter_context(patch("app.services.model_health.record_samples", record))
         stack.enter_context(
-            patch("app.modules.chat.stream_pipeline.finalize_stream_turn_db", AsyncMock())
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for _ in stream_and_finalize(
@@ -249,7 +249,7 @@ async def _open_since_cool_down(redis: Any, alias: str) -> None:
 
 async def _live_turn(redis: Any, model: str, fallbacks: list[str], probe: set[str]) -> list[str]:
     """Stream one turn on the real gateway; the provider models it was asked to run."""
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     asked: list[str] = []
 
@@ -265,7 +265,7 @@ async def _live_turn(redis: Any, model: str, fallbacks: list[str], probe: set[st
     with ExitStack() as stack:
         stack.enter_context(patch("app.gateways.litellm_gateway.acompletion", acompletion))
         stack.enter_context(
-            patch("app.modules.chat.stream_pipeline.finalize_stream_turn_db", AsyncMock())
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for _ in stream_and_finalize(

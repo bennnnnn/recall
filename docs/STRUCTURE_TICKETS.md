@@ -53,7 +53,7 @@ Each ticket's PR runs these before and after and shows the diff is empty:
 | `detect_subject` | 14 | 15 calls / 11 files | |
 | `StreamContext` fields / files that change it after build | 45 / 8 | 45 / 8 (`finalize_parts`, `finalize_passes`, `finalize_text`, `stream_entry`, `stream_paths`, `stream_pipeline`, `turn_prep/context`, `turn_resources`) | `modules/chat/turn_prep/context.py` |
 | Finalize passes / `FALL_BACK` | 34 / 25 | 40 / 26 by 2026-11-01 (18 text, 8 effects; ES-22's "20" is stale); 40 / 8 after ST-06's on-error default, the effects only | `modules/chat/finalize_passes.py` |
-| Subject name `Literal` | 4 files | 7 declarations in 6 files: `chat/stream_status.py:33,48`, `chat/turn_prep/followups.py:35`, `images/schemas.py:50`, `services/solving.py:65`, `services/subject_scan.py:8` (with "biology"), `services/subject_solving.py:29` | |
+| Subject name `Literal` | 4 files | 7 declarations in 6 files: `chat/transport/stream_status.py:33,48`, `chat/turn_prep/followups.py:35`, `images/schemas.py:50`, `services/solving.py:65`, `services/subject_scan.py:8` (with "biology"), `services/subject_solving.py:29` | |
 | Chat files importing a subject directly | 22 | 22 | |
 | `services/subject_solving.py` reaching into subject internals | `EQUATION_RE`, `parse_reaction`, `curve_points` | 16 subject imports, 13 of them deferred (`chemistry.request`, `.species`, `.input_text`, `.context`, `.reading`, `.block`, `.direct`; `math.tools.school.curve_points`, `math.tools.direct`; `physics.direct`, …); importers: `chat` (11 files) and `images` (2) | 494 lines |
 | Two `FormulaSpec` types | yes | `modules/chemistry/catalog.py:19` and `services/law_binding/spec.py:122`, beside `chemistry/formula_record.py:13 FormulaLaw` and `law_record.py:24 ChemistryLaw` | |
