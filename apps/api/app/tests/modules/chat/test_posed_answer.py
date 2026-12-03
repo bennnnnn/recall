@@ -74,7 +74,7 @@ def test_the_posed_question_is_the_last_paragraphs_maths_and_its_sentence() -> N
     sentence, maths = posed_question(_QUESTION_2) or ("", "")
     assert maths == "\\int \\frac{3x + 5}{(x+1)(x-2)}\\,dx"
     assert sentence.startswith("Evaluate the integral $\\int")
-    assert sentence.endswith("using partial fraction decomposition.")
+    assert "using partial fraction decomposition." in sentence
     assert problem_of("x^2 = 4") == "Solve $x^2 = 4$"
     assert posed_question(_VECTORS) is None  # a card is graded by its own key
     assert posed_question("Want to try a similar problem?") is None
@@ -150,3 +150,18 @@ def test_a_result_that_holds_a_letter() -> None:
     assert holds_a_letter("x = 2 W\\left(\\frac{1}{2}\\right)")
     assert not holds_a_letter("x = 1 + \\sqrt{13}")
     assert not holds_a_letter("\\left(x - 1\\right) e^{x} + C")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #2754: the bare maths' solve is no key for what these ask.
+        "**Question 2:** Find the positive solution of $x^2 + x - 6 = 0$.",
+        "**Question 3:** Consider $x^2 - 5x + 6 = 0$. What is the product of its roots?",
+    ],
+)
+async def test_no_key_for_more_than_the_maths_asks(question: str) -> None:
+    ctx = _ctx(f"Next.\n\n{question}", "2")
+    await note_the_posed_key(ctx, _settings(), _read("answer"), ctx.recent_messages)
+    notes = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
+    assert all("x = 2 or x = 3" not in note and "x = -3" not in note for note in notes)

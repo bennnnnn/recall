@@ -51,6 +51,11 @@ _WAIT_SECONDS = 2.0
 _LABEL = re.compile(r"^\s*(?:\*\*[^*\n]{1,40}\*\*|[^\s:]{1,20}:)\s*")
 # A sentence of the paragraph, its maths whole ("$3.5$" keeps its point).
 _SENTENCE = re.compile(r"(?:\$[^$\n]*\$|[^.?!$\n]|\.(?=\d))+[.?!]?")
+# A result of several values ("x = -3 \\text{ or } x = 2", "x = \\pm 2").
+_SEVERAL = re.compile(r"\\text\{\s*or\s*\}|\bor\b|\\pm|±")
+# A question that asks only to solve its maths: a verb and a word or two ("Solve", "Find x",
+# "Solve for x").
+_BARE_WORDS = 3
 # TeX's commands and text in a result: what is left is its letters.
 _TEX_WORDS = re.compile(r"\\[A-Za-z]+|\\text\{[^{}]*\}")
 
@@ -69,10 +74,12 @@ def posed_question(reply: str | None) -> tuple[str, str] | None:
     if not spans:
         return None
     maths = max(spans, key=len)
-    sentence = next(
-        (found.group(0) for found in _SENTENCE.finditer(last) if maths in found.group(0)), last
+    # From the sentence holding the maths to the paragraph's end: the setup and what it asks
+    # ("Consider $x^2 - 5x + 6 = 0$. What is the product of its roots?", review of #2754).
+    start = next(
+        (found.start() for found in _SENTENCE.finditer(last) if maths in found.group(0)), 0
     )
-    return _LABEL.sub("", sentence).strip(), maths
+    return _LABEL.sub("", last[start:]).strip(), maths
 
 
 def problem_of(maths: str) -> str:
@@ -112,17 +119,29 @@ def _last_reply(window: Sequence[Any]) -> str | None:
     return None
 
 
-async def _key(problem: str, settings: Settings) -> VerifiedSolveBlock | None:
-    """The checked solve of ``problem``, when it answers the whole of it with a value."""
-    quiet = settings.model_copy(update={"math_llm_extract_enabled": False})
+async def _key(problem: str, question: str, settings: Settings) -> VerifiedSolveBlock | None:
+    """The checked solve of ``problem``, when it answers the whole of ``question`` with a
+    value: the bare maths solved stands for the question only when it answers what the
+    question asks ("the positive solution", "how many integers" are more than a solve)."""
+    quiet = settings.model_copy(
+        update={"math_llm_extract_enabled": False, "physics_cross_check_enabled": False}
+    )
     with reads_aside():
         found = await build_subject_augmentation(problem, quiet, pair=False)
     solved = found.verified
     if solved is None or solved.question_parts or not solved.canonical_answer:
         return None
-    if holds_a_letter(solved.canonical_answer) or not answers_with(problem, solved):
+    if holds_a_letter(solved.canonical_answer) or not answers_with(question, solved):
+        return None
+    if _SEVERAL.search(solved.canonical_answer) and len(_words(question)) > _BARE_WORDS:
+        # Several roots, and the question asks more than to solve ("the positive solution",
+        # "how many integers"): which of them it asks is the question's, not the key's.
         return None
     return solved
+
+
+def _words(question: str) -> list[str]:
+    return [word for word in INLINE_MATH.sub(" ", question).split() if any(map(str.isalnum, word))]
 
 
 async def note_the_posed_key(
@@ -144,7 +163,7 @@ async def note_the_posed_key(
     try:
         for problem in dict.fromkeys((sentence, problem_of(maths))):
             left = deadline - asyncio.get_running_loop().time()
-            solved = await asyncio.wait_for(_key(problem, settings), max(left, 0.01))
+            solved = await asyncio.wait_for(_key(problem, sentence, settings), max(left, 0.01))
             if solved is not None:
                 break
     except Exception as exc:  # a key is a help: none in time, the reply grades as before
