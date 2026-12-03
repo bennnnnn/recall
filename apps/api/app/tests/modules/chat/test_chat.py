@@ -7,7 +7,12 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.context_window import estimate_tokens
-from app.modules.chat.prompt_builder import PromptStats, build_prompt_messages
+from app.modules.chat.prompt.prompt_builder import PromptStats, build_prompt_messages
+from app.modules.chat.prompt.prompt_profile import (
+    format_user_name_only_block,
+    format_user_profile_block,
+    should_include_profile_email,
+)
 from app.modules.chat.prompt_constants.capabilities import CAPABILITIES_FORMAT_HINT
 from app.modules.chat.prompt_constants.chart import CHART_FORMAT_HINT
 from app.modules.chat.prompt_constants.diagrams import MERMAID_FORMAT_HINT
@@ -25,11 +30,6 @@ from app.modules.chat.prompt_constants.privacy import (
 )
 from app.modules.chat.prompt_constants.routing import LIGHTWEIGHT_REPLY_HINT
 from app.modules.chat.prompt_constants.writing import EMAIL_DRAFT_HINT
-from app.modules.chat.prompt_profile import (
-    format_user_name_only_block,
-    format_user_profile_block,
-    should_include_profile_email,
-)
 from app.modules.chat.response_tone import TONE_HINTS
 from app.modules.chat.turn_prep import resolve_client_geo
 from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
@@ -1534,7 +1534,7 @@ async def test_build_prompt_forces_rich_context_when_chat_has_attachment_chunks(
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", FakeSessionCM),
-        patch("app.modules.chat.prompt_context.SessionLocal", FakeSessionCM),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", FakeSessionCM),
         patch(
             "app.modules.conversation.chats_repository.get_by_id",
             AsyncMock(return_value=None),
@@ -1593,7 +1593,7 @@ async def test_build_prompt_skips_attachment_rag_probe_when_disabled():
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", FakeSessionCM),
-        patch("app.modules.chat.prompt_context.SessionLocal", FakeSessionCM),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", FakeSessionCM),
         patch(
             "app.modules.conversation.chats_repository.get_by_id",
             AsyncMock(return_value=None),
@@ -1661,7 +1661,7 @@ async def test_build_prompt_uses_preloaded_recent_without_list_recent():
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", FakeSessionCM),
-        patch("app.modules.chat.prompt_context.SessionLocal", FakeSessionCM),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", FakeSessionCM),
         patch.object(messages_repository, "list_recent", list_recent),
         patch(
             "app.modules.memory.retrieval.get_memory_block",

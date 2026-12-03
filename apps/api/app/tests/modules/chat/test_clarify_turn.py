@@ -14,8 +14,8 @@ from app.modules.chat.clarify_turn import (
     card_in_reply,
     clarify_reply_hint,
 )
+from app.modules.chat.prompt.prompt_window import PromptWindow, history_messages
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
-from app.modules.chat.prompt_window import PromptWindow, history_messages
 from app.modules.chat.turn_prep.mode import classify_turn_mode
 
 _QUESTION = "What is the best country"

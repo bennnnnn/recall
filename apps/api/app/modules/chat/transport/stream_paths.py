@@ -27,9 +27,9 @@ from app.modules.chat.control_tokens import until_control_run
 from app.modules.chat.decision.turn_decision import drop_read, stop_query_read
 from app.modules.chat.emoji_placement import reply_takes_no_emoji
 from app.modules.chat.name_use import name_to_spare
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt.prompt_leaks import reply_quotes_the_prompt
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
-from app.modules.chat.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_leaks import reply_quotes_the_prompt
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified

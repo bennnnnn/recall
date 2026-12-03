@@ -19,8 +19,8 @@ from __future__ import annotations
 import importlib
 import re
 
+from app.modules.chat.prompt.prompt_format import _DAY_REFLECTION_HINT
 from app.modules.chat.prompt_constants.writing import draft_followup_hint
-from app.modules.chat.prompt_format import _DAY_REFLECTION_HINT
 from app.modules.chemistry.followup import CHEMISTRY_FOLLOWUP_HINT
 from app.modules.math.followup import MATH_FOLLOWUP_HINT
 from app.modules.money import block as money_block
@@ -88,7 +88,7 @@ _MORE_PROMPT_MODULES = (
     "app.modules.math.tools.prompt",
     "app.modules.math.tools.bare_answer",
     "app.modules.web_search.formatting",
-    "app.modules.chat.prompt_memory",
+    "app.modules.chat.prompt.prompt_memory",
     "app.modules.chat.json_output",
 )
 
@@ -114,7 +114,7 @@ def _strings(value: object) -> list[str]:
 def _module_rules() -> list[str]:
     """The constants of those modules, dicts of copy included, and the memory-command notes
     built from one (review of #2610: a dict and a builder escaped the scan)."""
-    from app.modules.chat.prompt_memory import _MEMORY_COMMAND_DOES, _memory_command_note
+    from app.modules.chat.prompt.prompt_memory import _MEMORY_COMMAND_DOES, _memory_command_note
 
     texts: list[str] = [_memory_command_note(command) for command in _MEMORY_COMMAND_DOES]
     for name in _MORE_PROMPT_MODULES:

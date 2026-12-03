@@ -77,7 +77,7 @@ def test_only_a_verified_result_alone_drops_the_note_and_says_so(
 async def test_the_turns_augmentation_drops_the_note_for_a_verified_solve(
     verified: VerifiedSolveBlock | None, note_kept: bool
 ) -> None:
-    from app.modules.chat.prompt_builder import SubjectFetch
+    from app.modules.chat.prompt.prompt_builder import SubjectFetch
     from app.modules.chat.turn_prep import augment
     from app.modules.chat.turn_prep.followups import SubjectFollowup
 

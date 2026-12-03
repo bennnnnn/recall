@@ -8,8 +8,8 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat.lesson.lesson_progress import lesson_progress
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants.lesson_flow import lesson_continue_hint
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.turn_reading.lesson_flow import lesson_after_gap, lesson_titles, teach_subject
 from app.tests.job_fakes import patch_job_enqueue

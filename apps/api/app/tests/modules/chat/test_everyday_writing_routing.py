@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     COPY_DELIVERABLE_HINT,
     FORMAT_CONTRACT,
@@ -24,7 +25,6 @@ from app.modules.chat.prompt_constants.writing import (
     SOCIAL_DRAFT_HINT,
     TRANSLATION_FORMAT_HINT,
 )
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_ask_start, writing_request_kind
 from app.modules.turn_reading.writing_purpose import is_underspecified_writing_request

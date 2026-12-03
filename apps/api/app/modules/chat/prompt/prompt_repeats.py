@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
-from app.modules.chat.prompt_subjects import SUBJECT_HINTS
+from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 
 # Every subject's reply policy: a solve block and the tool loop repeat it.
 REPLY_POLICIES: tuple[str, ...] = tuple(

@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat import turn_load
 from app.modules.chat.decision import turn_decision
-from app.modules.chat.prompt_builder import PromptStats
+from app.modules.chat.prompt.prompt_builder import PromptStats
 from app.modules.chat.transport import stream_entry
 from app.modules.chat.turn_load import RegenerateTurn
 from app.modules.chat.turn_prep.context import TurnPromptBundle

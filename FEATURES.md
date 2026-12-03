@@ -953,7 +953,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   read is reported (`MemoryLoadReport`), never cached, and the reply says memory couldn't
   load instead of "I don't have that saved"; memory off gets one line on every turn (never
   "nothing is saved", never "I'll remember"), saving paused / no earlier chat found one line
-  on the turns they bear on (`modules/chat/prompt_memory.py`). A
+  on the turns they bear on (`modules/chat/prompt/prompt_memory.py`). A
   health / legal / finance / relationship fact is marked **private** on its line, and the
   saved-memory preamble says it is used only where the question bears on it. A store read
   whole carries it; a larger store's query block still strips it on casual turns (stored

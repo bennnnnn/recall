@@ -590,10 +590,10 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 - **Status:** done. `build_prompt_messages` is orchestration: `_context_plan` (rich context, the attachment probe), `prompt_window.py` (window, omit, gap, adjacency, history text) and `prompt_sections.py` (`PROMPT_SECTIONS` and `NEARBY_CONTRACTS`, ordered `PromptSection(applies, render)` over a `PromptTurn`); the profile block is `prompt_profile.py`. `_style_format_hints` is the ordered `HINT_RULES` table over a `StyleTurn`. Subject hints live with the subject (`math/reply_policy.py`, `physics/reply_policy.py`, `chemistry/reply_policy.py`) and chat lists them in `prompt_subjects.py`, with no registration; statistics and biology have no module, so their hints stay in `prompt_constants/format.py`. Byte-identical: `test_prompt_golden.py` checks 40 prompts (one battery case per category, 29 branch turns that reach every line and branch of the assembly), with prompt constants stored by name; all 618 recorded prompts matched locally.
 - **Problem:**
-  - `chat/prompt_builder.py:389` mixes deciding rich context and the RAG probe, loading the
+  - `chat/prompt/prompt_builder.py:389` mixes deciding rich context and the RAG probe, loading the
     window and omitting ids, classifying adjacency, the memory, RAG and summary gather, system
     prompt sections, and "nearby contracts" (:284-301).
-  - `chat/prompt_format.py:224` is a 40-branch rule chain with subject branches
+  - `chat/prompt/prompt_format.py:224` is a 40-branch rule chain with subject branches
     (`if subject == "physics" … elif "math" … "chemistry" … "statistics" … "biology"`) inside the
     shared chat layer. Subject policy belongs to the subject.
 - **Change:**

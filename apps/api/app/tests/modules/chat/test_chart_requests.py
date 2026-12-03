@@ -11,8 +11,8 @@ import time
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants.chart import CHART_FORMAT_HINT
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.graph_followup import resolve_graph_followup
 from app.modules.turn_reading.chart import (

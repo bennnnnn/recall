@@ -70,7 +70,7 @@ class Expect:
     # A multi-part message's settings card, under the model's answer to the rest.
     settings_card: bool | None = None
     # Saved memory is read for the turn, and which scope ("work", "query", "profile",
-    # "self"; see modules/chat/prompt_memory.py).
+    # "self"; see modules/chat/prompt/prompt_memory.py).
     memory: bool | None = None
     memory_scope: str | None = None
     # The picture the turn shows, as its fence: "geometry", "graph", "simulation", or ""

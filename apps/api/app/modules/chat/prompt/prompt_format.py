@@ -22,6 +22,11 @@ from app.modules.chat.continuation_subject import (
     is_new_problem_request,
 )
 from app.modules.chat.lesson.lesson_again import asked_lesson, lesson_again_hint
+from app.modules.chat.prompt.prompt_rules import PromptRule, render_rules
+from app.modules.chat.prompt.prompt_subjects import (
+    subject_closing_hints,
+    subject_presentation_hints,
+)
 from app.modules.chat.prompt_constants import (
     BREVITY_REQUEST_HINT,
     BROAD_SELF_ANSWER_HINT,
@@ -81,8 +86,6 @@ from app.modules.chat.prompt_constants.visuals import (
     IMAGE_GEN_HONESTY_HINT,
     IMAGE_GEN_UNAVAILABLE_HINT,
 )
-from app.modules.chat.prompt_rules import PromptRule, render_rules
-from app.modules.chat.prompt_subjects import subject_closing_hints, subject_presentation_hints
 from app.modules.chat.turn_prep.reading import subject_of
 from app.modules.turn_reading.capabilities import is_capabilities_question
 from app.modules.turn_reading.chart import chart_followup_data, is_chart_question

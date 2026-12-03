@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled
 from app.core.config import Settings
-from app.modules.chat.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.services.subjects.registry import subject_adapter
 

@@ -26,8 +26,8 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.core.aio import gather_or_cancel
-from app.modules.chat import prompt_context
 from app.modules.chat.lesson.lesson_calls import QuizCard, fresh_practice
+from app.modules.chat.prompt import prompt_context
 from app.modules.chat.prompt_constants.practice import PRACTICE_ASKED_OPENING
 from app.modules.chat.quiz_cards import CUT_MARK, QUIZ_LANG, PracticeCard, practice_cards
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick

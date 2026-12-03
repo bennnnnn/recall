@@ -14,6 +14,8 @@ import pytest
 from app.core.config import Settings
 from app.gateways.mcp import registry as mcp_registry
 from app.modules.chat import tool_loop
+from app.modules.chat.prompt.prompt_format import _style_format_hints
+from app.modules.chat.prompt.prompt_sections import part_shape_hints
 from app.modules.chat.prompt_constants import (
     BREVITY_REQUEST_HINT,
     COMPARISON_FORMAT_HINT,
@@ -22,8 +24,6 @@ from app.modules.chat.prompt_constants import (
     TEACHING_HINT,
 )
 from app.modules.chat.prompt_constants.multi_part import MULTI_PART_MARKER, multi_part_contract
-from app.modules.chat.prompt_format import _style_format_hints
-from app.modules.chat.prompt_sections import part_shape_hints
 from app.modules.chat.tool_loop.parts import open_parts
 from app.modules.chat.turn_prep.clauses import points_back, request_clauses
 from app.modules.chat.turn_prep.intents import plan_turn
@@ -319,8 +319,8 @@ def test_a_lesson_shapes_only_its_part() -> None:
     ],
 )
 def test_one_part_turns_get_no_contract(text: str) -> None:
-    from app.modules.chat.prompt_rules import render_rules
-    from app.modules.chat.prompt_sections import NEARBY_CONTRACTS, PromptTurn
+    from app.modules.chat.prompt.prompt_rules import render_rules
+    from app.modules.chat.prompt.prompt_sections import NEARBY_CONTRACTS, PromptTurn
 
     plan = plan_turn(text)
     turn = PromptTurn(

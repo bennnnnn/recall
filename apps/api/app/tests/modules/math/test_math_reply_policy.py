@@ -7,7 +7,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways.mcp.base import ToolResult
-from app.modules.chat.prompt_format import _style_format_hints
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.tool_loop import run_tool_rounds
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY, MATH_TUTORING_HINT
 from app.modules.math.tools.extract import extract_math_intent

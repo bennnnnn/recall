@@ -3,7 +3,7 @@ under a second Answer label."""
 
 import pytest
 
-from app.modules.chat.prompt_window import strip_prompt_owned_fences
+from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 
 
 @pytest.mark.parametrize(

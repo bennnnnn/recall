@@ -64,7 +64,7 @@ def test_a_thing_given_before_loads_personal_context():
 
 @pytest.mark.asyncio
 async def test_prompt_includes_messages_between_summary_and_recent_window():
-    from app.modules.chat.prompt_builder import build_prompt_messages
+    from app.modules.chat.prompt.prompt_builder import build_prompt_messages
 
     chat_id = uuid4()
     user = MagicMock(
@@ -107,7 +107,7 @@ async def test_prompt_includes_messages_between_summary_and_recent_window():
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", _Session),
-        patch("app.modules.chat.prompt_context.SessionLocal", _Session),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", _Session),
         patch(
             "app.modules.conversation.messages_repository.count_for_chat",
             AsyncMock(return_value=100),
@@ -142,7 +142,7 @@ async def test_prompt_includes_messages_between_summary_and_recent_window():
 
 @pytest.mark.asyncio
 async def test_prompt_keeps_the_message_pushed_out_by_the_current_turn():
-    from app.modules.chat.prompt_builder import build_prompt_messages
+    from app.modules.chat.prompt.prompt_builder import build_prompt_messages
 
     chat_id = uuid4()
     user = MagicMock(
@@ -176,7 +176,7 @@ async def test_prompt_keeps_the_message_pushed_out_by_the_current_turn():
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", _Session),
-        patch("app.modules.chat.prompt_context.SessionLocal", _Session),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", _Session),
         patch(
             "app.modules.conversation.messages_repository.count_for_chat",
             AsyncMock(return_value=20),
@@ -216,7 +216,7 @@ async def test_prompt_keeps_the_message_pushed_out_by_the_current_turn():
 async def test_continue_after_a_cut_long_reply_keeps_that_reply_whole():
     """A stopped code reply far over the token budget still reaches "continue" verbatim."""
     from app.modules.chat.context_window import estimate_tokens
-    from app.modules.chat.prompt_builder import build_prompt_messages
+    from app.modules.chat.prompt.prompt_builder import build_prompt_messages
     from app.modules.chat.prompt_constants import CONTINUE_HINT
 
     chat_id = uuid4()
@@ -260,7 +260,7 @@ async def test_continue_after_a_cut_long_reply_keeps_that_reply_whole():
 
     with (
         patch("app.modules.attachments.rag.SessionLocal", _Session),
-        patch("app.modules.chat.prompt_context.SessionLocal", _Session),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", _Session),
         patch(
             "app.modules.conversation.messages_repository.count_for_chat",
             AsyncMock(return_value=3),
