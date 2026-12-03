@@ -23,6 +23,7 @@ import { useMathScannerCrop } from "@/features/scanner/hooks/useMathScannerCrop"
 import { useScanContentFit } from "@/features/scanner/hooks/useScanContentFit";
 import { useScannerCameraPermission } from "@/features/scanner/hooks/useScannerCameraPermission";
 import { useScannerCamera } from "@/features/scanner/hooks/useScannerCamera";
+import { useLiveTorch } from "@/features/scanner/hooks/useLiveTorch";
 import { useScannerFocus } from "@/features/scanner/hooks/useScannerFocus";
 import { boxIn, type ImageBox, shotCrop, shotCutMaxEdge } from "@/features/scanner/model/contentFit";
 import type { PendingAttachment } from "@/features/attachments/model/attachments";
@@ -135,6 +136,13 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
   const [files] = useState(() => new ScanFiles());
   const camera = useScannerCamera({ live: granted && visible && !preview });
   const { cameraRef, resetCamera } = camera;
+  const torch = useLiveTorch(granted && visible && !preview);
+  const { onReady: onCameraStatusReady } = camera;
+  const { onCameraStarted } = torch;
+  const onCameraReady = useCallback(() => {
+    onCameraStatusReady();
+    onCameraStarted();
+  }, [onCameraStatusReady, onCameraStarted]);
   const cameraStatus = camera.status;
   // Bumped on every open and close; work started in an older session is stale.
   const sessionRef = useRef(0);
@@ -396,13 +404,13 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
               <LiveMathScannerCamera
                 ref={cameraRef}
                 active={!preview && visible}
-                torchOn={torchOn && !preview && visible}
+                torchOn={torchOn && torch.cameraStarted}
                 zoom={zoom}
                 scanRegion={scanRegion}
                 viewSize={view}
                 subject={subject}
                 readEpoch={readEpoch}
-                onReady={camera.onReady}
+                onReady={onCameraReady}
                 onError={camera.onError}
                 onUnavailable={camera.onUnavailable}
                 onDetectionChange={handleLiveDetection}

@@ -18,6 +18,7 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
+import { ShutterProgressRing } from "@/features/scanner/components/ShutterProgressRing";
 import { ShutterSubjectDisc } from "@/features/scanner/components/ScannerSubjectMark";
 import { ScannerSubjectSwitcher } from "@/features/scanner/components/ScannerSubjectSwitcher";
 import { IconSize } from "@/ui/icons/sizes";
@@ -165,8 +166,9 @@ export function MathScannerChrome({
           <View style={s.bottomScrim} pointerEvents="none" />
           <ScannerSubjectSwitcher value={subject} onChange={onSubjectChange} />
           <View style={s.controls}>
+            <View style={s.sideSlot}>
             <GHPressable
-              style={s.photosBtn}
+              style={[s.sideControl, busy ? s.dimmed : null]}
               onPress={onOpenPhotos}
               onLongPress={onOpenFiles}
               disabled={busy}
@@ -182,6 +184,7 @@ export function MathScannerChrome({
             >
               <Icon name="image" size={IconSize.md} color={theme.onMedia} />
             </GHPressable>
+            </View>
             <GHPressable
               onPressIn={() => {
                 shutterScale.value = withTiming(0.92, { duration: pressMs });
@@ -201,8 +204,10 @@ export function MathScannerChrome({
                 style={[s.shutter, shutterStyle, cameraReady ? null : s.dimmed]}
                 testID={`math-scanner-shutter-${camera}`}
               >
-                {/* The mark shows from the first frame; a starting camera only dims the shutter. */}
-                {capturing ? <ActivityIndicator color={theme.text} /> : <ShutterSubjectDisc subject={subject} />}
+                {/* The mark shows from the first frame; a starting camera only dims the shutter. A shot in
+                    flight turns the outer ring and keeps the mark in the middle. */}
+                <ShutterSubjectDisc subject={subject} />
+                {capturing ? <ShutterProgressRing /> : null}
               </Animated.View>
             </GHPressable>
             <View style={s.sideSlot}>
@@ -314,12 +319,6 @@ function makeStyles(theme: Theme) {
       justifyContent: "space-between",
       paddingHorizontal: Space.md,
       marginTop: Space.sm,
-    },
-    photosBtn: {
-      width: 72,
-      height: SCANNER_TOP_CONTROL_PX,
-      alignItems: "center",
-      justifyContent: "center",
     },
     sideControl: {
       width: 52,

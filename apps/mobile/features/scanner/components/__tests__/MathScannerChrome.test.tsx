@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { StyleSheet, type LayoutChangeEvent } from "react-native";
+import { ActivityIndicator, StyleSheet, type LayoutChangeEvent } from "react-native";
 
 import { MathScannerChrome } from "@/features/scanner/components/MathScannerChrome";
 import {
@@ -15,13 +15,14 @@ const BOTTOM_PAD = Math.max(INSETS.bottom, Space.md) + Space.sm;
 /** The camera's controls as drawn at the default text size: the shutter row, its gap, the tabs. */
 const CONTROLS_AT_DEFAULT_SIZE = BOTTOM_PAD + SCANNER_SHUTTER_PX + Space.sm + SCANNER_SUBJECT_SWITCHER_PX;
 
-function chrome(error: string | null) {
+function chrome(error: string | null, capturing = false) {
   return (
     <MathScannerChrome
       insets={INSETS}
       granted
       preview={false}
       busy={false}
+      capturing={capturing}
       torchOn={false}
       subject="math"
       error={error}
@@ -41,6 +42,25 @@ const layout = (height: number) =>
   ({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } }) as LayoutChangeEvent;
 
 describe("MathScannerChrome", () => {
+  it("turns the shutter's outer ring while a shot is taken and keeps the subject mark in the middle", async () => {
+    const idle = await render(chrome(null));
+    expect(idle.queryByTestId("math-scanner-shutter-progress")).toBeNull();
+    const view = await render(chrome(null, true));
+    const shutter = view.getByTestId("math-scanner-shutter-ready");
+    expect(view.getByTestId("math-scanner-shutter-progress")).toBeTruthy();
+    // No spinner replaces the mark: the disc is still drawn inside the shutter.
+    expect(shutter.findAllByType(ActivityIndicator)).toHaveLength(0);
+  });
+
+  it("gives the photos button the same glassy disc as the torch", async () => {
+    const view = await render(chrome(null));
+    const photos = StyleSheet.flatten(view.getByTestId("math-scanner-photos").props.style);
+    const torch = StyleSheet.flatten(view.getByTestId("math-scanner-torch").props.style);
+    expect(photos.backgroundColor).toBe(torch.backgroundColor);
+    expect(photos.borderRadius).toBe(torch.borderRadius);
+    expect(photos.width).toBe(torch.width);
+  });
+
   it("draws the subject tabs' row at the height the crop frame and the banner count on", async () => {
     const view = await render(chrome(null));
     const tab = view.getByTestId("scanner-subject-math");

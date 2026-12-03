@@ -7,7 +7,9 @@ import { loadExpoAudio } from "@/lib/speech/voiceAudio";
 type SwitchDirection = -1 | 1;
 type CuePlayer = {
   play: () => void;
+  pause: () => void;
   remove: () => void;
+  isLoaded?: boolean;
   seekTo: (seconds: number) => Promise<void>;
   currentTime: number;
   volume: number;
@@ -17,6 +19,11 @@ const SAMPLE_RATE = 22_050;
 const DURATION_MS = 96;
 const VOLUME = 0.2;
 const DIRECTIONS: readonly SwitchDirection[] = [1, -1];
+/** How long a cue may take to load before it is warmed anyway. */
+const LOAD_WAIT_MS = 1000;
+const LOAD_POLL_MS = 50;
+/** A silent play this long wakes the audio output. */
+const WARM_MS = 120;
 
 /**
  * Both cues are made and loaded when the scanner opens and kept until it closes. Made on the
@@ -28,6 +35,31 @@ let preparing: Promise<void> | null = null;
 let cueEpoch = 0;
 const cueUris: Partial<Record<SwitchDirection, string>> = {};
 const cueWrites: Partial<Record<SwitchDirection, Promise<string | null>>> = {};
+/** Cues still in their silent warm-up play; a real switch takes the cue over from it. */
+const warming = new Set<CuePlayer>();
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/**
+ * One silent play as the scanner opens. The first sound after the scanner opened was lost
+ * while the audio output woke, whichever tab was tapped first; later switches played
+ * (owner, 2026-12-02). The warm-up spends that first play where nobody hears it.
+ */
+async function warmCue(player: CuePlayer, epoch: number): Promise<void> {
+  for (let waited = 0; player.isLoaded === false && waited < LOAD_WAIT_MS; waited += LOAD_POLL_MS) {
+    await wait(LOAD_POLL_MS);
+  }
+  if (epoch !== cueEpoch) return;
+  warming.add(player);
+  player.volume = 0;
+  player.play();
+  await wait(WARM_MS);
+  // A real switch took the cue over while it warmed: leave it playing.
+  if (!warming.delete(player) || epoch !== cueEpoch) return;
+  player.pause();
+  await player.seekTo(0);
+  player.volume = VOLUME;
+}
 
 /** A quiet 96 ms frequency sweep: tactile enough to register, never alarm-like. */
 function buildScannerSwitchCueBase64(direction: SwitchDirection): string {
@@ -86,6 +118,7 @@ export function prepareScannerSwitchCue(): Promise<void> {
         const player = Audio.createAudioPlayer(uri) as CuePlayer;
         player.volume = VOLUME;
         players[direction] = player;
+        await warmCue(player, epoch);
       }
     } catch {
       /* Optional feedback must never block scanner controls. */
@@ -105,6 +138,7 @@ export function stopScannerSwitchCue(): void {
   for (const direction of DIRECTIONS) {
     const player = players[direction];
     delete players[direction];
+    if (player) warming.delete(player);
     try {
       player?.remove();
     } catch {
@@ -118,6 +152,8 @@ export async function playScannerSwitchCue(direction: SwitchDirection): Promise<
     if (!players[direction]) await prepareScannerSwitchCue();
     const player = players[direction];
     if (!player) return;
+    warming.delete(player);
+    player.volume = VOLUME;
     // A cue that played before sits at its end: back to the start, then play.
     if (player.currentTime > 0) await player.seekTo(0);
     player.play();
