@@ -280,11 +280,14 @@ async def build_todos_system_section(
     *,
     client_timezone: str | None = None,
     query_text: str | None = None,
+    asked: bool = False,
 ) -> str | None:
-    """Todo hint + snapshot block, or None when the turn is unrelated."""
+    """Todo hint + snapshot block, or None when the turn is unrelated. ``asked``: the turn's
+    read says the message asks what the list holds, in any words or language, so it loads
+    whatever the words say (``chat.todos_list``)."""
     tz = time_context_service.effective_timezone(user.timezone, client_timezone)
     probe: list[TodoItem] = []
-    text_hit = bool(
+    text_hit = asked or bool(
         (query_text and day_planning_service.is_day_planning_question(query_text))
         or query_implies_todos(query_text)
     )

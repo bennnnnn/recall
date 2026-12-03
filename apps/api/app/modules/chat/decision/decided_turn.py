@@ -100,6 +100,7 @@ from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE, quiz_verdict_note
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
+from app.modules.chat.todos_list import load_the_list
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.chat.turn_trace import note_decision, note_prompt_rule, note_route
 from app.modules.chat.worked.worked_turn import (
@@ -162,6 +163,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     _take_the_ordinary_prompt(ctx, read)
     _settle_the_photo(ctx, read)
     open_with_the_photo(ctx, settings, read)
+    await load_the_list(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
