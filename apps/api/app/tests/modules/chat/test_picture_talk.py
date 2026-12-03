@@ -14,7 +14,7 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask
+from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask, without_orphan_leads
 from app.modules.chat.picture_talk import Kind, without_drawing_code, without_picture_talk
 from app.modules.chat.prompt_leaks import drop_draw_block_mentions, drop_prompt_leaks
 from app.modules.chat.turn_decision import TurnDecision
@@ -262,3 +262,16 @@ async def test_code_the_message_asks_for_stays() -> None:
     text = f"Here is the Python code you asked for:\n\n{code}\n\n{_GRAPH}\n"
     out = held_to_the_ask(text, ctx, "en")
     assert code in out and "Here is the Python code you asked for:" in out
+
+
+def test_leads_into_a_picture_that_went_come_off_beside_a_drawn_one() -> None:
+    text = (
+        "A wave carries energy.\n\nHere is the diagram:\n\n"
+        "The visual representation looks like this:\n\n### Key Features\n\n1. Crest.\n\n"
+        f"{_SCENE}\n"
+    )
+    out = without_orphan_leads(text)
+    assert "Here is the diagram:" not in out and "looks like this:" not in out
+    assert "### Key Features" in out and _SCENE in out
+    kept = f"Here is the circuit diagram:\n\n{_SCENE}\n"
+    assert without_orphan_leads(kept) == kept

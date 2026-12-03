@@ -136,7 +136,7 @@ def shows_a_picture(text: str) -> bool:
 # A picture by name: a diagram, a chart, a graph, a figure, a sketch, a setup.
 _NAMES_A_PICTURE = re.compile(
     r"\b(?:diagrams?|flow\s*charts?|charts?|graphs?|plots?|pictures?|figures?|sketch|setup"
-    r"|structures?|molecules?)\b",
+    r"|structures?|molecules?|representation|illustration|animation|simulation)\b",
     re.IGNORECASE,
 )
 # The kind of picture each app fence draws, for the line that says one was not drawn.
@@ -247,7 +247,8 @@ def held_to_the_ask(
             return out
         # A program offered to draw or animate it is no answer beside it either.
         code = not is_programming_turn(line)
-        return without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
+        kept = without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
+        return without_orphan_leads(kept)
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
         # structure:") would point at nothing, so the line takes its place; with no such
@@ -294,6 +295,24 @@ def with_the_line(text: str, note: str) -> str:
     if placed is not None:
         return placed
     return f"{text.rstrip()}\n\n{note}\n" if text.strip() else f"{note}\n"
+
+
+# The most leads one reply loses: "Here is the diagram:" then "It looks like this:".
+_MOST_LEADS = 3
+
+
+def without_orphan_leads(text: str) -> str:
+    """``text`` without the paragraphs that present a picture and lead into nothing: the
+    sketch, the flowchart or the description they led into went ("Here is the diagram:",
+    then "The visual representation looks like this:" over a sketch in characters that came
+    off; physics round, 2026-12-02)."""
+    out = text
+    for _ in range(_MOST_LEADS):
+        placed = in_place_of_the_lead(out, "")
+        if placed is None:
+            break
+        out = re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n"
+    return out if out != text else text
 
 
 def in_place_of_the_lead(text: str, note: str) -> str | None:
