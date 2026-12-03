@@ -24,6 +24,7 @@ from app.modules.chat.decision.referent_read import (
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
 from app.modules.chat.message_notes import without_reader_note
 from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
+from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,
@@ -122,6 +123,11 @@ async def gather_and_inject(
     A money turn (``turn_prep.money``) has its numbers worked already: no subject solve.
     """
     if money:
+        return Augmentation(prompt_messages)
+    if picks_a_card_option(request):
+        # "(5,3)" answering a card whose options are vectors: graded against the card, never
+        # read as a point to solve and stamped on the next lesson's example (leo#34).
+        note_prompt_rule("subject.card_option")
         return Augmentation(prompt_messages)
     mode = identity.mode
     plan = plan_of(request.content, settings)
@@ -487,6 +493,13 @@ async def _asks_to_see_by_read(
     ]
     held = await chat_holds_a_school_problem(settings, earlier, replies)
     return held and await read_shows_it(settings)
+
+
+def picks_a_card_option(request: TurnRequest) -> bool:
+    """The message is, word for word, an option of a practice card the last reply set: an
+    answer to it, which the turn grades by the card's key and no solver reads."""
+    cards = last_reply_cards(reads_window(request))
+    return any(card.option_said(request.content or "") is not None for card in cards)
 
 
 def reads_window(request: TurnRequest) -> list[Any]:
