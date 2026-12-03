@@ -348,14 +348,22 @@ _ASKS_TO_KNOW = re.compile(
 # only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
 # live test, 2026-12-03).
 _CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
+# What opens a question after an opener: a question word or a plain ask, never a word news
+# opens with too ("…, did a double shift", "…, best night ever", "no, was 400").
+_CLAUSE_ASK = re.compile(
+    r"(?:how|hows|what|what's|whats|why|whys|when|where|wheres|which|who|whos|whose|"
+    r"isnt|arent|doesnt|(?:can|could|would|should|will) (?:u|you|i|we)|"
+    r"tell me|teach me|show me|give me|explain|recommend|suggest|help me|make me)\b",
+    re.IGNORECASE,
+)
 
 
 def _asks_somewhere(text: str) -> bool:
-    """A question mark anywhere, or a clause that opens like a question or an ask."""
-    if "?" in text:
+    """A question: it ends with "?", opens like a question or an ask, or a clause after an
+    opener opens with a question word or a plain ask."""
+    if text.endswith("?") or _ASKS_TO_KNOW.match(text):
         return True
-    starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
-    return any(_ASKS_TO_KNOW.match(text[start:]) for start in starts)
+    return any(_CLAUSE_ASK.match(text, match.end()) for match in _CLAUSE_START.finditer(text))
 
 
 # A reminder, a saved fact or a setting is done once it is done. "How do I

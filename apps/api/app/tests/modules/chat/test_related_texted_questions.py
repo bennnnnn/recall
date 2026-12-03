@@ -38,6 +38,14 @@ def test_a_texted_question_gets_follow_ups(line: str) -> None:
         "phoenix obv lol i live in phoenix",
         "also i only told him 2 days ago not last week",
         "nah its fixed lol",
+        # News and corrections with a question-like word after an opener (review of #2774).
+        "long day at work, did a double shift and im beat",
+        "watched the game with my dad, best night ever",
+        "finally got the job. will start monday",
+        "no, was 400 not 250",
+        "actually, list price was 300k",
+        "the bus was late so did not make it to class",
+        "she said 'are you coming?' and i said no",
     ],
 )
 def test_news_and_corrections_still_get_none(line: str) -> None:
