@@ -10,13 +10,11 @@ looks a line up last. ``services.subjects.dispatch`` reads a line's subject from
 from __future__ import annotations
 
 import logging
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
 from app.core.readings import reading
-from app.modules.math.tools.prompt import needs_symbolic_math
 from app.modules.physics import extract_physics_intent, needs_physics
 from app.services.subjects.guard import first_failure
 from app.services.subjects.registry import SubjectName
@@ -53,53 +51,6 @@ class SubjectReading:
     reason: SubjectReason
 
 
-def _closed_chemistry(text: str) -> bool:
-    """A chemistry cue plus a complete extraction, before algebra can claim it."""
-    from app.modules.chemistry.extract import extract_chemistry_intent
-    from app.modules.chemistry.request import is_chemistry_question
-
-    if not is_chemistry_question(text):
-        return False
-    return extract_chemistry_intent(text) is not None
-
-
-# What makes a chemistry question chemistry's even when no chemistry reader closes it: a
-# symbol whose case is its meaning (pH, Ka), an amount in a chemistry unit (0.10 M, 3.0 mol,
-# 98 g/mol), or a compound's formula (CH3COOH, NaCl). Maths read "Ka = 1.8 x 10^-5" as an
-# equation in an unknown x and "verified" x = 55555.6; the question is chemistry's even when
-# chemistry can only leave it to the model.
-_CHEMISTRY_SYMBOL = re.compile(
-    r"(?<![A-Za-z0-9])(?:pH|pOH|pKa|pKb|Ka|Kb|Kw|Ksp|Kc|Kp|Qc)(?![A-Za-z])"
-)
-_CHEMISTRY_AMOUNT = re.compile(
-    r"(?<![A-Za-z])(?:\d(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?\s*"
-    r"(?:M|mM|mol(?:es?)?|mmol|mol/L|g/mol|mol/kg)(?![A-Za-z])"
-)
-
-
-def _chemistry_shaped(text: str) -> bool:
-    """A chemistry question by its symbols, amounts or formulas, solved or not."""
-    from app.modules.chemistry.input_text import read_chemistry_text
-    from app.modules.chemistry.request import is_chemistry_question, names_compound
-
-    if not is_chemistry_question(text):
-        return False
-    read = read_chemistry_text(text)
-    if _CHEMISTRY_SYMBOL.search(read) or _CHEMISTRY_AMOUNT.search(read):
-        return True
-    if names_compound(read):
-        return True
-    return _chemical_equation(read)
-
-
-def _chemical_equation(text: str) -> bool:
-    """A reaction of real species ("2H2 + O2 -> 2H2O"), never a mapping such as "A -> B"."""
-    from app.modules.chemistry.request import EQUATION_RE
-    from app.modules.chemistry.species import parse_reaction
-
-    return any(parse_reaction(match.group(1)) is not None for match in EQUATION_RE.finditer(text))
-
-
 class _ReaderFailed(Exception):
     """A step's reader raised: the line is read again with its subject off."""
 
@@ -124,18 +75,6 @@ def _step(
         else:
             logger.info("subject %s.order.%s failed again", subject, name)
         raise _ReaderFailed(subject) from exc
-
-
-def _chemistry_marked(text: str) -> bool:
-    """A chemistry symbol or amount in the line, read with no chemistry reader (``pH``, ``Ka``,
-    ``0.10 M``)."""
-    return bool(_CHEMISTRY_SYMBOL.search(text) or _CHEMISTRY_AMOUNT.search(text))
-
-
-def _math_curve_request(text: str) -> bool:
-    from app.modules.math.tools.school.curve_points import extract_curve_point_intent
-
-    return extract_curve_point_intent(text) is not None
 
 
 @reading(declined=None)
@@ -167,6 +106,13 @@ def _ordered(
 ) -> SubjectReading:
     """The order itself, step by step (``read_subject_reason``), with the subjects in ``off``
     claiming nothing."""
+    from app.modules.chemistry.subject import (
+        chemistry_marked,
+        chemistry_shaped,
+        closed_calculation,
+        is_chemistry_question,
+    )
+    from app.modules.math.subject import curve_request, names_chart_not_curve, needs_symbolic_math
     from app.modules.turn_reading.coding import has_code_syntax
 
     # Pasted code is not a problem to solve: `for (int i = 1; i <= 3; i++)` is a
@@ -194,12 +140,12 @@ def _ordered(
     # "the mass percent of 5 g of sugar in 95 g of water" has masses physics would read.
     # The laws both subjects use (gases, Q = mcΔT, half-lives) are physics' alone, so
     # chemistry never closes on one.
-    if chemistry_enabled and _step("chemistry", "closed", lambda: _closed_chemistry(text), off):
+    if chemistry_enabled and _step("chemistry", "closed", lambda: closed_calculation(text), off):
         return SubjectReading("chemistry", "chemistry_closed")
     if _step("physics", "needs", lambda: needs_physics(text), off):
         # "h = 20t - 5t^2, find the maximum height" cues physics, but it states the
         # function and asks its maximum: physics extracts nothing, calculus does.
-        if _step("math", "curve", lambda: _math_curve_request(text), off) and not _step(
+        if _step("math", "curve", lambda: curve_request(text), off) and not _step(
             "physics", "extract", lambda: extract_physics_intent(text) is not None, off
         ):
             return SubjectReading("math", "curve_to_math")
@@ -213,9 +159,9 @@ def _ordered(
     # A pH, Ka or molarity question chemistry could not close is still not algebra: maths
     # would read the x of "1.8 x 10^-5" as its unknown and verify nonsense. With chemistry's
     # reader broken, its symbols and amounts still keep the line from maths, with no subject.
-    if chemistry_enabled and "chemistry" in off and _chemistry_marked(text):
+    if chemistry_enabled and "chemistry" in off and chemistry_marked(text):
         return SubjectReading(None, "chemistry_shaped")
-    if chemistry_enabled and _step("chemistry", "shaped", lambda: _chemistry_shaped(text), off):
+    if chemistry_enabled and _step("chemistry", "shaped", lambda: chemistry_shaped(text), off):
         return SubjectReading("chemistry", "chemistry_shaped")
     if _step(
         "math",
@@ -223,18 +169,13 @@ def _ordered(
         lambda: needs_symbolic_math(text, has_image_attachment=has_image_attachment),
         off,
     ):
-        from app.modules.math.tools.extract import extract_math_intent
-        from app.modules.turn_reading.chart import chart_names_no_curve
-
         # A scatter plot of the user's own numbers is a chart, not an unverified maths
         # turn whose note forbids drawing it ("Here's your scatter plot", and none).
-        if _step("math", "chart", lambda: chart_names_no_curve(text, extract_math_intent), off):
+        if _step("math", "chart", lambda: names_chart_not_curve(text), off):
             return SubjectReading(None, "chart")
         return SubjectReading("math", "math")
     if not chemistry_enabled:
         return SubjectReading(None, "chemistry_off")
-    from app.modules.chemistry.request import is_chemistry_question
-
     if _step("chemistry", "question", lambda: is_chemistry_question(text), off):
         return SubjectReading("chemistry", "chemistry_question")
     return SubjectReading(None, "none")

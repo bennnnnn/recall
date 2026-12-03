@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.chat.posed_read import _unlatexed
+from app.modules.chat.decision.posed_read import _unlatexed
 from app.services.answer_check import _clean, read_value
 from app.services.latex_markup import without_markup
 
@@ -71,7 +71,7 @@ def test_the_posed_read_knows_every_command() -> None:
     [
         "services/answer_check.py",
         "services/asked_value.py",
-        "modules/chat/posed_read.py",
+        "modules/chat/decision/posed_read.py",
         "modules/physics/read.py",
     ],
 )

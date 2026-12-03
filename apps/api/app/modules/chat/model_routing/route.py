@@ -3,8 +3,8 @@
 When a request uses the ``auto`` alias (or a user whose default model is
 ``auto``), pick a concrete model per message: cheap/fast for simple turns,
 the stronger model for genuinely hard ones. These word rules choose as the turn loads;
-the turn's read (``chat.turn_decision``) replaces their choice before the reply when it
-answers in time (``chat.decided_turn``), so they are the fallback.
+the turn's read (``chat.decision.turn_decision``) replaces their choice before the reply when it
+answers in time (``chat.decision.decided_turn``), so they are the fallback.
 
 Routing always respects the caller's allowed model pool (plan + enabled toggles).
 """

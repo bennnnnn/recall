@@ -35,14 +35,17 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.models.orm import Chat, User
 from app.modules import web_search as web_search_service
 from app.modules.billing import can_use
-from app.modules.chat import posed_read, prompt_memory, referent_read
 from app.modules.chat import prompt_constants as pc
+from app.modules.chat import prompt_memory
+from app.modules.chat.decision import posed_read, referent_read
+from app.modules.chat.decision.posed_read import PosedChange, PosedPick
+from app.modules.chat.decision.referent_read import ContinuationPick, ReferentPick, read_referent
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import app_draws, read_asks
 from app.modules.chat.finalize_passes import enrich_final_content
 from app.modules.chat.json_output import JSON_OUTPUT_HINT
 from app.modules.chat.model_routing import choice as model_choice
 from app.modules.chat.model_routing.route import last_user_turn
-from app.modules.chat.posed_read import PosedChange, PosedPick
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
 from app.modules.chat.prompt_constants.coding import (
     CODE_DEBUG_HINT,
@@ -63,12 +66,10 @@ from app.modules.chat.prompt_constants.writing import (
     SOCIAL_DRAFT_HINT,
 )
 from app.modules.chat.prompt_context import _PromptContextBlocks
-from app.modules.chat.referent_read import ContinuationPick, ReferentPick, read_referent
 from app.modules.chat.response_tone import EMOJI_HINTS
 from app.modules.chat.steps_turn import gives_the_steps_card
 from app.modules.chat.stream_paths import run_tool_loop_path
 from app.modules.chat.tool_loop.reply_calls import offers_search
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_intercepts import reply_picture_prompt
 from app.modules.chat.turn_outcome import TurnOutcome

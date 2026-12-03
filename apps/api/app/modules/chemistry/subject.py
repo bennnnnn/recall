@@ -14,12 +14,17 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
 from app.modules.chemistry.followup import CHEMISTRY_FOLLOWUP_HINT, chemistry_followup_problem
+
+# What the subject order (services/subjects/order) asks chemistry of a line.
+from app.modules.chemistry.order_cues import chemistry_marked as chemistry_marked
+from app.modules.chemistry.order_cues import chemistry_shaped as chemistry_shaped
+from app.modules.chemistry.order_cues import closed_calculation as closed_calculation
 from app.modules.chemistry.reply_policy import (
     CHEMISTRY_FENCE_HINT,
     CHEMISTRY_PRESENTATION_HINT,
     chemistry_prompt_hints,
 )
-from app.modules.chemistry.request import is_chemistry_question
+from app.modules.chemistry.request import is_chemistry_question as is_chemistry_question
 from app.modules.chemistry.shape_followup import (
     could_ask_a_shape,
     is_show_line,
@@ -54,7 +59,7 @@ class ChemistryFollowups:
         return changed_chemistry_problem(problem, changes)
 
     # Chemistry reads no asked quantity a new question could be told apart by, so a long
-    # line it claims is never read as a change (``chat.posed_read``).
+    # line it claims is never read as a change (``chat.decision.posed_read``).
     def restates(self, problem: str, line: str) -> bool:
         return False
 

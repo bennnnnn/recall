@@ -34,12 +34,12 @@ from app.modules.chat import (
     finalize_registry,
     stream_entry,
     title_event,
-    turn_decision,
     turn_load,
     turn_settle,
     ws_api,
 )
 from app.modules.chat import stream_pipeline as pipeline
+from app.modules.chat.decision import turn_decision
 from app.repositories import usage as usage_repo
 from app.services.quota import get_daily_usage, utc_today
 from app.tests.modules.chat.chat_test_support import picture_reads

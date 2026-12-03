@@ -1,7 +1,7 @@
 """Plot follow-ups: "graph it" draws the curve or the shape an earlier message named.
 
 ``resolve_graph_followup`` rewrites "plot it" from the prior user messages: the one a
-model read as "it" (``chat.referent_read``) when the turn has that read, else each one
+model read as "it" (``chat.decision.referent_read``) when the turn has that read, else each one
 back to the first plottable; the public surface stays ``app.modules.math.tools.extract``.
 """
 

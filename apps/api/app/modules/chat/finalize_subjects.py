@@ -365,7 +365,7 @@ def school_question(ctx: object) -> bool:
     """The turn's reading calls its message a school question: maths, physics or chemistry,
     as the read decided it, else as the pool read its subject."""
     from app.core.aio import settled_result
-    from app.modules.chat.decider_read import READ_SUBJECTS
+    from app.modules.chat.decision.decider_read import READ_SUBJECTS
     from app.modules.turn_reading.turn import current_turn_reading
 
     read = getattr(ctx, "live_read", None)

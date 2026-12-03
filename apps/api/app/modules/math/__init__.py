@@ -25,11 +25,18 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from app.modules.math.response_intent import MathResponseIntent as MathResponseIntent
+    from app.modules.math.solve.key_steps import KeyStep as KeyStep
     from app.modules.math.unit_conversion import (
         get_unit_registry as get_unit_registry,
     )
 
-_EXPORTS = {"get_unit_registry": ("unit_conversion", "get_unit_registry")}
+_EXPORTS = {
+    "get_unit_registry": ("unit_conversion", "get_unit_registry"),
+    # The verified block's types (services/solving).
+    "KeyStep": ("solve.key_steps", "KeyStep"),
+    "MathResponseIntent": ("response_intent", "MathResponseIntent"),
+}
 
 __all__ = list(_EXPORTS)
 
@@ -44,18 +51,6 @@ def __getattr__(name: str) -> Any:
     return value
 
 
-# What other modules may import besides the package: chat reaches maths only through its
-# adapter (``subject``, services/subjects/registry).
-_MODULE_EXPORTS = (
-    # The verified block's types (services/solving).
-    "response_intent",
-    "solve.key_steps",
-    "subject",
-    # The subject order (services/subjects/order): maths' cue, its intent, and a curve
-    # physics cannot read.
-    "tools.extract",
-    "tools.prompt",
-    "tools.school.curve_points",
-    # Maths' own typed model read (``tools/llm_extract``), until maths has a formal reader.
-    "tools.llm_extract",
-)
+# What other modules may import besides the package: chat and the subject order reach maths
+# only through its adapter (``subject``, services/subjects/registry).
+_MODULE_EXPORTS = ("subject",)

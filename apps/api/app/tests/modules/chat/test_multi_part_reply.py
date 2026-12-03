@@ -433,7 +433,7 @@ async def test_settings_card_is_none_for_one_request() -> None:
 async def test_a_maths_figure_is_never_painted_nor_said_to_be_missing(can_use: bool) -> None:
     """ "Draw the cylinder and find its volume": the turn's read calls it a maths figure,
     which maths draws from the question's values; no painting, and no line saying none."""
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def read() -> TurnDecision | None:
         return TurnDecision(live=False, think=False, subject="maths", picture="diagram")
@@ -457,7 +457,7 @@ async def test_a_maths_figure_is_never_painted_nor_said_to_be_missing(can_use: b
 async def test_a_read_later_than_the_live_wait_still_keeps_a_figure_unpainted() -> None:
     """A read slower than the 1.2 s live wait let "draw the box" be painted: the picture
     waits for the read to end."""
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
     async def slow_read() -> TurnDecision | None:
         await asyncio.sleep(0.05)

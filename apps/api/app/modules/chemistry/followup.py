@@ -99,7 +99,7 @@ def chemistry_followup_problem(query: str | None, recent: Sequence[Any]) -> str 
     if shown is not None and _verifies(shown):
         return shown
     # A line the solver reads nothing in ("Give me a chemistry practice question") is no
-    # problem to go back to: the reply after it may have posed one (``chat.posed_read``).
+    # problem to go back to: the reply after it may have posed one (``chat.decision.posed_read``).
     prior = adjacent_problem(recent, _solvable)
     adjacent = None if prior is None else _adjacent_problem(prior, text)
     if adjacent is not None:

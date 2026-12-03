@@ -10,7 +10,7 @@ Every turn of ``think_need_corpus.json`` is labelled ``think`` (several dependen
 parts, a word problem to set up, a proof, a trade-off, code to write or debug, a logic
 puzzle) or not (chat, simple facts, how-to, writing, a one-step calculation, a line the
 server's solver checks). ``rules`` asks the word rules the turn falls back on
-(``thinking_level`` with no read); ``read`` asks the turn's read (``chat.turn_decision``,
+(``thinking_level`` with no read); ``read`` asks the turn's read (``chat.decision.turn_decision``,
 its ``think``). Each prints recall on the think set, false thinking on the rest (and the
 same on the held-out turns, written after the read's wording), the read's latency and its
 cost per turn. The ship rule: recall at least 90%, false thinking
@@ -86,7 +86,7 @@ async def measure_read(turns: list[ThinkTurn], runs: int) -> tuple[list[Outcome]
     """The read's ``think`` on each turn, ``runs`` times, and each call's cost in USD."""
     from app.core.config import Settings
     from app.gateways.llm_spend import response_cost_usd
-    from app.modules.chat import turn_decision
+    from app.modules.chat.decision import turn_decision
 
     settings = Settings()
     outcomes = {turn.id: Outcome(turn) for turn in turns}

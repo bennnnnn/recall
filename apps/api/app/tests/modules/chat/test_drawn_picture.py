@@ -17,6 +17,7 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import (
     app_draws,
     app_draws_the_picture,
@@ -31,7 +32,6 @@ from app.modules.chat.prompt_constants.multi_part import (
     multi_part_contract,
 )
 from app.modules.chat.prompt_sections import part_shape_hints, with_problem_pictures
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_intercepts import start_reply_picture
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
@@ -326,7 +326,7 @@ def test_a_solves_picture_the_message_asks_for_gets_no_words(
 ) -> None:
     """ "Draw the ray diagram" got a section saying the picture was "drawn in the app above
     this answer", under the diagram drawn below it (live, 2026-11-15)."""
-    from app.modules.chat.decided_turn import _leave_the_picture
+    from app.modules.chat.decision.decided_turn import _leave_the_picture
     from app.services.picture_copy import DRAWN_PICTURE_NOTE
 
     if message == ACCELERATION:
@@ -349,7 +349,7 @@ async def test_a_picture_part_waits_for_the_read(message: str, waited: bool) -> 
     """A verified solve moves no lane, so the read was not waited for: the prompt kept its
     photo note and finalize, the read in by then, dropped the photo (PR #2467 review). A
     picture or photo part now waits, so both take one answer."""
-    from app.modules.chat.decided_turn import _the_read
+    from app.modules.chat.decision.decided_turn import _the_read
 
     read = _read("physics", "diagram")
     state = _state("x", verified_subject=_solved_whole(ACCELERATION))

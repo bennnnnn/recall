@@ -19,9 +19,9 @@ import pytest
 from app.core.readings import begin_turn
 from app.models.orm import User
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.decided_turn import decide_from_the_read
-from app.modules.chat.decider_read import decision_fields
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decider_read import decision_fields
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.turn_prep.reading import read_turn_message

@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply
 from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
 from app.modules.chat.prompt_inject import inject_before_last_user
@@ -28,7 +28,7 @@ from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.worked_turn import states_a_quantity
 
 if TYPE_CHECKING:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.turn_prep.context import StreamContext
 
 # A photo above the steps is an everyday reply's; a graph, a diagram, a molecule or a

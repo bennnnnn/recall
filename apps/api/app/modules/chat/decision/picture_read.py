@@ -14,10 +14,10 @@ import time
 from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 
 if TYPE_CHECKING:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
 # The school subjects, and the pictures the app draws itself (``drawn_picture``).
 _STEM = frozenset(READ_SUBJECTS)

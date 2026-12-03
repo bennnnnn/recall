@@ -7,6 +7,7 @@ from typing import Any
 
 import pytest
 
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.practice_offer import (
     OFFERS,
     ends_on_practice_offer,
@@ -15,7 +16,6 @@ from app.modules.chat.practice_offer import (
     taken_offer,
     with_practice_offer,
 )
-from app.modules.chat.turn_decision import TurnDecision
 
 _ANSWER = "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```"
 
@@ -177,7 +177,7 @@ async def test_the_read_takes_a_yes_to_the_offer_as_practice(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from app.core.config import Settings
-    from app.modules.chat import turn_decision
+    from app.modules.chat.decision import turn_decision
 
     async def read(*_args: Any, **_kwargs: Any) -> TurnDecision:
         return _read("accept")

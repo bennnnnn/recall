@@ -228,7 +228,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   ungraded; one answer after several cards that says not which (“B”) is asked about first.
   An answer or “ok next” after a lesson gets the next lesson's contract; a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
-  instead of a new lesson (`chat/decided_turn.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
+  instead of a new lesson (`chat/decision/decided_turn.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
   short fix), then teaches Lesson N+1 from the preview; confusion re-explains the same
@@ -284,7 +284,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   load); tapping the active rating clears it.
 - ✅ **Per-message model** — the model used is recorded on each message.
 - ✅ **Web search** — models decide when to search; no word rule does. Two read the message:
-  a fast model reads it as the turn loads (`modules/chat/turn_decision.py`, `live_read_enabled`,
+  a fast model reads it as the turn loads (`modules/chat/decision/turn_decision.py`, `live_read_enabled`,
   on) and says whether its answer depends on facts that change (news, scores, prices, rates,
   weather, who holds an office now, the latest or next of anything, whether something is out
   yet) and, if so, the query a person would type, written with the conversation in view. Its
@@ -808,14 +808,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   everyday turns go to Claude Haiku 5.5 (`ROUTING.everyday_strong`,
   `entitlements.has_strong_everyday_model`, one switch per plan in `core/settings/plans.py`); it
   keeps photo turns too. No OpenRouter-auto “Max” chip.
-- ✅ **The decider** — Perplexity's Decider (`modules/chat/decider_read.py`, through
+- ✅ **The decider** — Perplexity's Decider (`modules/chat/decision/decider_read.py`, through
   `gateways/decider_gateway.py`) answers, as probabilities, each message's subject, effort
   (none, low, high), the picture it asks to see, how it follows the turn before, whether it
-  needs live facts and whether it asks for a result worked out (the worked layout); the text read beside it (`modules/chat/turn_decision.py`, Qwen3.7 Flash
+  needs live facts and whether it asks for a result worked out (the worked layout); the text read beside it (`modules/chat/decision/turn_decision.py`, Qwen3.7 Flash
   with Haiku when it is refused) writes the search query and decides when the Decider fails.
   Maths, physics and chemistry think only when the read calls them hard
   (measured 2026-11-10). Auto's lane and the thinking level come from it through catalog data
-  (`ROUTING.decided`, `model_routing/decided.py`, applied in `chat/decided_turn.py`): a hard
+  (`ROUTING.decided`, `model_routing/decided.py`, applied in `chat/decision/decided_turn.py`): a hard
   everyday question goes to the strong lane, STEM no solver verified to the maths lane with the
   worked layout, and each model thinks at the level its catalog entry names for the effort. A
   verified solve or a money card keeps its lane. A message of several requests that the read
@@ -835,8 +835,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (light / dark / system — applied on-device). Respects `enabled_models` + plan.
   No open settings tool.
 - ✅ **Auto routing** — an **Auto** option (Settings → Models) picks a lane per message. The
-  turn's read decides it: Perplexity's Decider (`modules/chat/decider_read.py`), with the
-  Qwen text read beside it (`modules/chat/turn_decision.py`), reads the subject and the effort as
+  turn's read decides it: Perplexity's Decider (`modules/chat/decision/decider_read.py`), with the
+  Qwen text read beside it (`modules/chat/decision/turn_decision.py`), reads the subject and the effort as
   the turn loads, and catalog data maps them to the everyday, hard or maths lane
   (`ROUTING.decided`, `modules/chat/model_routing/decided.py`). That read is two or three fast
   model calls beside the turn's prep, not none; the word rules (length, code fences, reasoning

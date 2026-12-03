@@ -1,7 +1,7 @@
 """A request to see something: "draw it", "graph the curve", "show it", "a picture of it".
 
 Only the words are read here. A request whose object is a pronoun names nothing of its own;
-what "it" is, is read from the chat by a model (``chat.referent_read``), never by a word
+what "it" is, is read from the chat by a model (``chat.decision.referent_read``), never by a word
 rule: an ordinary follow-up ("what is the domain?", "wow") is no new subject, and a word
 list that guessed otherwise drew nothing after it.
 """

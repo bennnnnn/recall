@@ -414,7 +414,7 @@ All paths are relative to `apps/api/app/`. Sizes come from `wc -l`.
      turn (`core/readings.py:57 @reading`, `:96 kept_per_turn`). It produces
      `turn_reading/turn.py:35 TurnReading`: the subject and `subject_reason` come from
      `services/subjects/dispatch.detect_subject` (`reading.py:139-146`).
-   - **Model: the live read** (`chat/decider_read.py`, `TurnDecision.subject`). It runs beside
+   - **Model: the live read** (`chat/decision/decider_read.py`, `TurnDecision.subject`). It runs beside
      the turn and decides Auto's lane, the thinking, and the formal reader (step 9).
    - **No reconciliation.** The solve follows the deterministic subject; the formal reader and the
      picture passes follow the model's. Nothing reconciles the two. Finalize-review probe 1 has a

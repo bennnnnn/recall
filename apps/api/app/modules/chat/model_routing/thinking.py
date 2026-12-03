@@ -6,8 +6,8 @@ _thinking``). One level more only when the user pushes back on the answer
 before ("that's wrong", "try again", "that's not what I asked") or regenerates it. The
 catalog turns each level into a value the model supports.
 
-How hard a question is, is the turn's read's answer (``chat.turn_decision``'s effort)
-when it answers in time (``chat.decided_turn``): the word rules (a length, a code fence,
+How hard a question is, is the turn's read's answer (``chat.decision.turn_decision``'s effort)
+when it answers in time (``chat.decision.decided_turn``): the word rules (a length, a code fence,
 trigger words, the subject lanes) gave a four-part word problem about four runners' speeds
 no thinking (2026-11-09). With no answer, they still decide, here.
 """

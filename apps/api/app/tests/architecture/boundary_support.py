@@ -520,8 +520,8 @@ def _foreign_module_import_violations(tree: ast.AST, *, owner: str, label: str) 
                 continue
             if parts[1] in _PUBLIC_MODULE_TAILS:
                 continue
-            # A package may declare submodules public (``_MODULE_EXPORTS``,
-            # dotted for nested ones such as ``tools.extract``).
+            # A package may declare submodules public (``_MODULE_EXPORTS``, dotted for a
+            # nested one).
             if ".".join(parts[1:]) not in _package_public_names(other):
                 violations.append(f"{label} imports {module_name}")
     return violations
