@@ -22,7 +22,7 @@ from app.modules.chat.worked.working_numbers import rounds_to
 # that it is near ("≈ 0.68 V" is 0.68 V).
 _DECOR = re.compile(r"\$|\\[,;!]|\\approx|≈|~|\\quad")
 # A unit set as TeX: "\mathrm{V}" is "V".
-_TEX_UNIT = re.compile(r"\\(?:mathrm|text|operatorname)\s*\{\s*([^{}]*?)\s*\}")
+_TEX_UNIT = re.compile(r"\\(?:mathrm|text|operatorname)\s*\{([^{}]*)\}")
 # A value's name before it: "x = 4", "V_C = 0.68 V", "λ = 3".
 _NAMED = re.compile(r"^\s*[^\W\d][\w']*(?:_\{?[\w,]+\}?)?(?:\([^()]*\))?\s*=\s*")
 # Several values in one answer: "x = 4 and x = -2", "x = -3 or x = 4".
@@ -83,7 +83,9 @@ def read_value(text: str) -> Value | None:
     """``text`` as a value, or None when it is not one: words, a letter, a matrix."""
     for tex, letter in _TEX_LETTERS.items():
         text = text.replace(tex, letter)
-    plain = _TEX_UNIT.sub(r" \1", _DECOR.sub(" ", text.replace("\\text{ or }", " or ")))
+    plain = _TEX_UNIT.sub(
+        lambda unit: f" {unit[1].strip()}", _DECOR.sub(" ", text.replace("\\text{ or }", " or "))
+    )
     plain = plain.replace("−", "-").strip().rstrip(".")
     numbers: list[float] = []
     written: list[str] = []
