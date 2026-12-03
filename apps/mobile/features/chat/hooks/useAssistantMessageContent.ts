@@ -10,7 +10,7 @@ import { isServerId } from "@/lib/serverId";
 import { isFreshStreamRenderKey } from "@/lib/messageListLayout";
 
 type Options = {
-  message: Pick<Message, "id" | "content" | "search_sources" | "renderKey" | "created_at">;
+  message: Pick<Message, "id" | "content" | "search_sources" | "renderKey">;
   liveContent?: string;
   liveSearchSources?: Message["search_sources"];
   priorUserText?: string | null;
