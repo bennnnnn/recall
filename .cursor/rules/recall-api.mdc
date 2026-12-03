@@ -14,7 +14,7 @@ routers/services folders into `modules/<domain>/`; infrastructure stays in core/
 - Chat loop in `app/modules/chat/`; quota/lock via `turn_resources`
 - Migrated modules own their API, service, models/schemas, jobs, scheduler, and tool adapter
 - Jobs: a module job or `background/handlers.py` registers; `core/jobs.py` is the queue only
-- MCP tools: module-owned or legacy `services/mcp/` adapters register via `gateways/mcp/`
+- MCP tools: module-owned adapters (`tool.py`) register via `gateways/mcp/`, in `process_bootstrap.py`
 - Background jobs: wrap body in try/except; never raise into chat path
 - Mock LiteLLM, Redis, Google, Neon in tests — zero real network calls
 - Format/lint: `uv run ruff format . && uv run ruff check .`

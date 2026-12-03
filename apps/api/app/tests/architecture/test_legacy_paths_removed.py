@@ -35,8 +35,13 @@ def _python_sources() -> list:
 
 @pytest.mark.parametrize("module", RETIRED_LEGACY_MODULES)
 def test_retired_module_cannot_be_imported(module: str) -> None:
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module(module)
+    try:
+        imported = importlib.import_module(module)
+    except ModuleNotFoundError:
+        return
+    # A checkout's stale ``__pycache__`` keeps a deleted package importable as an empty
+    # namespace: no file of its own is still no module.
+    assert getattr(imported, "__file__", None) is None, f"{module} still has a file"
 
 
 def test_no_code_or_test_names_a_retired_path() -> None:
