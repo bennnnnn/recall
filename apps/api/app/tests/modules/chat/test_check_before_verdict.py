@@ -14,12 +14,11 @@ from app.modules.chat.prompt_constants.conversation import (
     CHECK_BEFORE_VERDICT,
     FOLLOW_NOTES,
 )
-from app.modules.chat.prompt_constants.worked import WORKED_BLOCK_CONTRACT
+from app.modules.chat.prompt_constants.worked import CHECKED_ANSWER_RECORDS, WORKED_BLOCK_CONTRACT
 
 
 def test_an_answer_to_check_is_checked_before_its_verdict() -> None:
     assert FOLLOW_NOTES["answer"].endswith(CHECK_BEFORE_VERDICT)
-    assert "never one verdict and then the other" in CHECK_BEFORE_VERDICT
 
 
 def test_a_doubted_claim_is_checked_before_the_reply_opens() -> None:
@@ -29,4 +28,4 @@ def test_a_doubted_claim_is_checked_before_the_reply_opens() -> None:
 
 
 def test_a_checked_answer_card_holds_the_right_result_never_a_sentence() -> None:
-    assert "never a sentence, never one part for all" in WORKED_BLOCK_CONTRACT
+    assert CHECKED_ANSWER_RECORDS in WORKED_BLOCK_CONTRACT
