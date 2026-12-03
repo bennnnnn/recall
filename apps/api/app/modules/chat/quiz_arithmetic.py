@@ -52,11 +52,11 @@ def _close(value: float, written: str) -> bool:
     return bool(abs(value - number) <= 0.5 * 10.0**-places * (1 + 1e-9) + 1e-12)
 
 
-def _last_slip(explanation: str) -> tuple[float, re.Match[str], int] | None:
-    """The explanation's last line of arithmetic, when its stated result is not what its
-    expression comes to: (the worked value, the stated number, where the number's side
-    begins); None when its last such line holds, or it has none."""
-    found: tuple[float, re.Match[str], int] | None = None
+def _last_line(explanation: str) -> tuple[float, re.Match[str], int, bool] | None:
+    """The explanation's last line of arithmetic: (the value its expression comes to, the
+    stated number, where the number's side begins, whether the expression is numbers alone);
+    None when it has none."""
+    found: tuple[float, re.Match[str], int, bool] | None = None
     at = 0
     for segment in _SEGMENTS.split(explanation):
         start = explanation.find(segment, at)
@@ -67,7 +67,7 @@ def _last_slip(explanation: str) -> tuple[float, re.Match[str], int] | None:
         sides = list(zip(cuts, ends, strict=True))
         for (left_start, left_end), (right_start, _right_end) in pairwise(sides):
             left = text[left_start:left_end]
-            if _OPERATION.search(left) is None or _TEX_ARITHMETIC.sub("", left).strip():
+            if _OPERATION.search(left) is None:
                 continue
             if text[left_end:right_start].strip() != "=":
                 continue  # a result after "≈" is an estimate, held to no places
@@ -76,7 +76,8 @@ def _last_slip(explanation: str) -> tuple[float, re.Match[str], int] | None:
             result = _RESULT.match(text, right_start)
             if value is None or result is None or not _whole_result(text, result.end()):
                 continue
-            found = None if _close(value, result["number"]) else (value, result, start)
+            bare = not _TEX_ARITHMETIC.sub("", left).strip()
+            found = (value, result, start, bare)
     return found
 
 
@@ -106,10 +107,10 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
     given = card.get("answer")
     if not isinstance(explanation, str) or not isinstance(given, int) or isinstance(given, bool):
         return None
-    slip = _last_slip(explanation)
-    if slip is None:
+    line = _last_line(explanation)
+    if line is None:
         return None
-    value, result, start = slip
+    value, result, start, bare = line
     unit = _unit_after(explanation[start + result.end() :])
     holding = [
         index
@@ -118,19 +119,25 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
         and _close(value, number[0])
         and _unit_after(option[number.end() :]) == unit
     ]
+    # The explanation names its pick by letter ("so the answer is B", "Option B"): moved, the
+    # words would contradict the card (review of #2715).
+    letter = chr(ord("A") + given) if 0 <= given < 26 else ""
+    picked = rf"\b(?:option|choice|answer|is)\s*\(?{letter}\)?(?![A-Za-z])|\({letter}\)"
+    if len(holding) != 1 or (letter and re.search(picked, explanation, re.IGNORECASE)):
+        return None
+    right = holding[0]
+    if _close(value, result["number"]):
+        # The working holds and reaches one option, but another is marked (rerun of #2715:
+        # "0.5 x (30 + 0) x 5 = 75 m" marked 150 m). The card marks the one it works out to.
+        return None if right == given else {**card, "answer": right}
+    if not bare:
+        return None  # a slip in working with units may be a conversion: left as written
     stated = result["number"]
     # The slip said again later ("So the car travels 45 m"): fixed once, the explanation
     # would contradict itself. Left as written.
     later = explanation[start + result.end() :]
-    if len(holding) != 1 or re.search(rf"(?<![\d.]){re.escape(stated)}(?![\d.])", later):
+    if re.search(rf"(?<![\d.]){re.escape(stated)}(?![\d.])", later):
         return None
-    # The explanation names its pick by letter ("so the answer is B", "Option B"): fixed, the
-    # words would contradict the card (review of #2715).
-    letter = chr(ord("A") + given) if 0 <= given < 26 else ""
-    picked = rf"\b(?:option|choice|answer|is)\s*\(?{letter}\)?(?![A-Za-z])|\({letter}\)"
-    if letter and re.search(picked, explanation, re.IGNORECASE):
-        return None
-    right = holding[0]
     written = _OPTION_NUMBER.search(options[right])
     if written is None:
         return None

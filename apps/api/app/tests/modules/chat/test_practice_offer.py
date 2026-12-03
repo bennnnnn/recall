@@ -269,3 +269,45 @@ def test_a_practice_read_draws_no_figure() -> None:
         return _figure_wanted(task)
 
     assert asyncio.run(run()) is None
+
+
+_U05 = (
+    '{"label": "Exercise 1", "question": "A car moving at 30 m/s brakes uniformly to a stop in '
+    '5.0 s. How far does it travel while braking?", "options": ["75 m", "150 m", "300 m", '
+    '"600 m"], "answer": 1, "explanation": "s = 0.5 * (v_i + v_f) * t = 0.5 * (30 + 0) * 5 = '
+    '75 m"}'
+)
+_U06 = (
+    r'{"label": "Exercise 1", "question": "A 2.0 kg book slides at 5.0 m/s. What is its '
+    r'kinetic energy?", "options": ["10 J", "25 J", "50 J", "20 J"], "answer": 2, '
+    r'"explanation": "$E_k = \frac{1}{2} m v^2 = \frac{1}{2} \times 2.0\,\mathrm{kg} \times '
+    r'(5.0\,\mathrm{m/s})^{2} = 25\,\mathrm{J}$"}'
+)
+
+
+@pytest.mark.parametrize(("body", "answer"), [(_U05, 0), (_U06, 1)])
+def test_a_card_marks_the_option_its_working_reaches(body: str, answer: int) -> None:
+    """Physics rerun of #2715: u05's working reached 75 m and marked 150 m; u06's reached
+    25 J and marked 50 J, its single-backslash LaTeX leaving the JSON unreadable, so the
+    phone showed no card at all."""
+    import json
+
+    from app.modules.chat.quiz_cards import repair_quiz_fences
+
+    fixed = repair_quiz_fences(f"```quiz\n{body}\n```\n")
+    card = json.loads(fixed.split("\n")[1])
+    assert card["answer"] == answer
+    assert "\\frac" in card["explanation"] or "75 m" in card["explanation"]
+
+
+def test_a_card_that_reads_and_holds_is_left_as_written() -> None:
+    from app.modules.chat.quiz_cards import card_json, repair_quiz_fences
+
+    body = (
+        '{"question": "q", "options": ["9 J", "18 J"], "answer": 0, "explanation": "Line '
+        'one.\\nE = 0.5 * 2 * 3^2 = 9 J"}'
+    )
+    text = f"```quiz\n{body}\n```\n"
+    assert repair_quiz_fences(text) == text
+    card, mended = card_json(body)
+    assert card is not None and not mended and card["explanation"].startswith("Line one.\n")
