@@ -18,6 +18,7 @@ Holidays whose date moves (Easter, Ramadan) are not here: a search finds them.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 
 from app.services.time.calendar_dates import YEAR_SUFFIX, read_dates
@@ -175,10 +176,86 @@ _WEEKDAY_AS_ITSELF = re.compile(
 )
 
 
-def correct_weekday_dates(text: str) -> str:
+# Which date a "Weekday, Month D, YYYY" means: the date to write, whose weekday is written
+# with it, or None to leave the words as they are.
+DateChoice = Callable[[str, date], date | None]
+
+
+def correct_weekday_dates(text: str, *, said: str = "") -> str:
     """Replace a weekday that does not belong to the date written next to it, then say a
-    weekday once: "Wednesday is Wednesday, November 4" reads "Wednesday is November 4"."""
-    return _WEEKDAY_AS_ITSELF.sub(_said_once, _correct_weekdays(text))
+    weekday once: "Wednesday is Wednesday, November 4" reads "Wednesday is November 4". A
+    date ``said`` (the user's own message) holds is theirs to get wrong: it is left as
+    written."""
+    return _WEEKDAY_AS_ITSELF.sub(
+        _said_once,
+        rewrite_weekday_dates(text, lambda _day, when: None if names_date(said, when) else when),
+    )
+
+
+def names_date(said: str, when: date) -> bool:
+    """``said`` names ``when``'s month and day ("December 10", "Dec 10th", "10 December")."""
+    if not said:
+        return False
+    month = when.strftime("%B")
+    short = re.escape(month[:3])
+    day = rf"{when.day}(?:st|nd|rd|th)?"
+    pattern = rf"\b(?:{short}[a-z]*\.?\s+{day}|{day}\s+(?:of\s+)?{short}[a-z]*)\b"
+    return re.search(pattern, said, re.IGNORECASE) is not None
+
+
+def weekdays_named(said: str) -> set[str]:
+    """The weekdays ``said`` names, lowercase ("friday")."""
+    return {day.lower() for day in _WEEKDAY_WORD.findall(said or "")}
+
+
+_WEEKDAY_WORD = re.compile(
+    r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\b", re.IGNORECASE
+)
+
+
+def rewrite_weekday_dates(text: str, choose: DateChoice) -> str:
+    """Each "Weekday, Month D, YYYY" whose weekday is not its date's, rewritten as ``choose``
+    says: the date to write (its weekday in the written one's case, the month as short or
+    long as it was), or None to leave it."""
+
+    def replace(match: re.Match[str]) -> str:
+        weekday, month, day_raw, year_raw = match.group(1, 2, 3, 4)
+        try:
+            when = datetime.strptime(f"{month[:3]} {int(day_raw)} {int(year_raw)}", "%b %d %Y")
+        except ValueError:
+            return match.group(0)
+        if when.strftime("%A").lower() == weekday.lower():
+            return match.group(0)
+        chosen = choose(weekday.lower(), when.date())
+        if chosen is None:
+            return match.group(0)
+        return _written_as(match, chosen)
+
+    return _WEEKDAY_DATE.sub(replace, text)
+
+
+def _written_as(match: re.Match[str], when: date) -> str:
+    """The match with ``when`` in place of its date, each part in the written form."""
+    weekday, month = match.group(1), match.group(2)
+    new_day = when.strftime("%A")
+    new_day = new_day.lower() if weekday.islower() else new_day
+    new_month = when.strftime("%B") if len(month) > 4 else when.strftime("%b")
+    if len(month) == 4:  # "Sept"
+        new_month = "Sept" if when.month == 9 else when.strftime("%b")
+    new_month = new_month.lower() if month.islower() else new_month
+    out = match.group(0)
+    for start, end, value in sorted(
+        (
+            (match.start(4), match.end(4), str(when.year)),
+            (match.start(3), match.end(3), str(when.day)),
+            (match.start(2), match.end(2), new_month),
+            (match.start(1), match.end(1), new_day),
+        ),
+        reverse=True,
+    ):
+        offset = match.start(0)
+        out = out[: start - offset] + value + out[end - offset :]
+    return out
 
 
 def _said_once(match: re.Match[str]) -> str:
@@ -186,22 +263,3 @@ def _said_once(match: re.Match[str]) -> str:
     # date, so it stays when the day goes.
     reopen = "**" if match.group("open") and not match.group("close") else ""
     return f"{match.group('day')}{match.group('bold') or ''}{match.group('verb')}{reopen}"
-
-
-def _correct_weekdays(text: str) -> str:
-
-    def replace(match: re.Match[str]) -> str:
-        weekday = match.group(1)
-        month = match.group(2)
-        day_raw = match.group(3)
-        year_raw = match.group(4)
-        try:
-            when = datetime.strptime(f"{month[:3]} {int(day_raw)} {int(year_raw)}", "%b %d %Y")
-        except ValueError:
-            return match.group(0)
-        actual = when.strftime("%A")
-        if actual.lower() == weekday.lower():
-            return match.group(0)
-        return match.group(0).replace(weekday, actual, 1)
-
-    return _WEEKDAY_DATE.sub(replace, text)
