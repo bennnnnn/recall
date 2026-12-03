@@ -232,12 +232,29 @@ def _in_word(span: str, neighbour: str) -> bool:
     )
 
 
+# A word's head in bold or italics, a mnemonic's syllable: "**He**ard **Li**ttle **Be**es"
+# became "**He** ard **Li** ttle **Be** es" (maya#106, live test 2026-12-03). One capital and
+# one small letter at a word's start, the rest of the word in small letters after it;
+# "the**US**economy" and "**at**40" are still a missing space.
+_WORD_HEAD = re.compile(r"(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1")
+_SMALL_LETTER = re.compile(r"[a-z\u00df-\u00ff]")
+
+
+def _word_head(span: str, previous: str, nxt: str) -> bool:
+    return (
+        _WORD_HEAD.fullmatch(span) is not None
+        and _ALPHABET_LETTER.fullmatch(previous) is None
+        and _SMALL_LETTER.fullmatch(nxt) is not None
+    )
+
+
 def _emit(out: list[str], span: str, nxt: str) -> None:
     previous = out[-1][-1:] if out else ""
     if out and _glue_before(previous) and not _in_word(span, previous):
         out.append(" ")
     out.append(span)
-    if _glue_after(nxt[:1]) and not _in_word(span, nxt[:1]):
+    after = nxt[:1]
+    if _glue_after(after) and not _in_word(span, after) and not _word_head(span, previous, after):
         out.append(" ")
 
 

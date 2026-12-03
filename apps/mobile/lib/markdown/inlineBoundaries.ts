@@ -187,12 +187,22 @@ function inWord(span: string, neighbour: string): boolean {
   return ALPHABET_LETTER.test(neighbour) && IN_WORD.test(span);
 }
 
+// A word's head in bold or italics, a mnemonic's syllable: "**He**ard **Li**ttle" stays as
+// written (the server's _word_head, maya#106). One capital and one small letter at a word's
+// start, the rest of the word in small letters after it.
+const WORD_HEAD = /^(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1$/;
+const SMALL_LETTER = /^[a-z\u00df-\u00ff]$/;
+
+function wordHead(span: string, previous: string, next: string): boolean {
+  return WORD_HEAD.test(span) && !ALPHABET_LETTER.test(previous) && SMALL_LETTER.test(next);
+}
+
 function emit(out: string[], span: string, next: string): void {
   const previous = out.length > 0 ? lastChar(out[out.length - 1]) : "";
   if (out.length > 0 && glueBefore(previous) && !inWord(span, previous)) out.push(" ");
   out.push(span);
   const after = charAt(next, 0);
-  if (glueAfter(after) && !inWord(span, after)) out.push(" ");
+  if (glueAfter(after) && !inWord(span, after) && !wordHead(span, previous, after)) out.push(" ");
 }
 
 function repairLine(line: string): string {
