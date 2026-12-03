@@ -156,6 +156,11 @@ def reply_language_hint(
     )
 
 
+def plain_language(text: str) -> str | None:
+    """The app language ``text`` is plainly written in, or None."""
+    return _plainly(text)
+
+
 def line_language(text: str, locale: Any) -> str:
     """The language of a line the server adds to the reply to ``text``: the message's own
     when it is plainly one of the app's languages (the reply follows it), else the app's.
