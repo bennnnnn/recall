@@ -22,7 +22,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.modules.chat import title_event
-from app.modules.chat.stream_events import DoneEvent, after_done_events
+from app.modules.chat.stream.stream_events import DoneEvent, after_done_events
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.api_support import api_user, app_with_user
 from app.tests.fakes import FakeSessionCM

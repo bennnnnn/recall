@@ -28,7 +28,7 @@ from app.modules.chat.client_message import (
     claim_client_message,
     claim_key,
 )
-from app.modules.chat.stream_api import _stream_tokens_sse
+from app.modules.chat.stream.stream_api import _stream_tokens_sse
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import make_user
 from app.tests.modules.chat.test_client_message import SlowReply
@@ -253,7 +253,7 @@ async def test_sse_disconnect_while_claiming_frees_the_name(fake_redis) -> None:
 @pytest.mark.asyncio
 async def test_stream_message_sse_claims_the_message_by_its_name(fake_redis) -> None:
     from app.models.schemas import ChatMessageRequest
-    from app.modules.chat.stream_api import stream_message_sse
+    from app.modules.chat.stream.stream_api import stream_message_sse
 
     user = make_user()
     user.id = uuid4()
@@ -276,7 +276,7 @@ async def test_stream_message_sse_claims_the_message_by_its_name(fake_redis) -> 
         )
         return await _events(response.body_iterator)  # type: ignore[arg-type]
 
-    with patch("app.modules.chat.stream_api.stream_entry.stream_chat_response", turn):
+    with patch("app.modules.chat.stream.stream_api.stream_entry.stream_chat_response", turn):
         first = await send()
         resend = await send()
     await drain_background_tasks()

@@ -18,8 +18,8 @@ import pytest
 
 from app.core.config import Settings
 from app.exceptions import ConsentRequiredError
-from app.modules.chat import stream_api, stream_entry, ws_turn
-from app.modules.chat.stream_events import turn_error_payload
+from app.modules.chat.stream import stream_api, stream_entry, ws_turn
+from app.modules.chat.stream.stream_events import turn_error_payload
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps
 
@@ -85,7 +85,9 @@ def _patches(fakes: dict[str, Any]) -> Any:
 
     stack = ExitStack()
     stack.enter_context(patch("app.modules.chat.turn_load.wait_for_pending_finalize", AsyncMock()))
-    stack.enter_context(patch("app.modules.chat.stream_entry.prepare_chat_turn", fakes["prepare"]))
+    stack.enter_context(
+        patch("app.modules.chat.stream.stream_entry.prepare_chat_turn", fakes["prepare"])
+    )
     stack.enter_context(
         patch("app.modules.chat.turn_resources.reserve_turn_quota", fakes["reserve"])
     )
@@ -126,13 +128,13 @@ async def test_a_cached_user_that_agreed_on_another_machine_is_read_again() -> N
 
     with (
         _patches(fakes),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
         patch(
             "app.modules.chat.turn_intercepts.try_image_gen_for_turn",
             AsyncMock(return_value=False),
         ),
-        patch("app.modules.chat.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
-        patch("app.modules.chat.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.stream.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
+        patch("app.modules.chat.stream.stream_entry.await_user_message_persist", AsyncMock()),
     ):
         tokens = [token async for token in _turn("new", _deps(fakes), user=cached)]
 

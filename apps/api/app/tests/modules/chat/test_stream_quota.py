@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import stream_entry
+from app.modules.chat.stream import stream_entry
 from app.modules.chat.turn_resources import TurnResources
 from app.modules.conversation import chats_repository, messages_repository
 from app.services.quota import counters as quota_counters
@@ -79,7 +79,9 @@ async def test_stream_chat_response_refunds_pre_reserved_on_image_gen():
     with (
         _turn_load(),
         # The read asked for the picture and it was drawn: the turn ends with no reply.
-        patch("app.modules.chat.stream_entry.intercept_new_turn", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.chat.stream.stream_entry.intercept_new_turn", AsyncMock(return_value=True)
+        ),
     ):
         tokens = [
             t
@@ -120,10 +122,10 @@ async def test_stream_chat_response_refunds_on_cancelled_error():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream_entry.prepare_chat_turn",
+            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
             AsyncMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", boom_stream),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", boom_stream),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=250)),
     ):
         with pytest.raises(asyncio.CancelledError):
@@ -160,10 +162,10 @@ async def test_stream_chat_response_reserves_max_output_ceiling():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream_entry.prepare_chat_turn",
+            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
             AsyncMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", empty_stream),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", empty_stream),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", reserve),
     ):
         async for _ in stream_entry.stream_chat_response(
@@ -237,9 +239,10 @@ async def test_stream_skips_count_when_recent_window_has_room():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream_entry.prepare_chat_turn", AsyncMock(return_value=MagicMock())
+            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
+            AsyncMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
     ):
         async for _ in stream_entry.stream_chat_response(
@@ -282,9 +285,10 @@ async def test_stream_counts_when_recent_window_is_full():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream_entry.prepare_chat_turn", AsyncMock(return_value=MagicMock())
+            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
+            AsyncMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
     ):
         async for _ in stream_entry.stream_chat_response(
@@ -326,7 +330,7 @@ async def test_stream_chat_response_quota_exceeded(fake_redis, used: int) -> Non
     with (
         patch("app.repositories.users.get_by_id", AsyncMock(return_value=fake_user)),
         patch("app.modules.chat.turn_load.wait_for_pending_finalize", AsyncMock()),
-        patch("app.modules.chat.stream_entry.prepare_chat_turn", prepare),
+        patch("app.modules.chat.stream.stream_entry.prepare_chat_turn", prepare),
     ):
         with pytest.raises(QuotaExceededError):
             async for _t in chat_service.stream_chat_response(

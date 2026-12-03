@@ -181,8 +181,8 @@ async def run_turn(settings: Any, row: dict[str, Any]) -> tuple[str, str]:
     from app.modules.chat.finalize_passes import enrich_final_content
     from app.modules.chat.model_routing import choice as model_choice
     from app.modules.chat.model_routing.route import last_user_turn
-    from app.modules.chat.stream_entry import _attach_reads
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.stream.stream_entry import _attach_reads
+    from app.modules.chat.stream.stream_paths import run_tool_loop_path
     from app.modules.chat.turn_decision import start_turn_decision
     from app.modules.chat.turn_deps import default_deps
     from app.modules.chat.turn_outcome import TurnOutcome

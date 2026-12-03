@@ -13,8 +13,8 @@ from PIL import Image
 from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.attachments.vision_notes import VISION_NOTE
-from app.modules.chat import stream_entry
 from app.modules.chat.prompt_builder import PromptStats
+from app.modules.chat.stream import stream_entry
 from app.modules.chat.turn_prep.attachments import vision_reserve_tokens
 from app.modules.chat.turn_prep.context import (
     TurnPromptBundle,
@@ -226,7 +226,7 @@ async def test_regenerate_actual_entry_retains_image_routing_reserve_and_backup(
     )
     lookup = AsyncMock(return_value=[_row(uid)])
     gateway = SimpleNamespace(read_bytes=AsyncMock(return_value=_jpeg()))
-    entry = "app.modules.chat.stream_entry"
+    entry = "app.modules.chat.stream.stream_entry"
     with (
         patch(f"{entry}.turn_resources", resources),
         patch("app.modules.chat.turn_load.wait_for_pending_finalize", AsyncMock()),

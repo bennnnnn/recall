@@ -9,7 +9,8 @@ import pytest
 
 from app.core.config import Settings
 from app.exceptions import ChatBusyError
-from app.modules.chat import finalize_registry, stream_entry
+from app.modules.chat import finalize_registry
+from app.modules.chat.stream import stream_entry
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps
 
@@ -56,10 +57,10 @@ async def test_next_turn_history_includes_pending_assistant_after_finalize():
             AsyncMock(return_value=False),
         ),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
-        patch("app.modules.chat.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
-        patch("app.modules.chat.stream_entry.prepare_chat_turn", prepare),
-        patch("app.modules.chat.stream_entry.await_user_message_persist", AsyncMock()),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.stream.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
+        patch("app.modules.chat.stream.stream_entry.prepare_chat_turn", prepare),
+        patch("app.modules.chat.stream.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
     ):
         tokens = [
             token

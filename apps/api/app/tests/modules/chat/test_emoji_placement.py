@@ -326,7 +326,7 @@ def test_a_science_word_alone_is_no_school_question(said: str) -> None:
 
 def test_the_composing_status_tells_the_phone() -> None:
     from app.modules.chat.emoji_placement import reply_takes_no_emoji
-    from app.modules.chat.stream_events import build_status_event
+    from app.modules.chat.stream.stream_events import build_status_event
 
     state = _state(_REPLY, "more", said=_ASKED)
     assert not reply_takes_no_emoji(state.ctx, state.settings)

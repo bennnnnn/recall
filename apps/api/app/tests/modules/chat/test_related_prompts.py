@@ -22,8 +22,8 @@ from app.modules.chat.related_prompts import (
 )
 from app.modules.chat.related_questions import _digit_skeleton, accepted_questions
 from app.modules.chat.service import list_messages_page
-from app.modules.chat.stream_accum import Completion
-from app.modules.chat.stream_events import DoneEvent, take_related_prompts_event
+from app.modules.chat.stream.stream_accum import Completion
+from app.modules.chat.stream.stream_events import DoneEvent, take_related_prompts_event
 from app.modules.chat.turn_outcome import TurnOutcome
 
 PHYSICS = "what is the force on a 10 kg object accelerating at 3 m/s^2"

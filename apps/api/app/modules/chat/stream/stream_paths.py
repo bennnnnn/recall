@@ -29,10 +29,10 @@ from app.modules.chat.name_use import name_to_spare
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
 from app.modules.chat.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_leaks import reply_quotes_the_prompt
-from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.stream_events import clear_task_cancellation
-from app.modules.chat.stream_health import ReplyHealth, probe_gate
-from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn, thinking_status
+from app.modules.chat.stream.stream_accum import StreamAccum
+from app.modules.chat.stream.stream_events import clear_task_cancellation
+from app.modules.chat.stream.stream_health import ReplyHealth, probe_gate
+from app.modules.chat.stream.stream_status import StreamReasoningFn, StreamStatusFn, thinking_status
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.tool_verified import with_tool_verified

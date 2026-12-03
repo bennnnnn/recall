@@ -460,7 +460,7 @@ async def test_web_augment_takes_priors_from_the_prompt():
 @pytest.mark.asyncio
 @pytest.mark.parametrize("graph", [False, True], ids=["closed-answer", "cubic-graph"])
 async def test_verified_closed_math_sets_instant_reply(fake_redis, graph) -> None:
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep.context import StreamContext
     from app.modules.math.schemas import GraphBlockSpec
     from app.services.solving import VerifiedMathBlock
@@ -544,8 +544,8 @@ async def test_verified_closed_math_sets_instant_reply(fake_redis, graph) -> Non
         verified_subject=verified,
     )
     with (
-        patch("app.modules.chat.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
-        patch("app.modules.chat.stream_pipeline.run_llm_token_stream") as llm,
+        patch("app.modules.chat.stream.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
+        patch("app.modules.chat.stream.stream_pipeline.run_llm_token_stream") as llm,
     ):
         stream = stream_and_finalize(MagicMock(), fake_redis, Settings(), ctx, should_cancel=None)
         assert isinstance(stream, AsyncGenerator)

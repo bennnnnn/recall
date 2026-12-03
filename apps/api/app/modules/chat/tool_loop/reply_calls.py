@@ -27,7 +27,7 @@ from app.gateways.mcp import registry as mcp_registry
 from app.gateways.mcp.base import TavilyBudget, ToolContext
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models.orm import User
-from app.modules.chat.stream_status import StreamStatusFn
+from app.modules.chat.stream.stream_status import StreamStatusFn
 from app.modules.chat.tool_loop.calls import CallRound, execute_calls
 from app.modules.chat.tool_loop.parts import open_parts
 from app.modules.chat.tool_loop.results import ToolResults

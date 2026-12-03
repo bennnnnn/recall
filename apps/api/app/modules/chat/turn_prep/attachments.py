@@ -13,7 +13,7 @@ from app.exceptions import AttachmentValidationError, ChatBusyError, ChatNotFoun
 from app.gateways.storage_gateway import StorageGateway, StorageUnavailableError
 from app.models.orm import Attachment, User
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
-from app.modules.chat.stream_status import StreamStatusFn
+from app.modules.chat.stream.stream_status import StreamStatusFn
 from app.repositories import users as users_repo
 from app.services.prompt_safety import said_by_user
 from app.services.subjects.registry import (

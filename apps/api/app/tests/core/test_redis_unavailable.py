@@ -16,7 +16,7 @@ from app.exceptions import AuthenticationError, RedisUnavailableError
 from app.models.schemas import LogoutRequest, RefreshRequest
 from app.modules.account import api as auth_router
 from app.modules.account import tokens as tokens_service
-from app.modules.chat.stream_events import error_payload_for_exception
+from app.modules.chat.stream.stream_events import error_payload_for_exception
 from app.services import quota as quota_service
 from app.tests.fakes import redis_mock
 

@@ -16,7 +16,7 @@ from starlette.types import Message
 
 from app.core.compression import UNCOMPRESSED_PATHS, CompressionMiddleware
 from app.main import create_app
-from app.modules.chat.stream_api import _sse_response
+from app.modules.chat.stream.stream_api import _sse_response
 
 _BIG = {"messages": [{"id": i, "content": "a reply the phone shows " * 8} for i in range(40)]}
 _JPEG = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 40

@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from app.modules.chat import stream_events
+from app.modules.chat.stream import stream_events
 from app.modules.chat.turn_outcome import TurnOutcome
 
 

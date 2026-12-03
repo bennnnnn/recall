@@ -14,7 +14,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.owed_picture import not_drawn_line
-from app.modules.chat.stream_pipeline import stream_and_finalize
+from app.modules.chat.stream.stream_pipeline import stream_and_finalize
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.modules.chat.chat_test_support import offline_deps
 from app.tests.modules.chat.test_owed_picture import _ctx, _decision

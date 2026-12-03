@@ -25,11 +25,11 @@ from app.core.redis import get_redis_client
 from app.exceptions import RateLimitedError, RedisUnavailableError
 from app.models.orm import User
 from app.models.schemas import ChatMessageRequest, StreamStopRequest
-from app.modules.chat import stream_entry
 from app.modules.chat.client_message import UNNAMED, ClientMessageClaim, claim_client_message
 from app.modules.chat.finalize_registry import register_inflight_stream
-from app.modules.chat.sse_stop import SseStop
-from app.modules.chat.stream_events import (
+from app.modules.chat.stream import stream_entry
+from app.modules.chat.stream.sse_stop import SseStop
+from app.modules.chat.stream.stream_events import (
     EXPECTED_TURN_ERRORS,
     TURN_KEEPALIVE_SECONDS,
     StreamEndEvent,
@@ -50,7 +50,7 @@ from app.modules.chat.stream_events import (
     settled_turn_event,
     turn_error_payload,
 )
-from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
+from app.modules.chat.stream.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome
 

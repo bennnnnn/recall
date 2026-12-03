@@ -16,8 +16,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import stream_events
-from app.modules.chat.stream_status import announced_if_slow, thinking_status
+from app.modules.chat.stream import stream_events
+from app.modules.chat.stream.stream_status import announced_if_slow, thinking_status
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import offline_deps
@@ -156,7 +156,7 @@ async def test_a_slow_answer_photo_is_its_own_phase_and_is_cleared() -> None:
         should_cancel=None,
         on_status=statuses,
     )
-    with patch("app.modules.chat.stream_status.SLOW_STEP_SECONDS", 0.05):
+    with patch("app.modules.chat.stream.stream_status.SLOW_STEP_SECONDS", 0.05):
         assert await attach_answer_photo(state) == "An ear has three parts."
     # Not "finding_photo": that names the tool round, which analytics counts as a tool.
     assert statuses.phases == ["answer_photo", "finishing"]
@@ -183,7 +183,7 @@ async def test_a_stopped_turn_stops_the_announced_step() -> None:
 
 @pytest.mark.asyncio
 async def test_the_socket_sends_a_statuss_elapsed_time() -> None:
-    from app.modules.chat import ws_api
+    from app.modules.chat.stream import ws_api
 
     websocket = MagicMock()
     with patch.object(ws_api, "safe_send_json", AsyncMock(return_value=True)) as send:
@@ -200,7 +200,7 @@ async def test_the_socket_sends_a_statuss_elapsed_time() -> None:
 
 @pytest.mark.asyncio
 async def test_sse_sends_a_statuss_elapsed_time() -> None:
-    from app.modules.chat.stream_api import _stream_tokens_sse
+    from app.modules.chat.stream.stream_api import _stream_tokens_sse
 
     async def factory(_outcome: Any, on_status: Any, _on_reasoning: Any, _cancel: Any) -> Any:
         await on_status("thinking", elapsed_ms=1200)
@@ -208,7 +208,7 @@ async def test_sse_sends_a_statuss_elapsed_time() -> None:
 
     request = AsyncMock()
     request.is_disconnected.return_value = False
-    with patch("app.modules.chat.stream_api.register_inflight_stream"):
+    with patch("app.modules.chat.stream.stream_api.register_inflight_stream"):
         chunks = [
             chunk
             async for chunk in _stream_tokens_sse(
@@ -241,7 +241,7 @@ def _ctx(**fields: Any) -> Any:
 
 
 async def _turn(fake_stream: Any, statuses: Statuses, **ctx_fields: Any) -> list[str]:
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
 
     outcome = TurnOutcome()
     tokens: list[str] = []
@@ -251,7 +251,7 @@ async def _turn(fake_stream: Any, statuses: Statuses, **ctx_fields: Any) -> list
         )
         stack.enter_context(patch("app.services.model_health.record_samples", AsyncMock()))
         stack.enter_context(
-            patch("app.modules.chat.stream_pipeline.finalize_stream_turn_db", AsyncMock())
+            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for token in stream_and_finalize(

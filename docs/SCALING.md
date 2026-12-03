@@ -20,7 +20,7 @@ Everything a turn or a request must agree on across machines lives in Redis or P
 | What | Where it lives | Notes |
 |---|---|---|
 | Sign-in and every request's token check | JWT + Redis (`revoked:jti:`, `revoked:sid:`, `revoked_since:`, read with the user's `usergen:` in one MGET) | `core/access_tokens.py`; account delete revokes every session as soon as its rows commit (its worker sweep revokes them again if that failed), so a cached user row elsewhere is not served to a deleted account |
-| Open chat sockets per user (`WS_MAX_SOCKETS_PER_USER` 5) | Redis sorted set `wssock:{user}` (`modules/chat/ws_limits.py`): one 90 s lease per socket, renewed every 30 s | Counted across machines. A machine that dies stops renewing, so its sockets stop counting within 90 s. Redis unreachable refuses the socket (close 4429; the phone sends over SSE, which fails closed too) |
+| Open chat sockets per user (`WS_MAX_SOCKETS_PER_USER` 5) | Redis sorted set `wssock:{user}` (`modules/chat/stream/ws_limits.py`): one 90 s lease per socket, renewed every 30 s | Counted across machines. A machine that dies stops renewing, so its sockets stop counting within 90 s. Redis unreachable refuses the socket (close 4429; the phone sends over SSE, which fails closed too) |
 | Rate limits: REST, Google and Apple sign-in (10/min per verified identity, with a 500/min per-IP backstop (`SIGNIN_PER_IP_PER_MINUTE`) checked before the token is verified, as refresh's; the REST limit skips it; dev login stays 30/min per IP), token refresh (10/min per account, read from the refresh token, with a 500/min per-IP backstop (`REFRESH_PER_IP_PER_MINUTE`) so a carrier NAT address is not one bucket; the REST limit skips it), chat messages (30/min across WS and SSE), WS connect and handshake, voice, scan reads, link previews | Redis counters (`core/rate_limit.py`, `core/rest_rate_limit.py`, `core/chat_rate_limit.py`, `modules/account/refresh_limit.py`, `modules/account/signin_limit.py`) | Fail closed when Redis is down. Per-IP limits need `TRUST_X_FORWARDED_FOR=true` behind Fly |
 | Daily tokens, image, voice, search and live-talk allowances, Tavily budget | Redis (`services/quota/`) | One budget per user whichever machine serves the turn |
 | Global daily spend cap (Free; Pro's higher hard cap) and each user's daily dollar ceiling | Redis `spend_musd:<date>`, `spendu:<user>:<date>` (`core/spend_counter.py`) | Every machine adds to and reads the same counters; a check reads both in one MGET |
@@ -122,7 +122,7 @@ plugs in.
    A remote SymPy service would implement `BoundedSympyExecutor` and plug in through
    `set_sympy_executor`.
 9. **Save replies durably** if losing an unsaved reply on a machine crash matters: hand the
-   finalize to a job instead of an in-process task. Seams: `modules/chat/stream_pipeline.py`,
+   finalize to a job instead of an in-process task. Seams: `modules/chat/stream/stream_pipeline.py`,
    `core/jobs/`.
 10. **Raise the orphan reaper batches** if uploads outpace it: an hourly cycle runs
     batches of `ATTACHMENT_ORPHAN_REAP_LIMIT` (100) while they come back full, up to
@@ -216,7 +216,7 @@ BASE_URL=https://recall-staging.fly.dev MAX_VUS=200 RAMP=5m HOLD=10m TURNS=20 \
 It fails (exit status 99) when first-token p95 passes 3 s, more than 1% of turns fail, or
 any socket is refused. The server's per-address limits shape a run from one machine: dev
 login takes 30 a minute (setup signs in `MAX_VUS / VUS_PER_USER` accounts 2.5 s apart), and a
-chat socket's handshake 60 a minute (`modules/chat/ws_api.py`), so ramp no faster than about
+chat socket's handshake 60 a minute (`modules/chat/stream/ws_api.py`), so ramp no faster than about
 50 new sockets a minute; for more, run k6 from several machines. Each account may send 30
 turns a minute across its sockets.
 

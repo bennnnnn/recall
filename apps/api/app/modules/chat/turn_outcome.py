@@ -14,7 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.modules.chat.stream_accum import Completion
+from app.modules.chat.stream.stream_accum import Completion
 from app.modules.web_search import SearchSource
 
 

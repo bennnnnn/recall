@@ -34,7 +34,7 @@ from app.exceptions import (
 )
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.modules.chat.late_photo import answer_photo_event
-from app.modules.chat.stream_accum import Completion
+from app.modules.chat.stream.stream_accum import Completion
 from app.modules.chat.turn_outcome import TurnOutcome, TurnUsage
 from app.modules.notifications.engagement_state import note_unseen_reply
 from app.modules.web_search import SearchSource

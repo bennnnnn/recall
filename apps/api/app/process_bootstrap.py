@@ -29,8 +29,8 @@ from app.gateways.http_client import aclose_pooled_clients
 from app.models.model_removal import check_routing_lanes
 from app.modules.attachments import reaper as attachment_orphan_reaper
 from app.modules.chat.shutdown_drain import begin_stream_drain, wait_for_stream_drain
+from app.modules.chat.stream.ws_limits import open_socket_count
 from app.modules.chat.turn_prep.reading import warm_pool_worker
-from app.modules.chat.ws_limits import open_socket_count
 from app.services.mcp import setup_mcp_adapters
 
 logger = logging.getLogger(__name__)

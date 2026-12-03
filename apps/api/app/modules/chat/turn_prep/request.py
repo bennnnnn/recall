@@ -16,7 +16,7 @@ from app.gateways.mcp.base import TavilyBudget
 from app.models.orm import Chat, User
 from app.modules import web_search as web_search_service
 from app.modules.account import profile as profile_service
-from app.modules.chat.stream_status import StreamStatusFn
+from app.modules.chat.stream.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.mode import _TurnMode
 from app.modules.chat.turn_prep.saved_place import last_reported_place, saved_place
 from app.modules.chat.turn_timing import TurnTimingTracker

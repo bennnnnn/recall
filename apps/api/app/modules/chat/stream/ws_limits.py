@@ -21,7 +21,7 @@ from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.exceptions import RATE_LIMITED_CODE
-from app.modules.chat.stream_events import RATE_LIMITED_MESSAGE
+from app.modules.chat.stream.stream_events import RATE_LIMITED_MESSAGE
 
 logger = logging.getLogger(__name__)
 

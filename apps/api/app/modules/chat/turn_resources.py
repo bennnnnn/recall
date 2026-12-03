@@ -25,7 +25,7 @@ from app.models import model_catalog
 from app.models.orm import Attachment, User
 from app.modules.attachments import service as attachments_service
 from app.modules.chat.context_window import estimate_tokens
-from app.modules.chat.stream_status import StreamStatusFn
+from app.modules.chat.stream.stream_status import StreamStatusFn
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_timing import TurnTimingTracker

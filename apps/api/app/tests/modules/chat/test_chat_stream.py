@@ -26,7 +26,7 @@ async def test_sse_attachment_rejection_is_explicit_and_never_done():
     import json
 
     from app.exceptions import AttachmentValidationError
-    from app.modules.chat.stream_api import _stream_tokens_sse
+    from app.modules.chat.stream.stream_api import _stream_tokens_sse
 
     async def rejected(*args, **kwargs):
         raise AttachmentValidationError("Attach the file again.")
@@ -53,11 +53,11 @@ def test_stream_message_sse_returns_event_stream():
     with (
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
         patch(
-            "app.modules.chat.stream_api.allow_chat_message",
+            "app.modules.chat.stream.stream_api.allow_chat_message",
             AsyncMock(return_value=True),
         ),
         patch(
-            "app.modules.chat.stream_api._stream_tokens_sse",
+            "app.modules.chat.stream.stream_api._stream_tokens_sse",
             side_effect=_fake_sse_stream,
         ),
     ):
@@ -76,14 +76,14 @@ def test_stream_message_sse_returns_event_stream():
 
 
 def test_sse_payload_format():
-    from app.modules.chat.stream_api import _sse
+    from app.modules.chat.stream.stream_api import _sse
 
     assert _sse({"type": "start"}) == 'data: {"type":"start"}\n\n'
 
 
 def _stop_said(shown_chars: int | None = None, *, said: bool = True) -> Any:
     """A stream's ``SseStop`` that finds the user's Stop (or, ``said=False``, none)."""
-    from app.modules.chat.sse_stop import StopAsked
+    from app.modules.chat.stream.sse_stop import StopAsked
 
     return SimpleNamespace(
         wait=AsyncMock(return_value=StopAsked(shown_chars) if said else None),
@@ -97,7 +97,7 @@ async def test_a_dropped_sse_stream_finishes_and_saves_its_reply(monkeypatch):
     no Stop: the reply runs on and saves whole, as the socket's does. It used to save cut
     short as the user's Stop, with no checked cards and no Continue (security review,
     2026-11-25)."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     cancel_event = asyncio.Event()
@@ -136,7 +136,7 @@ async def test_a_dropped_sse_stream_finishes_and_saves_its_reply(monkeypatch):
 async def test_the_users_stop_said_over_sse_stops_the_reply(monkeypatch):
     """The Stop the phone says on its own request stops the reply once its stream closes,
     with how much the phone drew."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     cancel_event = asyncio.Event()
@@ -178,7 +178,7 @@ async def test_the_users_stop_said_over_sse_stops_the_reply(monkeypatch):
 @pytest.mark.asyncio
 async def test_stream_tokens_sse_registers_inflight_producer(monkeypatch):
     """GET /messages waits on the SSE producer the same way it waits on WS."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     request = AsyncMock()
@@ -214,7 +214,7 @@ async def test_stream_tokens_sse_registers_inflight_producer(monkeypatch):
 async def test_the_users_stop_cancels_a_producer_waiting_on_the_model(monkeypatch):
     """A Stop must cancel the producer while it is blocked waiting on the first LiteLLM
     chunk, not only between yielded tokens."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
 
@@ -258,7 +258,7 @@ async def test_the_users_stop_cancels_a_producer_waiting_on_the_model(monkeypatc
 async def test_a_cancelled_sse_response_leaves_the_reply_running_to_its_save(monkeypatch):
     """Dropping the socket cancels this generator; a named stream's reply is not stopped by
     it and still finishes (the producer saves it)."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     request = AsyncMock()
@@ -298,7 +298,7 @@ async def test_an_unnamed_sse_stream_still_stops_when_its_client_leaves(monkeypa
     """A client that names no stream (``apps/web``, an older phone) stops only by leaving:
     leaving stops the reply and frees the chat's lock at once, as before. Left running, the
     chat answered its next send ``busy`` until the reply finished (review of #2596)."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     cancel_event = asyncio.Event()
@@ -329,7 +329,7 @@ async def test_an_unnamed_sse_stream_still_stops_when_its_client_leaves(monkeypa
 @pytest.mark.asyncio
 async def test_a_stop_resumes_the_generator_parked_at_yield(monkeypatch):
     """A Stop between tokens parks the generator at yield. Resume it so the reply is saved."""
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
 
     monkeypatch.setattr(chat_stream, "_DISCONNECT_POLL_SECONDS", 0.01)
     parked = asyncio.Event()
@@ -375,7 +375,7 @@ async def test_a_stop_resumes_the_generator_parked_at_yield(monkeypatch):
 async def test_a_stop_names_its_stream_and_is_read_once(fake_redis):
     """A Stop is the user's, for one chat and one stream: one said late (the reply was
     already saving) can never stop another turn in that chat (review of #2596)."""
-    from app.modules.chat.sse_stop import SseStop, StopAsked
+    from app.modules.chat.stream.sse_stop import SseStop, StopAsked
 
     user_id, chat_id, stream_id = uuid4(), uuid4(), uuid4()
     await SseStop(fake_redis, user_id, chat_id, stream_id).ask(12)
@@ -391,7 +391,7 @@ async def test_a_stop_names_its_stream_and_is_read_once(fake_redis):
 async def test_a_stop_that_lands_after_the_client_left_still_stops(fake_redis, monkeypatch):
     """The phone says Stop on another connection, which may land after its stream closed:
     the stream waits for it (``STOP_GRACE_SECONDS``)."""
-    from app.modules.chat import sse_stop
+    from app.modules.chat.stream import sse_stop
 
     monkeypatch.setattr(sse_stop, "_POLL_SECONDS", 0.05)
     stop = sse_stop.SseStop(fake_redis, uuid4(), uuid4(), uuid4())
@@ -408,7 +408,7 @@ async def test_a_stop_that_lands_after_the_client_left_still_stops(fake_redis, m
 @pytest.mark.asyncio
 async def test_a_streams_stop_key_goes_when_its_reply_is_done(fake_redis):
     from app.core.background_tasks import drain_background_tasks
-    from app.modules.chat.sse_stop import SseStop
+    from app.modules.chat.stream.sse_stop import SseStop
 
     stop = SseStop(fake_redis, uuid4(), uuid4(), uuid4())
     await stop.ask(None)
@@ -419,8 +419,8 @@ async def test_a_streams_stop_key_goes_when_its_reply_is_done(fake_redis):
 
 
 def test_the_stop_route_says_stop_for_the_signed_in_users_stream(monkeypatch):
-    import app.modules.chat.stream_api as chat_stream
-    from app.modules.chat.sse_stop import SseStop
+    import app.modules.chat.stream.stream_api as chat_stream
+    from app.modules.chat.stream.sse_stop import SseStop
 
     user = api_user()
     app = app_with_user(user)
@@ -457,7 +457,7 @@ def test_the_stop_route_says_stop_for_the_signed_in_users_stream(monkeypatch):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("route", ["message", "regenerate"])
 async def test_both_sse_routes_read_the_stop_of_the_stream_they_were_named(monkeypatch, route):
-    import app.modules.chat.stream_api as chat_stream
+    import app.modules.chat.stream.stream_api as chat_stream
     from app.models.schemas import ChatMessageRequest
 
     seen: dict[str, Any] = {}
@@ -496,7 +496,7 @@ async def test_stream_message_sse_passes_cancel_event_as_should_cancel():
     actual stream_entry call, or a disconnect stops relaying tokens without
     ever stopping the underlying (costly) generation."""
     from app.models.schemas import ChatMessageRequest
-    from app.modules.chat.stream_api import stream_message_sse
+    from app.modules.chat.stream.stream_api import stream_message_sse
 
     user = api_user()
     settings = Settings()
@@ -512,10 +512,10 @@ async def test_stream_message_sse_passes_cancel_event_as_should_cancel():
 
     with (
         patch(
-            "app.modules.chat.stream_api.allow_chat_message",
+            "app.modules.chat.stream.stream_api.allow_chat_message",
             AsyncMock(return_value=True),
         ),
-        patch("app.modules.chat.stream_api.stream_entry.stream_chat_response", fake_stream),
+        patch("app.modules.chat.stream.stream_api.stream_entry.stream_chat_response", fake_stream),
     ):
         response = await stream_message_sse(
             chat_id=uuid4(),
@@ -552,7 +552,7 @@ def test_stream_routes_return_429_when_chat_rate_limited(path: str, body: dict):
     with (
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
         patch(
-            "app.modules.chat.stream_api.allow_chat_message",
+            "app.modules.chat.stream.stream_api.allow_chat_message",
             AsyncMock(return_value=False),
         ),
     ):

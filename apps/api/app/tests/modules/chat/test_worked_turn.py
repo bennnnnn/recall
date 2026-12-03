@@ -13,7 +13,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.prompt_constants.worked import RESULT_CHECK_CONTRACT, WORKED_BLOCK_CONTRACT
-from app.modules.chat.stream_paths import _apply_tool_rounds
+from app.modules.chat.stream.stream_paths import _apply_tool_rounds
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
@@ -182,8 +182,8 @@ def test_a_tool_that_verifies_the_turn_withdraws_the_block() -> None:
 async def _streamed(reply: str, worked: WorkedLayout | None) -> tuple[list[str], str]:
     """The model writes ``reply`` in small chunks: what the phone was sent, and the reply
     the stream hands the finalize passes."""
-    from app.modules.chat.stream_accum import StreamAccum
-    from app.modules.chat.stream_paths import run_llm_token_stream
+    from app.modules.chat.stream.stream_accum import StreamAccum
+    from app.modules.chat.stream.stream_paths import run_llm_token_stream
 
     async def fake_stream(**_kwargs: object) -> AsyncIterator[str]:
         for start in range(0, len(reply), 9):

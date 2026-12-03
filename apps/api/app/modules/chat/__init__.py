@@ -1,8 +1,8 @@
 """Chat — history over HTTP and the streamed turn (WebSocket and SSE).
 
 ``api`` / ``service`` serve ``/chats`` over the rows ``modules/conversation`` keeps.
-``ws_api`` (preferred, supports stop) and ``stream_api`` (SSE fallback) carry a turn:
-both call ``stream_entry`` with ``turn_deps.default_deps()``, and ``turn_prep`` →
+``stream/ws_api`` (preferred, supports stop) and ``stream/stream_api`` (SSE fallback) carry a
+turn: both call ``stream_entry`` with ``turn_deps.default_deps()``, and ``turn_prep`` →
 ``stream_pipeline`` → ``post_turn`` are the stages behind it (CLAUDE.md, "The chat
 loop").
 
@@ -27,16 +27,16 @@ if TYPE_CHECKING:
     from app.modules.chat.prompt_constants import (
         ASSISTANT_NAME_RULE as ASSISTANT_NAME_RULE,
     )
-    from app.modules.chat.stream_entry import (
+    from app.modules.chat.stream.stream_entry import (
         stream_chat_response as stream_chat_response,
     )
-    from app.modules.chat.stream_entry import (
+    from app.modules.chat.stream.stream_entry import (
         stream_regenerate_response as stream_regenerate_response,
     )
-    from app.modules.chat.stream_status import (
+    from app.modules.chat.stream.stream_status import (
         StreamStatusFn as StreamStatusFn,
     )
-    from app.modules.chat.stream_status import (
+    from app.modules.chat.stream.stream_status import (
         clip_status_detail as clip_status_detail,
     )
     from app.modules.chat.titles import (
@@ -56,22 +56,20 @@ _EXPORTS = {
     "ASSISTANT_NAME_RULE": ("prompt_constants", "ASSISTANT_NAME_RULE"),
     "RegenerateBackup": ("turn_prep", "RegenerateBackup"),
     "StreamContext": ("turn_prep", "StreamContext"),
-    "StreamStatusFn": ("stream_status", "StreamStatusFn"),
-    "clip_status_detail": ("stream_status", "clip_status_detail"),
+    "StreamStatusFn": ("stream.stream_status", "StreamStatusFn"),
+    "clip_status_detail": ("stream.stream_status", "clip_status_detail"),
     "cuts_after_picture": ("turn_prep.intents", "cuts_after_picture"),
     "finish_turn": ("post_turn", "finish_turn"),
     "needs_generated_title": ("titles", "needs_generated_title"),
     "present_assistant_markdown": ("presentation", "present_assistant_markdown"),
-    "stream_chat_response": ("stream_entry", "stream_chat_response"),
-    "stream_regenerate_response": ("stream_entry", "stream_regenerate_response"),
+    "stream_chat_response": ("stream.stream_entry", "stream_chat_response"),
+    "stream_regenerate_response": ("stream.stream_entry", "stream_regenerate_response"),
 }
 _MODULE_EXPORTS = (
     "compaction",
     # The composer asks the turn's read whether a send asks for a picture (``images.intent``).
     "picture_ask",
     "service",
-    "stream_entry",
-    "stream_pipeline",
     "titles",
     "turn_resources",
 )

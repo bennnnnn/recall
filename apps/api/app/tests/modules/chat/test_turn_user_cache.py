@@ -21,7 +21,8 @@ from app.core import user_cache
 from app.core.access_tokens import AccessCheck
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat import stream_entry, turn_load, ws_api
+from app.modules.chat import turn_load
+from app.modules.chat.stream import stream_entry, ws_api
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps

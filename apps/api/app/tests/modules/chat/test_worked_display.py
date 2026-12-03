@@ -16,7 +16,7 @@ import itertools
 
 import pytest
 
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.stream.stream_accum import StreamAccum
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.chat.worked_stream import ReplyFilter, WorkedFilter
 from app.modules.chat.worked_text import tidy_symbol, tidy_tex

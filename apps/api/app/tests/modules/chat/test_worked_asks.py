@@ -19,7 +19,7 @@ import pytest
 
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.finalize_subjects import check_working
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.stream.stream_accum import StreamAccum
 from app.modules.chat.worked_answers import WorkedLayout
 from app.modules.chat.worked_lead import drop_recap_tail
 from app.modules.chat.worked_render import _given_row, _line

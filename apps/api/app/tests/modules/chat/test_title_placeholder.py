@@ -339,7 +339,7 @@ async def test_the_topic_handler_passes_on_what_a_later_title_replaces() -> None
 async def test_a_retitle_sends_the_new_title_not_the_first_turns(
     chat_title: str, noted: str | None, waits: bool
 ) -> None:
-    from app.modules.chat import stream_pipeline
+    from app.modules.chat.stream import stream_pipeline
     from app.modules.chat.title_event import announce_title
 
     redis = _redis()

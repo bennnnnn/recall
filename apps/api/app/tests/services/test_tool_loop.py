@@ -101,7 +101,7 @@ async def test_a_slow_tool_selection_round_is_announced(sympy_registered):
             slow_selection,
         ),
         patch("app.modules.chat.tool_loop.calls.mcp_registry.invoke_validated", invoke),
-        patch("app.modules.chat.stream_status.SLOW_STEP_SECONDS", 0.05),
+        patch("app.modules.chat.stream.stream_status.SLOW_STEP_SECONDS", 0.05),
     ):
         await tool_loop.run_tool_rounds(
             settings=settings(mcp_tool_loop_enabled=True),

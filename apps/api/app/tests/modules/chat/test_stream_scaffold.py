@@ -10,7 +10,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.stream_scaffold import MAX_HELD_CALL_CHARS, ScaffoldFilter
+from app.modules.chat.stream.stream_scaffold import MAX_HELD_CALL_CHARS, ScaffoldFilter
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.services.solving import VERIFIED_MATH_BEGIN, VERIFIED_MATH_END, VERIFIED_PHYSICS_END
 from app.tests.fakes import redis_mock
@@ -116,7 +116,7 @@ def _ctx():
 async def test_live_tokens_carry_no_scaffolding_while_finalize_still_reads_it(
     stream_offline_io,
 ) -> None:
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
 
     tokens = [
         "[BEGIN VER",
@@ -151,7 +151,7 @@ async def test_live_tokens_carry_no_scaffolding_while_finalize_still_reads_it(
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for token in stream_and_finalize(

@@ -18,8 +18,9 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import Chat, User
-from app.modules.chat import stream_entry, turn_decision, turn_load
+from app.modules.chat import turn_decision, turn_load
 from app.modules.chat.prompt_builder import PromptStats
+from app.modules.chat.stream import stream_entry
 from app.modules.chat.turn_load import RegenerateTurn
 from app.modules.chat.turn_prep.context import TurnPromptBundle
 from app.modules.chat.turn_prep.request import ClientGeoContext
@@ -109,7 +110,7 @@ async def test_a_regenerate_starts_the_read_and_hands_it_to_the_turn() -> None:
         model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "gpt-6-luna"},
         quota={"daily_limit_for_user": lambda *_args: 10000},
     )
-    entry = "app.modules.chat.stream_entry"
+    entry = "app.modules.chat.stream.stream_entry"
     intercepts = "app.modules.chat.turn_intercepts"
     with (
         patch(f"{entry}.turn_resources", resources),
@@ -165,7 +166,7 @@ async def test_a_regenerate_an_intercept_answers_stops_the_read() -> None:
         },
         model_choice={"resolve_regenerate_model": lambda *_args, **_kwargs: "gpt-6-luna"},
     )
-    entry = "app.modules.chat.stream_entry"
+    entry = "app.modules.chat.stream.stream_entry"
     intercepts = "app.modules.chat.turn_intercepts"
     with (
         patch(f"{entry}.turn_resources", resources),

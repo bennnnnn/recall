@@ -11,7 +11,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.modules.chat.prompt_leaks import drop_prompt_leaks, quotes_the_prompt
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.stream.stream_accum import StreamAccum
 from app.tests.modules.chat.test_reply_search_tool import (
     _ANSWER as _SEARCHED,
 )
