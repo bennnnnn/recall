@@ -92,13 +92,14 @@ def _deadline_holds(item: StatedValue, today: date | None = None) -> bool:
     from this month to that one. "2000 saved by august" in December is 8 months."""
     if item.name != "months":
         return False
-    named = {MONTHS[word.lower()] for word in _MONTH_WORD.findall(item.quote)}
-    if len(named) != 1:
+    found = list(_MONTH_WORD.finditer(item.quote))
+    if len({MONTHS[match.group(1).lower()] for match in found}) != 1:
         return False
     now = today or datetime.now(UTC).date()
-    year = re.search(r"\b(20\d\d)\b", item.quote)
+    # A year only right after the month ("june 2027"): "2000 saved by august" names a sum.
+    year = _YEAR_AFTER.match(item.quote, found[0].end())
     months = (int(year.group(1)) - now.year) * 12 if year else 0
-    months += named.pop() - now.month
+    months += MONTHS[found[0].group(1).lower()] - now.month
     if not year and months <= 0:
         months += 12  # "by march" in December is next March
     return months > 0 and math.isclose(item.value, months)
@@ -106,6 +107,7 @@ def _deadline_holds(item: StatedValue, today: date | None = None) -> bool:
 
 # A month as a deadline names it ("by aug", "by Sept", "by june"): the one shared table.
 _MONTH_WORD = re.compile(rf"\b({MONTH_NAME})\b", re.IGNORECASE)
+_YEAR_AFTER = re.compile(r"\.?,?\s+(20\d\d)\b")
 
 
 def _other_period(item: StatedValue) -> bool:
@@ -192,6 +194,11 @@ def _request(
         return None
     values.update(term)
     sizes = ("amount", "balance", "start", "deposit", "income", "goal")
+    if found.family == "goal" and not term:
+        # A goal with no time to save it in asks how long, which the card does not answer
+        # ("120 a weekend … how long till i can buy it"): the reply's model answers (review of
+        # #2753).
+        return None
     if found.family == "goal" and "goal" not in values:
         return _unsized(found, stated, used, chat)
     if not any(name in values for name in sizes):

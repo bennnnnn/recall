@@ -12,12 +12,14 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from app.core.config import Settings
 from app.modules.money.block import money_block
 from app.modules.money.fence import calculator_fence
-from app.modules.money.model_read import MoneyReading, StatedValue, this_month
+from app.modules.money.model_read import MoneyReading, StatedValue, read_money_chat, this_month
 from app.modules.money.read import sized
 from app.modules.money.read_check import Chat, _deadline_holds, checked_request
 from app.modules.money.solve import work
@@ -155,3 +157,33 @@ def test_a_deadline_counts_the_months_from_this_month(quote: str, months: int, h
 
 def test_the_read_counts_a_deadline_from_this_month() -> None:
     assert this_month(datetime(2026, 12, 3, tzinfo=UTC).date()) == "This month: December 2026."
+
+
+async def test_the_read_is_told_this_month() -> None:
+    """Review of #2753: every "by August" reading leans on the month the read is given."""
+    call = AsyncMock(return_value=None)
+    with (
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
+        patch("app.gateways.structured_completion.complete_structured", call),
+    ):
+        await read_money_chat(Settings(), [], "2000 saved by august, how much a month")
+    assert call.await_args is not None
+    user = call.await_args.kwargs["messages"][1]["content"]
+    assert user.startswith(this_month())
+
+
+def test_a_year_is_read_only_after_its_month() -> None:
+    """Review of #2753: "2000 saved by august" names a sum, never the year 2000."""
+    item = StatedValue.model_validate(
+        {"name": "months", "value": 8, "quote": "2000 saved by august"}
+    )
+    assert _deadline_holds(item, today=date(2026, 12, 3))
+
+
+def test_a_goal_that_asks_how_long_is_left_to_the_reply() -> None:
+    """Review of #2753: maya#64 ("120 a weekend … how long till i can buy it") read as a goal
+    with no time to save it in asks how long; the card answers what to put away, so the
+    reply's model answers, and the block never asks the user for the term they asked about."""
+    line = "i have 1800 rn and i want like a 6000 used car. how long till i can buy it"
+    reading = _goal([line], ("goal", 6000, "6000"), ("start", 1800, "1800"))
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
