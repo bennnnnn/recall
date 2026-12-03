@@ -27,7 +27,9 @@ the rules' (``model_routing.decided``):
   ungraded, and a reply to the card that answers nothing ("is it 35 or 52?") is talked
   through, never laid out as a calculation; and an
   answer to a lesson's card or a message the read says goes on gets the next lesson's
-  contract (``lesson_next_contract``). On such a turn the reply waits for the read.
+  contract (``lesson_next_contract``), unless the server graded its one answer wrong: then
+  the same lesson is tried again with a fresh card (``lesson_retry_contract``). On such a
+  turn the reply waits for the read.
 
 Numbers a server path already worked keep their lane and their level (a verified solve, a
 money card): the model only presents them. A lesson's step stays quick, a regenerate or a
@@ -490,7 +492,8 @@ def _goes_on_with_the_lesson(
     unplaced: bool,
 ) -> None:
     """A message that answers a lesson's card, or that the read says asks to go on ("ok
-    next"), gets the next lesson's contract beside it. A yes to another offer, a pick among
+    next"), gets the next lesson's contract beside it; one answer the server grades wrong
+    gets the same lesson again with a fresh card (daniel#27). A yes to another offer, a pick among
     the choices the reply offered, or a question, one naming an option included ("why is 18
     wrong?"), gets a note to do that instead: "the first one", after "Want to try a harder
     one, or move on to ions?", was graded "Correct!" and Lesson 2 followed (review,

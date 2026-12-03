@@ -238,7 +238,9 @@ async def test_a_lesson_with_its_card_only_gets_its_title_without_a_call(calls: 
     reply = 'Loops repeat work.\n\nA loop body runs per item.\n\n```quiz\n{"question": "x"}\n```'
     out = await hold_lesson_shape(_state(reply, "walk me through for loops"))
     assert out.split("\n\n")[1] == "### Lesson 1: For loops"
-    assert calls.asked == []
+    # A walkthrough by its words: the call reads whether it is a lesson; its card is unused.
+    assert calls.asked == ["LessonPractice"]
+    assert out.count("```quiz") == 1
 
 
 @pytest.mark.asyncio
@@ -518,3 +520,32 @@ async def test_a_walkthrough_by_its_words_alone_that_is_no_lesson_stays(
         _state(_WALKTHROUGH_REPLY, "teach me recursion", contract=TEACH_CONTRACT)
     )
     assert lesson_step(taught) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_retry_titled_without_its_card_gets_one(calls: _Calls) -> None:
+    """A wrong answer's retry (review of #2757): the same lesson, titled, gets the card it
+    left out, as the next lesson does."""
+    from app.modules.chat.prompt_constants.lesson_flow import lesson_retry_contract
+
+    reply = "Not quite: the base case stops it.\n\n### Lesson 1: Recursion\n\nAgain, simpler."
+    assert (
+        prompt_lesson_layout(
+            _state(reply, "b", contract=lesson_retry_contract(1)).ctx.prompt_messages
+        )
+        == "retry"
+    )
+    out = await hold_lesson_shape(_state(reply, "b", contract=lesson_retry_contract(1)))
+    assert _quiz(out)["question"] == _QUIZ["question"]
+    assert lesson_step(out) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_walkthrough_by_words_with_its_own_card_but_no_lesson_gets_no_title(
+    calls: _Calls,
+) -> None:
+    card = '```quiz\n{"label": "Exercise 1", "question": "Which car?", "options": ["A", "B"], "answer": 0}\n```'
+    reply = f"{_FIRST_CARS}\n\n### Your turn\n\n{card}"
+    message = "ok bet. what are good first cars that dont break down a lot. like under 6k"
+    calls.answer = {**_PRACTICE, "teaches": False}
+    assert await hold_lesson_shape(_state(reply, message)) == reply

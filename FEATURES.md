@@ -226,12 +226,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   its letter) and never laid out as a calculation; the reply waits for that read. A
   question that only names an option (“why is 18 wrong?”, “is it 35 or 52?”) is answered,
   ungraded; one answer after several cards that says not which (“B”) is asked about first.
-  An answer or “ok next” after a lesson gets the next lesson's contract; a yes to another
+  An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
+  grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
   instead of a new lesson (`chat/decision/decided_turn.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
-  short fix), then teaches Lesson N+1 from the preview; confusion re-explains the same
+  short fix), then teaches Lesson N+1 from the preview once the answer is right; confusion re-explains the same
   lesson a new way, random input is not graded, and “everything at once” / a cheat sheet
   wins. A day or more after the last lesson, the next one opens with a two-line recap and a
   warm-up quiz. Each lesson keeps one ordinary memory line per chat (“Learning Python:
