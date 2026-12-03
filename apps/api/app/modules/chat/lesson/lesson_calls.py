@@ -61,6 +61,11 @@ class QuizCard(BaseModel):
 class LessonPractice(BaseModel):
     topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
     quiz: QuizCard
+    # The model's read of the exchange: the learner asked to learn something and the reply
+    # teaches it. "what are good first cars that dont break down a lot" was a walkthrough by
+    # its words ("break down a lot"), and got "### Lesson 1: A lot" and a card asking which
+    # car was recommended (maya#70, 2026-12-03).
+    teaches: bool = True
 
 
 _PRACTICE_SYSTEM = (
@@ -75,9 +80,11 @@ _PRACTICE_SYSTEM = (
     + "`answer` is the 0-based index of the one "
     "right option; each option is one line (output on several lines as '3, 2, 1'). "
     "`explanation` says why in one or two sentences. `topic` names what the lesson teaches "
-    "in 1 to 5 words, in the lesson's language. Plain text, no LaTeX. Return JSON: "
-    '{"topic": ..., "quiz": {"question": ..., "code": ..., "options": [...], "answer": ..., '
-    '"explanation": ...}}.'
+    "in 1 to 5 words, in the lesson's language. `teaches` is false when the learner asked "
+    "to learn or understand nothing and the reply is no lesson (a recommendation, advice, "
+    "things to buy or pick, a plan, news), else true. Plain text, no LaTeX. Return JSON: "
+    '{"topic": ..., "teaches": ..., "quiz": {"question": ..., "code": ..., "options": '
+    '[...], "answer": ..., "explanation": ...}}.'
 )
 
 
