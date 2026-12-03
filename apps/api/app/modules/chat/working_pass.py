@@ -48,7 +48,9 @@ def checked_working(
     # the step's note. Last, so no arithmetic of a single step undoes a conversion it put in.
     text, chain_notes = held_to_chains(text, question, asked_precision(question))
     text = without_unbacked_senses(held_vector_sizes(text))
-    note = chain_notes.corrected or note or card_note or chain_notes.slip
+    # A card the chain set right takes no step's note about it, named or not: the step's
+    # "Check the answer: …, not 92.40 min" named the card's old value too (review of #2705).
+    note = chain_notes.corrected if chain_notes.changed else note or card_note or chain_notes.slip
     text = drop_restated_tail(text, question, decimal_comma=decimal_comma)
     if laid_out:
         # The working said again after the cards goes (``worked_lead.drop_recap_tail``).

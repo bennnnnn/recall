@@ -19,6 +19,7 @@ from app.modules.math.schemas.word_problem import WordProblemSetup
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.word_problem import WordSolution, solve_word_problem
 from app.modules.math.tools.block.canonical import _answer_canonical
+from app.services.school_rounding import money_amount
 from app.services.solving import VerifiedMathBlock
 from app.services.workout import Workout, math_line, render_workout
 
@@ -90,8 +91,7 @@ def _unit(unit: str | None) -> str:
 
 
 def _money(value: Any) -> str:
-    amount = float(value)
-    return f"{amount:.0f}" if amount == int(amount) else f"{amount:.2f}"
+    return money_amount(float(value), thousands="{,}")
 
 
 def _value_tex(value: Any, unit: str | None) -> str:

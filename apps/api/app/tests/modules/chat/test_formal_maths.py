@@ -236,4 +236,4 @@ async def test_of_several_cards_only_the_one_stating_the_value_is_checked(
     )
     text = await _finalized(_ctx(question), reply)
     assert _card("D = 2040") in text
-    assert text.endswith(_card("verified: true\nF = 2366.40\\ \\text{shillings}"))
+    assert text.endswith(_card("verified: true\nF = 2{,}366.40\\ \\text{shillings}"))

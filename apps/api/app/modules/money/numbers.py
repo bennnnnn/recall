@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from app.services.school_rounding import to_the_cent
+from app.services.school_rounding import money_amount
 
 
-def money_text(value: float) -> str:
-    """``300000`` → ``300,000``; ``964.918`` → ``964.92``; a 5 rounds up (``to_the_cent``)."""
-    rounded = to_the_cent(value)
-    return f"{rounded:,.0f}" if rounded == rounded.to_integral() else f"{rounded:,.2f}"
+def money_text(value: float, currency: str = "") -> str:
+    """``300000`` → ``300,000.00``; ``964.918`` → ``964.92``; in yen ``30,000,000``: the one
+    money writer."""
+    return money_amount(value, currency=currency)
 
 
 def percent_text(value: float) -> str:

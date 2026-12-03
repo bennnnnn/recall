@@ -27,26 +27,29 @@ export function numberFormat(locale: string, options: Intl.NumberFormatOptions =
 }
 
 /**
- * Cents for an amount that has them ($964.92, $23,761.44), whole units for a whole one
- * ($300,000): a sum of money is shown to the cent, as the reply above the card writes it.
- * A total of $23,761.44 showed as $23,761 under a reply saying $23,761.44 (walkthrough,
- * 2026-12-02). The amount is rounded to the cent first, a 5 up as the server's
- * `to_the_cent` rounds it, and only then read as whole or not; a currency with no minor
- * unit (yen) keeps none.
+ * A sum of money as every writer shows it (owner, 2026-12-02): to the cent, a 5 rounding up
+ * as the server's `money_amount` rounds it, thousands grouped by the app's language
+ * ($23,761.44, $300,000.00). A currency with no minor unit (yen) keeps none.
  */
 function money(value: number, { locale, currency }: FormatContext): string {
-  const cents = Math.round(Math.abs(value) * 100 + 1e-9) * Math.sign(value);
-  const rounded = cents / 100;
-  const whole = cents % 100 === 0;
-  // A currency's own minor digits (2 for dollars, 0 for yen) unless the amount is whole.
-  const shown = whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {};
-  const plain = whole ? shown : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  if (!currency) return numberFormat(locale, plain).format(rounded);
+  const plain = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  if (!currency) return numberFormat(locale, plain).format(halfUp(value, 2));
   try {
-    return numberFormat(locale, { ...shown, style: "currency", currency }).format(rounded);
+    // The currency's own minor digits (2 for dollars, 0 for yen), rounded once to them.
+    const format = numberFormat(locale, { style: "currency", currency });
+    return format.format(halfUp(value, format.resolvedOptions().maximumFractionDigits ?? 2));
   } catch {
-    return `${currency} ${numberFormat(locale, plain).format(rounded)}`;
+    return `${currency} ${numberFormat(locale, plain).format(halfUp(value, 2))}`;
   }
+}
+
+/**
+ * `value` to `digits` places, a 5 up as the server's `money_amount` rounds it. "+ 0": a 0%
+ * loan's interest of -1e-12 reads 0.00, never -0.00.
+ */
+function halfUp(value: number, digits: number): number {
+  const scale = 10 ** digits;
+  return (Math.round(Math.abs(value) * scale + 1e-9) * Math.sign(value)) / scale + 0;
 }
 
 /** A rate as written, at most two decimals: "6.27%", "1%". */

@@ -676,7 +676,7 @@ def test_a_ph_keeps_its_decimals() -> None:
 def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     import time
 
-    from app.modules.chat.worked_solution import _separators
+    from app.modules.chat.worked_fields import separators as _separators
 
     line = unit * (32_000 // len(unit))
     started = time.perf_counter()
@@ -696,6 +696,76 @@ def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     ],
 )
 def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> None:
-    from app.modules.chat.worked_solution import _separators
+    from app.modules.chat.worked_fields import separators as _separators
 
     assert _separators(line) == cuts
+
+
+@pytest.mark.parametrize(
+    ("line", "symbol", "value", "unit"),
+    [
+        # The expression a symbol works out, then its value: the value is the number, never a
+        # unit after the fraction (maths QA round, 2026-12-02: "\frac{4-6}{2}\,\mathrm{-1}").
+        (r"answer: x_2 = \frac{4 - 6}{2} | -1", "x_2", "-1", ""),
+        (r"answer: A = \pi r^2 | 78.5 | cm^2", "A", "78.5", "cm^2"),
+        # Every way a value is written: a power of ten, a fraction, a root, a list of roots.
+        (r"answer: E = mc^2 | 2.5\times10^{3} | J", "E", r"2.5\times10^{3}", "J"),
+        (r"answer: x = \frac{-b}{2a} | -\frac{1}{2}", "x", r"-\frac{1}{2}", ""),
+        (r"answer: d = \sqrt{12} | 2\sqrt{3} | m", "d", r"2\sqrt{3}", "m"),
+        (r"answer: x = \frac{4 \pm 6}{2} | 5, -1", "x", "5, -1", ""),
+        (r"answer: v = d/t | 5 m/s", "v", "5", "m/s"),  # the value with its unit
+        # A left side that is a number already keeps it (review): never a 2 for m = 5.
+        (r"answer: A = 78.5 | 2 | d.p.", "A", "78.5", "2"),
+        # Review (#2707): a value with its unit or power of ten keeps it; words are no value.
+        # (the direction in the unit slot is the base's own reading, unchanged)
+        (
+            r"answer: v = 25.6\,\mathrm{m/s} | 51.3° north of west",
+            "v",
+            r"25.6\,\mathrm{m/s}",
+            "51.3° north of west",
+        ),
+        (r"answer: F = 1.2\times10^{3} | 2 | s.f.", "F", r"1.2\times10^{3}", "2"),
+        (r"answer: v = 25.6 m/s | 51.3° | north of west", "v", "25.6 m/s", "51.3°"),
+        (r"answer: a = -9.8 m/s^2 | 2 | s.f.", "a", "-9.8 m/s^2", "2"),
+        (r"answer: E = hf | 3.3\times10^{-19} J", "E", r"3.3\times10^{-19}", "J"),
+        # The usual forms are read as before.
+        (r"answer: x = 5 | m", "x", "5", "m"),
+        (r"answer: s | 2400 | m | east", "s", "2400", "m"),
+    ],
+)
+def test_a_value_after_its_expression_is_the_value(
+    line: str, symbol: str, value: str, unit: str
+) -> None:
+    record = read_record(line)
+    assert isinstance(record, Answer)
+    assert (record.symbol, record.value, record.unit) == (symbol, value, unit)
+
+
+def test_a_value_with_its_unit_keeps_the_direction_after_it() -> None:
+    """Review (#2707): "| 5 m/s | east" is the value, its unit and the direction."""
+    record = read_record(r"answer: v = \frac{d}{t} | 5 m/s | east")
+    assert isinstance(record, Answer)
+    assert (record.value, record.unit, record.note) == ("5", "m/s", "east")
+    more = read_record(r"answer: v = \frac{d}{t} | 5 m/s | m/s | east")
+    assert isinstance(more, Answer) and "east" in more.note
+
+
+def test_a_given_whose_left_side_is_a_number_keeps_it() -> None:
+    """Review: "given: m = 5 | 2 | kg" never becomes a mass of 2."""
+    record = read_record("given: m = 5 | 2 | kg | mass")
+    assert isinstance(record, Given) and record.value == "5"
+
+
+def test_roots_worked_then_valued_lay_out_with_no_number_as_a_unit() -> None:
+    block = "\n".join(
+        [
+            "```worked",
+            "required: x | the roots",
+            r"substitution: x = \frac{4 \pm 6}{2}",
+            r"answer: x_1 = \frac{4 + 6}{2} | 5",
+            r"answer: x_2 = \frac{4 - 6}{2} | -1",
+            "```",
+        ]
+    )
+    laid_out = render_worked(_solution(block), OTHER)
+    assert r"\mathrm{5}" not in laid_out and r"\mathrm{-1}" not in laid_out
