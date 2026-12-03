@@ -2,11 +2,11 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -17,6 +17,7 @@ from app.modules.conversation.history_rag import (
     HistoryEmbeddingUnavailable,
     _embed_and_store,
     embed_query_for_prompt,
+    in_said_order,
     index_turn_messages,
     one_per_chat,
     prepare_message_text,
@@ -909,3 +910,149 @@ async def test_a_backfill_write_that_fails_loses_only_its_own_message():
     assert embed.await_count == 1  # the vectors are kept, never embedded again
     assert set(written) == {row.id for row in rows} - {gone}
     assert stored == 4
+
+
+@pytest.mark.asyncio
+async def test_snippets_are_shown_in_the_order_they_were_said():
+    """maya#117 (live chat, 2026-12-03): "remind me what the first paragraph was" got the
+    draft she had called cheesy, nearest first, above the version that replaced it; the reply
+    recalled the rejected one. Oldest first, the replacement comes last."""
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    first = MagicMock(
+        text="Assistant: When I was 13 ... That night taught me that being calm matters",
+        created_at=said,
+        message_id="01a23cd0-0000-7000-8000-000000000001",
+        chunk_index=0,
+    )
+    cheesy = MagicMock(
+        text="User: its kinda cheesy ngl. i would never say that night taught me",
+        created_at=said + timedelta(seconds=9),
+        message_id="01a23cd0-0000-7000-8000-000000000002",
+        chunk_index=0,
+    )
+    revised = MagicMock(
+        text="Assistant: When I was 13 ... I didn't feel like a hero. I just knew I couldn't freeze",
+        created_at=said + timedelta(seconds=9),
+        message_id="01a23cd0-0000-7000-8000-000000000003",
+        chunk_index=0,
+    )
+    with (
+        patch("app.modules.conversation.history_rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.search_semantic",
+            AsyncMock(return_value=[first, revised, cheesy]),
+        ),
+    ):
+        block = await retrieve_for_prompt(
+            Settings(chat_history_rag_enabled=True, mock_llm_enabled=True),
+            user_id=uuid4(),
+            query="the first paragraph of the essay about my brother",
+            query_vec=[0.1] * 1536,
+            timezone="UTC",
+        )
+    assert block.index("being calm matters") < block.index("its kinda cheesy")
+    assert block.index("its kinda cheesy") < block.index("didn't feel like a hero")
+
+
+def _v7(at: datetime) -> UUID:
+    """A UUIDv7 said at ``at`` (RFC 9562: Unix ms in the first 48 bits, version 7)."""
+    ms = int(at.timestamp() * 1000)
+    return UUID(int=(ms << 80) | (0x7 << 76) | (0x2 << 62) | 1)
+
+
+def test_a_snippet_indexed_late_still_comes_in_the_order_it_was_said():
+    """A retried index job, or the backfill, stores an earlier message's snippet after a later
+    one's (review of #2765): the message's own time orders them, not the store's."""
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    draft = MagicMock(message_id=_v7(said), chunk_index=0, created_at=said + timedelta(minutes=5))
+    revised = MagicMock(
+        message_id=_v7(said + timedelta(seconds=10)), chunk_index=0, created_at=said
+    )
+    assert in_said_order([revised, draft]) == [draft, revised]
+
+
+def test_an_older_id_with_no_time_falls_back_to_when_it_was_stored():
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    older = MagicMock(message_id=uuid4(), chunk_index=1, created_at=said)
+    newer = MagicMock(message_id=uuid4(), chunk_index=0, created_at=said + timedelta(hours=1))
+    assert in_said_order([newer, older]) == [older, newer]
+
+
+def test_a_late_indexed_snippet_is_dated_when_it_was_said():
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    row = MagicMock(message_id=_v7(said), created_at=said + timedelta(hours=2))
+    assert snippet_date(row, ZoneInfo("UTC"), date(2026, 12, 3)) == " (today 16:45)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("minutes", "stored"), [(5, 0), (-5, 1)])
+async def test_a_turn_said_before_a_forget_is_not_indexed_after_it(minutes, stored) -> None:
+    """A forget drops the snippets of what it removed; an earlier turn's index job retried
+    after it must not put one back. Keyed on the forget's own time (review of #2777)."""
+    settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
+    said = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
+    chat_id = uuid4()
+    line = SimpleNamespace(
+        id=uuid4(),
+        chat_id=chat_id,
+        role="user",
+        created_at=said,
+        content="ok. random q, my wifi keeps dropping on my laptop but my phone is fine",
+    )
+
+    @asynccontextmanager
+    async def _session(*_args: Any, **_kwargs: Any) -> Any:
+        yield AsyncMock()
+
+    with (
+        patch("app.modules.conversation.history_rag.SessionLocal", _session),
+        patch(
+            "app.modules.conversation.history_rag.last_forget",
+            AsyncMock(return_value=said + timedelta(minutes=minutes)),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.embedding_gateway.embed_many",
+            AsyncMock(side_effect=lambda _s, texts, **_kw: [[0.5] * 1536 for _ in texts]),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
+            AsyncMock(),
+        ),
+        patch("app.modules.conversation.history_rag.chunks_repo.prune_beyond_window", AsyncMock()),
+        patch("app.modules.conversation.history_rag.presence_cache.mark_present", AsyncMock()),
+        patch(
+            "app.modules.conversation.history_rag.users_repo.get_by_id",
+            AsyncMock(return_value=account),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.has_chunks_for_user",
+            AsyncMock(return_value=True),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.get_by_id",
+            AsyncMock(
+                side_effect=lambda _s, message_id, _c: line if message_id == line.id else None
+            ),
+        ),
+    ):
+        got = await index_turn_messages(
+            settings,
+            user_id=uuid4(),
+            chat_id=chat_id,
+            assistant_message_id=uuid4(),
+            memory_on=memory_switch_on,
+            user_message_id=line.id,
+        )
+    assert got == stored
+
+
+@pytest.mark.asyncio
+async def test_a_forget_time_round_trips_and_a_missing_one_is_none(fake_redis) -> None:
+    from app.modules.conversation.history_rag import last_forget, note_forget
+
+    user_id = uuid4()
+    assert await last_forget(user_id) is None
+    at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    await note_forget(user_id, at)
+    assert await last_forget(user_id) == at

@@ -158,7 +158,8 @@ def fix_clock(state: FinalizeState) -> str:
     if model_denies_clock(text, ctx.user_message_content or ""):
         locale = ctx.user.locale if ctx.user is not None else None
         text = format_shown_clock_answer(ctx.user_timezone, locale)
-    return correct_weekday_dates(text)
+    # A date the user wrote is theirs: a reply quoting it is not corrected.
+    return correct_weekday_dates(text, said=ctx.user_message_content or "")
 
 
 def _turn_may_ask(state: FinalizeState) -> bool:

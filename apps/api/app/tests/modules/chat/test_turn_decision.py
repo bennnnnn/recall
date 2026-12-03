@@ -1048,3 +1048,34 @@ def test_the_deciders_place_odds_say_whether_the_place_is_named(
     fields = decider_read.decision_fields(answers, has_earlier=False)
     assert fields is not None
     assert turn_decision.TurnDecision(**fields).place is place
+
+
+@pytest.mark.parametrize(
+    ("odds", "todos"),
+    [
+        (decider_read.TODOS_AT + 0.1, True),
+        (decider_read.TODOS_AT, True),
+        (decider_read.TODOS_AT - 0.1, False),
+        (None, None),
+    ],
+)
+def test_the_deciders_todos_odds_say_whether_the_list_is_read_back(
+    odds: float | None, todos: bool | None
+) -> None:
+    """Only a question about the saved to-dos (``finalize_todos``); unanswered, the word rules
+    decide."""
+    answers: dict[str, Any] = {
+        "subject": {"choice": "everyday"},
+        "think": {"noul": 0.1},
+        "hard": {"noul": 0.1},
+        "picture": {"choice": "none"},
+        "follow": {"choice": "none"},
+        "live": {"noul": 0.0},
+        "asked": {"noul": 0.0},
+    }
+    if odds is not None:
+        answers["todos"] = {"noul": odds}
+    fields = decider_read.decision_fields(answers, has_earlier=False)
+    assert fields is not None
+    assert fields["todos"] is todos
+    assert turn_decision.TurnDecision(**fields).todos is todos

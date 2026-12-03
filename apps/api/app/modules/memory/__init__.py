@@ -22,6 +22,7 @@ if TYPE_CHECKING:
         is_explicit_memory_command as is_explicit_memory_command,
     )
     from app.modules.memory.commands import memory_reset_request as memory_reset_request
+    from app.modules.memory.commands import names_a_removal as names_a_removal
     from app.modules.memory.crud import active_fact_texts as active_fact_texts
     from app.modules.memory.crud import delete_all_memories as delete_all_memories
     from app.modules.memory.crud import facts_for_export as facts_for_export
@@ -62,6 +63,7 @@ _EXPORTS = {
     "memory_extraction_due": "text",
     "memory_command": "fact_quality",
     "memory_reset_request": "commands",
+    "names_a_removal": "commands",
 }
 # The chat turn answers "what do you know about me" from ``profile_reply``; every
 # reader of the Settings → Memory switch asks ``switch``; the reply's tool that searches

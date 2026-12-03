@@ -217,6 +217,9 @@ def test_every_spend_gate_is_listed() -> None:
         "modules/charts/read.py",
         # The resolver answers None on any failure: modules/chat/test_conversation_reference.py.
         "modules/chat/conversation_reference.py",
+        # The memory reads (self, forget) answer None past the cap: the word rules stand.
+        # modules/chat/test_forget_read.py.
+        "modules/chat/decision/memory_odds.py",
         # "Draw it"'s read of what "it" is: none, the turn read as before. test_referent_read.py.
         "modules/chat/decision/referent_read.py",
         # The turn's read answers None past the cap: modules/chat/test_turn_decision.py.

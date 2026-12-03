@@ -1,4 +1,5 @@
-"""The maths-ink rule every turn gets. The maths pack is ``modules/math/reply_policy``."""
+"""The maths-ink rule every turn gets, and everyday sums shown. The maths pack is
+``modules/math/reply_policy``."""
 
 from app.services.stem.math_notation import MATH_NOTATION_CLARIFICATION_HINT
 
@@ -11,4 +12,16 @@ MATH_FENCE_SAFETY_HINT = (
     "Do NOT emit ```answer, ```arithmetic, ```graph, or ```geometry. NEVER ```latex or an untagged "
     "code fence for LaTeX. "
     f"{MATH_NOTATION_CLARIFICATION_HINT}"
+)
+
+# Everyday sums no solver checks, from the 590-turn live test (2026-12-03): a budget redone with
+# rent $1,250 for $1,650 and "$500 of cuts on a $553 gap" called "+$30" (daniel#123); a savings
+# plan of $780 a month that comes to $19,455, not $20,000, defended when questioned (daniel#13);
+# "$136 x 4000 = $544,000" of mortgage (daniel#138); "$400" and "$250" a month in one reply
+# (leo#22, #23). A sum written out is one a reader, and the model, can check. In the first
+# system message, so every model reads it on every turn.
+EVERYDAY_SUMS_RULE = (
+    "An everyday sum the app has not worked (a budget, a bill; not homework or a worked "
+    "solution) shows each step as arithmetic with the chat's exact figures (1,650 + 650 = "
+    "2,300), every total checked against its parts."
 )

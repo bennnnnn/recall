@@ -144,6 +144,20 @@ async def test_what_do_you_know_about_me_keeps_private_facts_in_a_large_store(fa
     assert "User is allergic to peanuts" in block
 
 
+async def test_what_do_you_know_about_me_reads_every_fact_of_a_large_store(fake_redis):
+    """maya's 29 facts were cut to the 15 a question reads and the prompt's 1500 characters:
+    "what do you know about me" got 9 or 5 of them, and her brother was "not saved" (live
+    chat, 2026-12-03). The self scope reads them all, on a budget of its own."""
+    store = _store() + [_fact(f"User likes hobby number {n} on weekends") for n in range(25)]
+    with patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=store)):
+        block = await get_memory_block(
+            AsyncMock(), _user(), Settings(), query_text="what else. like my family", scope="self"
+        )
+
+    for fact in store:
+        assert fact.text in block
+
+
 async def test_the_whole_store_block_is_cached_until_memory_changes(fake_redis):
     from app.modules.memory import invalidate_memory_block
 

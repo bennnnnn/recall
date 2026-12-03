@@ -140,6 +140,17 @@ def _quote(raw: object) -> str | None:
     return raw.strip()[:MEMORY_QUOTE_MAX_LENGTH] if isinstance(raw, str) else None
 
 
+def _text_with_its_weekday(raw: object, quote: object) -> dict[str, str]:
+    """A "Weekday, Month D, YYYY" in the fact whose weekday is not its date's is settled by
+    the user's own words, the fact's quote (``memory.fact_dates``). No text: no key, so the
+    default stands."""
+    if not isinstance(raw, str):
+        return {}
+    from app.modules.memory.fact_dates import settled_weekdays
+
+    return {"text": settled_weekdays(raw, quote if isinstance(quote, str) else "")}
+
+
 class MemoryFactOp(BaseModel):
     op: MemoryOpKind
     # Missing or unknown ("goal") follows the topic, so the fact is not dropped.
@@ -173,6 +184,7 @@ class MemoryFactOp(BaseModel):
                 "about": fact_about(data.get("about")),
                 "slot": memory_slot(data.get("slot")),
                 "quote": _quote(data.get("quote")),
+                **_text_with_its_weekday(data.get("text"), data.get("quote")),
             }
         return data
 

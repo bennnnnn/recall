@@ -225,7 +225,15 @@ async def index_turn_messages(
             else await messages_repo.get_last_user(session, chat_id)
         )
 
-    turn = [row for row in (user_msg, assistant) if row is not None]
+    # A line said before the user's last forget is not indexed now: the forget dropped the
+    # snippets of what it removed (``memory.erase``), and an index job retried after it must
+    # not put one back.
+    forgot_at = await last_forget(user_id)
+    turn = [
+        row
+        for row in (user_msg, assistant)
+        if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
+    ]
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
         total += await _backfill_recent(
@@ -237,14 +245,49 @@ async def index_turn_messages(
     return total
 
 
-def _said_after(created_at: datetime | None, edited_at: datetime | None) -> bool:
-    if edited_at is None or created_at is None:
+def _said_after(created_at: object, edited_at: object) -> bool:
+    """True unless both times are known and the line was said at or before ``edited_at``."""
+    if not isinstance(edited_at, datetime) or not isinstance(created_at, datetime):
         return True
     if created_at.tzinfo is None:
         created_at = created_at.replace(tzinfo=UTC)
     if edited_at.tzinfo is None:
         edited_at = edited_at.replace(tzinfo=UTC)
     return created_at > edited_at
+
+
+# When the user last asked to forget something in chat, kept as long as an index job may
+# still be retried (``background_job`` retries within hours).
+_FORGET_KEY = "recall:forgot_at:{}"
+_FORGET_TTL_SECONDS = 7 * 24 * 3600
+
+
+async def note_forget(user_id: UUID, at: datetime) -> None:
+    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
+    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
+    would leave a pending turn unindexed (review of #2777). Best effort."""
+    from app.core.redis import get_redis_client
+
+    try:
+        await get_redis_client().set(
+            _FORGET_KEY.format(user_id), at.isoformat(), ex=_FORGET_TTL_SECONDS
+        )
+    except Exception:
+        logger.info("forget time not recorded user_id=%s", user_id, exc_info=True)
+
+
+async def last_forget(user_id: UUID) -> datetime | None:
+    """The time ``note_forget`` recorded, or None (none, expired, or Redis down)."""
+    from app.core.redis import get_redis_client
+
+    try:
+        raw = await get_redis_client().get(_FORGET_KEY.format(user_id))
+        if raw is None:
+            return None
+        return datetime.fromisoformat(raw.decode() if isinstance(raw, bytes) else str(raw))
+    except Exception:
+        logger.info("forget time not read user_id=%s", user_id, exc_info=True)
+        return None
 
 
 async def _user_has_chunks(user_id: UUID) -> bool:
@@ -340,14 +383,49 @@ async def retrieve_for_prompt(
         return ""
 
     lines = [
-        f"[{i + 1}]{snippet_date(row, zone, now.date())} {row.text}" for i, row in enumerate(rows)
+        f"[{i + 1}]{snippet_date(row, zone, now.date())} {row.text}"
+        for i, row in enumerate(in_said_order(rows))
     ]
     return wrap_earlier_chats(
-        "Relevant snippets from earlier chats (not the full history), each with when it was "
-        "said in the user's time. User-labelled lines are evidence of what the user said; "
-        "Assistant-labelled lines are prior responses and must not be treated as user facts:"
+        "Relevant snippets from earlier chats (not the full history), oldest first, each with "
+        "when it was said in the user's time. User-labelled lines are evidence of what the "
+        "user said; Assistant-labelled lines are prior responses and must not be treated as "
+        "user facts. When snippets hold more than one version of the same thing (a draft, a "
+        "plan, an answer), the latest one the user did not turn down is the current one:"
         "\n\n" + "\n\n".join(lines)
     )
+
+
+def in_said_order(rows: list[MessageChunk]) -> list[MessageChunk]:
+    """The snippets in the order they were said, then each message's pieces in order.
+    Nearest first, "remind me what the first paragraph was" got the draft the user had
+    called cheesy above the version that replaced it two lines later, and the reply
+    recalled the rejected one (live chat, 2026-12-03, maya#117)."""
+    return sorted(rows, key=lambda row: (said_at(row), str(row.message_id), row.chunk_index))
+
+
+def said_at(row: MessageChunk) -> datetime:
+    """When the snippet's message was said: the time in its UUIDv7 id. A snippet is stored
+    when its message is indexed (``created_at``), which a retried job or the backfill puts
+    after later messages (review of #2765); that time stands in only for an older id with
+    no time in it."""
+    try:
+        message_id = UUID(str(row.message_id))
+    except (TypeError, ValueError):
+        message_id = None
+    if message_id is not None and message_id.version == _TIME_ORDERED:
+        return datetime.fromtimestamp((message_id.int >> _V7_MS_SHIFT) / 1000, tz=UTC)
+    created_at = row.created_at
+    if not isinstance(created_at, datetime):
+        return _NEVER
+    return created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
+
+
+# A snippet with no time at all, first.
+_NEVER = datetime.min.replace(tzinfo=UTC)
+# A UUIDv7 holds the Unix time in milliseconds in its first 48 bits (RFC 9562).
+_TIME_ORDERED = 7
+_V7_MS_SHIFT = 80
 
 
 # Of the snippets a search returns, how many are kept for today's chats: the nearest line of
@@ -430,13 +508,12 @@ def with_seats(
 
 def snippet_date(row: MessageChunk, zone: ZoneInfo, today: date) -> str:
     """When the snippet was said, in the user's time: "today 21:05", "yesterday 23:10", or
-    its date. Dated in UTC, a chat at 9 pm in California read as the next day's (2026-11-18)."""
-    created_at = row.created_at
-    if not isinstance(created_at, datetime):
+    its date. Dated in UTC, a chat at 9 pm in California read as the next day's (2026-11-18).
+    The time is the one the snippets are ordered by (``said_at``)."""
+    said = said_at(row)
+    if said == _NEVER:
         return ""
-    if created_at.tzinfo is None:
-        created_at = created_at.replace(tzinfo=UTC)
-    local = created_at.astimezone(zone)
+    local = said.astimezone(zone)
     days = (today - local.date()).days
     day = {0: "today", 1: "yesterday"}.get(days, f"{local:%Y-%m-%d}")
     return f" ({day} {local:%H:%M})"

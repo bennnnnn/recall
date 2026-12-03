@@ -731,7 +731,11 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   number next to its own label, all on the same side; a histogram's whole list, in order), and
   the server writes the chart in one of the contract's shapes, in the place of the model's own.
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
-  or mis-pairs a number draws nothing. With the server's chart in, the model's charts of those
+  or mis-pairs a number draws nothing; a pie the server draws leaves out the categories at 0,
+  which have no slice, and draws none for a negative one. A model chart taken out with none in
+  its place takes its caption with it: the last sentence of the prose line just before it,
+  when that sentence names a chart (bold or italic too). A heading, list item, table row,
+  quote or code line stays, and so does the first part of a caption wrapped over two lines. With the server's chart in, the model's charts of those
   kinds give way to it, so there are never two; with none, a model chart read as one series
   (a temporal axis, a Chart.js body) is held to the same check and drawn from its checked
   numbers, or taken out. One of several series is not judged and stays, as a kind the user
@@ -953,8 +957,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `memory_inject_max_chars`. Similarity bar `memory_min_similarity` (0.28, measured by
   `app/tests/behavior/memory_recall_eval.py --large`); a fact with no vector needs a word in
   common with the question. Scopes (`get_memory_block(scope=…)`): by query; with the profile
-  page (career, "what's my job?"); everything ("what do you know about me", private facts
-  included); **work** (programming and "my app / my backend" turns: the tech-stack page and
+  page (career, "what's my job?"); everything (a line that asks what Recall knows about the
+  user, in any words: the phrase rule, or the Decider's self read beside the turn's read,
+  `modules/chat/decision/self_read.py`; every fact, private ones included, up to
+  `memory_self_max_chars` (12000), with the past-chat snippets about them); **work** (programming and "my app / my backend" turns: the tech-stack page and
   what the user builds, no query embed); **ambient** (any other turn but a greeting or
   homework, "what job do i do again": a small store whole, of a large one the profile page,
   no query embed). An embed timeout
@@ -1398,8 +1404,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the To-do line. Never offer it back.
 - ✅ **Chat and live talk only read to-dos** — in every language. A question about the list
   loads it into the prompt (“what's on my list today?”, “when is my dentist appointment?”,
-  “¿qué tengo hoy?”), and a plain “what's on my to-do list?” is answered from the saved rows,
-  never the model's list (`todos/read_asks.py`, `todos/reading.py`). A request to add or
+  “¿qué tengo hoy?”), and a message that only asks what the list holds, in any words or
+  language (“whats on my to do list rn”, “do i have anything on my to do list”), is answered
+  from the saved rows, never the model's list: the turn's read says which
+  (`chat/decision/beside_questions.TODOS_QUESTION`, asked in the layout call), the word rules
+  (`todos/read_asks.py`) only when it has no answer (`todos/reading.py`). The rows read back
+  in English, so a question in another language is the model's, from the list in its prompt
+  (“¿qué tengo en mi lista de tareas?”). A loaded list that
+  is empty says so in the prompt, so the model never says it can't see it. A request to add or
   change one (“remind me to call mom”, “add milk to my list”, “set an alarm for 7”,
   “recuérdame…”, “напомни…”, “አስታውሰኝ”) gets the server's own reply, no model call: one line in
   the user's language and an **Open To-do** button (` ```todo_link `,
@@ -1411,7 +1423,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   requests, whose reminder part is told the same rule as every prompt
   (`todos.TODO_CHANGE_RULE`). A time right after the button, or a yes to an old offer of a
   reminder, gets it again. No model reply is replaced whole: an old fence goes and the
-  server's line and button follow, a button the model wrote stays with its own line
+  server's line and button follow, a button the model wrote stays with its own line,
+  moved to the reply's end on lines of its own (a broken one, opened mid-line, included)
   (a list, plan or checklist the user asks for is written in full, no button), and every
   reply is kept, less any
   sentence that says, in the first person, that a reminder, alarm or to-do was set,

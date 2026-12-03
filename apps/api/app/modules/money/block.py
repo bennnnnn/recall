@@ -70,7 +70,7 @@ MONEY_STANDING = (
     "Use these figures, worked by the app, for the earlier {kind} still under discussion. "
     "If your reply states a payment, interest or total for it, copy them from "
     "here exactly; never compute one yourself. For a term or rate not listed here, say the "
-    "calculator card on the earlier reply gives it with its sliders; do not estimate it. "
+    "calculator on the earlier reply gives it with its sliders; do not estimate it. "
     "Do not repeat the figures unless the message asks about them."
 )
 MONEY_RATE_MISSING = (
@@ -81,7 +81,7 @@ MONEY_RATE_MISSING = (
 MONEY_AMOUNT_MISSING = (
     "The app works the numbers from the {what}, which the user has not given yet. Do not "
     "choose a value or compute a payment or a total yourself: ask for it in one short "
-    "question, and say the app will work the figures and add a calculator card."
+    "question, and say the app will work the figures and add a calculator."
 )
 # "Can I afford a $1 million home?": the price beside what the income borrows.
 MONEY_PRICE_ASKED = (
