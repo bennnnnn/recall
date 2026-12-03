@@ -10,10 +10,17 @@ in pieces. A block that never closes is never shown either.
 
 from __future__ import annotations
 
+import json
+import re
 from collections.abc import Callable
 
 from app.modules.chat.stream_accum import StreamAccum
-from app.services.md_fence_scan import FenceMarker, may_become_fence_line, read_fence_marker
+from app.services.md_fence_scan import (
+    FenceMarker,
+    iter_fences,
+    may_become_fence_line,
+    read_fence_marker,
+)
 
 _LANG = "draw"
 
@@ -91,6 +98,53 @@ def without_draw_blocks(text: str) -> tuple[str, list[str]]:
     bodies: list[str] = []
     scan = DrawScan(bodies.append)
     return scan.feed(text) + scan.flush(), bodies
+
+
+# The fences a reply writes a picture's description in when it misnames its ```draw block:
+# "```json", "```circuit", "```scene" (physics round, 2026-12-02: a vectors block in ```json
+# and a circuit in ```circuit were shown as source above "I couldn't draw this diagram").
+_MISNAMED = frozenset(
+    {"", "json", "circuit", "scene", "diagram", "drawing", "picture", "figure", "wave",
+     "vectors", "forces", "beam", "motion", "illustration", "field"}
+)  # fmt: skip
+_KIND = re.compile(r"^\s*\{")
+
+
+# A short paragraph that presents the block ("Here is the JSON description for the circuit
+# diagram:"): it goes with it.
+_PRESENTS = re.compile(r":\s*$")
+_SHORT_LEAD = 200
+
+
+def _lead_start(text: str, start: int) -> int:
+    """Where the block's presenting paragraph starts, else the block's own start."""
+    head = text[:start].rstrip()
+    cut = head.rfind("\n\n") + 2 if "\n\n" in head else 0
+    lead = head[cut:].strip()
+    presents = lead and len(lead) < _SHORT_LEAD and _PRESENTS.search(lead) and "\n" not in lead
+    return cut if presents else start
+
+
+def without_misnamed_draw_blocks(text: str) -> tuple[str, list[str]]:
+    """``text`` without the descriptions written in another fence than ```draw (a JSON
+    object naming its "kind"), and their bodies. Only for a turn that asked its reply to
+    describe a picture, or asked to see one: elsewhere a JSON fence is content."""
+    bodies: list[str] = []
+    spans: list[tuple[int, int]] = []
+    for fence in iter_fences(text):
+        body = text[fence.body_start : fence.body_end].strip()
+        if not fence.closed or fence.lang not in _MISNAMED or not _KIND.match(body):
+            continue
+        try:
+            data = json.loads(body)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and isinstance(data.get("kind"), str):
+            bodies.append(body)
+            spans.append((_lead_start(text, fence.start), fence.end))
+    for start, end in reversed(spans):
+        text = text[:start] + text[end:]
+    return (re.sub(r"\n{3,}", "\n\n", text) if spans else text), bodies
 
 
 class DrawFilter:

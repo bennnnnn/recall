@@ -10,6 +10,7 @@ from app.modules.physics.scene_drawing.apparatus import described_apparatus
 from app.modules.physics.scene_drawing.beam import described_beam
 from app.modules.physics.scene_drawing.describe import described_scene
 from app.modules.physics.scene_drawing.forces import described_forces
+from app.modules.physics.scene_drawing.illustration import described_wave, illustrated
 from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
 from app.modules.physics.scene_drawing.vectors import described_vectors
@@ -60,7 +61,7 @@ def _setup_picture(
     """The scene, apparatus, arrows, forces or bar one description draws of ``texts``."""
     specs = described_scene(body, texts, asked_to_see) or described_apparatus(body, texts)
     if not specs and asked:
-        specs = described_vectors(body, texts)
+        specs = described_vectors(body, texts) or described_wave(body, texts)
     # The forces on a body and a bar's moments come from the figure read alone
     # (``figure_read``), whose own check of the read is the server's reading.
     return specs or described_forces(body, texts) or described_beam(body, texts)
@@ -79,4 +80,10 @@ def physics_fences(
     points back to when there is one. ``asked_to_see`` as in ``scene_fences``."""
     scene_texts = [problem, *texts] if problem else list(texts)
     fields = field_fences(descriptions, texts) if asked else []
-    return [*fields, *scene_fences(descriptions, scene_texts, asked, asked_to_see)]
+    fences = [*fields, *scene_fences(descriptions, scene_texts, asked, asked_to_see)]
+    # A picture the student asked to see of a setup the question gives no values for is
+    # drawn from school defaults, titled an illustration (``illustration``).
+    if fences or not (asked if asked_to_see is None else asked_to_see):
+        return fences
+    drawn = illustrated(descriptions, scene_texts)
+    return [scene_fence(spec.model_dump(mode="json", exclude_none=True)) for spec in drawn]

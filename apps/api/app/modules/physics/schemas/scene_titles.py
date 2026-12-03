@@ -40,4 +40,6 @@ TitleKey = Literal[
     "momentum",
     "before_collision",
     "after_collision",
+    # A picture asked for with no values, drawn from school defaults (``illustration``).
+    "illustration",
 ]

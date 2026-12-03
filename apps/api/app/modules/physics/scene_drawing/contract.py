@@ -132,6 +132,33 @@ MOTION_DRAW_CONTRACT = (
     "the acceleration and draws each graph, each mass its own."
 )
 
+# A transverse wave by the values the question states (``illustration.described_wave``).
+WAVE_VOCABULARY = (
+    "A transverse wave whose wavelength or amplitude the question states: "
+    '{"kind":"wave","wavelength":"<as stated, with its unit>","amplitude":"<as stated>"}, '
+    "either left out when the question does not state it."
+)
+
+# A picture asked for with no values at all, drawn by the server from school defaults and
+# titled an illustration (``illustration``): only what the words say of the setup, never a
+# value.
+ILLUSTRATION_VOCABULARY = (
+    "A request to see a situation that states no values at all (no number with a unit): "
+    '"animate two carts colliding and sticking together", "draw a ray diagram for an '
+    'object between F and 2F of a convex lens", "draw a transverse wave and label its '
+    'wavelength and amplitude", "draw a battery with two bulbs in parallel": '
+    '{"kind":"illustration","of":"<projectile, incline, atwood, collision, pendulum, '
+    "refraction, lens (a converging lens), concave_mirror, banked_curve, table_pulley, "
+    'circuit or wave>"} with only what its words say: "sticks": true or "elastic": true '
+    '(collision; neither said, no block), "horizontal": true (projectile), "frictionless": '
+    'true (incline), "object": "beyond 2F", "at 2F" or "between F and 2F" (lens, '
+    'concave_mirror), "arrangement": "series" or "parallel", "parts": "bulb" or "resistor" '
+    'and "count": <how many> (circuit), "wave": "transverse", "longitudinal" or "standing" '
+    "(wave). The app draws it with typical values and titles it an illustration. Never "
+    "use it when the question states a value: then the block above that holds its values, "
+    "or null."
+)
+
 # How a reply speaks when it describes a picture: the app shows it, or says it could not.
 DESCRIBED_PICTURE_SPEECH = (
     "Never write that a picture, animation or graph is here, shown or coming, never "

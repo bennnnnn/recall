@@ -32,7 +32,8 @@ from typing import TYPE_CHECKING, Literal
 
 from app.core.aio import settled_result
 from app.core.config import Settings
-from app.modules.chat.draw_stream import without_draw_blocks
+from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.draw_stream import without_draw_blocks, without_misnamed_draw_blocks
 from app.modules.chat.drawn_picture import solve_draws
 from app.modules.chat.figure_turn import (
     earlier_user_lines,
@@ -460,11 +461,27 @@ async def _by_part(
     return (f"{text}\n", fences) if fences else None
 
 
+# A picture the read names that no subject draws (a photo, a painting) or none.
+_NO_SUBJECT_PICTURE = frozenset({None, "none", "photo", "image"})
+
+
+def _sees_a_subject_picture(ctx: StreamContext) -> bool:
+    """The read says the message asks to see a maths, physics or chemistry picture."""
+    decision = settled_result(ctx.live_read)
+    if decision is None or decision.subject not in READ_SUBJECTS:
+        return False
+    return decision.picture not in _NO_SUBJECT_PICTURE or shows_it(decision)
+
+
 async def attach_drawing(state: FinalizeState) -> str:
     """The reply's described picture under it, what stood in for it taken out; in a reply in
     parts, each part's picture right after that part's answer."""
     ctx = state.ctx
     text, written = without_draw_blocks(state.text)
+    if ctx.drawing is not None or _sees_a_subject_picture(ctx):
+        # A description the reply wrote in another fence is tried as one, and never shown.
+        text, misnamed = without_misnamed_draw_blocks(text)
+        written += misnamed
     text = text.strip() if written else state.text
     drawing = ctx.drawing
     figure = _figure(drawing.subject) if drawing is not None else None

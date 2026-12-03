@@ -782,3 +782,35 @@ async def test_a_described_picture_of_the_chat_s_problem_must_name_something(
     ctx.drawing = ReplyDrawing("read", descriptions=['{"kind":"figure"}'])
     out = await attach_drawing(_state(ctx, "Forty tickets at $8 and $5."))
     assert (fence in out) is kept
+
+
+_MISNAMED_CIRCUIT = (
+    "Here is the circuit diagram:\n\n```circuit\n"
+    '{"kind": "circuit", "arrangement": "parallel", "supply": "12V", '
+    '"resistors": ["Bulb 1", "Bulb 2"]}\n```\n\nEach bulb has its own path.'
+)
+
+
+async def test_a_description_in_another_fence_is_never_shown() -> None:
+    # Physics round (2026-12-02): a circuit written in ```circuit and a vectors block in
+    # ```json were shown as source above "I couldn't draw this diagram".
+    line = "Draw a circuit diagram of a battery with two bulbs connected in parallel."
+    ctx = _ctx(line, live_read=_read(subject="physics", picture="diagram"))
+    out = await attach_drawing(_state(ctx, _MISNAMED_CIRCUIT))
+    assert "```circuit" not in out and "Here is the circuit diagram:" not in out
+    assert "Each bulb has its own path." in out
+
+
+async def test_a_described_circuit_in_another_fence_is_drawn() -> None:
+    line = "Draw a circuit diagram of a battery with two bulbs connected in parallel."
+    ctx = _ctx(line, live_read=_read(subject="physics", picture="diagram"))
+    ctx.drawing = ReplyDrawing("read", subject="physics")
+    out = await attach_drawing(_state(ctx, _MISNAMED_CIRCUIT))
+    assert "```circuit" not in out and "```simulation" in out
+    assert '"title_key":"illustration"' in out
+
+
+async def test_a_json_fence_on_a_turn_that_asks_for_no_picture_stays() -> None:
+    text = 'Use this config:\n\n```json\n{"kind": "service", "port": 80}\n```\n'
+    ctx = _ctx("Write me a service config.", live_read=_read(subject="everyday", picture="none"))
+    assert await attach_drawing(_state(ctx, text)) == text

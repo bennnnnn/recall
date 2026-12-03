@@ -33,9 +33,11 @@ from app.modules.physics.field_lines.contract import FIELD_DRAW_CONTRACT
 from app.modules.physics.scene_drawing.contract import (
     BEAM_VOCABULARY,
     FORCES_VOCABULARY,
+    ILLUSTRATION_VOCABULARY,
     MOTION_DRAW_CONTRACT,
     SCENE_VOCABULARY,
     VECTORS_DRAW_CONTRACT,
+    WAVE_VOCABULARY,
 )
 
 logger = logging.getLogger(__name__)
@@ -108,7 +110,8 @@ def _prompt(asked: bool) -> str:
         MOTION_DRAW_CONTRACT,
     ]
     if asked:
-        blocks.append(FIELD_DRAW_CONTRACT)
+        # Asked to see: a field's lines, a wave, and a setup with no values as an illustration.
+        blocks += [FIELD_DRAW_CONTRACT, WAVE_VOCABULARY, ILLUSTRATION_VOCABULARY]
     return (_ASKED if asked else _TEACH) + _RULES + "\n\n".join(blocks)
 
 

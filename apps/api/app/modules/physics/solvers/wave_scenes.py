@@ -67,6 +67,45 @@ def travelling_scene(speed: float, frequency: float, wavelength: float) -> Simul
     )
 
 
+def marked_wave(
+    wavelength: float, amplitude: float, labels: tuple[str, str], alt: str
+) -> SimulationBlockSpec:
+    """Two wavelengths of a transverse wave moving right, its wavelength marked crest to
+    crest and its amplitude from the rest line up to a crest (``labels``: λ's, then A's).
+    The drawn height keeps the wave readable: between a tenth and four tenths of a
+    wavelength, whatever the stated ratio, since the labels carry the values."""
+    shown = min(max(amplitude / wavelength, 0.1), 0.4) * wavelength
+    span = 2 * wavelength
+    xs = _rounded([span * i / (_SAMPLES - 1) for i in range(_SAMPLES)], span)
+    frames = [
+        _rounded(
+            [shown * math.sin(2 * math.pi * (x / wavelength - j / _FRAMES)) for x in xs],
+            shown,
+        )
+        for j in range(_FRAMES)
+    ]
+    crest = wavelength / 4  # the first crest, in the first frame
+    return SimulationBlockSpec(
+        type="wave",
+        title="Wave",
+        title_key="wave",
+        wave=WaveSpec(x=xs, frames=frames),
+        vectors=[
+            SimulationVector(
+                anchor=[crest, 1.45 * shown], dx=wavelength, dy=0.0, label=labels[0], role="measure"
+            ),
+            SimulationVector(
+                anchor=[crest, 0.0], dx=0.0, dy=shown, label=labels[1], role="measure"
+            ),
+        ],
+        x_min=0.0,
+        x_max=span,
+        y_min=-1.9 * shown,
+        y_max=1.9 * shown,
+        alt=alt,
+    )
+
+
 def standing_scene(
     length: float, harmonic: int, mode_factor: float, *, pipe: bool
 ) -> SimulationBlockSpec | None:

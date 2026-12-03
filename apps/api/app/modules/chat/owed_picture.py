@@ -32,7 +32,7 @@ from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.picture_talk import Kind as TalkKind
-from app.modules.chat.picture_talk import without_picture_talk
+from app.modules.chat.picture_talk import without_drawing_code, without_picture_talk
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.turn_reading.diagrams import is_mermaid_question
@@ -244,7 +244,8 @@ def held_to_the_ask(
         # this", "I can draw the graphs if you want") are false beside it (``picture_talk``).
         if owed_kind(decision, ctx) is None:
             return out
-        return without_picture_talk(out, drawn_kinds(out))
+        # A program offered to draw or animate it is no answer beside it either.
+        return without_picture_talk(without_drawing_code(out), drawn_kinds(out))
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
         # structure:") would point at nothing, so the line takes its place; with no such
@@ -257,6 +258,11 @@ def held_to_the_ask(
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
     note = not_drawn_line(kind, language)
+    if owed_kind(decision, ctx) is not None:
+        # The line says it was not drawn: the reply's own "I cannot animate this" beside it
+        # says so twice, and a program offered in its place is no answer (2026-12-02).
+        talk: TalkKind = "graph" if kind == "graph" else "diagram"
+        out = without_picture_talk(without_drawing_code(out), {talk})
     if shows_it(decision) and out.strip():
         # Still in place of a lead that presents the missing picture (review).
         placed = in_place_of_the_lead(out, note)

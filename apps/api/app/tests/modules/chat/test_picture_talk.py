@@ -15,7 +15,7 @@ from uuid import uuid4
 import pytest
 
 from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask
-from app.modules.chat.picture_talk import Kind, without_picture_talk
+from app.modules.chat.picture_talk import Kind, without_drawing_code, without_picture_talk
 from app.modules.chat.prompt_leaks import drop_draw_block_mentions, drop_prompt_leaks
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep import StreamContext
@@ -190,3 +190,60 @@ def test_a_working_check_note_beside_picture_talk_stays_whole() -> None:
     text = f"It slides.\n\n{note}\n\n{claim} {talk}\n\n{_SCENE}\n\n{_GRAPH}\n"
     out = without_picture_talk(text, _BOTH)
     assert note in out and claim in out and talk not in out
+
+
+# Physics round (2026-12-02): an animation asked for, refused or offered as code beside the
+# app's own scene.
+@pytest.mark.parametrize(
+    ("said", "left"),
+    [
+        ("I cannot create or display animations. The carts stick.", "The carts stick."),
+        (
+            "I cannot generate or show animations. However, I can explain the physics.",
+            "I can explain the physics.",
+        ),
+        (
+            "I cannot create or display animations. I can, however, explain the physics.",
+            "I can explain the physics.",
+        ),
+        (
+            "The app cannot animate the simulation. It only produces a static diagram of the "
+            "ball's path from the problem details.",
+            "",
+        ),
+        (
+            "I can provide the Python code using the `matplotlib` library that you can run to "
+            "animate a simple pendulum swinging.",
+            "",
+        ),
+    ],
+)
+def test_a_refused_animation_or_an_offer_of_code_comes_off(said: str, left: str) -> None:
+    out = without_picture_talk(f"The period is about 2 s.\n\n{said}\n\n{_SCENE}\n", _BOTH)
+    assert said not in out and _SCENE in out
+    if left:
+        assert left in out
+
+
+def test_a_program_that_draws_it_comes_off_with_its_lead() -> None:
+    text = (
+        "The period is about 2 s.\n\nHere is the code you can run:\n\n```python\n"
+        "import matplotlib.pyplot as plt\nplt.plot([0, 1])\n```\n\nIt swings.\n\n" + _SCENE
+    )
+    out = without_drawing_code(text)
+    assert "matplotlib" not in out and "Here is the code" not in out
+    assert "It swings." in out and _SCENE in out
+
+
+def test_a_program_that_draws_nothing_stays() -> None:
+    text = "Sort it:\n\n```python\nprint(sorted([3, 1, 2]))\n```\n"
+    assert without_drawing_code(text) == text
+
+
+async def test_a_picture_not_drawn_says_so_once() -> None:
+    line = "Show me an animation of two carts colliding and sticking together."
+    ctx = _ctx(line, _read(subject="physics", picture="diagram"))
+    text = "I cannot create or display animations. Momentum is conserved.\n"
+    out = held_to_the_ask(text, ctx, "en")
+    assert "cannot create" not in out and "Momentum is conserved." in out
+    assert "I couldn't draw this diagram." in out
