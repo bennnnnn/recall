@@ -90,11 +90,14 @@ _UNIT_WORDS = frozenset(
 
 def _sentence(field: str) -> bool:
     """Words around the maths ("$R_3$ is the load", "the one that slipped"), never a value or
-    a unit ("rad", "m/s", "km per hour", "square units", "51.3° north of west")."""
+    a unit ("rad", "m/s", "km per hour", "square units", "51.3° north of west", and "cm slant
+    height", a unit with what it measures, which the unit's own reading trims)."""
     if _VALUE_START.match(field):
         return False
     words = _PLAIN_WORD.findall(_COMMAND.sub(" ", field))
-    return sum(word.lower() not in _UNIT_WORDS for word in words) >= 2
+    plain = sum(word.lower() not in _UNIT_WORDS for word in words)
+    # Maths set in words ("$R_3$ is the load") or a phrase of its own.
+    return (plain >= 2 and "$" in field) or plain >= 3
 
 
 def split_fields(text: str, count: int) -> list[str]:

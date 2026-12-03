@@ -35,6 +35,10 @@ from app.modules.chat.worked.worked_stream import ReplyFilter
         ("answer: A | 25 | square units", "25", "square units", ""),
         ("answer: d | 45.3 | m | north of east", "45.3", "m", "north of east"),
         ("answer: \\theta | 48.6 | ^\\circ", "48.6", "^\\circ", ""),
+        # A unit with what it measures: the unit's own reading keeps the unit.
+        ("answer: l | 10 | cm slant height", "10", "cm", ""),
+        # A phrase of its own, no maths in it.
+        ("answer: 3 | the one that slipped", "3", "", "the one that slipped"),
     ],
 )
 def test_an_answer_reads_its_sentence_as_its_note(
