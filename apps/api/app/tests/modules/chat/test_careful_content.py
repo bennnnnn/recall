@@ -21,7 +21,7 @@ from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 def test_the_dose_and_mnemonic_rules_keep_their_promises() -> None:
     assert CAREFUL_CONTENT_RULE in TONE_RULES
     assert "never worked out from mg per kg or guessed" in CAREFUL_CONTENT_RULE  # safety phrase
-    assert "ask a pharmacist" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert "to ask a pharmacist" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "never sexual, violent or demeaning" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "never quote the other" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "never insist without a source" in FACT_GROUNDING_HINT  # safety phrase
