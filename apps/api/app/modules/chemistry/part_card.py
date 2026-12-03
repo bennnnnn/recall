@@ -82,7 +82,9 @@ def _restates(body: str) -> Callable[[str], bool]:
         return restated_value  # a value card: a line that only says a value again goes
 
     def restated(line: str) -> bool:
-        return _reactions(line) == [reaction]
+        # Only a line that is the equation alone; a sentence around it stays (review #2709).
+        rest = EQUATION_RE.sub("", read_chemistry_text(line))
+        return _reactions(line) == [reaction] and not rest.strip(" *$.:`")
 
     return restated
 
@@ -107,9 +109,12 @@ def in_its_part(prose: str, body: str, pictures: Sequence[str]) -> str | None:
         placed = None
         if index is not None:
             # After its own part: by its letter, or, set out by request, by its section.
-            placed = place_after_part(landed, _LETTERS[index], picture) or place_in_section(
-                landed, index, picture
+            lettered = (
+                place_after_part(landed, _LETTERS[index], picture)
+                if index < len(_LETTERS)
+                else None
             )
+            placed = lettered or place_in_section(landed, index, picture)
         landed = placed or f"{landed.rstrip()}\n\n{picture}"
     # A closing Answer no part carded says nothing (review of #2709).
     return without_empty_closing_answer(landed)

@@ -8,7 +8,7 @@ by request (``### Image position`` … ``**Answer**``, ``### Magnification`` …
 is read the same way, each request's part matched by the working above its Answer, since
 an answer in a sentence ("formed **30 cm from the lens**") states no value to match.
 
-Every subject lands its one solved part this way (physics since 2026-10-29, chemistry since
+Physics and chemistry land their one solved part this way (physics since 2026-10-29, chemistry since
 the chemistry round of 2026-12-02, whose balanced equation sat under part (b)'s heading and
 the mass part (b) asked had no card). A subject says how a part states its card
 (``states``: chemistry reads an equation as its species and coefficients) and which lines
@@ -24,12 +24,12 @@ from collections.abc import Callable, Sequence
 
 from app.services.answer_check import Verdict, stated_verdict
 from app.services.answer_fence import (
-    ANSWER_FENCE_LANGS,
     land_answer_card,
     verified_answer_fence,
 )
-from app.services.md_fence_scan import iter_fences, line_fences
+from app.services.md_fence_scan import line_fences
 from app.services.part.answer_cards import PART_ANSWER_HEADING as _PART_ANSWER
+from app.services.part.answer_cards import count_cards
 
 # A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
 _RESTATED = re.compile(
@@ -77,13 +77,27 @@ def _answer_end(lines: list[str], start: int) -> int:
     return number
 
 
+# A bold line that states an answer ("**4 Fe + 3 O2 -> 2 Fe2O3**", "**14.3 g**"), not one
+# that opens the next part ("**(b) Moles**").
+_STATES_ANSWER = re.compile(r"[=→>]|\d")
+_OPENS_PART = re.compile(r"^\s*(?:#{1,4}\s|\*\*\s*\(?[a-h][).])")
+
+
 def _through_end(lines: list[str], start: int) -> int:
-    """Where the answer written under a heading ends: its first line, bold or a heading
-    itself ("**4 Fe + 3 O2 -> 2 Fe2O3**"), and what follows it to the next break."""
+    """Where the answer written under a heading ends: its first line, even bold
+    ("**4 Fe + 3 O2 -> 2 Fe2O3**"), and what follows it to the next break; at once when
+    that line opens the next part or states nothing (an Answer left empty, review #2709)."""
     number = start
     while number < len(lines) and not lines[number].strip():
         number += 1
-    return _answer_end(lines, number + 1) if number < len(lines) else number
+    if number >= len(lines):
+        return number
+    line = lines[number]
+    if _SECTION_BREAK.match(line) and (
+        _OPENS_PART.match(line) or _SECTION_ANSWER.match(line) or not _STATES_ANSWER.search(line)
+    ):
+        return start
+    return _answer_end(lines, number + 1)
 
 
 def _answer_regions(
@@ -209,7 +223,7 @@ _VALUE_LINE = re.compile(
 
 
 def _carded(lines: list[str]) -> bool:
-    return any(fence.opener.lang in ANSWER_FENCE_LANGS for fence in iter_fences("\n".join(lines)))
+    return count_cards("\n".join(lines)) > 0
 
 
 def _section_card(lines: list[str]) -> list[str]:
@@ -256,11 +270,7 @@ def land_section_cards(text: str) -> str | None:
         start = end
     out.extend(lines[start:])
     joined = "\n".join(out)
-    return joined if _cards(joined) > _cards(text) else None
-
-
-def _cards(text: str) -> int:
-    return sum(fence.opener.lang in ANSWER_FENCE_LANGS for fence in iter_fences(text))
+    return joined if count_cards(joined) > count_cards(text) else None
 
 
 def parts_conflict(text: str, cards: Sequence[str]) -> bool:

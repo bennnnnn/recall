@@ -109,3 +109,27 @@ def test_a_part_left_empty_takes_the_card_its_working_ends_on() -> None:
     text = validate_chemistry_fences(reply, _verified())
     assert "verified: true" in _part_a(text)
     assert not text.rstrip().endswith("**Answer**")
+
+
+def test_an_empty_answer_never_takes_the_next_part_s_working() -> None:
+    """(a)'s Answer left empty, the next part's heading right under it: (a)'s answer is
+    empty, so the card is the part that works it out (review of #2709)."""
+    text = (
+        "**(a) Molar mass**\n\n$M = 44.01$\n\n**Answer**\n\n**(b) Moles**\n\n"
+        "$n = 0.227\\ \\text{mol}$\n\n**Answer**\n"
+    )
+    from app.services.part.part_cards import one_part_index
+
+    def states(lines: str, body: str) -> str:
+        return "same" if "0.227" in lines else "absent"
+
+    assert one_part_index(text, "n = 0.227", states=states, through_answer=True) == 1  # type: ignore[arg-type]
+
+
+def test_a_sentence_around_the_equation_stays_under_the_card() -> None:
+    reply = _REPLY.replace(
+        "**Answer**\n\n4 Fe + 3 O2 -> 2 Fe2O3",
+        "**Answer**\n\nThe balanced equation is 4 Fe + 3 O2 -> 2 Fe2O3, so 4 mol of iron react.",
+    )
+    text = validate_chemistry_fences(reply, _verified())
+    assert "so 4 mol of iron react" in _part_a(text)
