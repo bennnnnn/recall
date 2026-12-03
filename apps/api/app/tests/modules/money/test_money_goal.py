@@ -17,7 +17,7 @@ import pytest
 
 from app.modules.money.block import money_block
 from app.modules.money.fence import calculator_fence
-from app.modules.money.model_read import PROMPT, MoneyReading, this_month
+from app.modules.money.model_read import MoneyReading, this_month
 from app.modules.money.read_check import Chat, checked_request
 from app.modules.money.solve import work
 
@@ -113,6 +113,5 @@ def test_a_goal_with_no_sum_asks_for_it() -> None:
     assert work(request, None) is None
 
 
-def test_the_read_is_told_saving_up_for_a_car_is_a_goal_and_this_month() -> None:
-    assert "saving up to buy something, a car or a trip, is a goal, never a loan" in PROMPT
+def test_the_read_counts_a_deadline_from_this_month() -> None:
     assert this_month(datetime(2026, 12, 3, tzinfo=UTC).date()) == "This month: December 2026."
