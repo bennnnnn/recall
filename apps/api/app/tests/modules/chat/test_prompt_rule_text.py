@@ -189,11 +189,14 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
 # then the note a photo asked for that no lookup answered opens the reply with
 # (PHOTO_ASKED_NOTE; aisha#51, 2026-12-03).
+# then everyday sums written out as lines of arithmetic with the chat's figures, each total checked against its parts (EVERYDAY_SUMS_RULE; daniel#13, #123, #138, leo#22, 2026-12-03).
+# then the reply naming only what the user sees, never the app's parts, and no thinking aloud (NO_SELF_TALK_RULE; maya#6, #14, aisha#32, #87, daniel#14, 2026-12-03).
+# then a dose only from the label, no offensive mnemonic (CAREFUL_CONTENT_RULE) and no made-up specific or insisting without a source (FACT_GROUNDING_HINT; daniel#34, aisha#128, aisha#25, 2026-12-03).
 # then a picture's caption holding no other problem's values (DESCRIBED_PICTURE_SPEECH), and
 # the scene contract's concave mirror and series-parallel circuit (STEM round, 2026-12-03).
-_RULES = 254
-_RULE_GRAMS = 20432
-_RULE_GRAMS_SHA = "75ec99e50f1ee880"
+_RULES = 256
+_RULE_GRAMS = 20617
+_RULE_GRAMS_SHA = "015debc0a321deeb"
 
 
 def _rules() -> list[str]:

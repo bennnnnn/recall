@@ -17,6 +17,7 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.modules import memory as memory_service
+from app.modules.chat.decision.forget_read import asks_to_forget
 from app.modules.memory.switch import memory_switch_on
 from app.modules.todos import query_implies_todos
 from app.modules.turn_reading.coding import is_programming_turn
@@ -283,6 +284,9 @@ async def apply_memory_command(
     if not said or not memory_switch_on(user) or query_implies_todos(said):
         return None
     command = memory_service.memory_command(said)
+    if command not in ("forget", "mute", "keep") and await asks_to_forget(settings):
+        # "ok. also forget the thing about my niece": the forget read, not the rule's words.
+        command = "forget"
     if command not in ("forget", "mute", "keep"):
         return None
     capped = await _spend_capped(settings)
@@ -298,6 +302,7 @@ async def apply_memory_command(
         earlier=_earlier_exchange(recent),
         spend_capped=capped,
         said_at=_line_time(recent),
+        command=command,
     )
 
 
