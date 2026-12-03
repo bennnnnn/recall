@@ -176,6 +176,7 @@ _COMPUTED_DYNAMIC_IMPORTS = frozenset(
         "modules/chat/__init__.py: f'app.modules.chat.{name}'",
         "modules/chat/prompt_rule_text.py: f'{home.__name__}.{name}'",
         "modules/chat/turn_prep/__init__.py: f'app.modules.chat.turn_prep.{module}'",
+        "modules/chemistry/__init__.py: f'app.modules.chemistry.{module_name}'",
         "modules/math/__init__.py: f'app.modules.math.{module_name}'",
         "modules/memory/__init__.py: f'app.modules.memory.{module}'",
         "modules/memory/__init__.py: f'app.modules.memory.{name}'",

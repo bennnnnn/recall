@@ -53,7 +53,10 @@ async def test_a_raising_chemistry_member_fails_no_other_turn(
 
 
 _CHEMISTRY_READERS = [
-    ("app.modules.chemistry.request.is_chemistry_question",),
+    (
+        "app.modules.chemistry.request.is_chemistry_question",
+        "app.modules.chemistry.subject.is_chemistry_question",
+    ),
     (
         "app.modules.chemistry.subject.closed_calculation",
         "app.modules.chemistry.subject.chemistry_shaped",
