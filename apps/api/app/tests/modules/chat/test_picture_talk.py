@@ -282,3 +282,29 @@ def test_leads_into_a_picture_that_went_come_off_beside_a_drawn_one() -> None:
     assert "Visual Representation" not in without_orphan_leads(empty)
     kept = f"Here is the circuit diagram:\n\n{_SCENE}\n"
     assert without_orphan_leads(kept) == kept
+
+
+def test_a_turn_after_a_cut_paragraph_goes_too() -> None:
+    text = f"I cannot create animations.\n\nHowever, I can explain the motion.\n\n{_SCENE}\n"
+    out = without_picture_talk(text, _BOTH)
+    assert out.startswith("I can explain the motion.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"From the graph, the acceleration is:\n\n$a = 2$ m/s².\n\n{_SCENE}\n",
+        f"The setup:\n\nA 2 kg block rests on a slope.\n\n{_SCENE}\n",
+        f"Code:\n\n```python\n# x values\n\n# from -2 to 2\nx = 1\n```\n\n{_SCENE}\n",
+    ],
+)
+def test_a_lead_into_words_or_code_stays(text: str) -> None:
+    assert without_orphan_leads(text) == text
+
+
+async def test_code_named_by_its_library_stays() -> None:
+    line = "plot y = x^2 using matplotlib"
+    ctx = _ctx(line, _read(subject="maths", picture="graph"))
+    code = "```python\nimport matplotlib.pyplot as plt\nplt.plot([0, 1])\n```"
+    out = held_to_the_ask(f"Here is the code:\n\n{code}\n\n{_GRAPH}\n", ctx, "en")
+    assert code in out

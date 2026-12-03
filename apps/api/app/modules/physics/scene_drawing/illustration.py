@@ -26,6 +26,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import (
@@ -37,6 +38,7 @@ from app.modules.physics.schemas import (
 from app.modules.physics.solvers.optics_scenes import lens_scene, mirror_image_scene
 from app.modules.physics.solvers.wave_scenes import marked_wave
 from app.services.glyphs import TO_SUBSCRIPT
+from app.services.law_binding.givens import Given
 
 logger = logging.getLogger(__name__)
 
@@ -92,6 +94,9 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
         asked = _asked(body)
         if asked is None or _states_values(texts):
             continue
+        if asked.of == "circuit" and any(_BULB.search(text or "") for text in texts):
+            # The question's bulbs, whatever the block named its parts ("R1", "R2").
+            asked = asked.model_copy(update={"parts": "bulb"})
         specs = _drawn(asked)
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
@@ -235,17 +240,22 @@ def described_wave(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]
         if any(given.dimension == _LENGTH for given in stated.left):
             return []
         lam, amp = held.get("wavelength"), held.get("amplitude")
-        lam_si = (lam.si if lam is not None and lam.si is not None else None) or 1.0
-        amp_si = (amp.si if amp is not None and amp.si is not None else None) or 0.25 * lam_si
-        if not (math.isfinite(lam_si) and lam_si > 0 and amp_si > 0):
+        lam_si = lam.si if lam is not None and lam.si is not None else 1.0
+        amp_si = amp.si if amp is not None and amp.si is not None else 0.25 * lam_si
+        if not (math.isfinite(lam_si) and lam_si > 0 and math.isfinite(amp_si) and amp_si > 0):
             return []
+        # Labelled with the question's own value and unit, never the block's words.
         labels = (
-            _label("λ", written["wavelength"]) if lam is not None else "λ",
-            _label("A", written["amplitude"]) if amp is not None else "A",
+            _label("λ", _shown(lam)) if lam is not None else "λ",
+            _label("A", _shown(amp)) if amp is not None else "A",
         )
         alt = f"A transverse wave: wavelength {labels[0]}, amplitude {labels[1]}."
         return [marked_wave(lam_si, amp_si, labels, alt)]
     return []
+
+
+def _shown(given: Given) -> str:
+    return f"{plain_number(given.value, GIVEN_FIGURES)} {given.unit}".strip()
 
 
 def _label(letter: str, value: object) -> str:

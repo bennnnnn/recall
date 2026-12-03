@@ -136,6 +136,9 @@ def test_a_sketch_drawn_outside_a_fence_comes_off() -> None:
         "| t (s) | v (m/s) |\n|---|---|\n| 1 | 2 |\n| 2 / 3 | 4 |\n",
         "The ratio a/b = c/d holds, and so does x/y = 2/3.\n",
         "Steps:\n\n  1. Divide 6/2.\n  2. Then 3/1.\n  3. Then 9/3.\n",
+        # Formulas are working, never strokes (review of #2718).
+        "**Formula:**\n\n- \\(F = ma\\)\n- \\(a = F/m\\)\n- \\(v = at\\)\n\n**Answer:** 2\n",
+        "$$\\begin{aligned} a &= F/m \\\\\n v &= at \\\\\n s &= ut \\end{aligned}$$\n",
     ],
 )
 def test_words_and_tables_with_slashes_stay(text: str) -> None:

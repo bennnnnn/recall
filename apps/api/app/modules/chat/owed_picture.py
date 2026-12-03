@@ -15,7 +15,8 @@ passes, the reply is held to what was asked:
   boxes (owner, 2026-11-18).
 - A maths, physics or chemistry message whose read asks for a graph, a diagram or a molecule,
   and whose reply carries none of the app's pictures, gets one short line saying so, in the
-  reply's language. The reply's text stays; an empty reply is the line alone.
+  reply's language. The reply's text stays, but for its own denials of the picture and the
+  programs it offers in its place (``picture_talk``); an empty reply is the line alone.
 
 The saved reply then says what was drawn; the chat's summary reads the pictures it shows
 from their fences (``compaction``).
@@ -32,12 +33,15 @@ from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.picture_talk import Kind as TalkKind
-from app.modules.chat.picture_talk import without_drawing_code, without_picture_talk
+from app.modules.chat.picture_talk import (
+    asks_for_code,
+    without_drawing_code,
+    without_picture_talk,
+)
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_decision import TurnDecision
-from app.modules.turn_reading.coding import is_programming_turn
 from app.modules.turn_reading.diagrams import is_mermaid_question
-from app.services.md_fence_scan import iter_fences
+from app.services.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -246,7 +250,7 @@ def held_to_the_ask(
         if owed_kind(decision, ctx) is None:
             return out
         # A program offered to draw or animate it is no answer beside it either.
-        code = not is_programming_turn(line)
+        code = not asks_for_code(line)
         kept = without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
         return without_orphan_leads(kept)
     if kind is None:
@@ -255,7 +259,10 @@ def held_to_the_ask(
         # was not drawn answers only a message that asked for one: "I couldn't draw this
         # molecule" under a question that asked to see none read as a failure (chemistry
         # round, 2026-12-02). With no such lead the reply stands as it is.
-        return out if dropped is None else without_orphan_leads(out)
+        if dropped is None:
+            return out
+        placed = in_place_of_the_lead(out, "")
+        return re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n" if placed is not None else out
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
@@ -265,7 +272,7 @@ def held_to_the_ask(
         # says so twice, and a program offered in its place is no answer (2026-12-02). Its
         # other words stay, an offer among them.
         talk: TalkKind = "graph" if kind == "graph" else "diagram"
-        code = not is_programming_turn(line)
+        code = not asks_for_code(line)
         out = without_picture_talk(_without_code(out, line), {talk}, offers=False, code=code)
     if shows_it(decision) and out.strip():
         # Still in place of a lead that presents the missing picture (review).
@@ -277,7 +284,7 @@ def held_to_the_ask(
 def _without_code(text: str, line: str) -> str:
     """The reply without the programs it offers to draw the picture with, unless the message
     asks about code ("give me the python code to plot this"): then the code is the answer."""
-    return text if is_programming_turn(line) else without_drawing_code(text)
+    return text if asks_for_code(line) else without_drawing_code(text)
 
 
 def _leads_into(following: str) -> bool:
@@ -296,26 +303,60 @@ def with_the_line(text: str, note: str) -> str:
     return f"{text.rstrip()}\n\n{note}\n" if text.strip() else f"{note}\n"
 
 
-# The most leads one reply loses: "Here is the diagram:" then "It looks like this:".
-_MOST_LEADS = 3
-_EMPTY_HEADING = re.compile(r"(?m)^(#{1,6})[ \t][^\n]*\n[ \t]*\n?(\1[ \t])")
+_HEADING = re.compile(r"(#{1,6})[ \t]")
 
 
 def without_orphan_leads(text: str) -> str:
-    """``text`` without the paragraphs that present a picture and lead into nothing: the
-    sketch, the flowchart or the description they led into went ("Here is the diagram:",
-    then "The visual representation looks like this:" over a sketch in characters that came
-    off; physics round, 2026-12-02)."""
-    out = text
-    for _ in range(_MOST_LEADS):
-        placed = in_place_of_the_lead(out, "")
-        if placed is None:
-            break
-        out = re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n"
-    # A heading left over nothing ("### Visual Representation" straight over a heading of
-    # its own level): its section was the picture that went.
-    out = _EMPTY_HEADING.sub(r"\2", out)
-    return out if out != text else text
+    """``text`` without the paragraphs that present a picture and lead into nothing (the
+    next block is a heading, another such lead or the end): the sketch, the flowchart or the
+    description they led into went ("Here is the diagram:", then "The visual representation
+    looks like this:" over a sketch in characters that came off; physics round,
+    2026-12-02). A heading straight over a heading of its own level or above goes too: its
+    section was the picture. A lead into prose, maths or a picture stays; fences are never
+    read."""
+    blocks = _blocks(text)
+    kept: list[tuple[str, bool]] = []  # (block, is a fence), last first
+    for block, fenced in reversed(blocks):
+        after, after_fenced = kept[-1] if kept else ("", False)
+        heading = _HEADING.match(after) if not after_fenced else None
+        if not fenced and _presents(block) and (not after or heading is not None):
+            continue
+        own = _HEADING.match(block) if not fenced and "\n" not in block else None
+        if own is not None and heading is not None and len(heading[1]) <= len(own[1]):
+            continue
+        kept.append((block, fenced))
+    if len(kept) == len(blocks):
+        return text
+    return "\n\n".join(block for block, _fenced in reversed(kept)).strip() + "\n"
+
+
+def _presents(block: str) -> bool:
+    lead = block.strip()
+    return len(lead) < _SHORT and lead.endswith(":") and _NAMES_A_PICTURE.search(lead) is not None
+
+
+def _blocks(text: str) -> list[tuple[str, bool]]:
+    """The text's blocks in order: each fence whole, each run of prose lines between blank
+    lines; with whether it is a fence."""
+    owners = line_fences(text)
+    lines = text.split("\n")
+    blocks: list[tuple[str, bool]] = []
+    current: list[str] = []
+    owner = None
+
+    def close() -> None:
+        if current and any(line.strip() for line in current):
+            blocks.append(("\n".join(current).strip("\n"), owner is not None))
+        current.clear()
+
+    for index, line in enumerate(lines):
+        if owners[index] is not owner or (owner is None and not line.strip()):
+            close()
+            owner = owners[index]
+        if owner is not None or line.strip():
+            current.append(line)
+    close()
+    return blocks
 
 
 def in_place_of_the_lead(text: str, note: str) -> str | None:

@@ -197,10 +197,17 @@ _MOST_WORDS = 0.4
 _LEAST_STROKED = 3
 
 
+# Maths written in a line: TeX ("\\(", "\\frac", "\\\\"), a dollar, an equals sign or an
+# alignment mark. "a = F/m" is a formula, never a stroke of a picture.
+_MATHS = re.compile(r"[$=&]|\\[A-Za-z()\[\]\\]")
+# Strokes a drawn line has at least: one slash is a fraction or "km/h".
+_LEAST_STROKES = 2
+
+
 def _drawn_line(line: str) -> bool:
     """A line drawn more than written: mostly strokes, bars and arrows, its words labels."""
     ink = line.replace(" ", "")
-    if not ink:
+    if not ink or _MATHS.search(line):
         return False
     words = sum(char.isalnum() for char in ink)
     return words <= _MOST_WORDS * len(ink) and any(char in "/\\|^<>_" for char in ink)
@@ -218,7 +225,11 @@ def _without_loose_sketches(text: str) -> str:
     while index < len(lines):
         end = _run_end(lines, index, fenced)
         run = lines[index:end]
-        stroked = sum(1 for line in run if _drawn_line(line) and any(c in _STROKES for c in line))
+        stroked = sum(
+            1
+            for line in run
+            if _drawn_line(line) and sum(line.count(c) for c in _STROKES) >= _LEAST_STROKES
+        )
         if end > index and stroked >= _LEAST_STROKED:
             index, changed = end, True
             continue

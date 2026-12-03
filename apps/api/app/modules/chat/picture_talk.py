@@ -25,7 +25,8 @@ pendulum" came with a matplotlib program beside the app's own pendulum (2026-12-
 Every other sentence stays whole and as written: a sentence about the user's own app, a chart
 of their data, teaching ("I'd draw the free-body diagram first if you solve these by hand"),
 and words about a kind of picture the reply does not show. A reply that shows no picture keeps
-them all, and gets the line that says the picture was not drawn. Fences, tables and quotes are
+them all but its denials (the line says it once), and gets the line that says the picture was
+not drawn. Fences, tables and quotes are
 never read.
 """
 
@@ -35,6 +36,7 @@ import re
 from collections.abc import Set as AbstractSet
 from typing import Literal
 
+from app.modules.turn_reading.coding import is_programming_turn
 from app.services.md_fence_scan import iter_fences, line_fences
 
 Kind = Literal["graph", "diagram"]
@@ -115,6 +117,8 @@ def without_picture_talk(
     lines = text.split("\n")
     out: list[str] = []
     changed = False
+    # A line wholly cut: the next one's "However," turned away from it too.
+    turned = False
     for index, line in enumerate(lines):
         if owners[index] is not None or line.startswith(_SKIPPED_STARTS) or not line.strip():
             out.append(line)
@@ -123,17 +127,19 @@ def without_picture_talk(
         lead = lead_match.group(0) if lead_match else ""
         sentences = _SENTENCE_BREAK.split(line[len(lead) :])
         kept: list[str] = []
-        cut = False
+        cut, after_cut = False, turned
         for sentence in sentences:
             if _denies_or_offers(sentence, drawn, offers=offers, code=code):
-                cut = True
+                cut = after_cut = True
                 continue
             # "However, I can explain ..." turned away from the sentence that went.
-            kept.append(_without_turn(sentence) if cut and not kept else sentence)
-        if len(kept) == len(sentences) and not cut:
+            kept.append(_without_turn(sentence) if after_cut and not kept else sentence)
+        turned = cut and not kept
+        if kept != sentences:
+            changed = True
+        if not cut and kept == sentences:
             out.append(line)
             continue
-        changed = True
         if kept:
             out.append(lead + " ".join(kept))
             continue
@@ -142,7 +148,7 @@ def without_picture_talk(
         after = lines[index + 1] if index + 1 < len(lines) else ""
         if out and not out[-1].strip() and not after.strip():
             out.pop()
-    result = "\n".join(out)
+    result = "\n".join(out).lstrip("\n")
     return result if changed and result.strip() else text
 
 
@@ -186,10 +192,24 @@ def _denies_or_offers(
 _CODE_LANGS = frozenset({"python", "py", "python3", "javascript", "js", "html", "matlab", ""})
 _DRAWS = re.compile(
     r"\b(?:matplotlib|pyplot|turtle|pygame|vpython|manim|tkinter|plotly|p5|createCanvas"
-    r"|getContext|FuncAnimation)\b"
+    r"|getContext|FuncAnimation)\b",
+    re.IGNORECASE,
 )
 _LEADS_INTO_CODE = re.compile(r"[:]\s*$")
 _SHORT_LEAD = 240
+
+
+_NAMES_CODE = re.compile(r"\b(?:code|script|program|programs)\b", re.IGNORECASE)
+
+
+def asks_for_code(line: str) -> bool:
+    """The message asks about code, or for a program: "plot y = x^2 using matplotlib",
+    "give me the python code to plot this". Its code is the answer, never a substitute."""
+    return (
+        is_programming_turn(line)
+        or _DRAWS.search(line) is not None
+        or _NAMES_CODE.search(line) is not None
+    )
 
 
 def without_drawing_code(text: str) -> str:

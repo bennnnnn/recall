@@ -155,3 +155,26 @@ def test_a_wave_block_that_leaves_a_length_or_names_another_wave_draws_nothing(
 def test_a_wave_value_the_question_does_not_state_draws_nothing() -> None:
     body = {"kind": "wave", "wavelength": "3 m"}
     assert _specs(body, "Draw a wave of wavelength 2 m.") == []
+
+
+def test_only_a_picture_asked_for_offers_waves_and_illustrations() -> None:
+    from app.modules.physics.scene_drawing.contract import (
+        ILLUSTRATION_VOCABULARY,
+        WAVE_VOCABULARY,
+    )
+    from app.modules.physics.scene_drawing.figure_read import _prompt
+
+    assert ILLUSTRATION_VOCABULARY in _prompt(True) and WAVE_VOCABULARY in _prompt(True)
+    assert ILLUSTRATION_VOCABULARY not in _prompt(False)
+    assert WAVE_VOCABULARY not in _prompt(False)
+
+
+def test_a_circuit_block_s_resistors_are_the_question_s_bulbs() -> None:
+    body = {"kind": "circuit", "arrangement": "parallel", "resistors": ["R1", "R2"]}
+    (spec,) = _specs(body, "Draw a circuit diagram of a battery with two bulbs in parallel.")
+    assert [part["part"] for part in spec["circuit"]["load"]["parallel"]] == ["bulb", "bulb"]
+
+
+def test_a_wave_is_labelled_with_the_question_s_value() -> None:
+    (spec,) = _specs({"kind": "wave", "wavelength": "λ = 2 m"}, "Draw a wave with λ = 2 m.")
+    assert [vector["label"] for vector in spec["vectors"]] == ["λ = 2 m", "A"]

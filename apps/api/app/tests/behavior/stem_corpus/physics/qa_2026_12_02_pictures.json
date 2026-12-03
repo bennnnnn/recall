@@ -91,16 +91,7 @@
   "area": "qa_2026_12_02",
   "prompt": "Show me an animation of a 3 kg cart at 4 m/s hitting a 1 kg cart at rest; they stick together.",
   "expect": "answer",
-  "figure": {
-   "physics": [
-    {
-     "kind": "illustration",
-     "of": "collision",
-     "sticks": true
-    }
-   ]
-  },
-  "note": "Look-alike: stated values are solved and drawn as stated, never over with an illustration's defaults.",
+  "note": "Look-alike: stated values are solved and drawn as stated (the solve's own scene); an illustration over them is refused in test_scene_illustration.",
   "answers": [
    [
     3,
