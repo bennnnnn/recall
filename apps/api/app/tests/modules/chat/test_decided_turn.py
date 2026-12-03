@@ -1221,3 +1221,30 @@ async def test_a_practice_request_is_no_worked_layout() -> None:
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.worked is None
     assert FOLLOW_NOTES["practice"] in [m["content"] for m in ctx.prompt_messages]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_to_a_question_set_as_text_gets_the_servers_key() -> None:
+    """aisha#140 (2026-12-03): an open-ended quiz question set as text, then a wrong answer
+    passed as right. The read's "answer" puts the server's result beside the message."""
+    question = (
+        "Here's a harder one.\n\n**Question 2:** Evaluate the integral "
+        "$\\int \\frac{3x + 5}{(x+1)(x-2)}\\,dx$ using partial fraction decomposition."
+    )
+    answer = "answer: (2/3)ln|x+1| + (11/3)ln|x-2| + C"
+    read = TurnDecision.model_validate(
+        {"live": False, "subject": "maths", "think": False, "effort": "none", "follow": "answer"}
+    )
+    trace = begin_turn_trace("new")
+    ctx = _turn(
+        answer,
+        read,
+        recent_messages=[
+            SimpleNamespace(role="user", content="harder pls", id=None),
+            SimpleNamespace(role="assistant", content=question, id=None),
+        ],
+    )
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.posed_key" in trace.prompt_rules
+    assert any("Worked out by the app" in str(m["content"]) for m in ctx.prompt_messages)
+    assert ctx.prompt_messages[-1] == {"role": "user", "content": answer}

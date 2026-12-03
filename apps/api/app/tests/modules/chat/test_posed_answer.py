@@ -11,8 +11,15 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+import pytest
+
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.posed_answer import note_the_posed_key, posed_maths, problem_of
+from app.modules.chat.posed_answer import (
+    holds_a_letter,
+    note_the_posed_key,
+    posed_question,
+    problem_of,
+)
 from app.modules.chat.turn_prep.augment import picks_a_card_option
 
 # aisha#139, the reply before the answer.
@@ -63,16 +70,19 @@ def _settings() -> Any:
     return get_settings()
 
 
-def test_the_posed_question_is_the_last_paragraphs_maths() -> None:
-    assert posed_maths(_QUESTION_2) == "\\int \\frac{3x + 5}{(x+1)(x-2)}\\,dx"
+def test_the_posed_question_is_the_last_paragraphs_maths_and_its_sentence() -> None:
+    sentence, maths = posed_question(_QUESTION_2) or ("", "")
+    assert maths == "\\int \\frac{3x + 5}{(x+1)(x-2)}\\,dx"
+    assert sentence.startswith("Evaluate the integral $\\int")
+    assert sentence.endswith("using partial fraction decomposition.")
     assert problem_of("x^2 = 4") == "Solve $x^2 = 4$"
-    assert posed_maths(_VECTORS) is None  # a card is graded by its own key
-    assert posed_maths("Want to try a similar problem?") is None
+    assert posed_question(_VECTORS) is None  # a card is graded by its own key
+    assert posed_question("Want to try a similar problem?") is None
 
 
 async def test_an_answer_to_a_posed_integral_is_graded_against_the_servers_solve() -> None:
     ctx = _ctx(_QUESTION_2, _ANSWER_2)
-    await note_the_posed_key(ctx, _settings(), _read("answer"))
+    await note_the_posed_key(ctx, _settings(), _read("answer"), ctx.recent_messages)
     [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
     assert "- \\frac{2 \\ln\\left|x + 1\\right|}{3}" in note
     assert ctx.prompt_messages[-1]["content"] == _ANSWER_2
@@ -86,7 +96,7 @@ async def test_working_read_as_a_solve_gets_the_key_too() -> None:
         "$\\int \\frac{\\sqrt{9 - x^{2}}}{x^{2}}\\,dx$. Give your final answer in terms of $x$."
     )
     ctx = _ctx(reply, "so -sqrt(9-x^2)/x + arcsin(x/3) + C")
-    await note_the_posed_key(ctx, _settings(), _read("solve"))
+    await note_the_posed_key(ctx, _settings(), _read("solve"), ctx.recent_messages)
     [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
     assert "- \\arcsin" in note
 
@@ -97,7 +107,7 @@ async def test_no_key_for_a_message_that_answers_nothing_posed() -> None:
         _read("answer", "everyday"),
     ):
         ctx = _ctx(_QUESTION_2, "why partial fractions?")
-        await note_the_posed_key(ctx, _settings(), read)
+        await note_the_posed_key(ctx, _settings(), read, ctx.recent_messages)
         assert len(ctx.prompt_messages) == 2
 
 
@@ -114,3 +124,29 @@ def test_a_message_that_is_a_card_option_is_no_problem_to_solve() -> None:
     assert picks_a_card_option(_request(_VECTORS, "(7, 7)"))
     assert not picks_a_card_option(_request(_VECTORS, "what is (6,2) minus (1,5)?"))
     assert not picks_a_card_option(_request(_QUESTION_2, "(5,3)"))
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #2754: the bare maths solved for x gave "x = ±√(y + 4)", "x = 2W(…)" and
+        # "x = y/3 - 2/3"; a key that holds a letter for a value is no key.
+        "**Question 3:** Find the x-intercepts of $y = x^2 - 4$.",
+        "**Question 4:** Differentiate $y = x^2 e^x$.",
+        "**Question 5:** Find the slope of $y = 3x + 2$.",
+    ],
+)
+async def test_no_key_that_holds_a_letter_or_answers_another_question(question: str) -> None:
+    ctx = _ctx(f"Next one.\n\n{question}", "x = 2 and x = -2")
+    await note_the_posed_key(ctx, _settings(), _read("answer"), ctx.recent_messages)
+    notes = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
+    for note in notes:
+        answer = note.split("its answer is $", 1)[1].split("$.", 1)[0]
+        assert not holds_a_letter(answer), note
+
+
+def test_a_result_that_holds_a_letter() -> None:
+    assert holds_a_letter("x = \\pm \\sqrt{y + 4}")
+    assert holds_a_letter("x = 2 W\\left(\\frac{1}{2}\\right)")
+    assert not holds_a_letter("x = 1 + \\sqrt{13}")
+    assert not holds_a_letter("\\left(x - 1\\right) e^{x} + C")

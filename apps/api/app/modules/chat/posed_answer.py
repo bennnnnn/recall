@@ -8,15 +8,20 @@ answer is correct" (aisha#140), passed "+ arcsin(x/3)" for "- arcsin(x/3)" two q
 
 So when the turn's read says the message gives an answer or works one out, and the last
 reply ended on a question holding maths (no card: a card is graded by its key, ``decided_turn``),
-that question's maths is solved by the checked solvers, in the SymPy pool, and the reply is
-told the result beside the message, to grade the answer against it term by term. Nothing is
-told when no solver reads the question, and the reply then grades as it did.
+that question is solved by the checked solvers, in the SymPy pool, and the reply is told the
+result beside the message, to grade the answer against it term by term. The question is read
+as its sentence ("Find the x-intercepts of $y = x^2 - 4$"), else as its maths with a verb; a
+result that answers part of it, or that still holds a letter for a value ("x = ±√(y + 4)"
+for the intercepts), is no key. Nothing is told when no solver reads the question, and the
+reply then grades as it did.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import re
+from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.core.readings import reads_aside
@@ -24,6 +29,7 @@ from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.modules.chat.turn_trace import note_prompt_rule
+from app.modules.chat.whole_question import answers_with
 from app.modules.chat.worked.tex_arithmetic import INLINE_MATH
 from app.services.subjects.dispatch import build_subject_augmentation
 from app.services.text.md_fence_scan import without_fences
@@ -32,32 +38,56 @@ if TYPE_CHECKING:
     from app.core.config import Settings
     from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.turn_prep.context import StreamContext
+    from app.services.solving import VerifiedSolveBlock
 
 logger = logging.getLogger(__name__)
 
 # What the read calls a message that answers the posed question: a value or answer, or the
 # working of it ("x = 3sin t, dx = 3cos t dt, …" was read as "solve", aisha#143).
 _ANSWERS = frozenset({"answer", "solve"})
-# The longest the reply waits for the solve.
+# The longest the reply waits for the solves, the sentence's and the maths' together.
 _WAIT_SECONDS = 2.0
+# A question's own label before it: "**Question 2:**".
+_LABEL = re.compile(r"^\s*(?:\*\*[^*\n]{1,40}\*\*|[^\s:]{1,20}:)\s*")
+# A sentence of the paragraph, its maths whole ("$3.5$" keeps its point).
+_SENTENCE = re.compile(r"(?:\$[^$\n]*\$|[^.?!$\n]|\.(?=\d))+[.?!]?")
+# TeX's commands and text in a result: what is left is its letters.
+_TEX_WORDS = re.compile(r"\\[A-Za-z]+|\\text\{[^{}]*\}")
 
 
-def posed_maths(reply: str | None) -> str | None:
-    """The maths of the question a reply ends on: the longest inline maths of its last
-    paragraph, when that paragraph holds any and the reply sets no practice card."""
+def posed_question(reply: str | None) -> tuple[str, str] | None:
+    """The question a reply ends on, as (its sentence, its maths): the sentence of the last
+    paragraph holding that paragraph's longest inline maths, when it holds any and the reply
+    sets no practice card."""
     if not reply or f"```{QUIZ_LANG}" in reply:
         return None
     paragraphs = [part.strip() for part in without_fences(reply).split("\n\n") if part.strip()]
     if not paragraphs:
         return None
-    spans = [match.group(1).strip() for match in INLINE_MATH.finditer(paragraphs[-1])]
-    return max(spans, key=len) if spans else None
+    last = paragraphs[-1]
+    spans = [match.group(1).strip() for match in INLINE_MATH.finditer(last)]
+    if not spans:
+        return None
+    maths = max(spans, key=len)
+    sentence = next(
+        (found.group(0) for found in _SENTENCE.finditer(last) if maths in found.group(0)), last
+    )
+    return _LABEL.sub("", sentence).strip(), maths
 
 
 def problem_of(maths: str) -> str:
     """The maths as a problem a solver reads: an equation solved, anything else evaluated."""
     verb = "Solve" if "=" in maths and "\\int" not in maths else "Evaluate"
     return f"{verb} ${maths}$"
+
+
+def holds_a_letter(answer: str) -> bool:
+    """A result of the form "x = …" whose value still holds a letter: a solve for the wrong
+    unknown ("x = ±\\sqrt{y + 4}") or no closed value ("x = 2W(…)")."""
+    if "=" not in answer:
+        return False
+    value = _TEX_WORDS.sub(" ", answer.rsplit("=", 1)[1])
+    return re.search(r"[A-Za-z]", value) is not None
 
 
 def posed_key_note(problem: str, answer: str) -> str:
@@ -74,46 +104,55 @@ def posed_key_note(problem: str, answer: str) -> str:
     )
 
 
-def _last_reply(ctx: StreamContext) -> str | None:
-    backup = ctx.regenerate_backup
-    redoing = backup.message_id if backup is not None else None
-    for message in reversed(ctx.recent_messages or []):
-        if getattr(message, "role", None) != "assistant":
-            continue
-        if redoing is not None and getattr(message, "id", None) == redoing:
-            continue
-        content = getattr(message, "content", None)
-        return content if isinstance(content, str) else None
+def _last_reply(window: Sequence[Any]) -> str | None:
+    for message in reversed(window):
+        if getattr(message, "role", None) == "assistant":
+            content = getattr(message, "content", None)
+            return content if isinstance(content, str) else None
     return None
 
 
-async def _solved(problem: str, settings: Settings) -> Any:
+async def _key(problem: str, settings: Settings) -> VerifiedSolveBlock | None:
+    """The checked solve of ``problem``, when it answers the whole of it with a value."""
     quiet = settings.model_copy(update={"math_llm_extract_enabled": False})
     with reads_aside():
-        return await build_subject_augmentation(problem, quiet, pair=False)
+        found = await build_subject_augmentation(problem, quiet, pair=False)
+    solved = found.verified
+    if solved is None or solved.question_parts or not solved.canonical_answer:
+        return None
+    if holds_a_letter(solved.canonical_answer) or not answers_with(problem, solved):
+        return None
+    return solved
 
 
-async def note_the_posed_key(ctx: StreamContext, settings: Settings, read: TurnDecision) -> None:
-    """The server's answer to the question the last reply ended on, beside a message the
-    read says answers it (the module docstring)."""
+async def note_the_posed_key(
+    ctx: StreamContext, settings: Settings, read: TurnDecision, window: Sequence[Any]
+) -> None:
+    """The server's answer to the question the last reply in ``window`` (the chat the message
+    answers, ``decided_turn._answered_window``) ended on, beside a message the read says
+    answers it (the module docstring)."""
     if read.follow not in _ANSWERS or read.subject not in READ_SUBJECTS or ctx.instant_reply:
         return
     if ctx.verified_subject is not None or ctx.money is not None:
         return  # the message's own problem, worked by the server
-    maths = posed_maths(_last_reply(ctx))
-    if maths is None:
+    posed = posed_question(_last_reply(window))
+    if posed is None:
         return
-    problem = problem_of(maths)
+    sentence, maths = posed
+    solved = None
+    deadline = asyncio.get_running_loop().time() + _WAIT_SECONDS
     try:
-        found = await asyncio.wait_for(_solved(problem, settings), _WAIT_SECONDS)
+        for problem in dict.fromkeys((sentence, problem_of(maths))):
+            left = deadline - asyncio.get_running_loop().time()
+            solved = await asyncio.wait_for(_key(problem, settings), max(left, 0.01))
+            if solved is not None:
+                break
     except Exception as exc:  # a key is a help: none in time, the reply grades as before
         logger.info("posed key: not solved (%s)", type(exc).__name__)
         return
-    solved = getattr(found, "verified", None)
-    if solved is None or solved.question_parts or not solved.canonical_answer:
+    if solved is None or solved.canonical_answer is None:
         return
-    answer = solved.canonical_answer
     note_prompt_rule("read.posed_key")
     ctx.prompt_messages = inject_before_last_user(
-        ctx.prompt_messages, posed_key_note(problem, answer)
+        ctx.prompt_messages, posed_key_note(problem, solved.canonical_answer)
     )

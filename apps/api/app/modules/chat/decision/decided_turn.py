@@ -27,7 +27,9 @@ the rules' (``model_routing.decided``):
   ungraded, and a reply to the card that answers nothing ("is it 35 or 52?") is talked
   through, never laid out as a calculation; and an
   answer to a lesson's card or a message the read says goes on gets the next lesson's
-  contract (``lesson_next_contract``). On such a turn the reply waits for the read.
+  contract (``lesson_next_contract``). On such a turn the reply waits for the read. An
+  answer to a question the last reply set as text, with maths a solver reads, gets the
+  server's result of it beside the message to grade against (``posed_answer``).
 
 Numbers a server path already worked keep their lane and their level (a verified solve, a
 money card): the model only presents them. A lesson's step stays quick, a regenerate or a
@@ -193,7 +195,7 @@ async def _apply_the_read(
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
     # An answer to the question the last reply ended on, as text: its server key beside it.
-    await note_the_posed_key(ctx, settings, read)
+    await note_the_posed_key(ctx, settings, read, _answered_window(ctx))
     # A request to see the problem works nothing out: its note asks for no working (review).
     if _replies_to_the_card(ctx, read) or shows_it(read) or practises(read):
         _without_worked_layout(ctx)
