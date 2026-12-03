@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from app.modules.money.catalog import Product, plausible_rates, product
 from app.modules.money.fits import term_fits
 from app.modules.money.model_read import MoneyReading, StatedValue
-from app.modules.money.phrases import AMOUNT, MULTIPLIERS, TERM, amount_value, count_value
+from app.modules.money.phrases import AMOUNT, MULTIPLIERS, RATE, TERM, amount_value, count_value
 from app.modules.money.read import MoneyRequest, named_currency
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
@@ -71,7 +71,21 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             proposed.append("amount" if item.name == "price" else item.name)
     if not stated:
         return None  # nothing the user said to work from: the reply's model answers
+    if _left_out(reading, chat):
+        return None
     return _request(found, stated, tuple(proposed), reading.used, chat)
+
+
+def _left_out(reading: MoneyReading, chat: Chat) -> bool:
+    """A term or a percent the user's last line states that no value of the reading quotes:
+    the card would put the product's default or today's average in its place. "780 a month at
+    4% for 24 months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year
+    loan (500-turn chat test, 2026-12-03, daniel#14 and #139). The reply's model answers
+    instead, as with a value that does not stand."""
+    last = chat.user_lines[-1] if chat.user_lines else ""
+    quotes = " | ".join(_plain(item.quote) for item in reading.values)
+    said = [match.group(0) for pattern in (TERM, RATE) for match in pattern.finditer(last)]
+    return any(_plain(phrase) not in quotes for phrase in said)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:

@@ -104,7 +104,9 @@ PROMPT = (
     "debts (monthly payments on other debts, 0 when they say they have none); price (a "
     "home they ask about)\n"
     "Leave out every value nobody stated: never fill one in or estimate one (the app has "
-    "its own defaults and today's average rates).\n"
+    "its own defaults and today's average rates). Never leave out a value the last message "
+    'states, even when it states it to check a figure ("780 a month at 4% for 24 months '
+    'is 19,450" states the deposit, the rate and the term).\n'
     "\n"
     'Example: "User: thinking of buying a car for 30k" ... "User (last): rate is 5, 48 '
     'months, what\'s the payment?" -> {"calculate": true, "product": "car", "used": false, '
