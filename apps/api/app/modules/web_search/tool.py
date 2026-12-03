@@ -9,7 +9,11 @@ from typing import Any
 from app.core.config import Settings
 from app.gateways.mcp.base import TavilyBudget, ToolContext, ToolResult
 from app.models.schemas.tools import WebSearchToolInput
-from app.modules.web_search.formatting import NEWEST_SOURCE_RULE, sources_payload
+from app.modules.web_search.formatting import (
+    NEWEST_SOURCE_RULE,
+    SEARCH_DONE_RULE,
+    sources_payload,
+)
 from app.modules.web_search.geo_intent import is_geo_query
 from app.modules.web_search.query_builders import (
     anchor_news_query_to_today,
@@ -235,7 +239,9 @@ class WebSearchAdapter:
                 )
             result = ToolResult(
                 name=self.name,
-                content=wrap_untrusted("web search", "\n".join(lines)),
+                # The turn's one search: said outside the untrusted block, as the app's
+                # own rule (review of #2764).
+                content=f"{SEARCH_DONE_RULE}\n{wrap_untrusted('web search', '\n'.join(lines))}",
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.
