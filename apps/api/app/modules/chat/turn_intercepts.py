@@ -48,8 +48,8 @@ from app.modules.images.intent import (
 )
 from app.modules.images.lookup_intent import (
     dated_lookup_query,
-    extract_image_lookup_query,
     is_reference_subject,
+    lookup_query_in_any_clause,
     names_a_drawing,
 )
 from app.modules.images.reply_picture import ReplyPicture
@@ -525,7 +525,7 @@ async def intercept_new_turn(
 
 
 def _lookup_words(settings: Settings, content: str) -> str | None:
-    return extract_image_lookup_query(content) if settings.image_search_enabled else None
+    return lookup_query_in_any_clause(content) if settings.image_search_enabled else None
 
 
 def _problem(referent: Referent | None) -> str | None:

@@ -442,6 +442,28 @@ def extract_image_lookup_query(text: str) -> str | None:
     return None
 
 
+# Where a photo ask may start inside a longer message: after a sentence's end, or a comma.
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
+
+
+def lookup_query_in_any_clause(text: str) -> str | None:
+    """``extract_image_lookup_query`` of the whole message, else of the first sentence, or the
+    part of one after a comma, that asks for a photo. "ok 185 it is. random q, can you show me
+    a picture of the Entoto mountains near addis? i miss home lol" got "I can't show you a
+    picture": the turn's read said photo, and the words, read only from the start, found
+    nothing to look up (500-turn chat test, 2026-12-03). Only a candidate: the read decides."""
+    found = extract_image_lookup_query(text)
+    if found:
+        return found
+    for sentence in _SENTENCE_END.split(text.strip()):
+        parts = sentence.split(",")
+        for start in range(len(parts)):
+            found = extract_image_lookup_query(",".join(parts[start:]))
+            if found:
+                return found
+    return None
+
+
 # "New" means new now: image search ranks the year, not the word. Place names
 # that start with "new" keep it ("new york skyline").
 _RECENCY_WORDS = frozenset({"new", "newest", "latest", "current", "brand-new"})
