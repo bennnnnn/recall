@@ -69,35 +69,30 @@ def answer_fields(values: list[str]) -> list[str]:
     loose line (500-turn chat test, 2026-12-03, aisha#35, leo#41). A card holds a value; the
     words are its note."""
     symbol, value, unit, note = [*values, "", "", "", ""][:4]
-    if _VALUE_START.match(symbol) and (not value or _sentence(value)):
-        symbol, value, unit, note = "", symbol, "", "; ".join(filter(None, (value, unit, note)))
+    if VALUE_FIELD.match(symbol) and not value:
+        symbol, value = "", symbol
+    elif VALUE_FIELD.match(symbol) and _sentence(value):
+        symbol, value, note = "", symbol, "; ".join(filter(None, (value, note)))
     if _sentence(unit):
         unit, note = "", "; ".join(filter(None, (unit, note)))
     return [symbol, value, unit, note]
 
 
-# A value's start: a number, a sign before one, a fraction or a root.
-_VALUE_START = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
-# A word in a field, a LaTeX command's name and a \text or \mathrm argument left out.
-_PLAIN_WORD = re.compile(r"(?<![\\A-Za-z])[A-Za-z]{3,}\b")
-_COMMAND = re.compile(r"\\(?:text|mathrm|operatorname)\{[^{}]*\}|\\[A-Za-z]+")
-# The words a unit is written in ("km per hour", "square units", "cubic metres").
-_UNIT_WORDS = frozenset(
-    "units unit per square cubic hour hours second seconds minute minutes degree degrees "
-    "metres meters litres liters year years day days month months week weeks".split()
-)
+# A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
+# "2.5\\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\\frac{1}{2}").
+VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
+# Maths set in a field ("$R_3$"), and the words around it, in any language.
+_INLINE_MATHS = re.compile(r"\$[^$]+\$")
+_WORD = re.compile(r"[^\W\d_]{2,}")
 
 
 def _sentence(field: str) -> bool:
-    """Words around the maths ("$R_3$ is the load", "the one that slipped"), never a value or
-    a unit ("rad", "m/s", "km per hour", "square units", "51.3° north of west", and "cm slant
-    height", a unit with what it measures, which the unit's own reading trims)."""
-    if _VALUE_START.match(field):
+    """Words around maths set in ``$…$`` ("$R_3$ is the load"): a sentence, never a value or
+    a unit, which carries no ``$`` ("rad", "m/s", "km per hour", "metros por segundo", "cm
+    slant height", "51.3° north of west")."""
+    if "$" not in field or VALUE_FIELD.match(field):
         return False
-    words = _PLAIN_WORD.findall(_COMMAND.sub(" ", field))
-    plain = sum(word.lower() not in _UNIT_WORDS for word in words)
-    # Maths set in words ("$R_3$ is the load") or a phrase of its own.
-    return (plain >= 2 and "$" in field) or plain >= 3
+    return len(_WORD.findall(_INLINE_MATHS.sub(" ", field))) >= 2
 
 
 def split_fields(text: str, count: int) -> list[str]:

@@ -37,8 +37,16 @@ from app.modules.chat.worked.worked_stream import ReplyFilter
         ("answer: \\theta | 48.6 | ^\\circ", "48.6", "^\\circ", ""),
         # A unit with what it measures: the unit's own reading keeps the unit.
         ("answer: l | 10 | cm slant height", "10", "cm", ""),
-        # A phrase of its own, no maths in it.
-        ("answer: 3 | the one that slipped", "3", "", "the one that slipped"),
+        # A unit in words in another language stays the unit (review of #2747).
+        ("answer: v | 20 | metros por segundo", "20", "metros por segundo", ""),
+        (
+            "answer: c | 4186 | joules per kilogram per kelvin",
+            "4186",
+            "joules per kilogram per kelvin",
+            "",
+        ),
+        # A value alone in the symbol's place keeps its unit and note where they are.
+        ("answer: 5 | | m | east", "5", "m", "east"),
     ],
 )
 def test_an_answer_reads_its_sentence_as_its_note(

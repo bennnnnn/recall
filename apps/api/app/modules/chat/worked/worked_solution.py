@@ -39,7 +39,12 @@ from pydantic import (
 )
 
 from app.modules.chat.worked.tex_form import well_formed
-from app.modules.chat.worked.worked_fields import answer_fields, separators, split_fields
+from app.modules.chat.worked.worked_fields import (
+    VALUE_FIELD,
+    answer_fields,
+    separators,
+    split_fields,
+)
 
 
 def _drawn(tex: str) -> str:
@@ -332,9 +337,6 @@ def _step_fields(fields: dict[str, str]) -> dict[str, str]:
     return fields
 
 
-# A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
-# "2.5\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\frac{1}{2}").
-_VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
 # A value written with its unit in one field: "5 m/s", "12.5 cm^2", "3.3\times10^{-19} J".
 _VALUE_AND_UNIT = re.compile(
     r"(?P<value>[-+\u2212]?\s*\d+(?:\.\d+)?(?:\s*\\(?:times|cdot)\s*10\^\{?[-\u2212]?\d+\}?)?)"
@@ -357,14 +359,14 @@ def _is_value(text: str) -> bool:
     if _VALUE_AND_UNIT.fullmatch(text.strip()):
         return True  # "25.6 m/s", "-9.8 m/s^2": a plain unit's "/" is no operation
     bare = _NUMBER_DRESS.sub("", text.strip())
-    return bool(_VALUE_FIELD.match(bare)) and not _OPERATION.search(bare)
+    return bool(VALUE_FIELD.match(bare)) and not _OPERATION.search(bare)
 
 
 def _worked_out(left: str, field: str) -> bool:
     """``field`` is the value ``left`` works out: ``left`` an expression, never a value of
     its own ("m = 5 | 2 | kg" keeps 5, "v = 25.6\\,\\mathrm{m/s} | 51.3°" keeps 25.6), and
     ``field`` a value, never words ("51.3° north of west")."""
-    if _is_value(left) or not _VALUE_FIELD.match(field):
+    if _is_value(left) or not VALUE_FIELD.match(field):
         return False
     return len(_WORD.findall(re.sub(r"\\[A-Za-z]+", " ", field))) < 2
 
