@@ -269,3 +269,113 @@ def test_a_practice_read_draws_no_figure() -> None:
         return _figure_wanted(task)
 
     assert asyncio.run(run()) is None
+
+
+_U05 = (
+    '{"label": "Exercise 1", "question": "A car moving at 30 m/s brakes uniformly to a stop in '
+    '5.0 s. How far does it travel while braking?", "options": ["75 m", "150 m", "300 m", '
+    '"600 m"], "answer": 1, "explanation": "s = 0.5 * (v_i + v_f) * t = 0.5 * (30 + 0) * 5 = '
+    '75 m"}'
+)
+_U06 = (
+    r'{"label": "Exercise 1", "question": "A 2.0 kg book slides at 5.0 m/s. What is its '
+    r'kinetic energy?", "options": ["10 J", "25 J", "50 J", "20 J"], "answer": 2, '
+    r'"explanation": "$E_k = \frac{1}{2} m v^2 = \frac{1}{2} \times 2.0\,\mathrm{kg} \times '
+    r'(5.0\,\mathrm{m/s})^{2} = 25\,\mathrm{J}$"}'
+)
+
+
+@pytest.mark.parametrize(("body", "answer"), [(_U05, 0), (_U06, 1)])
+def test_a_card_marks_the_option_its_working_reaches(body: str, answer: int) -> None:
+    """Physics rerun of #2715: u05's working reached 75 m and marked 150 m; u06's reached
+    25 J and marked 50 J, its single-backslash LaTeX leaving the JSON unreadable, so the
+    phone showed no card at all."""
+    import json
+
+    from app.modules.chat.quiz_cards import repair_quiz_fences
+
+    fixed = repair_quiz_fences(f"```quiz\n{body}\n```\n")
+    card = json.loads(fixed.split("\n")[1])
+    assert card["answer"] == answer
+    assert "\\frac" in card["explanation"] or "75 m" in card["explanation"]
+
+
+def test_a_card_that_reads_and_holds_is_left_as_written() -> None:
+    from app.modules.chat.quiz_cards import card_json, repair_quiz_fences
+
+    body = (
+        '{"question": "q", "options": ["9 J", "18 J"], "answer": 0, "explanation": "Line '
+        'one.\\nE = 0.5 * 2 * 3^2 = 9 J"}'
+    )
+    text = f"```quiz\n{body}\n```\n"
+    assert repair_quiz_fences(text) == text
+    card, mended = card_json(body)
+    assert card is not None and not mended and card["explanation"].startswith("Line one.\n")
+
+
+@pytest.mark.parametrize(
+    ("options", "explanation"),
+    [
+        # Review of #2723: each line is a step, not the answer.
+        (["$20", "$60", "$100", "$55"], "Discount = 0.25 * 80 = 20, so the sale price is $60."),
+        (["9 cm²", "54 cm²"], "Area of one face = 3 * 3 = 9 cm². A cube has six faces, so x6."),
+        (["5 cm", "25 cm²"], "Each side = 20 / 4 = 5 cm, so the area is that side squared."),
+    ],
+)
+def test_a_step_before_the_answer_moves_no_mark(options: list[str], explanation: str) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    card = {"options": options, "answer": 1, "explanation": explanation}
+    assert held_arithmetic(card) is None
+
+
+@pytest.mark.parametrize(
+    ("body", "mended", "field", "text"),
+    [
+        # Valid JSON whose \frac decodes as a form feed: mended, in the options too.
+        (
+            '{"question": "q", "options": ["$\\frac{1}{2}$", "1"], "answer": 0, '
+            '"explanation": "half"}',
+            True,
+            "options",
+            ["$\\frac{1}{2}$", "1"],
+        ),
+        # Valid JSON whose \times and \rho decode as a tab and a carriage return.
+        (
+            '{"question": "q", "options": ["1"], "answer": 0, "explanation": '
+            r'"$2 \times 3$ and $\rho$"}',
+            True,
+            "explanation",
+            "$2 \\times 3$ and $\\rho$",
+        ),
+        # A list of givens: "\nu = 0" is a line break before u, never \nu.
+        (
+            r'{"question": "q", "options": ["1"], "answer": 0, "explanation": "Given:\nu = 0 m/s"}',
+            False,
+            "explanation",
+            "Given:\nu = 0 m/s",
+        ),
+        # A real line break stays one, beside LaTeX mended or with none.
+        (
+            '{"question": "q", "options": ["1"], "answer": 0, "explanation": '
+            '"$\\frac{1}{2}$ line\\nnext"}',
+            True,
+            "explanation",
+            "$\\frac{1}{2}$ line\nnext",
+        ),
+        (
+            '{"question": "q", "options": ["9 J"], "answer": 0, "explanation": '
+            '"E = 9 J\\nso the answer is 9 J"}',
+            False,
+            "explanation",
+            "E = 9 J\nso the answer is 9 J",
+        ),
+    ],
+)
+def test_a_card_s_latex_is_read_as_written(
+    body: str, mended: bool, field: str, text: object
+) -> None:
+    from app.modules.chat.quiz_cards import card_json
+
+    card, was_mended = card_json(body)
+    assert card is not None and was_mended is mended and card[field] == text
