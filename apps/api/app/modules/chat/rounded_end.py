@@ -17,6 +17,13 @@ it is the card's and takes the card's number when it is not, so the two never di
 line already equal to the card, one the card does not round (a disagreement is another
 pass's), and a card the rule leaves as written (several values, an expression, a sum of
 money, a pH: ``card_numbers.plain_numbers``) are left as they are.
+
+The closing lines after the reply's last card say its number as the card does: "The mass
+is **250.225 grams**" under a card of 250 g, "-54.3 kJ/mol" under -54 kJ/mol, read as two
+answers (chemistry round, 2026-12-02). A number there that is the working's own last value,
+written to more places than the card and with its sign, takes the card's spelling; any other
+number (another quantity, a given, a power of ten, a table row) stays, and with no working
+value to hold it to nothing changes.
 """
 
 from __future__ import annotations
@@ -33,9 +40,15 @@ from app.modules.chat.card_numbers import (
 )
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
-from app.modules.chat.working_cards import only_headings, without_closing_headings
-from app.modules.chat.written_numbers import WRITTEN_NUMBER, in_tex
+from app.modules.chat.working_cards import (
+    NOT_PROSE,
+    closing_end,
+    only_headings,
+    without_closing_headings,
+)
+from app.modules.chat.written_numbers import WRITTEN_NUMBER, in_tex, power_of
 from app.services.answer_check import Number, read_verified_value
+from app.services.school_rounding import round_places
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -65,7 +78,63 @@ def rounded_ends(text: str) -> str:
             changes.append((above_start + start, above_start + end, rounded))
     for start, end, rounded in reversed(changes):
         text = text[:start] + rounded + text[end:]
-    return text
+    return _closing_says_the_card(text)
+
+
+# What a line says before a value that is an equation's result ("= 250.225 g"): that line
+# works the value out, and a rounded result would make its equation false (review, #2710).
+_RESULT_OF = re.compile(r"=\s*(?:\\[,;! ]\s*)?[-−]?\s*(?:\\[,;! ]\s*)?$")
+# A span of maths or code that works something out (an operator or "=" beside its number):
+# its numbers are its arithmetic's, never rewritten (review of #2710).
+_WORKED_SPAN = re.compile(r"\$[^$\n]*[=+*/^×÷−-][^$\n]*\$|`[^`\n]*`")
+# A list's marker opening a line: no minus sign.
+_LIST_MARKER = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
+
+
+def _closing_says_the_card(text: str) -> str:
+    """``text`` with the closing lines after its last card saying the card's number where
+    they write the working's own value more finely (the module docstring)."""
+    cards = list(answer_cards(text))
+    card = _card(cards[-1].body(text)) if cards else None
+    if card is None or "\\" in card[1] or "^" in card[1]:
+        return text
+    line = _last_maths(text[cards[-1].since_fence : cards[-1].fence.start])
+    above = text[cards[-1].since_fence : cards[-1].fence.start]
+    worked = line_value(above[line[0] : line[1]]) if line else None
+    if worked is None or worked.places is None or not rounding_of(card[0], worked):
+        return text
+    start = cards[-1].fence.end
+    end = closing_end(text, start)
+    lines = text[start:end].split("\n")
+    return text[:start] + "\n".join(_said(line, card, worked) for line in lines) + text[end:]
+
+
+def _said(line: str, card: tuple[Number, str, str | None], worked: Number) -> str:
+    """``line`` with each number that is the working's value, written to more places than
+    the card and with its sign, said as the card says it."""
+    if line.lstrip().startswith(NOT_PROSE):
+        return line
+    places = card[0].places if card[0].places is not None else 0
+
+    spans = [span.span() for span in _WORKED_SPAN.finditer(line)]
+
+    def said(match: re.Match[str]) -> str:
+        written = match.group("number")
+        if any(start <= match.start() < end for start, end in spans):
+            return match.group(0)  # worked inside maths or code: "$3(2.3333) - 1 = 6$"
+        if power_of(match) is not None or "," in written:
+            return match.group(0)
+        own = len(written.partition(".")[2])
+        before = _LIST_MARKER.sub("", line[: match.start()])
+        if _RESULT_OF.search(before.replace("$", "")):
+            return match.group(0)  # "= 250.225" ends an equation: its result, as worked out
+        negative = re.sub(r"\\[,;! ]", "", before).rstrip("$ ").endswith(("-", "−"))
+        if own <= places or negative != (worked.value < 0):
+            return match.group(0)
+        again = round_places(abs(worked.value), own)
+        return card[1].lstrip("-−") if str(again) == written else match.group(0)
+
+    return WRITTEN_NUMBER.sub(said, line)
 
 
 def _card(body: str) -> tuple[Number, str, str | None] | None:
