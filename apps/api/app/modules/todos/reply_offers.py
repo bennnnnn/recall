@@ -33,7 +33,7 @@ _OFFER = re.compile(
     rf"\b{_ASKS}(?:set(?: up)?|add|create|schedule|make|save|delete|remove|move|change"
     rf"|cancel|reschedule|update|mark)\s+{_OBJECT_WORDS}"
     rf"(?:reminders?|to-?dos?){_NOT_A_REMINDER}\b"
-    rf"|\b{_ASKS}(?:add|put|save)\s+[^?]{{0,80}}?\s+(?:to|on|in)\s+your\s+"
+    rf"|\b{_ASKS}(?:add|put|save)\s+[^?]{{0,80}}?\s+(?:to|on|in|into|onto)\s+your\s+"
     r"(?:(?:to-?do|grocery|shopping)\s+)?(?:list|to-?dos|reminders)\b(?!\s+(?:app|of)\b)"
     rf"|\b{_ASKS}remind you\b(?!\s+(?:how|what|why|of|that|about how)\b)"
     rf"|\b(?:would|do) you (?:like|want) (?:a|that|this)\s+reminders?\b{_NOT_A_REMINDER}",
