@@ -18,12 +18,12 @@ from app.core.aio import settled_result
 from app.gateways.decider_gateway import DeciderAnswer, DeciderReply
 from app.gateways.mcp import registry
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.chat import stream_pipeline
 from app.modules.chat.prompt_constants.grounding import DENIAL_RETRY_NOTE
-from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.stream_paths import run_llm_token_stream, run_tool_loop_path
 from app.modules.chat.tool_loop import live_denial, reply_calls
 from app.modules.chat.tool_loop.reply_calls import ReplyTurn, reply_tools
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_paths import run_llm_token_stream, run_tool_loop_path
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.web_search import WebSearchAdapter
 from app.tests.fakes import isolated_settings, redis_mock
@@ -669,7 +669,7 @@ async def test_a_failure_during_the_retry_keeps_the_denial_and_done_carries_it(
     taken down, and done, which ends the turn as interrupted, said nothing of it: the phone
     drew an empty reply and a reload the denial."""
     from app.gateways.litellm_gateway import ModelUnavailableError
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_outcome import TurnOutcome
 
     ctx = _retry_context(tool=web_search_tool)

@@ -228,7 +228,7 @@ def test_every_spend_gate_is_listed() -> None:
         # Follow-up questions: none (take_related_prompts_event logs the failure).
         "modules/chat/related/related_prompts.py",
         # Skips the tool loop: the turn was admitted. modules/chat/test_post_turn_spend.py.
-        "modules/chat/stream_paths.py",
+        "modules/chat/transport/stream_paths.py",
         # The chat turn: the socket's and SSE's unavailable frame. test_turn_quota_reserve.py.
         "modules/chat/turn_resources.py",
         # An unasked compound's structure: none past the cap or in an outage, the reply stands.

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from app.modules.math import school as math_school
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import (
     _colon_ratio_parts,

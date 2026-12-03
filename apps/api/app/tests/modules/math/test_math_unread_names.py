@@ -17,7 +17,7 @@ from app.gateways import litellm_gateway
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.restated import card_restates
-from app.modules.math.tool import SympyAdapter
+from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.math.tools import prompt as math_prompt
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.llm_extract import LLMMathExtract

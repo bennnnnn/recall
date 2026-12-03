@@ -13,8 +13,8 @@ from app.core.access_tokens import create_access_token
 from app.core.config import Settings
 from app.exceptions import AttachmentValidationError, ChatNotFoundError, QuotaExceededError
 from app.main import create_app
-from app.modules.chat import ws_api
-from app.modules.chat.stream_events import REPLY_SAVE_FAILED_MESSAGE
+from app.modules.chat.transport import ws_api
+from app.modules.chat.transport.stream_events import REPLY_SAVE_FAILED_MESSAGE
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.services.quota.messages import QUOTA_EXCEEDED_MESSAGE_FREE
 from app.tests.fakes import redis_mock
@@ -24,7 +24,10 @@ from app.tests.modules.chat.chat_test_support import access_for, signed_in, ws_s
 @pytest.fixture(autouse=True)
 def _ws_rate_limit():
     with (
-        patch("app.modules.chat.ws_api.allow_request_unless_down", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
+        ),
         patch("app.core.chat_rate_limit.allow_chat_message", AsyncMock(return_value=True)),
     ):
         yield
@@ -81,13 +84,16 @@ def test_ws_missing_token_closes():
 async def test_ws_disconnect_before_auth_is_a_normal_close():
     from starlette.websockets import WebSocketDisconnect
 
-    from app.modules.chat.ws_api import chat_websocket
+    from app.modules.chat.transport.ws_api import chat_websocket
 
     socket = AsyncMock()
     socket.receive_json.side_effect = WebSocketDisconnect(code=1000)
     with (
-        patch("app.modules.chat.ws_api._ws_handshake_rate_limit", AsyncMock(return_value=True)),
-        patch("app.modules.chat.ws_api.get_redis_client", return_value=redis_mock()),
+        patch(
+            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit",
+            AsyncMock(return_value=True),
+        ),
+        patch("app.modules.chat.transport.ws_api.get_redis_client", return_value=redis_mock()),
     ):
         await chat_websocket(socket, uuid4())
     socket.send_json.assert_not_awaited()
@@ -117,7 +123,7 @@ async def test_ws_receive_after_client_dropped_mid_stream(error, socket_closed, 
     unhandled RuntimeError: every abrupt disconnect logged an ASGI traceback."""
     from starlette.websockets import WebSocketState
 
-    from app.modules.chat.ws_api import chat_websocket
+    from app.modules.chat.transport.ws_api import chat_websocket
 
     socket = AsyncMock()
     socket.application_state = (
@@ -125,9 +131,14 @@ async def test_ws_receive_after_client_dropped_mid_stream(error, socket_closed, 
     )
     socket.receive_json.side_effect = [{"token": "t"}, error]
     with (
-        patch("app.modules.chat.ws_api._ws_handshake_rate_limit", AsyncMock(return_value=True)),
-        patch("app.modules.chat.ws_api._ws_connect_rate_limit", AsyncMock(return_value=True)),
-        patch("app.modules.chat.ws_api.get_redis_client", return_value=redis_mock()),
+        patch(
+            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit",
+            AsyncMock(return_value=True),
+        ),
+        patch(
+            "app.modules.chat.transport.ws_api._ws_connect_rate_limit", AsyncMock(return_value=True)
+        ),
+        patch("app.modules.chat.transport.ws_api.get_redis_client", return_value=redis_mock()),
         signed_in(uuid4()),
     ):
         if ends_quietly:
@@ -142,7 +153,7 @@ async def test_ws_receive_after_client_dropped_mid_stream(error, socket_closed, 
     "invalid_frame", [json.JSONDecodeError("bad JSON", "{", 1), KeyError("text")]
 )
 async def test_ws_invalid_frame_during_stream_keeps_producer_owned(invalid_frame):
-    from app.modules.chat.ws_turn import stream_over_ws
+    from app.modules.chat.transport.ws_turn import stream_over_ws
 
     first_token = asyncio.Event()
     resume = asyncio.Event()
@@ -191,7 +202,7 @@ async def test_ws_handshake_rate_limit_uses_forwarded_ip_when_trusted():
     """The handshake limiter must key on the edge-seen IP (fly-client-ip/XFF)
     when behind a trusted proxy, not the proxy's own address — otherwise
     every connect shares one proxy bucket."""
-    from app.modules.chat.ws_api import _ws_handshake_rate_limit
+    from app.modules.chat.transport.ws_api import _ws_handshake_rate_limit
 
     websocket = MagicMock()
     websocket.client.host = "10.0.0.1"
@@ -205,8 +216,10 @@ async def test_ws_handshake_rate_limit_uses_forwarded_ip_when_trusted():
         return True
 
     with (
-        patch("app.modules.chat.ws_api.get_settings", return_value=settings),
-        patch("app.modules.chat.ws_api.allow_request_unless_down", side_effect=fake_allow),
+        patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings),
+        patch(
+            "app.modules.chat.transport.ws_api.allow_request_unless_down", side_effect=fake_allow
+        ),
     ):
         await _ws_handshake_rate_limit(AsyncMock(), websocket)
 
@@ -430,7 +443,9 @@ def test_ws_regenerate():
 
     with (
         signed_in(user.id),
-        patch("app.modules.chat.ws_api.stream_entry.stream_regenerate_response", fake_regen),
+        patch(
+            "app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen
+        ),
     ):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:
@@ -462,7 +477,9 @@ def test_ws_regenerate_passes_client_geo():
 
     with (
         signed_in(user.id),
-        patch("app.modules.chat.ws_api.stream_entry.stream_regenerate_response", fake_regen),
+        patch(
+            "app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen
+        ),
     ):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:
@@ -623,7 +640,7 @@ async def test_stream_over_ws_disconnect_still_finalizes():
     stream_end send fails after disconnect, so `finally` awaits finalize."""
     from starlette.websockets import WebSocketDisconnect
 
-    from app.modules.chat.ws_turn import stream_over_ws
+    from app.modules.chat.transport.ws_turn import stream_over_ws
 
     finalized = asyncio.Event()
 
@@ -658,7 +675,7 @@ async def test_stream_over_ws_disconnect_does_not_cancel_generation():
     """New chat closes the socket; the model must still run to completion."""
     from starlette.websockets import WebSocketDisconnect
 
-    from app.modules.chat.ws_turn import stream_over_ws
+    from app.modules.chat.transport.ws_turn import stream_over_ws
 
     produced: list[str] = []
     finalized = asyncio.Event()
@@ -934,7 +951,7 @@ def test_ws_done_has_no_message_id_when_finalize_times_out():
     with (
         signed_in(user.id),
         ws_streams(fake_stream),
-        patch("app.modules.chat.stream_events.DONE_COMMIT_WAIT_SECONDS", 0.05),
+        patch("app.modules.chat.transport.stream_events.DONE_COMMIT_WAIT_SECONDS", 0.05),
     ):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:
@@ -997,7 +1014,7 @@ def test_ws_rechecks_token_on_chargeable_message():
     app = _app(user)
     verify = AsyncMock(side_effect=[access_for(user.id), AuthenticationError("Token revoked")])
 
-    with patch("app.modules.chat.ws_api.access_tokens.check_access", verify):
+    with patch("app.modules.chat.transport.ws_api.access_tokens.check_access", verify):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:
             ws.send_json({"token": tok})

@@ -25,7 +25,6 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.models import model_catalog
 from app.models.orm import User
 from app.modules.chat.prompt.prompt_repeats import policies_once
-from app.modules.chat.stream_status import StreamStatusFn, announced_if_slow
 from app.modules.chat.tool_loop.calls import CallRound, execute_calls
 from app.modules.chat.tool_loop.results import TerminalImageResult, ToolResults
 from app.modules.chat.tool_loop.selection import (
@@ -34,6 +33,7 @@ from app.modules.chat.tool_loop.selection import (
     user_words,
 )
 from app.modules.chat.tool_loop.text_calls import _tool_calls_from_text
+from app.modules.chat.transport.stream_status import StreamStatusFn, announced_if_slow
 from app.modules.web_search import TurnTavilyBudget
 from app.services.prompt_safety import saved_memory_facts
 from app.services.solving import VerifiedMathBlock

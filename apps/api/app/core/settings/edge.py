@@ -19,7 +19,7 @@ class EdgeSettings(BaseModel):
     # address fronts hundreds of phones, each refreshing about once an hour.
     signin_per_ip_per_minute: int = 500
     refresh_per_ip_per_minute: int = 500
-    # Chat WebSockets (modules/chat/ws_limits.py): open sockets per user across all
+    # Chat WebSockets (modules/chat/transport/ws_limits.py): open sockets per user across all
     # machines (counted in Redis), and seconds idle between turns before a close.
     # 0 disables either.
     ws_max_sockets_per_user: int = 5

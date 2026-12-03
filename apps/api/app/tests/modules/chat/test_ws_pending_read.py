@@ -16,10 +16,10 @@ import anyio
 import pytest
 from fastapi import WebSocket
 
-import app.modules.chat.ws_turn as ws_turn
+import app.modules.chat.transport.ws_turn as ws_turn
 from app.modules.chat.client_message import ClientMessageClaim
+from app.modules.chat.transport.ws_limits import receive_frame
 from app.modules.chat.turn_outcome import TurnOutcome
-from app.modules.chat.ws_limits import receive_frame
 
 _EMPTY = {"type": "message", "content": ""}
 

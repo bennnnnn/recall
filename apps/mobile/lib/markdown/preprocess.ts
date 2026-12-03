@@ -70,7 +70,7 @@ export {
 export { normalizeMarkdownTables } from "@/lib/markdown/preprocessTables";
 
 export type PreprocessOptions = {
-  /** The server presented this text before saving it (isServerPresentedRow):
+  /** The server presented this text before saving it (a saved row):
    * its prose is shown as saved, not presented again. */
   presented?: boolean;
   /** The text is a part cut from a streaming reply whose earlier parts are worked

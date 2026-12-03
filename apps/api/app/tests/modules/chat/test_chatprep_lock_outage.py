@@ -74,7 +74,10 @@ async def test_acquire_chatprep_lock_down_is_unavailable_held_is_busy(
 @contextmanager
 def _patched(redis: Any) -> Iterator[None]:
     with ExitStack() as stack:
-        for target in ("app.modules.chat.stream_api", "app.modules.chat.ws_api"):
+        for target in (
+            "app.modules.chat.transport.stream_api",
+            "app.modules.chat.transport.ws_api",
+        ):
             stack.enter_context(patch(f"{target}.get_redis_client", return_value=redis))
         # Every limit in front of the turn lets it by: only the prepare lock is reached.
         stack.enter_context(

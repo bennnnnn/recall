@@ -51,7 +51,7 @@ def test_a_spent_tool_is_no_reason_for_a_selection_round(content: str, spent: fr
 
 def test_a_spent_tool_is_not_offered() -> None:
     from app.modules.images.search_tool import ImageSearchAdapter
-    from app.modules.math.tool import SympyAdapter
+    from app.modules.math.sympy_tool import SympyAdapter
 
     settings = Settings(image_search_enabled=True, math_tools_enabled=True)
     mcp_registry.clear()
@@ -87,7 +87,7 @@ def _ctx(**fields: Any) -> Any:
 
 
 def test_the_loop_gate_reads_what_the_turn_spent() -> None:
-    from app.modules.chat.stream_paths import _LoopGate
+    from app.modules.chat.transport.stream_paths import _LoopGate
 
     assert _LoopGate.of(_ctx()).skip_tools == frozenset()
     gate = _LoopGate.of(_ctx(solve_timed_out=True, photo_missed=True))
@@ -96,7 +96,7 @@ def test_the_loop_gate_reads_what_the_turn_spent() -> None:
 
 @pytest.mark.asyncio
 async def test_a_timed_out_solve_runs_no_tool_round(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.chat.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     deps = SimpleNamespace(
         quota=SimpleNamespace(global_spend_exceeded=AsyncMock(return_value=False))
@@ -265,7 +265,7 @@ async def test_a_lookup_that_never_searched_is_no_miss() -> None:
 
 @pytest.mark.asyncio
 async def test_the_turn_tells_its_tool_loop_the_photo_was_not_found() -> None:
-    from app.modules.chat import stream_entry
+    from app.modules.chat.transport import stream_entry
     from app.modules.images.search import ImageSearchError
 
     search = AsyncMock(side_effect=ImageSearchError("no usable photo", status_code=502))
@@ -288,11 +288,14 @@ async def test_the_turn_tells_its_tool_loop_the_photo_was_not_found() -> None:
         patch("app.modules.chat.turn_load.wait_for_pending_finalize", AsyncMock()),
         patch("app.services.model_health.read_breakers", AsyncMock(return_value=Breakers())),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
-        patch("app.modules.chat.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
-        patch("app.modules.chat.stream_entry.prepare_chat_turn", AsyncMock(return_value=prepared)),
-        patch("app.modules.chat.stream_entry.start_reply_picture", return_value=None),
-        patch("app.modules.chat.stream_entry.await_user_message_persist", AsyncMock()),
-        patch("app.modules.chat.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.transport.stream_entry.top_up_reserve_for_prompt", AsyncMock()),
+        patch(
+            "app.modules.chat.transport.stream_entry.prepare_chat_turn",
+            AsyncMock(return_value=prepared),
+        ),
+        patch("app.modules.chat.transport.stream_entry.start_reply_picture", return_value=None),
+        patch("app.modules.chat.transport.stream_entry.await_user_message_persist", AsyncMock()),
+        patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
         # The turn's read asks for a photo: the only thing that looks one up.
         patch(
             "app.modules.chat.decision.turn_decision.start_turn_decision",

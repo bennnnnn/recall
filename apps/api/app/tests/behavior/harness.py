@@ -68,8 +68,8 @@ from app.modules.chat.prompt_constants.writing import (
 )
 from app.modules.chat.response_tone import EMOJI_HINTS
 from app.modules.chat.steps_turn import gives_the_steps_card
-from app.modules.chat.stream_paths import run_tool_loop_path
 from app.modules.chat.tool_loop.reply_calls import offers_search
+from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_intercepts import reply_picture_prompt
 from app.modules.chat.turn_outcome import TurnOutcome
