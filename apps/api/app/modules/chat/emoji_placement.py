@@ -239,10 +239,12 @@ def place_emoji(
     has_emoji = EMOJI.search(text) is not None or _KEYCAP.search(text) is not None
     if not has_emoji:
         return text
-    if homework or _is_worked_solution(text):
+    if homework:
         level, user_wrote_emoji = "off", False
     elif LESSON_HEADING.search(text) and level != "off":
         return text
+    elif _is_worked_solution(text):
+        level, user_wrote_emoji = "off", False
     if level == "more" or (level == "off" and user_wrote_emoji):
         return text
     lines = text.split("\n")
