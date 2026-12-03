@@ -51,7 +51,7 @@ _EXACT_FORM = re.compile(r"[\d()*/+\-]*(?:sqrt\(\d+\)|pi)[\d()*/+\-]*")
 _POWER_OF_TEN = re.compile(r"^[-+]?\(?-?\d+(?:\.\d+)?e[-+]?\d+\)?$|^[-+]")
 _ROUNDED = re.compile(r"\\approx|≈")
 # What may stand before a card's number: its name and "=", or nothing.
-_NAME_HEAD = re.compile(r"\s*(?:[^=\\]*?[A-Za-z][^=]*?(?:=\s*)?)?")
+_NAME_HEAD = re.compile(r"\s*(?:[^=\\]*?[A-Za-z][^=]*?(?:=\s*)?)?[-−]?")
 # What may follow it: a unit, wrapped or spaced as TeX writes it.
 _UNIT_TAIL = re.compile(
     r"(?:\\[,;! ]|\s)*(?:\\(?:mathrm|text)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?|[A-Za-z°%/²³]+)?\s*"
