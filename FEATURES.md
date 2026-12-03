@@ -504,7 +504,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Physics** — server-side extractors and pure solvers (see
   [docs/physics.md](./docs/physics.md)). Verified operations are the
   formula catalog, one entry per `physics_op`. Answers follow the card rule (two decimal places,
-  three significant figures below 0.1, `services/stem/rounding_rule.py`) with upright units, in the unit the question asks for
+  three significant figures below 0.1, `services/stem/rounding_rule.py`), but a gas law's card keeps
+  its data's significant figures as chemistry grades them (owner, 2026-12-03), with upright units, in the unit the question asks for
   ("in kWh", "in psi"); scientific notation is read whole (`2 × 10^-6 C`); a solve that skips
   a stated value of a kind it uses, leaves out a stated force, speed, length or angle, or
   answers a different quantity than the one asked, is declined. A student's own result

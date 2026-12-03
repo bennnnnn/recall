@@ -106,6 +106,9 @@ class VerifiedSolveBlock:
     # says none: "to the correct number of significant figures" is this many
     # (``rounding_rule.data_precision``).
     data_figures: int = 0
+    # Every card answers a law graded in its data's figures (the gas laws): the card keeps
+    # ``data_figures`` unasked, never the rule's two places (``physics.data_precision``).
+    figures_graded: bool = False
     # The solver writes its card's numbers to the precision the subject grades, and the card
     # pass leaves them so unless the user asks another (``chat.worked.card_numbers``): chemistry's
     # significant figures of the data. False: the card is shown by the one rule.
@@ -115,6 +118,16 @@ class VerifiedSolveBlock:
     def cards_keep_precision(self) -> bool:
         """Every card of the turn (each part's) keeps the solver's own precision."""
         return all(block.card_precision_own for block in (self, *self.question_parts))
+
+    @property
+    def graded_figures(self) -> int:
+        """The figures every checked card of the turn keeps unasked, when each part answers a
+        law graded in its data's figures (the gas laws): the fewest any part's data has; 0
+        when one part answers another law, or no part's data says any."""
+        blocks = (self, *self.question_parts)
+        if not all(block.figures_graded for block in blocks):
+            return 0
+        return min((block.data_figures for block in blocks if block.data_figures), default=0)
 
 
 @dataclass(frozen=True)

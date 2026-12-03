@@ -28,8 +28,9 @@ import re
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
-from app.modules.chat.worked.card_numbers import plain_numbers, rounding_of
+from app.modules.chat.worked.card_numbers import plain_numbers
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.card_working import rounding_of
 from app.modules.chat.worked.tex_arithmetic import (
     DISPLAY_MATH,
     INLINE_MATH,

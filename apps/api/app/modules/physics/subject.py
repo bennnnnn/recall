@@ -28,6 +28,7 @@ from app.modules.physics.followup import (
 )
 from app.modules.physics.prompt import (
     build_physics_augmentation,
+    kept_block,
     solved_already,
     unverified_physics_note,
 )
@@ -228,7 +229,14 @@ class PhysicsFence:
     def card_precision(
         self, question: str, value: float, places: int, unit: str
     ) -> Precision | None:
-        return None  # the one rule
+        from app.modules.physics.data_precision import own_card_precision
+
+        # The one rule, but for a gas law's card: its data's figures (owner, 2026-12-03). A
+        # turn the server solved follows its solve: graded only when every part is a gas law.
+        solved = kept_block(question)
+        if (solved is not None and not solved.figures_graded) or "°" in unit:
+            return None  # a Celsius reading moved by a change keeps its places, as in chemistry
+        return own_card_precision(question)
 
 
 def _read_as_physics() -> bool:
