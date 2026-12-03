@@ -90,7 +90,7 @@ describe("chatErrorMessage", () => {
     ).toEqual({ kind: "generic", message: "common.service_unavailable" });
   });
 
-  // The turn's own failure frames (modules/chat/stream/stream_events.py) named no code, and their
+  // The turn's own failure frames (modules/chat/transport/stream_events.py) named no code, and their
   // English showed: "Something went wrong. Try again.", "Chat not found.", "The server is
   // restarting. Send again in a moment.", "Failed to save the response. Please retry."
   it.each([

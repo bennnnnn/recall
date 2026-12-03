@@ -85,7 +85,7 @@ export function resolveChatError(options: {
   if (options.code === "rate_limited") {
     return { kind: "generic", message: options.t("chat.rate_limited") };
   }
-  // The turn's own failures (modules/chat/stream/stream_events.py): their English showed.
+  // The turn's own failures (modules/chat/transport/stream_events.py): their English showed.
   const ownKey = TURN_FAILURE_KEYS[options.code ?? ""] ?? SPEND_CAP_KEYS[options.code ?? ""];
   if (ownKey) return { kind: "generic", message: options.t(ownKey) };
   if (options.code === "image_daily_limit") {
