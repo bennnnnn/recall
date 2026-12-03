@@ -90,7 +90,7 @@ _SUBJECT_CALLERS: dict[str, tuple[int, str]] = {
     "modules/chat/turn_prep/augment.py::gather_and_inject": (1, "the turn's subject fetch"),
     # Separate problems no subject reads whole: each part's own text, as the reading takes it.
     "modules/chat/turn_prep/augment.py::_parts_subject": (1, "a part's own text"),
-    "modules/chat/prompt_builder.py::fetch_subject": (1, "the prompt's subject fetch"),
+    "modules/chat/prompt/prompt_builder.py::fetch_subject": (1, "the prompt's subject fetch"),
     "services/subjects/dispatch.py::build_subject_augmentation": (1, "a fetch with no subject"),
     # Readers of other text.
     "modules/chat/turn_prep/intents.py::part_kind": (1, "a request's own text"),

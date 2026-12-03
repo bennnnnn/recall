@@ -1871,7 +1871,7 @@ async def test_regenerate_keeps_assistant_when_stream_empty(fake_redis):
 async def test_regenerate_omits_assistant_from_prompt_without_pre_delete(fake_redis):
     """Prior assistant stays in DB until finalize; prompt build must omit it."""
     from app.modules import chat as chat_module
-    from app.modules.chat.prompt_builder import PromptStats
+    from app.modules.chat.prompt.prompt_builder import PromptStats
     from app.modules.chat.turn_prep import ClientGeoContext, TurnPromptBundle
 
     captured: dict[str, object] = {}

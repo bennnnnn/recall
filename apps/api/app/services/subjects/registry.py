@@ -540,7 +540,7 @@ MONEY: MoneyPeer = GuardedMoney(MONEY_PEER)
 
 # The registration: one entry per subject. Which subject a line is never follows this order
 # (the subject order does); chat states the subjects' fixed prompt copy in it, which the
-# leak pass joins as listed (``chat.prompt_subjects``). Chat gets each one guarded: a member
+# leak pass joins as listed (``chat.prompt.prompt_subjects``). Chat gets each one guarded: a member
 # that raises answers as a subject with nothing to say (``guard``), so one subject's bug
 # never fails another's turn.
 SUBJECTS: tuple[SubjectAdapter, ...] = tuple(

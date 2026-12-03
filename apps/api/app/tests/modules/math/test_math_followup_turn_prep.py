@@ -11,8 +11,8 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import Chat, User
-from app.modules.chat.prompt_context import _PromptContextBlocks
-from app.modules.chat.prompt_inject import conversation_turns
+from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.turn_prep.context import build_stream_prompt_context
 from app.modules.chat.turn_prep.mode import _TurnMode
 from app.modules.chat.turn_prep.prepare import prepare_chat_turn
@@ -89,7 +89,7 @@ async def test_actual_c12_how_through_prepare_context_and_prompt_builder(overlap
         patch("app.modules.chat.turn_prep.persist.SessionLocal", return_value=_Session()),
         patch.object(messages_repository, "create", AsyncMock(side_effect=create_message)),
         patch(
-            "app.modules.chat.prompt_builder._load_context_blocks",
+            "app.modules.chat.prompt.prompt_builder._load_context_blocks",
             AsyncMock(side_effect=context_blocks),
         ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),
@@ -180,7 +180,7 @@ async def test_how_replays_code_owned_steps_instead_of_calling_the_llm(
     )
     with (
         patch(
-            "app.modules.chat.prompt_builder._load_context_blocks",
+            "app.modules.chat.prompt.prompt_builder._load_context_blocks",
             AsyncMock(return_value=blocks),
         ),
         patch("app.services.model_health.enrich_models_health", AsyncMock(return_value={})),

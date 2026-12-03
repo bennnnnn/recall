@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import CHART_FORMAT_HINT
 from app.modules.chat.prompt_constants.chart import CHART_SHAPES
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.turn_reading.chart import chart_names_no_curve
 from app.services.subjects.dispatch import detect_subject

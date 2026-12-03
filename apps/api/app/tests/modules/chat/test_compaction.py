@@ -475,7 +475,7 @@ def _rows(count: int) -> list[SimpleNamespace]:
 async def test_the_prompt_gap_never_repeats_what_the_summary_folded(summarized, gap):
     """Long replies keep the verbatim tail short, so the summary folds the rows just
     before it. Rows the summary holds must not come back as the gap between them."""
-    from app.modules.chat.prompt_window import load_prompt_window
+    from app.modules.chat.prompt.prompt_window import load_prompt_window
 
     rows = _rows(12)
     current = SimpleNamespace(id=uuid4(), role="user", content="what did we cover?")
@@ -514,7 +514,7 @@ def _current() -> SimpleNamespace:
 
 
 async def _window(rows, current, chat, settings=None, *, omit=None):
-    from app.modules.chat.prompt_window import load_prompt_window
+    from app.modules.chat.prompt.prompt_window import load_prompt_window
 
     return await load_prompt_window(
         chat.id,
@@ -547,7 +547,7 @@ async def test_the_history_starts_at_the_summarys_edge_while_it_fits():
 
 
 async def _anchored(loaded, current, chat, *, prior_count, read_older, max_count=80):
-    from app.modules.chat.prompt_context import load_anchored_history
+    from app.modules.chat.prompt.prompt_context import load_anchored_history
 
     return await load_anchored_history(
         chat.id,
@@ -582,7 +582,7 @@ async def test_the_history_reads_the_unsummarized_rows_older_than_the_loaded_win
 async def test_without_the_chats_count_the_edge_is_found_from_the_oldest_loaded_row():
     """A turn that saved its line first reads the window with that line in it and passes no
     count. The rows before the oldest loaded one are counted, so the line is no matter."""
-    from app.modules.chat.prompt_context import load_anchored_history
+    from app.modules.chat.prompt.prompt_context import load_anchored_history
 
     chat_rows = _short_rows(30)
     current = SimpleNamespace(id=uuid4(), role="user", content="and then?", created_at=30)
@@ -613,7 +613,7 @@ async def test_without_the_chats_count_the_edge_is_found_from_the_oldest_loaded_
 async def test_without_the_chat_the_history_slides():
     """The summary's edge comes from the chat: without it, anchoring could repeat rows the
     summary (passed on its own) already holds."""
-    from app.modules.chat.prompt_context import load_anchored_history
+    from app.modules.chat.prompt.prompt_context import load_anchored_history
 
     current = _current()
     rows = await load_anchored_history(
@@ -662,7 +662,7 @@ async def test_the_history_slides_when_it_cannot_carry_the_edge(summary, edge, m
 
 @pytest.mark.asyncio
 async def test_a_regenerated_reply_stays_out_of_the_anchored_history():
-    from app.modules.chat.prompt_window import load_prompt_window
+    from app.modules.chat.prompt.prompt_window import load_prompt_window
 
     rows = _short_rows(6)
     current = rows[-2]
@@ -690,7 +690,7 @@ async def test_a_regenerated_reply_does_not_count_against_the_anchored_caps():
     rows = _short_rows(10)
     old_reply = rows[-1]
     chat = Chat(id=uuid4(), user_id=uuid4(), summary=None, summary_message_count=0)
-    from app.modules.chat.prompt_context import load_anchored_history
+    from app.modules.chat.prompt.prompt_context import load_anchored_history
 
     kept = await load_anchored_history(
         chat.id,

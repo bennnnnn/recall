@@ -10,7 +10,7 @@ import pytest
 from app.core.access_tokens import AccessCheck
 from app.core.config import Settings
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.prompt_builder import PromptStats, fetch_subject, inject_subject_block
+from app.modules.chat.prompt.prompt_builder import PromptStats, fetch_subject, inject_subject_block
 from app.modules.chat.turn_deps import ChatTurnDeps, default_deps
 from app.modules.chat.turn_prep import ClientGeoContext, TurnPromptBundle
 from app.modules.conversation import messages_repository
@@ -150,7 +150,7 @@ def stub_recent(n: int) -> list[MagicMock]:
 def offline_session_patches():
     return (
         patch("app.modules.attachments.rag.SessionLocal", FakeSessionCM),
-        patch("app.modules.chat.prompt_context.SessionLocal", FakeSessionCM),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", FakeSessionCM),
         patch("app.modules.chat.turn_prep.attachments.SessionLocal", FakeSessionCM),
         patch("app.modules.chat.turn_prep.context.SessionLocal", FakeSessionCM),
         patch("app.modules.chat.turn_prep.instant.SessionLocal", FakeSessionCM),

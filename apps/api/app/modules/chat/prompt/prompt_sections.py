@@ -31,6 +31,27 @@ from app.modules.chat.lesson.lesson_layout import lesson_contract, steps_contrac
 from app.modules.chat.lesson.lesson_progress import resumes_course
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
+from app.modules.chat.prompt.prompt_context_hints import (
+    integration_hints,
+    lookup_hints,
+    search_off_hints,
+    slim_geo_hints,
+)
+from app.modules.chat.prompt.prompt_format import (
+    _layout_format_hint,
+    _style_format_hints,
+    code_question_layout,
+    layout_is_open,
+)
+from app.modules.chat.prompt.prompt_memory import memory_notes, memory_status_note
+from app.modules.chat.prompt.prompt_profile import (
+    custom_instructions_block,
+    format_user_name_only_block,
+    format_user_profile_block,
+    should_include_profile_email,
+)
+from app.modules.chat.prompt.prompt_rules import PromptRule
+from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants import (
     ADVICE_PERSONALIZE_HINT,
     ASSISTANT_NAME_RULE,
@@ -65,27 +86,6 @@ from app.modules.chat.prompt_constants.conversation import summary_lead
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.prompt_constants.practice import practice_asked_notes
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
-from app.modules.chat.prompt_context_hints import (
-    integration_hints,
-    lookup_hints,
-    search_off_hints,
-    slim_geo_hints,
-)
-from app.modules.chat.prompt_format import (
-    _layout_format_hint,
-    _style_format_hints,
-    code_question_layout,
-    layout_is_open,
-)
-from app.modules.chat.prompt_memory import memory_notes, memory_status_note
-from app.modules.chat.prompt_profile import (
-    custom_instructions_block,
-    format_user_name_only_block,
-    format_user_profile_block,
-    should_include_profile_email,
-)
-from app.modules.chat.prompt_rules import PromptRule
-from app.modules.chat.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
 from app.modules.chat.turn_prep.saved_place import profile_place
 from app.modules.turn_reading.capabilities import is_capabilities_question, names_a_setting

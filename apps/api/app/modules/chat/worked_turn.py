@@ -23,6 +23,8 @@ import re
 from typing import Any, get_args
 
 from app.core.config import Settings
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants.worked import (
     RESULT_CHECK_CONTRACT,
     WORKED_BLOCK_CONTRACT,
@@ -30,8 +32,6 @@ from app.modules.chat.prompt_constants.worked import (
     WORKED_PARTS_NOTE,
     worked_parts_note,
 )
-from app.modules.chat.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.turn_reading.question_kinds import is_science_question

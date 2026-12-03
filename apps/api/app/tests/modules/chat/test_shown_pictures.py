@@ -21,7 +21,7 @@ from app.core import readings
 from app.modules.attachments.markers import image_marker
 from app.modules.chat import shown_pictures
 from app.modules.chat.decision.turn_decision import earlier_turns
-from app.modules.chat.prompt_window import PromptWindow, history_messages
+from app.modules.chat.prompt.prompt_window import PromptWindow, history_messages
 from app.modules.chat.shown_pictures import ShownPicture
 from app.modules.chat.tool_loop.selection import spent_tools
 

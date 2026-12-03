@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants.math import MATH_FENCE_SAFETY_HINT
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.math.match import needs_symbolic
 from app.services.math_notation import MATH_NOTATION_CLARIFICATION_HINT
 

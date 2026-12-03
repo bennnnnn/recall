@@ -107,7 +107,7 @@ async def _made_painting(*_args: Any, **_kwargs: Any) -> bool:
 
 
 async def _context_blocks(*_args: Any, **_kwargs: Any) -> Any:
-    from app.modules.chat.prompt_context import _PromptContextBlocks
+    from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
 
     turn = _TURN.get()
     return _PromptContextBlocks(
@@ -132,7 +132,7 @@ def _stubbed(settings: Any) -> ExitStack:
         ("app.modules.chat.turn_intercepts.try_image_lookup_for_turn", _made_photo),
         ("app.modules.chat.turn_intercepts.try_image_gen_for_turn", _made_painting),
         ("app.modules.chat.turn_prep.instant.SessionLocal", lambda: _Session()),
-        ("app.modules.chat.prompt_builder._load_context_blocks", _context_blocks),
+        ("app.modules.chat.prompt.prompt_builder._load_context_blocks", _context_blocks),
         ("app.modules.chat.practice_asked._chat_replies", AsyncMock(return_value=[])),
         ("app.modules.conversation.messages_repository.list_recent", _list_recent),
         ("app.modules.memory.repository.list_for_user", AsyncMock(return_value=[])),

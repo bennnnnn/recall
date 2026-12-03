@@ -355,7 +355,7 @@ async def test_the_composers_picture_check_reads_no_steps(monkeypatch: pytest.Mo
 
 
 def _open(query: str, **kwargs: Any) -> bool:
-    from app.modules.chat.prompt_format import layout_is_open
+    from app.modules.chat.prompt.prompt_format import layout_is_open
 
     return layout_is_open(
         query_text=query, is_day_plan=False, minimal_personal_context=False, **kwargs
@@ -393,7 +393,7 @@ def test_a_turn_with_a_shape_of_its_own_leaves_no_layout_open(
     query: str, kwargs: dict[str, Any]
 ) -> None:
     if "is_day_plan" in kwargs:
-        from app.modules.chat.prompt_format import layout_is_open
+        from app.modules.chat.prompt.prompt_format import layout_is_open
 
         assert not layout_is_open(query_text=query, minimal_personal_context=False, **kwargs)
         return
@@ -403,7 +403,7 @@ def test_a_turn_with_a_shape_of_its_own_leaves_no_layout_open(
 def test_a_brief_length_alone_closes_the_layout(monkeypatch: pytest.MonkeyPatch) -> None:
     """``turn.length == "brief"`` is its own gate beside the brevity request: with the brevity
     reader saying no, a brief length still closes it."""
-    from app.modules.chat import prompt_format
+    from app.modules.chat.prompt import prompt_format
 
     query = "how do I tie a tie in one sentence"
     monkeypatch.setattr(prompt_format, "is_brevity_request", lambda _text: False)

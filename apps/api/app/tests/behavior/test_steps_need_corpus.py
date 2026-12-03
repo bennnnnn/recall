@@ -6,8 +6,8 @@ that the set is whole, that its words no longer pick the card, and the measure.
 
 from __future__ import annotations
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
-from app.modules.chat.prompt_format import _style_format_hints
 from app.tests.behavior.steps_need_eval import Outcome, StepsTurn, load, rates
 
 TURNS = load()

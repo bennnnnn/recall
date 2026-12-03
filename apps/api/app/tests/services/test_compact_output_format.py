@@ -2,6 +2,7 @@
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     COMPACT_RESPONSE_FORMAT_HINT,
     FORMAT_CONTRACT,
@@ -11,7 +12,6 @@ from app.modules.chat.prompt_constants import (
     WRITING_LINE_HINT,
     is_bare_writing_line,
 )
-from app.modules.chat.prompt_format import _style_format_hints
 
 
 def test_compact_turn_skips_rich_format_pack():
@@ -643,9 +643,9 @@ def test_capabilities_overview_skips_email_draft_contract():
     ],
 )
 def test_career_updates_are_conversation_not_unsolicited_email_drafts(query):
+    from app.modules.chat.prompt.prompt_format import _style_format_hints
     from app.modules.chat.prompt_constants import NON_DRAFT_TURN_HINT
     from app.modules.chat.prompt_constants.writing import EMAIL_DRAFT_HINT
-    from app.modules.chat.prompt_format import _style_format_hints
     from app.modules.turn_reading.writing_kind import (
         is_email_or_message_request,
         writing_request_kind,
@@ -663,9 +663,9 @@ def test_career_updates_are_conversation_not_unsolicited_email_drafts(query):
 
 
 def test_explicit_google_outreach_request_still_gets_email_draft_contract():
+    from app.modules.chat.prompt.prompt_format import _style_format_hints
     from app.modules.chat.prompt_constants import NON_DRAFT_TURN_HINT
     from app.modules.chat.prompt_constants.writing import EMAIL_DRAFT_HINT
-    from app.modules.chat.prompt_format import _style_format_hints
 
     parts = _style_format_hints(
         query_text="Write an email to a Google recruiter about my software engineering experience",
@@ -677,13 +677,13 @@ def test_explicit_google_outreach_request_still_gets_email_draft_contract():
 
 
 def test_plain_career_disclosure_gets_short_conversation_contract():
+    from app.modules.chat.prompt.prompt_format import _style_format_hints
     from app.modules.chat.prompt_constants import (
         COPY_DELIVERABLE_HINT,
         FORMAT_CONTRACT,
         PERSONAL_DISCLOSURE_HINT,
         SHORT_RESPONSE_FORMAT_HINT,
     )
-    from app.modules.chat.prompt_format import _style_format_hints
     from app.modules.turn_reading.personal import is_personal_disclosure_turn
 
     query = "I work at Uber but I want to change to Google"

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import hashlib
 
-from app.modules.chat.prompt_leaks import _grams
-from app.modules.chat.prompt_rule_text import prompt_rule_text
+from app.modules.chat.prompt.prompt_leaks import _grams
+from app.modules.chat.prompt.prompt_rule_text import prompt_rule_text
 from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 
 # Distinct rule strings and the 4-grams within each: before ST-04 (main e4c784a5a), then with
@@ -187,8 +187,8 @@ _RULE_GRAMS_SHA = "765a62f2995e8df3"
 
 
 def _rules() -> list[str]:
-    from app.modules.chat.prompt_rule_text import _rule_sources, _source_rules, _strings
-    from app.modules.chat.prompt_subjects import SUBJECT_HINTS
+    from app.modules.chat.prompt.prompt_rule_text import _rule_sources, _source_rules, _strings
+    from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 
     rules = [rule for source in _rule_sources() for rule in _source_rules(source)]
     for hints in SUBJECT_HINTS.values():
@@ -222,7 +222,7 @@ def test_a_readers_word_list_is_still_a_rule() -> None:
 
 
 def test_a_reply_copying_the_chemistry_fence_hint_loses_it() -> None:
-    from app.modules.chat.prompt_leaks import _rule_grams, drop_prompt_leaks
+    from app.modules.chat.prompt.prompt_leaks import _rule_grams, drop_prompt_leaks
 
     reply = (
         "Ethanol is CH3CH2OH.\n\n"

@@ -16,7 +16,8 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     CODE_INK_REMINDER,
     FORMAT_CONTRACT,
@@ -26,7 +27,6 @@ from app.modules.chat.prompt_constants import (
     WALKTHROUGH_HINT,
 )
 from app.modules.chat.prompt_constants.coding import CODE_DEBUG_HINT, CODE_EXPLAIN_HINT
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.conversation import chats_repository, messages_repository
 from app.modules.math.reply_policy import MATH_INTENT_HINT
 from app.modules.turn_reading.coding import code_question_kind, has_code_syntax, is_programming_turn

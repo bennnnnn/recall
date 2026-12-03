@@ -780,7 +780,7 @@ art") and no server picture stands in for it; a data table in characters stays w
 frame (`+---+`, light, heavy, rounded or double box lines), any block whose rows hold words or
 numbers in two cells between bars. On a turn whose prompt asked the reply for a ```draw block,
 a sentence that names it ("the ```draw block", "the `draw` block", "this draw block") comes off
-(`chat/prompt_leaks.py`); never on another turn, and never when the user's own words speak of
+(`chat/prompt/prompt_leaks.py`); never on another turn, and never when the user's own words speak of
 a draw block or loop (p5.js and Processing have one), and "draw block diagrams" is English.
 
 The forces block's server forces are the arrows it draws, never the words beside them: a block

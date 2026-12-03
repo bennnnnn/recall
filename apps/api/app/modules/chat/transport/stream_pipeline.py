@@ -31,7 +31,7 @@ from app.modules.chat.finalize.finalize_registry import (
 from app.modules.chat.follow_up_read import followed_for_questions
 from app.modules.chat.late_photo import follow_late_photo
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
-from app.modules.chat.prompt_inject import conversation_turns
+from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
 from app.modules.chat.related.related_prompts import schedule_related_prompts
 from app.modules.chat.title_event import forget_announced, title_event

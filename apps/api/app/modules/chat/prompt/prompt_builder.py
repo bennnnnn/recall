@@ -15,18 +15,18 @@ from app.models.orm import Chat, User
 from app.modules.attachments import service as attachments_service
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.practice_asked import practice_questions
-from app.modules.chat.prompt_context import _load_context_blocks
-from app.modules.chat.prompt_inject import append_after_history, inject_before_last_user
-from app.modules.chat.prompt_memory import (
+from app.modules.chat.prompt.prompt_context import _load_context_blocks
+from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
+from app.modules.chat.prompt.prompt_memory import (
     apply_memory_command,
     is_work_turn,
     memory_saving_paused,
     memory_scope_for,
     recalls_shared_past,
 )
-from app.modules.chat.prompt_repeats import last_policy_parts, policies_once
-from app.modules.chat.prompt_rules import render_rules
-from app.modules.chat.prompt_sections import (
+from app.modules.chat.prompt.prompt_repeats import last_policy_parts, policies_once
+from app.modules.chat.prompt.prompt_rules import render_rules
+from app.modules.chat.prompt.prompt_sections import (
     CONTEXT_SECTIONS,
     NEARBY_CONTRACTS,
     STABLE_SECTIONS,
@@ -34,7 +34,7 @@ from app.modules.chat.prompt_sections import (
     PromptTurn,
     may_be_ordinary,
 )
-from app.modules.chat.prompt_window import (
+from app.modules.chat.prompt.prompt_window import (
     PromptWindow,
     history_messages,
     load_prompt_window,

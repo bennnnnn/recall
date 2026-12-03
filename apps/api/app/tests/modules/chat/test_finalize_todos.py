@@ -18,7 +18,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.finalize.finalize_todos import apply_todo_pass
-from app.modules.chat.prompt_window import strip_prompt_owned_fences
+from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.todos.chat_language import todo_screen_answer, todo_screen_line
 from app.tests.modules.chat.chat_test_support import turn_deps
