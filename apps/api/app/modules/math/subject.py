@@ -25,11 +25,11 @@ from app.modules.math.followup import (
     restated_math_problem,
 )
 from app.modules.math.reply_policy import MATH_REPLY_POLICY, math_prompt_hints
-from app.modules.math.tools.prompt import (
-    NOTHING_TO_GRAPH,
-    build_math_augmentation,
-    needs_symbolic_math,
-)
+from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
+
+# What the subject order (services/subjects/order) asks maths of a line: its cue, and the
+# two readers below.
+from app.modules.math.tools.prompt import needs_symbolic_math as needs_symbolic_math
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.modules.turn_reading.see_request import asks_to_see
 from app.services.graph_facts import GraphFactReader
@@ -395,6 +395,22 @@ class MathFormal:
         from app.modules.math import formal_read
 
         return await formal_read.formal_answer(question, settings)
+
+
+def curve_request(text: str) -> bool:
+    """A point of a stated curve asked ("h = 20t - 5t^2, find the maximum height"): maths'
+    calculus reads it, though physics' cue may claim the line."""
+    from app.modules.math.tools.school.curve_points import extract_curve_point_intent
+
+    return extract_curve_point_intent(text) is not None
+
+
+def names_chart_not_curve(text: str) -> bool:
+    """A chart of the user's own numbers, read with maths' intent (no curve in it)."""
+    from app.modules.math.tools.extract import extract_math_intent
+    from app.modules.turn_reading.chart import chart_names_no_curve
+
+    return chart_names_no_curve(text, extract_math_intent)
 
 
 @dataclass(frozen=True)

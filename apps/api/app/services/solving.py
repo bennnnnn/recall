@@ -27,14 +27,13 @@ from app.services.workout import GIVEN
 # use of KeyStep below is an annotation (`from __future__ import annotations`
 # makes them lazy strings), so no runtime import is needed at all.
 if TYPE_CHECKING:
-    from app.modules.math.response_intent import MathResponseIntent
+    from app.modules.math import KeyStep, MathResponseIntent
     from app.modules.math.schemas import (
         GeometryRequest,
         MathImageExtract,
         NewtonMethodInput,
         NewtonMethodResult,
     )
-    from app.modules.math.solve.key_steps import KeyStep
     from app.modules.physics.schemas import PhysicsIntent
     from app.modules.physics.schemas.symbolic import SymbolicPhysicsRequest
 
