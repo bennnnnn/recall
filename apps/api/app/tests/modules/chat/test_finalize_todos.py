@@ -8,6 +8,7 @@ to-do was set, changed or will fire; when one goes, the line and button follow.
 
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any, cast
@@ -17,6 +18,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_todos import apply_todo_pass
 from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.turn_prep.context import StreamContext
@@ -40,8 +42,13 @@ def _deps(read_back: AsyncMock | None = None) -> Any:
     return turn_deps(session_factory=_session, todos=SimpleNamespace(read_back=reads))
 
 
-def _ctx(message: str, locale: str = "en", prior_reply: str | None = None) -> StreamContext:
-    """The turn, with the reply before it when given."""
+def _ctx(
+    message: str,
+    locale: str = "en",
+    prior_reply: str | None = None,
+    read: TurnDecision | None = None,
+) -> StreamContext:
+    """The turn, with the reply before it and the turn's read when given."""
     earlier = [{"role": "user", "content": "hi"}, {"role": "assistant", "content": prior_reply}]
     return cast(
         StreamContext,
@@ -52,12 +59,23 @@ def _ctx(message: str, locale: str = "en", prior_reply: str | None = None) -> St
             user_timezone="Africa/Nairobi",
             user_message_content=message,
             stored_user_message=None,
+            live_read=_settled(read) if read is not None else None,
             prompt_messages=[
                 *(earlier if prior_reply else []),
                 {"role": "user", "content": message},
             ],
         ),
     )
+
+
+def _settled(read: TurnDecision) -> asyncio.Future[TurnDecision | None]:
+    future: asyncio.Future[TurnDecision | None] = asyncio.get_running_loop().create_future()
+    future.set_result(read)
+    return future
+
+
+def _read(*, todos: bool | None) -> TurnDecision:
+    return TurnDecision(live=False, subject="everyday", todos=todos)
 
 
 async def _pass(message: str, reply: str, **kwargs: Any) -> str:
@@ -74,6 +92,66 @@ async def test_a_read_is_answered_from_the_saved_rows() -> None:
     assert out == "Call mom — Tuesday, Oct 20, 6:00 PM."
     read_back.assert_awaited_once()
     assert read_back.call_args.args[2] == "Africa/Nairobi"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "message",
+    [
+        # 500-turn chat test, 2026-12-03: each went to the model, which said it could not see
+        # the list, or listed an item it made up from the chat.
+        "oh ok. whats on my to do list rn",
+        "do i have anything on my to do list",
+        "ok cool. totally different, whats on my to do list this week",
+        "the exam is saturday not friday lmao. whatever its fine. whats on my to do list rn",
+        "¿qué tengo en mi lista de tareas?",
+    ],
+)
+async def test_a_read_the_turns_read_calls_one_is_answered_from_the_rows(message: str) -> None:
+    read_back = AsyncMock(return_value="Nothing scheduled.")
+    out = await _pass(
+        message, "I can't see your To-do list here.", deps=_deps(read_back), read=_read(todos=True)
+    )
+    assert out == "Nothing scheduled."
+    read_back.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_read_says_when_a_list_word_asks_nothing_saved() -> None:
+    """The word rules would read "what's scheduled for tomorrow" back; a read that calls it no
+    question about the list leaves the reply."""
+    read_back = AsyncMock(return_value="Nothing scheduled.")
+    reply = "Your physics test is tomorrow, per what you said."
+    out = await _pass(
+        "whats scheduled for tomorrow", reply, deps=_deps(read_back), read=_read(todos=False)
+    )
+    assert out == reply
+    read_back.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_with_no_answer_from_the_read_the_word_rules_read_the_list() -> None:
+    read_back = AsyncMock(return_value="Nothing scheduled.")
+    out = await _pass("what are my todos", "x", deps=_deps(read_back), read=_read(todos=None))
+    assert out == "Nothing scheduled."
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # daniel#108 and #109: the fence opened mid-line, and the close-fences pass's stray one
+        # after it; the phone showed no button.
+        "You can add that in To-do — Monday morning, call Mateo's pediatrician about the "
+        "allergy referral. ```todo_link\n```\n```",
+        "Ah, sorry about that — here it is again. ```todo_link\n```\n```",
+    ],
+)
+async def test_a_broken_button_the_model_wrote_is_the_servers_own(reply: str) -> None:
+    out = await _pass("ok thanks. can you remind me to call his pediatrician monday morning", reply)
+    assert out.endswith(f"\n\n{_LINK}")
+    assert out.count("```") == 2
+    assert out.split("\n\n")[0] == reply.split(" ```")[0]
 
 
 @pytest.mark.asyncio

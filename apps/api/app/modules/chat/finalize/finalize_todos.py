@@ -4,7 +4,13 @@ Chat reads to-dos and never writes them (owner, 2026-11-27): reminders and to-do
 added and changed in the To-do screen. So:
 
 - a question about what is saved ("what's on my to-do list?") is answered from the saved
-  rows, never the model's list (``todos.read_back``);
+  rows, never the model's list (``todos.read_back``): the turn's read says which message only
+  asks that, in any words or language (``decider_read.TODOS_QUESTION``), and the word rules
+  decide when it has no answer. "whats on my to do list rn" went to the model, which said it
+  could not see the list, or listed an item made up from the chat (2026-12-03);
+- a ```todo_link button the model wrote, whole or broken ("…the allergy referral.
+  ```todo_link" opened mid-line, the phone showing a stray fence), is the server's own,
+  once, on its own lines at the end;
 - a reply's old ```reminder card goes, and the server's line and the Open To-do button
   follow what is left; a ```todo_link button the model wrote stays with its own line;
 - every reply is kept, less any sentence saying a reminder or to-do was set,
@@ -20,12 +26,15 @@ A request the server reads before the model (``todos.todo_screen_reply``) never 
 from __future__ import annotations
 
 import logging
+import re
 
+from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules import todos as todos_service
 from app.modules.chat.remember_reply import without_remember_turn_claims
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import StreamContext
+from app.modules.chat.turn_trace import note_prompt_rule
 from app.services.prompt_safety import said_by_user
 from app.services.subject_scan import without_photo_reading
 from app.services.text.md_fence_scan import iter_fences, strip_closed_fences
@@ -56,13 +65,41 @@ async def apply_todo_pass(
     """
     try:
         message = own_words(ctx)
-        if todos_service.asks_to_read_reminders(message):
+        if _asks_what_is_saved(ctx, message):
             return await _read_back(deps, ctx)
-        text = without_remember_turn_claims(message, ctx.user, text)
+        text = without_remember_turn_claims(message, ctx.user, _with_one_button(text))
         return _without_changes(text, ctx, message)
     except Exception:
         logger.exception("To-do pass failed; keeping the finished reply")
         return text
+
+
+def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
+    """The turn's read says the message only asks what the saved to-dos hold; with no answer
+    from it, the word rules say (``todos.asks_to_read_reminders``)."""
+    read = settled_result(getattr(ctx, "live_read", None))
+    if read is not None and read.todos is not None:
+        if read.todos:
+            note_prompt_rule("read.todos")
+        return read.todos is True
+    return todos_service.asks_to_read_reminders(message)
+
+
+# A ```todo_link fence however the model wrote it: opened mid-line, closed, and the stray
+# fence the close-fences pass added at the reply's end after a broken one.
+_MODEL_BUTTON = re.compile(
+    rf"[ \t]*```{_TODO_LINK}[ \t]*\n?(?:[ \t]*```[ \t]*(?:\n|$))?(?:\s*```\s*$)?"
+)
+
+
+def _with_one_button(text: str) -> str:
+    """The reply with the model's ```todo_link fences, whole or broken, as one button at its
+    end on lines of its own; a reply without one as it was."""
+    if f"```{_TODO_LINK}" not in text:
+        return text
+    kept = re.sub(r"\n{3,}", "\n\n", _MODEL_BUTTON.sub("\n", text)).strip()
+    button = f"```{_TODO_LINK}\n```"
+    return f"{kept}\n\n{button}" if kept else button
 
 
 def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
