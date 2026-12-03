@@ -36,6 +36,7 @@ from app.services.part.answer_cards import (
     count_cards,
 )
 from app.services.part.answer_cards import PART_ANSWER_HEADING as _PART_ANSWER
+from app.services.question_parts import PART_LETTER
 
 # A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
 _RESTATED = re.compile(
@@ -44,8 +45,6 @@ _RESTATED = re.compile(
 )
 
 
-# One request's own Answer heading in a reply set out by request (``### Image position`` …
-# ``**Answer**``, ``prompt_constants.multi_part``): a part's, when there are two or more.
 # Where a part's answer section ends: a rule, a heading, or the next part's Answer.
 _SECTION_BREAK = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|#{1,4}\s|\*\*[^*]+\*\*\s*$)")
 
@@ -85,7 +84,7 @@ def _answer_end(lines: list[str], start: int) -> int:
 # A bold line that states an answer ("**4 Fe + 3 O2 -> 2 Fe2O3**", "**14.3 g**"), not one
 # that opens the next part ("**(b) Moles**").
 _STATES_ANSWER = re.compile(r"[=→>]|\d")
-_OPENS_PART = re.compile(r"^\s*(?:#{1,4}\s|\*\*\s*\(?[a-h][).])")
+_OPENS_PART = re.compile(rf"^\s*(?:#{{1,4}}\s|\*\*\s*\(?{PART_LETTER}[).])")
 
 
 def _through_end(lines: list[str], start: int) -> int:

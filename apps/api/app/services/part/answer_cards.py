@@ -31,7 +31,9 @@ ANSWER_CLOSE = r":?\*\*:?"
 PART_ANSWER_HEADING = re.compile(
     rf"^\s*{ANSWER_HASHES}{ANSWER_BOLD} \((?P<letter>{PART_LETTER})\){ANSWER_CLOSE}\s*$"
 )
-# "**Answer**", "## **Answer:**": the Answer heading of no part, on a line of its own.
+# "**Answer**", "## **Answer:**": the Answer heading of no part, on a line of its own. In a
+# reply set out by request (``### Image position`` … ``**Answer**``,
+# ``prompt_constants.multi_part``) it is one request's own, a part's when there are two or more.
 SECTION_ANSWER_HEADING = re.compile(rf"^\s*{ANSWER_HASHES}{ANSWER_BOLD}{ANSWER_CLOSE}\s*$")
 _SECTION_HEADING = "**Answer**"
 # "(a) …", "a) …", "**(a)** …", "- (a) …": one part's answer on a line of its own.

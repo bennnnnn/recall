@@ -75,7 +75,7 @@ _EVERYWHERE = frozenset({0.0, 1.0, 2.0, 10.0})
 # A part's label at a piece's start: "**a) Initial velocity**", "**(c) Time to stop**",
 # "**Part (b): …", "### (c) …".
 _PART_LABEL = re.compile(
-    r"^\s*(?:#{1,4}\s+)?(?:\*\*)?\s*(?:part\s+)?\(?(?P<letter>[a-h])\)(?=[\s.:*])", re.I
+    rf"^\s*(?:#{{1,4}}\s+)?(?:\*\*)?\s*(?:part\s+)?\(?(?P<letter>{PART_LETTER})\)(?=[\s.:*])", re.I
 )
 # A part's letter in the layout's own headings: "**(a) Initial velocity**", "**Answer (b)**".
 _LAYOUT_LETTER = re.compile(rf"\*\*(?:{ANSWER}\s+)?\((?P<letter>{PART_LETTER})\)")
