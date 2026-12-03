@@ -26,6 +26,7 @@ from fractions import Fraction
 from typing import TYPE_CHECKING
 
 from app.modules.chat.card_decimals import with_asked_decimals
+from app.modules.chat.card_intervals import interval_cards
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.formal_lines import server_valued
@@ -48,6 +49,7 @@ from app.services.answer_fence import (
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
 )
+from app.services.answer_form import asks_interval
 from app.services.rounding_rule import (
     PLACES,
     RULE,
@@ -76,14 +78,16 @@ def format_card_numbers(state: FinalizeState) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
     data) keeps them, unless the question asks for another."""
-    asked = asked_precision(state.ctx.user_message_content or "")
+    question = state.ctx.user_message_content or ""
+    text = interval_cards(state.text) if asks_interval(question) else state.text
+    asked = asked_precision(question)
     verified = state.ctx.verified_subject
     # Only a physics solve says its data's figures; chemistry's checked card keeps its own
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(state.text, precision, model_cards=not laid_out)
+        return card_numbers(text, precision, model_cards=not laid_out)
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
     # known by its numbers. The model's own card there follows the rule.
     unchecked: frozenset[str] = frozenset()
@@ -92,7 +96,7 @@ def format_card_numbers(state: FinalizeState) -> str:
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(state.text, precision, keep_checked=True, solver_numbers=unchecked)
+    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked)
 
 
 def card_numbers(
@@ -347,7 +351,8 @@ def _listed_shown(body: str, above: str, precision: Precision, *, model: bool = 
     headers, value = answer_header_and_value(body)
     if not value or "\n" in value or CHEMISTRY_NOTATION_LINE in headers or _KEPT.search(value):
         return None
-    if not listed_values(_without_label(value)):
+    bare = _without_label(value)
+    if not listed_values(bare, named=bare != value):
         return None
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
     pieces, at = [], 0
@@ -376,16 +381,24 @@ _LABEL = re.compile(
 )
 
 
+_BETWEEN_VALUES = re.compile(r"([,;])")
+
+
 def _without_label(value: str) -> str:
-    """The card's value without the name it gives it: "\\vec{a} = 0.298\\hat{i} m/s²" lists
-    one vector, as its value alone does."""
-    return _LABEL.sub("", value, count=1)
+    """The card's values without the names it gives them: "\\vec{a} = 0.298\\hat{i} m/s²"
+    lists one vector, as its value alone does, and "\\bar{x} = 6.22222,\\quad \\text{median}
+    = 6" a mean and a median (maths QA round 2: a statistics card kept 6.22222)."""
+    pieces = _BETWEEN_VALUES.split(value)
+    return "".join(
+        piece if at % 2 else _LABEL.sub("", piece.lstrip(), count=1)
+        for at, piece in enumerate(pieces)
+    )
 
 
 def _number_shown(match: re.Match[str], number: Number, precision: Precision) -> str:
     """The number by the rule; a whole number with no unit written in full stays whole at
     any size: 2^40 is 1099511627776, an exact answer, not 1.10 x 10^12 (review)."""
-    if number.places == 0 and not number.unit and power_of(match) is None:
+    if number.places == 0 and not number.unit and power_of(match) is None and not precision.power:
         return str(abs(int(number.value)))
     return number_latex(abs(number.value), precision)
 
