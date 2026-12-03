@@ -33,6 +33,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.generic_closer import drop_generic_closer
+from app.modules.chat.working_numbers import half_last_place
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.closing_summary import is_one_line_summary
 from app.services.md_fence_scan import iter_fences
@@ -124,7 +125,7 @@ class _Held:
         value = float(written)
         if abs(value) in _EVERYWHERE:
             return True
-        step = 0.5 * 10 ** -len(written.partition(".")[2])
+        step = half_last_place(len(written.partition(".")[2]))
         return any(abs(value - held) <= max(step, 0.005 * abs(held)) for held in self._values)
 
 

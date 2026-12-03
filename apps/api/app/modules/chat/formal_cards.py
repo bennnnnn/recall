@@ -29,6 +29,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from app.modules.chat.card_walk import answer_cards, is_card
+from app.modules.chat.working_numbers import half_last_place
 from app.services.answer_check import read_verified_value
 from app.services.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
@@ -370,7 +371,7 @@ def _card_label(body: str) -> str:
 def _asked_slack(card: ReplyCard, asked: Precision) -> float:
     """The rounding the question asked of the card's value."""
     if asked.places >= 0:
-        return 0.5 * 10.0**-asked.places
+        return half_last_place(asked.places)
     if asked.figures > 0 and card.value:
         return 0.5 * 10.0 ** (math.floor(math.log10(abs(card.value))) - asked.figures + 1)
     return 0.0
@@ -384,7 +385,7 @@ def _rounding(card: ReplyCard) -> float:
     # A card in powers of ten has places below 0: 1.5 x 10^6 is to the hundred thousand.
     shown = f"{abs(card.value):.{max(card.places, 0)}f}".replace(".", "")
     digits = shown.lstrip("0").rstrip("0") if card.places < 0 else shown.lstrip("0")
-    return 0.5 * 10.0**-card.places if len(digits) >= 2 else 0.0
+    return half_last_place(card.places) if len(digits) >= 2 else 0.0
 
 
 def _in_unit_if_pure(quantity: Any, unit: str) -> list[float]:
@@ -608,7 +609,7 @@ def _exact_slack(card: ReplyCard, asked: Precision) -> float:
     if asked_slack:
         return asked_slack
     places = card.places if card.places is not None else 0
-    own = 0.5 * 10.0**-places if places >= 2 else 0.0
+    own = half_last_place(places) if places >= 2 else 0.0
     return max(own, 1e-9 * max(1.0, abs(card.value)))
 
 
