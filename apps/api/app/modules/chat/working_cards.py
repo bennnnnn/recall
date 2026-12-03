@@ -246,7 +246,7 @@ def closing_end(text: str, after: int) -> int:
 
 
 # A line that is no sentence of the closing summary: a table row, a heading, a quote.
-_NOT_PROSE = ("|", "#", ">")
+NOT_PROSE = ("|", "#", ">")
 
 
 def said_again(closing: str, wrong: re.Pattern[str], said: str, *, dropped: bool) -> str:
@@ -255,7 +255,7 @@ def said_again(closing: str, wrong: re.Pattern[str], said: str, *, dropped: bool
     lines saying it go. A table row, a heading or a quote is left as written (review, #2536)."""
     lines: list[str] = []
     for line in closing.split("\n"):
-        if line.lstrip().startswith(_NOT_PROSE) or not wrong.search(line):
+        if line.lstrip().startswith(NOT_PROSE) or not wrong.search(line):
             lines.append(line)
         elif not dropped:
             lines.append(wrong.sub(said, line))

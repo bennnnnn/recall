@@ -151,6 +151,12 @@ chemistry. The mobile app renders the result; it does not solve chemistry on-dev
    rounds ends on that rounding (`m = 29.22 g ≈ 29 g`, `chat/rounded_end.py`, 2026-11-23).
 5. **Finalize** (`fence.py`) — a verified result drops model answer, scene, and
    structure fences and appends the solver's copies (the card marked `verified: true`).
+   A reply in parts gets the card under the one part that states it, never the last
+   part's heading, its picture after that part, and each other part a card of its own
+   without the check (`part_card.py` over the shared `services/part/part_cards.py`, as
+   physics lands its parts; walkthrough B4, 2026-12-02: the balanced equation sat under
+   the grams part, whose 14.3 g had no card). An equation card is stated by a part whose
+   equation has its species and coefficients, however written.
    Prose whose own final value differs at its own precision (`pH = 1.00` against `2.00`; `44 g/mol` agrees with 44.01) keeps it, in a card
    with no check and no solver picture: the model was shown the verified result, so the
    two read the question differently (as in maths and physics, `math/fence_conflict.py`;
