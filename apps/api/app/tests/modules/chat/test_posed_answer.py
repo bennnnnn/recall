@@ -11,6 +11,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.posed_answer import note_the_posed_key, posed_maths, problem_of
 from app.modules.chat.turn_prep.augment import picks_a_card_option
 
@@ -32,6 +33,10 @@ _VECTORS = (
     'A − B?", "options": ["(5, −3)", "(7, 7)", "(5, 3)", "(−5, 3)"], "answer": 0, '
     '"explanation": "Subtract component by component: 6 - 1 = 5 and 2 - 5 = -3."}\n```\n'
 )
+
+
+def _read(follow: str, subject: str = "maths") -> TurnDecision:
+    return TurnDecision.model_validate({"live": False, "subject": subject, "follow": follow})
 
 
 def _row(role: str, content: str) -> Any:
@@ -67,7 +72,7 @@ def test_the_posed_question_is_the_last_paragraphs_maths() -> None:
 
 async def test_an_answer_to_a_posed_integral_is_graded_against_the_servers_solve() -> None:
     ctx = _ctx(_QUESTION_2, _ANSWER_2)
-    await note_the_posed_key(ctx, _settings(), SimpleNamespace(follow="answer", subject="maths"))
+    await note_the_posed_key(ctx, _settings(), _read("answer"))
     [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
     assert "- \\frac{2 \\ln\\left|x + 1\\right|}{3}" in note
     assert ctx.prompt_messages[-1]["content"] == _ANSWER_2
@@ -81,15 +86,15 @@ async def test_working_read_as_a_solve_gets_the_key_too() -> None:
         "$\\int \\frac{\\sqrt{9 - x^{2}}}{x^{2}}\\,dx$. Give your final answer in terms of $x$."
     )
     ctx = _ctx(reply, "so -sqrt(9-x^2)/x + arcsin(x/3) + C")
-    await note_the_posed_key(ctx, _settings(), SimpleNamespace(follow="solve", subject="maths"))
+    await note_the_posed_key(ctx, _settings(), _read("solve"))
     [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
     assert "- \\arcsin" in note
 
 
 async def test_no_key_for_a_message_that_answers_nothing_posed() -> None:
     for read in (
-        SimpleNamespace(follow="explain", subject="maths"),
-        SimpleNamespace(follow="answer", subject="everyday"),
+        _read("explain"),
+        _read("answer", "everyday"),
     ):
         ctx = _ctx(_QUESTION_2, "why partial fractions?")
         await note_the_posed_key(ctx, _settings(), read)
