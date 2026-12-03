@@ -104,7 +104,6 @@ async def test_a_read_is_answered_from_the_saved_rows() -> None:
         "do i have anything on my to do list",
         "ok cool. totally different, whats on my to do list this week",
         "the exam is saturday not friday lmao. whatever its fine. whats on my to do list rn",
-        "¿qué tengo en mi lista de tareas?",
     ],
 )
 async def test_a_read_the_turns_read_calls_one_is_answered_from_the_rows(message: str) -> None:
@@ -114,6 +113,21 @@ async def test_a_read_the_turns_read_calls_one_is_answered_from_the_rows(message
     )
     assert out == "Nothing scheduled."
     read_back.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("message", "locale"),
+    [("¿qué tengo en mi lista de tareas?", "es"), ("что у меня в списке задач?", "en")],
+)
+async def test_a_list_question_in_another_language_is_the_models(message: str, locale: str) -> None:
+    """The rows are read back in English (review of #2759): the model answers in the user's
+    language, from the list in its prompt."""
+    read_back = AsyncMock(return_value="Nothing scheduled.")
+    reply = "Tu lista de tareas está vacía."
+    out = await _pass(message, reply, deps=_deps(read_back), locale=locale, read=_read(todos=True))
+    assert out == reply
+    read_back.assert_not_awaited()
 
 
 @pytest.mark.asyncio

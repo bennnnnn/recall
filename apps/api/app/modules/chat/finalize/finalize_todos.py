@@ -77,13 +77,16 @@ async def apply_todo_pass(
 
 def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
     """The turn's read says the message only asks what the saved to-dos hold; with no answer
-    from it, the word rules say (``todos.asks_to_read_reminders``)."""
+    from it, the word rules say (``todos.asks_to_read_reminders``). The rows are read back in
+    English: a question in another language ("¿qué tengo en mi lista de tareas?") is the
+    model's to answer in it, from the list in its prompt (review of #2759)."""
     read = settled_result(getattr(ctx, "live_read", None))
-    if read is not None and read.todos is not None:
-        if read.todos:
-            note_prompt_rule("read.todos")
-        return read.todos is True
-    return todos_service.asks_to_read_reminders(message)
+    if read is None or read.todos is None:
+        return todos_service.asks_to_read_reminders(message)
+    if not read.todos or _answer_language(ctx, message) not in {None, "en"}:
+        return False
+    note_prompt_rule("read.todos")
+    return True
 
 
 # What is left of a ```todo_link fence once its closed ones are gone: one opened mid-line or
@@ -126,11 +129,14 @@ def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
 
 
 def _answer(ctx: StreamContext, message: str) -> str:
+    return todos_service.todo_screen_answer(_answer_language(ctx, message))
+
+
+def _answer_language(ctx: StreamContext, message: str) -> str | None:
     locale = ctx.user.locale if ctx.user else None
-    language = todos_service.answer_language(
+    return todos_service.answer_language(
         message, prior_user=_prior_text(ctx, "user"), locale=locale
     )
-    return todos_service.todo_screen_answer(language)
 
 
 async def _read_back(deps: ChatTurnDeps, ctx: StreamContext) -> str:

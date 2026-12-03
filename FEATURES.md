@@ -1393,7 +1393,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   language (“whats on my to do list rn”, “do i have anything on my to do list”), is answered
   from the saved rows, never the model's list: the turn's read says which
   (`chat/decision/decider_read.TODOS_QUESTION`, asked in the layout call), the word rules
-  (`todos/read_asks.py`) only when it has no answer (`todos/reading.py`). A loaded list that
+  (`todos/read_asks.py`) only when it has no answer (`todos/reading.py`). The rows read back
+  in English, so a question in another language is the model's, from the list in its prompt
+  (“¿qué tengo en mi lista de tareas?”). A loaded list that
   is empty says so in the prompt, so the model never says it can't see it. A request to add or
   change one (“remind me to call mom”, “add milk to my list”, “set an alarm for 7”,
   “recuérdame…”, “напомни…”, “አስታውሰኝ”) gets the server's own reply, no model call: one line in
