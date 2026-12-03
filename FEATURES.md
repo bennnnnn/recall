@@ -570,11 +570,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `ε = ΔL/L`, `E = σ/ε`, shear modulus, bulk modulus, and Poisson's ratio) and **modern** (`E = hf` or `hc/λ`, de Broglie, half-life,
   `E = mc²`).
   **What it refuses is the design.** An unstated collision type, a 2D collision,
-  a convex mirror's image (the sign conventions disagree), an absolute temperature
+  a convex mirror's image asked alone (the sign conventions disagree; asked with its size it
+  is answered as sizes with the side and nature in words), an absolute temperature
   written as bare "degrees" (27 °C and 27 K differ elevenfold), efficiency from
   two temperatures (that is Carnot), a Doppler question with no stated
   direction, a price ("find the cost"), a magnification from a virtual image's
-  distance, a moment of inertia for a "wheel" (the shape *is* the answer), a
+  distance asked alone, a moment of inertia for a "wheel" (the shape *is* the answer), a
   planet described but not named, buoyancy without a submerged volume, a
   Bernoulli question with neither horizontal flow nor both heights, an adiabatic
   process with no gamma, a Kirchhoff loop that is not one battery plus

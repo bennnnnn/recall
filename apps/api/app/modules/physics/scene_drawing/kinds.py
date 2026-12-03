@@ -198,7 +198,7 @@ SCENES: dict[str, SceneKind] = {
             "object_height": Part("", _LENGTH, required=False),
         },
         _solved("optics", "image_distance"),
-        reads=frozenset({"image_distance"}),
+        reads=frozenset({"image_distance", "image_place_and_size"}),
         ask="Where is the image formed?",
         setup=("focal", "d_obj"),
     ),

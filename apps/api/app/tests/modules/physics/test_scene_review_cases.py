@@ -890,6 +890,8 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
         {"scene": "lens", "values": {"focal_length": "10 cm", "object_distance": "30 cm"}},
         True,
     ),
+    # The image's place and height asked together are now read (``optics_image``, physics
+    # QA round 2): its lens is drawn, the real image 60 cm beyond it.
     (
         "A 4 cm tall object is 20 cm from a converging lens with a focal length of 15 cm. Find the image distance and height.",
         {
@@ -900,7 +902,7 @@ _CASES: list[tuple[str, dict[str, Any], bool]] = [
                 "object_height": "4 cm",
             },
         },
-        False,
+        True,
     ),
     (
         "A converging lens has a focal length of 12 cm. An object is placed 36 cm from the lens. Where is the image?",

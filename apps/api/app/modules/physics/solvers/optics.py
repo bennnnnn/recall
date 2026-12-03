@@ -10,6 +10,7 @@ from dataclasses import replace
 
 from app.modules.physics.constants import SPEED_OF_LIGHT
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.optics_image import solve_image_place_and_size
 from app.modules.physics.solvers.optics_scenes import optics_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.modules.physics.solvers.si import params_in_si
@@ -341,4 +342,5 @@ _OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult
     "refractive_index": _refractive_index,
     "magnification": _magnification,
     "image_distance": _image_distance,
+    "image_place_and_size": solve_image_place_and_size,
 }
