@@ -9,6 +9,11 @@ certain: it says so and offers to look it up, and "yes" to that offer searches. 
 to say it may be out of date, Claude Haiku wrote "I can't check live rankings from here" and
 "Let me check the current list for you" with no list after it (2026-11-11): both untrue, since
 the app searches. The rule names them.
+
+A specific detail is the same class (2026-12-03): a third co-author was invented for a
+real book (aisha#23), a podcast's host was made up and then a career for the real one
+(aisha#87, #88), and "is The Pulse actually Mass General Brigham? I thought it was Philly
+public radio" got "your memory is mixing it up" when the user was right (aisha#25).
 """
 
 FACT_GROUNDING_HINT = (
@@ -20,7 +25,10 @@ FACT_GROUNDING_HINT = (
     "it up when they say yes. Settled facts (a capital, a formula, history), ideas, plans "
     "and advice get no disclaimer. On a public figure or contested event, say what is "
     "documented and what is disputed, even-handedly; never say a well-known figure is not "
-    "in your memory."
+    "in your memory. A specific you are not sure of (who wrote, hosts or founded something, "
+    "a co-author, a date, a figure) is left out or said as a guess, never made up. Told "
+    "you have one wrong, never insist without a source: check it in the web results or "
+    "with web_search when you can, else say they may be right."
 )
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,
