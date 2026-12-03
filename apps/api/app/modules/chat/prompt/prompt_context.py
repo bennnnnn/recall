@@ -22,6 +22,7 @@ from app.modules.chat.context_window import (
     messages_within_token_budget,
     unsummarized_gap_bounds,
 )
+from app.modules.chat.decision.self_read import asks_about_self
 from app.modules.conversation import history as conversation_history
 from app.modules.conversation import history_rag as chat_history_rag_service
 from app.modules.turn_reading.routing import is_broad_self_question
@@ -86,6 +87,8 @@ class _PromptContextBlocks:
     # The memory sections the prompt drew on, for the turn's ``done``.
     recalled: int = 0
     memory_hints: list[str] = field(default_factory=list)
+    # The turn's read says the line asks what Recall knows about the user: every fact loaded.
+    about_self: bool = False
 
 
 @dataclass
@@ -106,6 +109,10 @@ class _ContextReads:
     client_timezone: str | None
     memory_scope: MemoryScope
     history_rag: bool
+    # Set by ``memory_block`` when the self read turned the turn's scope to every fact, with
+    # the past-chat embed it reads then.
+    about_self: bool = False
+    self_history_vec: list[float] | None = None
 
     @cached_property
     def db_slots(self) -> asyncio.Semaphore:
@@ -146,6 +153,36 @@ class _ContextReads:
             )
 
     async def memory_block(self) -> str:
+        """The turn's saved facts; every one of them when the self read says the line asks
+        what Recall knows about the user, whatever its words (``self_read``). A store read
+        whole already holds them all, and a programming turn's scope is its own."""
+        block = await self._scoped_memory(self.memory_scope)
+        report = self.memory_report
+        if (
+            self.memory_scope in ("self", "work")
+            or report.whole_store
+            or report.status == "unavailable"
+            or not await asks_about_self(self.settings)
+        ):
+            return block
+        self.about_self = True
+        self.memory_report = memory_service.MemoryLoadReport()
+        block, self.self_history_vec = await gather_or_cancel(
+            self._scoped_memory("self"), self._self_history_embed()
+        )
+        return block
+
+    async def _self_history_embed(self) -> list[float] | None:
+        """The past chats a phrase-rule self question reads, for the self read's yes too: the
+        same question gets the same context, whichever caught it (review of #2763). A turn
+        that planned its own history read has it from the gather."""
+        if self.history_rag:
+            return None
+        return await chat_history_rag_service.embed_query_for_prompt(
+            self.settings, user_id=self.user.id, query=_BROAD_SELF_HISTORY_QUERY
+        )
+
+    async def _scoped_memory(self, scope: MemoryScope) -> str:
         async with self.db_slots, SessionLocal() as s:
             return await memory_service.get_memory_block(
                 s,
@@ -153,7 +190,7 @@ class _ContextReads:
                 self.settings,
                 query_text=self.query_text,
                 exclude_sensitive=memory_service.exclude_sensitive_for_query(self.query_text),
-                scope=self.memory_scope,
+                scope=scope,
                 report=self.memory_report,
             )
 
@@ -218,7 +255,7 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _Promp
     )
     # "What do you know about me" lists every fact, and a store read whole stays whole: the
     # block's own budget, not the slim one.
-    whole = reads.memory_scope == "self" or reads.memory_report.whole_store
+    whole = reads.memory_scope == "self" or reads.about_self or reads.memory_report.whole_store
     capped = memory_block if whole else _cap_slim_memory_block(memory_block)
     return _PromptContextBlocks(
         memory_block=capped,
@@ -226,8 +263,9 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _Promp
         recent_all=recent_all,
         attachment_rag_block="",
         chat=chat,
-        history_rag_query_vec=history_rag_query_vec,
+        history_rag_query_vec=history_rag_query_vec or reads.self_history_vec,
         memory_status=reads.memory_report.status,
+        about_self=reads.about_self,
     )
 
 
@@ -254,10 +292,11 @@ async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContex
         recent_all=recent_all,
         attachment_rag_block=attachment_rag_block,
         chat=chat,
-        history_rag_query_vec=history_rag_query_vec,
+        history_rag_query_vec=history_rag_query_vec or reads.self_history_vec,
         memory_status=reads.memory_report.status,
         recalled=len(hints),
         memory_hints=hints[:3],
+        about_self=reads.about_self,
     )
 
 
