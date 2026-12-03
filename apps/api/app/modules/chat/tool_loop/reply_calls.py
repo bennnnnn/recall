@@ -237,6 +237,11 @@ async def answer_into_turn(
         ctx.search_sources = answered.search_hits
 
 
+# The longest the search waits for a query the read is still writing: the read's own budget
+# ends it sooner (``turn_decision._text_read``); this bounds it if that budget grows.
+_LATE_QUERY_SECONDS = 2.0
+
+
 async def search_the_live_read(
     settings: Settings,
     redis: Redis,
@@ -264,7 +269,10 @@ async def search_the_live_read(
         # to a place the chat had named on about one turn in twelve (2026-11-09).
         ctx.reply_tools = _without_search(ctx.reply_tools)
         return read
-    if not read.query.strip():
+    # A query still being written when the read came back is waited for: it is written
+    # within the read's own budget, sooner than the reply's model writes and searches one.
+    written = read if read.query.strip() else await read.late_query(_LATE_QUERY_SECONDS)
+    if written is None:
         ctx.reply_requires = REPLY_TOOL
         return read
     call = {
@@ -272,7 +280,7 @@ async def search_the_live_read(
         "type": "function",
         "function": {
             "name": REPLY_TOOL,
-            "arguments": json.dumps({"query": read.query.strip()}),
+            "arguments": json.dumps({"query": written.query.strip(), "recent": written.recent}),
         },
     }
     before = ctx.prompt_messages
