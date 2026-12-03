@@ -284,3 +284,21 @@ async def test_a_failure_keeps_the_finished_reply() -> None:
 def test_an_old_card_reaches_the_model_as_the_todo_line() -> None:
     card = '```reminder_proposal\n{"proposal_id": "p1", "items": []}\n```'
     assert strip_prompt_owned_fences(f"Sure.\n\n{card}") == f"Sure.\n\n{todo_screen_line('en')}"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reply", "kept"),
+    [
+        # Review of #2759: a closed fence with a label in it, and one closed on its own line.
+        ("You can do it in To-do.\n```todo_link\nOpen To-do\n```\nAnything else?", None),
+        ("Tap ```todo_link``` to open it.", "Tap to open it."),
+    ],
+)
+async def test_any_button_the_model_wrote_goes_whole(reply: str, kept: str | None) -> None:
+    out = await _pass("ok thanks. can you remind me to call his pediatrician monday morning", reply)
+    assert out.endswith(f"\n\n{_LINK}")
+    assert out.count("```") == 2
+    assert "Open To-do" not in out
+    if kept is not None:
+        assert out.startswith(kept)

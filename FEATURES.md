@@ -1389,8 +1389,12 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the To-do line. Never offer it back.
 - ✅ **Chat and live talk only read to-dos** — in every language. A question about the list
   loads it into the prompt (“what's on my list today?”, “when is my dentist appointment?”,
-  “¿qué tengo hoy?”), and a plain “what's on my to-do list?” is answered from the saved rows,
-  never the model's list (`todos/read_asks.py`, `todos/reading.py`). A request to add or
+  “¿qué tengo hoy?”), and a message that only asks what the list holds, in any words or
+  language (“whats on my to do list rn”, “do i have anything on my to do list”), is answered
+  from the saved rows, never the model's list: the turn's read says which
+  (`chat/decision/decider_read.TODOS_QUESTION`, asked in the layout call), the word rules
+  (`todos/read_asks.py`) only when it has no answer (`todos/reading.py`). A loaded list that
+  is empty says so in the prompt, so the model never says it can't see it. A request to add or
   change one (“remind me to call mom”, “add milk to my list”, “set an alarm for 7”,
   “recuérdame…”, “напомни…”, “አስታውሰኝ”) gets the server's own reply, no model call: one line in
   the user's language and an **Open To-do** button (` ```todo_link `,
@@ -1402,7 +1406,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   requests, whose reminder part is told the same rule as every prompt
   (`todos.TODO_CHANGE_RULE`). A time right after the button, or a yes to an old offer of a
   reminder, gets it again. No model reply is replaced whole: an old fence goes and the
-  server's line and button follow, a button the model wrote stays with its own line
+  server's line and button follow, a button the model wrote stays with its own line,
+  moved to the reply's end on lines of its own (a broken one, opened mid-line, included)
   (a list, plan or checklist the user asks for is written in full, no button), and every
   reply is kept, less any
   sentence that says, in the first person, that a reminder, alarm or to-do was set,

@@ -10,9 +10,10 @@ added and changed in the To-do screen. So:
   could not see the list, or listed an item made up from the chat (2026-12-03);
 - a ```todo_link button the model wrote, whole or broken ("…the allergy referral.
   ```todo_link" opened mid-line, the phone showing a stray fence), is the server's own,
-  once, on its own lines at the end;
+  once, on its own lines at the end, after the model's line;
 - a reply's old ```reminder card goes, and the server's line and the Open To-do button
-  follow what is left; a ```todo_link button the model wrote stays with its own line;
+  follow what is left; a ```todo_link button the model wrote stays with its own line (at the
+  reply's end, below);
 - every reply is kept, less any sentence saying a reminder or to-do was set,
   changed or will fire ("I'll remind you Friday"); when one goes, the line and the button
   follow what is left (``todos.without_false_claims``). Nothing else decides it: not the
@@ -85,11 +86,17 @@ def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
     return todos_service.asks_to_read_reminders(message)
 
 
-# A ```todo_link fence however the model wrote it: opened mid-line, closed, and the stray
-# fence the close-fences pass added at the reply's end after a broken one.
-_MODEL_BUTTON = re.compile(
-    rf"[ \t]*```{_TODO_LINK}[ \t]*\n?(?:[ \t]*```[ \t]*(?:\n|$))?(?:\s*```\s*$)?"
+# What is left of a ```todo_link fence once its closed ones are gone: one opened mid-line or
+# closed on its own line ("Tap ```todo_link``` to open it"), the line it closes on, and the
+# stray fence the close-fences pass added at the reply's end after a broken one.
+_BROKEN_BUTTON = re.compile(
+    rf"[ \t]*```{_TODO_LINK}(?:[ \t]*```)?[ \t]*\n?(?:[ \t]*```[ \t]*(?:\n|$))?(?:\s*```\s*$)?"
 )
+
+
+def _gap(match: re.Match[str]) -> str:
+    """A removed fence leaves a line break where it held one, else a space."""
+    return "\n" if "\n" in match.group(0) else " "
 
 
 def _with_one_button(text: str) -> str:
@@ -97,7 +104,8 @@ def _with_one_button(text: str) -> str:
     end on lines of its own; a reply without one as it was."""
     if f"```{_TODO_LINK}" not in text:
         return text
-    kept = re.sub(r"\n{3,}", "\n\n", _MODEL_BUTTON.sub("\n", text)).strip()
+    kept = _BROKEN_BUTTON.sub(_gap, strip_closed_fences(text, _TODO_LINK))
+    kept = re.sub(r"\n{3,}", "\n\n", kept).strip()
     button = f"```{_TODO_LINK}\n```"
     return f"{kept}\n\n{button}" if kept else button
 
@@ -105,7 +113,7 @@ def _with_one_button(text: str) -> str:
 def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
     """The model's reply kept, less any sentence claiming a change: a dropped claim, an old
     card or a reply that was only an offer gets the To-do line and button once. A button the
-    model wrote stays with its own line."""
+    model wrote stays with its own line, at the reply's end (``_with_one_button``)."""
     langs = {fence.lang for fence in iter_fences(text)}
     had_card = _OLD_REMINDER_FENCE in langs
     body = strip_closed_fences(text, _OLD_REMINDER_FENCE).strip() if had_card else text

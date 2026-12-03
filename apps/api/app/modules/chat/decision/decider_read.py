@@ -572,10 +572,10 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names), and with ``lesson`` the questions about the last reply's
-    cards (``lesson_questions``), go in calls of their own begun beside it: the
-    Decider weighs one call's questions together. Each ends when the read does, whatever ends it (an answer,
-    a failure, the reply's wait, a Stop)."""
+    ``ask_steps`` the layout questions (steps, names, to-dos), and with ``lesson`` the
+    questions about the last reply's cards (``lesson_questions``), go in calls of their own
+    begun beside it: the Decider weighs one call's questions together. Each ends when the read
+    does, whatever ends it (an answer, a failure, the reply's wait, a Stop)."""
     from app.gateways.decider_gateway import decide
     from app.gateways.llm_spend import meter_reported_cost
 
