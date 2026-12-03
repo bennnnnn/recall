@@ -77,6 +77,9 @@ from app.modules.chat.model_routing.thinking import (
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.practice_offer import practises
+from app.modules.chat.prompt.prompt_format import without_confirmation_hints
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt.prompt_sections import with_problem_pictures
 from app.modules.chat.prompt_constants.conversation import (
     FOLLOW_NOTES,
     SHOW_IT_CARD_NOTE,
@@ -88,9 +91,6 @@ from app.modules.chat.prompt_constants.conversation import (
 from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
 from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE, quiz_verdict_note
-from app.modules.chat.prompt_format import without_confirmation_hints
-from app.modules.chat.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_sections import with_problem_pictures
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
 from app.modules.chat.steps_turn import lay_out_the_steps
 from app.modules.chat.turn_prep.reading import plan_of

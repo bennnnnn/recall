@@ -24,7 +24,7 @@ from app.gateways.mcp.base import ToolContext
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models import model_catalog
 from app.models.orm import User
-from app.modules.chat.prompt_repeats import policies_once
+from app.modules.chat.prompt.prompt_repeats import policies_once
 from app.modules.chat.tool_loop.calls import CallRound, execute_calls
 from app.modules.chat.tool_loop.results import TerminalImageResult, ToolResults
 from app.modules.chat.tool_loop.selection import (

@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import pytest
 
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import MATH_FENCE_SAFETY_HINT, UNIVERSAL_FORMAT_BASELINE
 from app.modules.chat.prompt_constants.format import NAME_LINK_RULE
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.math.reply_policy import MATH_TUTORING_HINT, SHORT_MATH_SAFETY_HINT
 
 
@@ -223,7 +223,7 @@ def test_every_turn_carries_the_users_emoji_setting(level: str) -> None:
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.prompt_sections import STABLE_SECTIONS, PromptTurn
+    from app.modules.chat.prompt.prompt_sections import STABLE_SECTIONS, PromptTurn
     from app.modules.chat.response_tone import emoji_hint
 
     user = SimpleNamespace(
@@ -628,7 +628,7 @@ def test_quote_query_gets_blockquote_layout():
 
 def test_integration_hints_wraps_todos_section():
     from app.core.config import Settings
-    from app.modules.chat.prompt_context_hints import integration_hints
+    from app.modules.chat.prompt.prompt_context_hints import integration_hints
 
     parts = integration_hints(
         settings=Settings(
@@ -737,8 +737,8 @@ def _turn_prompt(
 
     from app.core.config import Settings
     from app.models.orm import User
-    from app.modules.chat.prompt_rules import render_rules
-    from app.modules.chat.prompt_sections import (
+    from app.modules.chat.prompt.prompt_rules import render_rules
+    from app.modules.chat.prompt.prompt_sections import (
         NEARBY_CONTRACTS,
         STABLE_SECTIONS,
         TURN_SECTIONS,

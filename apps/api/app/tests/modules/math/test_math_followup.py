@@ -8,9 +8,9 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat.prompt_builder import build_prompt_messages
-from app.modules.chat.prompt_context import _PromptContextBlocks
-from app.modules.chat.prompt_inject import conversation_turns
+from app.modules.chat.prompt.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.math.followup import (
     MATH_FOLLOWUP_HINT,
     is_math_followup,
@@ -247,7 +247,8 @@ async def _prompt(
         chat=None,
     )
     with patch(
-        "app.modules.chat.prompt_builder._load_context_blocks", AsyncMock(return_value=blocks)
+        "app.modules.chat.prompt.prompt_builder._load_context_blocks",
+        AsyncMock(return_value=blocks),
     ):
         return await build_prompt_messages(
             user,

@@ -27,11 +27,11 @@ from app.modules.chat.drawn_picture import (
 from app.modules.chat.finalize_parts import attach_reply_picture
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.finalize_text import attach_answer_photo
+from app.modules.chat.prompt.prompt_sections import part_shape_hints, with_problem_pictures
 from app.modules.chat.prompt_constants.multi_part import (
     PROBLEM_PICTURE_NOTE,
     multi_part_contract,
 )
-from app.modules.chat.prompt_sections import part_shape_hints, with_problem_pictures
 from app.modules.chat.turn_intercepts import start_reply_picture
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext

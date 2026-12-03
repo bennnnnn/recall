@@ -23,7 +23,7 @@ from app.modules.chat.decision.referent_read import (
 )
 from app.modules.chat.figure_turn import earlier_user_lines, read_shows_it, will_draw
 from app.modules.chat.message_notes import without_reader_note
-from app.modules.chat.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
+from app.modules.chat.prompt.prompt_builder import SubjectFetch, fetch_subject, inject_subject_block
 from app.modules.chat.school_problem import chat_holds_a_school_problem
 from app.modules.chat.turn_prep.followups import (
     SubjectFollowup,

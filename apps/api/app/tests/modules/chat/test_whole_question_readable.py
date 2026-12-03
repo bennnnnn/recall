@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.prompt_builder import SubjectFetch
+from app.modules.chat.prompt.prompt_builder import SubjectFetch
 from app.modules.chat.tool_loop.calls import _tool_call_matches_user
 from app.modules.chat.tool_verified import with_tool_verified
 from app.modules.chat.turn_prep import augment

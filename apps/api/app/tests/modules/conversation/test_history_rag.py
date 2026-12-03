@@ -262,7 +262,7 @@ async def test_retrieve_for_prompt_uses_precomputed_vec_without_reembed():
 @pytest.mark.asyncio
 async def test_load_context_blocks_does_not_wait_on_history_embed_before_recent():
     """Recent-window load must not sit behind the RAG query embed."""
-    from app.modules.chat.prompt_builder import _load_context_blocks
+    from app.modules.chat.prompt.prompt_builder import _load_context_blocks
 
     recent_read = asyncio.Event()
 
@@ -278,7 +278,7 @@ async def test_load_context_blocks_does_not_wait_on_history_embed_before_recent(
     user = MagicMock()
     user.id = uuid4()
     with (
-        patch("app.modules.chat.prompt_context.SessionLocal", _session_cm()),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", _session_cm()),
         patch("app.modules.conversation.messages_repository.list_recent", fast_recent),
         patch(
             "app.modules.conversation.history_rag.embed_query_for_prompt",
@@ -300,7 +300,7 @@ async def test_load_context_blocks_does_not_wait_on_history_embed_before_recent(
 
 
 def test_slim_memory_cap_keeps_complete_fact_boundaries():
-    from app.modules.chat.prompt_context import _cap_slim_memory_block
+    from app.modules.chat.prompt.prompt_context import _cap_slim_memory_block
 
     first_fact = "x" * 600
     second_fact = "y" * 600
@@ -328,7 +328,7 @@ async def test_build_prompt_uses_gathered_history_embedding_once(
     has_chunks, query_vec, rich_context
 ):
     """Rich and ordinary slim turns both retrieve relevant long-term context."""
-    from app.modules.chat.prompt_builder import build_prompt_messages
+    from app.modules.chat.prompt.prompt_builder import build_prompt_messages
 
     query = "which couch did we pick last year?"
     chat_id = uuid4()
@@ -349,7 +349,7 @@ async def test_build_prompt_uses_gathered_history_embedding_once(
     row = MagicMock(text="User: We chose the blue couch.")
     with (
         patch("app.modules.attachments.rag.SessionLocal", _session_cm()),
-        patch("app.modules.chat.prompt_context.SessionLocal", _session_cm()),
+        patch("app.modules.chat.prompt.prompt_context.SessionLocal", _session_cm()),
         patch("app.modules.conversation.history_rag.SessionLocal", _session_cm()),
         patch("app.modules.memory.retrieval.get_memory_block", AsyncMock(return_value="")),
         patch("app.modules.todos.build_todos_system_section", AsyncMock(return_value=None)),
@@ -691,7 +691,7 @@ async def test_the_prompt_dates_snippets_in_the_turn_s_zone_for_its_own_chat() -
     """Review: the snippets were dated in the profile's zone, not the phone's the turn's
     clock reads, and a new chat (no rows yet) passed no chat at all."""
     from app.models.orm import User
-    from app.modules.chat.prompt_builder import _history_rag_block
+    from app.modules.chat.prompt.prompt_builder import _history_rag_block
 
     chat_id = uuid4()
     retrieve = AsyncMock(return_value="")

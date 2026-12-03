@@ -14,7 +14,7 @@ from app.core.redis import get_redis_client
 from app.core.redis_lock import acquire_lock, release_lock
 from app.models.orm import Chat
 from app.modules.chat.context_window import FoldRule, cap_summary, trim_message_for_summary
-from app.modules.chat.prompt_window import strip_prompt_owned_fences
+from app.modules.chat.prompt.prompt_window import strip_prompt_owned_fences
 from app.modules.chat.summarize import summarize_conversation
 from app.modules.conversation import history as conversation_history
 from app.services.md_fence_scan import iter_fences

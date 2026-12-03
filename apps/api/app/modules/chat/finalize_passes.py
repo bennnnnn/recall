@@ -109,7 +109,7 @@ from app.modules.chat.owed_picture import settle_owed_picture
 from app.modules.chat.practice_asked import hold_new_practice
 from app.modules.chat.practice_offer import offer_practice
 from app.modules.chat.praise_opener import strip_praise_opener
-from app.modules.chat.prompt_leaks import drop_prompt_leaks_pass, drop_prompt_lines
+from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks_pass, drop_prompt_lines
 from app.modules.chat.repeated_fences import drop_repeated_pictures
 from app.modules.chat.reply_labels import one_answer_label
 from app.modules.chat.reply_links import link_reply_names, place_marks_only

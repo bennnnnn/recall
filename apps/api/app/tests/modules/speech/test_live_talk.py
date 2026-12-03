@@ -601,7 +601,7 @@ def test_live_talk_and_chat_keep_the_name_recall():
     from typing import cast
 
     from app.modules.chat import ASSISTANT_NAME_RULE
-    from app.modules.chat.prompt_sections import STABLE_SECTIONS, PromptTurn
+    from app.modules.chat.prompt.prompt_sections import STABLE_SECTIONS, PromptTurn
 
     assert ASSISTANT_NAME_RULE in build_realtime_instructions()
     turn = cast("PromptTurn", SimpleNamespace(user=SimpleNamespace()))

@@ -14,11 +14,11 @@ from app.modules.chat.continuation_subject import (
     is_pure_continuation,
 )
 from app.modules.chat.model_routing.route import route_chat_model
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     NEW_PROBLEM_HINT,
     STATISTICS_PRESENTATION_HINT,
 )
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.chemistry.reply_policy import CHEMISTRY_PRESENTATION_HINT
 from app.modules.math.followup import is_math_followup
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY

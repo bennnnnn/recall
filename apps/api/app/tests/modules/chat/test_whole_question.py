@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.prompt_builder import SubjectFetch
+from app.modules.chat.prompt.prompt_builder import SubjectFetch
 from app.modules.chat.whole_question import (
     answers_the_question,
     answers_whole_question,

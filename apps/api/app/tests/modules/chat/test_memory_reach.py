@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.prompt_builder import _context_plan
+from app.modules.chat.prompt.prompt_builder import _context_plan
 from app.modules.chat.turn_prep.mode import classify_turn_mode
 
 
@@ -73,7 +73,7 @@ async def test_memory_off_reads_none():
 async def test_a_whole_store_block_is_not_cut_to_the_slim_budget(fake_redis):
     from unittest.mock import AsyncMock, patch
 
-    from app.modules.chat.prompt_context import _load_context_blocks
+    from app.modules.chat.prompt.prompt_context import _load_context_blocks
     from app.tests.modules.memory.test_whole_store_recall import _fact
 
     rows = [_fact(f"User has a long saved fact about thing number {n} here") for n in range(14)]

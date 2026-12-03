@@ -29,7 +29,7 @@ from app.modules.turn_reading.visuals import where_is_place
 from app.services.solving import SubjectName
 
 if TYPE_CHECKING:
-    from app.modules.chat.prompt_format import StyleTurn
+    from app.modules.chat.prompt.prompt_format import StyleTurn
 
 # Subjects whose answers are worked problems, never one thing to look at.
 NO_PHOTO_SUBJECTS: frozenset[str] = frozenset({*get_args(SubjectName), "statistics"})

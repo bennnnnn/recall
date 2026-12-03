@@ -13,8 +13,8 @@ import pytest
 
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.name_use import named_lately, without_name
+from app.modules.chat.prompt.prompt_sections import STABLE_SECTIONS
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE, PERSONAL_HELP_RULE
-from app.modules.chat.prompt_sections import STABLE_SECTIONS
 
 
 @pytest.mark.parametrize(

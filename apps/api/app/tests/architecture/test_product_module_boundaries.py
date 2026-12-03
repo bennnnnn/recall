@@ -122,7 +122,7 @@ def test_chat_runtime_code_has_one_owner() -> None:
     expected = {
         "api.py",
         "post_turn.py",
-        "prompt_builder.py",
+        "prompt/prompt_builder.py",
         "service.py",
         "transport/stream_api.py",
         "transport/stream_entry.py",
