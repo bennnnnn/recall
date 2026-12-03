@@ -396,7 +396,7 @@ export function MathEquationScanner({ visible, onClose, onCaptured }: Props) {
               <LiveMathScannerCamera
                 ref={cameraRef}
                 active={!preview && visible}
-                torchOn={torchOn && !preview && visible}
+                torchOn={torchOn && camera.cameraStarted}
                 zoom={zoom}
                 scanRegion={scanRegion}
                 viewSize={view}

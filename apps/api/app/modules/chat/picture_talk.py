@@ -17,7 +17,9 @@ is drawn):
 - the kind of picture it names, a graph or a diagram, is one the reply shows;
 - it holds nothing else: no number, no "=", no "but" going on to say something of its own.
 
-An offer of code to draw or animate it goes too, whatever picture it names, and so does a
+An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
+flowchart of the process") goes too. An offer of code to draw or animate it goes too, whatever
+picture it names, and so does a
 program that draws or animates (``without_drawing_code``: matplotlib, turtle, a canvas) with
 the short line that leads into it: "I can provide the Python code ... to animate a simple
 pendulum" came with a matplotlib program beside the app's own pendulum (2026-12-02).
@@ -94,6 +96,14 @@ _OFFER_CODE = re.compile(
     r"\b(?:draw|animate|plot|simulate|visuali[sz]e|render)",
     re.IGNORECASE,
 )
+# An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
+# flowchart of the process"): beside the app's own picture, no answer (live, 2026-12-03).
+_OFFER_FLOWCHART = re.compile(
+    rf"\b(?:I\s*(?:can|could|{_APOS}ll|will)|happy\s+to)\b[^.!?]*"
+    r",?\s+(?:or|instead)\s+(?:I\s+can\s+)?(?:provide|give|create|make|draw|generate|show)\b"
+    r"[^.!?]*\b(?:mermaid|flow\s*chart)",
+    re.IGNORECASE,
+)
 _NAMES: dict[Kind, re.Pattern[str]] = {
     "graph": re.compile(rf"\b(?:{_GRAPH_WORDS})\b", re.IGNORECASE),
     "diagram": re.compile(rf"\b(?:{_DIAGRAM_WORDS})\b", re.IGNORECASE),
@@ -108,7 +118,12 @@ _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
 def without_picture_talk(
-    text: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+    text: str,
+    drawn: AbstractSet[Kind],
+    *,
+    offers: bool = True,
+    code: bool = True,
+    flowcharts: bool = True,
 ) -> str:
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
@@ -129,7 +144,7 @@ def without_picture_talk(
         kept: list[str] = []
         cut, after_cut = False, turned
         for sentence in sentences:
-            if _denies_or_offers(sentence, drawn, offers=offers, code=code):
+            if _denies_or_offers(sentence, drawn, offers=offers, code=code, flowcharts=flowcharts):
                 cut = after_cut = True
                 continue
             # "However, I can explain ..." turned away from the sentence that went.
@@ -172,12 +187,19 @@ def _without_turn(sentence: str) -> str:
 
 
 def _denies_or_offers(
-    sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+    sentence: str,
+    drawn: AbstractSet[Kind],
+    *,
+    offers: bool = True,
+    code: bool = True,
+    flowcharts: bool = True,
 ) -> bool:
     """The sentence only denies or offers a kind of picture ``drawn`` holds."""
     if _CONTENT.search(sentence) is not None:
         return False
     if code and drawn and _OFFER_CODE.search(sentence) is not None:
+        return True
+    if flowcharts and offers and drawn and _OFFER_FLOWCHART.search(sentence) is not None:
         return True
     found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
     if found is None and offers:

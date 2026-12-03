@@ -157,8 +157,9 @@ ILLUSTRATION_VOCABULARY = (
     '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
     "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
     "other situation gets no block. The app draws it with typical values and titles it an "
-    "illustration. Never use it when the question states a value: then the block above "
-    "that holds its values, or null."
+    "illustration. Never use it when the question states a value with a unit (a lens's 2F "
+    "mark and a count of parts are no values), even one value: then the block above that "
+    "holds its values, or null."
 )
 
 # How a reply speaks when it describes a picture: the app shows it, or says it could not.

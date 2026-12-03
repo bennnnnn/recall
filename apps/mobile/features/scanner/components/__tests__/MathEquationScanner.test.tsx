@@ -42,6 +42,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
   const LiveMathScannerCamera = ReactNative.forwardRef(
     (
       props: {
+        torchOn?: boolean;
         onReady?: () => void;
         onError?: (error: Error) => void;
         onUnavailable?: () => void;
@@ -65,6 +66,7 @@ jest.mock("@/features/scanner/components/LiveMathScannerCamera", () => {
       }, [props.onReady]);
       // The camera's callbacks ride on the host view, where the tests call them.
       const callbacks = {
+        torchOn: props.torchOn,
         onDetectionChange: props.onDetectionChange,
         onReady: props.onReady,
         onError: props.onError,
@@ -663,6 +665,29 @@ describe("MathEquationScanner", () => {
     expect(view.getByTestId("mock-live-scanner-camera")).toBeTruthy();
     expect(onCaptured).not.toHaveBeenCalled();
     expect(deletedFiles()).toEqual(expect.arrayContaining(["file:///shot.jpg", "file:///cropped.jpg"]));
+  });
+
+  it("lights the torch again after Retake once the camera has restarted", async () => {
+    const view = await render(<MathEquationScanner visible onClose={jest.fn()} onCaptured={jest.fn()} />);
+    const camera = () => view.getByTestId("mock-live-scanner-camera");
+    await act(async () => {
+      fireEvent.press(view.getByTestId("math-scanner-torch"));
+    });
+    expect(camera().props.torchOn).toBe(true);
+    await act(async () => {
+      fireEvent.press(view.getByLabelText("chat.math_scan_capture_a11y"));
+    });
+    await act(async () => {
+      fireEvent.press(view.getByTestId("math-scanner-preview-retake"));
+    });
+    // The button still says the torch is on, and the camera is asked for it only once it runs:
+    // a torch set while it restarted was dropped, so there was no light (owner, 2026-12-02).
+    expect(view.getByTestId("math-scanner-torch").props.accessibilityState.selected).toBe(true);
+    expect(camera().props.torchOn).toBe(false);
+    await act(async () => {
+      camera().props.onReady();
+    });
+    expect(camera().props.torchOn).toBe(true);
   });
 
   it("steps back on Android Back: from the crop screen to the camera, then out", async () => {
