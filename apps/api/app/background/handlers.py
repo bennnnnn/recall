@@ -33,8 +33,9 @@ from app.core.jobs import (
 from app.core.redis import get_redis_client
 from app.modules.account import lifecycle as account_lifecycle
 from app.modules.attachments import jobs as attachment_indexing
-from app.modules.chat import compaction, lesson_progress
+from app.modules.chat import compaction
 from app.modules.chat import titles as chat_titles
+from app.modules.chat.lesson import lesson_progress
 from app.modules.memory import consolidation_workflow as memory_consolidation
 from app.modules.memory import extraction_workflow as memory_extraction
 from app.modules.memory import history_scan as memory_history_scan

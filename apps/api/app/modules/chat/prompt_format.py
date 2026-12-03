@@ -21,7 +21,7 @@ from app.modules.chat.continuation_subject import (
     effective_presentation_subject,
     is_new_problem_request,
 )
-from app.modules.chat.lesson_again import asked_lesson, lesson_again_hint
+from app.modules.chat.lesson.lesson_again import asked_lesson, lesson_again_hint
 from app.modules.chat.prompt_constants import (
     BREVITY_REQUEST_HINT,
     BROAD_SELF_ANSWER_HINT,

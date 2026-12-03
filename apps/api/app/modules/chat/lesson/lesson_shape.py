@@ -39,7 +39,7 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.lesson_blocks import (
+from app.modules.chat.lesson.lesson_blocks import (
     blocks,
     is_heading,
     is_list,
@@ -47,9 +47,9 @@ from app.modules.chat.lesson_blocks import (
     is_question,
     joined,
 )
-from app.modules.chat.lesson_calls import QuizCard, lesson_practice
-from app.modules.chat.lesson_copy import PRACTICE_NAMES, LessonCopy, lesson_copy
-from app.modules.chat.lesson_layout import prompt_lesson_layout
+from app.modules.chat.lesson.lesson_calls import QuizCard, lesson_practice
+from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES, LessonCopy, lesson_copy
+from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
 from app.modules.memory.courses import PROGRESS_LINE
 from app.modules.turn_reading.lesson_flow import has_lesson_title, lesson_step, lesson_topic
 from app.services.md_fence_scan import iter_fences, without_fences

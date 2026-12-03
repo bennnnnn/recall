@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.lesson_progress import lesson_progress
+from app.modules.chat.lesson.lesson_progress import lesson_progress
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
 from app.modules.chat.prompt_constants.lesson_flow import lesson_continue_hint
 from app.modules.chat.prompt_format import _style_format_hints
@@ -271,7 +271,7 @@ async def test_no_learning_line_without_a_lesson_or_memory(ctx, reply):
 @pytest.mark.asyncio
 async def test_job_writes_the_line_and_retries_a_busy_memory():
     from app.background import handlers
-    from app.modules.chat.lesson_progress import LessonProgress
+    from app.modules.chat.lesson.lesson_progress import LessonProgress
 
     payload = {"user_id": str(uuid4()), "chat_id": str(uuid4()), "assistant_message_id": "m1"}
     progress = LessonProgress(text="Learning Python: reached Lesson 1, X", started_at=NOW)

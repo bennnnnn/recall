@@ -63,7 +63,7 @@ from app.modules.chat.drawn_picture import app_draws, solve_draws
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
-from app.modules.chat.lesson_again import lesson_again
+from app.modules.chat.lesson.lesson_again import lesson_again
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_lane,
