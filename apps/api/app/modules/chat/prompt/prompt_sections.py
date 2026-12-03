@@ -83,8 +83,8 @@ from app.modules.chat.prompt_constants import (
     writing_format_hint,
 )
 from app.modules.chat.prompt_constants.conversation import summary_lead
-from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.prompt_constants.math import EVERYDAY_SUMS_RULE
+from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.prompt_constants.practice import practice_asked_notes
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
 from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
