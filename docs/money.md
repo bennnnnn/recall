@@ -362,7 +362,11 @@ date it describes and the URL that states it from the top results. The reading c
 
 - the rate lies in the product's plausible range (`RateLookup.plausible`);
 - the date parses and is no older than the row's `fresh_days` (and not in the future);
-- the URL is one of the pages the search returned.
+- the URL is one of the pages the search returned;
+- that page gives the date itself (`stated_by`): its published day, or the date written in its
+  title, text or address with its year (numbers in the country's order: 10/16/2026 in the United
+  States, 16/10/2026 elsewhere), or the month or quarter a monthly or quarterly figure describes.
+  A 2017 press release read as "as of Nov 26, 2026" stood under every card payoff before this.
 
 Anything else is no average. One answer serves every turn for the same product, term bucket
 and country for `money_rate_cache_seconds`, so most turns never search; an answer with no checked
