@@ -36,7 +36,7 @@ from app.modules.money.currencies import country_for, currency_for
 from app.modules.money.fence import calculator_fence, card_values
 from app.modules.money.follow_up import switches_product
 from app.modules.money.model_read import read_money_chat
-from app.modules.money.note import market_note, reading_note
+from app.modules.money.note import market_note, reading_note, said_before
 from app.modules.money.rates import MarketRate, current_average
 from app.modules.money.read import MoneyRequest
 from app.modules.money.read_check import Chat, checked_request
@@ -263,14 +263,21 @@ async def prepare_standing_turn(
 
 
 async def finish_money_reply(
-    turn: MoneyTurn, text: str, settings: Settings, *, english: bool = True
+    turn: MoneyTurn,
+    text: str,
+    settings: Settings,
+    *,
+    english: bool = True,
+    earlier: Sequence[str] = (),
 ) -> str:
     """The reply with the market note and the calculator card under it.
 
     A reply whose stated payment is not the card's gets the card's figures in a line, at the
     top when it worked another loan, else above the note (``agreement``), when the chat is
     in English (the server writes English) and the reply answers this request alone. The
-    model's words are never changed."""
+    model's words are never changed. A note for reference that one of the chat's ``earlier``
+    replies gave already is not said again (``note.said_before``); the card keeps its
+    marker."""
     if turn.worked is None:
         return text
     if turn.standing:
@@ -284,7 +291,7 @@ async def finish_money_reply(
         average = await _average(turn.request, turn.lookup, turn.stand_in, _FINISH_WAIT_SECONDS)
     pieces = [text.rstrip(), figures_line or "", reading_note(turn.request, text) or ""]
     note = market_note(turn.worked, average, settings.money_unrealistic_ratio)
-    if note:
+    if note and not said_before(note, earlier):
         pieces.append(note)
     card = calculator_fence(turn.worked, average, turn.request.currency)
     if card:

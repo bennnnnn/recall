@@ -1,4 +1,5 @@
-"""An instant reply the turn's read says the message did not ask for gives way to the model.
+"""An instant reply, or a solve, the turn's read says the message did not ask for gives way to
+the model.
 
 Two instant replies are decided by word rules before the read is in:
 
@@ -10,16 +11,28 @@ Two instant replies are decided by word rules before the read is in:
 - A subject's verified reply for a message the read says asks the last answer explained or
   carried on ("explain it simpler pls", "go on"): the same working again is no explanation.
 
-The read is waited for at most ``live_read_wait_seconds``; with no read the instant reply
-stands, as before.
+And a subject's solve of such a line's own words goes whole: its card, its pictures and its
+prompt block. The line talks about the last reply, so the numbers in it are that reply's, or
+the user's doubt about it, never a new problem: "where did 3.33 A come from?? … your quiz says
+the answer is 3 ohm" was solved as V = IR, 3.33 A through 3 Ω, and a checked 9.99 V card and a
+circuit of it stood over the reply's right working (7.2 V, 2.4 Ω); "wouldnt V_th just be 10 V?"
+got "The verified answer is 3.33 A"; "compute it step by step? x = 1..5, y = 62 71 68 80 85"
+got a checked "x = 0.5, y = 2.04e9" under a right trend line (500-turn chat test,
+2026-12-03). A follow-up the subjects rewrote into the problem it points back to ("why?" after
+a projectile) keeps its solve: that answers the problem the reply explains.
+
+The read is waited for at most ``live_read_wait_seconds``; with no read both stand, as before.
 """
 
 from __future__ import annotations
 
 import asyncio
+import re
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
+from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
@@ -28,23 +41,100 @@ from app.modules.web_search import LOCATION_ASK_OPENING
 TALKED_THROUGH = frozenset({"explain", "more"})
 
 
+def _solved_its_own_words(ctx: StreamContext) -> bool:
+    """A subject solved the line itself, not a problem it points back to, after earlier turns,
+    and every number in the line is the last reply's: the solve the read may say the line never
+    asked for. A new problem the read takes for a follow-up keeps its check: "how do I solve
+    3x + 4 = 19 step by step?" after a reply about something else, or "2x + 5 = 21" after one
+    that solved 2x + 5 = 17 (review of #2746)."""
+    if ctx.verified_subject is None or ctx.followup_problem is not None or ctx.prior_count <= 0:
+        return False
+    said = _NUMBER.findall(ctx.user_message_content or "")
+    replies = [row for row in _exchange(ctx) if getattr(row, "role", None) == "assistant"]
+    last = getattr(replies[-1], "content", "") if replies else ""
+    shown = set(_NUMBER.findall(last if isinstance(last, str) else ""))
+    return bool(said) and all(number in shown for number in said)
+
+
+# A number as written in a line or a reply: "3.33", "10", the 2.4 of "2.4\,\Omega", the 6 of
+# a sentence's "x = 6.".
+_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)?(?!\d|\.\d)")
+
+
+def _exchange(ctx: StreamContext) -> list[object]:
+    """The chat before the line, as the read and the notes see it: on a regenerate, never the
+    reply being redone, which solved this same line (review of #2746)."""
+    rows = list(ctx.recent_messages or [])
+    line = (ctx.user_message_content or "").strip()
+    own = [
+        at
+        for at, row in enumerate(rows)
+        if getattr(row, "role", None) == "user"
+        and str(getattr(row, "content", "") or "").strip() == line
+    ]
+    if own:
+        return rows[: own[-1]]
+    backup = getattr(ctx, "regenerate_backup", None)
+    redone = backup.message_id if backup is not None else None
+    return [row for row in rows if getattr(row, "id", None) != redone or redone is None]
+
+
+def _without_the_solve(ctx: StreamContext) -> None:
+    """The line's solve goes: no card, no picture, and no result told to the reply. The
+    subject's reply policy the block carried stays (the rules message gave its copy up for
+    it), the scan-layout note the solve took away comes back, and the tool loop is not offered
+    SymPy to solve the line again (``solve_set_aside``)."""
+    verified = ctx.verified_subject
+    blocks = [
+        block.text.strip()
+        for block in (verified, *(verified.question_parts if verified else ()))
+        if block is not None and block.text.strip()
+    ]
+    messages: list[dict[str, str]] = []
+    for message in ctx.prompt_messages:
+        content = message.get("content")
+        if message.get("role") == "system" and isinstance(content, str):
+            if any(block in content for block in blocks):
+                # The solve's message: its result and the notes about it go (the verified
+                # working, the parts it answered); only the subject's reply policy stays.
+                content = "\n\n".join(policy for policy in REPLY_POLICIES if policy in content)
+            if not content.strip():
+                continue
+            message = {**message, "content": content}
+        messages.append(message)
+    if not lays_out_its_own(ctx.user_message_content or "", _exchange(ctx)):
+        messages = with_reader_note(messages)
+    ctx.prompt_messages = messages
+    ctx.verified_subject = None
+    ctx.solve_set_aside = True
+    note_prompt_rule("read.explain_not_solved")
+
+
 async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
-    """Drop an instant reply the read says the message did not ask for (module docstring)."""
+    """Drop an instant reply or a solve the read says the message did not ask for (module
+    docstring)."""
     reply = ctx.instant_reply
     task = ctx.live_read
-    if not reply or task is None or task.cancelled():
+    if task is None or task.cancelled():
         return
-    location_ask = reply.startswith(LOCATION_ASK_OPENING)
-    if not location_ask and ctx.verified_subject is None:
+    location_ask = bool(reply) and str(reply).startswith(LOCATION_ASK_OPENING)
+    own_solve = not location_ask and _solved_its_own_words(ctx)
+    if not location_ask and not own_solve and not (reply and ctx.verified_subject is not None):
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
     read = settled_result(task)
     if read is None:
         return
-    if location_ask and not read.searches:
-        ctx.instant_reply = None
-        note_prompt_rule("read.no_location_needed")
-    elif not location_ask and read.follow in TALKED_THROUGH:
+    if location_ask:
+        if not read.searches:
+            ctx.instant_reply = None
+            note_prompt_rule("read.no_location_needed")
+        return
+    if read.follow not in TALKED_THROUGH:
+        return
+    if reply:
         ctx.instant_reply = None
         note_prompt_rule("read.explain_not_instant")
+    if own_solve:
+        _without_the_solve(ctx)

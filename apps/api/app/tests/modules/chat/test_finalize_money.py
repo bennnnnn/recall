@@ -69,3 +69,29 @@ async def test_a_stopped_money_reply_adds_nothing() -> None:
 
 async def test_other_replies_pass_through() -> None:
     assert await attach_money_card(_state("Hello there.", None)) == "Hello there."
+
+
+def _reference_turn() -> MoneyTurn:
+    """A mortgage at 6%: today's 6.27% average is for reference only."""
+    request = MoneyRequest(product("mortgage"), {"amount": 300000, "rate": 6}, "USD")
+    return MoneyTurn(request, work(request, None), "block", average(), None)
+
+
+async def test_a_reference_note_an_earlier_reply_gave_is_not_said_again() -> None:
+    """500-turn chat test (2026-12-03): the savings note stood under every turn of a chat."""
+    first = await attach_money_card(_state("About $1,798.65 a month.", _reference_turn()))
+    assert "**Note:** for reference" in first
+    state = _state("About $1,798.65 a month.", _reference_turn())
+    state.ctx.recent_messages = [MagicMock(role="assistant", content=first, id=uuid4())]
+    again = await attach_money_card(state)
+    assert "**Note:**" not in again and "```calculator" in again
+
+
+async def test_a_regenerate_says_the_note_the_reply_it_replaces_said() -> None:
+    """Review of #2750: the reply being redone goes, and its note with it."""
+    first = await attach_money_card(_state("About $1,798.65 a month.", _reference_turn()))
+    state = _state("About $1,798.65 a month.", _reference_turn())
+    redone = uuid4()
+    state.ctx.recent_messages = [MagicMock(role="assistant", content=first, id=redone)]
+    state.ctx.regenerate_backup = MagicMock(message_id=redone)
+    assert "**Note:** for reference" in await attach_money_card(state)

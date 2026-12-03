@@ -97,5 +97,8 @@ def practice_asked_notes(cards: Sequence[str]) -> list[str]:
     return [
         f"{PRACTICE_ASKED_OPENING}; a new card asks something else: never one of these again, "
         "nor its example and numbers reworded. A question's words may repeat with a new "
-        'example ("What will this code print?" over new code):\n' + listed
+        'example ("What will this code print?" over new code). Set a new card only where '
+        "this turn asks for practice or a quiz or lesson goes on: an answer to a card, or a "
+        "question about one, is answered in prose with no card of its own, unless a lesson's "
+        "contract beside this message asks for one:\n" + listed
     ]

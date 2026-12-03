@@ -226,7 +226,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   its letter) and never laid out as a calculation; the reply waits for that read. A
   question that only names an option (“why is 18 wrong?”, “is it 35 or 52?”) is answered,
   ungraded; one answer after several cards that says not which (“B”) is asked about first.
-  An answer or “ok next” after a lesson gets the next lesson's contract; a yes to another
+  An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
+  grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
   instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
   finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
@@ -237,7 +238,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   through the chat; the phone draws the card once the reply settles. A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
-  short fix), then teaches Lesson N+1 from the preview; confusion re-explains the same
+  short fix), then teaches Lesson N+1 from the preview once the answer is right; confusion re-explains the same
   lesson a new way, random input is not graded, and “everything at once” / a cheat sheet
   wins. A day or more after the last lesson, the next one opens with a two-line recap and a
   warm-up quiz. Each lesson keeps one ordinary memory line per chat (“Learning Python:
@@ -251,7 +252,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `modules/chat/prompt_constants/teaching.py` and `lesson_flow.py`, the shape restated beside
   the message. The server holds the parts the app reads (`modules/chat/lesson/lesson_shape.py`): a
   lesson the model wrote without its title or card gets `### Lesson N: <topic>` (N one past
-  the chat's highest lesson) and a `quiz` card written from the lesson by a cheap model; an
+  the chat's highest lesson) and a `quiz` card written from the lesson by a cheap model,
+  save a walkthrough found by its words alone that the card's call reads as no lesson
+  (“good first cars that dont break down a lot”, maya#70), which stays as written; an
   outline gets bold topic names, its topics when it only asked about the level, and its
   question last. “I'm stuck on X” teaches a subject, never a thing of the user's own (“I
   don't understand the error”, “the email my landlord sent”). Procedures (“teach me how to
@@ -510,7 +513,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Physics** — server-side extractors and pure solvers (see
   [docs/physics.md](./docs/physics.md)). Verified operations are the
   formula catalog, one entry per `physics_op`. Answers follow the card rule (two decimal places,
-  three significant figures below 0.1, `services/stem/rounding_rule.py`) with upright units, in the unit the question asks for
+  three significant figures below 0.1, `services/stem/rounding_rule.py`), but a gas law's card keeps
+  its data's significant figures as chemistry grades them (owner, 2026-12-03), with upright units, in the unit the question asks for
   ("in kWh", "in psi"); scientific notation is read whole (`2 × 10^-6 C`); a solve that skips
   a stated value of a kind it uses, leaves out a stated force, speed, length or angle, or
   answers a different quantity than the one asked, is declined. A student's own result
@@ -1479,7 +1483,7 @@ The dedicated language-learning product (vocabulary classes, lesson maps, SM-2 p
 
 - "What is my mortgage for 300k at 1%?", a car payment, a card payoff, a savings goal: the server reads the numbers, works them from the catalog's formulas (`modules/money/`) and the model writes the words around them.
 - A new term or rate right after a money reply ("what if i only do 3 years instead", "what about 6.5%?") is the last request with that change, worked by the server with a new card; any other what-if (a new price, a down payment, a payment) and a what-if about something else ("3 sets instead" after a workout) are the model's, as before.
-- Today's average rate comes from one web search read into a checked structured answer (plausible for the product, recent, from a page the search returned), cached per product (a used car apart from a new one), term and country. The server's note compares the user's rate with it ("1% is not a realistic 30-year fixed mortgage rate…"), with its date and a source link; no checked average, no note.
+- Today's average rate comes from one web search read into a checked structured answer (plausible for the product, recent, from a page the search returned that gives the date itself), cached per product (a used car apart from a new one), term and country. The server's note compares the user's rate with it ("1% is not a realistic 30-year fixed mortgage rate…"), with its date and a source link; no checked average, no note.
 - A `calculator` card under the reply has sliders for the inputs and live readouts; the phone evaluates the server's formula tree and never solves. Design and contract: `docs/money.md`.
 
 ## Deferred to upcoming version(s)

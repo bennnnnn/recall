@@ -70,6 +70,7 @@ def _molecule_gas(
             excludes=("particle in a box", "infinite box"),
             nonnegative=True,
         ),
+        graded_in_figures=True,
     )
 
 
@@ -87,6 +88,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("volume", "V", "meter ** 3"),
         ),
         binding=bind(("pressure",), "pascal", "moles", "temp", "volume", cues=_GAS),
+        graded_in_figures=True,
     ),
     formula(
         "ideal_gas_volume",
@@ -101,6 +103,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("temp", "T", "kelvin"),
         ),
         binding=bind(("volume",), "meter ** 3", "moles", "pres", "temp", cues=_GAS),
+        graded_in_figures=True,
     ),
     formula(
         "ideal_gas_amount",
@@ -122,6 +125,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             "volume",
             cues=_GAS,
         ),
+        graded_in_figures=True,
     ),
     formula(
         "ideal_gas_temperature",
@@ -136,6 +140,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("volume", "V", "meter ** 3"),
         ),
         binding=bind(("temperature",), "kelvin", "moles", "pres", "volume", cues=_GAS),
+        graded_in_figures=True,
     ),
     formula(
         "monatomic_energy",
@@ -640,6 +645,7 @@ SPECS: tuple[FormulaSpec, ...] = (
             cues=("molar mass",),
             nonnegative=True,
         ),
+        graded_in_figures=True,
     ),
     formula(
         "otto_efficiency",

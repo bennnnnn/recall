@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -30,10 +31,12 @@ from app.models.orm import User
 from app.models.routing_lanes import ROUTING
 from app.modules.money.catalog import Product, RateLookup
 from app.modules.web_search import run_cached_search
+from app.services.time.calendar_dates import MONTHS
 
 logger = logging.getLogger(__name__)
 
-_CACHE_PREFIX = "money:average:"
+# "v2": a rate kept before its date was held to its page (``stated_by``) is never read again.
+_CACHE_PREFIX = "money:average:v2:"
 # A product, term and country the web gave no checked rate for, kept a quarter of an hour:
 # every turn about it searched again (audit, 2026-11-25), and a rate published since is found
 # soon after.
@@ -252,7 +255,7 @@ def checked(
     if not _fresh(as_of, lookup, today):
         return None
     source = next((hit for hit in hits if hit.url == (reading.source_url or "").strip()), None)
-    if source is None:
+    if source is None or not stated_by(source, as_of, country):
         return None
     return MarketRate(
         value=round(reading.rate_percent, 3),
@@ -263,6 +266,63 @@ def checked(
         country=country,
         spread=lookup.spread,
     )
+
+
+# A weekly report's page is published within the week it describes.
+_PUBLISHED_WITHIN_DAYS = 7
+_US = "the United States"
+_YEAR = re.compile(r"\b((?:19|20)\d\d)\b")
+
+
+def stated_by(hit: WebSearchHit, as_of: date, country: str = _US) -> bool:
+    """The page gives ``as_of`` itself: its published day (within the week a weekly report
+    describes), or the date written in its title, text or address with its year ("October
+    16, 2026", "16 Oct 2026", "Sept. 24, 2026", "2026-10-16", "/2026/10/16/"; "10/16/2026" in
+    the United States, "16/10/2026" and "16.10.2026" anywhere else), or the month and year a
+    monthly figure describes ("November 2026"), or the quarter a quarterly one does ("Q3
+    2026", "3Q2026", "third quarter of 2026").
+
+    A 2017 press release, "Average card APR remains at 15.79 percent", was read as "as of Nov
+    26, 2026" and stood under every card payoff, after a reply had said it was wrong (500-turn
+    chat test, 2026-12-03, daniel#1 and #3, aisha#113, leo#65): the read wrote a date the page
+    never gave."""
+    text = " ".join((hit.title, hit.snippet, hit.url)).lower()
+    # A published day counts only when the page gives no other year: Tavily's day may be the
+    # page's last update, beside "Rates as of November 26, 2017" (review of #2749).
+    years = {int(year) for year in _YEAR.findall(text)}
+    published = _published_day(hit.published)
+    near = published is not None and abs((published - as_of).days) <= _PUBLISHED_WITHIN_DAYS
+    if near and years <= {as_of.year}:
+        return True
+    words = "|".join(word for word, number in MONTHS.items() if number == as_of.month)
+    name = rf"(?:{words})\.?"
+    day, number, year = as_of.day, as_of.month, as_of.year
+    quarter = (number - 1) // 3 + 1
+    ordinal = ("first", "second", "third", "fourth")[quarter - 1]
+    numeric = (
+        rf"\b0?{number}/0?{day}/{year}\b"
+        if country == _US
+        else rf"\b0?{day}[/.]0?{number}[/.]{year}\b"
+    )
+    forms = (
+        # A space or an address's hyphen between the parts: ".../rates-november-26-2026".
+        rf"\b{name}[\s-]+0?{day}(?:st|nd|rd|th)?,?[\s-]+{year}\b",
+        rf"\b0?{day}(?:st|nd|rd|th)?[\s-]+(?:of[\s-]+)?{name},?[\s-]+{year}\b",
+        # An ISO day, a timestamp's included ("2026-11-26T10:00").
+        rf"\b{year}[-/.]0?{number}[-/.]0?{day}(?!\d)",
+        numeric,
+        rf"\b{name},?\s+{year}\b",
+        rf"\bq{quarter}\s*,?\s*{year}\b|\b{quarter}q\s*{year}\b",
+        rf"\b{ordinal}\s+quarter\s+(?:of\s+)?{year}\b",
+    )
+    return any(re.search(form, text) for form in forms)
+
+
+def _published_day(published: str) -> date | None:
+    try:
+        return date.fromisoformat(published.strip()[:10]) if published.strip() else None
+    except ValueError:
+        return None
 
 
 def _fresh(as_of: date, lookup: RateLookup, today: date) -> bool:

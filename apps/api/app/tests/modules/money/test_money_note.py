@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 
 from app.modules.money.catalog import product
-from app.modules.money.note import market_note
+from app.modules.money.note import market_note, said_before
 from app.modules.money.rates import MarketRate
 from app.modules.money.read import MoneyRequest
 from app.modules.money.solve import Worked, work
@@ -84,3 +85,35 @@ def test_a_savings_average_used_as_the_rate_says_what_it_averages() -> None:
     note = market_note(_savings(deposit=50, years=3), _savings_average(), 2.0)
     assert note is not None and note.startswith("**Note:** this uses today's average")
     assert "high-yield savings accounts pay much more." in note
+
+
+def test_a_note_for_reference_is_said_once_a_chat() -> None:
+    """500-turn chat test (2026-12-03): the 0.38% savings note stood under every turn of one
+    savings chat. Said once, it is not said again, whatever the rate the reply worked."""
+    first = market_note(_savings(deposit=150, rate=4, years=2), _savings_average(), 2.0)
+    again = market_note(_savings(deposit=180, rate=3, years=2), _savings_average(), 2.0)
+    assert first is not None and again is not None
+    earlier = [f"About $3,741 after two years.\n\n{first}"]
+    assert said_before(again, earlier)
+    assert not said_before(again, ["About $3,741 after two years."])
+    # Another average is another note.
+    mortgage = market_note(_worked(amount=300000, rate=6), average(), 2.0)
+    assert mortgage is not None and not said_before(mortgage, earlier)
+
+
+def test_a_changed_average_is_said_again() -> None:
+    """Review of #2750: next day's 0.41% would have been left unsaid beside yesterday's
+    0.37%, while the card's marker showed the new one."""
+    first = market_note(_savings(deposit=150, rate=4, years=2), _savings_average(), 2.0)
+    newer = replace(_savings_average(), value=0.41, as_of=date(2026, 10, 23))
+    again = market_note(_savings(deposit=150, rate=4, years=2), newer, 2.0)
+    assert first is not None and again is not None
+    assert not said_before(again, [first])
+
+
+def test_a_note_about_this_turns_rate_is_said_every_time() -> None:
+    """A rate judged unrealistic, or today's average used as the rate, is this turn's."""
+    judged = market_note(_worked(amount=300000, rate=1), average(), 2.0)
+    used = market_note(_savings(deposit=50, years=3), _savings_average(), 2.0)
+    assert judged is not None and used is not None
+    assert not said_before(judged, [judged]) and not said_before(used, [used])
