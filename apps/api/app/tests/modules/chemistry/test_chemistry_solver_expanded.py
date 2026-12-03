@@ -172,7 +172,7 @@ PIPELINE_CASES: list[tuple[str, str, str]] = [
         "V(H2O) = 2.0 L",
     ),
     (
-        "How many grams of H2O from 22.4 L of H2 at 1 atm and 0 C in 2H2 + O2 -> 2H2O",
+        "How many grams of H2O from 22.4 L of H2 at 1 atm and 0 °C in 2H2 + O2 -> 2H2O",
         "gas_stoichiometry",
         "m(H2O) = 18 g",
     ),
@@ -250,12 +250,12 @@ PIPELINE_CASES: list[tuple[str, str, str]] = [
         "Pi = 0.50 atm",
     ),
     (
-        "Gas collected over water at 25 C with total pressure=760 mmHg",
+        "Gas collected over water at 25 °C with total pressure=760 mmHg",
         "gas_over_water",
         "Pdry = 736 mmHg",
     ),
     (
-        "Find calorimetry heat when calorimeter constant Ccal=200 J/C and ΔT=2 C",
+        "Find calorimetry heat when calorimeter constant Ccal=200 J/°C and ΔT=2 °C",
         "calorimetry",
         "q_rxn = -400 J",
     ),
