@@ -194,14 +194,20 @@ def _heading_name(heading: str) -> str:
     return _folded(_HEADING_NAME.sub("", heading.strip()).rstrip(" :!.?*"))
 
 
-async def hold_lesson(state: FinalizeState, text: str, copy: LessonCopy) -> str:
-    """The pass's lesson step: the missing title and card, both or neither."""
+async def hold_lesson(
+    state: FinalizeState, text: str, copy: LessonCopy, *, by_words: bool = False
+) -> str:
+    """The pass's lesson step: the missing title and card, both or neither. ``by_words``: only
+    the message's words made it a lesson (a walkthrough), so the card's own call decides
+    whether the exchange is one (``LessonPractice.teaches``)."""
     titled = has_lesson_title(text)
     quizzed = any(fence.lang == "quiz" for fence in iter_fences(text))
     if titled and quizzed:
         return text
     practice = None if quizzed else await lesson_practice(state)
     if not quizzed and practice is None:
+        return text
+    if by_words and not titled and practice is not None and not practice.teaches:
         return text
     if not titled:
         topic = lesson_topic(state.ctx.user_message_content) or (practice and practice.topic)
@@ -240,4 +246,4 @@ async def hold_lesson_shape(state: FinalizeState) -> str:
     # practice card under it would quiz nothing.
     if layout in ("walkthrough", "teaching") and asks_back(text):
         return text
-    return await hold_lesson(state, text, copy)
+    return await hold_lesson(state, text, copy, by_words=layout == "walkthrough")

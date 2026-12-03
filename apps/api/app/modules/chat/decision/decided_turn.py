@@ -88,7 +88,11 @@ from app.modules.chat.prompt_constants.conversation import (
     SHOWN_IT_NOTE,
     draft_change_note,
 )
-from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
+from app.modules.chat.prompt_constants.lesson_flow import (
+    LESSON_ASIDE_NOTE,
+    lesson_next_contract,
+    lesson_retry_contract,
+)
 from app.modules.chat.prompt_constants.list_reference import OPTION_PICK_MARK
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE, quiz_verdict_note
 from app.modules.chat.quiz_cards import PracticeCard, last_reply_cards, option_letter
@@ -499,7 +503,10 @@ def _goes_on_with_the_lesson(
     if lesson_again(ctx.user_message_content or "", recent):
         return
     named = any(pick != NO_ANSWER for pick in read.card_picks or [])
-    if answered or (read.goes_on and not named):
+    if _picked_wrong(answered):
+        note_prompt_rule("read.lesson_retry")
+        note = lesson_retry_contract(number)
+    elif answered or (read.goes_on and not named):
         note_prompt_rule("read.lesson_next")
         note = lesson_next_contract(number, words=lesson_teaches_words(recent))
     elif named or read.goes_on is False:
@@ -508,6 +515,16 @@ def _goes_on_with_the_lesson(
     else:
         return
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
+
+
+def _picked_wrong(answered: list[tuple[PracticeCard, str]]) -> bool:
+    """One answer, to one card, on an option that is not its key: a value none of the options
+    is may still mean the right one, which the reply judges."""
+    if len(answered) != 1:
+        return False
+    card, pick = answered[0]
+    index = ord(pick[:1] or "?") - ord("a")
+    return card.answer is not None and 0 <= index < len(card.options) and index != card.answer
 
 
 def _answered(ctx: StreamContext, read: TurnDecision) -> list[tuple[PracticeCard, str]]:

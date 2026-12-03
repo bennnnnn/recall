@@ -492,3 +492,29 @@ def test_lesson_copy_reads_back(locale):
     assert lesson_step(f"### {copy.lesson} 2: X\n\n?") == 2
     assert _is_practice_heading(f"### {copy.your_turn}")
     assert _is_practice_heading(f"### 6. {copy.your_turn}")
+
+
+_FIRST_CARS = (
+    "Good first cars under **$6,000** are usually simple, boring, well-maintained sedans.\n\n"
+    "1. **Toyota Corolla**: cheap parts, lasts long.\n2. **Honda Civic**: low running costs."
+    "\n3. **Mazda3**: practical and decent on gas.\n\nGet a mechanic to inspect it first."
+)
+
+
+@pytest.mark.asyncio
+async def test_a_walkthrough_by_its_words_alone_that_is_no_lesson_stays(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """maya#70 (2026-12-03): "break down a lot" read as a walkthrough by its words, and the
+    car list got "### Lesson 1: A lot" and a card asking which car was recommended. The
+    card's own call reads the exchange as no lesson: nothing is added."""
+    fake = _Calls({**_PRACTICE, "topic": "First cars", "teaches": False})
+    monkeypatch.setattr(lesson_calls, "complete_structured", fake)
+    message = "ok bet. what are good first cars that dont break down a lot. like under 6k"
+    assert lesson_topic(message) == "A lot"  # the words alone call it a walkthrough
+    assert await hold_lesson_shape(_state(_FIRST_CARS, message)) == _FIRST_CARS
+    # A teach-me is a lesson by its own words, whatever the call says.
+    taught = await hold_lesson_shape(
+        _state(_WALKTHROUGH_REPLY, "teach me recursion", contract=TEACH_CONTRACT)
+    )
+    assert lesson_step(taught) == 1

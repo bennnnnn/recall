@@ -30,10 +30,11 @@ def lesson_continue_hint(number: int, *, after_gap: bool = False) -> str:
         f"A lesson is in progress. The learner has ALREADY SEEN Lesson {number}, which ended "
         "with a practice ```quiz (they can check it in the app) and a preview of the next "
         f"lesson. Do not repeat Lesson {number}. Read the latest message first:\n"
-        '- An answer to the practice question: if right, start with "Correct! 🎉" and say why '
-        'in one sentence; if wrong or partial, start with "Not quite", fix that one '
-        "misunderstanding in 1-3 sentences with a fresh tiny example, and do not ask them to "
-        f"try again. Then teach Lesson {nxt}; never ask whether to go on or try another first.\n"
+        '- An answer to the practice question: if right, start with "Correct! 🎉", say why '
+        f"in one sentence, then teach Lesson {nxt}; never ask whether to go on. If wrong or "
+        'partial, start with "Not quite", fix that one misunderstanding in 1-3 sentences '
+        f"with a fresh tiny example under the same `### Lesson {number}: ...` title, and end "
+        f"with one fresh ```quiz on the same idea: Lesson {nxt} comes once they get one right.\n"
         f"- 'next', 'ok', 'got it', 'continue' or similar: teach Lesson {nxt}.\n"
         "- A yes or a pick answering another offer the reply ended on (a drawing, a harder "
         "one): do what it offered, not the next lesson.\n"
@@ -104,6 +105,24 @@ def lesson_next_contract(number: int, *, words: bool = False) -> str:
         'an answer to the card ("Correct! 🎉", or "Not quite" and the fix); a message that '
         "only says to go on ('next', 'ok', 'continue') gets no grade and no word about the "
         "card or about what it said. Never ask whether to go on, and never end on a question."
+    )
+
+
+# Beside a message whose answer to a lesson's card the server graded wrong: "172.16.8.224?",
+# graded "Not quite", was followed by Lesson 3 at once (daniel#27), and "b", wrong, by Lesson 4
+# (aisha#4; the 500-turn chat, 2026-12-03). A tutor has them try the idea again first.
+LESSON_RETRY_OPENING = "The learner's answer to the card of Lesson "
+
+
+def lesson_retry_contract(number: int) -> str:
+    """What the reply holds when the message answers Lesson ``number``'s card wrongly."""
+    return (
+        f'{LESSON_RETRY_OPENING}{number} is wrong. Open with "Not quite" and the one fix in '
+        f"1 to 3 sentences, then the same title `### Lesson {number}: <its topic>`, the idea "
+        "again in other words with a fresh tiny example, and an unnumbered `### Your turn` "
+        "heading holding one new ```quiz card on the same idea with new values. Teach "
+        f"nothing new and preview nothing: Lesson {number + 1} comes once they get one right. "
+        "Never ask whether to try again, and never end on a question."
     )
 
 
