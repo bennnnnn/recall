@@ -94,6 +94,13 @@ _OFFER_CODE = re.compile(
     r"\b(?:draw|animate|plot|simulate|visuali[sz]e|render)",
     re.IGNORECASE,
 )
+# An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
+# flowchart of the process"): beside the app's own picture, no answer (live, 2026-12-03).
+_OFFER_FLOWCHART = re.compile(
+    rf"\b(?:I\s*(?:can|could|{_APOS}ll|will|{_APOS}d|would)|happy\s+to)\b[^.!?]*"
+    r"\b(?:mermaid|flow\s*chart)",
+    re.IGNORECASE,
+)
 _NAMES: dict[Kind, re.Pattern[str]] = {
     "graph": re.compile(rf"\b(?:{_GRAPH_WORDS})\b", re.IGNORECASE),
     "diagram": re.compile(rf"\b(?:{_DIAGRAM_WORDS})\b", re.IGNORECASE),
@@ -178,6 +185,8 @@ def _denies_or_offers(
     if _CONTENT.search(sentence) is not None:
         return False
     if code and drawn and _OFFER_CODE.search(sentence) is not None:
+        return True
+    if drawn and _OFFER_FLOWCHART.search(sentence) is not None:
         return True
     found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
     if found is None and offers:

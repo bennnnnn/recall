@@ -220,6 +220,11 @@ def test_a_working_check_note_beside_picture_talk_stays_whole() -> None:
             "animate a simple pendulum swinging.",
             "",
         ),
+        (
+            "I can explain the physics of the collision, or provide a Mermaid flowchart of the "
+            "process.",
+            "",
+        ),
     ],
 )
 def test_a_refused_animation_or_an_offer_of_code_comes_off(said: str, left: str) -> None:

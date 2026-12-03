@@ -117,6 +117,49 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
     return []
 
 
+def stated_scenes(descriptions: Sequence[str], texts: Sequence[str]) -> list[str]:
+    """Each illustration block of a scene whose question does state its values, as the scene
+    block of those values: the read named the setup and left its values out ("Animate a
+    simple pendulum 1 m long swinging" read as an illustration of a pendulum). A part takes
+    the one stated quantity of its kind; a scene with two parts of one kind (two masses, a
+    lens's two lengths) or two such quantities stated is left alone. The block is then held
+    to the question as any scene is (``describe``): nothing here is drawn unchecked."""
+    blocks: list[str] = []
+    for body in descriptions:
+        asked = _asked(body)
+        kind = SCENES.get(asked.of) if asked is not None else None
+        if asked is None or kind is None or not _states_values(texts):
+            continue
+        values = _values_by_kind(kind.parts, " ".join(t for t in texts[:1] if t))
+        if values:
+            flags = {
+                f: getattr(asked, f)
+                for f in ("sticks", "elastic", "horizontal")
+                if getattr(asked, f)
+            }
+            blocks.append(
+                json.dumps({"kind": "scene", "scene": asked.of, "values": values, **flags})
+            )
+    return blocks
+
+
+def _values_by_kind(parts: Any, text: str) -> dict[str, str]:
+    """The stated value of each part, by its unit's kind; {} when a required part has none or
+    two parts or two stated values share a kind."""
+    kinds = [dimension_of(part.sample) for part in parts.values()]
+    if len(set(kinds)) != len(kinds):
+        return {}
+    left = Stated.of(text).left
+    values: dict[str, str] = {}
+    for name, part in parts.items():
+        found = [g for g in left if g.dimension == dimension_of(part.sample)]
+        if len(found) > 1 or (part.required and not found):
+            return {}
+        if found and name != "g":
+            values[name] = f"{plain_number(found[0].value, GIVEN_FIGURES)} {found[0].unit}".strip()
+    return values
+
+
 def _asked(body: str) -> _Asked | None:
     """The setup one block names with no values: an illustration block, a scene block with
     none, or a circuit block (its arrangement and its parts, never its values)."""

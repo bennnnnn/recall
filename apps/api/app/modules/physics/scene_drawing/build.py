@@ -10,7 +10,11 @@ from app.modules.physics.scene_drawing.apparatus import described_apparatus
 from app.modules.physics.scene_drawing.beam import described_beam
 from app.modules.physics.scene_drawing.describe import described_scene
 from app.modules.physics.scene_drawing.forces import described_forces
-from app.modules.physics.scene_drawing.illustration import described_wave, illustrated
+from app.modules.physics.scene_drawing.illustration import (
+    described_wave,
+    illustrated,
+    stated_scenes,
+)
 from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
 from app.modules.physics.scene_drawing.vectors import described_vectors
@@ -85,5 +89,11 @@ def physics_fences(
     # drawn from school defaults, titled an illustration (``illustration``).
     if fences or not (asked if asked_to_see is None else asked_to_see):
         return fences
+    # An illustration block of a question that states its values is that scene, held to them.
+    stated = stated_scenes(descriptions, scene_texts)
+    if stated:
+        fences = scene_fences(stated, scene_texts, asked, asked_to_see)
+        if fences:
+            return fences
     drawn = illustrated(descriptions, scene_texts)
     return [scene_fence(spec.model_dump(mode="json", exclude_none=True)) for spec in drawn]

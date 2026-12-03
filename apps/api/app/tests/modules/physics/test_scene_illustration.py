@@ -94,7 +94,6 @@ def test_the_wave_illustration_marks_wavelength_and_amplitude_by_letter() -> Non
             {"kind": "illustration", "of": "collision", "sticks": True},
             "A 3 kg cart at 4 m/s hits a 1 kg cart at rest and they stick. Show it.",
         ),
-        ({"kind": "illustration", "of": "pendulum"}, "Animate a simple pendulum 1 m long."),
         # How two bodies collide is the picture: never a guess.
         ({"kind": "illustration", "of": "collision"}, "Animate two carts colliding."),
         # An object at F or inside it is no picture the lens builder draws.
@@ -189,3 +188,38 @@ def test_a_circuit_block_s_resistors_are_the_question_s_bulbs() -> None:
 def test_a_wave_is_labelled_with_the_question_s_value() -> None:
     (spec,) = _specs({"kind": "wave", "wavelength": "λ = 2 m"}, "Draw a wave with λ = 2 m.")
     assert [vector["label"] for vector in spec["vectors"]] == ["λ = 2 m", "A"]
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "title"),
+    [
+        # Live (2026-12-03): the read named an illustration of a pendulum the question gives
+        # the length of; it is that pendulum, held to its values as any scene is.
+        ("Animate a simple pendulum 1 m long swinging.", "pendulum", "Pendulum"),
+        (
+            "Animate a projectile launched at 25 m/s at 60° above the horizontal.",
+            "projectile",
+            "Projectile",
+        ),
+    ],
+)
+def test_an_illustration_of_a_stated_setup_is_its_own_scene(
+    question: str, kind: str, title: str
+) -> None:
+    (spec,) = _specs({"kind": "illustration", "of": kind}, question)
+    assert spec["title"] == title and spec.get("title_key") != ILLUSTRATION_KEY
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # A required part's value not stated, or two values of one kind: nothing drawn.
+        "A pendulum has a period of 3 s. Animate it.",
+        "Show two carts colliding: 3 kg at 4 m/s and 1 kg at rest, sticking together.",
+    ],
+)
+def test_an_illustration_with_values_it_cannot_place_draws_nothing(question: str) -> None:
+    body = {"kind": "illustration", "of": "pendulum" if "pendulum" in question else "collision"}
+    if "carts" in question:
+        body["sticks"] = True
+    assert _specs(body, question) == []

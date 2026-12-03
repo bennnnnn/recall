@@ -99,5 +99,21 @@
    ]
   ],
   "visual": "collision"
+ },
+ {
+  "id": "qa1202-pic-pendulum-read-as-illustration",
+  "area": "qa_2026_12_02",
+  "prompt": "Animate a simple pendulum 1 m long swinging.",
+  "expect": "explain",
+  "visual": "pendulum",
+  "figure": {
+   "physics": [
+    {
+     "kind": "illustration",
+     "of": "pendulum"
+    }
+   ]
+  },
+  "note": "Live 2026-12-03: the read named an illustration of a setup whose length the question states; drawn as that pendulum, held to its 1 m (was 'I couldn't draw this diagram')."
  }
 ]
