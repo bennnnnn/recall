@@ -2038,12 +2038,9 @@
    "qa1201-dist-01",
    "qa1201-spring-01",
    "qa1201-spring-02",
-<<<<<<< HEAD
-   "qa1202-pic-collision-values",
-=======
    "qa1202-fu-01",
    "qa1202-fu-03",
->>>>>>> origin/main
+   "qa1202-pic-collision-values",
    "r01",
    "r02",
    "r03",
