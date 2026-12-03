@@ -15,6 +15,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
+from app.modules.chat.related import related_prompts
 from app.modules.chat.related.related_prompts import RelatedQuestions, generate_related_questions
 from app.modules.chat.related.related_questions import general_question
 
@@ -51,9 +52,7 @@ def test_news_with_no_question_in_it_makes_no_call(line: str) -> None:
 
 
 async def _chips(line: str, chips: list[str], *, asks: bool) -> list[str]:
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured", new_callable=AsyncMock
-    ) as complete:
+    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
         complete.return_value = RelatedQuestions(asks=asks, questions=chips)
         return await generate_related_questions(Settings(), line, _REPLY)
 
