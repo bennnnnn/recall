@@ -1,8 +1,10 @@
+# ruff: noqa: RUF003 -- questions write −.
 """Every card's number by the one rule, whoever wrote it, save a chemistry solver's checked card,
 which keeps its data's figures (``chat.card_numbers``)."""
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -198,15 +200,113 @@ def test_a_physics_card_still_follows_the_rule() -> None:
     assert _card("109324.04\\,\\mathrm{Pa}", "true") in format_card_numbers(state)  # type: ignore[arg-type]
 
 
-def test_the_model_s_unchecked_card_on_a_chemistry_turn_follows_the_rule() -> None:
-    """Only the solver's checked card keeps its figures: a card the model wrote, left
-    unchecked because the reply contradicted the solve, is shown by the rule (review)."""
+def test_the_model_s_unchecked_card_on_a_chemistry_turn_keeps_the_data_s_figures() -> None:
+    """A card the model wrote, left unchecked because the reply contradicted the solve, is
+    shown by chemistry's rule too: the titration's four figures (chemistry round,
+    2026-12-02; it followed the two-places rule until then)."""
     from app.modules.chat.card_numbers import format_card_numbers
 
     verified = _chemistry(_TITRATION)
     reply = "$m = 345.1234\\,\\mathrm{g}$\n\n" + _card("m = 345.1234\\,\\mathrm{g}")
     state = _state(reply, _TITRATION, verified)
-    assert _card("m = 345.12\\,\\mathrm{g}") in format_card_numbers(state)  # type: ignore[arg-type]
+    assert _card("m = 345.1\\,\\mathrm{g}") in format_card_numbers(state)  # type: ignore[arg-type]
+
+
+def _read_as(subject: str) -> asyncio.Future[object]:
+    from types import SimpleNamespace
+
+    read: asyncio.Future[object] = asyncio.new_event_loop().create_future()
+    read.set_result(SimpleNamespace(subject=subject))
+    return read
+
+
+@pytest.mark.parametrize(
+    ("question", "working", "card", "shown"),
+    [
+        # 10.0 g of iron: three figures, never the rule's 14.30 (feature walkthrough B4).
+        (
+            "Balance Fe + O2 -> Fe2O3. Then how many grams of Fe2O3 form from 10.0 g of iron?",
+            "$m = 14.297\\,\\mathrm{g}$",
+            "m = 14.30\\,\\mathrm{g}",
+            "m = 14.3\\,\\mathrm{g}",
+        ),
+        # A zero the working knows is kept: 3.00 M from 500. mL and 1.50 mol.
+        (
+            "if I dissolve 1.50 mol in enough water to make 500. mL, what's the molarity?",
+            "$c = 3.000\\,\\mathrm{M}$",
+            "c = 3\\,\\mathrm{M}",
+            "c = 3.00\\,\\mathrm{M}",
+        ),
+        # A sum of the givens keeps their decimal places: 0.80 V and −2.37 V make 3.17 V.
+        (
+            "E°(Mg2+/Mg) = −2.37 V and E°(Ag+/Ag) = +0.80 V. Find E°cell.",
+            "$E = 3.17\\,\\mathrm{V}$",
+            "E = 3.17\\,\\mathrm{V}",
+            "E = 3.17\\,\\mathrm{V}",
+        ),
+    ],
+)
+def test_a_model_card_on_a_chemistry_turn_the_server_did_not_solve_keeps_the_data_s_figures(
+    question: str, working: str, card: str, shown: str
+) -> None:
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = f"{working}\n\n**Answer**\n\n" + _card(card)
+    state = _state(reply, question, None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(_card(shown))  # type: ignore[arg-type]
+
+
+def test_asking_for_the_data_s_figures_gives_them() -> None:
+    """ "To the correct number of significant figures" shows what not asking does (review)."""
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    question = (
+        "How many grams of Fe2O3 form from 10.0 g of iron? Give the answer to the correct "
+        "number of significant figures."
+    )
+    reply = "$m = 14.297\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 14.30\\,\\mathrm{g}")
+    state = _state(reply, question, None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(_card("m = 14.3\\,\\mathrm{g}"))  # type: ignore[arg-type]
+
+
+def test_a_model_card_is_never_padded_past_its_working() -> None:
+    """A working of 3.0 g is no 3.000 g, whatever the data's four figures (review)."""
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "$m = 3.0\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 3\\,\\mathrm{g}")
+    state = _state(reply, "What is the mass of 1.000 mol of X?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert "3.000" not in format_card_numbers(state)  # type: ignore[arg-type]
+
+
+def test_a_question_with_a_decimal_comma_keeps_the_rule() -> None:
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "$m = 14.297\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 14.30\\,\\mathrm{g}")
+    state = _state(reply, "Quelle masse de Fe2O3 se forme à partir de 10,0 g de fer ?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(_card("m = 14.30\\,\\mathrm{g}"))  # type: ignore[arg-type]
+
+
+def test_a_model_card_with_no_working_is_never_padded() -> None:
+    """58.4 g of 1.000 mol NaCl is no 58.40 g: the true 58.44 says otherwise (review)."""
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "**Answer**\n\n" + _card("m = 58.4\\,\\mathrm{g}")
+    state = _state(reply, "What is the mass of 1.000 mol NaCl?", None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state) == reply  # type: ignore[arg-type]
+
+
+def test_a_model_card_on_a_maths_turn_still_follows_the_rule() -> None:
+    from app.modules.chat.card_numbers import format_card_numbers
+
+    reply = "$m = 14.297$\n\n**Answer**\n\n" + _card("m = 14.297")
+    state = _state(reply, "A rope is 10.0 m long. Find m.", None)
+    state.ctx.live_read = _read_as("maths")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(_card("m = 14.30"))  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -264,17 +364,17 @@ def test_an_uncertain_photo_s_unchecked_solver_card_keeps_its_figures() -> None:
     assert format_card_numbers(state) == reply  # type: ignore[arg-type]
 
 
-def test_an_uncertain_photo_s_model_card_still_follows_the_rule() -> None:
-    """On that photo the model's own card, a value the solver did not reach, is rounded by the
-    rule (review)."""
+def test_an_uncertain_photo_s_model_card_still_rounds() -> None:
+    """On that photo the model's own card, a value the solver did not reach, is rounded, to
+    the data's four figures on a chemistry turn (review; chemistry round, 2026-12-02)."""
     from app.modules.chat.card_numbers import format_card_numbers
 
     reply = "$c = 0.12980\\,\\mathrm{mol/L}$\n\n**Answer**\n\n" + _card(
-        "c_{2} = 0.1312\\,\\mathrm{mol/L}"
+        "c_{2} = 0.131234\\,\\mathrm{mol/L}"
     )
     state = _state(reply, _TITRATION, _chemistry(_TITRATION))
     state.ctx.photo_uncertain = True  # type: ignore[attr-defined]
-    assert "0.1312" not in format_card_numbers(state)  # type: ignore[arg-type]
+    assert _card("c_{2} = 0.1312\\,\\mathrm{mol/L}") in format_card_numbers(state)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(

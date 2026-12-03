@@ -1,7 +1,8 @@
 # ruff: noqa: RUF001, RUF002, RUF003 -- the point of this module is × and superscripts.
 """How an answer card shows its number, for every subject: the one rule (owner, 2026-11-18).
-A chemistry solver's checked card is the exception: it keeps the data's significant figures
-(``card_precision_own``).
+A chemistry card is the exception: the solver's checked card keeps the data's significant
+figures (``card_precision_own``), and the model's own takes them from its subject
+(``SubjectFence.card_precision``).
 
 - Two decimal places, zeros kept: 2.453 is 2.45, 2.4 is 2.40, 19394.567 is 19394.57, and
   below 1 too: 0.577 is 0.58, 0.4551 is 0.46 (owner, 2026-11-25, replacing 2026-11-19's
