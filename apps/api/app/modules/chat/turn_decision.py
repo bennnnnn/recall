@@ -48,6 +48,7 @@ from app.modules.chat.decider_read import (
 )
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.picture_read import asked_of_the_text_read, raw_turns, unsure_whose_picture
+from app.modules.chat.practice_offer import taken_offer
 from app.modules.chat.quiz_cards import (
     block_end_of_cards,
     last_reply_cards,
@@ -70,8 +71,7 @@ _EARLIER_MESSAGES = 4
 # what the reply says after it.
 _CARD_CHARS = 300
 _CLOSING_CHARS = 200
-# Eight short keys: about 55 tokens of JSON.
-_MAX_TOKENS = 120
+_MAX_TOKENS = 120  # Eight short keys: about 55 tokens of JSON.
 # The backup read is asked only with this much of the budget left: it answers in about 0.7 s
 # (p95 0.82 s on the decider corpus).
 _BACKUP_MIN_SECONDS = 0.8
@@ -92,6 +92,7 @@ Follow = Literal[
     "explain",
     "more",
     "change",
+    "practice",
     "draw",
     "accept",
     "decline",
@@ -188,6 +189,8 @@ _SYSTEM = (
     "- change: the earlier problem or work with something changed or something else asked "
     'of it ("what if it was 30 m/s?", "now the second derivative", "and the slowest?", '
     '"make it shorter", "in a table", "another one")\n'
+    "- practice: a new problem like the one just worked, for the user to try themselves "
+    '("give me a similar one", "another one to practise", "a question like that to try")\n'
     '- draw: show what the conversation is about ("draw it", "graph it", "show me it '
     'moving")\n'
     '- accept: yes to something the last reply offered or proposed to do ("yes", "yap", '
@@ -610,15 +613,12 @@ def start_turn_decision(
 
     async def read() -> TurnDecision | None:
         labels = await shown_pictures.settled_labels(pictures)
+        earlier, raw = earlier_turns(recent, labels), raw_turns(recent)
         decided = await read_decision(
-            settings,
-            text,
-            earlier=earlier_turns(recent, labels),
-            lesson=lesson,
-            raw=raw_turns(recent),
-            steps=steps,
-            asked=asked,
+            settings, text, earlier=earlier, lesson=lesson, raw=raw, steps=steps, asked=asked
         )
+        # A yes to the server's own offer of a similar problem asks for one (``practice_offer``).
+        decided = taken_offer(decided, recent)
         if decided is None or not problem_unseen:
             return decided
         return decided.model_copy(

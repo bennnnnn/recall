@@ -220,6 +220,20 @@ FOLLOW_NOTES = {
         "the conversation filling in what it leaves out. Answer it now; never ask what it "
         "refers to." + _OPEN_ON_IT
     ),
+    # "Give me a similar one to practise" after a worked problem got the new problem worked
+    # out at once, its answer and all, under the old problem's graphs (physics QA round 2,
+    # 2026-12-02): nothing was left to practise. A lesson's own practice card is the shape.
+    "practice": (
+        "Write one new problem like the one this chat just worked, for them to solve: the "
+        "same skill, new values and a new setting. Give it as one ```quiz card under a "
+        '`### Your turn` heading: ```quiz alone on its line, then the JSON {"label": '
+        '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '
+        'answers with their units], "answer": <0-based index of the right one>, '
+        '"explanation": "<the short working that reaches it>"}. Work it out before you write '
+        "the options; the wrong ones are real slips (a missed square, a wrong unit). One short "
+        "line before the heading and nothing after the card: no Given, Required, working or "
+        "answer card in the text, no picture, and never the answer."
+    ),
 }
 
 
