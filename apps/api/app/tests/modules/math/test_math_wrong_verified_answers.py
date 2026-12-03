@@ -24,6 +24,7 @@ from app.modules.math.solve.work_check import check_work
 from app.modules.math.tools.block.work import format_work_check_reply
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import needs_symbolic_math
+from app.services.solving import SolveServiceError
 from app.services.subjects.dispatch import build_subject_augmentation, maybe_direct_subject_reply
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
@@ -859,3 +860,50 @@ async def test_a_follow_up_sum_is_verified(text: str, answer: str) -> None:
 async def test_a_follow_up_that_is_not_a_sum_is_not_verified(text: str) -> None:
     canonical, _reply = await _verified(text)
     assert canonical is None
+
+
+# --- O. numbers side by side are a list, never a product ------------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "text",
+    [
+        # A trend line's data (500-turn chat test, 2026-12-03, aisha#108): a checked
+        # "x = 0.5, y = 2.04e9", the scores multiplied and 1..5 read as 1 times 0.5.
+        "can you actually compute it step by step? x = 1..5, y = 62 71 68 80 85",
+        "y = 62 71 68 80 85",
+        "solve x = 2 3",
+        "x = 1..5",
+        # Review of #2748: a bare leading dot, an exponent, spaced thousands over a number.
+        "y = .5 .2 .4",
+        "solve x = .5 .2",
+        "solve x = 1.5e3 2",
+        "solve x = 10 000 / 4",
+        # Round two of #2748: the arithmetic reader's own mixed numbers, a list of fractions,
+        # and spaced thousands over a larger number.
+        "what is 10 000 / 4",
+        "what is 1 000 000 / 1000",
+        "what is 2 10/4",
+        "x = 1/2 3/4 5/6",
+        "solve x = 2 400 / 600",
+        "solve x = 12 345 / 678",
+    ],
+)
+async def test_a_list_of_numbers_is_never_verified_as_a_product(text: str) -> None:
+    canonical, reply = await _verified(text)
+    assert canonical is None and reply is None
+
+
+@pytest.mark.parametrize("text", ["62 71", "1..5", "1 . . 5", "2 3 x", "x + 1 000"])
+def test_numbers_side_by_side_do_not_parse(text: str) -> None:
+    with pytest.raises(SolveServiceError):
+        parse_expression(text, ["x"])
+
+
+@pytest.mark.parametrize(
+    ("text", "value"),
+    [("2 1/2", "5/2"), ("2 x", "2*x"), ("3.5 + 1.25", "4.75000000000000"), ("x^2 1/2", "x**2/2")],
+)
+def test_a_mixed_number_a_power_and_a_letter_still_parse(text: str, value: str) -> None:
+    assert str(parse_expression(text, ["x"])) == value

@@ -122,6 +122,13 @@ no used-car average and got no numbers at all, where the new-car average had wor
   payment). Its rate is today's mortgage average when none is given. No word names it: only
   the model's reading of the chat does ("what mortgage can I afford?", "can I afford a $1
   million home?", whose price the block sets beside the result).
+- **Savings goal** (`goal`): the sum to have, what is already put aside (0 unless said), a
+  yearly rate (0 unless said: money put aside earns nothing unless the user says where) and
+  the months to save it in → the monthly deposit needed, the total put in and the interest
+  earned. No average is looked up. No word names it: only the model's reading of the chat
+  does ("2000 saved by august, how much a month", "20k in 2 years"; saving up for a car or a
+  trip is a goal, never a loan). A deadline said as a month ("by August", "by June 2027") is
+  the months from this month to that one, which the server counts and holds the reading to.
 
 **One value per slot.** A request is worked only from what it says once, read whole: one
 sum for each input, one rate, one term, one money down, one compounding. Two rates or two
@@ -353,8 +360,8 @@ request with values but nothing to size it (no amount yet) gets a block that ask
 works nothing; a reading with no value at all is left to the reply. The turn's read is
 waited on here at most `live_read_wait_seconds`, as the reply waits on it anyway; small talk
 is never waited on. `tests/behavior/money_eval.py` measures the path on
-`money_corpus.json` (51 lines: the owner's chat, loans, cards and savings told over several
-lines, what an income affords, and look-alikes that must get no card).
+`money_corpus.json` (56 lines: the owner's chat, loans, cards and savings told over several
+lines, what an income affords, savings goals, and look-alikes that must get no card).
 
 ## Today's rates
 
@@ -423,7 +430,7 @@ The server appends it after the reply; the model never writes one. JSON, one obj
 }
 ```
 
-- `product` is the product's family: `loan`, `card_payoff`, `savings` or `afford`.
+- `product` is the product's family: `loan`, `card_payoff`, `savings`, `afford` or `goal`.
 - `format` is a closed list: `money`, `percent`, `years`, `months`, `number`.
 - Each readout's `tree` is over the control names only. A value that is not finite (a card
   payment that never pays off) shows the readout's `never_key` text, or a dash.
@@ -447,9 +454,9 @@ the raw key. Keys the phone has (a server test, `test_money_label_keys.py`, hold
 
 | Use | Keys |
 |-----|------|
-| `title_key` | `money.title.mortgage`, `money.title.car`, `money.title.personal`, `money.title.student`, `money.title.loan`, `money.title.card`, `money.title.savings`, `money.title.investing`, `money.title.afford` |
-| control `label_key` | `money.amount`, `money.rate` (a rate said by a shorter period: `money.yearly_rate`), `money.term_years`, `money.term_months`, `money.balance`, `money.apr`, `money.payment`, `money.start`, `money.deposit`, `money.income`, `money.debts` |
-| readout `label_key` | `money.monthly_payment` (a loan paid otherwise: `money.quarterly_payment`, `money.semiannual_payment`, `money.yearly_payment`, `money.weekly_payment`), `money.total_interest`, `money.total_paid`, `money.months_to_payoff`, `money.final_balance`, `money.total_deposited`, `money.interest_earned`, `money.most_loan`, `money.most_payment` |
+| `title_key` | `money.title.mortgage`, `money.title.car`, `money.title.personal`, `money.title.student`, `money.title.loan`, `money.title.card`, `money.title.savings`, `money.title.investing`, `money.title.afford`, `money.title.goal` |
+| control `label_key` | `money.amount`, `money.rate` (a rate said by a shorter period: `money.yearly_rate`), `money.term_years`, `money.term_months`, `money.balance`, `money.apr`, `money.payment`, `money.start`, `money.deposit`, `money.income`, `money.debts`, `money.goal` |
+| readout `label_key` | `money.monthly_payment` (a loan paid otherwise: `money.quarterly_payment`, `money.semiannual_payment`, `money.yearly_payment`, `money.weekly_payment`), `money.total_interest`, `money.total_paid`, `money.months_to_payoff`, `money.final_balance`, `money.total_deposited`, `money.interest_earned`, `money.most_loan`, `money.most_payment`, `money.deposit_needed` |
 | readout `never_key` | `money.never` ("Never at this payment") |
 | marker `label_key` | `money.average` ("Avg {{value}} · {{date}}"); with no `as_of` the phone uses `money.average_undated` |
 
@@ -465,7 +472,7 @@ sum, owner 2026-12-02; a currency with no minor unit keeps none). Tapping the ma
 exact value. Where the user left the sliders survives the list recycling the card and is cleared at
 sign-out. Copy and Read aloud leave the card out: the reply's own text states its numbers.
 
-Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`. A car or personal loan's term is `months`; every other term is `years`.
+Control names per product: mortgage `amount, rate, years`; car `amount, rate, months`; student `amount, rate, years`; personal `amount, rate, months`; loan `amount, rate, years`; card `balance, apr, payment`; savings and investing `start, deposit, rate, years`; afford `income, debts, rate, years`; goal `goal, start, rate, months`. A car or personal loan's and a goal's term is `months`; every other term is `years`.
 
 ## The formula tree
 

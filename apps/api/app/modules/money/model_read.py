@@ -15,6 +15,7 @@ words in the chat and works the numbers (``read_check``); the model never does a
 from __future__ import annotations
 
 import logging
+from datetime import UTC, date, datetime
 from typing import Any, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -34,6 +35,7 @@ ProductKey = Literal[
     "savings",
     "investing",
     "afford",
+    "goal",
     "none",
 ]
 ValueName = Literal[
@@ -52,6 +54,7 @@ ValueName = Literal[
     "income",
     "monthly_income",
     "debts",
+    "goal",
 ]
 _PRODUCTS: tuple[str, ...] = get_args(ProductKey)
 _NAMES: tuple[str, ...] = get_args(ValueName)
@@ -66,13 +69,15 @@ _REPLY_CHARS = 500
 PROMPT = (
     "You read a chat for an app that works out the user's own money: loans (a mortgage, a "
     "car, a student, a personal or any other loan), paying off a credit card, savings or "
-    "investments growing, and how big a mortgage an income can afford. Read the user's "
+    "investments growing, a sum to save by a time, and how big a mortgage an income can "
+    "afford. Read the user's "
     "last message against the chat before it and write down, as JSON, the money request "
     "it makes as the request stands now.\n"
     "\n"
     "calculate: true when the last message asks for a figure worked out from amounts (a "
     "monthly payment, a total, the interest, how long to pay off, what savings grow to, "
-    "what mortgage or home they can afford), or gives or changes a value of a figure an "
+    "what mortgage or home they can afford, what to put away each month to reach a sum), "
+    "or gives or changes a value of a figure an "
     "earlier message asked for (a rate, a term, a down payment, a price), or asks why the "
     "app's calculator was not used for one. false for advice and opinions (whether a salary "
     "is good, whether to buy something, how much to spend or save), how loans or interest "
@@ -80,7 +85,9 @@ PROMPT = (
     "and anything else.\n"
     "product: mortgage (a home), car, student, personal, loan (any other loan), card (a "
     "credit card balance), savings, investing, afford (the user asks what mortgage or home "
-    "price their income allows), or none.\n"
+    "price their income allows), goal (a sum the user wants saved by a time: what to put "
+    "away each month; saving up to buy something, a car or a trip, is a goal, never a "
+    "loan), or none.\n"
     "used: true only when the car bought is used (pre-owned, second-hand).\n"
     "plain: false when the request is not a fixed yearly rate with equal monthly payments "
     "or deposits (interest-only, a balloon, a deferment, simple interest, weekly or yearly "
@@ -100,6 +107,9 @@ PROMPT = (
     "- balance, apr, payment: a credit card's balance, its APR and the monthly payment "
     "toward it\n"
     "- start, deposit: savings' starting amount and monthly deposit\n"
+    "- for goal: goal (the sum to have), start (what is already put aside), and the time "
+    'to save it in as years or months; a deadline said as a month ("by August", "by '
+    'June 2027") is the months from this month to that one, quoted as said\n'
     "- for afford only: income (gross income a year) or monthly_income (a month's); "
     "debts (monthly payments on other debts, 0 when they say they have none); price (a "
     "home they ask about)\n"
@@ -164,6 +174,11 @@ class MoneyReading(BaseModel):
         ]
 
 
+def this_month(today: date | None = None) -> str:
+    """The month a deadline said as a month ("by August") is counted from."""
+    return f"This month: {(today or datetime.now(UTC).date()):%B %Y}."
+
+
 def chat_lines(conversation: list[tuple[str, str]], text: str) -> str:
     """The chat as the read sees it, the last message marked."""
     lines = []
@@ -196,7 +211,7 @@ async def read_money_chat(
             model_alias=model_alias or ROUTING.money_read,
             messages=[
                 {"role": "system", "content": PROMPT},
-                {"role": "user", "content": chat_lines(conversation, text)},
+                {"role": "user", "content": f"{this_month()}\n{chat_lines(conversation, text)}"},
             ],
             schema=MoneyReading,
             max_tokens=_MAX_TOKENS,
