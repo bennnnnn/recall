@@ -75,3 +75,14 @@ def test_evaluated_end_needs_the_line_to_be_maths_alone() -> None:
         "verified: false\nv = 28\\,\\mathrm{m/s}\n```\n"
     )
     assert evaluated_ends(text) == text
+
+
+def test_evaluated_end_leaves_a_power_of_ten_and_a_line_that_goes_on() -> None:
+    # A value in powers of ten is no sum (chemistry ca13-t07); "$= 1$" already works it out.
+    power = _reply(r"K_{p} = 1.2 \times 10^{-4}", r"K_p = 1.2 \times 10^{-4}")
+    assert evaluated_ends(power) == power
+    goes_on = (
+        "$y = 7 - 2 \\left(3\\right)$  \n$= 1$\n\n**Answer**\n\n```answer\nverified: false\n"
+        "x = 3,\\quad y = 1\n```\n"
+    )
+    assert evaluated_ends(goes_on) == goes_on

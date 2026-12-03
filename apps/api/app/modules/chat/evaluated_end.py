@@ -40,10 +40,13 @@ if TYPE_CHECKING:
 
 # Where a card's values part: a \quad, a semicolon, a comma before a name and its "=".
 _PARTS = re.compile(r"\\q?quad|;|,\s*(?=[A-Za-z\\][^,;=]{0,30}=)")
+# A line that goes on from the one before it: "$= 1$", "$\\approx 3.17$".
+_CONTINUED = re.compile(r"\s*(?:=|\\approx|≈)")
 # What follows a line of maths alone: spaces (its hard break), then the newline.
 _LINE_END = re.compile(r"[ \t]*\n")
 # An exact root or multiple of π of whole numbers: sqrt(34), ((32)/(3))*pi, 3*sqrt(2).
 _EXACT_FORM = re.compile(r"[\d()*/+\-]*(?:sqrt\(\d+\)|pi)[\d()*/+\-]*")
+_POWER_OF_TEN = re.compile(r"^[-+]?\(?-?\d+(?:\.\d+)?e[-+]?\d+\)?$|^[-+]")
 # Values past these are written in powers of ten, which this pass does not write.
 _LARGEST, _SMALLEST = 1e9, 1e-4
 
@@ -101,7 +104,8 @@ def _evaluated(piece: str, above: str, *, alone: bool, exact: bool) -> tuple[int
     name, side, line_end = found
     plain = plain_arithmetic(side)
     worked = evaluate(plain) if plain is not None else None
-    if plain is None or worked is None or OPERATOR.search(plain.lstrip("-+")) is None:
+    # A number in powers of ten (1.2 × 10⁻⁴) is a value already, not a sum to work out.
+    if plain is None or worked is None or not OPERATOR.search(_POWER_OF_TEN.sub("1", plain)):
         return None
     if not _reaches(worked, float(card.value), card.places):
         return None
@@ -134,10 +138,16 @@ def _line_for(above: str, label: str | None, *, alone: bool) -> tuple[str, str, 
     else:
         return None
     statement = last.group(1)
-    if _name(statement) is None:
+    if _name(statement) is None or _CONTINUED.match(_next_maths(above, last.end())):
         return None
     side = statement.rsplit("=", 1)[1]
     return statement.split("=", 1)[0].strip(), side, last.end()
+
+
+def _next_maths(above: str, after: int) -> str:
+    """The maths after ``after`` in ``above``, or ""."""
+    found = INLINE_MATH.search(above, after)
+    return found.group(1) if found is not None else ""
 
 
 def _alone_on_line(text: str, match: re.Match[str]) -> bool:
