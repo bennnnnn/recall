@@ -263,59 +263,41 @@ async def test_a_mute_that_finds_nothing_cuts_off_nothing():
     applied.stamped.assert_not_awaited()
 
 
-# daniel#129-#132 (live chat, 2026-12-03): "forget that my laptop wifi keeps dropping" found
-# no saved fact, and "what do you know about me" read the wifi back from the earlier chat.
-_WIFI = "forget that my laptop wifi keeps dropping"
-_NIECE = "ok. also forget the thing about my niece doing physics"
-
-
-def _named(*pairs: tuple[str, str], words: str = "") -> MemoryFactUpdateResult:
-    result = _ops(*pairs)
-    result.forget_words = words
-    return result
+# daniel#129 (live chat, 2026-12-03): "ok. also forget the thing about my niece doing physics"
+# missed the forget rule; the turn's forget read names it a forget (``forget_read``).
+_NIECE = "ok. also forget the thing about my niece doing physics, not important"
 
 
 @pytest.mark.parametrize(
-    ("line", "model", "command", "named"),
+    ("line", "model", "command", "noted"),
     [
-        # The user's own words after "forget that", and the model's when they are the line's.
-        (
-            _WIFI,
-            _named(words="laptop wifi keeps dropping"),
-            None,
-            ["laptop wifi keeps dropping", "my laptop wifi keeps dropping"],
-        ),
-        ("Forget that I use React", _ops(("delete", _REACT)), None, ["I use React"]),
-        # The turn's forget read named it: the model's words, never the whole line.
-        (_NIECE, _named(words="my niece doing physics"), "forget", ["my niece doing physics"]),
-        # Words that are not the line's own are not taken.
-        (_NIECE, _named(words="niece's homework"), "forget", None),
-        # A bare forget, a pointer or a mute names nothing to look for.
-        ("forget that", _ops(), None, None),
-        ("never mind, forget about it", _ops(), None, None),
-        ("forget about that stuff", _named(words="that stuff"), None, None),
-        ("stop mentioning my job", _ops(("mute", _JOB)), None, None),
+        ("forget that my laptop wifi keeps dropping", _ops(), None, True),
+        ("Forget that I use React", _ops(("delete", _REACT)), None, True),
+        (_NIECE, _ops(), "forget", True),
+        ("stop mentioning my job", _ops(("mute", _JOB)), None, False),
     ],
 )
-async def test_a_forget_drops_the_lines_that_say_what_it_names(line, model, command, named):
+async def test_a_forget_records_its_time_for_the_recall_index(line, model, command, noted):
+    """A turn said before the forget, its index job pending, is not indexed afterwards: the
+    forget's own time is recorded, not the memory edit stamp a Memory-page edit moves."""
     with (
         _memory([_row(_REACT), _row(_JOB)], model=model),
-        patch.object(chat_command.forget_lines, "forget_said_lines", AsyncMock()) as dropped,
+        patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
     ):
-        done = await _run(line, command=command)
+        done = await _run(line, command=command, said_at=_SAID_AT)
     assert done is not None
-    if named is None:
-        dropped.assert_not_awaited()
-    else:
+    if noted:
         assert done.command == "forget"
-        assert dropped.await_args.args[2] == named
+        assert note.await_args.args[1] == _CUTOFF
+    else:
+        note.assert_not_awaited()
 
 
-async def test_an_unavailable_forget_drops_no_lines():
+async def test_an_unavailable_forget_records_nothing():
     with (
         _memory([_row(_REACT)], lock="down"),
-        patch.object(chat_command.forget_lines, "forget_said_lines", AsyncMock()) as dropped,
+        patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
     ):
-        done = await _run(_WIFI)
+        done = await _run("forget that I use React")
     assert done is not None and done.outcome == "unavailable"
-    dropped.assert_not_awaited()
+    note.assert_not_awaited()

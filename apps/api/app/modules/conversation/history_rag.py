@@ -225,13 +225,14 @@ async def index_turn_messages(
             else await messages_repo.get_last_user(session, chat_id)
         )
 
-    # A line said before the user's last memory edit is not indexed: a forget stamps that
-    # edit just before its line, and a job retried after it must not put back a line the
-    # forget dropped (``memory.forget_lines``).
+    # A line said before the user's last forget is not indexed now: the forget dropped the
+    # snippets of what it removed (``memory.erase``), and an index job retried after it must
+    # not put one back.
+    forgot_at = await last_forget(user_id)
     turn = [
         row
         for row in (user_msg, assistant)
-        if row is not None and _said_after(getattr(row, "created_at", None), user.memory_edited_at)
+        if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
     ]
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
@@ -245,7 +246,7 @@ async def index_turn_messages(
 
 
 def _said_after(created_at: object, edited_at: object) -> bool:
-    """True unless both times are known and the line was said at or before the edit."""
+    """True unless both times are known and the line was said at or before ``edited_at``."""
     if not isinstance(edited_at, datetime) or not isinstance(created_at, datetime):
         return True
     if created_at.tzinfo is None:
@@ -253,6 +254,40 @@ def _said_after(created_at: object, edited_at: object) -> bool:
     if edited_at.tzinfo is None:
         edited_at = edited_at.replace(tzinfo=UTC)
     return created_at > edited_at
+
+
+# When the user last asked to forget something in chat, kept as long as an index job may
+# still be retried (``background_job`` retries within hours).
+_FORGET_KEY = "recall:forgot_at:{}"
+_FORGET_TTL_SECONDS = 7 * 24 * 3600
+
+
+async def note_forget(user_id: UUID, at: datetime) -> None:
+    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
+    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
+    would leave a pending turn unindexed (review of #2777). Best effort."""
+    from app.core.redis import get_redis_client
+
+    try:
+        await get_redis_client().set(
+            _FORGET_KEY.format(user_id), at.isoformat(), ex=_FORGET_TTL_SECONDS
+        )
+    except Exception:
+        logger.info("forget time not recorded user_id=%s", user_id, exc_info=True)
+
+
+async def last_forget(user_id: UUID) -> datetime | None:
+    """The time ``note_forget`` recorded, or None (none, expired, or Redis down)."""
+    from app.core.redis import get_redis_client
+
+    try:
+        raw = await get_redis_client().get(_FORGET_KEY.format(user_id))
+        if raw is None:
+            return None
+        return datetime.fromisoformat(raw.decode() if isinstance(raw, bytes) else str(raw))
+    except Exception:
+        logger.info("forget time not read user_id=%s", user_id, exc_info=True)
+        return None
 
 
 async def _user_has_chunks(user_id: UUID) -> bool:
@@ -489,21 +524,6 @@ async def forget_snippets_near(
 ) -> None:
     """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact); no commit."""
     await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance)
-
-
-async def user_lines_near(
-    session: AsyncSession, user_id: UUID, vector: list[float], *, min_similarity: float
-) -> list[tuple[UUID, str]]:
-    """The user's own past-chat lines at least ``min_similarity`` (cosine) from ``vector``,
-    each snippet's id with its text."""
-    return await chunks_repo.user_lines_near(
-        session, user_id, vector, max_distance=1.0 - min_similarity
-    )
-
-
-async def forget_snippets(session: AsyncSession, user_id: UUID, ids: list[UUID]) -> None:
-    """Drop these past-chat snippets of the user's; the messages stay. No commit."""
-    await chunks_repo.delete_ids(session, user_id, ids)
 
 
 async def forget_snippets_naming(

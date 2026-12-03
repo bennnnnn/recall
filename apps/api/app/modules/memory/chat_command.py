@@ -25,8 +25,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -34,8 +34,9 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.exceptions import RedisUnavailableError
 from app.models.orm import Memory, User
-from app.modules.memory import forget_lines, locks
+from app.modules.conversation import history_rag
 from app.modules.memory import llm as memory_llm
+from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
 from app.modules.memory.commands import MemoryCommand
@@ -74,8 +75,6 @@ class ChatMemoryDone:
     outcome: ChatMemoryOutcome
     # The saved facts removed or muted, as they read.
     facts: tuple[str, ...] = ()
-    # What a forget names in the user's words, for its past-chat lines (``forget_lines``).
-    named: tuple[str, ...] = ()
 
 
 async def apply_chat_command(
@@ -99,6 +98,7 @@ async def apply_chat_command(
         return await _keep(settings, user)
     if command not in ("forget", "mute"):
         return None
+    cutoff = said_at - _BEFORE_LINE if said_at is not None else None
     try:
         done = await _remove(
             settings,
@@ -108,16 +108,15 @@ async def apply_chat_command(
             chat_id=chat_id,
             earlier=earlier,
             use_model=not spend_capped,
-            cutoff=said_at - _BEFORE_LINE if said_at is not None else None,
+            cutoff=cutoff,
         )
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
         return ChatMemoryDone(command=command, outcome="unavailable")
-    if command == "forget" and done.named:
-        # What the forget names, as words of the line (``forget_lines``): a bare "forget
-        # that" names nothing, and no past-chat line goes.
-        await forget_lines.forget_said_lines(settings, user.id, list(done.named))
-    return replace(done, named=())
+    if command == "forget" and done.outcome != "unavailable":
+        # A turn said before this line, its index job still pending, is not indexed now.
+        await history_rag.note_forget(user.id, cutoff or datetime.now(UTC))
+    return done
 
 
 async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:
@@ -156,10 +155,7 @@ async def _remove(
         # With Include sensitive topics off, the memory model reads no private fact the
         # user did not ask Recall to keep; the user's own words can still name one.
         shown = rows if sensitive_memory_on(user) else without_unasked_private(rows)
-        writes, words = (
-            await _model_writes(settings, line, command, shown, earlier) if use_model else ([], "")
-        )
-        said = tuple(forget_lines.named_phrases(line, words)) if command == "forget" else ()
+        writes = await _model_writes(settings, line, command, shown, earlier) if use_model else []
         if not writes:
             writes = _named_writes(line, command, saved, chat_id=chat_id, earlier=earlier)
         if writes:
@@ -178,7 +174,7 @@ async def _remove(
             # Nothing saved yet: what the line before asked to keep must not be kept now.
             await _stamp_edit(user.id, cutoff)
         if not writes:
-            return ChatMemoryDone(command=command, outcome="nothing", named=said)
+            return ChatMemoryDone(command=command, outcome="nothing")
         async with SessionLocal() as session:
             after = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
     finally:
@@ -192,9 +188,7 @@ async def _remove(
     }
     named = dict.fromkeys(write.match_text or "" for write in writes)
     gone = tuple(text for text in named if text and text not in still)
-    return ChatMemoryDone(
-        command=command, outcome="removed" if gone else "nothing", facts=gone, named=said
-    )
+    return ChatMemoryDone(command=command, outcome="removed" if gone else "nothing", facts=gone)
 
 
 async def _lock(user_id: UUID, wait_seconds: float) -> str | None:
@@ -235,9 +229,9 @@ async def _model_writes(
     command: Literal["forget", "mute"],
     rows: list[Memory],
     earlier: str,
-) -> tuple[list[MemoryFactWrite], str]:
-    """The memory model's removals, each naming a saved fact exactly, and its words for
-    what a forget names; none on a failure (the user's own words name them then)."""
+) -> list[MemoryFactWrite]:
+    """The memory model's removals, each naming a saved fact exactly; none on a failure
+    (the user's own words name them then)."""
     try:
         result = await memory_llm.instruct_memory(
             settings,
@@ -250,11 +244,11 @@ async def _model_writes(
         )
     except Exception:
         logger.warning("Chat memory model failed; naming by the user's words", exc_info=True)
-        return [], ""
+        return []
     if result is None:
-        return [], ""
+        return []
     op = "delete" if command == "forget" else "mute"
-    return removal_writes(result.ops, op, [row.text for row in rows]), result.forget_words
+    return removal_writes(result.ops, op, [row.text for row in rows])
 
 
 def removal_writes(ops: list[MemoryFactOp], op: str, saved: list[str]) -> list[MemoryFactWrite]:

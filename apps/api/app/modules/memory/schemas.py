@@ -187,9 +187,6 @@ class MemoryFactUpdateResult(BaseModel):
     ops: list[MemoryFactOp] = Field(default_factory=list)
     # A direct memory edit also says, in a sentence, what changed.
     reply: str = Field(default="", max_length=MEMORY_REPLY_MAX_LENGTH)
-    # A chat line's forget: the words of the line that name what it asks to forget
-    # (``forget_lines.named_phrases`` keeps them only when they are the line's own).
-    forget_words: str = Field(default="", max_length=MEMORY_REPLY_MAX_LENGTH)
     # Ops the model wrote that did not validate (salvage_partial): never in the schema.
     _dropped: int = PrivateAttr(default=0)
 
@@ -219,12 +216,10 @@ class MemoryFactUpdateResult(BaseModel):
         if not valid and not reply:
             return None
         conversation = data.get("conversation")
-        words = data.get("forget_words")
         result = cls(
             ops=valid,
             reply=reply,
             conversation=conversation if isinstance(conversation, str) else None,
-            forget_words=words.strip()[:MEMORY_REPLY_MAX_LENGTH] if isinstance(words, str) else "",
         )
         result._dropped = len(raw_ops) - len(valid)
         return result

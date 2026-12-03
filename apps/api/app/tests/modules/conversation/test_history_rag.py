@@ -985,13 +985,13 @@ def test_a_late_indexed_snippet_is_dated_when_it_was_said():
 
 
 @pytest.mark.asyncio
-async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
-    """A forget stamps the memory edit just before its line and drops the lines that said
-    the thing; an earlier turn's index job retried after it must not put one back (review
-    of #2777)."""
+@pytest.mark.parametrize(("minutes", "stored"), [(5, 0), (-5, 1)])
+async def test_a_turn_said_before_a_forget_is_not_indexed_after_it(minutes, stored) -> None:
+    """A forget drops the snippets of what it removed; an earlier turn's index job retried
+    after it must not put one back. Keyed on the forget's own time (review of #2777)."""
     settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
     said = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
-    account = SimpleNamespace(memory_enabled=True, memory_edited_at=said + timedelta(minutes=5))
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=None)
     chat_id = uuid4()
     line = SimpleNamespace(
         id=uuid4(),
@@ -1000,7 +1000,6 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
         created_at=said,
         content="ok. random q, my wifi keeps dropping on my laptop but my phone is fine",
     )
-    embed = AsyncMock()
 
     @asynccontextmanager
     async def _session(*_args: Any, **_kwargs: Any) -> Any:
@@ -1008,7 +1007,20 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
 
     with (
         patch("app.modules.conversation.history_rag.SessionLocal", _session),
-        patch("app.modules.conversation.history_rag.embedding_gateway.embed_many", embed),
+        patch(
+            "app.modules.conversation.history_rag.last_forget",
+            AsyncMock(return_value=said + timedelta(minutes=minutes)),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.embedding_gateway.embed_many",
+            AsyncMock(side_effect=lambda _s, texts, **_kw: [[0.5] * 1536 for _ in texts]),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.replace_chunks_of_messages",
+            AsyncMock(),
+        ),
+        patch("app.modules.conversation.history_rag.chunks_repo.prune_beyond_window", AsyncMock()),
+        patch("app.modules.conversation.history_rag.presence_cache.mark_present", AsyncMock()),
         patch(
             "app.modules.conversation.history_rag.users_repo.get_by_id",
             AsyncMock(return_value=account),
@@ -1019,10 +1031,12 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
         ),
         patch(
             "app.modules.conversation.history_rag.messages_repo.get_by_id",
-            AsyncMock(return_value=line),
+            AsyncMock(
+                side_effect=lambda _s, message_id, _c: line if message_id == line.id else None
+            ),
         ),
     ):
-        stored = await index_turn_messages(
+        got = await index_turn_messages(
             settings,
             user_id=uuid4(),
             chat_id=chat_id,
@@ -1030,5 +1044,15 @@ async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
             memory_on=memory_switch_on,
             user_message_id=line.id,
         )
-    assert stored == 0
-    embed.assert_not_awaited()
+    assert got == stored
+
+
+@pytest.mark.asyncio
+async def test_a_forget_time_round_trips_and_a_missing_one_is_none(fake_redis) -> None:
+    from app.modules.conversation.history_rag import last_forget, note_forget
+
+    user_id = uuid4()
+    assert await last_forget(user_id) is None
+    at = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    await note_forget(user_id, at)
+    assert await last_forget(user_id) == at

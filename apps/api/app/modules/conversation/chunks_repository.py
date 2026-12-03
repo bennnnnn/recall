@@ -152,31 +152,6 @@ async def delete_near(
     )
 
 
-async def user_lines_near(
-    session: AsyncSession, user_id: UUID, vector: list[float], *, max_distance: float
-) -> list[tuple[UUID, str]]:
-    """The user's own chunks (role ``user``) within ``max_distance`` (cosine) of ``vector``,
-    each id with its text, for a caller to hold to words before it deletes any."""
-    rows = await session.execute(
-        select(MessageChunk.id, MessageChunk.text).where(
-            MessageChunk.user_id == user_id,
-            MessageChunk.role == "user",
-            MessageChunk.embedding.isnot(None),
-            MessageChunk.embedding.cosine_distance(vector) <= max_distance,
-        )
-    )
-    return [(row[0], row[1]) for row in rows.all()]
-
-
-async def delete_ids(session: AsyncSession, user_id: UUID, ids: list[UUID]) -> None:
-    """Drop the user's chunks with these ids; no commit."""
-    if not ids:
-        return
-    await session.execute(
-        delete(MessageChunk).where(MessageChunk.user_id == user_id, MessageChunk.id.in_(ids))
-    )
-
-
 async def delete_mentioning_all(
     session: AsyncSession,
     user_id: UUID,
