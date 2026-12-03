@@ -38,6 +38,7 @@ from app.services.closing_summary import is_one_line_summary
 from app.services.md_fence_scan import iter_fences
 from app.services.question_parts import PART_LETTER
 from app.services.text_normalize import straighten_apostrophes
+from app.services.workout import ANSWER
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -76,7 +77,7 @@ _PART_LABEL = re.compile(
     r"^\s*(?:#{1,4}\s+)?(?:\*\*)?\s*(?:part\s+)?\(?(?P<letter>[a-h])\)(?=[\s.:*])", re.I
 )
 # A part's letter in the layout's own headings: "**(a) Initial velocity**", "**Answer (b)**".
-_LAYOUT_LETTER = re.compile(rf"\*\*(?:Answer\s+)?\((?P<letter>{PART_LETTER})\)")
+_LAYOUT_LETTER = re.compile(rf"\*\*(?:{ANSWER}\s+)?\((?P<letter>{PART_LETTER})\)")
 # A piece that only heads or introduces what follows it: "**Part (b): Greatest
 # acceleration**", "### Calculation details", "Here are the solutions:". A bold sentence
 # ("**The wheel turns at 0.79 rad/s.**") states something, as ``worked_lead`` reads it.
