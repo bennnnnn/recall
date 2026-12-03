@@ -100,10 +100,18 @@ class MoneyPeer:
             search_budget=search_budget,
         )
 
-    async def finish(self, turn: MoneyTurn, text: str, settings: Settings, *, english: bool) -> str:
+    async def finish(
+        self,
+        turn: MoneyTurn,
+        text: str,
+        settings: Settings,
+        *,
+        english: bool,
+        earlier: Sequence[str] = (),
+    ) -> str:
         from app.modules.money.service import finish_money_reply
 
-        return await finish_money_reply(turn, text, settings, english=english)
+        return await finish_money_reply(turn, text, settings, english=english, earlier=earlier)
 
     def read_requests(self, texts: Sequence[str], earlier: Sequence[str | Sequence[str]]) -> None:
         """Read the money requests a turn will ask of ``texts`` after the user's ``earlier``
