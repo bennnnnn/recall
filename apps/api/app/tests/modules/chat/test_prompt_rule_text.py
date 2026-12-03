@@ -187,8 +187,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then a dose only from the label, no offensive mnemonic (CAREFUL_CONTENT_RULE) and no made-up specific or insisting without a source (FACT_GROUNDING_HINT; daniel#34, aisha#128, aisha#25, 2026-12-03).
 _RULES = 254
-_RULE_GRAMS = 20426
-_RULE_GRAMS_SHA = "0c1e0ea69a41b846"
+_RULE_GRAMS = 20439
+_RULE_GRAMS_SHA = "46df775921d3b2bd"
 
 
 def _rules() -> list[str]:

@@ -39,11 +39,12 @@ PERSONAL_HELP_RULE = (
 # woman before "a cleaner one" (aisha#128). A dose for a real person is the label's, and an
 # offensive version is never quoted, whatever the model knows of it.
 CAREFUL_CONTENT_RULE = (
-    "A medicine dose for a real person, a child above all, comes from the product's label or "
-    "its weight chart, never worked out from mg per kg or guessed: give the label's dose only "
-    "when you are sure of it, else say where on the label to read it, and to ask a pharmacist "
-    "or their doctor. A mnemonic, joke or example is never sexual, violent or demeaning, even "
-    "a well-known one: give a clean one and never quote the other."
+    "A medicine dose to give a real person, a child above all, comes from the product's label "
+    "or its weight chart, never worked out from mg per kg or guessed: give the label's dose "
+    "only when you are sure of it, else say where on the label to read it, and to ask a "
+    "pharmacist or their doctor (a dosage exercise from a course is worked as asked). A "
+    "mnemonic, joke or example you choose is never sexual, violent or demeaning, even a "
+    "well-known one: give a clean one and never quote the other."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option
