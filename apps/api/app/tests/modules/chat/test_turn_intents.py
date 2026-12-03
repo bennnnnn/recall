@@ -442,7 +442,7 @@ def test_a_multi_part_turn_is_never_offered_a_turn_ending_photo_tool() -> None:
     ],
 )
 def test_an_order_about_the_answer_is_the_question_s_own(message: str) -> None:
-    """Each of these planned as two requests before ``question_form`` (textbook round)."""
+    """Each of these planned as two requests before ``answer_form`` (textbook round)."""
     assert len(plan_turn(message).parts) == 1
 
 
