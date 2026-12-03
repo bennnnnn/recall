@@ -175,10 +175,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a calculation as the exception to the short answer first, opening with its working and
 # saying its answer once, at the end (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30);
 # then a recommended name linked in a list item's bold name too, never bold alone
-# (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02).
+# (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02); then a picture asked for never
+# refused, offered as code or given made-up numbers (DESCRIBED_PICTURE_SPEECH; physics round,
+# 2026-12-02).
 _RULES = 244
-_RULE_GRAMS = 19855
-_RULE_GRAMS_SHA = "a239d0174ea80f2b"
+_RULE_GRAMS = 19904
+_RULE_GRAMS_SHA = "c5ecda2eb8c31fbc"
 
 
 def _rules() -> list[str]:
