@@ -13,11 +13,15 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import Settings
-from app.modules.chat import lesson_calls
-from app.modules.chat.lesson_calls import LessonPractice, QuizCard
-from app.modules.chat.lesson_copy import _COPY
-from app.modules.chat.lesson_layout import lesson_contract, lesson_layout_of, prompt_lesson_layout
-from app.modules.chat.lesson_shape import (
+from app.modules.chat.lesson import lesson_calls
+from app.modules.chat.lesson.lesson_calls import LessonPractice, QuizCard
+from app.modules.chat.lesson.lesson_copy import _COPY
+from app.modules.chat.lesson.lesson_layout import (
+    lesson_contract,
+    lesson_layout_of,
+    prompt_lesson_layout,
+)
+from app.modules.chat.lesson.lesson_shape import (
     _is_practice_heading,
     hold_lesson_shape,
     next_lesson_number,

@@ -64,6 +64,6 @@ class ChatContextSettings(BaseModel):
 
     # Lesson shape — a lesson reply ends with its title and practice card, and a teach-me
     # outline lists its topics and ends on its question; what the model left out is added
-    # before it saves (``modules/chat/lesson_shape.py``). Off: replies as written.
+    # before it saves (``modules/chat/lesson/lesson_shape.py``). Off: replies as written.
     lesson_shape_enabled: bool = True
     lesson_shape_timeout_seconds: float = 10.0

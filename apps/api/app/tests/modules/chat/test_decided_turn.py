@@ -20,7 +20,7 @@ from app.models.orm import User
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.lesson_layout import prompt_lesson_layout
+from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_lane,

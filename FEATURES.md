@@ -243,7 +243,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   chat title never names the subject). Only that job writes the line: the extraction
   model never adds, updates or supersedes one, and consolidation never merges one. Prompt:
   `modules/chat/prompt_constants/teaching.py` and `lesson_flow.py`, the shape restated beside
-  the message. The server holds the parts the app reads (`modules/chat/lesson_shape.py`): a
+  the message. The server holds the parts the app reads (`modules/chat/lesson/lesson_shape.py`): a
   lesson the model wrote without its title or card gets `### Lesson N: <topic>` (N one past
   the chat's highest lesson) and a `quiz` card written from the lesson by a cheap model; an
   outline gets bold topic names, its topics when it only asked about the level, and its
