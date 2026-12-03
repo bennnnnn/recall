@@ -62,3 +62,36 @@ def test_glued_fence_closer_closes_its_fence() -> None:
 )
 def test_fences_closed_on_their_own_line_stay(text: str) -> None:
     assert unglued_fence_closers(text) == text
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2720: a subscript's word group, a function spelled out, subscripts.
+        "$m_\\text{car} \\text{and} m_\\text{truck}$",
+        "$sin x = 0.5$",
+        "$x_1 and x_2 = 3$",
+    ],
+)
+def test_maths_marks_leave_subscripts_and_maths_words(text: str) -> None:
+    assert tidied_maths_marks(text) == text
+
+
+def test_glued_closer_keeps_its_indent_and_takes_the_real_closer_after_it() -> None:
+    listed = "1. Step one:\n   ```python\n   print(1)```\n2. Next step\n\nMore text."
+    assert "   print(1)\n   ```\n2. Next step" in unglued_fence_closers(listed)
+    doubled = '```json\n{"a":1}```\n```\nText after.'
+    assert unglued_fence_closers(doubled) == '```json\n{"a":1}\n```\nText after.\n'
+    inline = "```markdown\n# Title\nWrap code like ```this```\nmore lines\n```\nAfter."
+    assert unglued_fence_closers(inline) == inline
+
+
+def test_the_finalize_passes_use_the_marks() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize_text import normalize_prose
+
+    state = SimpleNamespace(text="So $r = 6% per year$ here.")
+    assert "6\\%\\ \\text{per year}" in normalize_prose(cast(FinalizeState, state))

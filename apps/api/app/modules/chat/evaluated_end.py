@@ -25,14 +25,16 @@ from __future__ import annotations
 
 import math
 import re
+from fractions import Fraction
 from typing import TYPE_CHECKING
 
+from app.modules.chat.card_numbers import rounding_of
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.tex_arithmetic import INLINE_MATH, evaluate, plain_arithmetic
 from app.modules.chat.working_cards import only_headings, without_closing_headings
 from app.modules.chat.working_check import NAME, OPERATOR
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
-from app.services.answer_check import read_verified_value
+from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import answer_header_and_value
 
 if TYPE_CHECKING:
@@ -47,6 +49,13 @@ _LINE_END = re.compile(r"[ \t]*\n")
 # An exact root or multiple of π of whole numbers: sqrt(34), ((32)/(3))*pi, 3*sqrt(2).
 _EXACT_FORM = re.compile(r"[\d()*/+\-]*(?:sqrt\(\d+\)|pi)[\d()*/+\-]*")
 _POWER_OF_TEN = re.compile(r"^[-+]?\(?-?\d+(?:\.\d+)?e[-+]?\d+\)?$|^[-+]")
+_ROUNDED = re.compile(r"\\approx|≈")
+# What may stand before a card's number: its name and "=", or nothing.
+_NAME_HEAD = re.compile(r"\s*(?:[^=\\]*?[A-Za-z][^=]*?(?:=\s*)?)?")
+# What may follow it: a unit, wrapped or spaced as TeX writes it.
+_UNIT_TAIL = re.compile(
+    r"(?:\\[,;! ]|\s)*(?:\\(?:mathrm|text)\s*\{[^{}]*\}(?:\^\{?-?\d\}?)?|[A-Za-z°%/²³]+)?\s*"
+)
 # Values past these are written in powers of ten, which this pass does not write.
 _LARGEST, _SMALLEST = 1e9, 1e-4
 
@@ -77,7 +86,7 @@ def evaluated_ends(text: str, *, exact_forms_end: bool = False) -> str:
         if not value or "\n" in value:
             continue
         pieces = [piece for piece in _PARTS.split(value) if piece.strip()]
-        above_start = card.since_card
+        above_start = card.since_fence
         above = text[above_start : card.fence.start]
         for piece in pieces:
             insert = _evaluated(piece, above, alone=len(pieces) == 1, exact=exact_forms_end)
@@ -107,15 +116,16 @@ def _evaluated(piece: str, above: str, *, alone: bool, exact: bool) -> tuple[int
     # A number in powers of ten (1.2 \\times 10^{-4}) is a value already, not a sum to work out.
     if plain is None or worked is None or not OPERATOR.search(_POWER_OF_TEN.sub("1", plain)):
         return None
-    if not _reaches(worked, float(card.value), card.places):
+    shown = Number(Fraction(worked).limit_denominator(10**9), card.places + 3, card.unit)
+    if not (_equal(worked, float(card.value)) or rounding_of(card, shown)):
         return None
     whole = math.isclose(worked, round(worked), rel_tol=0, abs_tol=1e-9)
     if exact and not whole and _EXACT_FORM.fullmatch(plain):
         return None
     number = _unrounded(worked, card.places)
-    if number is None:
+    unit = _plain_unit(piece, written)
+    if number is None or unit is None:
         return None
-    unit = piece[written.end() :].rstrip()
     if _LINE_END.match(above, line_end) is None:
         return None
     # A row of its own under the line, after a hard break ("  " then the newline).
@@ -138,10 +148,23 @@ def _line_for(above: str, label: str | None, *, alone: bool) -> tuple[str, str, 
     else:
         return None
     statement = last.group(1)
-    if _name(statement) is None or _CONTINUED.match(_next_maths(above, last.end())):
+    if "=" not in statement or _name(statement) is None:
+        return None
+    following = _next_maths(above, last.end())
+    # Already worked further: "$= 1$", or "$b \\approx 13.47$" under "$b = …$".
+    if (
+        _CONTINUED.match(following)
+        or _name(following) == _name(statement)
+        or _rounds_name(following, statement)
+    ):
         return None
     side = statement.rsplit("=", 1)[1]
     return statement.split("=", 1)[0].strip(), side, last.end()
+
+
+def _rounds_name(following: str, statement: str) -> bool:
+    head = re.split(r"\\approx|≈", following, maxsplit=1)
+    return len(head) == 2 and _plain_name(head[0]) == _name(statement)
 
 
 def _next_maths(above: str, after: int) -> str:
@@ -167,9 +190,22 @@ def _plain_name(name: str) -> str:
     return re.sub(r"[\s{}_]", "", name)
 
 
-def _reaches(worked: float, card: float, places: int) -> bool:
-    """The sum's value is the card's: equal, or rounding to it at the card's places."""
-    return abs(worked - card) <= 0.5 * 10.0**-places * (1 + 1e-9)
+def _equal(worked: float, card: float) -> bool:
+    return math.isclose(worked, card, rel_tol=1e-12, abs_tol=1e-12)
+
+
+def _plain_unit(piece: str, written: re.Match[str]) -> str | None:
+    """The card's unit as it writes it after its one number, or "" for none; None when the
+    piece holds more than a name, a number and a unit (``6.25\\pi \\approx 19.63``,
+    ``1{,}500``): a row copied from it would not be its value."""
+    head, tail = _ROUNDED.sub("", piece[: written.start()]), piece[written.end() :]
+    if "=" in head and not _NAME_HEAD.fullmatch(head):
+        return None
+    if not _NAME_HEAD.fullmatch(head) and head.strip():
+        return None
+    if tail.strip() and not _UNIT_TAIL.fullmatch(tail):
+        return None
+    return tail.rstrip()
 
 
 def _unrounded(value: float, places: int) -> str | None:

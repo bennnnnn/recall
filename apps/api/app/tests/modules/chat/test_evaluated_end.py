@@ -86,3 +86,40 @@ def test_evaluated_end_leaves_a_power_of_ten_and_a_line_that_goes_on() -> None:
         "x = 3,\\quad y = 1\n```\n"
     )
     assert evaluated_ends(goes_on) == goes_on
+
+
+@pytest.mark.parametrize(
+    ("line", "card"),
+    [
+        # Review of #2720: a card that is more than a name, a number and a unit.
+        (r"A = \pi (2.5)^2", r"A = 6.25\pi \approx 19.63\,\mathrm{cm^2}"),
+        (r"m = 1000 \times 1.5", r"m = 1{,}500\,\mathrm{kg}"),
+        # 3.5 is no rounding of a whole card the rule left (rounding_of).
+        (r"x = \frac{7}{2}", r"x = 3"),
+    ],
+)
+def test_evaluated_end_adds_no_row_a_card_does_not_hold(line: str, card: str) -> None:
+    text = _reply(line, card)
+    assert evaluated_ends(text) == text
+
+
+def test_evaluated_end_skips_a_line_with_no_equals_and_one_rounded_below() -> None:
+    bare = "**Required**  \n$b$\n\n**Answer**\n\n```answer\nverified: false\n\\approx 13.47\n```\n"
+    assert evaluated_ends(bare) == bare
+    rounded = (
+        "$b = \\frac{10 \\sin 60^\\circ}{\\sin 40^\\circ}$  \n$b \\approx 13.47$\n\n"
+        "**Answer**\n\n```answer\nverified: false\n\\approx 13.47\n```\n"
+    )
+    assert evaluated_ends(rounded) == rounded
+
+
+def test_the_pass_reads_the_turns_subject_for_maths_exact_forms() -> None:
+    from types import SimpleNamespace
+    from typing import cast
+
+    from app.modules.chat.evaluated_end import end_on_values
+    from app.modules.chat.finalize_passes import FinalizeState
+
+    text = _reply(r"v = \sqrt{784}", r"v = 28")
+    state = SimpleNamespace(text=text, ctx=SimpleNamespace(live_read=None))
+    assert "$v = 28$" in end_on_values(cast(FinalizeState, state)).split("**Answer**")[0]

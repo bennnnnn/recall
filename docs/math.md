@@ -95,7 +95,11 @@ an exact multiple of π (`V = \frac{32}{3}\pi`, `direct_geometry_working/layout.
 root (`c = \sqrt{34}`), or in physics and chemistry the worked number
 (`a = 4.905 m/s²` over 4.9 m/s², `m = 29.22 g` over 29 g). That line differs from the card by
 rounding, so it stays, and since 2026-11-23 it ends on the card's rounding (`t = 4.82488 s ≈ 4.82
-s`; `chat/rounded_end.py`, every subject). A step's rule is not written beside it when the Formula already
+s`; `chat/rounded_end.py`, every subject). A working that stops on a sum it never works out
+(`v_a = \sqrt{784}`, `b = \frac{10 \sin 60^\circ}{\sin 40^\circ}`) gets one more row with the
+sum's value in the card's unit, only when that value is the card's or rounds to it
+(`chat/evaluated_end.py`, before `rounded_end`); in maths an exact root or multiple of π stays
+the last line, as above. A step's rule is not written beside it when the Formula already
 states it (the chain rule once, not twice). Each line
 is one state; its move is a short note after ` — `. A formula rearranged for the unknown is not
 a note: a line `Solve for $t$` (`solve_for_line`, one wording wherever a subject writes it:

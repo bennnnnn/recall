@@ -39,7 +39,7 @@ from app.modules.physics.working_steps import carried_to_answer, working_units
 from app.services.glyphs import SUPERSCRIPT_SIGNED
 from app.services.latex_markup import without_markup
 from app.services.law_binding.inverse import form_params
-from app.services.solving import VerifiedPhysicsBlock
+from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
 from app.services.worked_parts import WorkedPart, render_parts
 from app.services.workout import Workout, math_line, render_workout, text_line, where_line
 
@@ -289,6 +289,14 @@ def _required(
     return meaning
 
 
+def _part_path(part: PhysicsPartWorking, intent: PhysicsIntent) -> dict[str, float]:
+    """A part's own ask where its title names it ("Displacement" asked in (b) beside a
+    distance in (a)), else the question's (review of #2720)."""
+    if part.title.strip().lower() == "displacement":
+        return {"distance_path": 0.0}
+    return intent.physics_params or {}
+
+
 def _answer_unit(answer: str | None) -> str | None:
     """The unit of a plain verified answer ("669760 J" → "J"), when it has one."""
     match = _PLAIN_ANSWER.match(answer or "")
@@ -333,7 +341,7 @@ def _format_parts(
                 required=(
                     math_line(
                         part.symbol,
-                        _required(part.op, part.symbol, part.answer, intent.physics_params or {}),
+                        _required(part.op, part.symbol, part.answer, _part_path(part, intent)),
                     ),
                 ),
             )
