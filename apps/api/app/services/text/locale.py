@@ -22,9 +22,9 @@ REPLY_LANGUAGE_ORDER = (
     "A reply language in their custom instructions wins. Otherwise use the language of "
     "their latest message; one with no language of its own (a number, 'ok', code, a photo) "
     "keeps the language of their message before it. A saved memory, an earlier chat or an "
-    "earlier reply never sets it. Write the whole reply in that one language, never "
-    "switching partway; words meant for someone else to read or say (a card's lines for "
-    "English-speaking neighbours) stay in the language those readers need."
+    "earlier reply never sets it. Write the whole reply in it, never switching partway; "
+    "words to be said or read in another language (a translation, a phrase to learn, lines "
+    "for someone else) stay in that language."
 )
 
 

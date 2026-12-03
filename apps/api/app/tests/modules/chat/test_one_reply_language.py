@@ -42,5 +42,7 @@ async def test_the_failing_turns_carry_the_one_language_rule(
     text: str, history: tuple[tuple[str, str], ...]
 ) -> None:
     messages = await _real_prompt(text, history)
-    assert locale_system_hint("en") in messages[0]["content"]
-    assert messages[0]["content"].endswith(REPLY_LANGUAGE_ORDER)
+    assert messages[0]["content"].endswith(locale_system_hint("en"))
+    # The sentence this change adds, so the test fails without it.
+    assert "never switching partway" in REPLY_LANGUAGE_ORDER  # safety phrase
+    assert "stay in that language" in REPLY_LANGUAGE_ORDER  # safety phrase
