@@ -45,6 +45,8 @@ logger = logging.getLogger(__name__)
 _DRAWN = frozenset({"graph", "diagram"})
 # A message that asks to see none of them (or the read left the picture unsaid).
 _UNASKED = frozenset({"none", None})
+# The picture the read names for a chemistry message asking to see a structure.
+_MOLECULE = "molecule"
 # How many earlier user messages "draw it" may point back to, with no read to name them.
 _EARLIER = 3
 _DIGIT = re.compile(r"\d")
@@ -215,8 +217,10 @@ def _figure_wanted(
     # the read names of it: its picture is its compound. A maths one that names none stays
     # the teaching figure's, which draws nothing for a remainder (review, 2026-11-22: asked,
     # "17 mod 5" got a rectangle).
-    # A fresh "draw ethanol" is its solve's; the figure draws it on a follow-up (review).
-    chemistry = subject == "chemistry" and shows_it(decision)
+    # A fresh "draw ethanol" is its solve's when the solve drew it (``start_figure`` asks
+    # no figure then); one no solve drew is the figure's, asked: "Draw the structure of
+    # 2,3-dimethylbutane" got "I couldn't draw this molecule." (chemistry round, 2026-12-02).
+    chemistry = subject == "chemistry" and (shows_it(decision) or decision.picture == _MOLECULE)
     if read_asks_for_a_picture(decision) or chemistry:
         return subject, "asked"
     return (subject, "teach") if teaching and decision.picture in _UNASKED else None
