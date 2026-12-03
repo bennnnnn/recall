@@ -185,11 +185,17 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a wrong lesson answer tried again (lesson_continue_hint; daniel#27, 2026-12-03) and the chat's card list leaving a lesson its card (practice_asked_notes).
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
+# then the broad self answer working nothing out from a fact and saying what is not saved
+# (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
+# then the note a photo asked for that no lookup answered opens the reply with
+# (PHOTO_ASKED_NOTE; aisha#51, 2026-12-03).
+# then everyday sums written out as lines of arithmetic with the chat's figures, each total checked against its parts (EVERYDAY_SUMS_RULE; daniel#13, #123, #138, leo#22, 2026-12-03).
+# then the reply naming only what the user sees, never the app's parts, and no thinking aloud (NO_SELF_TALK_RULE; maya#6, #14, aisha#32, #87, daniel#14, 2026-12-03).
 # then anything written for the user holding to the facts they gave, a corrected fact fixed everywhere and no exact word count, in the stable rules (WRITING_FACTS_RULE), a text without a letter greeting, and a speech or note to forward in a copy fence (writing.py; maya#102, #103, aisha#19, daniel#110, 2026-12-03).
 # then one card rule for a piece written for the user to use, the same in every drafting hint (DRAFT_CARD_RULE; the owner's 2026-11-09 decision; daniel#110, 2026-12-03).
-_RULES = 255
-_RULE_GRAMS = 20354
-_RULE_GRAMS_SHA = "f13c4716c369cba0"
+_RULES = 257
+_RULE_GRAMS = 20529
+_RULE_GRAMS_SHA = "5ee195bc090a8cc1"
 
 
 def _rules() -> list[str]:

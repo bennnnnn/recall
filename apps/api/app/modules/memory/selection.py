@@ -63,12 +63,26 @@ def select_memories_for_prompt(
     profile_name: str | None = None,
 ) -> list[Memory]:
     """Non-semantic fallback: identity core + scored remaining facts."""
+    return select_every_fact(memories, settings, profile_name=profile_name)[
+        : settings.memory_inject_limit
+    ]
+
+
+def select_every_fact(
+    memories: list[Memory],
+    settings: Settings,
+    *,
+    profile_name: str | None = None,
+) -> list[Memory]:
+    """Every fact a prompt may read, the identity core first and the rest by score: what
+    "what do you know about me" lists. Cut to the first 15, maya's 29 facts were answered
+    as 9 or 5 of them and the rest called unsaved (live chat, 2026-12-03)."""
     filtered = [memory for memory in memories if _eligible_memory(memory, settings)]
     core = identity_core(filtered, profile_name=profile_name)
     core_ids = {id(memory) for memory in core}
     rest = [memory for memory in filtered if id(memory) not in core_ids]
     rest.sort(key=fallback_score, reverse=True)
-    return [*core, *rest][: settings.memory_inject_limit]
+    return [*core, *rest]
 
 
 def select_whole_store(

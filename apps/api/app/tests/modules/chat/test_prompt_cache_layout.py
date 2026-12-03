@@ -35,6 +35,7 @@ from app.modules.chat.prompt_constants import (
     UNCLEAR_MESSAGE_HINT,
     learning_plan_contract,
 )
+from app.modules.chat.prompt_constants.math import EVERYDAY_SUMS_RULE
 from app.modules.chat.prompt_constants.writing import WRITING_FACTS_RULE
 from app.modules.chat.response_tone import EMOJI_HINTS, TONE_HINTS
 from app.modules.chat.tool_loop.results import ToolResults
@@ -136,6 +137,7 @@ async def test_the_marked_message_is_the_same_on_every_kind_of_turn_for_one_user
                 UNCLEAR_MESSAGE_HINT,
                 SETTINGS_IN_APP_HINT,
                 TODO_IN_APP_HINT,
+                EVERYDAY_SUMS_RULE,
                 WRITING_FACTS_RULE,
                 locale_system_hint("en"),
             )

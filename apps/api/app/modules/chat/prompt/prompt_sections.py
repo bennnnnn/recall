@@ -83,6 +83,7 @@ from app.modules.chat.prompt_constants import (
     writing_format_hint,
 )
 from app.modules.chat.prompt_constants.conversation import summary_lead
+from app.modules.chat.prompt_constants.math import EVERYDAY_SUMS_RULE
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.prompt_constants.practice import practice_asked_notes
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
@@ -385,6 +386,7 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
         lambda _t: [UNCLEAR_MESSAGE_HINT, SETTINGS_IN_APP_HINT, TODO_IN_APP_HINT],
         name="unclear_message",
     ),
+    PromptSection(_always, lambda _t: [EVERYDAY_SUMS_RULE], name="everyday_sums"),
     PromptSection(_always, lambda _t: [WRITING_FACTS_RULE], name="writing_facts"),
     PromptSection(
         _always, lambda t: _present(custom_instructions_block(t.user)), name="custom_instructions"
