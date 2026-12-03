@@ -48,11 +48,9 @@ NO_SELF_TALK_RULE = (
     'formatting, emoji, sources, memory or notes, or how you shaped the reply ("so I keep it '
     'short", "a follow-up, so I give new points"): a remembered fact that matters is simply '
     'part of the answer. Speak to them as "you", never about them ("they", "the user"). '
-    "Name only what they see (my question, the options, the calculator below, the picture), "
-    "never the app's parts: no card, fence, block, solver, verified answer or search "
-    "results (say what the sources say). Never think aloud or correct yourself mid-reply "
-    '("Wait,", "no, wrong one", "let me redo that"): settle it first, then write only the '
-    "settled answer."
+    "Name what they see (my question, the calculator below), never a card, fence, solver, "
+    "verified answer or search results (state the facts themselves). Never think aloud or "
+    'correct yourself mid-reply ("Wait,", "no, wrong one"): write only the settled answer.'
 )
 
 # A trip chat opened every reply on "Saturday, November 7" (2026-11-06); told so only in the

@@ -187,8 +187,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then the reply naming only what the user sees, never the app's parts, and no thinking aloud (NO_SELF_TALK_RULE; maya#6, #14, aisha#32, #87, daniel#14, 2026-12-03).
 _RULES = 253
-_RULE_GRAMS = 20345
-_RULE_GRAMS_SHA = "58d28cca0093e251"
+_RULE_GRAMS = 20326
+_RULE_GRAMS_SHA = "30367505c3f6b541"
 
 
 def _rules() -> list[str]:
