@@ -9,9 +9,9 @@ import math
 
 import pytest
 
-from app.modules.chat.working_check import wrong_steps
-from app.modules.chat.working_exact import standard_values
-from app.modules.chat.working_units import conversions, quantity_unit, unit_after
+from app.modules.chat.worked.working_check import wrong_steps
+from app.modules.chat.worked.working_exact import standard_values
+from app.modules.chat.worked.working_units import conversions, quantity_unit, unit_after
 
 
 @pytest.mark.parametrize(

@@ -17,10 +17,10 @@ import itertools
 import pytest
 
 from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_stream import ReplyFilter, WorkedFilter
-from app.modules.chat.worked_text import tidy_symbol, tidy_tex
-from app.modules.chat.worked_units import declared_units, units_upright
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_stream import ReplyFilter, WorkedFilter
+from app.modules.chat.worked.worked_text import tidy_symbol, tidy_tex
+from app.modules.chat.worked.worked_units import declared_units, units_upright
 from app.tests.behavior.latex_check import latex_problems
 
 OTHER = WorkedLayout()

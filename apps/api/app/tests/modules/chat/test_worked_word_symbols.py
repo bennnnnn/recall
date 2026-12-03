@@ -11,9 +11,9 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.maths_words import upright_words_in_reply
-from app.modules.chat.worked_prose import prose_maths
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_stream import WorkedFilter
+from app.modules.chat.worked.worked_prose import prose_maths
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_stream import WorkedFilter
 from app.tests.behavior.latex_check import latex_problems
 
 SHIRT = r"""```worked

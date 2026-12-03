@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_numbers import card_numbers
 from app.modules.chat.precision_reply import rounded_again
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.services.rounding_rule import asked_precision
 
 _SPEED = (

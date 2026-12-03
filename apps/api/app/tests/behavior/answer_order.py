@@ -5,7 +5,7 @@ with its working, never with its result ("dont put answer before working", the o
 2026-11-30). A line above the working that states a number a card shows, one the question
 does not hold, is the answer said first.
 
-Read independently of the finalize pass that holds it (``chat.worked_lead``), so the sweep
+Read independently of the finalize pass that holds it (``chat.worked.worked_lead``), so the sweep
 fails if any pass undoes it.
 """
 

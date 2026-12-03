@@ -101,8 +101,8 @@ def server_answered(state: FinalizeState) -> bool:
     that already sets practice (a lesson's card, a practice turn's) needs no offer (review of
     #2715)."""
     from app.core.aio import settled_result
-    from app.modules.chat.card_walk import answer_cards
     from app.modules.chat.quiz_cards import QUIZ_LANG
+    from app.modules.chat.worked.card_walk import answer_cards
 
     ctx = state.ctx
     if state.cut_off or state.user_stopped or not state.text.strip():
@@ -129,7 +129,7 @@ def offer_practice(state: FinalizeState) -> str:
     layout is written in (``worked_language.layout_language``): one rule for both, so an
     English reply from a French app never ends on a French line (review of #2715)."""
     from app.modules.chat.reply_language import plain_language
-    from app.modules.chat.worked_language import layout_language
+    from app.modules.chat.worked.worked_language import layout_language
 
     if not server_answered(state):
         return state.text

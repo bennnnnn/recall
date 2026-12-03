@@ -44,9 +44,9 @@ from app.core.config import Settings
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize_subjects import fallback_text
-from app.modules.chat.formal_cards import held_to_server
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.worked.formal_cards import held_to_server
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.rounding_rule import asked_precision, data_precision
 from app.services.solving import SubjectName

@@ -11,11 +11,11 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.prompt_constants.worked import WORKED_BLOCK_CONTRACT, WORKING_ONCE
-from app.modules.chat.worked_answers import answer_lines
-from app.modules.chat.worked_asks import fitted
-from app.modules.chat.worked_render import WorkedLayout, render_worked
-from app.modules.chat.worked_solution import Answer, Given, assemble, read_record
-from app.modules.chat.worked_text import is_word_symbol, tidy_symbol, tidy_tex
+from app.modules.chat.worked.worked_answers import answer_lines
+from app.modules.chat.worked.worked_asks import fitted
+from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
+from app.modules.chat.worked.worked_solution import Answer, Given, assemble, read_record
+from app.modules.chat.worked.worked_text import is_word_symbol, tidy_symbol, tidy_tex
 from app.services.workout import SELF_CHECK_PROMPT_RULE
 
 PHYSICS = WorkedLayout(law_heading=True)

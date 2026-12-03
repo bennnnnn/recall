@@ -16,7 +16,7 @@ the phone pairs them (``chat.math_padding.maths_pair_end``); a price's ("$5") st
 A word command needs its group (``\\text%`` comments the rest out), and a backslash typed as
 a character (``\\textbackslash``) is one on screen (a chip, 2026-12-01). TeX itself refuses a
 group left open and a second script on one base (``v_A_{vec}``,
-2026-11-20), so maths holds neither (``chat.tex_form``). Nor does it hold a sum of money in
+2026-11-20), so maths holds neither (``chat.worked.tex_form``). Nor does it hold a sum of money in
 a bold or word group (``$M \\approx \\textbf{\\$773}$``, 2026-11-22: ``chat.maths_money``).
 """
 
@@ -32,7 +32,7 @@ from app.modules.chat.inline_code import escaped_at
 from app.modules.chat.markdown_regions import PRICE_TIER
 from app.modules.chat.math_padding import maths_pair_end
 from app.modules.chat.maths_money import MONEY_GROUP
-from app.modules.chat.tex_form import well_formed
+from app.modules.chat.worked.tex_form import well_formed
 
 FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "latex_commands.json"
 

@@ -3,7 +3,7 @@
 Told the worked layout in words, the model followed it on one turn and not the next: a
 displacement came back as bold inline "**Given:** …", no Answer heading and no card
 (2026-11-01). The block's records are read and laid out by the server
-(``chat.worked_solution``, ``chat.worked_render``) with the renderer of every verified
+(``chat.worked.worked_solution``, ``chat.worked.worked_render``) with the renderer of every verified
 reply, so a reply the model works out itself looks the same as a checked one.
 
 Told to check its result, a model wrote the check into the reply: "Let's verify: …",
@@ -138,7 +138,7 @@ def worked_parts_note(parts: tuple[str, ...]) -> str:
 # Live (2026-11-02): "My answers: 1) 1 mol 2) 110 g 3) 4.5 x 10^23 molecules 4) 2 mol. Did I
 # get them right?" got the worked contract, and the model opened "I can't see the answers you
 # wrote", worked all four problems again and named one slip in passing. A message that only
-# states results to check gets this instead (``chat.worked_turn``).
+# states results to check gets this instead (``chat.worked.worked_turn``).
 RESULT_CHECK_CONTRACT = (
     "Check the results in their last message against the problems (earlier in this "
     "chat, or the one it names): read the results from that message, and never say you "

@@ -22,8 +22,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.follow_up_units import quantities
+from app.modules.chat.worked.card_walk import answer_cards
 from app.services.answer_fence import answer_fence_value
 
 # The Given section: from its bold heading to the next bold heading or rule.

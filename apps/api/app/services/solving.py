@@ -107,7 +107,7 @@ class VerifiedSolveBlock:
     # (``rounding_rule.data_precision``).
     data_figures: int = 0
     # The solver writes its card's numbers to the precision the subject grades, and the card
-    # pass leaves them so unless the user asks another (``chat.card_numbers``): chemistry's
+    # pass leaves them so unless the user asks another (``chat.worked.card_numbers``): chemistry's
     # significant figures of the data. False: the card is shown by the one rule.
     card_precision_own: ClassVar[bool] = False
 

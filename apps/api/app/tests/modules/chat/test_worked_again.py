@@ -1,4 +1,4 @@
-"""Working written again outside the laid-out ```worked block goes (``chat.worked_again``).
+"""Working written again outside the laid-out ```worked block goes (``chat.worked.worked_again``).
 
 Grade 11 physics round (2026-11-26): after the layout's last card a model wrote "Here are
 the step-by-step solutions for each part of your problem:" and every part again in $$
@@ -15,9 +15,9 @@ import pytest
 
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.worked_again import drop_working_again_pass, relations_in
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_again import drop_working_again_pass, relations_in
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_stream import ReplyFilter
 
 PHYSICS = WorkedLayout(law_heading=True)
 BLOCK = (

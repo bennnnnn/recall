@@ -202,7 +202,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
 }
 
 # Whether the reply works a result out, and so is laid out as working (Given, Required, the
-# steps, the Answer: ``chat.worked_turn``). A digit alone said yes: "Translate the algebraic
+# steps, the Answer: ``chat.worked.worked_turn``). A digit alone said yes: "Translate the algebraic
 # expression 7x in different word phrases" got a Given and a Required, with "phrases" set as
 # a symbol (phone, 2026-11-13). Asked in a call of its own, beside the turn's: the Decider
 # weighs a call's questions together, and asked among them it moved the measured ``think``

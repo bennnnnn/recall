@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-from app.modules.chat.tex_arithmetic import (
+from app.modules.chat.worked.tex_arithmetic import (
     DISPLAY_MATH,
     evaluate,
     math_statement_spans,

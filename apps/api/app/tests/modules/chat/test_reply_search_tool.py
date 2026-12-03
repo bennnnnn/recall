@@ -493,7 +493,7 @@ def _follow_a_draft(ctx: StreamContext) -> None:
 
 
 def _set_worked(ctx: StreamContext) -> None:
-    from app.modules.chat.worked_render import WorkedLayout
+    from app.modules.chat.worked.worked_render import WorkedLayout
 
     ctx.worked = WorkedLayout()
 

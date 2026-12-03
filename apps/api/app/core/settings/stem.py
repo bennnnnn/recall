@@ -10,7 +10,7 @@ class StemSettings(BaseModel):
     physics_enabled: bool = True
     chemistry_enabled: bool = True
     # A calculation no solver checked: the model writes its parts in a ```worked block and
-    # the server lays them out as a verified reply (``chat.worked_turn``). Off: the model
+    # the server lays them out as a verified reply (``chat.worked.worked_turn``). Off: the model
     # writes the layout itself, as before.
     worked_layout_enabled: bool = True
     math_max_expr_length: int = 256

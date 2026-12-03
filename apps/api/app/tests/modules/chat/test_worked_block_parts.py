@@ -21,9 +21,9 @@ import pytest
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.finalize_subjects import check_working
 from app.modules.chat.stream_accum import StreamAccum
-from app.modules.chat.worked_render import WorkedLayout, render_worked
-from app.modules.chat.worked_solution import Given, assemble, read_record
-from app.modules.chat.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
+from app.modules.chat.worked.worked_solution import Given, assemble, read_record
+from app.modules.chat.worked.worked_stream import ReplyFilter
 from app.services.workout import asked_line
 
 PHYSICS = WorkedLayout(law_heading=True)

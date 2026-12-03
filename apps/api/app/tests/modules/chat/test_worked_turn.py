@@ -17,8 +17,8 @@ from app.modules.chat.stream_paths import _apply_tool_rounds
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_turn import (
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_turn import (
     checks_stated_results,
     with_result_check_contract,
     with_worked_contract,
@@ -240,7 +240,7 @@ async def test_a_turn_without_the_block_streams_the_model_text() -> None:
 
 @pytest.mark.asyncio
 async def test_a_question_in_parts_saves_a_card_per_part(monkeypatch: pytest.MonkeyPatch) -> None:
-    from app.modules.chat.worked_stream import WorkedFilter
+    from app.modules.chat.worked.worked_stream import WorkedFilter
 
     worked = WorkedFilter(WorkedLayout())
     worked.feed(POLES)

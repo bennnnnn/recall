@@ -21,8 +21,8 @@ from app.core import sympy_executor
 from app.modules.chat.maths_marks import unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
-from app.modules.chat.working_check import is_worked_solution
-from app.modules.chat.working_pass import checked_sums, checked_working
+from app.modules.chat.worked.working_check import is_worked_solution
+from app.modules.chat.worked.working_pass import checked_sums, checked_working
 from app.modules.chat.written_numbers import writes_decimal_comma
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.answer_fence import (
