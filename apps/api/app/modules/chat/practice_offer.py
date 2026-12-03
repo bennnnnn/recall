@@ -115,13 +115,34 @@ def server_answered(state: FinalizeState) -> bool:
     after = without_fences(state.text[cards[-1].fence.end :]).strip()
     if after.rstrip("*_ ").endswith("?"):
         return False
-    if ctx.verified_subject is not None and ctx.instant_reply:
-        return True
     live = getattr(ctx, "live_read", None)
     read = settled_result(live) if live is not None else None
+    # Declined ("nah im good. how long is it in the air tho") or already practising: the
+    # offer again was a nag (leo#2, #13; 2026-12-03).
+    if (read is not None and read.follow == "decline") or practising(ctx):
+        return False
+    if ctx.verified_subject is not None and ctx.instant_reply:
+        return True
     if read is None or read.follow == "practice":
         return False
     return read.subject in READ_SUBJECTS and read.work is not False
+
+
+# How many of the chat's last replies a practice card in one of keeps the offer away.
+_PRACTISED_REPLIES = 3
+
+
+def practising(ctx: Any) -> bool:
+    """The chat is practising already: one of its last few replies set a practice card."""
+    from app.modules.chat.quiz_cards import practice_cards
+
+    replies = [
+        content
+        for message in reversed(list(getattr(ctx, "recent_messages", None) or []))
+        if getattr(message, "role", None) == "assistant"
+        and isinstance(content := getattr(message, "content", None), str)
+    ][:_PRACTISED_REPLIES]
+    return any(practice_cards(reply) for reply in replies)
 
 
 def offer_practice(state: FinalizeState) -> str:
