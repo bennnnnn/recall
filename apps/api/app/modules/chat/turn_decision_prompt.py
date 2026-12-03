@@ -112,7 +112,8 @@ READ_INSTRUCTIONS = (
     'year unless the message names one, or "" when live and asked are both false; day is '
     "the day a live answer is about when it is about a particular day from today on (the "
     "weather today or this weekend, tonight's game, tomorrow's forecast): \"today\" (tonight "
-    'too), "tomorrow", or that day\'s weekday in English ("saturday" for this weekend); '
+    'too, and this weekend once it has begun), "tomorrow", or that day\'s weekday in English '
+    '("saturday" for this weekend); '
     "null for a day already past (last night, yesterday), a day past the coming week or a "
     "date the message names, and otherwise; "
     'live; subject; think; hard; picture; follow. Example: {{"asked": false, "query": "", '

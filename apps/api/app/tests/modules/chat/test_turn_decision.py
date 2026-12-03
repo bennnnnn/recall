@@ -1003,3 +1003,24 @@ def test_every_card_written_says_its_options_are_bare() -> None:
         LESSON_PRACTICE,
     ):
         assert QUIZ_OPTIONS_BARE in prompt
+
+
+@pytest.mark.asyncio
+async def test_a_live_read_dates_the_text_reads_query_in_the_users_day(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The Decider says live; the text read, in time, names tomorrow: the query carries
+    tomorrow's date in the user's own calendar, and the search keeps no year filter."""
+    from datetime import datetime, timedelta
+
+    from app.core.timezone import resolve_timezone
+
+    monkeypatch.setattr(decider_read, "decide_turn", AsyncMock(return_value=_fields(live=True)))
+    ask = AsyncMock(return_value=TurnDecision(live=True, query="Seattle weather", day="tomorrow"))
+    with patch(_STRUCTURED, ask):
+        read = await turn_decision.read_decision(
+            _SETTINGS, "forecast for Seattle tomorrow", earlier=[], timezone="Pacific/Kiritimati"
+        )
+    when = datetime.now(resolve_timezone("Pacific/Kiritimati")).date() + timedelta(days=1)
+    assert read is not None and read.day == "tomorrow" and read.recent is False
+    assert read.query == f"Seattle weather {when:%A %B} {when.day} {when.year}"

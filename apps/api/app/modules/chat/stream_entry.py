@@ -33,7 +33,7 @@ from app.modules.chat.model_routing.thinking import thinking_level
 from app.modules.chat.posed_read import start_posed_read, stop_posed_read
 from app.modules.chat.stream_pipeline import stream_and_finalize
 from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
-from app.modules.chat.turn_decision import TurnDecision, drop_read
+from app.modules.chat.turn_decision import TurnDecision, drop_read, stop_query_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_intercepts import (
     intercept_new_turn,
@@ -210,6 +210,7 @@ def _reads_stopped_on_error(live_read: asyncio.Task[TurnDecision | None] | None)
 def _stop_pictures(ctx: StreamContext) -> None:
     """A turn that ends before its reply saved draws nothing, and reads nothing more."""
     stop_posed_read()
+    stop_query_read(ctx.live_read)
     if ctx.reply_picture is not None:
         ctx.reply_picture.cancel()
     stop_figure(ctx)

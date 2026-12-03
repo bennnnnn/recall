@@ -73,6 +73,8 @@ async def run_instant_reply_path(
         if ctx.figure is None and ctx.reply_picture is None:
             # No model call writes this reply and no picture waits for the read.
             drop_read(ctx.live_read)
+        else:
+            stop_query_read(ctx.live_read)  # Nothing searches with its query either way.
         await await_user_message_persist(ctx)
         if ctx.timing is not None:
             ctx.timing.mark_first_token()

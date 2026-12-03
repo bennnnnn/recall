@@ -179,10 +179,10 @@ class WebSearchAdapter:
             # table" named no time, was searched with none, and read a mid-October table
             # (2026-11-05). The news search beside it stays for asks about now in the
             # user's words ("latest", "right now"); it costs a second search.
-            # A query dated with its day (``recent`` false) keeps neither: the year's filter,
-            # which the news search's turn put back, dropped the undated pages that forecast
-            # that day (QA walk, 2026-12-02).
-            dated=wants_dated_results(user_query) and args.get("recent") is not False,
+            dated=wants_dated_results(user_query),
+            # A query dated with its day (``recent`` false) keeps its general search off the
+            # year's filter, which a turn about now put back and which dropped the undated
+            # pages that forecast that day (QA walk, 2026-12-02); its news search stays.
             recent=args.get("recent") is not False,
         )
         if not hits and (refused := _not_searched(ctx.tavily_budget, ctx.user_timezone)):

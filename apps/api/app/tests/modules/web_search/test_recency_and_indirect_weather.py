@@ -58,8 +58,8 @@ async def test_model_written_search_asks_for_news_on_a_newest_ask(
 
 @pytest.mark.asyncio
 async def test_a_query_dated_with_its_day_keeps_no_year_filter() -> None:
-    """ "weather today" reads as about now, whose search kept to the last year and its news;
-    a query dated with its day (``recent`` false) keeps neither, or the undated pages that
+    """A turn about "today" keeps its news search; a query dated with its day (``recent``
+    false) keeps its general search off the year's filter, or the undated pages that
     forecast the day are dropped (QA walk, 2026-12-02)."""
     ctx = tool_context(user_query="What's the weather in San Francisco today?")
     run_search = AsyncMock(return_value=([], ["q"]))
@@ -68,7 +68,8 @@ async def test_a_query_dated_with_its_day_keeps_no_year_filter() -> None:
         await WebSearchAdapter(Settings()).invoke(query, ctx)
     sent: Any = run_search.await_args
     assert sent is not None
-    assert (sent.kwargs["dated"], sent.kwargs["recent"]) == (False, False)
+    # The turn is about now, so its news search stays; the general search drops the filter.
+    assert (sent.kwargs["dated"], sent.kwargs["recent"]) == (True, False)
 
 
 @pytest.mark.parametrize(
