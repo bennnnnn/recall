@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chemistry.card_figures import card_precision, stated_values
-from app.services.stem.rounding_rule import number_latex
+from app.services.stem.rounding_rule import Precision, number_latex
 
 
 @pytest.mark.parametrize(
@@ -131,3 +131,59 @@ def test_a_celsius_reading_counts_its_kelvin_figures() -> None:
     """25.0 °C is 298.2 K, four figures: with 1.000 L the card keeps four, never three."""
     precision = card_precision("1.000 L of gas at 25.0 °C. Find something.", 12.3456, 4, "")
     assert precision is not None and precision.figures == 4
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "100.0 g of water (c = 4.184 J/g°C) rises by 6.5 °C. How much heat did it absorb?",
+        "100.0 g of water (c = 4.184 J/g°C) has ΔT = 6.5 °C. How much heat did it absorb?",
+        "100.0 g of water (c = 4.184 J/g°C) is heated through 6.5 °C. Find the heat.",
+    ],
+)
+def test_a_temperature_change_in_celsius_counts_its_own_figures(question: str) -> None:
+    """A change of 6.5 °C is 6.5 K, two figures; counted as a kelvin reading (279.7 K) it gave
+    the card four (chemistry round 2, 2026-12-02)."""
+    precision = card_precision(question, 2719.6, 1, "J")
+    assert precision is not None and precision.figures == 2
+
+
+def test_a_change_added_to_a_reading_limits_nothing() -> None:
+    """25.0 °C heated by 50 °C is 348.2 K, a sum that keeps the reading's places: three
+    figures from 2.00 L, never the change's two (review of #2743)."""
+    question = (
+        "A gas at 25.0 °C occupies 2.00 L. It is heated by 50 °C at constant pressure. "
+        "Find the final volume."
+    )
+    precision = card_precision(question, 2.3355, 4, "L")
+    assert precision is not None and precision.figures == 3
+
+
+def test_a_celsius_reading_beside_a_change_still_counts_its_kelvin_figures() -> None:
+    question = "A gas at 25.0 °C and 1.000 atm fills 2.000 L, then is heated by 5 °C. Find n."
+    precision = card_precision(question, 0.08, 2)
+    assert precision is not None and precision.figures == 4
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "unit", "precision"),
+    [
+        # A change in kelvin counts as written, beside a reading too (review of #2743).
+        (
+            "A gas at 298.15 K: its temperature rises by 6.5 K. What is the final temperature?",
+            304.65,
+            "K",
+            Precision(places=1),
+        ),
+        (
+            "100.0 g of water at 25.0 °C (c = 4.184 J/g°C) rises by 6.5 K. Find q.",
+            2719.6,
+            "J",
+            Precision(figures=2),
+        ),
+    ],
+)
+def test_a_change_in_kelvin_counts_as_written(
+    question: str, value: float, unit: str, precision: Precision
+) -> None:
+    assert card_precision(question, value, 2, unit) == precision

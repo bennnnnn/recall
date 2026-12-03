@@ -61,6 +61,50 @@ def _paired_bars(text: str, bars: list[int]) -> list[int]:
     return paired
 
 
+def answer_fields(values: list[str]) -> list[str]:
+    """An answer's symbol, value, unit and note, a sentence moved to the note. A model wrote
+    "answer: 2.40\\,\\Omega | $R_3$ is the load" (its value in the symbol's place) and "answer:
+    x = \\frac{\\pi}{6}, \\frac{5\\pi}{6}\\,\\mathrm{rad} | $\\frac{7\\pi}{6}$ is the one that
+    slipped", and the card read "$R_3$ is the load" and the right value stood above it as a
+    loose line (500-turn chat test, 2026-12-03, aisha#35, leo#41). A card holds a value; the
+    words are its note."""
+    symbol, value, unit, note = [*values, "", "", "", ""][:4]
+    if VALUE_FIELD.match(symbol) and not value:
+        symbol, value = "", symbol
+    elif VALUE_FIELD.match(symbol) and _sentence(value):
+        symbol, value, note = "", symbol, _note(value, note)
+    if _sentence(unit):
+        unit, note = "", _note(unit, note)
+    return [symbol, value, unit, note]
+
+
+# A field that writes a value, never a unit: it opens as a number does ("-1", ".5",
+# "2.5\\times10^{3}", "5, -1", "1/2") or with a fraction or root ("\\frac{1}{2}").
+VALUE_FIELD = re.compile(r"[-+\u2212]?\s*(?:\d|\.\d|\\(?:d?frac|sqrt)(?![A-Za-z]))")
+# Maths set in a field ("$R_3$"), and the words around it, in any language.
+_INLINE_MATHS = re.compile(r"\$[^$]+\$")
+_WORD = re.compile(r"[^\W\d_]{2,}")
+
+
+def _note(*parts: str) -> str:
+    """The note the words moved to, within the record's note field (160 characters): a long
+    sentence never costs the answer its value (review of #2747)."""
+    joined = "; ".join(part for part in parts if part)
+    return joined if len(joined) <= _NOTE_CHARS else joined[: _NOTE_CHARS - 1].rstrip() + "…"
+
+
+_NOTE_CHARS = 160
+
+
+def _sentence(field: str) -> bool:
+    """Words around maths set in a closed ``$…$`` ("$R_3$ is the load"): a sentence, never a
+    value or a unit ("rad", "m/s", "km per hour", "metros por segundo", "cm slant height",
+    "51.3° north of west", and "$ per hour", a dollar sign that is the unit)."""
+    if not _INLINE_MATHS.search(field) or VALUE_FIELD.match(field):
+        return False
+    return len(_WORD.findall(_INLINE_MATHS.sub(" ", field))) >= 2
+
+
 def split_fields(text: str, count: int) -> list[str]:
     """``count`` fields at most; the last keeps any further ``|``. A field of nothing but
     bars is empty: "1/5 | | |" put a "(|)" after the card's value."""

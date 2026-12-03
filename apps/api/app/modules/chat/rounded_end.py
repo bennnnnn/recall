@@ -11,7 +11,7 @@ A card pairs with the last maths above it, inline or display, with only blank li
 bold headings between them (``working_cards.only_headings``). That line gets
 ``\\approx`` and the card's number, in the line's own unit and sign, only when it ends
 ``= <number> [unit]``, names what the card names (or nothing), and its number rounds to the
-card's in the same unit (``card_numbers.rounding_of``, a power of ten's mantissa
+card's in the same unit (``card_working.rounding_of``, a power of ten's mantissa
 included). A line that already ends on ≈ (the model may write it) keeps its rounding when
 it is the card's and takes the card's number when it is not, so the two never differ. A
 line already equal to the card, one the card does not round (a disagreement is another
@@ -32,13 +32,9 @@ import re
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from app.modules.chat.worked.card_numbers import (
-    ROUNDED_TO,
-    line_value,
-    plain_numbers,
-    rounding_of,
-)
+from app.modules.chat.worked.card_numbers import plain_numbers
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.card_working import ROUNDED_TO, line_value, rounding_of
 from app.modules.chat.worked.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
 from app.modules.chat.worked.working_cards import (
     NOT_PROSE,

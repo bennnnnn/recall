@@ -521,3 +521,159 @@ def test_the_server_s_own_unchecked_card_keeps_its_zeros() -> None:
 )
 def test_a_mixed_number_is_left_as_written(card: str) -> None:
     assert card_numbers(_card(card), Precision()) == _card(card)
+
+
+def test_each_value_of_a_model_card_of_several_takes_its_own_figures() -> None:
+    """10.0 g of Mg and of Al: 0.411 mol and 0.371 mol, each to the data's three figures,
+    never the rule's two places for both (chemistry round 2, m09)."""
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    question = "Which contains more atoms, 10.0 g of Mg or 10.0 g of Al?"
+    reply = (
+        "$n_{Mg} = 10.0 / 24.305 = 0.41144\\,\\mathrm{mol}$\n"
+        "$n_{Al} = 10.0 / 26.982 = 0.37062\\,\\mathrm{mol}$\n\n**Answer**\n\n"
+        + _card("n_{Mg} = 0.41\\,\\mathrm{mol},\\ n_{Al} = 0.37\\,\\mathrm{mol}")
+    )
+    state = _state(reply, question, None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    assert format_card_numbers(state).endswith(  # type: ignore[arg-type]
+        _card("n_{Mg} = 0.411\\,\\mathrm{mol},\\ n_{Al} = 0.371\\,\\mathrm{mol}")
+    )
+
+
+@pytest.mark.parametrize(
+    ("figures", "shown"),
+    [(3, "48.9"), (2, "49"), (0, "48.94")],
+)
+def test_a_gas_law_s_checked_card_keeps_its_data_s_figures_unasked(
+    figures: int, shown: str
+) -> None:
+    """A gas law is graded by its data's figures, whichever subject reads it (owner,
+    2026-12-03): 48.9 g/mol from 3-figure data, never the rule's 48.94; no figures read
+    leaves the rule."""
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(
+        text="", subject="physics", data_figures=figures, figures_graded=True
+    )
+    card = _card("48.9361\\,\\mathrm{g/mol}", "true")
+    state = _state(card, "A 0.500 g gas sample ... What is its molar mass?", block)
+    assert format_card_numbers(cast(FinalizeState, state)) == _card(
+        f"{shown}\\,\\mathrm{{g/mol}}", "true"
+    )
+
+
+def test_another_physics_law_s_card_keeps_the_rule_unasked() -> None:
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=2)
+    card = _card("3.620833\\,\\mathrm{m/s}", "true")
+    state = _state(card, "A trolley travels 4.345 m in 1.2 s. Its speed?", block)
+    assert format_card_numbers(cast(FinalizeState, state)) == _card("3.62\\,\\mathrm{m/s}", "true")
+
+
+def test_a_question_in_parts_is_graded_only_when_every_part_is_a_gas_law() -> None:
+    """A gas part beside a trolley part: the trolley's checked card keeps the rule, whichever
+    part comes first (review of #2743)."""
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    gas = VerifiedPhysicsBlock(text="", subject="physics", data_figures=2, figures_graded=True)
+    trolley = VerifiedPhysicsBlock(text="", subject="physics", data_figures=2)
+    card = _card("3.620833\\,\\mathrm{m/s}", "true")
+    for first in (gas, trolley):
+        block = replace(first, question_parts=(gas, trolley))
+        state = _state(card, "A gas ... A trolley ...", block)
+        assert format_card_numbers(cast(FinalizeState, state)) == _card(
+            "3.62\\,\\mathrm{m/s}", "true"
+        )
+
+
+def test_a_gas_law_turn_never_pads_the_model_s_own_card() -> None:
+    """The data's figures are the checked card's: the model's unchecked 0.02 mol stays 0.02,
+    never 0.020 (review of #2743)."""
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=3, figures_graded=True)
+    reply = _card("48.9361\\,\\mathrm{g/mol}", "true") + "\n\n" + _card("n = 0.02\\,\\mathrm{mol}")
+    shown = format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block)))
+    assert shown == _card("48.9\\,\\mathrm{g/mol}", "true") + "\n\n" + _card(
+        "n = 0.02\\,\\mathrm{mol}"
+    )
+
+
+def test_a_card_of_several_values_sharing_one_unit_is_shown_at_one_precision() -> None:
+    """ "0.41, 0.37 mol" writes the unit once: each value takes it, and its own figures, never
+    a neighbour at the rule's places (review of #2743)."""
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    question = "Which contains more atoms, 10.0 g of Mg or 10.0 g of Al?"
+    reply = (
+        "$n_{Mg} = 10.0 / 24.305 = 0.41144\\,\\mathrm{mol}$\n"
+        "$n_{Al} = 10.0 / 26.982 = 0.37062\\,\\mathrm{mol}$\n\n**Answer**\n\n"
+        + _card("n_{Mg} = 0.41,\\ n_{Al} = 0.37\\,\\mathrm{mol}")
+    )
+    state = _state(reply, question, None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    shown = format_card_numbers(state)  # type: ignore[arg-type]
+    assert shown.endswith(_card("n_{Mg} = 0.411,\\ n_{Al} = 0.371\\,\\mathrm{mol}"))
+
+
+def test_a_real_gas_law_solve_shows_its_data_s_figures() -> None:
+    """The wiring end to end: physics' solve marks the gas law graded, and the card pass
+    shows 0.812 mol from 10.0 L, 2.00 atm and 300 K (review of #2743)."""
+    from typing import cast
+
+    from app.core.config import get_settings
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.physics.prompt import solve_physics_request
+
+    question = "how many moles of gas are in a 10.0 L tank at 2.00 atm and 300 K?"
+    outcome, block = solve_physics_request(question, get_settings(), True)
+    assert outcome == "verified" and block is not None and block.graded_figures == 3
+    reply = "$n = 0.81244\\,\\mathrm{mol}$\n\n**Answer**\n\n" + _card(
+        "0.81\\,\\mathrm{mol}", "true"
+    )
+    shown = format_card_numbers(cast(FinalizeState, _state(reply, question, block)))
+    assert shown.endswith(_card("0.812\\,\\mathrm{mol}", "true"))
+
+
+@pytest.mark.parametrize(
+    ("above", "card", "shown"),
+    [
+        # No unrounded working above: the checked card is never padded (0.81 is no 0.810).
+        ("Rounded: $n = 0.81$ mol\n\n", "0.81\\,\\mathrm{mol}", "0.81\\,\\mathrm{mol}"),
+        # A temperature in Celsius keeps the rule, as chemistry's card does.
+        ("$T = 174.0833\\,°\\mathrm{C}$\n\n", "174.08\\,°\\mathrm{C}", "174.08\\,°\\mathrm{C}"),
+    ],
+)
+def test_a_gas_law_s_checked_card_is_never_padded_nor_a_celsius_reading_rounded(
+    above: str, card: str, shown: str
+) -> None:
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=3, figures_graded=True)
+    reply = above + _card(card, "true")
+    assert format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block))).endswith(
+        _card(shown, "true")
+    )

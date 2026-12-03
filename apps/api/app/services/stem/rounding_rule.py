@@ -2,7 +2,9 @@
 """How an answer card shows its number, for every subject: the one rule (owner, 2026-11-18).
 A chemistry card is the exception: the solver's checked card keeps the data's significant
 figures (``card_precision_own``), and the model's own takes them from its subject
-(``SubjectFence.card_precision``).
+(``SubjectFence.card_precision``). So is a gas law's, whichever subject reads it: a law a
+chemistry class teaches is graded as one, 48.9 g/mol, never 48.94 (``graded_figures``;
+owner, 2026-12-03).
 
 - Two decimal places, zeros kept: 2.453 is 2.45, 2.4 is 2.40, 19394.567 is 19394.57, and
   below 1 too: 0.577 is 0.58, 0.4551 is 0.46 (owner, 2026-11-25, replacing 2026-11-19's
@@ -51,6 +53,10 @@ SMALL_FIGURES = 3
 SMALL_BELOW = 0.1
 POWER_FROM = 1e9
 POWER_BELOW = 1e-3
+# An answer graded by its data carries the significant figures of the least precise value
+# measured, kept between these two: a class never grades one figure, nor five.
+GRADED_LEAST_FIGURES = 2
+GRADED_MOST_FIGURES = 4
 
 
 @dataclass(frozen=True)
@@ -129,6 +135,14 @@ def mantissa_figures(literal: str) -> int:
     return max(len(mantissa.replace(".", "").lstrip("0")), 1)
 
 
+def kelvin_figures(kelvin: float, celsius: str) -> int:
+    """A Celsius reading's figures, its kelvin value's: adding 273.15 keeps the reading's
+    decimal places, so 25 °C is 298 K, three figures, 25.0 °C 298.2 K, four, and 27 °C
+    300 K, three (an absolute temperature, never a change of one)."""
+    places = len(re.split(r"[eE]", celsius.strip())[0].partition(".")[2])
+    return mantissa_figures(f"{kelvin:.{places}f}")
+
+
 def written_figures(digits: str) -> int:
     """The significant figures a number is written to, 0 when it says none: "1.20" is 3,
     "0.050" 2, "12" 2, "2.0e-6" 2, "-5.0" 2; a whole number ending in zeros with no power of
@@ -138,6 +152,12 @@ def written_figures(digits: str) -> int:
     if "." not in mantissa and mantissa == literal and mantissa != mantissa.rstrip("0"):
         return 0
     return mantissa_figures(literal)
+
+
+def graded_figures(fewest: int) -> int:
+    """The figures an answer graded by its data carries, from the fewest any measured value
+    of it was written to (chemistry's rule, owner 2026-11-23; the gas laws', 2026-12-03)."""
+    return min(max(fewest, GRADED_LEAST_FIGURES), GRADED_MOST_FIGURES)
 
 
 def data_precision(precision: Precision, figures: int) -> Precision:

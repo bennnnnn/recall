@@ -593,9 +593,17 @@ class GuardedMoney:
             ),
         )
 
-    async def finish(self, turn: MoneyTurn, text: str, settings: Settings, *, english: bool) -> str:
+    async def finish(
+        self,
+        turn: MoneyTurn,
+        text: str,
+        settings: Settings,
+        *,
+        english: bool,
+        earlier: Sequence[str] = (),
+    ) -> str:
         # Unguarded: the money finalize pass falls back on its own (module docstring).
-        return await self._inner.finish(turn, text, settings, english=english)
+        return await self._inner.finish(turn, text, settings, english=english, earlier=earlier)
 
     def read_requests(self, texts: Sequence[str], earlier: Sequence[str | Sequence[str]]) -> None:
         # Nothing read ahead: the money turn reads its line in the pool when it asks.
