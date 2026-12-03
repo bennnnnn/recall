@@ -29,6 +29,7 @@ from app.modules.chat import shown_pictures
 from app.modules.chat.chart_turn import start_chart, stop_chart
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
+from app.modules.chat.decision.self_read import start_self_read
 from app.modules.chat.decision.turn_decision import TurnDecision, drop_read, stop_query_read
 from app.modules.chat.figure_turn import start_figure, stop_figure
 from app.modules.chat.formal_turn import start_formal, stop_formal
@@ -72,6 +73,7 @@ from app.modules.chat.turn_resources import (
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
+from app.modules.memory.switch import memory_switch_on
 from app.services.quota import quota_exceeded_message
 from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
 from app.services.time import time_context as time_context_service
@@ -293,6 +295,13 @@ def _turn_settings(
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
+    # Whether the line asks what Recall knows about them: the memory read takes every fact.
+    start_self_read(
+        settings,
+        content,
+        earlier=turn_decision.earlier_turns(recent),
+        memory_on=memory_switch_on(user),
+    )
     return settings, read
 
 
