@@ -96,6 +96,8 @@ def _card_reading(as_of: str, url: str = _PRESS.url) -> RateReading:
         _PRESS,  # no year: the read put this year on it
         replace(_PRESS, published="2017-11-26"),
         replace(_PRESS, snippet="Rates as of November 26, 2017: 15.79%."),
+        # Published (or updated) this week, but the text gives another year (review of #2749).
+        replace(_PRESS, published="2026-11-25", snippet="Rates as of November 26, 2017: 15.79%."),
     ],
 )
 def test_a_date_the_page_never_gives_is_no_average(hit: WebSearchHit) -> None:
@@ -115,6 +117,11 @@ def test_a_date_the_page_never_gives_is_no_average(hit: WebSearchHit) -> None:
         replace(_PRESS, snippet="The average card APR in November 2026 was 15.79%."),
         # A quarterly one: its quarter (review of #2749).
         replace(_PRESS, snippet="Q4 2026: the average card APR was 15.79%."),
+        replace(_PRESS, snippet="4Q2026 average APR 15.79%."),
+        # An address's slug and a timestamp (review of #2749).
+        replace(_PRESS, url="https://example.com/credit-card-rates-november-26-2026"),
+        replace(_PRESS, snippet="Updated 2026-11-26T10:00:00Z."),
+        replace(_PRESS, snippet="As of the 26th of November 2026, 15.79%."),
         replace(_PRESS, snippet="In the fourth quarter of 2026 the average APR was 15.79%."),
     ],
 )

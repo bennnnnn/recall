@@ -271,6 +271,7 @@ def checked(
 # A weekly report's page is published within the week it describes.
 _PUBLISHED_WITHIN_DAYS = 7
 _US = "the United States"
+_YEAR = re.compile(r"\b((?:19|20)\d\d)\b")
 
 
 def stated_by(hit: WebSearchHit, as_of: date, country: str = _US) -> bool:
@@ -285,10 +286,14 @@ def stated_by(hit: WebSearchHit, as_of: date, country: str = _US) -> bool:
     26, 2026" and stood under every card payoff, after a reply had said it was wrong (500-turn
     chat test, 2026-12-03, daniel#1 and #3, aisha#113, leo#65): the read wrote a date the page
     never gave."""
-    published = _published_day(hit.published)
-    if published is not None and abs((published - as_of).days) <= _PUBLISHED_WITHIN_DAYS:
-        return True
     text = " ".join((hit.title, hit.snippet, hit.url)).lower()
+    # A published day counts only when the page gives no other year: Tavily's day may be the
+    # page's last update, beside "Rates as of November 26, 2017" (review of #2749).
+    years = {int(year) for year in _YEAR.findall(text)}
+    published = _published_day(hit.published)
+    near = published is not None and abs((published - as_of).days) <= _PUBLISHED_WITHIN_DAYS
+    if near and years <= {as_of.year}:
+        return True
     words = "|".join(word for word, number in MONTHS.items() if number == as_of.month)
     name = rf"(?:{words})\.?"
     day, number, year = as_of.day, as_of.month, as_of.year
@@ -300,9 +305,11 @@ def stated_by(hit: WebSearchHit, as_of: date, country: str = _US) -> bool:
         else rf"\b0?{day}[/.]0?{number}[/.]{year}\b"
     )
     forms = (
-        rf"\b{name}\s+0?{day}(?:st|nd|rd|th)?,?\s+{year}\b",
-        rf"\b0?{day}(?:st|nd|rd|th)?\s+{name},?\s+{year}\b",
-        rf"\b{year}[-/.]0?{number}[-/.]0?{day}\b",
+        # A space or an address's hyphen between the parts: ".../rates-november-26-2026".
+        rf"\b{name}[\s-]+0?{day}(?:st|nd|rd|th)?,?[\s-]+{year}\b",
+        rf"\b0?{day}(?:st|nd|rd|th)?[\s-]+(?:of[\s-]+)?{name},?[\s-]+{year}\b",
+        # An ISO day, a timestamp's included ("2026-11-26T10:00").
+        rf"\b{year}[-/.]0?{number}[-/.]0?{day}(?!\d)",
         numeric,
         rf"\b{name},?\s+{year}\b",
         rf"\bq{quarter}\s*,?\s*{year}\b|\b{quarter}q\s*{year}\b",
