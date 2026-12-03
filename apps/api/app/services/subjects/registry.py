@@ -1,9 +1,9 @@
 """The subjects a turn is solved by, each plugged in through one adapter (structure ticket ST-07).
 
 A subject (maths, physics, chemistry) owns one ``SubjectAdapter`` in its public ``subject``
-file, and ``SUBJECTS`` below names it in one entry, as ``services/mcp`` registers the model's
-tools. The dispatcher (``services/subjects/dispatch``) asks a subject through its adapter, never
-through the subject's own files. Which subject a line is belongs to the subject order
+file, and ``SUBJECTS`` below names it in one entry, as ``process_bootstrap`` registers the
+model's tools. The dispatcher (``services/subjects/dispatch``) asks a subject through its
+adapter, never through the subject's own files. Which subject a line is belongs to the subject order
 (``services/subjects/order``), the one place precedence between subjects is written: the order
 of ``SUBJECTS`` decides nothing.
 
