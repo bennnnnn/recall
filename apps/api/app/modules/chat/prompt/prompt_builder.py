@@ -498,7 +498,7 @@ async def build_prompt_messages(
             settings,
             user,
             query_text,
-            vector=blocks.history_rag_query_vec if plan.history_rag else None,
+            vector=blocks.history_rag_query_vec if plan.history_rag or blocks.about_self else None,
             exclude_message_ids=window.message_ids | (omit_message_ids or set()),
             chat_id=chat_id,
             client_timezone=client_timezone,

@@ -89,9 +89,13 @@ async def _blocks(line: str, *, slim: bool) -> _PromptContextBlocks:
             AsyncMock(return_value=None),
         ),
         patch.object(_ContextReads, "todos_section", AsyncMock(return_value=None)),
+        patch(
+            "app.modules.conversation.history_rag.embed_query_for_prompt",
+            AsyncMock(return_value=[0.5, 0.5]),
+        ) as history,
         patch.object(_ContextReads, "attachment_rag_block", AsyncMock(return_value="")),
     ):
-        return await _load_context_blocks(
+        blocks = await _load_context_blocks(
             _user(),  # type: ignore[arg-type]
             uuid4(),
             Settings(),
@@ -104,6 +108,9 @@ async def _blocks(line: str, *, slim: bool) -> _PromptContextBlocks:
             memory_scope="ambient",
             recent_messages=[],
         )
+    # The past chats a phrase-rule self question reads, on the read's yes too.
+    assert history.await_count == (1 if blocks.about_self else 0)
+    return blocks
 
 
 @pytest.mark.parametrize("slim", [True, False])
@@ -113,6 +120,7 @@ async def test_a_yes_reads_every_saved_fact(fake_redis, slim: bool) -> None:
     assert blocks.about_self
     for fact in _STORE:
         assert fact.text in blocks.memory_block
+    assert blocks.history_rag_query_vec == [0.5, 0.5]
 
 
 async def test_a_no_keeps_the_turns_own_scope(fake_redis) -> None:
@@ -120,3 +128,25 @@ async def test_a_no_keeps_the_turns_own_scope(fake_redis) -> None:
     blocks = await _blocks("what car do i have", slim=True)
     assert not blocks.about_self
     assert "brother" not in blocks.memory_block
+
+
+@pytest.mark.parametrize("memory_on", [True, False])
+async def test_a_new_turn_starts_the_self_read_beside_its_own(memory_on: bool) -> None:
+    """The wiring: a turn's line goes to the self read as it loads, with the user's switch."""
+    from app.modules.chat.transport import stream_entry
+
+    begin_turn()
+    user = SimpleNamespace(
+        id=uuid4(),
+        memory_enabled=memory_on,
+        memory_include_sensitive=False,
+        web_search_enabled=True,
+        location_enabled=False,
+        timezone=None,
+    )
+    turn = SimpleNamespace(user=user, recent=[])
+    line = "what do u know about me"
+    with patch.object(stream_entry, "start_self_read") as started:
+        stream_entry._turn_settings(Settings(live_read_enabled=False), turn, None, line)  # type: ignore[arg-type]
+    assert started.call_args.args[1] == line
+    assert started.call_args.kwargs["memory_on"] is memory_on

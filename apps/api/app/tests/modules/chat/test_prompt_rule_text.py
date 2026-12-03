@@ -187,8 +187,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the broad self answer working nothing out from a fact and saying what is not saved
 # (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
 _RULES = 252
-_RULE_GRAMS = 20242
-_RULE_GRAMS_SHA = "9b5d661ea62e9bfe"
+_RULE_GRAMS = 20272
+_RULE_GRAMS_SHA = "21df43028c0c4318"
 
 
 def _rules() -> list[str]:
