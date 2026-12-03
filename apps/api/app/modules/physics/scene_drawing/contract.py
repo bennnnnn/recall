@@ -33,12 +33,15 @@ SCENE_VOCABULARY = (
     "- refraction (light entering a material): angle* (of incidence), index* (of the "
     "material it enters), index_from (of the material it comes from, when not air);\n"
     "- lens (one converging lens): focal_length*, object_distance*, object_height;\n"
+    "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
     "A circuit of resistors on one supply is its own block: "
-    '{"kind":"circuit","arrangement":"series" or "parallel","supply":"<the voltage>",'
-    '"resistors":["<each resistance, one entry per resistor>"]}. A plane mirror\'s image is '
+    '{"kind":"circuit","arrangement":"series", "parallel" or "series_parallel" (one '
+    'resistor in series with a parallel group),"supply":"<the voltage>",'
+    '"resistors":["<each resistance, one entry per resistor, every resistor in the '
+    "circuit>\"]}. A plane mirror's image is "
     '{"kind":"plane_mirror","object_distance":"<only when the question states it>"}. On a '
     'follow-up ("draw it", "draw the circuit for this") the values are the earlier '
     "problem's, as it states them. Never answer a request to draw, show or animate a thing "
@@ -65,9 +68,11 @@ FORCES_VOCABULARY = (
     "The forces on one body (a free-body diagram), when no scene above draws its setup: "
     '{"kind":"forces","body":"<the body, one word as the question names it: box, block, '
     'car, ball, crate, lorry>","forces":["<each force acting on that body, one word each: '
-    'weight, normal, friction, tension, push, drag>"]}. A pull by a rope or a string is '
-    "tension; an applied push, a driving force or a thrust is push; air resistance is "
-    "drag. Only the forces acting at the moment the question describes, none it does not "
+    'weight, normal, friction, tension, push, drag, upthrust>"]}. A pull by a rope or a '
+    "string is tension; an applied push, a driving force or a thrust is push; air "
+    "resistance is drag; a liquid's buoyant force on a body in it is upthrust (a floating "
+    "boat: weight and upthrust). Only the forces acting at the moment the question "
+    "describes, none it does not "
     "state or imply: no friction on a smooth or frictionless surface, no drag unless air "
     'resistance acts. Add "components": true for a body on a slope when the question asks '
     "for its weight's components along and perpendicular to the slope. Two masses over one "
@@ -136,7 +141,11 @@ MOTION_DRAW_CONTRACT = (
 WAVE_VOCABULARY = (
     "A transverse wave whose wavelength or amplitude the question states: "
     '{"kind":"wave","wavelength":"<as stated, with its unit>","amplitude":"<as stated>"}, '
-    "either left out when the question does not state it."
+    "either left out when the question does not state it. A standing wave's harmonics on a "
+    'string or in a pipe: {"kind":"standing_wave","holder":"string", "open_pipe" (open at '
+    'both ends) or "closed_pipe" (closed at one end),"length":"<the string\'s or pipe\'s '
+    'length as stated; left out when no length is stated>","harmonics":[<each harmonic '
+    "asked, 1 for the fundamental; at most three>]}."
 )
 
 # A picture asked for with no values at all, drawn by the server from school defaults and
@@ -156,8 +165,10 @@ ILLUSTRATION_VOCABULARY = (
     '"arrangement": "series" or "parallel", "parts": "bulb" or "resistor" and "count": '
     '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
     "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
-    "other situation gets no block. The app draws it with typical values and titles it an "
-    "illustration. Never use it when the question states a value with a unit (a lens's 2F "
+    "other situation gets no block; a standing wave's harmonics are the standing_wave "
+    "block, its length left out. The app draws it with typical values and titles it an "
+    "illustration. Never use it when the question, or the earlier problem a follow-up "
+    '("draw it", "show the ray diagram") is about, states a value with a unit (a lens\'s 2F '
     "mark and a count of parts are no values), even one value: then the block above that "
     "holds its values, or null."
 )
@@ -173,5 +184,7 @@ DESCRIBED_PICTURE_SPEECH = (
     "make up numbers for it: explain it in symbols, as the app draws it with typical "
     "values of its own, titled an illustration. Where a "
     "part asks for a picture, give what it shows (each force with its size and direction, "
-    "each graph's shape and its values) in words, as a caption beside it."
+    "each graph's shape and its values) in words, as a caption beside it, with only the "
+    "values the problem it pictures states or its working found: never a value from "
+    "another problem in the chat."
 )

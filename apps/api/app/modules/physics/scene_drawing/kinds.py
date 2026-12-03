@@ -59,6 +59,10 @@ class SceneKind:
     # setup only by what it asks; read with this question after it, the user's setup is
     # read as its solve would read it (``describe``). "" for a setup no such question reads.
     ask: str = ""
+    # Questions tried after ``ask`` when it reads nothing: a pendulum released from 10° is
+    # no period the readers read (its amplitude is a value the period never uses), but it
+    # is the speed at the bottom.
+    also_ask: tuple[str, ...] = ()
 
 
 def _solved(kind: str, op: str) -> Drawn:
@@ -107,6 +111,9 @@ def _table_pulley(values: Quantities) -> Scenes:
 
 _SPEED, _ANGLE, _LENGTH, _MASS = "m/s", "°", "m", "kg"
 _G = Part("g", "m/s^2", required=False)
+# The readings of a lens's or a concave mirror's image: where it is, how tall, how magnified.
+# Each carries the focal length and the object's distance the picture is drawn from.
+_IMAGED = frozenset({"image_distance", "image_place_and_size", "image_height", "magnification"})
 _LAUNCHED = frozenset(
     {"range", "max_height", "time_of_flight", "impact_speed", "projectile_time_to_peak"}
 )
@@ -165,6 +172,7 @@ SCENES: dict[str, SceneKind] = {
         _solved("spring", "pendulum_period"),
         reads=frozenset({"pendulum_period", "pendulum_frequency", "pendulum_bottom_speed"}),
         ask="What is its period?",
+        also_ask=("What is its speed at the lowest point?",),
         setup=("L", "g"),
         tolerates=(_MASS, _ANGLE),
     ),
@@ -198,9 +206,21 @@ SCENES: dict[str, SceneKind] = {
             "object_height": Part("", _LENGTH, required=False),
         },
         _solved("optics", "image_distance"),
-        reads=frozenset({"image_distance", "image_place_and_size"}),
+        reads=_IMAGED,
         ask="Where is the image formed?",
         setup=("focal", "d_obj"),
+    ),
+    "concave_mirror": SceneKind(
+        {
+            "focal_length": Part("focal", _LENGTH),
+            "object_distance": Part("d_obj", _LENGTH),
+            "object_height": Part("", _LENGTH, required=False),
+        },
+        # The reader's mirror flag goes with its values: the solve draws the mirror's rays.
+        _solved("optics", "image_distance"),
+        reads=_IMAGED,
+        ask="Where is the image formed?",
+        setup=("focal", "d_obj", "mirror"),
     ),
     "table_pulley": SceneKind(
         # The block on the table first, then the mass hanging from the rope: not unordered.

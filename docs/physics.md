@@ -804,7 +804,33 @@ another's ("relative to", "with respect to", "as seen by", "the relative velocit
 B") and the other is a drawn arrow, its name matched by its last word ("A" is "Car A"), or the
 arrows are named too little to tell; a boat "relative to the water" keeps its resultant, the
 answer. A follow-up's picture ("What if the mass is 5 kg?") is held to the whole problem it
-follows and the message, never the message alone.
+follows and the message, never the message alone. The messages a follow-up is read with may
+hold another problem's values ("no i meant a new ball, 25 m/s at 60 degrees" after a stone off
+a cliff; "animate the pendulum" after a quiz answer of 0.314 s), and a value no part uses draws
+nothing, so the figure read's block is held to the problem from its oldest message on, then
+from each later one, the message last (`figure_read.problem_fences`): the first window whose
+values all check. An illustration with typical values is drawn only of the whole window, so a
+bare "draw it" never gets one over a problem that states its values (STEM round, 2026-12-03).
+
+A picture asked for whose question asks something the readers do not read ("Find the current
+and the voltage across each resistor", "range and max height pls, and draw it", a pendulum
+"released from 10°" whose period the reader declines for its unused angle) is read again as its
+statement, every sentence that asks no question (one that asks something and states no value
+goes too), with the scene's own question after it (`scene_drawing/setup.asked_setup_readings`;
+a pendulum tries its period, then its speed at the bottom); a circuit is read with its supply's
+current, or its total resistance. Its values are still held to the block, and the block's
+wiring to the reader's: a pair in parallel in series with a third resistor is
+`"arrangement": "series_parallel"`, never three in series.
+
+Asked to see, three more pictures are the read's: a floating body's forces (`{"kind":"forces",
+"body":"ship","forces":["weight","upthrust"]}`, `scene_drawing/floating.py`: drawn only when
+the words say that body floats and nothing holds it, no string, no push, no third force: its
+weight mg down and the upthrust U up, the water's surface through it); a standing wave's
+harmonics on a string, an open pipe or a closed one (`{"kind":"standing_wave","holder":
+"string","length":"1.2 m","harmonics":[3]}`, `scene_drawing/standing.py`: the holder the words
+name, the one length they state, a closed pipe's odd harmonics; with no length stated, each
+harmonic on a typical 1 m string titled an illustration); and a concave mirror's image (the
+`concave_mirror` scene, below).
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°
 incline with friction", "show the forces on a hanging mass") needs no number: when nothing
@@ -846,8 +872,13 @@ leave aside (`scene_drawing/values.py`, `describe.py`); the setup itself is the 
 own reading of the question (`scene_drawing/setup.py`), and the scene is drawn from the reader's
 values through the kind's own solver or the builder it draws with (`scene_drawing/kinds.py`):
 projectile, incline with friction, Atwood machine, 1-D collision, pendulum, orbit, refraction,
-lens and banked curve. A spring and a standing wave are not drawn: no reader says whether a
-spring hangs or lies flat, or tells a string from a pipe. A solve's own scene wins; a question
+lens, concave mirror and banked curve. A lens's or a mirror's scene is any reading of its image
+(where, how tall, how magnified), the reader's lens for a lens and its mirror for a mirror; an
+object inside F gets the virtual image (`solvers/optics_virtual.py`): the rays spread from the
+lens or mirror and are traced back, dashed, to the upright image on the object's side of a lens
+or behind a mirror, a solve's picture too. A spring and a standing wave are not scenes: no
+reader says whether a spring hangs or lies flat, or tells a string from a pipe (a standing
+wave asked to be seen is the read's own block, above). A solve's own scene wins; a question
 gets one picture of its setup. A block on a level table pulled over a pulley by a hanging mass
 (`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
 

@@ -13,6 +13,7 @@ from app.modules.physics.scene_drawing.forces import described_forces
 from app.modules.physics.scene_drawing.illustration import described_wave, illustrated
 from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
+from app.modules.physics.scene_drawing.standing import described_standing
 from app.modules.physics.scene_drawing.vectors import described_vectors
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.stem.question_parts import statement_before_parts
@@ -59,9 +60,13 @@ def _setup_picture(
     body: str, texts: Sequence[str], asked: bool, asked_to_see: bool
 ) -> list[SimulationBlockSpec]:
     """The scene, apparatus, arrows, forces or bar one description draws of ``texts``."""
-    specs = described_scene(body, texts, asked_to_see) or described_apparatus(body, texts)
+    specs = described_scene(body, texts, asked_to_see) or described_apparatus(
+        body, texts, asked_to_see
+    )
     if not specs and asked:
         specs = described_vectors(body, texts) or described_wave(body, texts)
+    if not specs and asked_to_see:
+        specs = described_standing(body, texts)
     # The forces on a body and a bar's moments come from the figure read alone
     # (``figure_read``), whose own check of the read is the server's reading.
     return specs or described_forces(body, texts) or described_beam(body, texts)
@@ -73,17 +78,20 @@ def physics_fences(
     problem: str | None = None,
     asked: bool = True,
     asked_to_see: bool | None = None,
+    *,
+    illustrate: bool = True,
 ) -> list[str]:
     """Every picture a physics reply described: its field pictures, read from the user's
     own lines (the parts, plates and charges of "Draw the field lines around: a) ..."),
     only when the message asks to see one; then its scene, of the problem a follow-up
-    points back to when there is one. ``asked_to_see`` as in ``scene_fences``."""
+    points back to when there is one. ``asked_to_see`` as in ``scene_fences``;
+    ``illustrate``: a setup with no values may be drawn from typical ones."""
     scene_texts = [problem, *texts] if problem else list(texts)
     fields = field_fences(descriptions, texts) if asked else []
     fences = [*fields, *scene_fences(descriptions, scene_texts, asked, asked_to_see)]
     # A picture the student asked to see of a setup the question gives no values for is
     # drawn from school defaults, titled an illustration (``illustration``).
-    if fences or not (asked if asked_to_see is None else asked_to_see):
+    if fences or not illustrate or not (asked if asked_to_see is None else asked_to_see):
         return fences
     drawn = illustrated(descriptions, scene_texts)
     return [scene_fence(spec.model_dump(mode="json", exclude_none=True)) for spec in drawn]

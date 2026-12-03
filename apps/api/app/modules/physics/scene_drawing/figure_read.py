@@ -82,8 +82,10 @@ _RULES = (
     "worked out, never a coordinate. Draw what the question describes, at the moment it "
     "describes it. Never guess a value, a direction or a force the question does not give: "
     "a block that would need one is null, as no picture is better than a wrong one.\n"
-    "When the last message only asks to draw or show it, the picture is the problem in the "
-    "earlier user messages.\n"
+    "When the last message only asks to draw, show or animate it, the picture is the "
+    "problem in the earlier user messages, with the values they state: the block that "
+    "holds those values, never an illustration. When they hold several problems, it is the "
+    "one the last message is about (usually the latest).\n"
     "A body at rest, held or in limiting equilibrium on a slope, or pulled or pushed along "
     "a surface, is forces; the incline scene is a block sliding down with a stated "
     "coefficient of friction, and a block on a frictionless or smooth slope is forces "
@@ -196,13 +198,40 @@ def problem_text(question: str, earlier: Sequence[str]) -> str:
     return "\n".join([*lines, question]) if lines else question
 
 
+def problem_fences(
+    descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
+) -> list[str]:
+    """The pictures the read's blocks draw of the problem, held to the problem from its
+    oldest message on and then from each later one, the message last: the first window
+    whose values check. The messages a follow-up reads with (``chat.figure_turn``) may hold
+    another problem's values ("no i meant a new ball, 25 m/s at 60 degrees" after a stone
+    off a cliff; "animate the pendulum" after a quiz answer of 0.314 s), and a value no part
+    uses draws nothing, so the picture of the problem the message is about was never drawn
+    (STEM round, 2026-12-03). Each window still holds every value to one it states and every
+    value it states to the picture; an illustration with no values is drawn only of the
+    whole window, so a bare "draw it" never gets typical values over a problem's own."""
+    from app.modules.physics.scene_drawing.build import physics_fences
+
+    for start in range(len(earlier) + 1):
+        texts = [problem_text(question, earlier[start:]), question]
+        fences = physics_fences(
+            descriptions,
+            texts,
+            None,
+            True,  # the read's block was asked under every contract
+            asked,  # but only the student's own request reads a setup with its question
+            illustrate=start == 0,
+        )
+        if fences:
+            return fences
+    return []
+
+
 async def draw_physics_figure(
     question: str, earlier: Sequence[str], settings: Settings, *, asked: bool = True
 ) -> str | None:
     """The fence of the question's picture, read and checked; None when nothing is drawn.
     ``earlier``: the problem's earlier messages, oldest first."""
-    from app.modules.physics.scene_drawing.build import physics_fences
-
     if not settings.figure_read_enabled or not question.strip():
         return None
     if not asked and not settings.teaching_figures_enabled:
@@ -210,15 +239,13 @@ async def draw_physics_figure(
     blocks = await read_physics_picture(settings, question, earlier, asked=asked)
     if not blocks:
         return None
-    texts = [problem_text(question, earlier), question]
     try:
         fences = await sympy_executor.run_sympy(
-            physics_fences,
+            problem_fences,
             [json.dumps(normalized(block)) for block in blocks],
-            texts,
-            None,
-            True,  # the read's block was asked under every contract
-            asked,  # but only the student's own request reads a setup with its question
+            question,
+            list(earlier),
+            asked,
             timeout=settings.stem_solve_timeout_seconds,
         )
     except Exception as exc:  # A failed build draws nothing; the reply stands.

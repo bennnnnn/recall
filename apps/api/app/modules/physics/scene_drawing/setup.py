@@ -10,7 +10,9 @@ these readings; a setup no reader reads is not drawn.
 
 from __future__ import annotations
 
+from app.modules.physics.ask import SENTENCE, asks, has_ask
 from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.scene_drawing.values import Stated
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.split_parts import part_readings
 
@@ -27,3 +29,28 @@ def setup_readings(text: str) -> list[PhysicsIntent]:
         if intent is not None and intent.physics_op:
             readings.append(intent)
     return readings
+
+
+def asked_setup_readings(text: str, question: str) -> list[PhysicsIntent]:
+    """The readings of the setup ``text`` states, read with ``question`` in place of what it
+    asks. A request to see a setup that asks for something the readers do not read ("Find
+    the current and the voltage across each resistor", "range and max height pls, and draw
+    it") is no reading at all, so its picture was never drawn (STEM round, 2026-12-03). Its
+    statement is read with the picture's own question after it: every sentence but one that
+    asks a question, or asks something and states no value ("draw the circuit: a 6 V
+    battery with ..." states its circuit). The setup's values are still the user's, each
+    held to the picture as any reading is."""
+    statement = " ".join(
+        sentence.strip()
+        for sentence in (match.group(0) for match in SENTENCE.finditer(text))
+        if sentence.strip() and _states(sentence)
+    )
+    return setup_readings(f"{statement}\n{question}") if statement else []
+
+
+def _states(sentence: str) -> bool:
+    """The sentence is part of the setup: it asks no question, and one that asks anything
+    states a value."""
+    if "?" in sentence or asks(sentence):
+        return False
+    return not has_ask(sentence) or bool(Stated.of(sentence).left)

@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.setup import asked_setup_readings, setup_readings
 from app.modules.physics.scene_drawing.values import Stated
 from app.modules.physics.schemas import (
     OpticsArrow,
@@ -57,7 +57,13 @@ _MAX_TEXTS = 4
 _READS: dict[str, tuple[str, ...]] = {
     "series": ("series_current", "series_resistance"),
     "parallel": ("parallel_current", "parallel_resistance"),
+    "series_parallel": ("series_parallel_current", "series_parallel_resistance"),
 }
+# The question a circuit's setup is read with when the user's own asks are none the readers
+# read ("Find the current and the voltage across each resistor"): its supply's current, or,
+# with no supply, its total resistance.
+_CURRENT_ASK = "What is the current from the supply?"
+_RESISTANCE_ASK = "What is the total resistance?"
 _PLANE_MIRROR = re.compile(r"\bplane\s+mirrors?\b", re.IGNORECASE)
 _CURVED = re.compile(
     r"\b(?:concave|convex|curved|spherical|parabolic)\b|\bfocal\b|\blens(?:es)?\b",
@@ -69,7 +75,7 @@ class _Circuit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["circuit"]
-    arrangement: Literal["series", "parallel"]
+    arrangement: Literal["series", "parallel", "series_parallel"]
     resistors: list[str] = Field(min_length=2, max_length=6)
     supply: str | None = None
 
@@ -81,9 +87,13 @@ class _Mirror(BaseModel):
     object_distance: str | None = None
 
 
-def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]:
+def described_apparatus(
+    body: str, texts: Sequence[str], asked: bool = False
+) -> list[SimulationBlockSpec]:
     """The circuit or plane mirror one ```draw block describes, of the first of ``texts``
-    it checks against; none when it is neither or checks against none."""
+    it checks against; none when it is neither or checks against none. ``asked``: the
+    student asked to see it, so a circuit whose asks the readers do not read is read as its
+    statement with a question of its own (``asked_setup_readings``)."""
     try:
         data = json.loads(body)
     except ValueError:
@@ -100,7 +110,7 @@ def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlock
         return []
     for text in [t for t in texts if t and t.strip()][:_MAX_TEXTS]:
         drawn = (
-            _circuit(described, text)
+            _circuit(described, text, asked)
             if isinstance(described, _Circuit)
             else _mirror(described, text)
         )
@@ -132,7 +142,10 @@ def _stated(given: Given, stated: Stated) -> bool:
     )
 
 
-def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
+def _circuit(described: _Circuit, text: str, asked: bool = False) -> list[SimulationBlockSpec]:
+    """The network the readers read in ``text`` with the described resistors, supply and
+    wiring: two readings that agree (a pair in parallel in series with a third resistor is
+    ``series_parallel``, never three in series)."""
     stated = Stated.of(normalize_physics_units(text))
     resistors = [_quantity(value, "Ω") for value in described.resistors]
     supply = _quantity(described.supply, "V") if described.supply else None
@@ -141,15 +154,24 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     if described.supply and (supply is None or not _stated(supply, stated)):
         return []
     ohms = sorted(_si(r) for r in resistors if r is not None)
-    readings = [
-        r for r in setup_readings(stated.text) if r.physics_op in _READS[described.arrangement]
-    ]
-    # The current's reading first: it carries the supply, which the schematic labels.
-    readings.sort(key=lambda r: _READS[described.arrangement].index(r.physics_op or ""))
-    for reading in readings:
-        if _same_network(reading, ohms, supply):
-            return _drawn(reading)
-    return []
+    found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
+    if found is None and asked:
+        ask = _CURRENT_ASK if supply is not None else _RESISTANCE_ASK
+        readings = asked_setup_readings(stated.text, ask)
+        found = _network_reading(readings, described.arrangement, ohms, supply)
+    return _drawn(found) if found is not None else []
+
+
+def _network_reading(
+    readings: Sequence[PhysicsIntent], arrangement: str, ohms: list[float], supply: Given | None
+) -> PhysicsIntent | None:
+    """The first reading of the described network, wired as described: the current's
+    reading first (it carries the supply, which the schematic labels)."""
+    ops = _READS[arrangement]
+    networks = sorted(
+        (r for r in readings if r.physics_op in ops), key=lambda r: ops.index(r.physics_op or "")
+    )
+    return next((r for r in networks if _same_network(r, ohms, supply)), None)
 
 
 def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | None) -> bool:
