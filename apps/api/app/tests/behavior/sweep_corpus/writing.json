@@ -1331,5 +1331,33 @@
   "prompt": "tell my kids a bedtime story about a dragon who is afraid of the dark",
   "reply": "Once upon a time, in a cave high above the village, lived a little dragon named Pip who was afraid of the dark...",
   "expect": "answer"
+ },
+ {
+  "id": "wr-120",
+  "area": "draft",
+  "prompt": "im best man at my boy marcus wedding in feb. can you help me write a speech, like 2 min. we met working at the warehouse",
+  "reply": "```copy\nGood evening, everyone. I'm the best man, and I met Marcus working at the warehouse...\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-121",
+  "area": "draft lookalike",
+  "prompt": "how do i write a good speech for my sister's wedding?",
+  "reply": "Open with who you are, tell one short story that shows who she is, then raise a glass to the couple.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-122",
+  "area": "draft lookalike",
+  "prompt": "my speech is tomorrow and im so nervous lol",
+  "reply": "That's normal. Read it aloud twice tonight and once in the morning, and keep a copy on your phone.",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-123",
+  "area": "draft",
+  "prompt": "write a toast for my parents' 30th anniversary, short and funny",
+  "reply": "```copy\nThirty years ago, Mom said yes, and Dad still hasn't stopped bragging about it...\n```",
+  "expect": "answer"
  }
 ]

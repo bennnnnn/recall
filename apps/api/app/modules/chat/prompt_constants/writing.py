@@ -1,4 +1,11 @@
-"""Email and copy-paste deliverable hints."""
+"""Email and copy-paste deliverable hints.
+
+The 590-turn live test (2026-12-03): a text to a strict coach added "I'll be back at practice
+Saturday" and kept "See you Saturday" after "i work saturdays tho" (maya#102, #103); an essay
+draft added "the baby survived" and a course the student never named, then said "roughly 470
+words" for 405 (aisha#19, #20); a best man's speech and a note to forward came as loose text or
+a `>` quote (daniel#110, #157).
+"""
 
 import re
 
@@ -17,6 +24,17 @@ _FRAGMENT_LEAD = re.compile(
     r"whereas|unless|until)\b",
     re.IGNORECASE,
 )
+# What anything written for them holds to, on every turn (the stable rules): a draft the turn's
+# words did not name as one ("draft the whole thing using the outline", "help me write a
+# speech", a correction after a text) gets no drafting hint, and still added details (live
+# test, 2026-12-03, in the module docstring).
+WRITING_FACTS_RULE = (
+    "Anything you write for them to use (a message, essay, speech, résumé) holds only the "
+    "facts they gave: never an added outcome, plan, promise, detail or credential (put a "
+    "missing one in [brackets]), and a fact they correct is fixed everywhere it appears. "
+    "Never state a word count as exact: you cannot count words."
+)
+
 WRITING_LINE_HINT = (
     "Complete their sentence fragment or make the writing edit asked for: you are "
     "finishing the line, not answering as an assistant. "
@@ -53,7 +71,8 @@ EMAIL_DRAFT_HINT = (
     "not ask to mention. Say only what the user told you or memory holds: never add a "
     "detail to make it vivid (which room, how bad, since when, what it damaged). A "
     "specific the message needs that you were not told is named in brackets for them to "
-    "fill, like [date you first reported it].\n"
+    "fill, like [date you first reported it]. A ```message is a text: short, with no "
+    "letter-style greeting such as Good afternoon or Dear.\n"
     "3. Return one draft by default (except as in 4). If the user explicitly asks for "
     "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
     "before the fence explains it. After the "
@@ -118,7 +137,9 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
             "Apply the requested change (what it says, tone, length, wording, a point added or "
             "removed, the language, or the form, such as a text made into an email) and keep "
             "every name, date, number, and commitment the "
-            f"user did not change. Return the whole revised draft in one ```{fence} fence, not "
+            "user did not change. A fact they correct (a day, a name, what they do) is fixed "
+            "everywhere it appears, and no line may contradict it. "
+            f"Return the whole revised draft in one ```{fence} fence, not "
             "a list of edits or a diff. No explanation before it and at most one short line "
             "after it. Several versions only when the user asked for them."
         )
@@ -187,7 +208,9 @@ PROSE_WRITING_HINT = (
     "- The piece is your own writing: plain lines, never a `>` quote, and never signed "
     "with a name.\n"
     "- Outline markers (numbers, letters, or roman numerals) must match what the user asked for.\n"
-    "Do not use a copy fence unless the user explicitly wants paste-and-send wording."
+    "- A length they ask for (~480 words) is written to.\n"
+    "A speech, toast or note they will read out, send or forward goes whole in one ```copy "
+    "fence; other prose uses one only when they want paste-and-send wording."
 )
 
 COPY_DELIVERABLE_HINT = (
