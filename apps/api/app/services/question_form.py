@@ -16,10 +16,11 @@ import re
 # "in scientific notation", "as standard index form", "into scientific form", "using
 # exponential notation": the form the answer is to be in. "From scientific notation" names the
 # form it starts in, and "what is scientific notation?" asks about the form; "standard form"
-# alone names ax + by = c in the US.
+# alone names ax + by = c in the US, and "exponential form" a power (log_3 x = 4 as 3^4 = x)
+# or re^{iθ} (review of #2716).
 _POWER_FORM = re.compile(
-    r"\b(?:in|into|as|to|using)\s+(?:proper\s+|normalized\s+)?(?:(?:scientific|exponential)"
-    r"\s+(?:notation|form)|standard\s+index\s+form)\b",
+    r"\b(?:in|into|as|to|using)\s+(?:proper\s+|normalized\s+)?(?:scientific\s+(?:notation|form)"
+    r"|exponential\s+notation|standard\s+index\s+form)\b",
     re.IGNORECASE,
 )
 _INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)

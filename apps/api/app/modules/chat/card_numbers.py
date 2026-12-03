@@ -173,8 +173,10 @@ def card_numbers(
             continue
         if keep_checked and _solver_card(body, solver_numbers):
             # A form asked (scientific notation) is no precision: a checked card keeps its
-            # data's figures (review of #2716).
-            if ruled or not _known_to(body, above, precision):
+            # data's figures, shown in the form (146 g is 1.46 x 10^2 g; review of #2716).
+            if (ruled and not precision.power) or (
+                not ruled and not _known_to(body, above, precision)
+            ):
                 continue
         server = server_valued(above)
         card_precision = _own_precision(body, above, own) if own and not server else None

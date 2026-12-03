@@ -111,7 +111,7 @@ def as_interval(value: str) -> str | None:
     if len(found) > 1:
         if any(low is None for _v, _i, low in found):
             return None
-        found.sort(key=lambda piece: piece[2] if piece[2] is not None else 0.0)
+        found.sort(key=lambda piece: piece[2] or 0.0)  # every lower end is known here
     return r" \cup ".join(interval for _v, interval, _low in found)
 
 

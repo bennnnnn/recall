@@ -32,6 +32,8 @@ def _value(text: str) -> str:
         ("Convert 3.2 x 10^4 from scientific notation to an ordinary number.", 0, 0),
         ("Express the answer to 2 decimal places as interval notation", 0, 1),
         ("Solve 2x + 3 = 7.", 0, 0),
+        # A power ("log_3 x = 4 in exponential form" is 3^4 = x), never scientific notation.
+        ("Solve log_3 x = 4 by writing it in exponential form.", 0, 0),
     ],
 )
 def test_the_asked_form_is_read(question: str, power: int, interval: int) -> None:
@@ -151,3 +153,14 @@ def test_tex_spacing_is_no_part_of_an_inequality() -> None:
         as_interval(r"x \le -2 \quad \text{or} \quad x \ge 2") == r"(-\infty, -2] \cup [2, \infty)"
     )
     assert as_interval(r"x < -3\,") == r"(-\infty, -3)"
+
+
+def test_a_checked_card_takes_the_form_with_its_own_figures() -> None:
+    """A chemistry solver's checked card keeps its data's figures, shown in the form asked
+    (review of #2716)."""
+    asked = asked_precision("Find the mass of 2.50 mol of NaCl, in scientific notation.")
+    card = _card(r"m = 146\,\mathrm{g}", "verified: true")
+    shown = card_numbers(card, asked, keep_checked=True)
+    assert _value(shown) == r"m = 1.46 \times 10^{2}\,\mathrm{g}"
+    # With no form asked the checked card is as the solver wrote it.
+    assert card_numbers(card, RULE, keep_checked=True) == card
