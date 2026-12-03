@@ -116,9 +116,17 @@ def asks_count(text: str) -> int:
     )
 
 
+# An operation whose one solve answers several asks: an image's place, its size and its
+# nature, said beside them (two lengths, which the asked kinds count once, and "describe
+# it"; ``extractors.optics_image``).
+_ANSWERS_OF_OP = {"image_place_and_size": 3}
+
+
 def answers_count(intent: PhysicsIntent) -> int:
-    """How many asks a verified intent answers: its listed parts, or each asked kind."""
-    return max(len(intent.requested_ops), len(intent.asked), 1)
+    """How many asks a verified intent answers: its listed parts, each asked kind, or what
+    its operation answers at once."""
+    own = _ANSWERS_OF_OP.get(intent.physics_op or "", 1)
+    return max(len(intent.requested_ops), len(intent.asked), own)
 
 
 def asks_more_than_answered(text: str, intent: PhysicsIntent) -> bool:

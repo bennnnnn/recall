@@ -37,7 +37,10 @@ PROMPT = (
     "symbols, with * / ** and sqrt sin cos tan asin acos atan exp log pi. Put no given "
     "value into an equation as a number: use its symbol (small factors like 2 or 1/2 are "
     "fine). An angle in degrees is a given in degree; a temperature change is in delta_degC "
-    "or K, a temperature in degC or K.\n"
+    "or K, a temperature in degC or K. A mirror or a lens is real-is-positive: its given "
+    "focal length is the size the question states, and a convex mirror's or a diverging "
+    "lens's is negative in the equation, 1/(-f) = 1/d_o + 1/d_i; a virtual image's "
+    "distance comes out negative.\n"
     "asked (always): one entry per value the question asks for, in order: part (the "
     'letter of a question asked in labelled parts, a to h, else ""), symbol (the unknown '
     "asked for), unit (the unit the question asks for it in, or the usual SI unit; a "
