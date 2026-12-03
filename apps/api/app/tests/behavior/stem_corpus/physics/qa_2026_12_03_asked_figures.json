@@ -128,7 +128,7 @@
       ["assistant", "**Answer (a)** 75 Hz\n\n**Answer (b)** 225 Hz\n\n**Answer (c)** 0.80 m"]
     ],
     "figure": {"physics": [{"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}]},
-    "picture": ["L = 1.2 m", "λ = 0.80 m"],
+    "picture": ["L = 1.2 m", "= 0.80 m"],
     "note": "p-b#13: λ₃ = 2L/3 = 0.80 m, three loops, four nodes."
   },
   {
