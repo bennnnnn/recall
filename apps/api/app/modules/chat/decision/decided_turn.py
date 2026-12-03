@@ -81,6 +81,7 @@ from app.modules.chat.model_routing.thinking import (
 )
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
+from app.modules.chat.photo_asked import open_with_the_photo
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import practises
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
@@ -160,6 +161,7 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     # First, before any note or hint is added or taken: the swap needs the rules as built.
     _take_the_ordinary_prompt(ctx, read)
     _settle_the_photo(ctx, read)
+    open_with_the_photo(ctx, settings, read)
     await _apply_the_read(ctx, settings, read, deadline)
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
