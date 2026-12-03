@@ -13,7 +13,7 @@ import re
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _PRAISE = re.compile(
     r"(?:(?:that|this)(?:'s| is) )?(?:a |such a |what a )?(?:really |very )?"

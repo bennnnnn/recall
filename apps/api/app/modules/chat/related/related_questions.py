@@ -19,7 +19,7 @@ from app.modules.chat.follow_up_words import LATIN, STOP_WORDS, TOPIC_WORD, topi
 from app.modules.chat.maths_words import upright_words
 from app.modules.chat.related.latex import MATH_SPAN, plain_follow_up
 from app.modules.chat.related.repeats import changes_a_kept_symbol, repeats_earlier
-from app.modules.chat.tex_form import well_formed
+from app.modules.chat.worked.tex_form import well_formed
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind

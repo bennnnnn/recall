@@ -21,8 +21,8 @@ from app.modules import web_search as web_search_service
 from app.modules.chat import claim_check
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.claim_sources import SOURCES_USED_RULE, pages_used
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_text import add_search_sources
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_text import add_search_sources
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.services.text.md_fence_scan import iter_closed_fences

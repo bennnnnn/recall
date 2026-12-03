@@ -14,10 +14,10 @@ import re
 
 import pytest
 
-from app.modules.chat.worked_asks import fitted
-from app.modules.chat.worked_figures import card_answer, finer_answer
-from app.modules.chat.worked_render import WorkedLayout, render_worked
-from app.modules.chat.worked_solution import Answer, assemble, read_record
+from app.modules.chat.worked.worked_asks import fitted
+from app.modules.chat.worked.worked_figures import card_answer, finer_answer
+from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
+from app.modules.chat.worked.worked_solution import Answer, assemble, read_record
 
 
 @pytest.mark.parametrize(

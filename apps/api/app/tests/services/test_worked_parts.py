@@ -14,8 +14,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_subjects import (
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_subjects import (
     check_math_fences,
     mark_server_cards,
     subject_fences,

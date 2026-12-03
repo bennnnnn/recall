@@ -50,7 +50,7 @@ from app.modules.account.settings_intent import extract_settings_changes
 from app.modules.chat.chart_sanitize import chart_is_drawable
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ask_for_a_drawing
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.owed_picture import Kind, not_drawn_line, shows_a_picture
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome

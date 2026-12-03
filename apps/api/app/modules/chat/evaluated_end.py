@@ -28,17 +28,22 @@ import re
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
-from app.modules.chat.card_numbers import plain_numbers, rounding_of
-from app.modules.chat.card_walk import answer_cards
-from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH, evaluate, plain_arithmetic
-from app.modules.chat.working_cards import only_headings, without_closing_headings
-from app.modules.chat.working_check import NAME, OPERATOR
+from app.modules.chat.worked.card_numbers import plain_numbers, rounding_of
+from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.tex_arithmetic import (
+    DISPLAY_MATH,
+    INLINE_MATH,
+    evaluate,
+    plain_arithmetic,
+)
+from app.modules.chat.worked.working_cards import only_headings, without_closing_headings
+from app.modules.chat.worked.working_check import NAME, OPERATOR
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
 from app.services.stem.answer_check import Number, read_verified_value
 from app.services.stem.answer_fence import answer_header_and_value
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # Where a card's values part: a \quad, a semicolon, a comma before a name and its "=".
 _PARTS = re.compile(r"\\q?quad|;|,\s*(?=[A-Za-z\\][^,;=]{0,30}=)")

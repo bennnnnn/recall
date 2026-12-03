@@ -25,7 +25,7 @@ from app.services.text.md_fence_scan import iter_fences
 from app.services.text.text_normalize import SENTENCE_BREAK, straighten_apostrophes
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _FIRST = {"1": 1, "one": 1, "first": 1, "the first": 1, "the first one": 1}
 _NUMBER = r"(\d{1,2}|one|(?:the\s+)?first(?:\s+one)?)"

@@ -10,8 +10,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat import finalize_registry
 from app.modules.chat import service as chats
+from app.modules.chat.finalize import finalize_registry
 from app.modules.conversation import history as conversation_history
 from app.tests.fakes import redis_mock
 

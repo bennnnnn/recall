@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat import formal_turn
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.physics import formal_read
@@ -472,14 +472,14 @@ def test_a_broken_check_is_said_only_of_a_setup_whose_answers_agree(
 )
 def test_a_temperature_on_a_scale_is_held_to_its_sign(card: str, stands: bool) -> None:
     """Review: a velocity's sign is the reply's convention, a temperature's is its value."""
-    from app.modules.chat.formal_cards import agrees, reply_cards
+    from app.modules.chat.worked.formal_cards import agrees, reply_cards
 
     (read,) = reply_cards(_card(card))
     assert agrees(read, _value(-10.0, "degC")) is stands
 
 
 def test_a_velocity_s_sign_stays_the_reply_s_convention() -> None:
-    from app.modules.chat.formal_cards import agrees, reply_cards
+    from app.modules.chat.worked.formal_cards import agrees, reply_cards
 
     (read,) = reply_cards(_card("v = 12\\,\\mathrm{m/s}"))
     assert agrees(read, _value(-12.0, "m/s")) is True
@@ -506,7 +506,7 @@ def test_a_velocity_s_sign_stays_the_reply_s_convention() -> None:
 def test_an_energy_the_setup_made_negative_is_held_to_its_sign(
     card: str, server: float, stands: bool
 ) -> None:
-    from app.modules.chat.formal_cards import agrees, reply_cards
+    from app.modules.chat.worked.formal_cards import agrees, reply_cards
 
     (read,) = reply_cards(_card(card))
     assert agrees(read, _value(server, "J")) is stands
@@ -526,7 +526,7 @@ def test_an_energy_the_setup_made_negative_is_held_to_its_sign(
 def test_a_card_in_two_forms_of_one_value_is_read_once(
     card: str, read: float, stands: bool
 ) -> None:
-    from app.modules.chat.formal_cards import agrees, reply_cards
+    from app.modules.chat.worked.formal_cards import agrees, reply_cards
 
     (found,) = reply_cards(_card(card))
     assert found.value == pytest.approx(read)
@@ -535,7 +535,7 @@ def test_a_card_in_two_forms_of_one_value_is_read_once(
 
 def test_a_card_whose_two_forms_disagree_is_not_read() -> None:
     """ "0.94 (84.0%)" says two things: no value is read, and nothing is replaced."""
-    from app.modules.chat.formal_cards import reply_cards
+    from app.modules.chat.worked.formal_cards import reply_cards
 
     assert reply_cards(_card("0.94\\ (84.0\\%)")) == []
 
@@ -551,7 +551,7 @@ def test_a_last_card_left_open_is_held_to_the_server_s_value() -> None:
     """The formal pass runs before the closer: a reply cut off at the length limit ends on a
     card with no closer, which the closer then closes. That card is held like any other
     (review of #2592), and the closer still finds it open to close."""
-    from app.modules.chat.formal_cards import held_to_server
+    from app.modules.chat.worked.formal_cards import held_to_server
     from app.services.text.md_fence_scan import close_unclosed_fences
 
     reply = (
@@ -600,7 +600,7 @@ def test_a_card_its_own_working_reaches_stands_against_the_server(
     """The owner's rule: the server never stamps its value over a worked answer it
     contradicts. A card the working above it works out stands; only a card no working
     reaches (a value stated alone, above) gets the server's."""
-    from app.modules.chat.formal_cards import held_to_server
+    from app.modules.chat.worked.formal_cards import held_to_server
 
     reply = f"{working}\n\n**Answer**\n\n{_card(card)}"
     assert held_to_server(reply, (server,), "Worked out again:") == reply
@@ -620,7 +620,7 @@ def test_a_card_its_own_working_reaches_stands_against_the_server(
     ids=["formula", "power-of-ten", "elsewhere"],
 )
 def test_a_card_no_arithmetic_reaches_is_the_server_s(working: str) -> None:
-    from app.modules.chat.formal_cards import held_to_server
+    from app.modules.chat.worked.formal_cards import held_to_server
 
     reply = f"{working}\n\n**Answer**\n\n{_card('32.4\\,\\mathrm{m}')}"
     held = held_to_server(reply, _RANGE.values, "Worked out again:")
@@ -645,7 +645,7 @@ _LAMP = _answer(_value(806.67, "ohm", uses=(60.0, 220.0)))
     ids=["approx", "equals", "dfrac", "brackets", "dollars"],
 )
 def test_a_value_rounded_too_soon_is_a_slip_the_server_corrects(working: str) -> None:
-    from app.modules.chat.formal_cards import held_to_server
+    from app.modules.chat.worked.formal_cards import held_to_server
 
     reply = f"60 W at 220 V\n\n{working}\n\n**Answer**\n\n{_card('814.8\\,\\Omega')}"
     held = held_to_server(reply, _LAMP.values, "Worked out again:")
@@ -661,7 +661,7 @@ def test_a_value_rounded_too_soon_is_a_slip_the_server_corrects(working: str) ->
     ids=["brackets", "dollars"],
 )
 def test_right_working_in_display_maths_stands(working: str) -> None:
-    from app.modules.chat.formal_cards import held_to_server
+    from app.modules.chat.worked.formal_cards import held_to_server
 
     reply = (
         "$F = 10\\,\\mathrm{N}$, $m = 200\\,\\mathrm{g}$, $g = 9.8$\n\n"

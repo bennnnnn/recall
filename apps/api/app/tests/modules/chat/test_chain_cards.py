@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.chain_cards import held_to_chains
+from app.modules.chat.worked.chain_cards import held_to_chains
 
 
 def _card(value: str) -> str:
@@ -331,7 +331,7 @@ def test_a_correction_after_a_card_never_reaches_the_next_parts_working() -> Non
 
 def test_the_working_pass_corrects_the_card_and_names_it_over_the_steps_note() -> None:
     """The wiring: the check corrects the card, and its note stands in place of the step's."""
-    from app.modules.chat.working_pass import checked_working
+    from app.modules.chat.worked.working_pass import checked_working
 
     reply = "**Solution**\n\n" + _HEAT + _card("2.41 \\times 10^{-4}\\,\\mathrm{W}")
     text = checked_working(reply, "", school=True, laid_out=False, decimal_comma=False)
@@ -430,7 +430,7 @@ def test_the_closing_prose_keeps_its_own_notation() -> None:
 
 
 def test_a_wrong_form_never_matches_the_start_of_a_longer_number() -> None:
-    from app.modules.chat.working_chain import read_chains
+    from app.modules.chat.worked.working_chain import read_chains
 
     reply = "$x = \\frac{6.54}{2} \\times 2 = \\frac{3.27}{1} \\times 2$  \n$y = 3.27 \\times 25$"
     chains = {chain.name: chain for chain in read_chains(reply, "").chains}
@@ -494,7 +494,7 @@ def test_only_a_pictures_data_is_unseen(after: str, named: bool) -> None:
 def test_a_card_set_right_takes_no_steps_note_naming_its_old_value() -> None:
     """The step's "Check the answer: …, not 92.40 min" stood in for the dropped correction
     (review of #2705): a card the chain set right says nothing more."""
-    from app.modules.chat.working_pass import checked_working
+    from app.modules.chat.worked.working_pass import checked_working
 
     reply = (
         "**Solution**\n\n$T = 5545\\,\\mathrm{s}$  \n$T = \\frac{5545}{60}\\,\\mathrm{min}$"

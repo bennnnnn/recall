@@ -7,7 +7,7 @@ import asyncio
 
 import pytest
 
-from app.modules.chat.working_cards import held_cards
+from app.modules.chat.worked.working_cards import held_cards
 
 
 def _reply(working: str, card: str, closing: str = "") -> str:
@@ -191,8 +191,8 @@ def test_the_note_never_lands_inside_a_card_left_open() -> None:
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_subjects import check_working
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_subjects import check_working
     from app.services.text.md_fence_scan import iter_fences
 
     working = "**Solution**\n\n$\\text{part} = 32$  \n$\\text{total} = 5 + 20$"
@@ -223,7 +223,7 @@ _JUNCTION = (
 
 def test_a_vector_s_size_is_the_size_its_components_give() -> None:
     """Textbook round, 2026-11-26: the junction's cars carded 12.30 m/s for 12.55."""
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     text = held_vector_sizes(_JUNCTION)
     assert "$12.55\\,\\mathrm{m/s}$ ($43.9^\\circ$" in text
@@ -231,7 +231,7 @@ def test_a_vector_s_size_is_the_size_its_components_give() -> None:
 
 
 def test_a_right_vector_size_stands() -> None:
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     right = _JUNCTION.replace("12.30", "12.55").replace("12.3 ", "12.55 ")
     assert held_vector_sizes(right) == right
@@ -247,7 +247,7 @@ def test_a_right_vector_size_stands() -> None:
     ],
 )
 def test_an_unchecked_moment_card_claims_no_sense(card: str, kept: str) -> None:
-    from app.modules.chat.working_cards import without_unbacked_senses
+    from app.modules.chat.worked.working_cards import without_unbacked_senses
 
     text = f"**Answer**\n\n```answer\nverified: false\n{card}\n```"
     assert without_unbacked_senses(text) == f"**Answer**\n\n```answer\nverified: false\n{kept}\n```"
@@ -267,7 +267,7 @@ def test_an_unchecked_moment_card_claims_no_sense(card: str, kept: str) -> None:
     ],
 )
 def test_a_vector_card_with_no_size_of_its_own_stands(card: str) -> None:
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     text = (
         "$\\vec{v}_f = -9.0435\\hat{i} + 8.6957\\hat{j}\\,\\mathrm{m/s}$\n\n**Answer**\n\n"
@@ -287,7 +287,7 @@ def test_a_vector_card_with_no_size_of_its_own_stands(card: str) -> None:
 )
 def test_a_sense_goes_with_its_group_never_half_of_it(card: str, kept: str) -> None:
     """Review of #2604: "\\text{N·m" was left open, and a "\\" escaped the closing "$"."""
-    from app.modules.chat.working_cards import without_unbacked_senses
+    from app.modules.chat.worked.working_cards import without_unbacked_senses
 
     text = f"**Answer**\n\n```answer\nverified: false\n{card}\n```"
     assert without_unbacked_senses(text) == f"**Answer**\n\n```answer\nverified: false\n{kept}\n```"
@@ -298,8 +298,8 @@ def test_check_working_holds_a_vector_size_and_drops_an_unbacked_sense() -> None
     from types import SimpleNamespace
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.finalize_subjects import check_working
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_subjects import check_working
 
     moment = "**Answer (a)**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{N·m}$ (clockwise)\n```"
     reply = f"**Solution**\n\n$M = 5 \\times 0.41$\n\n{moment}\n\n" + _JUNCTION
@@ -319,7 +319,7 @@ def test_check_working_holds_a_vector_size_and_drops_an_unbacked_sense() -> None
 
 def test_a_size_half_a_percent_off_is_no_rounding() -> None:
     """u4-11 in round 2 of #2604: 12.60 m/s for components of size 12.546 stood."""
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     text = _JUNCTION.replace("12.30", "12.60")
     assert "$12.55\\,\\mathrm{m/s}$" in held_vector_sizes(text)
@@ -338,7 +338,7 @@ _WALK = "$\\vec{d} = 3\\hat{i} + 4\\hat{j}\\,\\mathrm{m}$\n\n**Answer**\n\n"
     ],
 )
 def test_a_number_beside_a_whole_vector_is_no_size_unless_named(card: str) -> None:
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     text = f"{_WALK}```answer\nverified: false\n{card}\n```\n\nIt took 7 s to walk 7 m."
     assert held_vector_sizes(text) == text
@@ -355,7 +355,7 @@ def test_a_number_beside_a_whole_vector_is_no_size_unless_named(card: str) -> No
 def test_a_named_size_is_the_components_size(card: str) -> None:
     """Named as the size, or the one scalar after bare components: 5 m, and the closing line's
     7 m with it, but never its 7 s."""
-    from app.modules.chat.working_cards import held_vector_sizes
+    from app.modules.chat.worked.working_cards import held_vector_sizes
 
     text = f"{_WALK}```answer\nverified: false\n{card}\n```\n\nIt took 7 s to walk 7 m."
     held = held_vector_sizes(text)
@@ -364,7 +364,7 @@ def test_a_named_size_is_the_components_size(card: str) -> None:
 
 @pytest.mark.parametrize("sense", ["counter clockwise", "anti clockwise", "Counter-Clockwise"])
 def test_a_sense_written_in_two_words_goes_whole(sense: str) -> None:
-    from app.modules.chat.working_cards import without_unbacked_senses
+    from app.modules.chat.worked.working_cards import without_unbacked_senses
 
     text = f"**Answer**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{{N·m}}$ ({sense})\n```"
     kept = "**Answer**\n\n```answer\nverified: false\n$2.05\\,\\mathrm{N·m}$\n```"

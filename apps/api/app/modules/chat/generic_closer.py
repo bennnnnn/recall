@@ -24,7 +24,7 @@ from app.services.text.text_normalize import (
 )
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _MORE = r"(?:any )?(?:other |more |further |additional )?"
 _QUESTIONS = rf"{_MORE}questions"

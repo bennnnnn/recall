@@ -9,7 +9,7 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.behavior.cases import Case, Expect

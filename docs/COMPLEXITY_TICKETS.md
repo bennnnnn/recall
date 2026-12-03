@@ -86,7 +86,7 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
 | `modules/memory/commands.py:429-452` (`_is_command_at`; via `:296-321`, `:341-363`, `:366-392`) | per marker position copies `lowered[:index]`, rfinds per clause break, splits the whole rest to read 3 words; `_withdraws_the_ask` splits again | 150-170 ms/call ("forget i asked, " repeated); `asks_to_remember` calls two | bounded windows: `before[-200:]`, `rest[:200]` |
 | `modules/web_search/weather.py:33-49` (`WEATHER_NOT_A_FORECAST`) | `(…)\b.*\bweather` and `weather\b.*\b(…)`: unbounded `.*` per occurrence | 310 ms per `is_weather_request` on one 32k line; called several times a turn (`chat/prompt/prompt_context_hints.py:34`, `web_search/tool.py:122`, `recency.py:67`, `homework.py:18`) | `[^\n]{0,80}` or two separate word checks |
 | `modules/chat/whole_question.py:172` (`_ASKED_SENTENCE`) | unanchored `[^.?!\n]*\?`: O(L²) on a long sentence with no "?" | 350 ms at 16k | anchor, or find "?" first. Low: only verified-solve maths turns |
-| `modules/chat/worked_solution.py:288-311` (`_separators`, `_inside_a_closed_bracket`) | rebuilds the bracket map per `\|` | 0.13-0.26 s at 16k | build once per line. Low: short lines |
+| `modules/chat/worked/worked_solution.py:288-311` (`_separators`, `_inside_a_closed_bracket`) | rebuilds the bracket map per `\|` | 0.13-0.26 s at 16k | build once per line. Low: short lines |
 
 **Test for each:** a 32k input under a fixed time budget, in the module's test file.
 
@@ -134,7 +134,7 @@ then the most recently changed. Still open: done to-dos are never deleted.
 | DB-5 | `modules/chat/turn_load.py:87`; `compaction.py` (`message_count`, `messages_page(offset=…)`) | `COUNT(*)` of the chat on every turn once the 20-row window is full; the compress job counts again and pages with OFFSET | keep `message_count` on `chats` (increment in finalize), or anchor by a `(created_at, id)` cursor |
 | DB-6 | `modules/conversation/chunks_repository.py:78-90` (`prune_beyond_window`) | `ORDER BY created_at DESC OFFSET 2000` on every `message_index` job; the `(user_id, created_at)` index lacks `id`, so ~2000 heap fetches | read the cutoff with `OFFSET 2000 LIMIT 1`, delete `created_at < cutoff`; or prune every Nth turn |
 | DB-7 | `modules/notifications/push.py:332`, `modules/todos/due_reminders.py:228` | one UPDATE per delivered to-do, plus a `session.get(User)` per recurring one (a fresh session, so a real SELECT); ~200 round trips per 100-message Expo chunk, on the hour | **Done:** a chunk's pushes are marked in two statements (one stamps the one-off to-dos, one moves the recurring ones) after one read of their users' zones (`todos.mark_reminders_pushed`) |
-| DB-8 | `modules/chat/finalize_registry.py:173` | waiting for the previous turn's finalize runs `EXISTS` every 50 ms for up to 10 s: up to 200 Upstash commands per wait | exponential backoff, or BLPOP on a completion key |
+| DB-8 | `modules/chat/finalize/finalize_registry.py:173` | waiting for the previous turn's finalize runs `EXISTS` every 50 ms for up to 10 s: up to 200 Upstash commands per wait | exponential backoff, or BLPOP on a completion key |
 
 ### DB-9..DB-15 — Read, low
 
@@ -223,7 +223,7 @@ no catastrophic-backtracking regex in the parsers.
 | ID | Where | Problem | Fix |
 |---|---|---|---|
 | CX-3 | `modules/memory/consolidation.py:83-90` (`facts_need_consolidation`) | all-pairs Jaccard over active facts, re-tokenizing both texts per pair (~22k tokenizations at 150 facts): 82 ms on every GET `/memories`, on the loop (`enqueue_policy.list_user_memories` → `request_consolidation`) | token sets once per fact; compare within a type (~20x) |
-| CX-4 | `modules/chat/worked_stream.py:65-74,182-198` | worked-layout turns rebuild `_done + …` and `startswith(self._sent)` over the whole reply per token: 59 ms for a 64k reply vs 16 ms without | keep a sent offset |
+| CX-4 | `modules/chat/worked/worked_stream.py:65-74,182-198` | worked-layout turns rebuild `_done + …` and `startswith(self._sent)` over the whole reply per token: 59 ms for a 64k reply vs 16 ms without | keep a sent offset |
 | CX-5 | `memory/consolidation_workflow.py:74-90` (`_duplicate_pairs`) | same all-pairs pattern as CX-3, in a background job | same fix |
 
 ---

@@ -122,7 +122,7 @@ Copy-paste of whole blocks is low: pylint at ≥8 lines finds **1** hit in about
 | Finding | Evidence |
 |---|---|
 | Two layout rules that contradict each other | The shared `services/stem/workout.py:354-360` says "never a bare **Formula**". `modules/money/block.py:29-38` tells the model to write a bare **Formula** with no Required or Solution sections. Money imports nothing from `workout`; physics, maths and chemistry do. |
-| Unit spelling tables | `chemistry/given_units.py` (171) and `physics/given_units.py` (464) share 74 spellings, 73 identical. Further tables in `chat/working_check.py:55`, `chat/follow_up_units.py:58` and `services/stem/unit_text.py`. |
+| Unit spelling tables | `chemistry/given_units.py` (171) and `physics/given_units.py` (464) share 74 spellings, 73 identical. Further tables in `chat/worked/working_check.py:55`, `chat/follow_up_units.py:58` and `services/stem/unit_text.py`. |
 | About 50 private number regexes | Shared `DECIMAL`/`SIGNED_DECIMAL`/`TEXT_NUMBER` exist (`services/text/number_text.py`). Copies disagree, for example `physics/bodies.py:162` (reads "t" as tonnes, `\d[\d.]*`) vs `:172` in the same file (no "t", `\d+(?:\.\d+)?`). `display.py:341` and `working_steps.py:58` parse the same `\times 10^{…}` rows differently. |
 | Units hand-written into regexes despite `PHYSICS_UNITS` | `m/s` appears 177× in `physics/extractors/`; `seconds?` in 18 files; only 11 files use the table. |
 | Identical regex and fence code | 41 regex literals duplicated across 95 sites (8 across packages). `force_pictures.py:48 _INCLINE` == `force_rigs.py:36 _SLOPE`. `catalog/thermal.py:18` == `catalog/heat.py:15`. `chemistry/fence.py:334` and `physics/fence.py:211` are twin fallbacks. Five separate AST walkers (`law_binding/{expression,inverse,leaf_units}`, `physics/symbolic/parse`, `chat/working_check`). |
@@ -158,7 +158,7 @@ Copy-paste of whole blocks is low: pylint at ≥8 lines finds **1** hit in about
 |---|---|---|
 | Before the change | Read as **maths**, unverified | No subject knows the law |
 | Seam files only | Read as `astronomy`, **`solved: False`** | `chat/turn_prep/augment.py:211-217` `_turn_needs` returns only `(needs_math, needs_chem)`, so augmentation is skipped. Calling `build_subject_augmentation` directly does verify it, so the registry part works. |
-| + surprise edit 1 (`augment.py`) | Solved, but the saved reply **lost its answer card**, demoted to plain `m - M = 5.00` | `chat/finalize_subjects.py:149-151` `_math_owns` = "not chemistry and not physics", so maths' fence check ran on the astronomy block |
+| + surprise edit 1 (`augment.py`) | Solved, but the saved reply **lost its answer card**, demoted to plain `m - M = 5.00` | `chat/finalize/finalize_subjects.py:149-151` `_math_owns` = "not chemistry and not physics", so maths' fence check ran on the astronomy block |
 | + surprise edit 2 (`_math_owns`) | ✔ `verified: true` card. Physics, maths and chemistry samples unchanged | |
 | + surprise edit 3 | `test_subject_registry.py::test_the_subject_literals_are_the_registrys_names` failed (`Extra items … 'astronomy'`) until `model_reader/schemas.py`'s `Subject` Literal was edited | |
 

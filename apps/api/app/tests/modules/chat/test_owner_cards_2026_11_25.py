@@ -10,9 +10,9 @@ import re
 
 import pytest
 
-from app.modules.chat.card_lists import listed_values
-from app.modules.chat.card_numbers import card_numbers
-from app.modules.chat.worked_render import _line
+from app.modules.chat.worked.card_lists import listed_values
+from app.modules.chat.worked.card_numbers import card_numbers
+from app.modules.chat.worked.worked_render import _line
 from app.services.stem.answer_check import read_verified_value
 from app.services.stem.rounding_rule import RULE, number_latex, working_figures
 

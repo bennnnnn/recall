@@ -22,7 +22,7 @@ from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.turn_reading.routing import EMOJI
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # The replies looked back on: a sign-off at most once in three replies.
 _LOOK_BACK = 2

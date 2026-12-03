@@ -23,7 +23,7 @@ from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # 🅰 to 🆉 (U+1F170 to U+1F189), a variation mark or not; or a plain capital A to H.
 _SQUARED_A = 0x1F170

@@ -19,8 +19,9 @@ from app.models.orm import Chat, Message, User
 from app.models.schemas import ChatListOut, ChatOut, MessageOut, MessagePageOut, UsageOut
 from app.models.schemas.page import Page
 from app.modules.analytics import service as analytics_service
-from app.modules.chat import finalize_registry, title_placeholder
+from app.modules.chat import title_placeholder
 from app.modules.chat.email_fence import rewrite_first_email_fence
+from app.modules.chat.finalize import finalize_registry
 from app.modules.chat.late_photo import drop_late_photos
 from app.modules.chat.related.related_prompts import (
     RELATED_PROMPTS_TTL_SECONDS,

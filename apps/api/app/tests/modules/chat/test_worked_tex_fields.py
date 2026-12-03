@@ -4,8 +4,8 @@ answer of a vector, of two values or with a direction keeps its card (the owner'
 
 from __future__ import annotations
 
-from app.modules.chat.worked_render import WorkedLayout, render_worked
-from app.modules.chat.worked_solution import Answer, Required, assemble, read_record
+from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
+from app.modules.chat.worked.worked_solution import Answer, Required, assemble, read_record
 from app.tests.behavior.latex_check import latex_problems
 
 # The owner's answer (a): its brace never closed, so the unit and the note went into the value.
@@ -120,7 +120,7 @@ def test_a_speed_and_its_angle_share_one_card() -> None:
 
 
 def test_a_symbol_braced_twice_by_the_layout_keeps_one_subscript() -> None:
-    from app.modules.chat.worked_text import tidy_tex
+    from app.modules.chat.worked.worked_text import tidy_tex
 
     assert tidy_tex("v_Ai_mag") == "v_{Ai,mag}"
 

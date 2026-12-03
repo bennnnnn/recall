@@ -416,7 +416,7 @@ change to that pass.
 
 ### Finalize passes 1–27 (origin/main ff032687)
 
-Registered in `apps/api/app/modules/chat/finalize_passes.py` (`FINALIZE_PASSES`, line 191 on).
+Registered in `apps/api/app/modules/chat/finalize/finalize_passes.py` (`FINALIZE_PASSES`, line 191 on).
 Paths below are relative to `apps/api/app/modules/chat/` unless they start with `app/`. Most
 modules were added in the squashed merge 462822cb (2026-11-11), so a pass's origin is the dated
 incident its docstring names.

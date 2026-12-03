@@ -6,7 +6,7 @@ A column vector reaches the server in several spellings: LaTeX
 phone and a scan flatten the printed column ("[ 5\\n2]"), split by semicolons on one line
 ("[5; 2]"), a row transposed ("(5, 2)^T") or a tall bracket's pieces, one entry a line
 (⎡5⎤ over ⎣2⎦). The owner's ball question (2026-11-25) gave its velocity so and was answered
-in î and ĵ; the reply keeps the question's notation (``chat.worked_turn`` tells the model so).
+in î and ĵ; the reply keeps the question's notation (``chat.worked.worked_turn`` tells the model so).
 A question in î and ĵ, in a size and an angle, with an interval ([0, 5]), a point ((2, 3)) or
 a matrix (⎡1 2⎤ over ⎣3 4⎦) writes no column.
 

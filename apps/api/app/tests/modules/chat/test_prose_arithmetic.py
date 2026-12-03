@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chat.prose_arithmetic import prose_statement_spans
-from app.modules.chat.working_fix import put_right
-from app.modules.chat.working_pass import checked_sums
+from app.modules.chat.worked.working_fix import put_right
+from app.modules.chat.worked.working_pass import checked_sums
 
 
 @pytest.mark.parametrize(
@@ -77,8 +77,8 @@ def test_check_working_holds_a_school_explanations_sums(monkeypatch: pytest.Monk
     from typing import cast
 
     from app.core import sympy_executor
-    from app.modules.chat import finalize_subjects
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize import finalize_subjects
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
     reply = "Each turn gets the same share, so 1000 ÷ 20 = 60 turns are left on the secondary."
 

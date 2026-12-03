@@ -17,15 +17,15 @@ from typing import cast
 
 import pytest
 
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_subjects import check_working
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_subjects import check_working
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.worked_answers import WorkedLayout
-from app.modules.chat.worked_lead import drop_recap_tail
-from app.modules.chat.worked_render import _given_row, _line
-from app.modules.chat.worked_solution import Given, Step, read_record
-from app.modules.chat.worked_stream import ReplyFilter
-from app.modules.chat.worked_turn import with_worked_contract, without_worked_contract
+from app.modules.chat.worked.worked_answers import WorkedLayout
+from app.modules.chat.worked.worked_lead import drop_recap_tail
+from app.modules.chat.worked.worked_render import _given_row, _line
+from app.modules.chat.worked.worked_solution import Given, Step, read_record
+from app.modules.chat.worked.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_turn import with_worked_contract, without_worked_contract
 from app.services.stem.question_parts import labelled_part_texts
 from app.tests.behavior.latex_check import latex_problems
 
@@ -420,7 +420,7 @@ _PARTS_BELOW = (
 
 def test_a_worked_turn_never_opens_with_its_results() -> None:
     """Q6, the parts note's round: the parts' values listed above the block, then the block."""
-    from app.modules.chat.worked_lead import drop_guessed_lead
+    from app.modules.chat.worked.worked_lead import drop_guessed_lead
 
     assert drop_guessed_lead(_RESULTS_FIRST + _PARTS_BELOW, laid_out=True) == _PARTS_BELOW
     # Not laid out, the parts' results listed first are the answer said first too (owner,
@@ -439,6 +439,6 @@ def test_a_worked_turn_never_opens_with_its_results() -> None:
     ],
 )
 def test_maths_typed_as_text_is_written_as_maths(tex: str, tidy: str) -> None:
-    from app.modules.chat.worked_text import tidy_tex
+    from app.modules.chat.worked.worked_text import tidy_tex
 
     assert tidy_tex(tex) == tidy

@@ -17,9 +17,9 @@ from app.modules.chat.prompt_constants.worked import (
     WORKED_BLOCK_CONTRACT,
     WORKED_COLUMN_VECTORS_NOTE,
 )
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_stream import WorkedFilter
-from app.modules.chat.worked_turn import (
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_stream import WorkedFilter
+from app.modules.chat.worked.worked_turn import (
     with_worked_contract,
     without_worked_contract,
     worked_layout,

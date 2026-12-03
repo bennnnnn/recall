@@ -8,8 +8,8 @@ import itertools
 import pytest
 
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.worked_render import WorkedLayout, render_worked
-from app.modules.chat.worked_solution import (
+from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
+from app.modules.chat.worked.worked_solution import (
     Answer,
     Formula,
     Given,
@@ -20,8 +20,8 @@ from app.modules.chat.worked_solution import (
     assemble,
     read_record,
 )
-from app.modules.chat.worked_stream import ReplyFilter, WorkedFilter
-from app.modules.chat.worked_units import currency_first, unit_tex
+from app.modules.chat.worked.worked_stream import ReplyFilter, WorkedFilter
+from app.modules.chat.worked.worked_units import currency_first, unit_tex
 from app.tests.behavior.latex_check import latex_problems
 
 PHYSICS = WorkedLayout(law_heading=True)
@@ -375,7 +375,7 @@ def test_render_writes_a_sentence_in_a_maths_field_as_text() -> None:
     [("a) in cm, b) in km", True), ("length in cm", True), ("\\Delta x", False), ("v_i", False)],
 )
 def test_a_symbol_in_words_is_text(symbol: str, words: bool) -> None:
-    from app.modules.chat.worked_text import names_nothing
+    from app.modules.chat.worked.worked_text import names_nothing
 
     assert names_nothing(symbol) is words
 
@@ -417,7 +417,7 @@ def test_a_rewrite_keeps_the_list_length_and_a_stop_after_it_keeps_the_reply_who
 
 
 def test_the_closer_of_a_block_cut_at_the_cap_is_dropped() -> None:
-    from app.modules.chat.worked_stream import MAX_BLOCK_CHARS
+    from app.modules.chat.worked.worked_stream import MAX_BLOCK_CHARS
 
     filler = "".join(f"substitution: x = {n}\n" for n in range(MAX_BLOCK_CHARS // 15))
     worked = WorkedFilter(OTHER)
@@ -606,7 +606,7 @@ def test_an_unnamed_conclusion_concludes_its_own_part_s_ask() -> None:
 
 def test_a_conclusion_s_tex_specials_are_escaped() -> None:
     """Review of phys30: "yes & no" in ``\\text{}`` broke the group."""
-    from app.modules.chat.worked_answers import words_tex
+    from app.modules.chat.worked.worked_answers import words_tex
 
     assert words_tex("yes & no") == "\\text{yes \\& no}"
     assert words_tex("yes, since $\\mu_s < \\tan\\theta$") == (
@@ -676,7 +676,7 @@ def test_a_ph_keeps_its_decimals() -> None:
 def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     import time
 
-    from app.modules.chat.worked_fields import separators as _separators
+    from app.modules.chat.worked.worked_fields import separators as _separators
 
     line = unit * (32_000 // len(unit))
     started = time.perf_counter()
@@ -696,7 +696,7 @@ def test_a_32k_record_line_is_split_in_linear_time(unit: str) -> None:
     ],
 )
 def test_a_record_splits_only_at_its_own_bars(line: str, cuts: list[int]) -> None:
-    from app.modules.chat.worked_fields import separators as _separators
+    from app.modules.chat.worked.worked_fields import separators as _separators
 
     assert _separators(line) == cuts
 

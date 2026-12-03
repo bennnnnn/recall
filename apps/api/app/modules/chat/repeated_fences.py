@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 from app.services.text.md_fence_scan import Fence, iter_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # Fences that draw something: a repeat of one is a second copy of the same picture.
 PICTURE_LANGS = frozenset(

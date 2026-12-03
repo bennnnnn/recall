@@ -24,12 +24,12 @@ from app.modules.charts.model_chart import model_chart_kind, model_chart_request
 from app.modules.charts.read import MAX_DATA_CHARS, chart_from_request, draw_chart
 from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
-from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
 from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
 
 logger = logging.getLogger(__name__)

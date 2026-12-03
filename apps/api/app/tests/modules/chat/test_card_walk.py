@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_walk import answer_cards
-from app.modules.chat.worked_lead import drop_guessed_lead, drop_recap_tail
+from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.worked_lead import drop_guessed_lead, drop_recap_tail
 from app.modules.chat.written_numbers import any_numbers
 
 

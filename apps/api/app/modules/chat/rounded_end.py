@@ -32,15 +32,15 @@ import re
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from app.modules.chat.card_numbers import (
+from app.modules.chat.worked.card_numbers import (
     ROUNDED_TO,
     line_value,
     plain_numbers,
     rounding_of,
 )
-from app.modules.chat.card_walk import answer_cards
-from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
-from app.modules.chat.working_cards import (
+from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.tex_arithmetic import DISPLAY_MATH, INLINE_MATH
+from app.modules.chat.worked.working_cards import (
     NOT_PROSE,
     closing_end,
     only_headings,
@@ -51,7 +51,7 @@ from app.services.stem.answer_check import Number, read_verified_value
 from app.services.stem.school_rounding import round_places
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # What may close the line after its maths: a full stop or a comma.
 _CLOSING_MARK = re.compile(r"[ \t]*[.,]")

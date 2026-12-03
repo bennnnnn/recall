@@ -41,7 +41,7 @@ from app.services.prompt_safety import text_before_attachment_markers
 from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep import StreamContext
 
 _USER_URL = re.compile(r"https?://[^\s<>()\[\]\"']+", re.IGNORECASE)

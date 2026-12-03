@@ -1,7 +1,7 @@
 /**
  * docs/fixtures/worked_words.json holds a worked layout's own words in each app language;
  * the API writes its headings in the reply's language from the same table
- * (`modules/chat/worked_language.py`, `test_worked_language.py`), and the phone reads them.
+ * (`modules/chat/worked/worked_language.py`, `test_worked_language.py`), and the phone reads them.
  */
 import fixture from "../../../../../docs/fixtures/worked_words.json";
 

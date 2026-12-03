@@ -29,11 +29,11 @@ from app.modules.chat.drawing_turn import (
     attach_drawing,
     write_for_a_picture,
 )
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.modules.chat.worked_stream import ReplyFilter
+from app.modules.chat.worked.worked_stream import ReplyFilter
 from app.modules.math.drawing.contract import DRAW_CONTRACT
 from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
 from app.services.text.md_fence_scan import iter_closed_fences, iter_fences

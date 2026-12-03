@@ -1,6 +1,6 @@
 /**
  * One logical reasoning state per math row.
- * The API's twin is apps/api/app/modules/chat/calculation_layout.py;
+ * The API's twin is apps/api/app/modules/chat/worked/calculation_layout.py;
  * docs/fixtures/presentation_cases.json holds both to the same output.
  */
 

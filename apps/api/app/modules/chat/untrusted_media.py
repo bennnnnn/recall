@@ -32,13 +32,13 @@ import string
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.inline_code import escaped_at, read_inline_code_span
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.services.text.md_fence_scan import iter_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _ATTACHMENT_MARKER = re.compile(
     r"\[Image: /attachments/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/file\]"

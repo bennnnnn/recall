@@ -54,8 +54,8 @@ def test_the_registry_and_subject_name_agree() -> None:
 
 @pytest.mark.parametrize("adapter", SUBJECTS, ids=lambda adapter: adapter.name)
 def test_every_subject_has_what_chat_asks_of_it(adapter: SubjectAdapter) -> None:
-    from app.modules.chat.finalize_contracts import CARD_PASSES, fences_pass
-    from app.modules.chat.finalize_passes import FINALIZE_PASSES
+    from app.modules.chat.finalize.finalize_contracts import CARD_PASSES, fences_pass
+    from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
     from app.modules.chat.prompt.prompt_sections import CONTEXT_SECTIONS
     from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
     from app.modules.chat.transport.stream_status import STREAM_STATUS_PHASES
@@ -91,7 +91,7 @@ def test_the_subject_lists_chat_keeps_are_the_registrys() -> None:
     from app.modules.chat.answer_photo_offer import NO_PHOTO_SUBJECTS
     from app.modules.chat.decision import turn_decision
     from app.modules.chat.decision.decider_read import QUESTIONS, READ_SUBJECTS
-    from app.modules.chat.worked_turn import _STEM_SUBJECTS
+    from app.modules.chat.worked.worked_turn import _STEM_SUBJECTS
 
     # The read names every registered subject, in its own words (its measured prompt), and
     # Auto has a lane for each.

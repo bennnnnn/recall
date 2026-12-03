@@ -1,6 +1,6 @@
 # ruff: noqa: RUF003 -- questions write −.
 """Every card's number by the one rule, whoever wrote it, save a chemistry solver's checked card,
-which keeps its data's figures (``chat.card_numbers``)."""
+which keeps its data's figures (``chat.worked.card_numbers``)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import replace
 
 import pytest
 
-from app.modules.chat.card_numbers import card_numbers
+from app.modules.chat.worked.card_numbers import card_numbers
 from app.modules.chemistry.block import VerifiedChemistry
 from app.services.stem.rounding_rule import Precision
 
@@ -177,7 +177,7 @@ _TITRATION = (
 def test_a_chemistry_card_keeps_its_data_s_figures(
     question: str, working: str, card: str, shown: str
 ) -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     verified = _chemistry(question.removesuffix(", to 2 decimal places"))
     reply = f"{working}\n\n**Answer**\n\n" + _card(card, "true")
@@ -186,7 +186,7 @@ def test_a_chemistry_card_keeps_its_data_s_figures(
 
 
 def test_a_physics_card_still_follows_the_rule() -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
     from app.services.solving import VerifiedPhysicsBlock
 
     reply = "$P = 109324.04\\,\\mathrm{Pa}$\n\n" + _card(
@@ -204,7 +204,7 @@ def test_the_model_s_unchecked_card_on_a_chemistry_turn_keeps_the_data_s_figures
     """A card the model wrote, left unchecked because the reply contradicted the solve, is
     shown by chemistry's rule too: the titration's four figures (chemistry round,
     2026-12-02; it followed the two-places rule until then)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     verified = _chemistry(_TITRATION)
     reply = "$m = 345.1234\\,\\mathrm{g}$\n\n" + _card("m = 345.1234\\,\\mathrm{g}")
@@ -249,7 +249,7 @@ def _read_as(subject: str) -> asyncio.Future[object]:
 def test_a_model_card_on_a_chemistry_turn_the_server_did_not_solve_keeps_the_data_s_figures(
     question: str, working: str, card: str, shown: str
 ) -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = f"{working}\n\n**Answer**\n\n" + _card(card)
     state = _state(reply, question, None)
@@ -259,7 +259,7 @@ def test_a_model_card_on_a_chemistry_turn_the_server_did_not_solve_keeps_the_dat
 
 def test_asking_for_the_data_s_figures_gives_them() -> None:
     """ "To the correct number of significant figures" shows what not asking does (review)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     question = (
         "How many grams of Fe2O3 form from 10.0 g of iron? Give the answer to the correct "
@@ -273,7 +273,7 @@ def test_asking_for_the_data_s_figures_gives_them() -> None:
 
 def test_a_model_card_is_never_padded_past_its_working() -> None:
     """A working of 3.0 g is no 3.000 g, whatever the data's four figures (review)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "$m = 3.0\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 3\\,\\mathrm{g}")
     state = _state(reply, "What is the mass of 1.000 mol of X?", None)
@@ -282,7 +282,7 @@ def test_a_model_card_is_never_padded_past_its_working() -> None:
 
 
 def test_a_question_with_a_decimal_comma_keeps_the_rule() -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "$m = 14.297\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 14.30\\,\\mathrm{g}")
     state = _state(reply, "Quelle masse de Fe2O3 se forme à partir de 10,0 g de fer ?", None)
@@ -292,7 +292,7 @@ def test_a_question_with_a_decimal_comma_keeps_the_rule() -> None:
 
 def test_a_model_card_with_no_working_is_never_padded() -> None:
     """58.4 g of 1.000 mol NaCl is no 58.40 g: the true 58.44 says otherwise (review)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "**Answer**\n\n" + _card("m = 58.4\\,\\mathrm{g}")
     state = _state(reply, "What is the mass of 1.000 mol NaCl?", None)
@@ -301,7 +301,7 @@ def test_a_model_card_with_no_working_is_never_padded() -> None:
 
 
 def test_a_model_card_on_a_maths_turn_still_follows_the_rule() -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "$m = 14.297$\n\n**Answer**\n\n" + _card("m = 14.297")
     state = _state(reply, "A rope is 10.0 m long. Find m.", None)
@@ -331,7 +331,7 @@ def test_a_model_card_on_a_maths_turn_still_follows_the_rule() -> None:
 def test_an_asked_precision_takes_a_chemistry_card_only_as_far_as_the_working_knows(
     question: str, working: str, card: str, shown: str
 ) -> None:
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = f"{working}\n\n**Answer**\n\n" + _card(card, "true")
     state = _state(reply, question + " to 3 decimal places", _chemistry(question))
@@ -341,7 +341,7 @@ def test_an_asked_precision_takes_a_chemistry_card_only_as_far_as_the_working_kn
 def test_a_power_of_ten_card_knows_only_its_mantissa_s_figures() -> None:
     """3.4 x 10^2 g knows two figures: "to 3 significant figures" with no working that reached
     the value leaves the card as written, never 340 g (review)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     question = "What is the mass of 3.5 mol of H2SO4 in grams"
     reply = "$m \\approx 340\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card(
@@ -354,7 +354,7 @@ def test_a_power_of_ten_card_knows_only_its_mantissa_s_figures() -> None:
 def test_an_uncertain_photo_s_unchecked_solver_card_keeps_its_figures() -> None:
     """A photo read uncertainly unchecks the solver's card; it keeps 0.1298, never the rule's
     0.130 (review)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "$c = 0.12980\\,\\mathrm{mol/L}$\n\n**Answer**\n\n" + _card(
         "c_{2} = 0.1298\\,\\mathrm{mol/L}"
@@ -367,7 +367,7 @@ def test_an_uncertain_photo_s_unchecked_solver_card_keeps_its_figures() -> None:
 def test_an_uncertain_photo_s_model_card_still_rounds() -> None:
     """On that photo the model's own card, a value the solver did not reach, is rounded, to
     the data's four figures on a chemistry turn (review; chemistry round, 2026-12-02)."""
-    from app.modules.chat.card_numbers import format_card_numbers
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     reply = "$c = 0.12980\\,\\mathrm{mol/L}$\n\n**Answer**\n\n" + _card(
         "c_{2} = 0.131234\\,\\mathrm{mol/L}"
@@ -468,8 +468,8 @@ def test_the_data_s_figures_are_the_solver_s(figures: int, shown: str) -> None:
     #2604: a list's "1." showed a checked 3.62 m/s as "4 m/s")."""
     from typing import cast
 
-    from app.modules.chat.card_numbers import format_card_numbers
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
     from app.services.solving import VerifiedPhysicsBlock
 
     block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=figures)
@@ -485,8 +485,8 @@ def test_a_chemistry_card_keeps_its_own_data_figures() -> None:
     of the data's figures, never a second count of the question's numbers (review of #2604)."""
     from typing import cast
 
-    from app.modules.chat.card_numbers import format_card_numbers
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
 
     question = "What is the mass of 2.00 mol of NaCl?"
     verified = _chemistry(question)

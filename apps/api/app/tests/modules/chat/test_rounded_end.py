@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.card_numbers import card_numbers, cards_again, line_value
 from app.modules.chat.rounded_end import rounded_ends
+from app.modules.chat.worked.card_numbers import card_numbers, cards_again, line_value
 from app.services.stem.rounding_rule import RULE, Precision
 
 
@@ -188,7 +188,7 @@ def test_a_rounding_on_its_own_row_still_leaves_the_value_above_it() -> None:
 
 
 def test_the_pass_runs_once_the_cards_numbers_are_final() -> None:
-    from app.modules.chat.finalize_passes import FINALIZE_PASSES
+    from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 
     names = [finalize_pass.name for finalize_pass in FINALIZE_PASSES]
     # Only the row that reaches the card's value (``evaluated_end``) comes between them.

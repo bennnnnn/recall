@@ -9,7 +9,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.name_links import is_a_name, name_target, own_site
 from app.modules.chat.reply_links import link_reply_names, place_marks_only
 from app.modules.chat.turn_outcome import TurnOutcome

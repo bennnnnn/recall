@@ -14,7 +14,7 @@ A question in parts reads as a single worked answer does, once:
 
 Physics' own parts (``modules/physics/direct.py``), the separate questions of one message
 solved one by one (``services/subjects/dispatch.py``) and the model-written ```worked
-block in parts (``modules/chat/worked_render.py``) all render here. Before November 2026
+block in parts (``modules/chat/worked/worked_render.py``) all render here. Before November 2026
 the separate questions came back as whole replies one after another: the givens repeated
 under each part, the part above its givens, and no card under any answer (the finalize
 pass for one verified part dropped the others'). Until 2026-11-02 a given one part used

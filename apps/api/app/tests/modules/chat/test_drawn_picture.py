@@ -24,9 +24,9 @@ from app.modules.chat.drawn_picture import (
     asks_for_a_drawing,
     solve_draws,
 )
-from app.modules.chat.finalize_parts import attach_reply_picture
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_text import attach_answer_photo
+from app.modules.chat.finalize.finalize_parts import attach_reply_picture
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_text import attach_answer_photo
 from app.modules.chat.prompt.prompt_sections import part_shape_hints, with_problem_pictures
 from app.modules.chat.prompt_constants.multi_part import (
     PROBLEM_PICTURE_NOTE,

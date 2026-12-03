@@ -7,7 +7,7 @@ first triple backtick anywhere, read the rest of the reply inside out.
 
 from __future__ import annotations
 
-from app.modules.chat.finalize_parts import divide_sections
+from app.modules.chat.finalize.finalize_parts import divide_sections
 from app.modules.chat.related.related_questions import answer_excerpt
 from app.modules.chat.reply_labels import one_answer_label
 from app.modules.images.answer_photo import strip_photo_fences

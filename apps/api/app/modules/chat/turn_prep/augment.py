@@ -41,8 +41,8 @@ from app.modules.chat.turn_prep.reading import (
 from app.modules.chat.turn_prep.request import TurnIdentity, TurnRequest
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.chat.whole_question import whole_question_fetch
-from app.modules.chat.worked_render import WorkedLayout
-from app.modules.chat.worked_turn import (
+from app.modules.chat.worked.worked_render import WorkedLayout
+from app.modules.chat.worked.worked_turn import (
     checks_stated_results,
     with_result_check_contract,
     with_worked_contract,

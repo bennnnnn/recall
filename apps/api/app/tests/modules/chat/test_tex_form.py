@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.tex_form import well_formed
+from app.modules.chat.worked.tex_form import well_formed
 
 
 @pytest.mark.parametrize(

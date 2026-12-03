@@ -1,7 +1,7 @@
 """The fences maths writes for a verified block: its answer card and its pictures.
 
 A question in parts keeps, of the reply's fences, the ones that are one of its parts' own
-(``chat.finalize_subjects``); these are the maths part's, built the way the maths fence
+(``chat.finalize.finalize_subjects``); these are the maths part's, built the way the maths fence
 check builds them (``math.fence``).
 """
 

@@ -22,7 +22,7 @@ from app.gateways.model_output import CURLY_QUOTES, TRAILING_COMMA
 from app.services.text.md_fence_scan import iter_closed_fences, read_fence_marker
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 logger = logging.getLogger(__name__)
 

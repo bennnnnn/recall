@@ -28,7 +28,7 @@ from app.exceptions import (
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.models.schemas.chats import SHOWN_CHARS_MAX
 from app.modules.chat.client_message import UNNAMED, ClientMessageClaim
-from app.modules.chat.finalize_registry import register_inflight_stream
+from app.modules.chat.finalize.finalize_registry import register_inflight_stream
 from app.modules.chat.transport.stream_events import (
     EXPECTED_TURN_ERRORS,
     TURN_KEEPALIVE_SECONDS,

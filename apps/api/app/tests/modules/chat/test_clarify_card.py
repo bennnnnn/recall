@@ -11,8 +11,8 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.clarify_card import option_value, read_card, settle_clarify_cards
-from app.modules.chat.finalize_passes import FinalizeState, run_finalize_passes
-from app.modules.chat.finalize_text import settle_clarify
+from app.modules.chat.finalize.finalize_passes import FinalizeState, run_finalize_passes
+from app.modules.chat.finalize.finalize_text import settle_clarify
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.services.text.md_fence_scan import iter_fences

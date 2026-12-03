@@ -5,7 +5,7 @@ way. The owner's ball question (2026-11-25) gave its velocity so and was answere
 ĵ: a turn whose question writes columns is answered in columns
 (``turn_reading.vector_notation`` reads the question), and the worked layout writes a
 column's unit beside it and rounds each of its entries by the card's rule
-(``chat.worked_figures``), as it does a single value.
+(``chat.worked.worked_figures``), as it does a single value.
 """
 
 from __future__ import annotations

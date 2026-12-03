@@ -16,7 +16,7 @@ from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import todos as todos_service
 from app.modules import web_search as web_search_service
-from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.practice_offer import with_practice_offer
 from app.modules.chat.prompt_constants import MERMAID_FORMAT_HINT
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -39,7 +39,7 @@ def _fail_mermaid_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     def _boom(_text: str) -> str:
         raise RuntimeError("mermaid sanitizer failed")
 
-    monkeypatch.setattr("app.modules.chat.finalize_text.sanitize_mermaid_fences", _boom)
+    monkeypatch.setattr("app.modules.chat.finalize.finalize_text.sanitize_mermaid_fences", _boom)
 
 
 def _passthrough_math(

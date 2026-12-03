@@ -43,17 +43,17 @@ from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.finalize_subjects import fallback_text
-from app.modules.chat.formal_cards import held_to_server
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formal_lines import SERVER_VALUE_LINES
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.worked.formal_cards import held_to_server
 from app.services.formal.answer import FormalAnswer, StatedConflict
 from app.services.solving import SubjectName
 from app.services.stem.rounding_rule import asked_precision, data_precision
 from app.services.subjects.registry import subject_adapter
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
 
 logger = logging.getLogger(__name__)

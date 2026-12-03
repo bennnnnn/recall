@@ -55,7 +55,7 @@ from app.modules.turn_reading.lesson_flow import has_lesson_title, lesson_step, 
 from app.services.text.md_fence_scan import iter_fences, without_fences
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # A teach-me reply with no topic list and more prose than an outline's 150 words teaches.
 _OUTLINE_MAX_WORDS = 150

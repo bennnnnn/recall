@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.tex_arithmetic import plain_arithmetic
+from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
 from app.modules.math.match.arithmetic import _to_ascii_arith
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
 from app.modules.math.tool_check import _normalize as tool_check_normalize

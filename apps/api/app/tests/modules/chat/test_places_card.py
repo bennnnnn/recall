@@ -12,8 +12,8 @@ from uuid import uuid4
 from app.core.config import Settings
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import web_search as web_search_service
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_text import add_search_sources
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_text import add_search_sources
 from app.modules.chat.quality import detect_quality_issues
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext

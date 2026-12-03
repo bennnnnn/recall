@@ -21,7 +21,7 @@ from app.core.spend_counter import bind_spender
 from app.exceptions import ChatNotFoundError, ConsentRequiredError
 from app.models import model_catalog
 from app.models.orm import Chat, User
-from app.modules.chat.finalize_registry import wait_for_pending_finalize
+from app.modules.chat.finalize.finalize_registry import wait_for_pending_finalize
 from app.modules.chat.model_routing.route import last_user_turn
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import RegenerateBackup
