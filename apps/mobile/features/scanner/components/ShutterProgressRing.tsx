@@ -1,4 +1,3 @@
-/* eslint-disable react-hooks/immutability -- Reanimated shared values are mutated on the UI thread by design */
 import { useEffect, useMemo } from "react";
 import { StyleSheet } from "react-native";
 import Animated, {

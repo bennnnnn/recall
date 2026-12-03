@@ -1,5 +1,5 @@
 import { act, fireEvent, render } from "@testing-library/react-native";
-import { ActivityIndicator, StyleSheet, type LayoutChangeEvent } from "react-native";
+import { StyleSheet, type LayoutChangeEvent } from "react-native";
 
 import { MathScannerChrome } from "@/features/scanner/components/MathScannerChrome";
 import {
@@ -46,10 +46,10 @@ describe("MathScannerChrome", () => {
     const idle = await render(chrome(null));
     expect(idle.queryByTestId("math-scanner-shutter-progress")).toBeNull();
     const view = await render(chrome(null, true));
-    const shutter = view.getByTestId("math-scanner-shutter-ready");
     expect(view.getByTestId("math-scanner-shutter-progress")).toBeTruthy();
-    // No spinner replaces the mark: the disc is still drawn inside the shutter.
-    expect(shutter.findAllByType(ActivityIndicator)).toHaveLength(0);
+    // No spinner replaces the mark: the disc and its subject's mark are still drawn.
+    expect(view.getByTestId("math-scanner-shutter-disc")).toBeTruthy();
+    expect(view.getByTestId("scanner-subject-mark-math")).toBeTruthy();
   });
 
   it("gives the photos button the same glassy disc as the torch", async () => {
