@@ -229,3 +229,54 @@ _SMALL = "$t = 4.82488 \\times 10^{-3}\\,\\mathrm{s}$"
 def test_a_card_in_powers_of_ten_ends_the_line_only_in_tex(card: str, ended: str | None) -> None:
     reply = f"{_SMALL}\n\n{_card(card)}\n"
     assert rounded_ends(reply) == (reply if ended is None else reply.replace(_SMALL, ended))
+
+
+@pytest.mark.parametrize(
+    ("closing", "said"),
+    [
+        # The CaCO₃ walkthrough (W6): the closing line said 250.225 under a card of 250 g.
+        (
+            "The mass of $2.5$ moles of calcium carbonate is **$250.225$ grams**.",
+            "The mass of $2.5$ moles of calcium carbonate is **$250$ grams**.",
+        ),
+        ("So about 250.2 g of it.", "So about 250 g of it."),
+        # Another value (the 2.5 mol, a 100.09 molar mass, 250.4 g that is no rounding of
+        # the working's 250.225) is no saying of the card (review of #2710).
+        (
+            "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
+            "From 2.5 mol at 100.09 g/mol, not 250.4 g.",
+        ),
+        # A power of ten, a thousands comma, a table row, an equation's own result: left as
+        # written (review of #2710).
+        ("About $250.23 \\times 10^{0}$ g.", "About $250.23 \\times 10^{0}$ g."),
+        ("Not 1,250.23 g.", "Not 1,250.23 g."),
+        ("So $m = 2.5 \\times 100.09 = 250.225$ g.", "So $m = 2.5 \\times 100.09 = 250.225$ g."),
+        # A check that puts the value back into the formula works with its own digits.
+        ("**Check** $4 \\times 250.225 = 1000.9$", "**Check** $4 \\times 250.225 = 1000.9$"),
+        ("Run `print(250.225)`.", "Run `print(250.225)`."),
+        # A list's marker is no minus sign.
+        ("- 250.225 g of calcium carbonate", "- 250 g of calcium carbonate"),
+        ("| m | 250.225 g |", "| m | 250.225 g |"),
+        # Said as the card says it: left as written.
+        ("That is 250 g.", "That is 250 g."),
+    ],
+)
+def test_the_closing_lines_say_the_last_card_s_number(closing: str, said: str) -> None:
+    head = "$m = 250.225\\,\\mathrm{g}$\n\n**Answer**\n\n" + _card("m = 250\\,\\mathrm{g}", "false")
+    shown = rounded_ends(f"{head}\n\n{closing}")
+    assert shown.endswith(f"\n\n{said}")
+
+
+def test_with_no_working_value_the_closing_lines_stand() -> None:
+    head = "$m = 2.5 \\times 100.09$\n\n**Answer**\n\n" + _card("m = 250\\,\\mathrm{g}", "false")
+    text = f"{head}\n\nIt is 250.225 g."
+    assert rounded_ends(text) == text
+
+
+def test_a_negative_card_s_closing_value_keeps_its_sign() -> None:
+    head = "$q = -54.34\\,\\mathrm{kJ/mol}$\n\n**Answer**\n\n" + _card(
+        "-54\\,\\mathrm{kJ/mol}", "false"
+    )
+    assert rounded_ends(f"{head}\n\nAbout -54.3 kJ/mol, or 54.3 kJ released.").endswith(
+        "About -54 kJ/mol, or 54.3 kJ released."
+    )

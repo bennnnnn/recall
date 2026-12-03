@@ -32,6 +32,7 @@ from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
+    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
     from app.services.subjects.registry import SubjectRequest
 
@@ -160,6 +161,13 @@ class ChemistryFence:
 
     def tidy(self, text: str, user_text: str, verified: VerifiedSolveBlock | None) -> str:
         return text
+
+    def card_precision(
+        self, question: str, value: float, places: int, unit: str
+    ) -> Precision | None:
+        from app.modules.chemistry.card_figures import card_precision
+
+        return card_precision(question, value, places, unit)
 
 
 @dataclass(frozen=True)
