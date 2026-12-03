@@ -13,8 +13,8 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.prompt_constants.worked import RESULT_CHECK_CONTRACT, WORKED_BLOCK_CONTRACT
-from app.modules.chat.transport.stream_paths import _apply_tool_rounds
 from app.modules.chat.tool_loop.rounds import ToolRoundsOutcome
+from app.modules.chat.transport.stream_paths import _apply_tool_rounds
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked_render import WorkedLayout

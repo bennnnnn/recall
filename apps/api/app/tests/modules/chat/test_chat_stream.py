@@ -515,7 +515,9 @@ async def test_stream_message_sse_passes_cancel_event_as_should_cancel():
             "app.modules.chat.transport.stream_api.allow_chat_message",
             AsyncMock(return_value=True),
         ),
-        patch("app.modules.chat.transport.stream_api.stream_entry.stream_chat_response", fake_stream),
+        patch(
+            "app.modules.chat.transport.stream_api.stream_entry.stream_chat_response", fake_stream
+        ),
     ):
         response = await stream_message_sse(
             chat_id=uuid4(),

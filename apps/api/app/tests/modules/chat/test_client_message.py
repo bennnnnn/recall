@@ -257,13 +257,16 @@ def _socket_client(user_id: UUID, redis: Any) -> tuple[TestClient, ExitStack]:
     app = create_app()
     app.dependency_overrides[get_settings_dep] = lambda: settings
     stack = ExitStack()
-    stack.enter_context(patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings))
+    stack.enter_context(
+        patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings)
+    )
     stack.enter_context(
         patch("app.modules.chat.transport.ws_api.get_redis_client", return_value=redis)
     )
     stack.enter_context(
         patch(
-            "app.modules.chat.transport.ws_api.allow_request_unless_down", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
         )
     )
     stack.enter_context(

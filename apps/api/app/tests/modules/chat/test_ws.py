@@ -25,7 +25,8 @@ from app.tests.modules.chat.chat_test_support import access_for, signed_in, ws_s
 def _ws_rate_limit():
     with (
         patch(
-            "app.modules.chat.transport.ws_api.allow_request_unless_down", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
         ),
         patch("app.core.chat_rate_limit.allow_chat_message", AsyncMock(return_value=True)),
     ):
@@ -89,7 +90,8 @@ async def test_ws_disconnect_before_auth_is_a_normal_close():
     socket.receive_json.side_effect = WebSocketDisconnect(code=1000)
     with (
         patch(
-            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit",
+            AsyncMock(return_value=True),
         ),
         patch("app.modules.chat.transport.ws_api.get_redis_client", return_value=redis_mock()),
     ):
@@ -130,7 +132,8 @@ async def test_ws_receive_after_client_dropped_mid_stream(error, socket_closed, 
     socket.receive_json.side_effect = [{"token": "t"}, error]
     with (
         patch(
-            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api._ws_handshake_rate_limit",
+            AsyncMock(return_value=True),
         ),
         patch(
             "app.modules.chat.transport.ws_api._ws_connect_rate_limit", AsyncMock(return_value=True)
@@ -214,7 +217,9 @@ async def test_ws_handshake_rate_limit_uses_forwarded_ip_when_trusted():
 
     with (
         patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings),
-        patch("app.modules.chat.transport.ws_api.allow_request_unless_down", side_effect=fake_allow),
+        patch(
+            "app.modules.chat.transport.ws_api.allow_request_unless_down", side_effect=fake_allow
+        ),
     ):
         await _ws_handshake_rate_limit(AsyncMock(), websocket)
 
@@ -438,7 +443,9 @@ def test_ws_regenerate():
 
     with (
         signed_in(user.id),
-        patch("app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen),
+        patch(
+            "app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen
+        ),
     ):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:
@@ -470,7 +477,9 @@ def test_ws_regenerate_passes_client_geo():
 
     with (
         signed_in(user.id),
-        patch("app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen),
+        patch(
+            "app.modules.chat.transport.ws_api.stream_entry.stream_regenerate_response", fake_regen
+        ),
     ):
         client = TestClient(app)
         with client.websocket_connect(f"/ws/chats/{chat_id}") as ws:

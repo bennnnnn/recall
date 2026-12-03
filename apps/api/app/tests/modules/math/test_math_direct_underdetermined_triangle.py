@@ -141,7 +141,9 @@ async def test_missing_scale_reply_skips_tool_selection_and_model_stream() -> No
         verified_subject=verified,
     )
     with (
-        patch("app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
+        patch(
+            "app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()
+        ) as tools,
         patch("app.modules.chat.transport.stream_pipeline.run_llm_token_stream") as llm,
     ):
         stream = stream_and_finalize(MagicMock(), MagicMock(), Settings(), ctx, should_cancel=None)

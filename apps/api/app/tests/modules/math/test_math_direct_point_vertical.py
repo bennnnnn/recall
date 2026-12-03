@@ -62,7 +62,9 @@ async def test_literal_plot_preserves_canonical_data_and_reaches_first_token_wit
         verified_subject=verified,
     )
     with (
-        patch("app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
+        patch(
+            "app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()
+        ) as tools,
         patch("app.modules.chat.transport.stream_pipeline.run_llm_token_stream") as llm,
     ):
         stream = stream_and_finalize(MagicMock(), MagicMock(), Settings(), ctx, should_cancel=None)

@@ -544,7 +544,9 @@ async def test_verified_closed_math_sets_instant_reply(fake_redis, graph) -> Non
         verified_subject=verified,
     )
     with (
-        patch("app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
+        patch(
+            "app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()
+        ) as tools,
         patch("app.modules.chat.transport.stream_pipeline.run_llm_token_stream") as llm,
     ):
         stream = stream_and_finalize(MagicMock(), fake_redis, Settings(), ctx, should_cancel=None)

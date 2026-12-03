@@ -37,7 +37,8 @@ async def test_tool_loop_completion_phase_is_recorded_on_error_or_cancel(error):
     timing = TurnTimingTracker()
     ctx = _context(timing)
     with patch(
-        "app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock(side_effect=error)
+        "app.modules.chat.transport.stream_pipeline.run_tool_loop_path",
+        AsyncMock(side_effect=error),
     ):
         with pytest.raises(type(error)):
             async for _ in stream_and_finalize(

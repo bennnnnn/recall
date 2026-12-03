@@ -40,7 +40,8 @@ def _settings(**fields: Any) -> Settings:
 def _no_redis_limits():
     with (
         patch(
-            "app.modules.chat.transport.ws_api.allow_request_unless_down", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
         ),
         patch("app.core.chat_rate_limit.allow_chat_message", AsyncMock(return_value=True)),
     ):
@@ -53,7 +54,9 @@ def _client(settings: Settings, user_id) -> tuple[TestClient, ExitStack]:
     app = create_app()
     app.dependency_overrides[get_settings_dep] = lambda: settings
     stack = ExitStack()
-    stack.enter_context(patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings))
+    stack.enter_context(
+        patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings)
+    )
     stack.enter_context(signed_in(user_id))
     return TestClient(app), stack
 

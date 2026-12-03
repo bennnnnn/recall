@@ -27,6 +27,9 @@ if TYPE_CHECKING:
     from app.modules.chat.prompt_constants import (
         ASSISTANT_NAME_RULE as ASSISTANT_NAME_RULE,
     )
+    from app.modules.chat.titles import (
+        needs_generated_title as needs_generated_title,
+    )
     from app.modules.chat.transport.stream_entry import (
         stream_chat_response as stream_chat_response,
     )
@@ -38,9 +41,6 @@ if TYPE_CHECKING:
     )
     from app.modules.chat.transport.stream_status import (
         clip_status_detail as clip_status_detail,
-    )
-    from app.modules.chat.titles import (
-        needs_generated_title as needs_generated_title,
     )
     from app.modules.chat.turn_prep import (
         RegenerateBackup as RegenerateBackup,

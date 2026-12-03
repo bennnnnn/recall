@@ -333,8 +333,8 @@ async def test_a_turn_that_does_not_loop_offers_its_reply_the_search(
     """No word rule runs: the reply's model call carries web_search and decides."""
     from uuid import uuid4
 
-    from app.modules.chat.transport.stream_paths import run_tool_loop_path
     from app.modules.chat.tool_loop.reply_calls import offers_search
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.live_read = None

@@ -80,7 +80,8 @@ async def test_stream_chat_response_refunds_pre_reserved_on_image_gen():
         _turn_load(),
         # The read asked for the picture and it was drawn: the turn ends with no reply.
         patch(
-            "app.modules.chat.transport.stream_entry.intercept_new_turn", AsyncMock(return_value=True)
+            "app.modules.chat.transport.stream_entry.intercept_new_turn",
+            AsyncMock(return_value=True),
         ),
     ):
         tokens = [

@@ -109,7 +109,9 @@ async def test_websocket_turns_run_on_the_default_deps(entry: str) -> None:
     handle = (
         ws_api._handle_message if entry == "stream_chat_response" else ws_api._handle_regenerate
     )
-    with patch(f"app.modules.chat.transport.ws_api.stream_entry.{entry}", _captured_stream(captured)):
+    with patch(
+        f"app.modules.chat.transport.ws_api.stream_entry.{entry}", _captured_stream(captured)
+    ):
         await handle(
             AsyncMock(),
             redis=redis_mock(),

@@ -14,9 +14,9 @@ from pathlib import Path
 
 import pytest
 
+from app.modules.chat.title_event import build_title_event
 from app.modules.chat.transport import stream_events
 from app.modules.chat.transport.stream_events import DoneEvent, StreamEndEvent
-from app.modules.chat.title_event import build_title_event
 from app.modules.chat.turn_outcome import TurnOutcome
 
 _CHAT = Path(__file__).resolve().parents[3] / "modules" / "chat" / "transport"
