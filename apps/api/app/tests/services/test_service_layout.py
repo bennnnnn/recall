@@ -21,8 +21,8 @@ SERVICES = pathlib.Path(__file__).resolve().parents[2] / "services"
 PREFIX_ALIASES = {
     "attachments": ("attachment",),
     "images": ("image",),
-    # "reminder" is deliberately absent: reminder_timing.py is shared by
-    # notifications/ and home/, so it belongs at services/ root.
+    # "reminder" is deliberately absent: reminder_timing.py is shared by several owners,
+    # so it is a shared time leaf (services/time/), not a notifications file.
     "notifications": ("notification", "push"),
     "physics": ("physic",),
 }
