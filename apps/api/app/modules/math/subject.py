@@ -39,6 +39,7 @@ from app.services.subject_hints import SubjectHints
 if TYPE_CHECKING:
     from app.core.config import Settings
     from app.services.formal.answer import FormalAnswer
+    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
     from app.services.subjects.registry import SubjectRequest
 
@@ -212,6 +213,11 @@ class MathFence:
         from app.modules.math.text_plot import strip_text_plots_on_graph_turn
 
         return strip_text_plots_on_graph_turn(text, user_text, verified)
+
+    def card_precision(
+        self, question: str, value: float, places: int, unit: str
+    ) -> Precision | None:
+        return None  # the one rule
 
 
 def _math_block(verified: VerifiedSolveBlock | None) -> VerifiedMathBlock | None:

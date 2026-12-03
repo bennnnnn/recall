@@ -1,0 +1,133 @@
+# ruff: noqa: RUF003 -- questions write −.
+"""The model's own card on a chemistry turn rounds to the question's data (chemistry round,
+2026-12-02)."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chemistry.card_figures import card_precision, stated_values
+from app.services.rounding_rule import number_latex
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # Three figures of data, by mass.
+        ("How many grams of Fe2O3 form from 10.0 g of iron?", 14.2973, 2, "g", "14.3"),
+        # Two figures: 2.5 mol.
+        ("What is the mass of 2.5 mol of calcium carbonate?", 250.225, 2, "g", "250"),
+        # 25.0 °C is 298.2 K and 745 mmHg three figures.
+        ("0.500 g occupies 0.255 L at 25.0 °C and 745 mmHg. Molar mass?", 48.937, 2, "", "48.9"),
+        # A percentage is a share, never a limit: 0.0346 min^-1 gives three figures.
+        ("k = 0.0346 min^-1. How long until 75% is used up?", 40.066, 2, "min", "40.1"),
+        # A difference of the givens keeps the fewest decimal places: 755 − 23.8.
+        ("Total pressure 755 mmHg, water vapour 23.8 mmHg. Dry gas?", 731.2, 1, "mmHg", "731"),
+        # A sum through Hess's law, the unit written once: one decimal place.
+        (
+            "ΔHf: CH4 −74.8, CO2 −393.5, H2O(l) −285.8 kJ/mol. Find ΔH of combustion.",
+            -890.3,
+            1,
+            "kJ/mol",
+            "-890.3",
+        ),
+        # A potential corrected through a logarithm keeps the potential's places.
+        ("Zn|Zn2+(0.010 M)||Cu2+(1.0 M)|Cu, E°cell = 1.10 V. Ecell?", 1.1592, 3, "V", "1.16"),
+        # A product's mass far from the mass given is no correction of it.
+        ("What mass of P4O10 forms from 6.20 g of P4?", 14.2062, 2, "g", "14.2"),
+        # A constant in powers of ten is data: two figures.
+        ("The Ksp of AgBr is 5.0 × 10^-13. Molar solubility?", 7.0711e-7, 9, "M", None),
+    ],
+)
+def test_a_card_rounds_to_the_data(
+    question: str, value: float, places: int, unit: str, shown: str | None
+) -> None:
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    if shown is None:
+        assert precision.figures == 2
+    else:
+        assert number_latex(value, precision) == shown
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Balance C4H10 + O2 -> CO2 + H2O",  # coefficients are counts
+        "How many alpha particles does thorium-232 emit on its way to lead-208?",
+        "In which group is an element with 2 valence electrons?",
+    ],
+)
+def test_a_question_that_measured_nothing_leaves_the_rule(question: str) -> None:
+    assert stated_values(question) == ()
+    assert card_precision(question, 12.345, 3, "") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # A constant in powers of ten is no term of a sum: [HA] ≈ 0.200 M, never 0 M (review).
+        ("0.200 M acetic acid, Ka = 1.8 × 10^-5. [HA] at equilibrium?", 0.200, 3, "M", "0.200"),
+        # "1 mol" defines; the 2.00 mol measured gives three figures, never 2 (review).
+        ("ΔH = -393.5 kJ for 1 mol C. Heat from 2.00 mol C?", -787.0, 1, "kJ", "-787"),
+    ],
+)
+def test_what_defines_or_is_tiny_never_limits(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown
+
+
+def test_a_celsius_card_keeps_the_one_rule() -> None:
+    """A boiling point is water's 100 °C moved by 0.256 °C: 100.26 °C, never 100 °C."""
+    assert (
+        card_precision("0.500 m glucose, Kb = 0.512 °C/m. Boiling point?", 100.256, 3, "°C") is None
+    )
+
+
+def test_a_change_far_from_a_given_is_no_correction_of_it() -> None:
+    """Compressed from 2.0 L to 1.5 L, 1.000 atm becomes 1.33 atm by the data's two figures,
+    1.3 atm, never four figures for being "near" 1.000 (review of #2706)."""
+    question = "A gas at 1.000 atm occupies 2.0 L. It is compressed to 1.5 L. New pressure?"
+    precision = card_precision(question, 1.33333, 5, "atm")
+    assert precision is not None
+    assert number_latex(1.33333, precision) == "1.3"
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "places", "unit", "shown"),
+    [
+        # Hess's law with the card in kJ and the givens in kJ/mol: still their sum.
+        ("ΔHf: CH4 −74.8, CO2 −393.5, H2O(l) −285.8 kJ/mol. ΔH?", -890.3, 1, "kJ", "-890.3"),
+        # A sum that cancels to a sliver of its terms is a coincidence, never the sum.
+        (
+            "Dissolve 5.22 g of A and 24.9 g of B in 100 g of water. Mass of C?",
+            4.8226,
+            2,
+            "g",
+            "4.82",
+        ),
+        # "25 degrees C" is 298 K, three figures: 745 mmHg and 0.500 g keep three.
+        ("0.500 g at 25 degrees C and 745 mmHg in 0.255 L. Molar mass?", 48.92, 2, "", "48.9"),
+        # 0.34 V and −0.76 V make 1.10 V: their places, never two figures' 1.1 V.
+        ("E°(Cu2+/Cu) = +0.34 V and E°(Zn2+/Zn) = −0.76 V. E°cell?", 1.1, 2, "V", "1.10"),
+    ],
+)
+def test_the_review_s_cases(
+    question: str, value: float, places: int, unit: str, shown: str
+) -> None:
+    precision = card_precision(question, value, places, unit)
+    assert precision is not None
+    assert number_latex(value, precision) == shown
+
+
+def test_a_ph_is_no_measured_figure() -> None:
+    assert [given.value for given in stated_values("pH 3.50, a volume of 250.0 mL")] == [250.0]
+
+
+def test_a_celsius_reading_counts_its_kelvin_figures() -> None:
+    """25.0 °C is 298.2 K, four figures: with 1.000 L the card keeps four, never three."""
+    precision = card_precision("1.000 L of gas at 25.0 °C. Find something.", 12.3456, 4, "")
+    assert precision is not None and precision.figures == 4
