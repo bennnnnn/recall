@@ -64,16 +64,21 @@ _PROMPT = (
 _ASKED_PROMPT = (
     'The user asks to see a picture of a compound: the one the last message names ("Draw '
     'the structure of 2-methylpentane"), or, when it names none ("draw it", "show me '
-    'its structure"), the one the latest earlier question names. Name that compound so its '
+    'its structure"), the one the most recent earlier question that names one is about. '
+    "Name it so its "
     "structure can be drawn: a molecule, an acid, a salt or water. Copy the words the user "
     'writes for it, exactly ("acetic acid", "kclo3", "NaOH"): one name or one formula, never '
     "both, and never a name or formula of your own.\n"
     'Give "" when the messages name no compound, only an element or an atom, or several '
-    "compounds none of which they are mainly about (a reaction between them).\n"
+    "compounds none of which they are mainly about (a reaction between them), and when the "
+    "picture asked is of something made from a compound (a product, an isomer, a conjugate "
+    'acid or base), not the compound itself: "Draw the product when ethanol is oxidised" '
+    '-> {"name": ""}.\n'
     'Examples: "Draw the structure of 2,3-dimethylpentane." -> {"name": '
     '"2,3-dimethylpentane"}; "show ethanol in 3D" -> {"name": "ethanol"}; earlier "What is '
     'the molar mass of glucose, C6H12O6?", last "show me its structure" -> {"name": '
-    '"glucose"}; "how many grams of kclo3 do i need to make 3.2 g of o2?" -> {"name": '
+    '"glucose"}; earlier "Name this compound: CH3CH2CH2OH", last "show it in 3D" -> '
+    '{"name": "CH3CH2CH2OH"}; "how many grams of kclo3 do i need to make 3.2 g of o2?" -> {"name": '
     '"kclo3"}; "what is the pH of 0.01 M HCl?" -> {"name": "HCl"}; "Balance Fe + O2 -> '
     'Fe2O3" -> {"name": ""}.\n'
     'Return JSON: {"name": "..."}'
