@@ -24,16 +24,6 @@ _FRAGMENT_LEAD = re.compile(
     r"whereas|unless|until)\b",
     re.IGNORECASE,
 )
-# What anything written for them holds to, on every turn (the stable rules): a draft the turn's
-# words did not name as one ("draft the whole thing using the outline", "help me write a
-# speech", a correction after a text) gets no drafting hint, and still added details (live
-# test, 2026-12-03, in the module docstring).
-WRITING_FACTS_RULE = (
-    "Writing for them to use states only the facts about them and their people they gave "
-    "or memory holds (a missing one in [brackets]), fixes a corrected fact everywhere, and "
-    "never claims an exact word count."
-)
-
 WRITING_LINE_HINT = (
     "Complete their sentence fragment or make the writing edit asked for: you are "
     "finishing the line, not answering as an assistant. "

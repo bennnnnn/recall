@@ -26,7 +26,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 from uuid import UUID
 
@@ -34,10 +34,12 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.exceptions import RedisUnavailableError
 from app.models.orm import Memory, User
+from app.modules.conversation import history_rag
 from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
+from app.modules.memory.commands import MemoryCommand
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
@@ -84,17 +86,21 @@ async def apply_chat_command(
     earlier: str = "",
     spend_capped: bool = False,
     said_at: datetime | None = None,
+    command: MemoryCommand | None = None,
 ) -> ChatMemoryDone | None:
     """Do what ``line`` tells memory to before the reply; None when it tells it nothing
     this step does (a correction, a plain "remember …" with room: the post-turn pass).
-    ``said_at``: when the line was written, the forget's cut-off (now when unknown)."""
-    command = memory_command(line)
+    ``said_at``: when the line was written, the forget's cut-off (now when unknown).
+    ``command``: what the line asks, when the turn's read said so (``chat.decision.
+    forget_read``); else the rules read it."""
+    command = command or memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
     if command not in ("forget", "mute"):
         return None
+    cutoff = said_at - _BEFORE_LINE if said_at is not None else None
     try:
-        return await _remove(
+        done = await _remove(
             settings,
             user,
             line,
@@ -102,11 +108,15 @@ async def apply_chat_command(
             chat_id=chat_id,
             earlier=earlier,
             use_model=not spend_capped,
-            cutoff=said_at - _BEFORE_LINE if said_at is not None else None,
+            cutoff=cutoff,
         )
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
         return ChatMemoryDone(command=command, outcome="unavailable")
+    if command == "forget" and done.outcome != "unavailable":
+        # A turn said before this line, its index job still pending, is not indexed now.
+        await history_rag.note_forget(user.id, cutoff or datetime.now(UTC))
+    return done
 
 
 async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:

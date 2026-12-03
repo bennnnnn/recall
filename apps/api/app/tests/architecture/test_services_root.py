@@ -22,7 +22,6 @@ _LEAF_GROUPS = ("stem", "text", "time")
 _ONE_OWNER = {
     "stem.given_names": "workout's where line, split from it for size",
     "stem.remark_after_answer": "answer_fence's card value and the remark under it, split for size",
-    "time.calendar_facts": "time_context's calendar half, split from it for size",
 }
 
 

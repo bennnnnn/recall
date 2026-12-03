@@ -15,10 +15,10 @@ from typing import Any
 
 import pytest
 
+from app.modules.chat.prompt_constants.care import CAREFUL_CONTENT_RULE
 from app.modules.chat.prompt_constants.writing import (
     COPY_DELIVERABLE_HINT,
     DRAFT_CARD_RULE,
-    WRITING_FACTS_RULE,
 )
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
@@ -68,7 +68,7 @@ async def test_the_failing_turns_carry_the_writing_rule(
     text: str, history: tuple[tuple[str, str], ...]
 ) -> None:
     messages = await _real_prompt(text, history)
-    assert WRITING_FACTS_RULE in messages[0]["content"]
+    assert CAREFUL_CONTENT_RULE in messages[0]["content"]
 
 
 @pytest.mark.asyncio

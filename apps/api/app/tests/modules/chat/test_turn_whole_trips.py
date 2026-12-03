@@ -120,30 +120,33 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # That INCRBY runs in a background task: before the 2026-12-01 dependency upgrades one of a
 # three-call turn's landed after the request's count closed, so the follow-ups and the
 # regenerate were held to one fewer than the three their three model calls send.
+# Every turn's message_index job reads when the user last forgot something in chat (one GET,
+# ``history_rag.last_forget``): a line said before a forget is not indexed again after it
+# (the forget guard, review of #2777).
 CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=20, models=1),
-        Counts(sql=11, checkouts=4, transactions=4, redis=21, embeds=1),
+        Counts(sql=11, checkouts=4, transactions=4, redis=22, embeds=1),
         _FIRST,
     ),
     "question": Ceiling(
         Counts(sql=6, checkouts=4, transactions=4, redis=25, models=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=23, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "follow-up, short chat": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=26, models=3),
-        Counts(sql=12, checkouts=3, transactions=3, redis=17, models=1, embeds=1),
+        Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
         _NEXT,
     ),
     "follow-up, long chat": Ceiling(
         Counts(sql=8, checkouts=5, transactions=5, redis=28, models=3),
-        Counts(sql=18, checkouts=5, transactions=5, redis=24, models=2, embeds=1),
+        Counts(sql=18, checkouts=5, transactions=5, redis=25, models=2, embeds=1),
         _NEXT,
     ),
     "maths": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=21, models=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=23, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     # "Who won …?" is about now: a dated news search runs beside the general one, with
@@ -154,38 +157,38 @@ CEILINGS: dict[str, Ceiling] = {
     # (one transaction a search, two searches).
     "web search": Ceiling(
         Counts(sql=5, checkouts=3, transactions=3, redis=36, models=4, searches=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=23, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "reminder": Ceiling(
         Counts(sql=10, checkouts=8, transactions=8, redis=24, models=1, embeds=1),
-        Counts(sql=13, checkouts=4, transactions=4, redis=23, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "photo lookup": Ceiling(
         # The lookup is the turn: its Redis count holds the turn's chat message (one INCR).
         Counts(sql=6, checkouts=4, transactions=4, redis=27, models=2, searches=1),
-        Counts(sql=13, checkouts=4, transactions=4, redis=23, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "picture": Ceiling(
         Counts(sql=8, checkouts=3, transactions=3, redis=13, models=1),
-        Counts(sql=16, checkouts=5, transactions=5, redis=29, models=2, embeds=1),
+        Counts(sql=16, checkouts=5, transactions=5, redis=30, models=2, embeds=1),
         _FIRST_UNTOLD,
     ),
     "attachment question": Ceiling(
         Counts(sql=13, checkouts=8, transactions=8, redis=27, models=2, embeds=1),
-        Counts(sql=14, checkouts=5, transactions=5, redis=27, models=2, embeds=1),
+        Counts(sql=14, checkouts=5, transactions=5, redis=28, models=2, embeds=1),
         ("attachment_index", *_FIRST),
     ),
     "regenerate": Ceiling(
         Counts(sql=10, checkouts=3, transactions=3, redis=29, models=3),
-        Counts(sql=15, checkouts=4, transactions=4, redis=22, models=1, embeds=1),
+        Counts(sql=15, checkouts=4, transactions=4, redis=23, models=1, embeds=1),
         _NEXT,
     ),
     "clarify picks": Ceiling(
         Counts(sql=9, checkouts=7, transactions=7, redis=27, models=2, embeds=1),
-        Counts(sql=12, checkouts=3, transactions=3, redis=17, models=1, embeds=1),
+        Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
         _NEXT,
     ),
 }

@@ -5,11 +5,17 @@ OpenRouter key in the environment, and nothing else (no database).
 
     python -m app.tests.behavior.memory_read_eval self --runs 3
     python -m app.tests.behavior.memory_read_eval self --runs 3 --at 0.5
+    python -m app.tests.behavior.memory_read_eval forget --runs 3 --at 0.5
 
 ``self``: ``self_need_corpus.json``, each turn labelled ``yes`` when it asks what Recall knows
 about the user (all of it, more of it, one part of their life, or pushes back that it knows
 more), or not (a topic, the assistant, a remember or forget, an earlier conversation, a task
 that only uses a fact); the question is ``chat.decision.self_read.SELF_QUESTION``.
+
+``forget``: ``forget_need_corpus.json``, each line naming a removal (the lines the forget read
+is asked about), labelled ``yes`` when it asks Recall to forget something about the user, or
+not (dropping the topic, editing a text or list, deleting a file or account, "don't
+forget"); the question is ``chat.decision.forget_read.FORGET_QUESTION``.
 
 Each run reads the question at each threshold on the tuning turns, then on the held-out ones
 (written before any tuning) at ``--at``. The ship rule, held out: yes on at least 90% of the
@@ -40,14 +46,20 @@ class Read:
 
     corpus: Path
     answer: str
+    # A choice question's choice that is the yes; None for a noul.
+    choice: str | None = None
 
     def questions(self) -> Mapping[str, dict[str, Any]]:
+        from app.modules.chat.decision.forget_read import FORGET_QUESTION
         from app.modules.chat.decision.self_read import SELF_QUESTION
 
-        return SELF_QUESTION
+        return SELF_QUESTION if self.answer in SELF_QUESTION else FORGET_QUESTION
 
 
-READS: dict[str, Read] = {"self": Read(_HERE / "self_need_corpus.json", "about_me")}
+READS: dict[str, Read] = {
+    "self": Read(_HERE / "self_need_corpus.json", "about_me"),
+    "forget": Read(_HERE / "forget_need_corpus.json", "memory", "forget"),
+}
 
 
 @dataclass(frozen=True)
@@ -121,7 +133,9 @@ async def measure_read(
                 return
             outcome = outcomes[turn.id]
             outcome.seconds.append(time.monotonic() - started)
-            outcome.odds.append(float(reply.answers[read.answer].noul or 0.0))
+            answer = reply.answers[read.answer]
+            odds = answer.probabilities.get(read.choice) if read.choice else answer.noul
+            outcome.odds.append(float(odds or 0.0))
             costs.append(reply.usage.cost)
 
     for _ in range(runs):
