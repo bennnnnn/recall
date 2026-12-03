@@ -103,13 +103,13 @@ def _captured_stream(captured: dict[str, Any]) -> Any:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("entry", ["stream_chat_response", "stream_regenerate_response"])
 async def test_websocket_turns_run_on_the_default_deps(entry: str) -> None:
-    from app.modules.chat.stream import ws_api
+    from app.modules.chat.transport import ws_api
 
     captured: dict[str, Any] = {}
     handle = (
         ws_api._handle_message if entry == "stream_chat_response" else ws_api._handle_regenerate
     )
-    with patch(f"app.modules.chat.stream.ws_api.stream_entry.{entry}", _captured_stream(captured)):
+    with patch(f"app.modules.chat.transport.ws_api.stream_entry.{entry}", _captured_stream(captured)):
         await handle(
             AsyncMock(),
             redis=redis_mock(),
@@ -128,7 +128,7 @@ async def test_websocket_turns_run_on_the_default_deps(entry: str) -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("entry", ["stream_chat_response", "stream_regenerate_response"])
 async def test_sse_turns_run_on_the_default_deps(entry: str) -> None:
-    from app.modules.chat.stream import stream_api
+    from app.modules.chat.transport import stream_api
 
     captured: dict[str, Any] = {}
     route = (
@@ -139,7 +139,7 @@ async def test_sse_turns_run_on_the_default_deps(entry: str) -> None:
     request = AsyncMock()
     request.is_disconnected = AsyncMock(return_value=False)
     with patch(
-        f"app.modules.chat.stream.stream_api.stream_entry.{entry}", _captured_stream(captured)
+        f"app.modules.chat.transport.stream_api.stream_entry.{entry}", _captured_stream(captured)
     ):
         response = await route(
             chat_id=uuid4(),

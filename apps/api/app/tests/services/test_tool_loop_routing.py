@@ -235,7 +235,7 @@ async def test_a_maths_round_that_calls_web_search_searches_nothing(sympy_regist
 async def test_tool_loop_path_copies_tool_hits_onto_context():
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     hit = WebSearchHit(title="T", url="https://example.com", snippet="s")
     ctx = MagicMock()
@@ -274,7 +274,7 @@ async def test_tool_loop_path_copies_tool_hits_onto_context():
 async def test_tool_loop_keeps_a_chemistry_verified_block():
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
     from app.modules.chemistry.block import build_verified_chemistry
     from app.modules.chemistry.extract import extract_chemistry_intent
     from app.services.solving import VerifiedMathBlock
@@ -333,7 +333,7 @@ async def test_a_turn_that_does_not_loop_offers_its_reply_the_search(
     """No word rule runs: the reply's model call carries web_search and decides."""
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
     from app.modules.chat.tool_loop.reply_calls import offers_search
 
     ctx = MagicMock()
@@ -371,7 +371,7 @@ async def test_a_turn_that_does_not_loop_offers_its_reply_the_search(
 async def test_tool_loop_path_skips_the_loop_when_spend_capped():
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_paths import run_tool_loop_path
+    from app.modules.chat.transport.stream_paths import run_tool_loop_path
 
     ctx = MagicMock()
     ctx.live_read = None

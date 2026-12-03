@@ -116,7 +116,7 @@ from app.modules.chat.reply_links import link_reply_names, place_marks_only
 from app.modules.chat.reply_meta import local_today, without_turn_meta
 from app.modules.chat.rounded_end import round_working_ends
 from app.modules.chat.self_attribution import drop_self_attribution
-from app.modules.chat.stream.stream_status import StreamStatusFn
+from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext

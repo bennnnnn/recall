@@ -36,7 +36,7 @@ from app.modules.chat.prompt_constants import (
 from app.modules.chat.prompt_inject import append_after_history, conversation_turns
 from app.modules.chat.prompt_repeats import REPLY_POLICIES, last_policy_parts, policies_once
 from app.modules.chat.response_tone import EMOJI_HINTS, TONE_HINTS
-from app.modules.chat.stream.stream_pipeline import _prior_window
+from app.modules.chat.transport.stream_pipeline import _prior_window
 from app.modules.chat.tool_loop.results import ToolResults
 from app.modules.chat.tool_loop.rounds import _hand_off
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY

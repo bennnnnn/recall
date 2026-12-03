@@ -9,7 +9,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.math.fence import validate_math_fences
 from app.modules.math.tools.block import _build_verified_block
@@ -84,8 +84,8 @@ async def test_complete_geometry_reaches_first_token_without_model(
         verified_subject=verified,
     )
     with (
-        patch("app.modules.chat.stream.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
-        patch("app.modules.chat.stream.stream_pipeline.run_llm_token_stream") as llm,
+        patch("app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock()) as tools,
+        patch("app.modules.chat.transport.stream_pipeline.run_llm_token_stream") as llm,
     ):
         stream = stream_and_finalize(MagicMock(), MagicMock(), Settings(), ctx, should_cancel=None)
         assert isinstance(stream, AsyncGenerator)

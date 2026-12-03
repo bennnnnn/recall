@@ -291,7 +291,7 @@ def kept_for_turn(name: str) -> Any:
 
 
 # The turn's read of the message (chat's ``TurnDecision`` task), kept under this one name:
-# the chat keeps it (``chat.stream.stream_entry``) and every module asks it here.
+# the chat keeps it (``chat.transport.stream_entry``) and every module asks it here.
 LIVE_READ = "live_read"
 
 

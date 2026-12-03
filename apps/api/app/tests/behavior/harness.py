@@ -66,7 +66,7 @@ from app.modules.chat.prompt_context import _PromptContextBlocks
 from app.modules.chat.referent_read import ContinuationPick, ReferentPick, read_referent
 from app.modules.chat.response_tone import EMOJI_HINTS
 from app.modules.chat.steps_turn import gives_the_steps_card
-from app.modules.chat.stream.stream_paths import run_tool_loop_path
+from app.modules.chat.transport.stream_paths import run_tool_loop_path
 from app.modules.chat.tool_loop.reply_calls import offers_search
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_deps import default_deps

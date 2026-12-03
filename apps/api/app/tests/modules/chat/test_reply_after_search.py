@@ -18,8 +18,8 @@ import pytest
 
 from app.gateways.mcp import registry
 from app.gateways.web_search_gateway import WebSearchHit
-from app.modules.chat.stream.stream_accum import StreamAccum
-from app.modules.chat.stream.stream_paths import run_llm_token_stream
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_paths import run_llm_token_stream
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.web_search import WebSearchAdapter
 from app.tests.fakes import isolated_settings, redis_mock

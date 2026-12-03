@@ -31,7 +31,7 @@ from app.modules.chat.prompt_sections import (
     STABLE_SECTIONS,
     TURN_SECTIONS,
 )
-from app.modules.chat.stream import stream_pipeline
+from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import (

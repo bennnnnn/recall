@@ -25,7 +25,7 @@ from app.modules.chat.finalize_subjects import (
     draw_formula_charts,
     recover_math_fences,
 )
-from app.modules.chat.stream.stream_events import DoneEvent
+from app.modules.chat.transport.stream_events import DoneEvent
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.tests.modules.chat.chat_test_support import turn_deps

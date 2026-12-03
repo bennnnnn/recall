@@ -20,7 +20,7 @@ from app.modules.chat.prompt_constants import (
     DAY_PLANNING_ANSWER_HINT,
     PRIVACY_HINT,
 )
-from app.modules.chat.stream.stream_status import StreamStatusPhase
+from app.modules.chat.transport.stream_status import StreamStatusPhase
 from app.modules.todos import TODO_HINT
 
 from .boundary_support import served_paths

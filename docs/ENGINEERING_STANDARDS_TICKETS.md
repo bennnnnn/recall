@@ -109,7 +109,7 @@ families below were found by reading the code. Two of them are verified bugs tod
   `gen_intent_words.py:47` `NON_IMAGE_WORDS`, including html, css, sql, regex, json, website,
   recipe, poem, song and button. Measured: `extract_image_lookup_query` returns a photo query for
   "show me the html page", "show me a regex", "show me the sql query", "show me a recipe" and
-  "show me a poem". The chat path (`chat/stream/stream_entry.py:189`) then runs a Tavily image search
+  "show me a poem". The chat path (`chat/transport/stream_entry.py:189`) then runs a Tavily image search
   instead of answering, for free and Pro users, with `image_search_enabled` on by default. The
   phone copy (`features/images/model/imageLookupIntent.ts:37-38`, "Keep in sync with…") has the
   same gap. In total there are six lists: `NON_IMAGE_WORDS`, `SHOW_NON_IMAGE_WORDS`
@@ -131,7 +131,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 ### ES-03 — Enrichment failure throws away a reminder card the user was already offered
 
 - **Status:** done. The reminder pass runs last (`modules/chat/finalize_reminders.py`); a failed text pass falls back to the last committed text.
-- **Problem:** `chat/stream/stream_pipeline.py:392` `enrich_final_content` runs the side-effecting step
+- **Problem:** `chat/transport/stream_pipeline.py:392` `enrich_final_content` runs the side-effecting step
   first. It calls `materialize_reminder_fences` (around line 418), which with proposals on (the
   default) stores a proposal in Redis and puts its card in the text, and with proposals off writes
   `todos` rows. About 25 pure text passes follow in the same `try`. If any later pass raises, the
@@ -612,7 +612,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-22 — Finalization as an ordered list of passes; split `stream_pipeline.py` (908)
 
-- **Status:** done. `chat/finalize_passes.py` runs 20 `FinalizePass`es in one declared order, each with its `on_error`, then the reminder pass; chemistry, physics and maths each have a fence pass that recovers its own fences. The stream paths are in `chat/stream/stream_paths.py`, and `stream_pipeline.py` (297 lines) keeps `stream_and_finalize` and registration. The function-local imports there are module imports now.
+- **Status:** done. `chat/finalize_passes.py` runs 20 `FinalizePass`es in one declared order, each with its `on_error`, then the reminder pass; chemistry, physics and maths each have a fence pass that recovers its own fences. The stream paths are in `chat/transport/stream_paths.py`, and `stream_pipeline.py` (297 lines) keeps `stream_and_finalize` and registration. The function-local imports there are module imports now.
 - **Problem:** `enrich_final_content` (246 lines, `stream_pipeline.py:392`) is about 25 passes in
   one `try`:
   - prepare model reply
@@ -635,7 +635,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 - **Change** (after ES-03):
   - `chat/finalize_passes.py`: `FinalizePass(name, run, on_error)` in one declared order, with
     per-pass timing and logging. Subject fence passes register from each subject's `fence.py`.
-  - `chat/stream/stream_paths.py` (instant reply, tool loop, LLM stream)
+  - `chat/transport/stream_paths.py` (instant reply, tool loop, LLM stream)
   - `stream_pipeline.py` keeps `stream_and_finalize` and registration.
 - **Tests:** `tests/services/test_enrich_final_content.py`,
   `tests/modules/chat/test_verified_answer_card.py`, `behavior/sweep.py` and
@@ -649,7 +649,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 - **Problem:** `chat/stream.py:138` `_seams()` returns `sys.modules[__name__]`. `stream_entry.py`
   (79 uses), `stream_pipeline.py` (29) and `turn_resources.py` (20) reach every repository,
   service and gateway as `seams.<name>` through a parameter typed `Any`, "so existing
-  `app.modules.chat.stream.*` monkeypatches remain effective". The dependency surface is invisible
+  `app.modules.chat.transport.*` monkeypatches remain effective". The dependency surface is invisible
   to type checking and to the module-boundary tests. `stream.py` (438) is mostly 18-argument
   pass-through wrappers (`stream_chat_response`, `stream_regenerate_response`, …). The functions
   behind it are long as well: `stream_entry.stream_chat_response` is 240 lines.
@@ -1138,7 +1138,7 @@ not counted. ES-27 covers `layoutSimulationScene` and `readScene`, ES-36 covers
 
 **API**
 
-- `chat/stream/stream_entry.py:117-129` and `:225-238`: the image-generation and photo-lookup intercepts
+- `chat/transport/stream_entry.py:117-129` and `:225-238`: the image-generation and photo-lookup intercepts
   end with the same "delete the replaced assistant row, purge its attachments, fill `result`"
   tail. Extract `_finish_intercept_reply(...)`. Pinned by
   `tests/modules/chat/test_photo_reference_lookup.py`.
@@ -1296,7 +1296,7 @@ Not exceptions:
 - Every other file over 500 lines: it either has a ticket above, or it is next in line after
   them. Next in line: `services/time_context.py` 627 (`chat/related_prompts.py` is split:
   the call 229, its rules `related_questions.py` 462),
-  `math/school.py` 657, `math/tool.py` 650, `math/fence.py` 646, `chat/stream/ws_api.py` 618,
+  `math/school.py` 657, `math/tool.py` 650, `math/fence.py` 646, `chat/transport/ws_api.py` 618,
   `services/answer_check.py` 601, `features/chat/screens/ChatScreen.tsx` 639,
   `components/MathEquationScanner.tsx` 638.
 

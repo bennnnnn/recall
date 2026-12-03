@@ -370,7 +370,7 @@ async def test_cancelled_stream_skips_model_health_sample(fake_redis, stream_off
     """User stop must not record a failed health sample (poisons fallback routing)."""
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -403,7 +403,7 @@ async def test_cancelled_stream_skips_model_health_sample(fake_redis, stream_off
         )
         stack.enter_context(patch("app.services.model_health.record_samples", record))
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", AsyncMock())
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for _ in stream_and_finalize(
@@ -428,7 +428,7 @@ async def test_stream_and_finalize_asks_the_model_beside_the_user_row_commit(
 ):
     """The model is asked while the user's row commits (no time-to-first-token
     cost), but its first token is sent only once the row is saved."""
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     persist_hold = asyncio.Event()
@@ -460,7 +460,7 @@ async def test_stream_and_finalize_asks_the_model_beside_the_user_row_commit(
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         agen = stream_and_finalize(
@@ -530,7 +530,7 @@ async def test_failed_user_row_save_sends_no_reply(fake_redis, stream_offline_io
     streamed, and the turn was never charged (a full answer for free). Now the
     first token is held until the row commits, so a failed save sends nothing
     and the turn fails as unsaved."""
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     async def failing_persist() -> list[str]:
         raise RuntimeError("database unavailable")
@@ -548,7 +548,7 @@ async def test_failed_user_row_save_sends_no_reply(fake_redis, stream_offline_io
             )
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         stack.enter_context(patch("app.services.model_health.record_samples", health))
@@ -576,7 +576,7 @@ async def test_stop_after_the_last_token_still_saves_the_reply(fake_redis, strea
     """Regression: a Stop that landed during the finalize passes (answer photo up
     to 6s, SymPy, the reminder write) cancelled the save: nothing was stored or
     charged, and the phone's streamed bubble vanished on the next refetch."""
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     entered = asyncio.Event()
 
@@ -608,10 +608,10 @@ async def test_stop_after_the_last_token_still_saves_the_reply(fake_redis, strea
             )
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.enrich_final_content", slow_enrich)
+            patch("app.modules.chat.transport.stream_pipeline.enrich_final_content", slow_enrich)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         stack.enter_context(patch("app.services.model_health.record_samples", AsyncMock()))
@@ -642,7 +642,7 @@ async def test_a_server_stop_saves_the_partial_reply_as_interrupted(
     """At shutdown the turn is stopped through the user's Stop path; the saved
     partial reply says it was interrupted, not stopped by the user."""
     from app.core import shutdown
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     monkeypatch.setattr(shutdown, "_stopping", True)
     stopped = asyncio.Event()
@@ -656,7 +656,7 @@ async def test_a_server_stop_saves_the_partial_reply_as_interrupted(
             )
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         tokens: list[str] = []
@@ -684,7 +684,7 @@ async def test_hard_cancel_before_tokens_skips_model_health_sample(fake_redis, s
     import asyncio
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -725,7 +725,7 @@ async def test_hard_cancel_before_tokens_skips_model_health_sample(fake_redis, s
 @pytest.mark.asyncio
 async def test_stream_chat_response_rejects_empty_content(fake_redis, stream_offline_io):
     from app.exceptions import ChatNotFoundError
-    from app.modules.chat.stream.stream_entry import stream_chat_response
+    from app.modules.chat.transport.stream_entry import stream_chat_response
 
     with pytest.raises(ChatNotFoundError, match="empty"):
         async for _ in stream_chat_response(
@@ -905,7 +905,7 @@ async def test_a_refused_picture_says_which_limit_not_the_chat_quota(
 ):
     """A picture's own cap or a provider refusal is not "out of messages" (quota_exceeded)."""
     from app import exceptions
-    from app.modules.chat.stream.stream_events import error_payload_for_exception
+    from app.modules.chat.transport.stream_events import error_payload_for_exception
     from app.modules.chat.turn_intercepts import try_image_gen_for_turn
     from app.modules.images.generation import ImageGenerationError
 
@@ -1155,7 +1155,7 @@ async def test_hard_cancel_with_partial_reply_finalizes(fake_redis, stream_offli
     import asyncio
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -1181,7 +1181,7 @@ async def test_hard_cancel_with_partial_reply_finalizes(fake_redis, stream_offli
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         tokens: list[str] = []
@@ -1207,7 +1207,7 @@ async def test_hard_cancel_with_partial_reply_finalizes(fake_redis, stream_offli
 @pytest.mark.asyncio
 async def test_task_cancel_after_tokens_still_finalizes(fake_redis, stream_offline_io):
     """Stopping the task after a token must still save that partial reply."""
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -1245,7 +1245,7 @@ async def test_task_cancel_after_tokens_still_finalizes(fake_redis, stream_offli
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         task = asyncio.create_task(consume())
@@ -1272,7 +1272,7 @@ async def test_hard_cancel_with_empty_reply_reraises(fake_redis, stream_offline_
     import asyncio
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -1294,7 +1294,7 @@ async def test_hard_cancel_with_empty_reply_reraises(fake_redis, stream_offline_
     with (
         patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream),
         patch(
-            "app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", AsyncMock()
+            "app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock()
         ) as finalize,
         pytest.raises(asyncio.CancelledError),
     ):
@@ -1317,7 +1317,7 @@ async def test_provider_fail_with_partial_reply_marks_interrupted(fake_redis, st
     from uuid import uuid4
 
     from app.gateways.litellm_gateway import ModelUnavailableError
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -1343,7 +1343,7 @@ async def test_provider_fail_with_partial_reply_marks_interrupted(fake_redis, st
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         tokens: list[str] = []
@@ -1370,7 +1370,7 @@ async def test_token_limit_finish_reason_marks_interrupted(fake_redis, stream_of
     """finish_reason=length is a truncated answer, not a completed one."""
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**kwargs):
@@ -1398,7 +1398,7 @@ async def test_token_limit_finish_reason_marks_interrupted(fake_redis, stream_of
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for _ in stream_and_finalize(
@@ -1422,7 +1422,7 @@ async def test_token_limit_finish_reason_marks_interrupted(fake_redis, stream_of
 async def test_soft_cancel_mid_stream_marks_user_stop(fake_redis, stream_offline_io):
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     async def fake_stream(**_kwargs):
@@ -1454,7 +1454,7 @@ async def test_soft_cancel_mid_stream_marks_user_stop(fake_redis, stream_offline
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         tokens: list[str] = []
@@ -1691,7 +1691,7 @@ async def test_stream_persists_raw_text_when_enrichment_fails(fake_redis, stream
         stack.enter_context(patch.object(chats_repository, "touch_by_id", AsyncMock()))
         stack.enter_context(patch_job_enqueue())
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
 
         outcome = TurnOutcome()
@@ -1849,7 +1849,7 @@ async def test_regenerate_keeps_assistant_when_stream_empty(fake_redis):
             patch("app.gateways.litellm_gateway.stream_chat_completion", empty_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         from app.gateways.litellm_gateway import ModelUnavailableError
 
@@ -1944,7 +1944,7 @@ async def test_regenerate_omits_assistant_from_prompt_without_pre_delete(fake_re
         )
         stack.enter_context(
             patch(
-                "app.modules.chat.stream.stream_entry.build_stream_prompt_context",
+                "app.modules.chat.transport.stream_entry.build_stream_prompt_context",
                 side_effect=track_build,
             )
         )
@@ -2042,7 +2042,7 @@ async def test_regenerate_passes_client_geo_to_the_turn(fake_redis):
             )
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_entry.build_stream_prompt_context", build)
+            patch("app.modules.chat.transport.stream_entry.build_stream_prompt_context", build)
         )
         stack.enter_context(patch("app.services.quota.reserve_usage_up_to", grant_quota()))
         stack.enter_context(patch("app.services.quota.refund_usage", AsyncMock()))
@@ -2071,7 +2071,7 @@ async def test_instant_reply_usage_uses_input_output_keys(fake_redis, stream_off
     ignored, so quota fell back to full prompt re-estimation and overcharged."""
     from uuid import uuid4
 
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     captured: dict[str, object] = {}
@@ -2096,7 +2096,7 @@ async def test_instant_reply_usage_uses_input_output_keys(fake_redis, stream_off
     outcome = TurnOutcome()
     with (
         patch(
-            "app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db",
+            "app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db",
             side_effect=capture_finalize,
         ),
         patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)),

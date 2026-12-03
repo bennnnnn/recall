@@ -24,7 +24,7 @@ from app.models.schemas import (
 )
 from app.models.schemas.text import NUL_REJECTED_MESSAGE, storable_text
 from app.modules.attachments.schemas import AttachmentPresignIn
-from app.modules.chat.stream.stream_api import require_chat_rate_limit
+from app.modules.chat.transport.stream_api import require_chat_rate_limit
 from app.modules.images.schemas import ImageGenerateIn
 from app.modules.memory.schemas import MemoryInstructIn, MemoryUpdate
 from app.modules.speech.realtime import RealtimePersistIn, RealtimeToolIn

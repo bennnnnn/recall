@@ -15,7 +15,7 @@ import pytest
 from app.core.config import Settings
 from app.exceptions import ConsentRequiredError
 from app.modules.chat import turn_trace
-from app.modules.chat.stream import stream_entry
+from app.modules.chat.transport import stream_entry
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import make_user, redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps

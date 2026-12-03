@@ -56,7 +56,7 @@ def _chat_socket(limit: str, *, down: bool) -> Iterator[TestClient]:
     with (
         patch("app.core.rate_limit.allow_request", side_effect=_counter(limit, down=down)),
         patch(
-            "app.modules.chat.stream.ws_api.get_redis_client",
+            "app.modules.chat.transport.ws_api.get_redis_client",
             return_value=fakeredis.aioredis.FakeRedis(decode_responses=True),
         ),
         signed_in(uuid4()),

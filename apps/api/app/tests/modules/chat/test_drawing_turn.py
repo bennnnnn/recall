@@ -29,7 +29,7 @@ from app.modules.chat.drawing_turn import (
     write_for_a_picture,
 )
 from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.stream.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
@@ -579,7 +579,7 @@ async def test_an_instant_card_that_gives_way_gets_the_draw_contract_in_the_real
     way, the tool loop runs, the read's decision asks for the drawing, and the reply's model
     is called with the ```draw contract, the solve's card kept for it to write around (PR
     #2468 review: the card lost and no contract)."""
-    from app.modules.chat.stream import stream_pipeline
+    from app.modules.chat.transport import stream_pipeline
     from app.services.solving import VerifiedMathBlock
 
     sent: list[list[dict[str, Any]]] = []

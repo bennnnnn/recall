@@ -14,8 +14,8 @@ import pytest
 
 from app.gateways.mcp import registry
 from app.gateways.mcp.base import ToolContext
-from app.modules.chat.stream.stream_accum import StreamAccum
-from app.modules.chat.stream.stream_paths import run_llm_token_stream
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_paths import run_llm_token_stream
 from app.modules.chat.tool_loop.reply_calls import ReplyTurn, offers_search, reply_tools
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.memory.recall_tool import RECALL_TOOL, RecallChatsAdapter

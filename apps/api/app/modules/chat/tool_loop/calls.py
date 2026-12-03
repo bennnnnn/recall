@@ -25,7 +25,7 @@ from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.gateways.mcp import registry as mcp_registry
 from app.gateways.mcp.base import ToolContext, ToolResult
-from app.modules.chat.stream.stream_status import (
+from app.modules.chat.transport.stream_status import (
     StreamStatusFn,
     StreamStatusPhase,
     clip_status_detail,

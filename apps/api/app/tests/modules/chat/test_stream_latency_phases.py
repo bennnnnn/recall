@@ -8,10 +8,10 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.stream import stream_status
-from app.modules.chat.stream.stream_accum import StreamAccum
-from app.modules.chat.stream.stream_paths import run_llm_token_stream
-from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+from app.modules.chat.transport import stream_status
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_paths import run_llm_token_stream
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.tests.modules.chat.chat_test_support import turn_deps
@@ -37,7 +37,7 @@ async def test_tool_loop_completion_phase_is_recorded_on_error_or_cancel(error):
     timing = TurnTimingTracker()
     ctx = _context(timing)
     with patch(
-        "app.modules.chat.stream.stream_pipeline.run_tool_loop_path", AsyncMock(side_effect=error)
+        "app.modules.chat.transport.stream_pipeline.run_tool_loop_path", AsyncMock(side_effect=error)
     ):
         with pytest.raises(type(error)):
             async for _ in stream_and_finalize(

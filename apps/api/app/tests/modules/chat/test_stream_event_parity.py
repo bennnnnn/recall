@@ -1,7 +1,7 @@
 """WS and SSE must speak the same protocol.
 
 Both transports build every stream event through
-`app.modules.chat.stream.stream_events`. These tests pin the shared shapes so a new
+`app.modules.chat.transport.stream_events`. These tests pin the shared shapes so a new
 event (or a new field on `stream_end` / `done`) cannot land on one transport
 and silently miss the other — the backend is documented as client-agnostic, and
 a future web client binds to this same contract.
@@ -14,12 +14,12 @@ from pathlib import Path
 
 import pytest
 
-from app.modules.chat.stream import stream_events
-from app.modules.chat.stream.stream_events import DoneEvent, StreamEndEvent
+from app.modules.chat.transport import stream_events
+from app.modules.chat.transport.stream_events import DoneEvent, StreamEndEvent
 from app.modules.chat.title_event import build_title_event
 from app.modules.chat.turn_outcome import TurnOutcome
 
-_CHAT = Path(__file__).resolve().parents[3] / "modules" / "chat"
+_CHAT = Path(__file__).resolve().parents[3] / "modules" / "chat" / "transport"
 _WS = _CHAT / "ws_turn.py"  # one turn on a socket; ws_api reads its frames
 _WS_SOCKET = _CHAT / "ws_api.py"
 _SSE = _CHAT / "stream_api.py"

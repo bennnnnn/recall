@@ -12,8 +12,8 @@ from uuid import uuid4
 
 import pytest
 
-import app.modules.chat.stream.stream_api as stream_api
-import app.modules.chat.stream.ws_turn as ws_turn
+import app.modules.chat.transport.stream_api as stream_api
+import app.modules.chat.transport.ws_turn as ws_turn
 from app.modules.chat.turn_outcome import TurnOutcome
 
 

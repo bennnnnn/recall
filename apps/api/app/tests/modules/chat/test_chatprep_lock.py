@@ -14,8 +14,8 @@ from app.core.config import Settings
 from app.exceptions import ChatBusyError
 from app.modules.chat import turn_resources
 from app.modules.chat.model_routing import choice as model_choice
-from app.modules.chat.stream import stream_entry
-from app.modules.chat.stream.stream_events import error_payload_for_exception
+from app.modules.chat.transport import stream_entry
+from app.modules.chat.transport.stream_events import error_payload_for_exception
 from app.modules.conversation import chats_repository, messages_repository
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM as _FakeSessionCM
@@ -77,7 +77,7 @@ async def test_stream_chat_acquire_fail_skips_prepare_and_raises_busy():
 
     with (
         patch("app.modules.chat.turn_load.wait_for_pending_finalize", wait),
-        patch("app.modules.chat.stream.stream_entry.prepare_chat_turn", prepare),
+        patch("app.modules.chat.transport.stream_entry.prepare_chat_turn", prepare),
     ):
         with pytest.raises(ChatBusyError):
             async for _ in stream_entry.stream_chat_response(
@@ -126,10 +126,10 @@ async def test_stream_chat_releases_lock_on_success():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
+            "app.modules.chat.transport.stream_entry.prepare_chat_turn",
             AsyncMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
     ):
         tokens = [
@@ -177,7 +177,7 @@ async def test_stream_chat_releases_lock_when_prepare_fails():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream.stream_entry.prepare_chat_turn",
+            "app.modules.chat.transport.stream_entry.prepare_chat_turn",
             AsyncMock(side_effect=RuntimeError("prepare boom")),
         ),
         patch("app.modules.chat.turn_resources.reserve_turn_quota", AsyncMock(return_value=100)),
@@ -241,7 +241,7 @@ async def test_regenerate_acquires_chatprep_lock():
             AsyncMock(return_value=False),
         ),
         patch(
-            "app.modules.chat.stream.stream_entry.build_stream_prompt_context",
+            "app.modules.chat.transport.stream_entry.build_stream_prompt_context",
             AsyncMock(
                 return_value=MagicMock(
                     max_out=100,
@@ -260,10 +260,10 @@ async def test_regenerate_acquires_chatprep_lock():
             AsyncMock(return_value=50),
         ),
         patch(
-            "app.modules.chat.stream.stream_entry.stream_context_from_bundle",
+            "app.modules.chat.transport.stream_entry.stream_context_from_bundle",
             MagicMock(return_value=MagicMock()),
         ),
-        patch("app.modules.chat.stream.stream_entry.stream_and_finalize", fake_stream),
+        patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
     ):
         tokens = [
             t
@@ -373,7 +373,7 @@ async def test_lock_redis_errors_never_cut_the_stream_or_skip_its_save(stream_of
     outcome = TurnOutcome()
     with (
         patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream),
-        patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize),
+        patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize),
         patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)),
         patch("app.services.model_health.record_samples", AsyncMock()),
         patch.object(turn_resources, "CHATPREP_LOCK_REFRESH_INTERVAL_SECONDS", 0.005),
@@ -432,7 +432,7 @@ async def test_a_turn_handed_to_finalize_is_not_refunded_on_a_later_escape(strea
     )
     with (
         patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream),
-        patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", AsyncMock()),
+        patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock()),
         patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)),
         patch("app.services.model_health.record_samples", AsyncMock()),
     ):

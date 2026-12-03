@@ -257,13 +257,13 @@ def _socket_client(user_id: UUID, redis: Any) -> tuple[TestClient, ExitStack]:
     app = create_app()
     app.dependency_overrides[get_settings_dep] = lambda: settings
     stack = ExitStack()
-    stack.enter_context(patch("app.modules.chat.stream.ws_api.get_settings", return_value=settings))
+    stack.enter_context(patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings))
     stack.enter_context(
-        patch("app.modules.chat.stream.ws_api.get_redis_client", return_value=redis)
+        patch("app.modules.chat.transport.ws_api.get_redis_client", return_value=redis)
     )
     stack.enter_context(
         patch(
-            "app.modules.chat.stream.ws_api.allow_request_unless_down", AsyncMock(return_value=True)
+            "app.modules.chat.transport.ws_api.allow_request_unless_down", AsyncMock(return_value=True)
         )
     )
     stack.enter_context(
@@ -401,8 +401,8 @@ def _saving_turn(runs: list[str], *, delay: float = 0.0):
 async def test_ws_named_turn_runs_when_start_cannot_reach_its_client(fake_redis) -> None:
     """Regression: the turn returned and freed its claim after an SSE resend of the
     same message had been told ``duplicate``: no turn ran at all."""
-    from app.modules.chat.stream.stream_api import _stream_tokens_sse
-    from app.modules.chat.stream.ws_turn import run_chat_stream
+    from app.modules.chat.transport.stream_api import _stream_tokens_sse
+    from app.modules.chat.transport.ws_turn import run_chat_stream
 
     user_id, chat_id, name = uuid4(), uuid4(), uuid4()
     runs: list[str] = []
@@ -442,7 +442,7 @@ async def test_ws_named_turn_runs_when_start_cannot_reach_its_client(fake_redis)
 
 @pytest.mark.asyncio
 async def test_ws_unnamed_turn_still_does_not_run_without_its_client() -> None:
-    from app.modules.chat.stream.ws_turn import run_chat_stream
+    from app.modules.chat.transport.ws_turn import run_chat_stream
 
     runs: list[str] = []
     await run_chat_stream(

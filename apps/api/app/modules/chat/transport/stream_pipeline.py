@@ -31,14 +31,14 @@ from app.modules.chat.post_turn import enqueue_post_turn_jobs
 from app.modules.chat.prompt_inject import conversation_turns
 from app.modules.chat.quality import detect_quality_issues
 from app.modules.chat.related_prompts import schedule_related_prompts
-from app.modules.chat.stream.stream_accum import StreamAccum
-from app.modules.chat.stream.stream_events import await_ignoring_cancel, clear_task_cancellation
-from app.modules.chat.stream.stream_paths import (
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_events import await_ignoring_cancel, clear_task_cancellation
+from app.modules.chat.transport.stream_paths import (
     run_instant_reply_path,
     run_llm_token_stream,
     run_tool_loop_path,
 )
-from app.modules.chat.stream.stream_status import StreamReasoningFn, StreamStatusFn
+from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
 from app.modules.chat.title_event import forget_announced, title_event
 from app.modules.chat.titles import may_be_placeholder
 from app.modules.chat.turn_deps import ChatTurnDeps

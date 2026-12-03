@@ -18,9 +18,9 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.stream import stream_pipeline
-from app.modules.chat.stream.stream_events import DoneEvent
-from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_events import DoneEvent
+from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.services.answer_fence import VERIFIED_ANSWER_MARKER
 from app.services.md_fence_scan import iter_fences

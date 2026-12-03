@@ -867,7 +867,7 @@ async def test_a_bare_scans_read_says_nothing_of_its_effort(
 def test_a_scans_problem_is_unseen_until_its_reading_is_confirmed(
     content: str, unseen: bool
 ) -> None:
-    from app.modules.chat.stream.stream_entry import scan_problem_unseen
+    from app.modules.chat.transport.stream_entry import scan_problem_unseen
 
     assert scan_problem_unseen(content) is unseen
 

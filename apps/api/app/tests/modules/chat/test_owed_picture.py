@@ -17,8 +17,8 @@ from app.modules.chat.owed_picture import (
     shows_a_picture,
 )
 from app.modules.chat.picture_fences import APP_PICTURES
-from app.modules.chat.stream import stream_pipeline
-from app.modules.chat.stream.stream_accum import StreamAccum
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep import StreamContext
 

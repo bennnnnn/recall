@@ -19,11 +19,11 @@ import pytest
 from fastapi import WebSocket
 from starlette.websockets import WebSocketDisconnect
 
-import app.modules.chat.stream.ws_turn as ws_turn
+import app.modules.chat.transport.ws_turn as ws_turn
 from app.core.background_tasks import drain_background_tasks
-from app.modules.chat.stream import stream_events
-from app.modules.chat.stream.sse_stop import SseStop
-from app.modules.chat.stream.stream_api import _stream_tokens_sse
+from app.modules.chat.transport import stream_events
+from app.modules.chat.transport.sse_stop import SseStop
+from app.modules.chat.transport.stream_api import _stream_tokens_sse
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.notifications.engagement_state import unseen_replies_due
 from app.tests.modules.chat.test_client_message_sse import (

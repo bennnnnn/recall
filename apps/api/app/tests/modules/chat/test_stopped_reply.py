@@ -21,8 +21,8 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import web_search as web_search_service
 from app.modules.chat.finalize_contracts import STOPPED_REPLY_PASSES
 from app.modules.chat.finalize_passes import FINALIZE_PASSES, enrich_final_content
-from app.modules.chat.stream.stream_accum import StreamAccum, utf16_prefix
-from app.modules.chat.stream.ws_turn import client_shown_chars
+from app.modules.chat.transport.stream_accum import StreamAccum, utf16_prefix
+from app.modules.chat.transport.ws_turn import client_shown_chars
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import offline_deps, turn_deps
@@ -166,7 +166,7 @@ async def _stop_after_two_tokens(
     deps: Any = None,
 ) -> tuple[list[str], TurnOutcome, AsyncMock, MagicMock]:
     """Stop once all but the last of ``tokens`` went out (two of the default three)."""
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     async def fake_stream(**_kwargs: object):
         for token in tokens:
@@ -189,7 +189,7 @@ async def _stop_after_two_tokens(
             patch("app.gateways.litellm_gateway.stream_chat_completion", fake_stream)
         )
         stack.enter_context(
-            patch("app.modules.chat.stream.stream_pipeline.finalize_stream_turn_db", finalize)
+            patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize)
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
         async for token in stream_and_finalize(
@@ -284,7 +284,7 @@ async def test_a_charged_stop_tells_done_the_days_counts(
 ) -> None:
     """The charged Stop took a message and tokens: ``done`` carries the day's counts after
     it, as after a saved reply, or the phone kept showing the counts from before."""
-    from app.modules.chat.stream import stream_pipeline
+    from app.modules.chat.transport import stream_pipeline
     from app.modules.chat.turn_outcome import TurnUsage
 
     day = TurnUsage(used_tokens=900, daily_limit=10_000, messages_used=4, daily_messages=10)
@@ -386,8 +386,8 @@ async def test_any_count_after_the_whole_reply_charges_the_whole_reply_once(
     and was counted again on top of a sent-text estimate (review of #2596). Every count
     charges the sent text once."""
     from app.gateways import litellm_gateway
-    from app.modules.chat.stream import stream_pipeline
-    from app.modules.chat.stream.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport import stream_pipeline
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     settings = Settings(
         max_output_tokens=100,

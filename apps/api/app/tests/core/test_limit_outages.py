@@ -218,7 +218,7 @@ def test_every_route_limit_is_listed() -> None:
         "modules/account/refresh_limit.py",  # test_refresh_limit.py
         "modules/account/signin_limit.py",  # test_signin_limit.py
         "modules/analytics/api.py",  # product events, per minute and per day
-        "modules/chat/stream/ws_api.py",  # test_ws_limit_outages.py
+        "modules/chat/transport/ws_api.py",  # test_ws_limit_outages.py
         "modules/images/api.py",  # the composer's image intent
         "modules/link_preview/api.py",
         "modules/memory/api.py",

@@ -178,7 +178,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   saves whole. Over SSE the phone names each stream (`stream_id`) and says Stop for it
   with `POST /chats/{id}/stream/stop` (`shown_chars`), then closes it once that request
   lands (2 s at most); the stream reads that Stop once its client is gone, on any
-  machine (a Redis key per user, chat and stream, `modules/chat/stream/sse_stop.py`). **New
+  machine (a Redis key per user, chat and stream, `modules/chat/transport/sse_stop.py`). **New
   chat / leave does not abort SSE**; leftover events are ignored for the next thread. `GET /messages` waits for
   the in-flight SSE producer the same way it waits on WS.
 - ✅ **Per-thread composer drafts** — text is saved per chat (and a separate New Chat slot).

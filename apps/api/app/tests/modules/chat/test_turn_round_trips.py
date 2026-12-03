@@ -50,7 +50,7 @@ from app.core.db import SessionLocal, engine
 from app.gateways import storage_gateway
 from app.models.orm import Memory, TodoItem, User
 from app.modules.chat import title_event
-from app.modules.chat.stream import stream_api, stream_events, ws_api, ws_turn
+from app.modules.chat.transport import stream_api, stream_events, ws_api, ws_turn
 from app.modules.images import search as image_search
 from app.services.quota import tokens as quota_tokens
 

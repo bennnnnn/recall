@@ -17,7 +17,7 @@ Cursor rules live in `.cursor/rules/`. Subject pipelines: [docs/math.md](./docs/
 ## Where an error lives
 
 - A wrong verified answer starts in `apps/api/app/modules/math/`, `modules/physics/`, or `modules/chemistry/`, and in that subject's doc above.
-- A stalled turn or a bad stream payload starts in `apps/api/app/modules/chat/`. Stop and disconnect start in `modules/chat/stream/ws_api.py` (`_stream_over_ws` on a cancel frame) and `modules/chat/stream/stream_api.py` (`_stream_tokens_sse` when the SSE client drops).
+- A stalled turn or a bad stream payload starts in `apps/api/app/modules/chat/`. Stop and disconnect start in `modules/chat/transport/ws_api.py` (`_stream_over_ws` on a cancel frame) and `modules/chat/transport/stream_api.py` (`_stream_tokens_sse` when the SSE client drops).
 - A screen that already has a feature folder starts in `apps/mobile/features/<name>/`.
 - Chat UI starts in `apps/mobile/features/chat/` (`hooks/useChat*.ts`, `components/`, `model/` for the stream, socket and cache). `app/index.tsx` is a one-line route.
 

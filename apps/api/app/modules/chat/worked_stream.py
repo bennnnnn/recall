@@ -19,8 +19,8 @@ import logging
 
 from app.modules.chat.draw_stream import DrawFilter
 from app.modules.chat.name_use import NameSpare, OpeningNameHold
-from app.modules.chat.stream.stream_accum import StreamAccum
-from app.modules.chat.stream.stream_scaffold import ScaffoldFilter
+from app.modules.chat.transport.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_scaffold import ScaffoldFilter
 from app.modules.chat.worked_asks import fitted, plain_notes, worked_givens
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import RecordModel, assemble, read_language, read_record
