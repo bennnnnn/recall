@@ -14,6 +14,7 @@ from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
 )
+from app.modules.physics.extractors.optics_image import image_place_and_size
 from app.modules.physics.extractors.optics_laws import (
     NAMED_OPTICS_LAWS,
     diverging_lens_image,
@@ -147,6 +148,9 @@ def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     without_index_assignments = re.sub(r"\bn[12]\s*=\s*" + NUMBER, "", cleaned, flags=re.I)
     if has_equation(strip_param_assignments(without_index_assignments)):
         return None
+    # The image's place and size asked together, any element: signs said in words.
+    if (image := image_place_and_size(cleaned)) is not None:
+        return image
     if diverging_element(cleaned):
         # Only a lens's: a convex mirror's sign is a convention it does not state.
         return diverging_lens_image(cleaned)

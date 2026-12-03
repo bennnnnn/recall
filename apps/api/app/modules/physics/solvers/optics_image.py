@@ -1,0 +1,73 @@
+"""A mirror's or a lens's image, its place and its size, real is positive
+(``extractors.optics_image``).
+
+The working is the school book's: the focal length signed by the element (+ for a concave
+mirror or a converging lens, - for a convex mirror or a diverging lens), 1/d_i = 1/f - 1/d_o,
+then m = -d_i/d_o and h_i = m h_o. The card gives each as a size with what its sign means
+in words (30 cm, virtual, behind the mirror; 12 cm, upright and magnified), so it reads the
+same in any convention.
+"""
+
+from __future__ import annotations
+
+import math
+
+from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
+from app.services.solving import SolveServiceError
+
+
+def _side(*, real: bool, mirror: bool) -> str:
+    if mirror:
+        return "real, in front of the mirror" if real else "virtual, behind the mirror"
+    return "real, on the far side of the lens" if real else "virtual, on the object's side"
+
+
+def _size(m: float) -> str:
+    turned = "inverted" if m < 0 else "upright"
+    if math.isclose(abs(m), 1.0, rel_tol=1e-9):
+        return f"{turned}, the same size"
+    return f"{turned}, {'magnified' if abs(m) > 1 else 'diminished'}"
+
+
+def _num(value: float) -> str:
+    return f"{value:.4g}"
+
+
+def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
+    """The image's distance and its height (or its magnification, with no height given)."""
+    given = intent.physics_params or {}
+    unit = (intent.physics_units or {}).get("d_obj", "m")
+    size, obj = given.get("focal", 0.0), given.get("d_obj", 0.0)
+    if size <= 0 or obj <= 0:
+        raise SolveServiceError("an image needs a focal length and a real object")
+    mirror, diverging = given.get("mirror") == 1.0, given.get("diverging") == 1.0
+    focal = -size if diverging else size
+    if math.isclose(obj, focal):
+        raise SolveServiceError("an object at the focal point forms no image")
+    image = obj * focal / (obj - focal)
+    m = -image / obj
+    real = image > 0
+    rows = [
+        rf"\frac{{1}}{{d_i}} = \frac{{1}}{{{_num(focal)}}} - \frac{{1}}{{{_num(obj)}}}",
+        rf"d_i = {_num(image)}\,\mathrm{{{unit}}}",
+        rf"m = -\frac{{d_i}}{{d_o}} = -\frac{{{_num(image)}}}{{{_num(obj)}}} = {_num(m)}",
+    ]
+    quantities = [QuantityResult("d_i", abs(image), unit, detail=_side(real=real, mirror=mirror))]
+    formulas = [r"\frac{1}{f} = \frac{1}{d_o} + \frac{1}{d_i}", r"m = -\frac{d_i}{d_o}"]
+    height = given.get("h_obj")
+    if height:
+        h_img = m * height
+        rows.append(
+            rf"h_i = m h_o = {_num(m)} \times {_num(height)} = {_num(h_img)}\,\mathrm{{{unit}}}"
+        )
+        formulas.append(r"h_i = m h_o")
+        quantities.append(QuantityResult("h_i", abs(h_img), unit, detail=_size(m)))
+    else:
+        quantities.append(QuantityResult("m", abs(m), "", detail=_size(m)))
+    return PhysicsResult(
+        answer=rows[1],
+        formulas=tuple(formulas),
+        substitutions=tuple(rows),
+        quantities=tuple(quantities),
+    )

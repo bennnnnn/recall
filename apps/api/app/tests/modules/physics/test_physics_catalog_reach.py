@@ -58,9 +58,6 @@ def test_two_asks_are_both_answered_by_catalog_laws(question: str, answers: list
 @pytest.mark.parametrize(
     "question",
     [
-        # A virtual image's distance carries no certified sign: never chained into m.
-        "an object is 5 cm from a convex lens with focal length 10 cm. where is the image "
-        "and how big is it",
         # The 30 m is a wall's distance, not a launch height (it was answered 35.1 m).
         "A ball is kicked at 20 m/s at 30 degrees toward a wall 30 m away. How high is it when "
         "it reaches the wall?",
@@ -121,3 +118,13 @@ def test_an_image_size_is_a_height_when_one_is_stated() -> None:
         "A 4 cm tall object is 30 cm from a convex lens with focal length 10 cm. How big is "
         "the image?"
     ) == ["2 cm (inverted)"]
+
+
+def test_a_virtual_image_is_answered_as_sizes_with_its_side_in_words() -> None:
+    """A virtual image's distance carries no certified sign: it is never chained into a
+    signed m. Asked with its size, it is answered as sizes, the side and the nature said in
+    words (``optics_image``; physics QA round 2, o02)."""
+    assert _answers(
+        "an object is 5 cm from a convex lens with focal length 10 cm. where is the image "
+        "and how big is it"
+    ) == ["10 cm (virtual, on the object's side) and 2 (upright, magnified)"]

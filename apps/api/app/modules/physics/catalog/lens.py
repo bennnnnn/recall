@@ -44,6 +44,23 @@ _FOCAL_SIZE = var("focal", "f", "meter", words=("focal",), needs_words=True)
 DIVERGING = "diverging"
 
 SPECS: tuple[FormulaSpec, ...] = (
+    # Where a mirror's or a lens's image is and how tall it is, asked together: read only by
+    # its own reader (``extractors.optics_image``), with the element's kind as flags.
+    formula(
+        "image_place_and_size",
+        "optics",
+        "Mirror and lens equation",
+        "d_i",
+        base_latex="\\frac{1}{f} = \\frac{1}{d_o} + \\frac{1}{d_i}",
+        assumptions=("real is positive: a concave mirror's or a converging lens's f > 0",),
+        variables=(
+            var("focal", "f", "meter"),
+            var("d_obj", "d_o", "meter"),
+            var("h_obj", "h_o", "meter"),
+            var("mirror", "mirror", dimensionless=True, visible=False),
+            var("diverging", "diverging", dimensionless=True, visible=False),
+        ),
+    ),
     formula(
         "image_distance",
         "optics",
