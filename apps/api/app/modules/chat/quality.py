@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from app.modules.chat.turn_prep.context import StreamContext
 from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
 from app.services.md_fence_scan import iter_fences
+from app.services.part.answer_cards import ANSWER_BOLD
+from app.services.question_parts import PART_LETTER
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +45,7 @@ _JSON_FENCE_LANGS = frozenset({"graph", "geometry", "sources"})
 # A line of a worked reply's working: one formula alone ("$v = 15\\,\\mathrm{km/h}$").
 _WORKING_LINE = re.compile(r"[^\S\n]*\$[^$\n]+\$[^\S\n]*")
 # The heading a card sits under: "**Answer**", "**Answer (a)**".
-_ANSWER_HEADING = re.compile(r"[^\S\n]*\*\*Answer(?: \([a-h]\))?:?\*\*[^\S\n]*")
+_ANSWER_HEADING = re.compile(rf"[^\S\n]*{ANSWER_BOLD}(?: \({PART_LETTER}\))?:?\*\*[^\S\n]*")
 _DRAFT_FENCE_LANGS = frozenset(
     {
         "email",

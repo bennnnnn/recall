@@ -23,6 +23,29 @@ _SHOWN = re.compile(
 _ROUNDED_FIGURES = 3
 
 
+# A float's own error at the edge of a rounding: 14.35 for 14.3 or 14.4 is held both ways.
+ROUNDING_EDGE = 1 + 1e-9
+
+
+def half_last_place(places: int) -> float:
+    """Half the last place of a number written to ``places`` decimals: 2 → 0.005, -2 → 50."""
+    return 0.5 * 10.0**-places
+
+
+def within_rounding(value: float, number: float, places: int, *, noise: float = 0.0) -> bool:
+    """``number`` is ``value`` rounded to ``places`` decimals: within half its last place,
+    plus ``noise`` (an absolute allowance for a value worked in floats)."""
+    return abs(value - number) <= half_last_place(places) * ROUNDING_EDGE + noise
+
+
+def rounds_to(value: float, written: str, *, signed: bool = True, noise: float = 0.0) -> bool:
+    """``written`` is ``value`` rounded to its own places: 14.34 for 14.339, never 49 for 50.
+    ``signed=False`` holds the value's size to it (-4.8 rounds to "4.8"). The caller strips
+    what the number is written with (spaces, a thousands comma; a Unicode minus to "-") first."""
+    places = len(written.partition(".")[2])
+    return within_rounding(value if signed else abs(value), float(written), places, noise=noise)
+
+
 def shown_number(plain: str, *, coarse: bool = False) -> tuple[float, float] | None:
     """A written result and half its last place: ``14.8`` → (14.8, 0.05). ``coarse``: said
     to be near ("≈ 1000" for 2^10), so any whole number's zeros are its rounding."""
@@ -41,7 +64,7 @@ def shown_number(plain: str, *, coarse: bool = False) -> tuple[float, float] | N
         # "120 * 0.3 = 40" is a slip for 36.
         places = -(len(mantissa.lstrip("-")) - len(digits))
     value = float(mantissa) * 10.0**power
-    return value, 0.5 * 10.0 ** (power - places)
+    return value, half_last_place(places - power)
 
 
 def shown_like(value: float, shown: str) -> str:

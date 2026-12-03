@@ -9,8 +9,13 @@ from __future__ import annotations
 
 import re
 
+# A part's letter, a to h: "(a)", "b)", and the Answer heading's "**Answer (c)**". One owner
+# for every subject's labels; a reader with a narrower set says so where it reads.
+PART_LETTER = "[a-h]"
+# A part's name in its label: a letter, or a roman numeral i to viii ("(ii)", "vi)").
+PART_NAMES = rf"{PART_LETTER}|i{{1,3}}|iv|vi{{0,3}}"
 # "(a)", "b)", "(ii)": a labelled part. Two or more distinct labels are parts.
-_PART_LABEL = re.compile(r"(?:^|[\s,;:.?!])\(?([a-h]|i{1,3}|iv|vi{0,3})\)(?=\s)", re.IGNORECASE)
+PART_LABEL = re.compile(rf"(?:^|[\s,;:.?!])\(?({PART_NAMES})\)(?=\s)", re.IGNORECASE)
 
 # Said to the model beside a verified result that answers one of those parts.
 ONE_PART_NOTE = (
@@ -28,14 +33,14 @@ def asks_more_parts(text: str, answers: str) -> bool:
 
 def labelled_parts(text: str) -> int:
     """How many distinct part labels ``text`` has; 0 when fewer than two."""
-    labels = {match.group(1).lower() for match in _PART_LABEL.finditer(text)}
+    labels = {match.group(1).lower() for match in PART_LABEL.finditer(text)}
     return len(labels) if len(labels) >= 2 else 0
 
 
 def labelled_part_texts(text: str) -> tuple[str, tuple[str, ...]]:
     """The statement before the first label, and each labelled part's own words in order;
     no parts unless ``text`` has two distinct labels or more, each used once."""
-    found = list(_PART_LABEL.finditer(text))
+    found = list(PART_LABEL.finditer(text))
     labels = [match.group(1).lower() for match in found]
     if len(labels) < 2 or len(set(labels)) != len(labels):
         return text.strip(), ()
@@ -57,7 +62,7 @@ def labelled_parts_by_label(text: str) -> dict[str, str]:
     _stem, parts = labelled_part_texts(text)
     if not parts:
         return {}
-    labels = [match.group(1).lower() for match in _PART_LABEL.finditer(text)]
+    labels = [match.group(1).lower() for match in PART_LABEL.finditer(text)]
     return dict(zip(labels, parts, strict=True))
 
 
@@ -67,7 +72,7 @@ def part_named(text: str, label: str) -> str | None:
     _stem, parts = labelled_part_texts(text)
     if not parts:
         return None
-    labels = [match.group(1).lower() for match in _PART_LABEL.finditer(text)]
+    labels = [match.group(1).lower() for match in PART_LABEL.finditer(text)]
     return dict(zip(labels, parts, strict=True)).get(label.strip("()").lower())
 
 
@@ -89,7 +94,7 @@ def statement_before_parts(text: str) -> str | None:
 
 
 # A part's label as a line or a read names it: "b", "(b)", "part b", "(ii)".
-_NAMED_LABEL = re.compile(r"^(?:part\s+)?\(?([a-h]|i{1,3}|iv|vi{0,3})\)?$", re.IGNORECASE)
+_NAMED_LABEL = re.compile(rf"^(?:part\s+)?\(?({PART_NAMES})\)?$", re.IGNORECASE)
 
 
 def named_label(said: str) -> str | None:

@@ -22,6 +22,7 @@ import re
 import unicodedata
 
 from app.modules.chat.markdown_regions import display_math_lines, map_prose_outside_fences
+from app.services.question_parts import PART_LETTER
 from app.services.workout import (
     ANSWER,
     FORMULA,
@@ -43,7 +44,7 @@ _BOLD_HEAD = re.compile(r"^\*\*(?P<title>[^*\n]+)\*\*(?P<rest>.*)$")
 _SECTIONS = frozenset({GIVEN, *REQUIRED_HEADINGS, SOLUTION, FORMULA, SUBSTITUTION, STEPS, ANSWER})
 # "Answer (a)", "1. Subtract 4", "2) Divide", "(b) Speed", "Part (c): Time", "d) Distance".
 _TITLE = re.compile(
-    rf"{ANSWER} \([a-h]\)|\d+[.)]\s.*|(?:part\s+(?:\([a-h]\)|[a-h])|\([a-h]\)|[a-h]\))\s*[.:]?\s*\S.*",
+    rf"{ANSWER} \({PART_LETTER}\)|\d+[.)]\s.*|(?:part\s+(?:\({PART_LETTER}\)|{PART_LETTER})|\({PART_LETTER}\)|{PART_LETTER}\))\s*[.:]?\s*\S.*",
     re.IGNORECASE,
 )
 

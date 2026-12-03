@@ -26,6 +26,7 @@ import re
 from app.modules.math.match.asked_quantities import asking_spans
 from app.modules.math.match.measure_relations import another_shape_named
 from app.modules.math.schemas import MathIntent
+from app.services.question_parts import PART_NAMES
 
 # Asking, linking and presentation: words that change nothing a shape's card computes.
 _GLUE = frozenset(
@@ -126,7 +127,7 @@ _SHAPE_NOUNS: dict[str, frozenset[str]] = {
     "triangle": frozenset({"triangle"}),
 }
 # Part labels of a multi-part question: "a)", "(b)", "(ii)".
-_PART_LABEL = re.compile(r"(?<![\w(])\(?(?:[a-h]|i{1,3}|iv|vi{0,3})\)", re.IGNORECASE)
+_PART_LABEL = re.compile(rf"(?<![\w(])\(?(?:{PART_NAMES})\)", re.IGNORECASE)
 _WORD = re.compile(r"[^\W\d_]+(?:['\u2019][^\W\d_]+)?")
 # A letter set to a value is a given's name: "r = 5", "a: 3".
 _NAMED_VALUE = re.compile(r"\s*[=:]")

@@ -33,10 +33,13 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.generic_closer import drop_generic_closer
+from app.modules.chat.working_numbers import half_last_place
 from app.modules.turn_reading.question_kinds import asks_reasoning
 from app.services.closing_summary import is_one_line_summary
 from app.services.md_fence_scan import iter_fences
+from app.services.question_parts import PART_LETTER
 from app.services.text_normalize import straighten_apostrophes
+from app.services.workout import ANSWER
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -72,10 +75,10 @@ _EVERYWHERE = frozenset({0.0, 1.0, 2.0, 10.0})
 # A part's label at a piece's start: "**a) Initial velocity**", "**(c) Time to stop**",
 # "**Part (b): …", "### (c) …".
 _PART_LABEL = re.compile(
-    r"^\s*(?:#{1,4}\s+)?(?:\*\*)?\s*(?:part\s+)?\(?(?P<letter>[a-h])\)(?=[\s.:*])", re.I
+    rf"^\s*(?:#{{1,4}}\s+)?(?:\*\*)?\s*(?:part\s+)?\(?(?P<letter>{PART_LETTER})\)(?=[\s.:*])", re.I
 )
 # A part's letter in the layout's own headings: "**(a) Initial velocity**", "**Answer (b)**".
-_LAYOUT_LETTER = re.compile(r"\*\*(?:Answer\s+)?\((?P<letter>[a-h])\)")
+_LAYOUT_LETTER = re.compile(rf"\*\*(?:{ANSWER}\s+)?\((?P<letter>{PART_LETTER})\)")
 # A piece that only heads or introduces what follows it: "**Part (b): Greatest
 # acceleration**", "### Calculation details", "Here are the solutions:". A bold sentence
 # ("**The wheel turns at 0.79 rad/s.**") states something, as ``worked_lead`` reads it.
@@ -124,7 +127,7 @@ class _Held:
         value = float(written)
         if abs(value) in _EVERYWHERE:
             return True
-        step = 0.5 * 10 ** -len(written.partition(".")[2])
+        step = half_last_place(len(written.partition(".")[2]))
         return any(abs(value - held) <= max(step, 0.005 * abs(held)) for held in self._values)
 
 
