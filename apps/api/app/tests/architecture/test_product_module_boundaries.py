@@ -44,8 +44,9 @@ def test_physics_runtime_code_has_one_owner() -> None:
 
 def test_math_runtime_code_has_one_owner() -> None:
     module_root = APP_ROOT / "modules" / "math"
-    expected = {"fence.py", "school.py", "sympy_warmup.py", "tool.py"}
+    expected = {"fence.py", "sympy_tool.py", "sympy_warmup.py"}
     assert expected <= {path.name for path in module_root.glob("*.py")}
+    assert (module_root / "solve" / "school_ops.py").is_file()
     assert (module_root / "match").is_dir()
     assert (module_root / "tools").is_dir()
     assert (module_root / "solve").is_dir()

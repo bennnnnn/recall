@@ -29,7 +29,6 @@ from sympy import (
 )
 from sympy.ntheory.modular import solve_congruence
 
-from app.modules.math.school import _format_school_number, _imaginary_unit_to_sympy, _progression
 from app.modules.math.solve import (
     SolveServiceError,
     definite_integral,
@@ -37,6 +36,11 @@ from app.modules.math.solve import (
     parse_expression,
 )
 from app.modules.math.solve.calculus import _parse_infinity_aware_point
+from app.modules.math.solve.school_ops import (
+    _format_school_number,
+    _imaginary_unit_to_sympy,
+    _progression,
+)
 from app.services.school_rounding import format_places, round_figures, round_places, trim_zeros
 
 

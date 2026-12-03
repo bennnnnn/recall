@@ -7,9 +7,9 @@ from dataclasses import replace
 
 from app.core.config import Settings
 from app.modules.math import match as mtm
-from app.modules.math import school as math_school
 from app.modules.math.function_names import TRIG
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block

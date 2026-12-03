@@ -46,7 +46,7 @@ or fence behavior.
 | Detection | `modules/math/tools/prompt.py`, math matchers | `modules/physics/extract.py::needs_physics` | `services/subjects/dispatch.py::detect_subject` chooses one peer subject |
 | Intent | `modules/math/schemas/intent.py::MathIntent` | `modules/physics/schemas/intent.py::PhysicsIntent` | No shared subject enum |
 | Extraction | `modules/math/tools/extract.py` and math extractors | `modules/physics/extract.py` and physics extractors | Text/unit scanning primitives in `services/` |
-| Solving | `modules/math/solve/`, `modules/math/school.py` | `modules/physics/solver.py`, `modules/physics/solvers/` | `services/sympy_executor.py`, generic solve error |
+| Solving | `modules/math/solve/`, `modules/math/solve/school_ops.py` | `modules/physics/solver.py`, `modules/physics/solvers/` | `services/sympy_executor.py`, generic solve error |
 | Teaching data | Math `KeyStep`, arithmetic/fraction traces | Physics formula/substitution working and trajectories | Generic transport only |
 | Direct reply | `modules/math/tools/direct*.py` | `modules/physics/direct.py` | `maybe_direct_subject_reply` dispatch |
 | Prompt context | math prompt constants and `modules/math/tools/prompt.py` | `prompt_constants/physics.py`, `modules/physics/prompt.py` | `prompt_constants/solving.py` universal verification safety |

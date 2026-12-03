@@ -6,10 +6,10 @@ import re
 from dataclasses import replace
 
 from app.core.config import Settings
-from app.modules.math import school as math_school
 from app.modules.math.match.coordinate_vector import literal_math_tuples
 from app.modules.math.response_intent import strip_ask_frame
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import _exactly_n_numbers
