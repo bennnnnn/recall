@@ -277,6 +277,24 @@ _CHAT_PART_LEADS = frozenset(
 _DRAFT_SCOPE_WORDS = 8
 
 
+# Words that name taking something away, in any clause: "ok. also forget the thing about my
+# niece", "can u get rid of the info about my kid's school". Only a candidate: the turn's
+# forget read decides whether the line asks memory to drop something
+# (``chat.decision.forget_read``); a line with none of them asks it nothing and waits for
+# nothing. A few other languages' forms of "forget" too.
+_REMOVAL_WORDS = re.compile(
+    r"\b(?:forget|delet\w*|eras\w*|remov\w*|wipe\w*|get rid|unsave|"
+    r"stop (?:keeping|saving|remembering)|(?:don'?t|do not) keep|"
+    r"olvid\w*|oubli\w*|esquec\w*|vergiss\w*)\b",
+    re.IGNORECASE,
+)
+
+
+def names_a_removal(text: str) -> bool:
+    """The line names taking something away (forget, delete, erase, get rid of …)."""
+    return bool(_REMOVAL_WORDS.search(_fold_quotes(text)))
+
+
 def is_explicit_memory_command(text: str) -> bool:
     """True when the user asked memory to remember, forget, mute or reset in this turn."""
     lowered = _fold_quotes(text)
