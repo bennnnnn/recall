@@ -18,6 +18,7 @@ import type { EdgeInsets } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
+import { ShutterProgressRing } from "@/features/scanner/components/ShutterProgressRing";
 import { ShutterSubjectDisc } from "@/features/scanner/components/ScannerSubjectMark";
 import { ScannerSubjectSwitcher } from "@/features/scanner/components/ScannerSubjectSwitcher";
 import { IconSize } from "@/ui/icons/sizes";
@@ -34,6 +35,10 @@ import { Space } from "@/lib/theme/space";
 import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
+
+/** The glassy side controls' disc, and the slot each sits in beside the shutter. */
+const SIDE_CONTROL_PX = 52;
+const SIDE_SLOT_PX = 72;
 
 type Props = {
   insets: EdgeInsets;
@@ -166,7 +171,7 @@ export function MathScannerChrome({
           <ScannerSubjectSwitcher value={subject} onChange={onSubjectChange} />
           <View style={s.controls}>
             <GHPressable
-              style={s.photosBtn}
+              style={[s.sideControl, s.photosControl, busy ? s.dimmed : null]}
               onPress={onOpenPhotos}
               onLongPress={onOpenFiles}
               disabled={busy}
@@ -201,8 +206,8 @@ export function MathScannerChrome({
                 style={[s.shutter, shutterStyle, cameraReady ? null : s.dimmed]}
                 testID={`math-scanner-shutter-${camera}`}
               >
-                {/* The mark shows from the first frame; a starting camera only dims the shutter. */}
-                {capturing ? <ActivityIndicator color={theme.text} /> : <ShutterSubjectDisc subject={subject} />}
+                {/* The mark shows from the first frame; a shot in flight turns the rim around it. */}
+                <ShutterSubjectDisc subject={subject} />{capturing ? <ShutterProgressRing /> : null}
               </Animated.View>
             </GHPressable>
             <View style={s.sideSlot}>
@@ -315,15 +320,9 @@ function makeStyles(theme: Theme) {
       paddingHorizontal: Space.md,
       marginTop: Space.sm,
     },
-    photosBtn: {
-      width: 72,
-      height: SCANNER_TOP_CONTROL_PX,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     sideControl: {
-      width: 52,
-      height: 52,
+      width: SIDE_CONTROL_PX,
+      height: SIDE_CONTROL_PX,
       borderRadius: Radius.full,
       alignItems: "center",
       justifyContent: "center",
@@ -331,9 +330,13 @@ function makeStyles(theme: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: withAlpha(theme.onMedia, 0.24),
     },
+    // The torch's glassy disc, centred in the torch's 72 pt slot on the other side.
+    photosControl: {
+      marginHorizontal: (SIDE_SLOT_PX - SIDE_CONTROL_PX) / 2,
+    },
     sideSlot: {
-      width: 72,
-      height: 52,
+      width: SIDE_SLOT_PX,
+      height: SIDE_CONTROL_PX,
       alignItems: "center",
       justifyContent: "center",
     },
