@@ -46,8 +46,8 @@ _WRAPPERS = frozenset(
 # Commands that space or size, and the bracket commands that only size a bracket.
 _SPACES = {",": " ", ";": " ", ":": " ", " ": " ", "!": "", "quad": " ", "qquad": " "}
 _DROPPED = frozenset({"left", "right", "big", "Big", "bigg", "Bigg", "displaystyle"})
-# Every Greek letter by its command: the one table of them (follow-up questions read them
-# all). Reading a question, the readers take the letters in ``_READ_GREEK`` below.
+# Every Greek letter by its command, as its glyph: the one command-to-glyph table (follow-up
+# questions read them all). Reading a question, the readers take those in ``_READ_GREEK``.
 GREEK_LETTERS = dict(
     zip(
         (

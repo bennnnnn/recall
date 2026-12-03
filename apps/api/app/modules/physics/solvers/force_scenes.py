@@ -79,7 +79,8 @@ def _tip(vector: SimulationVector) -> tuple[float, float]:
 
 
 # The Atwood machine's pulley: the rig drawn with no numbers (``force_rigs``) and the solved
-# scene hang their masses from the same wheel.
+# scene hang their masses from the same wheel. The scene's masses start at its reach of 3.0,
+# 0.55 below this axle; move one and move the other.
 ATWOOD_WHEEL = 0.5
 ATWOOD_AXLE = 3.55
 
