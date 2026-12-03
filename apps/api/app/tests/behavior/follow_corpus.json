@@ -1593,5 +1593,65 @@
    ]
   ],
   "holdout": true
+ },
+ {
+  "id": "practice-01",
+  "follow": "practice",
+  "prompt": "give me a similar one to practise",
+  "history": [
+   [
+    "user",
+    "A car moving at 20 m/s brakes uniformly to a stop in 4.0 s. How far does it travel while braking?"
+   ],
+   [
+    "assistant",
+    "s = ½(20 + 0)(4) = 40 m.\n\n**Answer**: 40 m"
+   ]
+  ]
+ },
+ {
+  "id": "practice-02",
+  "follow": "practice",
+  "prompt": "can i get another one to try",
+  "history": [
+   [
+    "user",
+    "Solve 3x + 7 = 22"
+   ],
+   [
+    "assistant",
+    "3x = 15, so x = 5."
+   ]
+  ]
+ },
+ {
+  "id": "practice-03",
+  "follow": "practice",
+  "prompt": "one more like that pls",
+  "history": [
+   [
+    "user",
+    "How many moles are in 36 g of water?"
+   ],
+   [
+    "assistant",
+    "n = 36 / 18.015 = 2.0 mol"
+   ]
+  ]
+ },
+ {
+  "id": "practice-04",
+  "follow": "practice",
+  "prompt": "give me a harder one",
+  "history": [
+   [
+    "user",
+    "Factor x^2 + 5x + 6"
+   ],
+   [
+    "assistant",
+    "(x + 2)(x + 3)"
+   ]
+  ]
  }
 ]
