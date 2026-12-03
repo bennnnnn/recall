@@ -1,0 +1,77 @@
+"""A working that stops on a sum gets the row that reaches its card (``evaluated_end``)."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chat.evaluated_end import evaluated_ends
+from app.modules.chat.rounded_end import rounded_ends
+
+
+def _reply(line: str, card: str) -> str:
+    return (
+        f"**Substitution**  \n${line}$\n\n**Answer**\n\n```answer\nverified: false\n{card}\n```\n"
+    )
+
+
+@pytest.mark.parametrize(
+    ("line", "card", "row"),
+    [
+        # Physics w03 (2026-12-02): the root left unworked over its card.
+        (r"v_a = \sqrt{784}", r"v_a = 28\,\mathrm{m/s}", r"$v_a = 28\,\mathrm{m/s}$"),
+        # Maths t05: the sine rule's value, then the card's rounding.
+        (
+            r"b = \frac{10 \sin 60^\circ}{\sin 40^\circ}",
+            r"\approx 13.47",
+            r"$b = 13.47296 \approx 13.47$",
+        ),
+        (
+            r"v_b = \sqrt{294}",
+            r"v_b = 17.15\,\mathrm{m/s}",
+            r"$v_b = 17.14643\,\mathrm{m/s} \approx 17.15\,\mathrm{m/s}$",
+        ),
+    ],
+)
+def test_evaluated_end_adds_the_row_that_reaches_the_card(line: str, card: str, row: str) -> None:
+    out = rounded_ends(evaluated_ends(_reply(line, card)))
+    assert f"${line}$  \n{row}\n\n**Answer**" in out
+
+
+def test_evaluated_end_follows_each_named_value_of_a_card() -> None:
+    # Maths c01: the midpoint's two coordinates, each left as a fraction.
+    text = (
+        "$x_m = \\frac{2}{2}$  \n$y_m = \\frac{-2}{2}$\n\n**Answer (b)**\n\n```answer\n"
+        "verified: false\nx_m = 1\\,\\mathrm{units},\\quad y_m = -1\\,\\mathrm{units}\n```\n"
+    )
+    out = evaluated_ends(text)
+    assert "$x_m = \\frac{2}{2}$  \n$x_m = 1\\,\\mathrm{units}$  \n$y_m" in out
+    assert "$y_m = \\frac{-2}{2}$  \n$y_m = -1\\,\\mathrm{units}$\n\n" in out
+
+
+@pytest.mark.parametrize(
+    ("line", "card"),
+    [
+        (r"v = \sqrt{900}", r"v = 28\,\mathrm{m/s}"),  # another value: not this pass's
+        (r"v = 28", r"v = 28\,\mathrm{m/s}"),  # already a number
+        (r"F = ma", r"F = 20\,\mathrm{N}"),  # letters
+        (r"x = \frac{1}{3}", r"\frac{1}{3}"),  # an exact card
+    ],
+)
+def test_evaluated_end_leaves_other_lines(line: str, card: str) -> None:
+    text = _reply(line, card)
+    assert evaluated_ends(text) == text
+
+
+def test_evaluated_end_keeps_a_maths_exact_form_as_the_last_line() -> None:
+    text = _reply(r"c = \sqrt{34}", r"c \approx 5.83")
+    assert evaluated_ends(text, exact_forms_end=True) == text
+    whole = _reply(r"c = \sqrt{784}", r"c = 28")
+    assert "$c = 28$" in evaluated_ends(whole, exact_forms_end=True)
+
+
+def test_evaluated_end_needs_the_line_to_be_maths_alone() -> None:
+    text = (
+        "The speed is $v = \\sqrt{784}$ at the bottom.\n\n**Answer**\n\n```answer\n"
+        "verified: false\nv = 28\\,\\mathrm{m/s}\n```\n"
+    )
+    assert evaluated_ends(text) == text

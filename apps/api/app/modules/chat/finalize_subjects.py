@@ -18,6 +18,7 @@ from concurrent.futures.process import BrokenProcessPool
 from typing import TYPE_CHECKING
 
 from app.core import sympy_executor
+from app.modules.chat.maths_marks import unglued_fence_closers
 from app.modules.chat.simulation_fences import drop_open_fences, strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
 from app.modules.chat.working_check import is_worked_solution
@@ -99,8 +100,10 @@ def prepare_model_reply(state: FinalizeState) -> str:
         return state.text
     # Left open, the model's own scene or structure is never the server's, on any turn: read
     # before its spelling is normalized, which takes a quoted fence out of its quote.
+    # A closer written at the end of a fence's last line closes it (``maths_marks``).
     text = drop_open_fences(
-        strip_forged_verified_markers(state.text), (*SERVER_DRAWN_LANGS, *STRUCTURE_LANGS)
+        strip_forged_verified_markers(unglued_fence_closers(state.text)),
+        (*SERVER_DRAWN_LANGS, *STRUCTURE_LANGS),
     )
     text = normalize_owned_fences(text)
     text = strip_verification_claims(text, card_turn=_may_show_a_card(state))

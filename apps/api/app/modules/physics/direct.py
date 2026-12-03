@@ -230,7 +230,7 @@ def format_direct_physics_working(verified: VerifiedPhysicsBlock) -> str | None:
             find=(
                 math_line(
                     find_symbol,
-                    asked_meaning(operation, find_symbol, _answer_unit(verified.canonical_answer)),
+                    _required(operation, find_symbol, verified.canonical_answer, params),
                 ),
             ),
             formula=tuple(law_rows),
@@ -270,6 +270,23 @@ def _solver_fences(verified: VerifiedPhysicsBlock) -> list[dict[str, Any]]:
         if fence is not None and fence not in fences:
             fences.append(fence)
     return fences
+
+
+def _required(
+    operation: str, symbol: str, answer: str | None, params: dict[str, float]
+) -> str | None:
+    """What the asked quantity is called on **Required**: a straight-line motion's distance
+    is "distance" when the question asks the path's length (``distance_path``, which the
+    solve itself works to: "how far does it travel"), never "displacement" under a part
+    titled Distance (physics round, 2026-12-02)."""
+    meaning = asked_meaning(operation, symbol, _answer_unit(answer))
+    if (
+        meaning == "displacement"
+        and operation == "suvat_distance"
+        and params.get("distance_path", 1.0)
+    ):
+        return "distance"
+    return meaning
 
 
 def _answer_unit(answer: str | None) -> str | None:
@@ -316,7 +333,7 @@ def _format_parts(
                 required=(
                     math_line(
                         part.symbol,
-                        asked_meaning(part.op, part.symbol, _answer_unit(part.answer)),
+                        _required(part.op, part.symbol, part.answer, intent.physics_params or {}),
                     ),
                 ),
             )

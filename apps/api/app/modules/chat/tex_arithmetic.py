@@ -79,9 +79,10 @@ _UNIT_WORDS = frozenset(
     }
 )
 # sin 75°, \sin(60^\circ): a sine of degrees, the one function of an angle working writes.
-_TRIG_DEGREES = re.compile(
-    r"\\(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*(?:°|\^\s*\{?\s*\\circ\s*\}?)\s*\)?"
-)
+# Its braces and brackets are its own only in pairs: "\frac{10 \sin 60^\circ}{…}" keeps the
+# fraction's brace (maths round t05, 2026-12-02), "(2 \sin 30°)" its bracket.
+_DEGREES = r"(-?\d+(?:\.\d+)?)\s*(?:°|\^\s*(?:\{\s*\\circ\s*\}|\\circ))"
+_TRIG_DEGREES = re.compile(rf"\\(sin|cos|tan)\s*(?:\(\s*{_DEGREES}\s*\)|{_DEGREES})")
 # The names a plain side may call, longest first: "sind" is a sine of degrees, "rsin" one
 # of radians; "lgx" a log with no base written (base 10, or e: ``log_readings``).
 # "asind" … "ratan" are an inverse sine … tangent in degrees or radians: no reading of a
@@ -125,7 +126,7 @@ def plain_arithmetic(tex: str) -> str | None:
         return None
     text = tex.replace("\\left", "").replace("\\right", "")
     text = _SCIENTIFIC.sub(lambda m: f"({m[1]}e{m[2] or m[3]})", text)
-    text = _TRIG_DEGREES.sub(r" \1d(\2)", text)
+    text = _TRIG_DEGREES.sub(lambda m: f" {m[1]}d({m[2] or m[3]})", text)
     text = _named_functions(text)
     text = re.sub(r"\\pi(?![A-Za-z])", " pi ", text)
     text = _TEXT_WORD.sub(lambda m: m.group(0) if _is_unit(m.group(0)) else "#", text)
