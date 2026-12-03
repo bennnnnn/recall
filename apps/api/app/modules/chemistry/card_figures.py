@@ -74,7 +74,8 @@ _SHARE = "dimensionless"
 
 
 # A value named as a change before it: "ΔT = 6.5 °C", "a ΔT of 6.5 °C".
-_DELTA_NAMED = re.compile(r"(?:Δ|\\Delta\s*)\w*\s*(?:=|:|of|is)?\s*$")
+# Possessive: every run gives nothing back, so no tail of spaces backtracks (CI's ReDoS check).
+_DELTA_NAMED = re.compile(r"(?:Δ|\\Delta)\s*+\w*+\s*+(?:(?:=|:|of|is)\s*+)?$")
 
 
 def _a_change(before: str) -> bool:
