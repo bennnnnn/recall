@@ -9,8 +9,9 @@ Each card is held here, after the reply's own repair (``quiz_cards``):
 
 - The server's answer to its question (``quiz_check``), when it has one of the options' kind:
   the card keeps its key when that is the server's option; a key on another option moves to
-  it only when the card's working, its second thoughts cut, reaches that option, and
-  otherwise the card goes, as it does when no option, or more than one, is the server's.
+  it when the card's working, its second thoughts cut, reaches that option, stays when that
+  working reaches its own key (two readings: the server's value never overrides working),
+  and otherwise the card goes, as it does when no option, or more than one, is the server's.
 - With no such answer, a card that still thinks aloud, or whose working ends on a value that
   is none of its options (``quiz_arithmetic.working_misses``), goes.
 - The options of a card that stands are shuffled, the key following its option: the same
@@ -54,10 +55,14 @@ _NAMES_OTHERS = re.compile(
     r"выше|перечисленн|yukarıdaki|hepsi|hiçbiri|उपरोक्त|ከላይ",
     re.IGNORECASE,
 )
-# Its options named by letter: "option B", "(C)", "B)".
-_BY_LETTER = re.compile(r"\b(?:option|choice|answer)\s*\(?[A-H]\)?(?![\w'])|\([A-H]\)")
-# A label that counts: "Exercise 2", "Question 10", "Ejercicio 3".
-_COUNTED = re.compile(r"^(?P<stem>.*\D)\s*(?P<number>\d{1,3})$")
+# Its options named by letter: "option B", "The correct answer is B.", "Answer: C", "(c)".
+_BY_LETTER = re.compile(
+    r"\b(?:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|\([A-H]\)|\b[A-H]\)",
+    re.IGNORECASE,
+)
+# A label that counts: "Exercise 2", "Question 10", "Ejercicio 3"; not "Question 1 of 3",
+# "Question 1/3", "Exercise 1.2" or "Q1".
+_COUNTED = re.compile(r"^(?P<stem>[^\d\s]+(?: [^\d\s]+)*)(?P<space>\s)(?P<number>\d{1,3})$")
 # Where a card that went stood, until the text around it is tidied.
 _GONE = "\x00quiz-gone\x00"
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+\S.*$")
@@ -111,12 +116,18 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
         return None
     if right == card["answer"] and not doubts:
         return card
-    # Its working, its second thoughts cut, must reach the server's option to keep it.
+    # Its working, its second thoughts cut, reaching the server's option moves the key there.
     before = DOUBT.split(explanation, maxsplit=1)[0]
     before = _ABOUT_THE_CARD.split(before, maxsplit=1)[0].strip().rstrip(",;:(")
-    if not before or reached_option(before, options) != right:
-        return None
-    return {**card, "answer": right, "explanation": before}
+    reached = reached_option(before, options) if before else None
+    if reached == right:
+        return {**card, "answer": right, "explanation": before}
+    if reached == card["answer"] and not doubts:
+        # Working that reaches its own key, against a solver's reading of the question that
+        # reaches another option: two readings, and the server's value is never stamped
+        # over working it contradicts. The card stands as written.
+        return card
+    return None
 
 
 def shuffled(card: dict[str, Any]) -> dict[str, Any]:
@@ -140,7 +151,7 @@ def counted_labels(replies: Iterable[str]) -> dict[str, int]:
         for card in practice_cards(reply):
             found = _COUNTED.match(card.label)
             if found:
-                stem = found["stem"].strip().casefold()
+                stem = found["stem"].casefold()
                 highest[stem] = max(highest.get(stem, 0), int(found["number"]))
     return highest
 
@@ -150,10 +161,10 @@ def _relabelled(card: dict[str, Any], counted: dict[str, int]) -> dict[str, Any]
     found = _COUNTED.match(label.strip()) if isinstance(label, str) else None
     if found is None:
         return card
-    stem = found["stem"].strip()
+    stem = found["stem"]
     number = counted.get(stem.casefold(), 0) + 1
     counted[stem.casefold()] = number
-    return {**card, "label": f"{stem} {number}"}
+    return {**card, "label": f"{stem}{found['space']}{number}"}
 
 
 def _tidied(text: str) -> str:
@@ -173,8 +184,10 @@ def _tidied(text: str) -> str:
                 if after is None or _HEADING.match(after):
                     continue
         kept.append(line)
-    tidy = "\n".join(line for line in kept if line.strip() != _GONE)
-    return re.sub(r"\n{3,}", "\n\n", tidy).strip() + ("\n" if text.endswith("\n") else "")
+    tidy = "\n".join(kept)
+    # Only the blank lines around a card that went close up: a fenced code block's stay.
+    tidy = re.sub(rf"\n*{re.escape(_GONE)}\n*", "\n\n", tidy)
+    return tidy.strip("\n") + ("\n" if text.endswith("\n") else "")
 
 
 def held_cards(

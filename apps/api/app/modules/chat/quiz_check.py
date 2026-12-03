@@ -2,8 +2,9 @@
 
 A card's question is a problem like any the user types: the checked solvers read it, in the
 SymPy pool, beside one another (``services.subjects.dispatch``), with no model asked to read
-what they cannot (a solve here writes nothing down: ``math_llm_extract_enabled`` is off for
-it). What they answer is compared with the card's options (``quiz_values``) and the card held
+what they cannot (``math_llm_extract_enabled`` is off for it; with ``formal_reader_enabled``
+off, maths still asks its word-problem reader). A solve answering only a step of the question
+judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``) and the card held
 to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
 card whose solve is not in by then is held to its own working alone. A lesson card on
 Python, history or a word is read by no solver and costs only that reading.
@@ -20,6 +21,8 @@ from app.core.readings import reads_aside
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
+from app.modules.chat.turn_prep.reading import plan_of
+from app.modules.chat.whole_question import answers_with
 from app.services.subjects.dispatch import build_subject_augmentation
 
 if TYPE_CHECKING:
@@ -47,10 +50,18 @@ async def _server_verdict(
     card: dict[str, Any], question: str, settings: Settings
 ) -> Verdict | None:
     """The server's word on one card, or None when no solver checked its question."""
+    if plan_of(question, settings).multi:
+        # "Solve 2x + 1 = 7. What is x squared?" asks two things; the solve answers the
+        # first (review of #2745).
+        return None
     with reads_aside():
         found = await build_subject_augmentation(question, settings, pair=False)
     solved = found.verified
     if solved is None or solved.question_parts or not solved.canonical_answer:
+        return None
+    # The solve answers the whole question, never a step of it: "Solve 2x + 1 = 7. What is x
+    # squared?" solves to x = 3, which is not what the card asks (review of #2745).
+    if not answers_with(question, solved):
         return None
     options = [str(option) for option in card.get("options") or []]
     return verdict(solved.canonical_answer, options)

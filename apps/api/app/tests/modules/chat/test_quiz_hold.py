@@ -302,3 +302,141 @@ def _settings() -> Any:
     from app.core.config import get_settings
 
     return get_settings().model_copy(update={"quiz_check_wait_seconds": 30.0})
+
+
+# Review of #2745: what the server's reading, the card's words and the reply around it may not
+# be made to say.
+
+
+async def test_a_solve_of_part_of_the_question_judges_nothing() -> None:
+    two_asks = {
+        "question": "Solve 2x + 1 = 7. What is x squared?",
+        "options": ["9", "3", "6", "4"],
+        "answer": 0,
+        "explanation": "x = 3, so x squared is 9.",
+    }
+    falling = {
+        "question": "A ball is dropped from rest. What is its velocity after 2 s? (g = 9.8 m/s^2)",
+        "options": ["19.6 m/s", "9.8 m/s", "4.9 m/s", "39.2 m/s"],
+        "answer": 0,
+        "explanation": "v = 9.8 × 2 = 19.6 m/s",
+    }
+    derivative = {
+        "question": "Find the derivative of $3x^2 + 2x$",
+        "options": ["6x + 2", "6x - 2", "6x", "3x + 2"],
+        "answer": 0,
+        "explanation": "Power rule.",
+    }
+    assert await server_verdicts([two_asks, falling, derivative], _settings()) == [None] * 3
+
+
+async def test_a_systems_values_go_name_by_name() -> None:
+    card = {
+        "question": "Solve the system $x + y = 7$ and $x - y = -1$",
+        "options": ["x = 3, y = 4", "x = 4, y = 3", "x = 2, y = 5", "x = 5, y = 2"],
+        "answer": 0,
+        "explanation": "Adding gives 2x = 6.",
+    }
+    assert await server_verdicts([card], _settings()) == [Verdict(0)]
+
+
+def test_working_that_reaches_its_own_key_stands_against_another_reading() -> None:
+    # The solver read "the larger root of x² - 5x + 6 = 0" as 2; the card worked out 3.
+    card = {
+        "question": "What is the larger root of $x^2 - 5x + 6 = 0$?",
+        "options": ["2", "3", "5", "6"],
+        "answer": 1,
+        "explanation": "(x - 2)(x - 3) = 0, so the roots are 2 and 3; the larger is 3.",
+    }
+    assert judged(card, Verdict(0)) == card
+
+
+def test_a_stated_answer_that_rules_out_a_distractor_keeps_its_key() -> None:
+    card = {
+        **_IRON,
+        "answer": 0,
+        "explanation": "0.150 mol × 88.0 = 13.2 g. Wait, the correct answer is 13.2 g, not 17.6 g.",
+    }
+    [fixed] = _cards(repair_quiz_fences(_reply(card)))
+    assert fixed["options"][fixed["answer"]] == "13.2 g FeS"
+
+
+def test_advice_to_check_again_is_no_second_thought() -> None:
+    card = {
+        "question": "Solve $2x + 1 = 7$",
+        "options": ["x = 3", "x = 4", "x = 2", "x = 6"],
+        "answer": 0,
+        "explanation": "2x = 6 so x = 3. Plug it back in to check it again: 2(3) + 1 = 7.",
+    }
+    assert judged(card, None) == card
+    assert judged(card, Verdict(0)) == card
+
+
+def test_options_the_working_cannot_read_whole_judge_nothing() -> None:
+    card = {
+        "question": "How many grams in 2 kg?",
+        "options": ["1,000", "2,000", "500", "1,500"],
+        "answer": 1,
+        "explanation": "2 × 1000 = 2000",
+    }
+    assert judged(card, None) == card
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    ["The correct answer is B.", "Answer: C", "(b) is right.", "B) holds."],
+)
+def test_an_explanation_naming_an_option_by_letter_any_way_keeps_the_order(
+    explanation: str,
+) -> None:
+    card = {**_numbered(3), "explanation": explanation}
+    assert shuffled(card) == card
+
+
+@pytest.mark.parametrize("label", ["Question 1 of 3", "Question 1/3", "Exercise 1.2", "Q1"])
+def test_a_label_that_does_not_count_is_left_as_written(label: str) -> None:
+    earlier = [_reply({**_numbered(2), "label": "Question 2"})]
+    card = {**_numbered(4), "label": label}
+    [held] = practice_cards(held_cards(_reply(card), [None], earlier=earlier))
+    assert held.label == label
+
+
+def test_a_dropped_card_leaves_a_code_blocks_blank_lines_alone() -> None:
+    code = "```python\ndef a():\n    pass\n\n\n\ndef b():\n    pass\n```"
+    held = held_cards(_reply(_WATER, lead=f"Two functions:\n\n{code}"), [None])
+    assert code in held
+    assert "```quiz" not in held
+
+
+async def test_the_pass_holds_the_cards_in_the_reply_language() -> None:
+    from types import SimpleNamespace
+
+    from app.modules.chat.quiz_check import hold_quiz_cards
+
+    earlier = SimpleNamespace(role="assistant", content=_reply(_numbered(2)), id="earlier")
+    redone = SimpleNamespace(role="assistant", content=_reply(_numbered(5)), id="redone")
+
+    def state(text: str, *, enabled: bool = True, cancelled: bool = False) -> Any:
+        return SimpleNamespace(
+            text=text,
+            was_cancelled=cancelled,
+            settings=_settings().model_copy(update={"quiz_check_enabled": enabled}),
+            ctx=SimpleNamespace(
+                user=SimpleNamespace(locale="es"),
+                user_message_content="dame otro",
+                recent_messages=[earlier, redone],
+                regenerate_backup=SimpleNamespace(message_id="redone"),
+            ),
+        )
+
+    # The regenerated reply is no earlier card: the new one counts on from the one before it.
+    [card] = practice_cards(await hold_quiz_cards(state(_reply(_numbered(3)))))
+    assert card.label == "Exercise 2"
+    # A card that goes says so in the reply's language; a stopped reply is left alone.
+    assert LEFT_OUT["es"] in await hold_quiz_cards(state(_reply(_WATER), enabled=False))
+    assert await hold_quiz_cards(state(_reply(_WATER), cancelled=True)) == _reply(_WATER)
+
+
+def test_a_card_whose_only_doubt_is_check_again_goes() -> None:
+    card = {**_numbered(2), "explanation": "2 + 2 = 4... check again: 2 + 2 = 5."}
+    assert judged(card, None) is None

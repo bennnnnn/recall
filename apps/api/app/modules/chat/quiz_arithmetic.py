@@ -23,6 +23,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
+from app.modules.chat.quiz_values import read_value
 from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -118,14 +119,14 @@ def working_misses(card: dict[str, Any]) -> bool:
     # Its last word, and right: a step, or a slip the card mends, is no contradiction.
     if tail is None or after[tail.end() :].strip(" $.\n") or not _close(value, result["number"]):
         return False
+
     unit = _unit_after(after)
-    numbers = [_OPTION_NUMBER.search(option) for option in options]
-    if any(
-        number is None or _unit_after(option[number.end() :]) != unit
-        for number, option in zip(numbers, options, strict=True)
-    ):
+    # Each option read whole ("1,000", "\\frac{22}{5}", "4π" are no first digit run), one
+    # value in the working's unit, or the card is not judged (review of #2745).
+    values = [read_value(option) for option in options]
+    if any(read is None or len(read.numbers) != 1 or read.unit != unit for read in values):
         return False
-    return not any(number is not None and _close(value, number[0]) for number in numbers)
+    return not any(read is not None and _close(value, read.written[0]) for read in values)
 
 
 def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:

@@ -148,11 +148,12 @@ def last_reply_cards(messages: Sequence[Any] | None) -> list[PracticeCard]:
 # Where the model corrects itself: everything from here is thinking aloud. Not "actually"
 # ("it actually doubles"), a bare "wait" ("wait 2 s"), "Hmm" or "Hold on", which teach.
 # "check again:" and "re-calculate" too: "≈ 0.68 V... check again: …" ended a card keyed to
-# 1.84 V (live, 2026-12-03).
+# 1.84 V (live, 2026-12-03). Not advice: "plug it back in to check it again" teaches.
 DOUBT = re.compile(
     r"\bwait(?=\s*[,.!\u2014\u2013-])|\blet me (?:re-?(?:calc\w*|check|do|think|compute)|"
     r"double-check)\b|\blet's (?:re-?|double-)(?:check|calc\w*)\b|\bi made an? (?:mistake|error)\b|"
-    r"\bcorrection:|\bcheck(?:ing)? (?:it |this |that )?again\b",
+    r"\bcorrection:|\b(?:let me|let's|let us) check (?:it |this |that )?again\b|"
+    r"\bcheck(?:ing)? again\s*:",
     re.IGNORECASE,
 )
 # "Correct answer is 1.0 L", "The correct option is 13.2 g", "The answer is (A)", "Answer: 1.0 L" —
@@ -200,7 +201,7 @@ def _concluded(explanation: str, options: list[str]) -> int | None:
         return None
     said = last[stated[-1].start() :]
     named = set(_named(said, options))
-    if not named and (reached := reached_option(said, options)) is not None:
+    if not named and (reached := reached_option(said, options, first=True)) is not None:
         # By its value: "the correct option is 13.2 g" names "13.2 g FeS".
         named = {reached}
     return named.pop() if len(named) == 1 else None
