@@ -21,7 +21,14 @@ _PRIOR = (("user", "A 10 kg block slides 5 m down a 30° slope ..."), ("assistan
 
 @pytest.mark.parametrize(
     "query",
-    ["explain that", "I don't get why it works", "can you explain step 2 again?", "I'm in grade 9"],
+    [
+        "explain that",
+        "I don't get why it works",
+        "can you explain step 2 again?",
+        "I'm in grade 9",
+        "I'm in 9th grade",
+        "explain the 2nd step",
+    ],
 )
 def test_worked_values_hint_gives_the_replys_values_with_their_meanings(query: str) -> None:
     hint = worked_values_hint(query, _PRIOR)
@@ -74,3 +81,9 @@ def test_message_notes_put_the_values_before_the_say_it_again_note() -> None:
         n.startswith("Your last reply worked")
         for n in message_notes("what if it is 5 kg?", exchange, user)
     )
+
+
+def test_worked_values_hint_keeps_a_fractions_braces() -> None:
+    reply = _REPLY.replace("5.66\\,\\mathrm{m/s}", "x = \\frac{-3 \\pm \\sqrt{17}}{4}")
+    hint = worked_values_hint("explain that", (("assistant", reply),))
+    assert hint is not None and "x = \\frac{-3 \\pm \\sqrt{17}}{4}" in hint

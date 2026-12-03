@@ -38,7 +38,10 @@ _GROUPED_PARTS = re.compile(r";\s*")
 _WHERE_PARTS = re.compile(r",\s*(?=\$[^$\n]+\$\s*=)")
 _SYMBOL = re.compile(r"\$([^$\n]+)\$")
 _UNIT_WRAP = re.compile(r"\\(?:mathrm|text|textrm|rm|operatorname)\s*\{([^{}]*)\}")
+_ONE_CHARACTER_GROUP = re.compile(r"(?<=[_^])\{([^{}])\}")
 _SPACES = re.compile(r"\\[,;:! ]|~")
+# "9th grade", "the 2nd step": an ordinal is no unit (review of #2714).
+_ORDINALS = frozenset({"st", "nd", "rd", "th"})
 _MOST_VALUES = 12
 _MOST_CHARS = 120
 
@@ -46,7 +49,9 @@ _MOST_CHARS = 120
 def _plain(tex: str) -> str:
     """A value as a student reads it: units unwrapped, TeX spacing gone."""
     text = _SPACES.sub(" ", _UNIT_WRAP.sub(r"\1", tex))
-    return re.sub(r"\s+", " ", text.replace("{", "").replace("}", "")).strip()
+    # Only a one-character group loses its braces (^{2}, _{0}); \frac{-3}{4} keeps them.
+    text = _ONE_CHARACTER_GROUP.sub(r"\1", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def _meanings(line: str) -> dict[str, str]:
@@ -98,7 +103,9 @@ def _answers(reply: str) -> list[str]:
 
 def _brings_a_value(query: str) -> bool:
     """The message states a value of its own: a number with its unit, or a name set to one."""
-    return "=" in query or any(quantity.unit for quantity in quantities(query))
+    return "=" in query or any(
+        quantity.unit and quantity.unit not in _ORDINALS for quantity in quantities(query)
+    )
 
 
 def worked_values_hint(query: str, prior: Sequence[tuple[str, str]]) -> str | None:
