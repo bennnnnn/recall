@@ -44,7 +44,7 @@ from app.modules.chat.working_check import (
     slip,
     wrong_steps,
 )
-from app.modules.chat.working_numbers import shown_like
+from app.modules.chat.working_numbers import rounds_to, shown_like
 from app.modules.chat.written_numbers import SIGNED_NUMBER, any_numbers
 from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.md_fence_scan import iter_fences
@@ -298,10 +298,8 @@ def _last_vector(above: str) -> list[float] | None:
     return None
 
 
-def _rounds_to(value: float, written: str) -> bool:
-    places = len(written.partition(".")[2])
-    return abs(abs(value) - float(written)) <= 0.5 * 10.0**-places * (1 + 1e-9) + 1e-12
-
+# A float's own noise in a component or size worked from a card's numbers.
+_NOISE = 1e-12
 
 # A moment's unit on a card: N·m, N m, Nm, N\cdot m, N·cm.
 _MOMENT_UNIT = re.compile(r"\bN\s*(?:·|⋅|\\cdot|\{\\cdot\}|\\,|\\ |\s)?\s*c?m\b")
@@ -382,7 +380,9 @@ def held_vector_sizes(text: str) -> str:
         numbers = [match for match in _CARD_NUMBER.finditer(plain) if not match["angle"]]
         count = len(components)
         listed = zip(components, numbers, strict=False)
-        if len(numbers) != count + 1 or not all(_rounds_to(c, m["number"]) for c, m in listed):
+        if len(numbers) != count + 1 or not all(
+            rounds_to(c, m["number"], signed=False, noise=_NOISE) for c, m in listed
+        ):
             continue
         # The size carries the components' unit: "12.30 m/s" after "-9.04 m/s, 8.70 m/s",
         # or after "(-9.04 î + 8.70 ĵ) m/s"; a number with no unit of theirs is no size.
@@ -399,7 +399,7 @@ def held_vector_sizes(text: str) -> str:
         shown = numbers[count]["number"]
         # Within the card's rounding of the size: 12.60 for 12.546 is a slip, not a rounding
         # (u4-11 again, round 2 of #2604: a 0.5% allowance let it stand).
-        if _rounds_to(size, shown):
+        if rounds_to(size, shown, signed=False, noise=_NOISE):
             continue
         at = answer.fence.body_start + body.rfind(value) + numbers[count].start()
         if text[at : at + len(shown)] != shown:

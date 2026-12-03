@@ -25,6 +25,7 @@ from app.modules.chat.tex_arithmetic import (
     math_statements,
     plain_arithmetic,
 )
+from app.modules.chat.working_numbers import half_last_place
 
 # An unknown: one letter, with a subscript ("I_1", "T_{2}", "x").
 _UNKNOWN = re.compile(r"(?<![\\A-Za-z])([A-Za-z])(?:_\{?([A-Za-z0-9]{1,3})\}?)?(?![A-Za-z{])")
@@ -179,7 +180,7 @@ def _holds(left: str, right: str, given: dict[str, float], places: dict[str, int
     for name, value in given.items():
         if places.get(name, 0) <= 0:
             continue
-        moved = _difference(left, right, {**given, name: value + 0.5 * 10.0 ** -places[name]})
+        moved = _difference(left, right, {**given, name: value + half_last_place(places[name])})
         if moved is None:
             return True
         slack += abs(moved - off)

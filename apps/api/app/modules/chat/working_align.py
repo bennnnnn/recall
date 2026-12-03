@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.working_numbers import rounds_to
 
 # A TeX token: a command, a number (its thousands commas with it), or one character.
 _TOKEN = re.compile(r"\\[A-Za-z]+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\\.|\S")
@@ -71,19 +72,14 @@ def pieces(left_tex: str, right_tex: str) -> list[Piece] | None:
         value = evaluate(plain)
         if value is None or NUMBER.fullmatch(number.replace(" ", "")) is None:
             return None
-        if NUMBER.fullmatch(tex.replace(" ", "")) and not _rounds_to(value, number):
+        if NUMBER.fullmatch(tex.replace(" ", "")) and not rounds_to(
+            value, number.replace(" ", "").replace(",", "")
+        ):
             # A number written as another number ("\\sqrt{50} \\approx \\sqrt{49}", 12/16 then
             # 2/3) is another form, held whole, never a piece (review, #2576).
             return None
         found.append(Piece(tex, number, start, end, value))
     return found if found and _faithful(left_tex, right_tex, found) else None
-
-
-def _rounds_to(value: float, number: str) -> bool:
-    """``number`` is ``value`` rounded to its own places: 14.34 for 14.339, never 49 for 50."""
-    digits = number.replace(" ", "").replace(",", "")
-    places = len(digits.partition(".")[2])
-    return abs(value - float(digits)) <= 0.5 * 10.0**-places * (1 + 1e-9)
 
 
 def _faithful(left_tex: str, right_tex: str, found: list[Piece]) -> bool:
