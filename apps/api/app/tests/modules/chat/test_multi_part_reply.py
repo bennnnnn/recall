@@ -17,8 +17,8 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat.finalize_parts import add_settings_card, attach_reply_picture
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_parts import add_settings_card, attach_reply_picture
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_intercepts import start_reply_picture
 from app.modules.chat.turn_outcome import TurnOutcome

@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.json_output import (
     JSON_INVALID_NOTE,
     JSON_OUTPUT_HINT,

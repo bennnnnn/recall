@@ -26,7 +26,7 @@ from app.services.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
     from app.modules.chat.decision.turn_decision import TurnDecision
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 OFFERS: dict[str, str] = {
     "en": "Want to try a similar problem?",

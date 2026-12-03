@@ -16,7 +16,7 @@ from app.modules.charts import read as chart_read
 from app.modules.charts.request import ChartPoint, ChartRequest
 from app.modules.chat import chart_turn
 from app.modules.chat.chart_turn import attach_chart, start_chart
-from app.modules.chat.finalize_passes import FINALIZE_PASSES, FinalizeState
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES, FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.tests.modules.chat.chat_test_support import turn_deps

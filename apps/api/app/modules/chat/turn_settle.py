@@ -21,7 +21,7 @@ from app.core import pool_liveness
 from app.core.config import Settings
 from app.models import model_catalog
 from app.modules.chat.context_window import estimate_tokens
-from app.modules.chat.finalize_registry import clear_pending_finalize
+from app.modules.chat.finalize.finalize_registry import clear_pending_finalize
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome, TurnUsage
 from app.modules.chat.turn_prep import StreamContext

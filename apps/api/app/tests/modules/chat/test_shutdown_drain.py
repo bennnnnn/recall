@@ -8,7 +8,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat import finalize_registry, shutdown_drain
+from app.modules.chat import shutdown_drain
+from app.modules.chat.finalize import finalize_registry
 
 
 @pytest.fixture(autouse=True)

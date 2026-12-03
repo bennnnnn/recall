@@ -51,7 +51,7 @@ from app.services.answer_check import Number, read_verified_value
 from app.services.school_rounding import round_places
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # What may close the line after its maths: a full stop or a comma.
 _CLOSING_MARK = re.compile(r"[ \t]*[.,]")

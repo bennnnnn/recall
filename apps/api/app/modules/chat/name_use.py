@@ -33,7 +33,7 @@ from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.turn_reading.conversation import is_social_opener
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # The replies looked back on: the name at most once in three replies.
 _LOOK_BACK = 2

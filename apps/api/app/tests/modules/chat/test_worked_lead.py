@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.modules.chat.finalize_passes import FINALIZE_PASSES
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES
 from app.modules.chat.quality import _collect_format_signals
 from app.modules.chat.worked.worked_lead import drop_guessed_lead, drop_restated_tail
 

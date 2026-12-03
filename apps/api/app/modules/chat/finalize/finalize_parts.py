@@ -3,7 +3,7 @@
 "Switch to dark mode and tell me a joke": the model tells the joke and the settings
 card goes under it. "Draw a cat wearing a hat and also explain black holes": the
 picture drawn beside the answer goes above it, or a line says why it could not.
-``chat/finalize_passes.py`` lists them in order. Both commit the text: ``done``
+``chat/finalize/finalize_passes.py`` lists them in order. Both commit the text: ``done``
 carries what they added, so a later pass's failure keeps it. Each request the model
 answered in its own section is set off from the next by a hairline.
 """
@@ -14,7 +14,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.chat.drawn_picture import app_draws_the_picture
-from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.images.reply_picture import ReplyPicture
 from app.services.md_fence_scan import line_fences, strip_closed_fences
@@ -22,7 +22,7 @@ from app.services.part.place import pictures_follow_parts, pictures_under_cards
 from app.services.question_parts import labelled_parts_by_label
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _SETTINGS_FENCE = "settings_proposal"
 

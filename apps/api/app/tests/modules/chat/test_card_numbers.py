@@ -468,7 +468,7 @@ def test_the_data_s_figures_are_the_solver_s(figures: int, shown: str) -> None:
     #2604: a list's "1." showed a checked 3.62 m/s as "4 m/s")."""
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.worked.card_numbers import format_card_numbers
     from app.services.solving import VerifiedPhysicsBlock
 
@@ -485,7 +485,7 @@ def test_a_chemistry_card_keeps_its_own_data_figures() -> None:
     of the data's figures, never a second count of the question's numbers (review of #2604)."""
     from typing import cast
 
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.worked.card_numbers import format_card_numbers
 
     question = "What is the mass of 2.00 mol of NaCl?"

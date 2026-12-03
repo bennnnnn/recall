@@ -11,8 +11,8 @@ from typing import Any, cast
 import pytest
 
 from app.core import sympy_executor
-from app.modules.chat.finalize_passes import FinalizeState
-from app.modules.chat.finalize_subjects import check_working
+from app.modules.chat.finalize.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_subjects import check_working
 
 _REPLY = (
     "**Solution**\n\n$H = \\frac{70}{\\frac{2.0}{400 \\times 1.0 \\times 10^{-4}}}$  \n"

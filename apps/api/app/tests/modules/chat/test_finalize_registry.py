@@ -7,7 +7,7 @@ from uuid import uuid4
 import pytest
 
 from app.exceptions import RedisUnavailableError
-from app.modules.chat import finalize_registry
+from app.modules.chat.finalize import finalize_registry
 from app.tests.fakes import redis_mock
 from app.tests.waiting import wait_until
 
@@ -221,8 +221,12 @@ async def test_history_timeout_remains_bounded_without_cancelling_finalize(
         await finalize_registry.mark_pending_finalize(fake_redis, chat_id)
     try:
         with (
-            patch("app.modules.chat.finalize_registry._FINALIZE_WAIT_TIMEOUT_SECONDS", 0.01),
-            patch("app.modules.chat.finalize_registry._FINALIZE_POLL_INTERVAL_SECONDS", 0.001),
+            patch(
+                "app.modules.chat.finalize.finalize_registry._FINALIZE_WAIT_TIMEOUT_SECONDS", 0.01
+            ),
+            patch(
+                "app.modules.chat.finalize.finalize_registry._FINALIZE_POLL_INTERVAL_SECONDS", 0.001
+            ),
         ):
             await finalize_registry.wait_for_pending_finalize(chat_id, fake_redis)
         assert not task.done()

@@ -4,7 +4,7 @@ The model's reply is prepared first: it cannot forge the server's check. Then th
 subject whose fence owns the turn's verified block checks the reply's fences against
 it (``registry.fence_owner``: maths finishes every reply no subject verified),
 and the reply gets the notes and the working check an unverified answer needs.
-``chat/finalize_passes.py`` lists these passes in order.
+``chat/finalize/finalize_passes.py`` lists these passes in order.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ from app.services.subjects.registry import (
 )
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 logger = logging.getLogger(__name__)
 
