@@ -190,9 +190,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the note a photo asked for that no lookup answered opens the reply with
 # (PHOTO_ASKED_NOTE; aisha#51, 2026-12-03).
 # then everyday sums written out as lines of arithmetic with the chat's figures, each total checked against its parts (EVERYDAY_SUMS_RULE; daniel#13, #123, #138, leo#22, 2026-12-03).
+# then the reply naming only what the user sees, never the app's parts, and no thinking aloud (NO_SELF_TALK_RULE; maya#6, #14, aisha#32, #87, daniel#14, 2026-12-03).
 _RULES = 255
-_RULE_GRAMS = 20423
-_RULE_GRAMS_SHA = "1a47f699914c1575"
+_RULE_GRAMS = 20462
+_RULE_GRAMS_SHA = "011077a394970d07"
 
 
 def _rules() -> list[str]:
