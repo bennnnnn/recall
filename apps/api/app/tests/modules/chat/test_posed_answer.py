@@ -73,6 +73,19 @@ async def test_an_answer_to_a_posed_integral_is_graded_against_the_servers_solve
     assert ctx.prompt_messages[-1]["content"] == _ANSWER_2
 
 
+async def test_working_read_as_a_solve_gets_the_key_too() -> None:
+    # aisha#143: "x = 3sin t, dx = 3cos t dt, ... so -sqrt(9-x^2)/x + arcsin(x/3) + C", read
+    # as "solve", passed with the wrong sign on arcsin.
+    reply = (
+        "**Question 4:** Use the trigonometric substitution $x = 3\\sin\\theta$ to evaluate "
+        "$\\int \\frac{\\sqrt{9 - x^{2}}}{x^{2}}\\,dx$. Give your final answer in terms of $x$."
+    )
+    ctx = _ctx(reply, "so -sqrt(9-x^2)/x + arcsin(x/3) + C")
+    await note_the_posed_key(ctx, _settings(), SimpleNamespace(follow="solve", subject="maths"))
+    [note] = [m["content"] for m in ctx.prompt_messages if "Worked out by the app" in m["content"]]
+    assert "- \\arcsin" in note
+
+
 async def test_no_key_for_a_message_that_answers_nothing_posed() -> None:
     for read in (
         SimpleNamespace(follow="explain", subject="maths"),

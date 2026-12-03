@@ -6,8 +6,8 @@ answered "(2/3)ln|x+1| + (11/3)ln|x-2| + C", from "2 = -3A so A = 2/3"; the repl
 answer is correct" (aisha#140), passed "+ arcsin(x/3)" for "- arcsin(x/3)" two questions on
 (#143), and later counted "all five right" (#146). Nothing had worked the questions out.
 
-So when the turn's read says the message gives an answer, and the last reply ended on a
-question holding maths (no practice card: a card is graded by its key, ``decided_turn``),
+So when the turn's read says the message gives an answer or works one out, and the last
+reply ended on a question holding maths (no card: a card is graded by its key, ``decided_turn``),
 that question's maths is solved by the checked solvers, in the SymPy pool, and the reply is
 told the result beside the message, to grade the answer against it term by term. Nothing is
 told when no solver reads the question, and the reply then grades as it did.
@@ -35,6 +35,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# What the read calls a message that answers the posed question: a value or answer, or the
+# working of it ("x = 3sin t, dx = 3cos t dt, …" was read as "solve", aisha#143).
+_ANSWERS = frozenset({"answer", "solve"})
 # The longest the reply waits for the solve.
 _WAIT_SECONDS = 2.0
 
@@ -65,8 +68,9 @@ def posed_key_note(problem: str, answer: str) -> str:
         "and constant included, before you write your first word: right only when it is "
         "the same result (an equivalent form, or a different constant of integration, is "
         "the same), else say plainly which part is wrong and what it should be. A grade "
-        "given here stands in any later count of how they did. If their message answers "
-        "another question, set this aside."
+        "given here stands in any later count of how they did. If the message asks you to "
+        "work it out instead, your working must reach this result; if it answers another "
+        "question, set this aside."
     )
 
 
@@ -92,7 +96,7 @@ async def _solved(problem: str, settings: Settings) -> Any:
 async def note_the_posed_key(ctx: StreamContext, settings: Settings, read: TurnDecision) -> None:
     """The server's answer to the question the last reply ended on, beside a message the
     read says answers it (the module docstring)."""
-    if read.follow != "answer" or read.subject not in READ_SUBJECTS or ctx.instant_reply:
+    if read.follow not in _ANSWERS or read.subject not in READ_SUBJECTS or ctx.instant_reply:
         return
     if ctx.verified_subject is not None or ctx.money is not None:
         return  # the message's own problem, worked by the server
