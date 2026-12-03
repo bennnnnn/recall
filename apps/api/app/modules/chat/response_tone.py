@@ -37,12 +37,15 @@ DEFAULT_EMOJI_USE: EmojiUse = "some"
 # "No emoji in homework" (owner, 2026-11-26): the server holds it too (``emoji_placement``).
 # A rule that turns on what the message is was said aloud: a photographed equation's reply
 # opened "This is a school-style problem, so no emoji." (2026-12-01), so it is kept unsaid.
+# A résumé's skills each led by an emoji (maya#162) and 🥜 leading a peanut-allergic toddler's
+# allergy-test steps (daniel#107) were the same class (live test, 2026-12-03).
 _EMOJI_NEVER = (
     "Never in a number, maths, code, a fenced card, worked maths or any reply to a school "
-    "question (maths, physics, chemistry or other homework, explanations included), a draft "
-    "they will send, "
+    "question (maths, physics, chemistry or other homework, lessons and explanations "
+    "included), a draft they will send or use (a message, a résumé), "
     "or a reply about something painful, frightening or urgent (danger, an injury, an "
-    "emergency, grief), whatever the setting, and without a word about it."
+    "emergency, grief, a health worry such as an allergy or a symptom), whatever the "
+    "setting, and without a word about it."
 )
 
 # At "Lots", a 💛 ended the opening line of 58 of 80 replies in one chat, the same heart

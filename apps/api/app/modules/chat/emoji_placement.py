@@ -26,7 +26,11 @@ same answer before the reply streams (``reply_takes_no_emoji``, the composing st
 the draft and the saved reply agree.
 
 Fences (code, cards, the clarify card's options), inline code and table rows are never
-touched, nor is a lesson (its 🐍 and 🎉 are the lesson's own) or server text.
+touched, nor is server text, nor a lesson outside school (its 🐍 and 🎉 are its own). A lesson
+in a school subject is a school question's reply like any other: "Correct! 🎉" and 🎯 🧮
+headings were saved on maths, physics and chemistry lessons (aisha#2, #74, leo#33, maya#1,
+590-turn live test, 2026-12-03) while the phone, told the reply takes none, streamed them
+without.
 """
 
 from __future__ import annotations
@@ -233,10 +237,12 @@ def place_emoji(
     to ``homework``, has none."""
     level = level if level in {"off", "some", "more"} else DEFAULT_EMOJI_USE
     has_emoji = EMOJI.search(text) is not None or _KEYCAP.search(text) is not None
-    if not has_emoji or (LESSON_HEADING.search(text) and level != "off"):
+    if not has_emoji:
         return text
     if homework or _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
+    elif LESSON_HEADING.search(text) and level != "off":
+        return text
     if level == "more" or (level == "off" and user_wrote_emoji):
         return text
     lines = text.split("\n")
