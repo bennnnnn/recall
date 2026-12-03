@@ -29,7 +29,7 @@ from app.modules.money.phrases import (
 )
 from app.modules.money.read import MoneyRequest, named_currency
 from app.modules.money.solve import rate_name
-from app.modules.money.terms import _no_term, _said_as_term
+from app.modules.money.terms import no_term, said_as_term
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
 _PROPOSED = frozenset({"price", "amount", "balance", "start"})
@@ -108,8 +108,8 @@ def _left_out(found: Product, reading: MoneyReading, stated: dict[str, float], c
             match.group(0)
             for match in TERM.finditer(last)
             if _OPENS_TERM.search(last[: match.start()])
-            and not _no_term(last, match)
-            and _said_as_term(last, match, found.words)
+            and not no_term(last, match)
+            and said_as_term(last, match, found.words)
         ]
     if rate_name(found) not in stated and not (found.family == "card_payoff" and "rate" in stated):
         said += [match.group("said") for match in _SAID_RATE.finditer(last)]
