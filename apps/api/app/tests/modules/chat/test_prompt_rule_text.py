@@ -181,9 +181,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2);
 # then a picture asked for never refused, offered as code or given made-up numbers
 # (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
-_RULES = 248
-_RULE_GRAMS = 20080
-_RULE_GRAMS_SHA = "765a62f2995e8df3"
+# then a wrong lesson answer tried again (lesson_continue_hint; daniel#27, 2026-12-03) and the chat's card list leaving a lesson its card (practice_asked_notes).
+_RULES = 249
+_RULE_GRAMS = 20085
+_RULE_GRAMS_SHA = "f08b9c59a0a597e3"
 
 
 def _rules() -> list[str]:
