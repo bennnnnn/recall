@@ -6,6 +6,12 @@ import re
 
 from app.services.number_text import SIGNED_DECIMAL
 
+# The LaTeX of a unit written with a sign rather than letters: a degree of angle, a degree
+# Celsius and a percent, spaced from their number as a textbook sets them.
+DEGREE_TEX = r"^\circ"
+CELSIUS_TEX = r"\,^\circ\mathrm{C}"
+PERCENT_TEX = r"\,\%"
+
 LENGTH_UNITS = {
     alias: symbol
     for symbol, aliases in {

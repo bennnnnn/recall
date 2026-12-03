@@ -40,6 +40,7 @@ from typing import Literal
 
 from app.modules.turn_reading.coding import is_programming_turn
 from app.services.md_fence_scan import iter_fences, line_fences
+from app.services.text_normalize import REPLY_SENTENCE_BREAK
 
 Kind = Literal["graph", "diagram"]
 
@@ -110,7 +111,6 @@ _NAMES: dict[Kind, re.Pattern[str]] = {
 }
 # Content of its own: a number, an equation, or a clause after "but".
 _CONTENT = re.compile(r"\d|=|\bbut\b", re.IGNORECASE)
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?…]) +")
 # A list item's or a numbered line's lead, kept with the rest of its line.
 _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 # Lines no sentence is read in: a table row, a quote, an indented block.
@@ -140,7 +140,7 @@ def without_picture_talk(
             continue
         lead_match = _LEAD.match(line)
         lead = lead_match.group(0) if lead_match else ""
-        sentences = _SENTENCE_BREAK.split(line[len(lead) :])
+        sentences = REPLY_SENTENCE_BREAK.split(line[len(lead) :])
         kept: list[str] = []
         cut, after_cut = False, turned
         for sentence in sentences:

@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING, Any
 from app.modules.chat.narration import without_narration
 from app.modules.chat.prompt_rule_text import prompt_rule_text
 from app.services.md_fence_scan import line_fences, map_fence_blocks
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text_normalize import REPLY_SENTENCE_BREAK, straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -126,7 +126,6 @@ _ASKED_ABOUT_MODELS = re.compile(
 # How many of the user's latest messages say what the chat is about.
 _RECENT_USER_MESSAGES = 4
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?…]) +")
 # A line's list marker, kept when its sentences change.
 _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 _SKIPPED_STARTS = ("|", "#", ">", "    ", "\t")
@@ -159,7 +158,9 @@ def drop_draw_block_mentions(text: str, *asked: str | None) -> str:
             continue
         lead_match = _LEAD.match(line)
         lead = lead_match.group(0) if lead_match else ""
-        kept = [s for s in _SENTENCE_BREAK.split(line[len(lead) :]) if not _DRAW_BLOCK.search(s)]
+        kept = [
+            s for s in REPLY_SENTENCE_BREAK.split(line[len(lead) :]) if not _DRAW_BLOCK.search(s)
+        ]
         if kept:
             out.append(lead + " ".join(kept))
         elif out and not out[-1].strip():
@@ -184,7 +185,7 @@ def _leaking_line(line: str, rules: AbstractSet[str]) -> bool:
         return True
     lead = _LEAD.match(line.lstrip(" \t>#|"))
     body = line.lstrip(" \t>#|")[lead.end() if lead else 0 :]
-    for sentence in _SENTENCE_BREAK.split(body):
+    for sentence in REPLY_SENTENCE_BREAK.split(body):
         prose = straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
         if _leaks(prose) or (rules and _copies(prose, rules)):
             return True
@@ -354,7 +355,7 @@ def _copies(sentence: str, prompt: AbstractSet[str]) -> bool:
 def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     if not prompt:
         return 0
-    sentences = _SENTENCE_BREAK.split(text.replace("\n", " "))
+    sentences = REPLY_SENTENCE_BREAK.split(text.replace("\n", " "))
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
@@ -369,7 +370,7 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
     lead_match = _LEAD.match(line)
     lead = lead_match.group(0) if lead_match else ""
     body = line[len(lead) :]
-    sentences = _SENTENCE_BREAK.split(body)
+    sentences = REPLY_SENTENCE_BREAK.split(body)
     kept: list[str] = []
     after_leak = False
     copied = 0

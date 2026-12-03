@@ -51,19 +51,22 @@ def is_broad_self_question(text: str) -> bool:
 
 
 # Social turns stand alone; replies answer whatever the assistant just said.
-_SOCIAL_WORDS = (
-    r"hi|hello|hey|hiya|yo|sup"
-    r"|thanks|thank you|thx|ty"
-    r"|bye|goodbye|cya|see ya"
-    r"|lol|lmao|haha|hehe"
+# The words themselves, one owner: memory skips a line that is only one of them.
+SOCIAL_WORDS = (
+    *("hi", "hello", "hey", "hiya", "yo", "sup"),
+    *("thanks", "thank you", "thx", "ty"),
+    *("bye", "goodbye", "cya", "see ya"),
+    *("lol", "lmao", "haha", "hehe"),
 )
+REPLY_WORDS = (
+    *("ok", "okay", "k", "cool", "nice", "great", "perfect", "awesome"),
+    *("got it", "sounds good", "makes sense", "understood"),
+    *("yes", "no", "go", "yep", "nope", "sure"),
+)
+_SOCIAL_WORDS = "|".join(SOCIAL_WORDS)
 
 
-_REPLY_WORDS = (
-    r"ok|okay|k|cool|nice|great|perfect|awesome"
-    r"|got it|sounds good|makes sense|understood"
-    r"|yes|no|go|yep|nope|sure"
-)
+_REPLY_WORDS = "|".join(REPLY_WORDS)
 
 
 _THANKS_TAIL = r"(?:[!?.…, ]+(?:thanks|thank you|thx))?[!?.… ]*$"

@@ -8,6 +8,9 @@ import re
 # reader that splits text into sentences at exactly these marks asks this one pattern;
 # readers that also stop at ";" or a line break, or keep a decimal's point, have their own.
 SENTENCE_BREAK = re.compile(r"(?<=[.!?])\s+")
+# A reply's sentence ends, an ellipsis included, before the spaces on its line (a line break
+# is no sentence break here: a reply's lines are read one at a time).
+REPLY_SENTENCE_BREAK = re.compile(r"(?<=[.!?…]) +")
 # The same, and every line break as well: a reply's lines are sentences of their own.
 SENTENCE_OR_LINE_BREAK = re.compile(r"(?<=[.!?])\s+|\n+")
 

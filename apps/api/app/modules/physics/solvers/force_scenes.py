@@ -78,6 +78,35 @@ def _tip(vector: SimulationVector) -> tuple[float, float]:
     return x + vector.dx / length, y + vector.dy / length
 
 
+# The Atwood machine's pulley: the rig drawn with no numbers (``force_rigs``) and the solved
+# scene hang their masses from the same wheel.
+ATWOOD_WHEEL = 0.5
+ATWOOD_AXLE = 3.55
+
+
+def atwood_spec(
+    bodies: list[SimulationBody], vectors: list[SimulationVector], *, x_reach: float, alt: str
+) -> SimulationBlockSpec:
+    """Two masses on one rope over the Atwood pulley: ``bodies`` hang from its two sides."""
+    return SimulationBlockSpec(
+        type="free_body",
+        title="Atwood Machine",
+        title_key="atwood",
+        bodies=bodies,
+        pulley=SimulationPulley(centre=[0.0, ATWOOD_AXLE], radius=ATWOOD_WHEEL),
+        tethers=[
+            SimulationTether(anchor=[-ATWOOD_WHEEL, ATWOOD_AXLE], body=0),
+            SimulationTether(anchor=[ATWOOD_WHEEL, ATWOOD_AXLE], body=1),
+        ],
+        vectors=vectors,
+        x_min=-x_reach,
+        x_max=x_reach,
+        y_min=0.0,
+        y_max=ATWOOD_AXLE + ATWOOD_WHEEL + 0.4,
+        alt=alt,
+    )
+
+
 def _atwood_forces(
     masses: tuple[float, float],
     sizes: tuple[float, float],
@@ -142,8 +171,7 @@ def _atwood_scene(
     dt = duration / (n_points - 1)
     fall = [min(0.5 * accel * (i * dt) ** 2, drop) for i in range(n_points)]
 
-    wheel = 0.5
-    axle = reach + 0.55
+    wheel = ATWOOD_WHEEL
     heavy_size, light_size = 0.36, 0.36 * (m2 / m1) ** (1 / 3)
     heavy = [[-wheel, round(reach - 0.2 - s, 4)] for s in fall]
     light = [[wheel, round(reach - 0.2 - drop + s, 4)] for s in fall]
@@ -167,11 +195,8 @@ def _atwood_scene(
     heavy_label = f"{plain_number(m1, GIVEN_FIGURES)} kg"
     light_label = f"{plain_number(m2, GIVEN_FIGURES)} kg"
     return [
-        SimulationBlockSpec(
-            type="free_body",
-            title="Atwood Machine",
-            title_key="atwood",
-            bodies=[
+        atwood_spec(
+            [
                 SimulationBody(
                     path=heavy, radius=heavy_size, label=heavy_label, role="primary", shape="box"
                 ),
@@ -179,16 +204,8 @@ def _atwood_scene(
                     path=light, radius=light_size, label=light_label, role="secondary", shape="box"
                 ),
             ],
-            pulley=SimulationPulley(centre=[0.0, axle], radius=wheel),
-            tethers=[
-                SimulationTether(anchor=[-wheel, axle], body=0),
-                SimulationTether(anchor=[wheel, axle], body=1),
-            ],
-            vectors=vectors,
-            x_min=-reach * 0.8,
-            x_max=reach * 0.8,
-            y_min=0.0,
-            y_max=axle + wheel + 0.4,
+            vectors,
+            x_reach=reach * 0.8,
             alt=(
                 f"Masses of {heavy_label} and {light_label} on a rope over a pulley; "
                 f"the {heavy_label} one falls"
