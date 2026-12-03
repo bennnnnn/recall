@@ -224,16 +224,13 @@ def _repaired(card: dict[str, Any]) -> dict[str, Any] | None:
     return {**card, "answer": answer, "explanation": settled}
 
 
-# A newline stays one unless it opens a LaTeX name ("\\nu", "\\neq", "\\nabla", "\\not"): a
-# real line break before a word is no mistake (review of #2723).
-_TEX_AFTER_N = r"(?:u|eq|abla|ot|eg|e|i|ewline)(?![a-z])"
 # A backslash in a card's JSON that is no JSON escape: LaTeX the model wrote single ("\\frac",
 # "\\,"). "\\f", "\\t", "\\b", "\\n" and "\\r" before a letter decode as control characters
 # ("\\frac" is a form feed and "rac"), which no explanation means.
-_LONE_BACKSLASH = re.compile(
-    rf'(?<!\\)((?:\\\\)*)\\(?!["\\/]|u[0-9a-fA-F]{{4}}|n(?!{_TEX_AFTER_N}))'
-)
-_CONTROL = re.compile(rf"[\x08\x0c]|\t(?=[a-z])|\r(?=[a-z])|\n(?={_TEX_AFTER_N})")
+_LONE_BACKSLASH = re.compile(r'(?<!\\)((?:\\\\)*)\\(?!["\\/n]|u[0-9a-fA-F]{4})')
+# A "\\n" is always a line break: one before "u = 0 m/s" in a list of givens is no "\\nu"
+# (review of #2723), so "\\nu" or "\\notin" written single stays a break.
+_CONTROL = re.compile(r"[\x08\x0c]|\t(?=[a-z])|\r(?=[a-z])")
 
 
 def _card_texts(card: dict[str, Any]) -> list[str]:

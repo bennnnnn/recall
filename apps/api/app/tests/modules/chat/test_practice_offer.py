@@ -313,15 +313,19 @@ def test_a_card_that_reads_and_holds_is_left_as_written() -> None:
     assert card is not None and not mended and card["explanation"].startswith("Line one.\n")
 
 
-def test_a_step_before_the_answer_moves_no_mark() -> None:
-    """Review of #2723: the discount is a step, the sale price the answer."""
+@pytest.mark.parametrize(
+    ("options", "explanation"),
+    [
+        # Review of #2723: each line is a step, not the answer.
+        (["$20", "$60", "$100", "$55"], "Discount = 0.25 * 80 = 20, so the sale price is $60."),
+        (["9 cm²", "54 cm²"], "Area of one face = 3 * 3 = 9 cm². A cube has six faces, so x6."),
+        (["5 cm", "25 cm²"], "Each side = 20 / 4 = 5 cm, so the area is that side squared."),
+    ],
+)
+def test_a_step_before_the_answer_moves_no_mark(options: list[str], explanation: str) -> None:
     from app.modules.chat.quiz_arithmetic import held_arithmetic
 
-    card = {
-        "options": ["$20", "$60", "$100", "$55"],
-        "answer": 1,
-        "explanation": "Discount = 0.25 * 80 = 20, so the sale price is $60.",
-    }
+    card = {"options": options, "answer": 1, "explanation": explanation}
     assert held_arithmetic(card) is None
 
 
@@ -335,6 +339,21 @@ def test_a_step_before_the_answer_moves_no_mark() -> None:
             True,
             "options",
             ["$\\frac{1}{2}$", "1"],
+        ),
+        # Valid JSON whose \times and \rho decode as a tab and a carriage return.
+        (
+            '{"question": "q", "options": ["1"], "answer": 0, "explanation": '
+            r'"$2 \times 3$ and $\rho$"}',
+            True,
+            "explanation",
+            "$2 \\times 3$ and $\\rho$",
+        ),
+        # A list of givens: "\nu = 0" is a line break before u, never \nu.
+        (
+            r'{"question": "q", "options": ["1"], "answer": 0, "explanation": "Given:\nu = 0 m/s"}',
+            False,
+            "explanation",
+            "Given:\nu = 0 m/s",
         ),
         # A real line break stays one, beside LaTeX mended or with none.
         (

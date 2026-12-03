@@ -133,7 +133,11 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
         # "0.5 x (30 + 0) x 5 = 75 m" marked 150 m). The card marks the one it works out to,
         # only when that line is the explanation's last word: "Discount = 0.25 x 80 = 20, so
         # the sale price is $60" reaches a step, not its answer (review of #2723).
-        if right == given or re.search(r"\d", explanation[start + result.end() :]):
+        after = explanation[start + result.end() :]
+        tail = _AFTER_RESULT.match(after)
+        # Nothing but its unit and a stop may follow: "= 9 cm². A cube has six faces, so
+        # multiply by six" reaches a step (review of #2723).
+        if right == given or tail is None or after[tail.end() :].strip(" $.\n"):
             return None
         return {**card, "answer": right}
     if not bare:
