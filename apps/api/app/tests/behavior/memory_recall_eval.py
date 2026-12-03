@@ -180,8 +180,8 @@ async def prompt_memory(
     """The memory block a turn's prompt carries for ``question``, and the turn's mode."""
     import fakeredis
 
-    from app.modules.chat.prompt_builder import _context_plan
-    from app.modules.chat.prompt_context import _load_context_blocks
+    from app.modules.chat.prompt.prompt_builder import _context_plan
+    from app.modules.chat.prompt.prompt_context import _load_context_blocks
     from app.modules.chat.turn_prep.mode import classify_turn_mode
 
     mode = classify_turn_mode([], question)

@@ -16,7 +16,8 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.chat.prompt_constants import (
     ANSWER_PHOTO_HINT,
     EXAMPLE_PERSONALIZE_HINT,
@@ -24,7 +25,6 @@ from app.modules.chat.prompt_constants import (
     STANDING_PREFERENCE_HINT,
     TEACHING_HINT,
 )
-from app.modules.chat.prompt_format import _style_format_hints
 from app.modules.conversation import chats_repository, messages_repository
 from app.modules.turn_reading.teaching import is_standing_preference, is_teaching_request
 from app.tests.modules.chat.chat_test_support import system_prompt

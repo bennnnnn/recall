@@ -36,7 +36,6 @@ from app.models.orm import Chat, User
 from app.modules import web_search as web_search_service
 from app.modules.billing import can_use
 from app.modules.chat import prompt_constants as pc
-from app.modules.chat import prompt_memory
 from app.modules.chat.decision import posed_read, referent_read
 from app.modules.chat.decision.posed_read import PosedChange, PosedPick
 from app.modules.chat.decision.referent_read import ContinuationPick, ReferentPick, read_referent
@@ -46,6 +45,8 @@ from app.modules.chat.finalize_passes import enrich_final_content
 from app.modules.chat.json_output import JSON_OUTPUT_HINT
 from app.modules.chat.model_routing import choice as model_choice
 from app.modules.chat.model_routing.route import last_user_turn
+from app.modules.chat.prompt import prompt_memory
+from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
 from app.modules.chat.prompt_constants.coding import (
     CODE_DEBUG_HINT,
@@ -65,7 +66,6 @@ from app.modules.chat.prompt_constants.writing import (
     PERSONAL_RECORD_HINT,
     SOCIAL_DRAFT_HINT,
 )
-from app.modules.chat.prompt_context import _PromptContextBlocks
 from app.modules.chat.response_tone import EMOJI_HINTS
 from app.modules.chat.steps_turn import gives_the_steps_card
 from app.modules.chat.stream_paths import run_tool_loop_path
@@ -532,7 +532,7 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
         stack.enter_context(_continuation_pick(case, rows))
         stack.enter_context(_posed_pick(case, rows))
         stub("app.modules.chat.turn_prep.instant.SessionLocal", lambda: _Session())
-        stub("app.modules.chat.prompt_builder._load_context_blocks", context_blocks)
+        stub("app.modules.chat.prompt.prompt_builder._load_context_blocks", context_blocks)
         # The chat's replies that hold a card, as the database would give them.
         stub(
             "app.modules.chat.practice_asked._chat_replies",

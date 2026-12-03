@@ -1,7 +1,7 @@
 """A physics turn must not be labeled or wrapped as math."""
 
 from app.core.config import Settings
-from app.modules.chat.prompt_format import _style_format_hints
+from app.modules.chat.prompt.prompt_format import _style_format_hints
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY, MATH_TUTORING_HINT
 from app.modules.physics.reply_policy import PHYSICS_INTENT_HINT, PHYSICS_REPLY_POLICY
 from app.services.solving import VERIFIED_MATH_BEGIN, strip_verified_solve_markers

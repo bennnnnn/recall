@@ -17,7 +17,7 @@ import pytest
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask, without_orphan_leads
 from app.modules.chat.picture_talk import Kind, without_drawing_code, without_picture_talk
-from app.modules.chat.prompt_leaks import drop_draw_block_mentions, drop_prompt_leaks
+from app.modules.chat.prompt.prompt_leaks import drop_draw_block_mentions, drop_prompt_leaks
 from app.modules.chat.turn_prep import StreamContext
 
 _SCENE = '```simulation\n{"type":"incline"}\n```'

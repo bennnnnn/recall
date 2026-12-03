@@ -17,10 +17,10 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.config import Settings
 from app.models.orm import Chat, User
-from app.modules.chat import prompt_memory
-from app.modules.chat.prompt_builder import _context_plan, build_prompt_messages
+from app.modules.chat.prompt import prompt_memory
+from app.modules.chat.prompt.prompt_builder import _context_plan, build_prompt_messages
+from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
 from app.modules.chat.prompt_constants import PROFILE_FACT_HINT
-from app.modules.chat.prompt_context import _PromptContextBlocks
 from app.modules.memory.chat_command import ChatMemoryDone
 from app.modules.memory.switch import memory_switch_on
 from app.tests.modules.chat.chat_test_support import system_prompt
@@ -162,7 +162,7 @@ async def _system_prompt(
         )
 
     with (
-        patch("app.modules.chat.prompt_builder._load_context_blocks", blocks),
+        patch("app.modules.chat.prompt.prompt_builder._load_context_blocks", blocks),
         patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=capped)),
         # What a forget or mute did before the reply (``memory.chat_command``).
         patch(
@@ -307,7 +307,7 @@ async def test_remember_while_saving_is_paused_says_so(spend: str, paused: bool)
         return _PromptContextBlocks("", None, [], "", chat)
 
     with (
-        patch("app.modules.chat.prompt_builder._load_context_blocks", blocks),
+        patch("app.modules.chat.prompt.prompt_builder._load_context_blocks", blocks),
         patch("app.core.redis.get_redis_client", return_value=redis),
     ):
         messages = await build_prompt_messages(

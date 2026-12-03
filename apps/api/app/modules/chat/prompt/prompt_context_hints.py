@@ -8,12 +8,12 @@ from typing import Protocol
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules import web_search as web_search_service
+from app.modules.chat.prompt.prompt_profile import USE_THE_LOCATION
 from app.modules.chat.prompt_constants import (
     PHOTO_LOOKUP_HINT,
     SEARCH_UNAVAILABLE_HINT,
     WEB_SEARCH_OFF_HINT,
 )
-from app.modules.chat.prompt_profile import USE_THE_LOCATION
 from app.modules.chat.tool_loop.reply_calls import search_switches_on
 from app.modules.chat.turn_prep.saved_place import profile_place
 from app.services import time_context as time_context_service

@@ -15,7 +15,7 @@ from types import ModuleType
 
 from app.modules import turn_reading
 from app.modules.chat import prompt_constants
-from app.modules.chat.prompt_subjects import SUBJECT_HINTS
+from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 
 # A rule is a sentence or more; a short constant is a label or a word list.
 _MIN_RULE = 40

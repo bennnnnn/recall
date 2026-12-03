@@ -45,7 +45,7 @@ from app.modules.chat.figure_turn import (
     solve_graphed,
 )
 from app.modules.chat.finalize_subjects import fallback_text
-from app.modules.chat.prompt_inject import inject_before_last_user
+from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
 from app.services.md_fence_scan import iter_fences

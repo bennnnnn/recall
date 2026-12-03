@@ -16,6 +16,7 @@ from typing import Any
 
 from app.modules.chat.clarify_turn import clarify_reply_hint
 from app.modules.chat.continuation_subject import exchange_pairs
+from app.modules.chat.prompt.prompt_repeats import without_part as _without
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.conversation import NO_RECAP_NOTE, OWN_MISTAKE_HINT
 from app.modules.chat.prompt_constants.format import READER_NOTE
@@ -24,7 +25,6 @@ from app.modules.chat.prompt_constants.reply_missed import reply_how_hint, reply
 from app.modules.chat.prompt_constants.school_question import question_hint
 from app.modules.chat.prompt_constants.shared_numbers import shared_numbers_hint
 from app.modules.chat.prompt_constants.worked_values import worked_values_hint
-from app.modules.chat.prompt_repeats import without_part as _without
 from app.modules.chat.reply_language import reply_language_hint
 from app.modules.chat.response_tone import emoji_note
 from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awaits_pick

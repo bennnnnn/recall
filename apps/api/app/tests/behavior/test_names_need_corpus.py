@@ -8,7 +8,7 @@ that the set is whole, that no word rule picks the links, and the measure.
 from __future__ import annotations
 
 from app.modules import web_search
-from app.modules.chat.prompt_context_hints import _geo_hints
+from app.modules.chat.prompt.prompt_context_hints import _geo_hints
 from app.tests.behavior.names_need_eval import NamesTurn, Outcome, load, rates
 
 TURNS = load()

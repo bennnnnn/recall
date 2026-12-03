@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 
 from app.core.config import get_settings
-from app.modules.chat.prompt_context_hints import slim_geo_hints
-from app.modules.chat.prompt_profile import USE_THE_LOCATION, format_user_profile_block
+from app.modules.chat.prompt.prompt_context_hints import slim_geo_hints
+from app.modules.chat.prompt.prompt_profile import USE_THE_LOCATION, format_user_profile_block
 from app.tests.fakes import make_user
 
 PLACE = "Oakland, California, United States"

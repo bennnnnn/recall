@@ -175,7 +175,7 @@ The stored user text preserves what the composer submitted. Explicit math contro
 | Word problems | `apps/api/app/modules/math/formal_read.py` (the model's setup, solved by `services/formal/`), `tools/word_problem.py` (gate; the structured call when the formal reader is off), `solve/word_problem.py`, `tools/block/word.py`, `modules/math/schemas/word_problem.py` |
 | Recurring pay + date arithmetic | `apps/api/app/modules/chat/recurring_pay.py`, hooked before prompt/model work in `modules/chat/turn_prep/instant.py` |
 | MCP sympy | `apps/api/app/modules/math/tool.py` |
-| Prompt hints | `apps/api/app/modules/math/reply_policy.py` (the maths pack and reply policy; chat lists it in `modules/chat/prompt_subjects.py`) |
+| Prompt hints | `apps/api/app/modules/math/reply_policy.py` (the maths pack and reply policy; chat lists it in `modules/chat/prompt/prompt_subjects.py`) |
 | Mobile preprocess | `apps/mobile/lib/markdown/markdownPreprocess.ts`, `apps/mobile/lib/math/normalizeImplicit.ts` |
 | Composer math input | `apps/mobile/lib/math/keyboard/pasteNormalize.ts`, `keyboard/symbols.ts`, `features/chat/components/MathKeyboardBar.tsx` |
 | Composer live answer | `apps/mobile/lib/math/live/` (`read.ts`, `evaluate.ts`, `rational.ts`, `signs.ts`, `format.ts`, `answer.ts`), `features/chat/components/MathLiveAnswer.tsx`; parity: `docs/fixtures/live_answer_cases.json` |

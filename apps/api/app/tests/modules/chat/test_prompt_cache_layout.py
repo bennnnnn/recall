@@ -16,7 +16,9 @@ from unittest.mock import patch
 
 import pytest
 
-from app.modules.chat.prompt_builder import inject_subject_block
+from app.modules.chat.prompt.prompt_builder import inject_subject_block
+from app.modules.chat.prompt.prompt_inject import append_after_history, conversation_turns
+from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES, last_policy_parts, policies_once
 from app.modules.chat.prompt_constants import (
     ASSISTANT_NAME_RULE,
     CLARIFICATION_HINT,
@@ -33,8 +35,6 @@ from app.modules.chat.prompt_constants import (
     UNCLEAR_MESSAGE_HINT,
     learning_plan_contract,
 )
-from app.modules.chat.prompt_inject import append_after_history, conversation_turns
-from app.modules.chat.prompt_repeats import REPLY_POLICIES, last_policy_parts, policies_once
 from app.modules.chat.response_tone import EMOJI_HINTS, TONE_HINTS
 from app.modules.chat.stream_pipeline import _prior_window
 from app.modules.chat.tool_loop.results import ToolResults

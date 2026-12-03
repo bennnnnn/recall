@@ -149,7 +149,7 @@ async def test_a_recording_spans_the_tasks_started_inside_it() -> None:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("timed_out", [False, True])
 async def test_the_turns_augmentation_says_whether_its_solve_timed_out(timed_out: bool) -> None:
-    from app.modules.chat.prompt_builder import SubjectFetch
+    from app.modules.chat.prompt.prompt_builder import SubjectFetch
     from app.modules.chat.turn_prep import augment
 
     async def fetch(*_args: Any, **_kwargs: Any) -> SubjectFetch:

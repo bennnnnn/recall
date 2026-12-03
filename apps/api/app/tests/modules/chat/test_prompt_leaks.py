@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.chat.finalize_contracts import STOPPED_REPLY_PASSES
 from app.modules.chat.finalize_passes import FINALIZE_PASSES
-from app.modules.chat.prompt_leaks import drop_prompt_leaks, drop_prompt_leaks_pass
+from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks, drop_prompt_leaks_pass
 
 ANSWER = "For a first investment, a low-cost index fund is a sound start."
 # The live reply (2026-10-25), on an investing question.
@@ -194,7 +194,7 @@ def test_a_sentence_the_prompt_does_not_hold_stays(reply: str) -> None:
 def test_the_pass_reads_only_the_fixed_rules() -> None:
     # The physics rules a model copied are caught by the pass's own rule text; a reply
     # quoting the user's recipe, to-do or a bitcoin explainer is not (review, 2026-10-30).
-    from app.modules.chat.prompt_leaks import _rule_grams
+    from app.modules.chat.prompt.prompt_leaks import _rule_grams
 
     rules = _rule_grams()
     assert drop_prompt_leaks(_ECHO, "q", rules=rules) == "**Given**\n$d = 29\\ \\text{km}$"
@@ -216,7 +216,7 @@ def test_the_pass_reads_only_the_fixed_rules() -> None:
     ],
 )
 def test_one_sentence_of_advice_like_a_rule_stays(reply: str) -> None:
-    from app.modules.chat.prompt_leaks import _rule_grams
+    from app.modules.chat.prompt.prompt_leaks import _rule_grams
 
     assert drop_prompt_leaks(reply, "How do I write it?", rules=_rule_grams()) == reply
 

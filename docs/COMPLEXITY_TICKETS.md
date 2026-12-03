@@ -67,9 +67,9 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
 - **Why it is P0:** it is `@kept_per_turn` (`core/readings.py:99`), not `@reading`: when
   the pool read times out (3 s, `subject_read_timeout_seconds`) it is computed again on
   the event loop, and never declined. One 32k message stalls every turn on that machine
-  for ~7 s. Loop-side callers: `chat/prompt_format.py:113,159,235`,
+  for ~7 s. Loop-side callers: `chat/prompt/prompt_format.py:113,159,235`,
   `chat/tool_loop/live_denial.py:93`, `chat/generic_closer.py:73`,
-  `chat/prompt_constants/writing.py:137`, `chat/prompt_sections.part_shape_hints` (`:451`,
+  `chat/prompt_constants/writing.py:137`, `chat/prompt/prompt_sections.part_shape_hints` (`:451`,
   once per plan part; each part is a different text, so the memo misses). Also slow
   through it: `is_email_or_message_request`, `is_writing_deliverable_request`,
   `needs_rich_context`, `_looks_like_smart_continuation`, `should_include_profile_email`.
@@ -84,7 +84,7 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
 | Where | Pattern | Measured at 32k | Fix |
 |---|---|---|---|
 | `modules/memory/commands.py:429-452` (`_is_command_at`; via `:296-321`, `:341-363`, `:366-392`) | per marker position copies `lowered[:index]`, rfinds per clause break, splits the whole rest to read 3 words; `_withdraws_the_ask` splits again | 150-170 ms/call ("forget i asked, " repeated); `asks_to_remember` calls two | bounded windows: `before[-200:]`, `rest[:200]` |
-| `modules/web_search/weather.py:33-49` (`WEATHER_NOT_A_FORECAST`) | `(…)\b.*\bweather` and `weather\b.*\b(…)`: unbounded `.*` per occurrence | 310 ms per `is_weather_request` on one 32k line; called several times a turn (`chat/prompt_context_hints.py:34`, `web_search/tool.py:122`, `recency.py:67`, `homework.py:18`) | `[^\n]{0,80}` or two separate word checks |
+| `modules/web_search/weather.py:33-49` (`WEATHER_NOT_A_FORECAST`) | `(…)\b.*\bweather` and `weather\b.*\b(…)`: unbounded `.*` per occurrence | 310 ms per `is_weather_request` on one 32k line; called several times a turn (`chat/prompt/prompt_context_hints.py:34`, `web_search/tool.py:122`, `recency.py:67`, `homework.py:18`) | `[^\n]{0,80}` or two separate word checks |
 | `modules/chat/whole_question.py:172` (`_ASKED_SENTENCE`) | unanchored `[^.?!\n]*\?`: O(L²) on a long sentence with no "?" | 350 ms at 16k | anchor, or find "?" first. Low: only verified-solve maths turns |
 | `modules/chat/worked_solution.py:288-311` (`_separators`, `_inside_a_closed_bracket`) | rebuilds the bracket map per `\|` | 0.13-0.26 s at 16k | build once per line. Low: short lines |
 

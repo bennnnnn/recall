@@ -34,7 +34,7 @@ from app.services.subject_scan import without_photo_reading
 
 if TYPE_CHECKING:
     from app.models.orm import User
-    from app.modules.chat.prompt_sections import PromptTurn
+    from app.modules.chat.prompt.prompt_sections import PromptTurn
     from app.modules.memory import ChatMemoryDone, MemoryCommand, MemoryScope
 
 logger = logging.getLogger(__name__)

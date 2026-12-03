@@ -121,7 +121,7 @@ def test_chat_runtime_code_has_one_owner() -> None:
     expected = {
         "api.py",
         "post_turn.py",
-        "prompt_builder.py",
+        "prompt/prompt_builder.py",
         "service.py",
         "stream_api.py",
         "stream_entry.py",
@@ -136,7 +136,9 @@ def test_chat_runtime_code_has_one_owner() -> None:
     assert {"test_ws.py", "test_chat_stream.py", "test_turn_prep_parallel.py"} <= {
         path.name for path in (APP_ROOT / "tests" / "modules" / "chat").glob("*.py")
     }
-    assert expected <= {path.name for path in module_root.glob("*.py")}
+    assert expected <= {
+        path.relative_to(module_root).as_posix() for path in module_root.rglob("*.py")
+    }
     assert {
         "test_chat_management.py",
         "test_chat_history_recovery.py",

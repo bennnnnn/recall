@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from app.modules.chat.clarify_turn import follows_card
-from app.modules.chat.prompt_memory import is_work_turn
+from app.modules.chat.prompt.prompt_memory import is_work_turn
 from app.modules.chat.turn_prep.reading import subject_of
 from app.modules.memory import is_food_or_diet_query
 from app.modules.turn_reading.capabilities import is_capabilities_question

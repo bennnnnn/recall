@@ -9,7 +9,8 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.chat.lesson.lesson_layout import steps_contract
-from app.modules.chat.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_builder import build_prompt_messages
+from app.modules.chat.prompt.prompt_format import _style_format_hints, layout_is_open
 from app.modules.chat.prompt_constants import (
     COMPACT_RESPONSE_FORMAT_HINT,
     HOWTO_FORMAT_HINT,
@@ -30,7 +31,6 @@ from app.modules.chat.prompt_constants.teaching import (
     LESSON_PROCESS_SHAPE,
     LESSON_WORDS_SHAPE,
 )
-from app.modules.chat.prompt_format import _style_format_hints, layout_is_open
 from app.modules.conversation import chats_repository, messages_repository
 from app.modules.turn_reading.lesson_flow import (
     active_lesson_step,

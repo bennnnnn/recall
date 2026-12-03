@@ -56,8 +56,8 @@ def test_the_registry_and_subject_name_agree() -> None:
 def test_every_subject_has_what_chat_asks_of_it(adapter: SubjectAdapter) -> None:
     from app.modules.chat.finalize_contracts import CARD_PASSES, fences_pass
     from app.modules.chat.finalize_passes import FINALIZE_PASSES
-    from app.modules.chat.prompt_sections import CONTEXT_SECTIONS
-    from app.modules.chat.prompt_subjects import SUBJECT_HINTS
+    from app.modules.chat.prompt.prompt_sections import CONTEXT_SECTIONS
+    from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
     from app.modules.chat.stream_status import STREAM_STATUS_PHASES
 
     name = adapter.name
