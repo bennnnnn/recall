@@ -424,8 +424,9 @@ def read_of(case: Case) -> TurnDecision | None:
             }
         )
     if case.figure is not None:
-        subject = "physics" if _physics_figure(case) is not None else "maths"
-        return TurnDecision(live=False, think=False, subject=subject, picture="diagram")
+        if _physics_figure(case) is not None:
+            return TurnDecision(live=False, think=False, subject="physics", picture="diagram")
+        return TurnDecision(live=False, think=False, subject="maths", picture="diagram")
     if case.steps is not None:
         return TurnDecision(
             live=False, think=False, subject="everyday", picture="none", steps=case.steps
