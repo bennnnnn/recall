@@ -309,6 +309,30 @@ describe("useChatScroll leaves what the reader tapped in place", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
   });
 
+  it("leaves a small result in place, its content change too", async () => {
+    const { fake, hook } = await atEnd(idle);
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1100);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await touch(hook.result.current.listScroll, 520);
+    fake.state.rows = 1040;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+      hook.result.current.listScroll.onContentSizeChange(390, 1140);
+    });
+    expect(fake.scroller.scrollToEnd).not.toHaveBeenCalled();
+  });
+
+  it("keeps its list handlers across renders", async () => {
+    const { hook } = await atEnd(idle);
+    const before = hook.result.current.listScroll;
+    await hook.rerender(idle);
+    expect(hook.result.current.listScroll.onContentSizeChange).toBe(before.onContentSizeChange);
+    expect(hook.result.current.listScroll.onLayoutCommit).toBe(before.onLayoutCommit);
+    expect(hook.result.current.listScroll.onReaderTouchEnd).toBe(before.onReaderTouchEnd);
+  });
+
   it("follows a tap that sent a message (a follow-up question)", async () => {
     const { fake, hook } = await atEnd(idle);
     await touch(hook.result.current.listScroll, 700);

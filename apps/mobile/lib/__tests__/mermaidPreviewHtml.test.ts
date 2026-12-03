@@ -196,6 +196,36 @@ describe("buildMermaidPageHtml", () => {
     expect(page.window.scrollX).toBe(333);
   });
 
+  /** A page drawing `nodes`, scrolled by `scrollTo`, in a 375 pt view of a 996 pt canvas. */
+  async function opened(nodes: { left: number; top: number; width: number }[], natural = false) {
+    const svg = { style: { maxWidth: "1400px" } as Record<string, string>, getBoundingClientRect: () => ({ height: 900 }) };
+    const scrolled: number[] = [];
+    const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.resolve()) });
+    Object.assign(page.document, {
+      querySelector: () => svg,
+      querySelectorAll: () =>
+        nodes.map(({ left, top, width }) => ({ getBoundingClientRect: () => ({ left, right: left + width, top, width }) })),
+      body: { scrollHeight: 100, clientWidth: 359 },
+      documentElement: { ...page.document.documentElement, clientWidth: 375, scrollWidth: 996 },
+    });
+    Object.assign(page.window, { scrollX: 0, scrollTo: (x: number) => scrolled.push(x) });
+    page.loadPage(buildMermaidPageHtml(LIBRARY));
+    page.hand(mermaidPreviewConfig("graph TD; A-->B", LIGHT, { natural }));
+    await settle();
+    page.runFrames();
+    page.runFrames();
+    return scrolled;
+  }
+
+  it("opens first rows wider than the view at their left, and full screen the same way", async () => {
+    expect(await opened([{ left: 40, top: 20, width: 500 }])).toEqual([32]);
+    expect(await opened([{ left: 400, top: 20, width: 240 }], true)).toEqual([333]);
+  });
+
+  it("leaves a diagram with no nodes (a sequence, a gantt) at its left", async () => {
+    expect(await opened([])).toEqual([]);
+  });
+
   it("reports a diagram Mermaid cannot read", async () => {
     const page = previewPageSandbox({ mermaid: fakeMermaid(() => Promise.reject(new Error("Parse error"))) });
     page.loadPage(buildMermaidPageHtml(LIBRARY));

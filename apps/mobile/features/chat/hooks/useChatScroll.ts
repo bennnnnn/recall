@@ -104,7 +104,7 @@ export function useChatScroll({
   const [scrollAwayCount, setScrollAwayCount] = useState(0);
 
   const messagesLenRef = useLatestRef(messagesLength);
-  const readerTap = useReaderTap(streamActive, messagesLength);
+  const { handlers: tapHandlers, claims: tapClaims } = useReaderTap(streamActive, messagesLength);
 
   const updateAtBottom = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
@@ -200,9 +200,9 @@ export function useChatScroll({
       followedRef.current[source] = height;
       const still = messagesLenRef.current > 0 && !readerMovingRef.current && !openingRef.current && !heldRef.current;
       if (growth <= 0.5 || !atBottomRef.current || !still) return;
-      // Rows a tap grew run on below it, past the bottom's slack leaving the end; the
-      // keyboard's spacer, which grows the content, is always followed.
-      if (source === "rows" && readerTap.claims()) {
+      // Rows a tap grew run on below it; the keyboard's spacer (content) is always followed.
+      if (source === "rows" && tapClaims()) {
+        followedRef.current.content += growth; // The same growth's content change is the tap's too.
         if (growth > readScrollThresholds().hideAtBottom) updateAtBottom(false);
         return;
       }
@@ -210,7 +210,7 @@ export function useChatScroll({
       if (metrics && !shouldScrollToEndWhenPinned(metrics.maxOffset)) return;
       scrollToEndNow();
     },
-    [measureScrollMetrics, readScrollThresholds, scrollToEndNow, updateAtBottom, readerTap, openingRef, readerMovingRef, messagesLenRef],
+    [measureScrollMetrics, readScrollThresholds, scrollToEndNow, updateAtBottom, tapClaims, openingRef, readerMovingRef, messagesLenRef],
   );
 
   useEffect(() => {
@@ -350,11 +350,11 @@ export function useChatScroll({
       onLayoutCommit: handleLayoutCommit,
       onReaderScrollBegin: handleReaderScrollBegin,
       onReaderScrollEndDrag: handleReaderScrollEndDrag,
-      ...readerTap.handlers,
+      ...tapHandlers,
       hidden,
     }),
     [
-      readerTap.handlers,
+      tapHandlers,
       handleContentSizeChange,
       handleListLayout,
       handleLayoutCommit,
