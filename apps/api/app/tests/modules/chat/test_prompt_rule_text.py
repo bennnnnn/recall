@@ -181,9 +181,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2);
 # then a picture asked for never refused, offered as code or given made-up numbers
 # (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
-_RULES = 248
-_RULE_GRAMS = 20080
-_RULE_GRAMS_SHA = "765a62f2995e8df3"
+# then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
+_RULES = 251
+_RULE_GRAMS = 20197
+_RULE_GRAMS_SHA = "c212d8e714a724c9"
 
 
 def _rules() -> list[str]:
