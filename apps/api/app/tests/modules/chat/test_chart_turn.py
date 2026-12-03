@@ -297,3 +297,33 @@ def test_the_cards_numbers_are_read_in_order() -> None:
     )
     assert answer_values(reply) == [103000.0, 1030000.0]
     assert answer_values(reply + "```answer\nThe graph is a straight line.\n```") == []
+
+
+_WEEK = "can u make a chart of my hours this week, mon 5 tue 0 wed 6 thu 4 fri 8 sat 7 sun 0"
+# The model's pie with a number of its own (fri 9): it does not hold, so it goes.
+_WRONG_PIE = (
+    '```chart\n{"data":{"values":[{"label":"mon","value":5},{"label":"wed","value":6},'
+    '{"label":"fri","value":9}]},"mark":{"type":"arc"},"encoding":{"theta":{"field":"value",'
+    '"type":"quantitative"},"color":{"field":"label","type":"nominal"}}}\n```'
+)
+
+
+def test_a_chart_taken_out_takes_its_caption_with_it() -> None:
+    """leo#49 (500-turn chat test, 2026-12-03): "I couldn't draw this graph." sat beside "Your
+    week's hours as a pie chart…", a caption of a chart that was not there."""
+    reply = (
+        "Your week's hours as a pie chart, with each day's share of the 30 total.\n\n"
+        f"{_WRONG_PIE}\n\nFriday is the largest share at **8 hours**."
+    )
+    out = chart_turn.placed_charts(reply, None, _WEEK)
+    assert "```chart" not in out
+    assert "pie chart" not in out
+    assert "Friday is the largest share" in out
+
+
+def test_a_caption_stays_beside_the_servers_chart() -> None:
+    reply = f"Your week's hours as a pie chart.\n\n{_WRONG_PIE}"
+    drawn = '```chart\n{"mark":"bar"}\n```'
+    out = chart_turn.placed_charts(reply, drawn, _WEEK)
+    assert out.startswith("Your week's hours as a pie chart.")
+    assert drawn in out

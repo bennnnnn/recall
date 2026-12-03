@@ -94,9 +94,21 @@ def chart_from_request(request: ChartRequest, data: str) -> str | None:
     if request.kind not in {"bar", "pie", "line"}:
         return None
     pairs = grounded_points(request, data)
-    if pairs is None or (request.kind == "pie" and any(value <= 0 for _, value in pairs)):
+    if pairs is not None and request.kind == "pie":
+        pairs = _pie_slices(pairs)
+    if not pairs:
         return None
     return chart_fence(request.kind, pairs=pairs, label_title=label_title, value_title=value_title)
+
+
+def _pie_slices(pairs: list[tuple[str, float]]) -> list[tuple[str, float]] | None:
+    """A pie's slices: a zero has none, so it is left out; a negative share is no part of a
+    whole, so none is drawn. "Can u make it a pie chart?" after a week of hours with Tuesday
+    and Sunday at 0 drew nothing, under a reply describing the pie (500-turn chat test,
+    2026-12-03)."""
+    if any(value < 0 for _, value in pairs):
+        return None
+    return [(label, value) for label, value in pairs if value > 0] or None
 
 
 async def draw_chart(

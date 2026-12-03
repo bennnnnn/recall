@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -113,7 +114,11 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
             replacement = (
                 chart_from_request(request, data) or chart_of_answers(request, data, answers) or ""
             )
-        pieces.append(text[cursor : fence.start])
+        before = text[cursor : fence.start]
+        # A model chart taken out with none in its place: its caption ("Your week's hours as a
+        # pie chart, with each day's share of the 30 total.") would say one is shown just
+        # beside the line that says none was drawn (leo#49, 500-turn chat test, 2026-12-03).
+        pieces.append(before if replacement else _without_caption(before))
         pieces.append(replacement)
         cursor = fence.end
     pieces.append(text[cursor:])
@@ -121,6 +126,25 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
     if drawn is not None and not placed:
         out = f"{out.rstrip()}\n\n{drawn}\n" if out.strip() else f"{drawn}\n"
     return out
+
+
+# A short paragraph that names a chart: the caption of the one after it.
+_CAPTION = re.compile(r"\b(?:charts?|graphs?|plots?)\b", re.IGNORECASE)
+_CAPTION_CHARS = 240
+
+
+def _without_caption(before: str) -> str:
+    """``before`` without its last paragraph when that paragraph is a short caption naming a
+    chart, which the chart taken out right after it no longer has. A lead into it ("Here is
+    the chart:") stays: the line that says none was drawn takes its place
+    (``owed_picture.in_place_of_the_lead``)."""
+    head, gap, last = before.rstrip().rpartition("\n\n")
+    caption = last.strip()
+    if not caption or caption.endswith(":") or len(caption) > _CAPTION_CHARS:
+        return before
+    if not _CAPTION.search(caption):
+        return before
+    return f"{head}{gap}" if gap else ""
 
 
 def _answers_before(ctx: StreamContext) -> list[float]:
