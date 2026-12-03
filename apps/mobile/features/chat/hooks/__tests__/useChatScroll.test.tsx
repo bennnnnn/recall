@@ -281,6 +281,34 @@ describe("useChatScroll leaves what the reader tapped in place", () => {
     expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
   });
 
+  it("follows follow-up questions that land after a tap just after the reply ended", async () => {
+    // Copy or Listen tapped as the reply finished; its follow-up questions land after done.
+    const { fake, hook } = await atEnd({ ...idle, streamActive: true });
+    await hook.rerender(idle);
+    await act(async () => {
+      jest.advanceTimersByTime(2000);
+    });
+    await touch(hook.result.current.listScroll, 520);
+    fake.state.rows = 1180;
+    await act(async () => {
+      hook.result.current.listScroll.onLayoutCommit();
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
+  it("follows the keyboard's spacer after a tap (content, not rows)", async () => {
+    const { fake, hook } = await atEnd(idle);
+    await touch(hook.result.current.listScroll, 520);
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1000);
+    });
+    fake.scroller.scrollToEnd.mockClear();
+    await act(async () => {
+      hook.result.current.listScroll.onContentSizeChange(390, 1300);
+    });
+    expect(fake.scroller.scrollToEnd).toHaveBeenCalledWith({ animated: false });
+  });
+
   it("follows a tap that sent a message (a follow-up question)", async () => {
     const { fake, hook } = await atEnd(idle);
     await touch(hook.result.current.listScroll, 700);

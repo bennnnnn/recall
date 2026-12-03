@@ -91,6 +91,11 @@ export function opensChat(options: {
 
 /** How long after the reader's tap rows that grow are the tap's (a quiz's result, an expanded card). */
 export const TAP_GROWTH_MS = 1500;
+/**
+ * A reply's settling growth (its follow-up questions, answer photo) lands this long after its
+ * stream ends: a tap before then (Copy, Listen, a tap that hides the keyboard) owns none of it.
+ */
+export const REPLY_SETTLE_MS = 8000;
 /** A finger that lifts farther than this from where it landed dragged the list; it did not tap. */
 const TAP_SLOP = 10;
 

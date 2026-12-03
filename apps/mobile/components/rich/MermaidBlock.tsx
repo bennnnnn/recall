@@ -105,7 +105,7 @@ export function MermaidBlock({ content }: Props) {
             <WebView
               key={preview.webViewKey}
               {...preview.webViewProps}
-              {...scrollProps(wide)}
+              {...scrollProps(wide, clipped)}
               bounces={false}
               overScrollMode="never"
               style={[s.webview, { height: frameHeight }]}
@@ -137,13 +137,14 @@ export function MermaidBlock({ content }: Props) {
  * rest), so a vertical swipe always moves the chat: a tall diagram that scrolled inside
  * the card held every swipe, and the chat could not move past it.
  */
-function scrollProps(wide: boolean) {
+function scrollProps(wide: boolean, clipped: boolean) {
   return {
     scrollEnabled: wide,
     // With nested scroll, Android's WebView held every swipe.
     nestedScrollEnabled: false,
     showsVerticalScrollIndicator: false,
-    showsHorizontalScrollIndicator: wide,
+    // Drawn at the WebView's own bottom, which a clipped card hides.
+    showsHorizontalScrollIndicator: wide && !clipped,
   };
 }
 

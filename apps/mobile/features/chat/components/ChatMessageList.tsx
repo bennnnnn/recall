@@ -88,10 +88,8 @@ function ChatMessageListComponent({
   useWarmMathRenderer(messages);
   const s = useMemo(() => makeStyles(theme), [theme]);
   const composerActive = useComposerDraftActivity();
-  // Stable content-container style: the previous inline `{ paddingTop, paddingBottom }`
-  // object was fresh every render, so FlashList re-laid out on every parent render
-  // (including every composer keystroke). Memoize so it only changes when the
-  // insets actually change.
+  // Memoized: an inline style object re-laid FlashList out on every parent render, every
+  // composer keystroke included; it changes only with the insets.
   const contentContainerStyle = useMemo(
     () => [s.listContent, { paddingTop: headerInset, paddingBottom: listBottomPad }],
     [s.listContent, headerInset, listBottomPad],

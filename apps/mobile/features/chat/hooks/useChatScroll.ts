@@ -10,11 +10,9 @@ import type { FlashListRef } from "@shopify/flash-list";
 import type { Message } from "@/lib/api";
 import { useOpenAtEnd } from "@/features/chat/hooks/useOpenAtEnd";
 import { useReaderDrag } from "@/features/chat/hooks/useReaderDrag";
+import { useReaderTap } from "@/features/chat/hooks/useReaderTap";
 import {
   getScrollThresholds,
-  grewFromReaderTap,
-  isTap,
-  type ReaderTap,
   resolveListAnchor,
   resolveScrollAtBottom,
   shouldScrollToEndWhenPinned,
@@ -49,14 +47,36 @@ type Options = {
   keyboardSteps: KeyboardSteps;
 };
 
+type ListPlace = { scrollY: number; viewportHeight: number; contentHeight: number };
+
+/** Where the list is: from its scroll event, else asked of it (none before its first layout). */
+function readListPlace(
+  list: FlashListRef<Message> | null,
+  event?: NativeSyntheticEvent<NativeScrollEvent>,
+): ListPlace | null {
+  if (event) {
+    const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
+    return { scrollY: contentOffset.y, viewportHeight: layoutMeasurement.height, contentHeight: contentSize.height };
+  }
+  if (!list) return null;
+  try {
+    const scrollY = list.getAbsoluteLastScrollOffset();
+    return { scrollY, viewportHeight: list.getWindowSize().height, contentHeight: list.getChildContainerDimensions().height };
+  } catch {
+    return null;
+  }
+}
+
 /**
  * One writer pins the list to the bottom. While the reader is at the bottom
  * and not dragging, every time the rows grow (streamed text, a settling reply's
  * chrome, follow-up questions, an image) the list follows them in the frame
- * they grew, after FlashList measured them. FlashList's own autoscroll is off:
- * two writers fought, and it ran a tick late. An empty chat (the home) is never
- * pinned: there is no thread to keep in view, and following the keyboard's spacer
- * as it grew scrolled the greeting off the top until the keyboard settled.
+ * they grew, after FlashList measured them, except rows a reader's tap just grew
+ * (a quiz's result), which run on below what was tapped (`useReaderTap`).
+ * FlashList's own autoscroll is off: two writers fought, and it ran a tick late.
+ * An empty chat (the home) is never pinned: there is no thread to keep in view,
+ * and following the keyboard's spacer as it grew scrolled the greeting off the
+ * top until the keyboard settled.
  */
 export function useChatScroll({
   chatId,
@@ -84,9 +104,7 @@ export function useChatScroll({
   const [scrollAwayCount, setScrollAwayCount] = useState(0);
 
   const messagesLenRef = useLatestRef(messagesLength);
-  const streamActiveRef = useLatestRef(streamActive);
-  const touchStartRef = useRef({ x: 0, y: 0 });
-  const tapRef = useRef<ReaderTap | null>(null);
+  const readerTap = useReaderTap(streamActive, messagesLength);
 
   const updateAtBottom = useCallback((atBottom: boolean) => {
     atBottomRef.current = atBottom;
@@ -97,41 +115,16 @@ export function useChatScroll({
     if (!shouldShow) setScrollAwayCount(0);
   }, [messagesLenRef]);
 
-  const measureScrollMetrics = useCallback(
-    (event?: NativeSyntheticEvent<NativeScrollEvent>) => {
-      if (event) {
-        const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent;
-        const viewportHeight = layoutMeasurement.height;
-        const contentHeight = contentSize.height;
-        const scrollY = contentOffset.y;
-        scrollOffsetRef.current = scrollY;
-        if (viewportHeight > 0) viewportHeightRef.current = viewportHeight;
-        if (viewportHeight <= 0 || contentHeight <= 0) return null;
-        const maxOffset = Math.max(0, contentHeight - viewportHeight);
-        maxScrollOffsetRef.current = maxOffset;
-        return { distanceFromBottom: maxOffset - scrollY, maxOffset };
-      }
-
-      const list = listRef.current;
-      if (!list) return null;
-      try {
-        const scrollOffset = list.getAbsoluteLastScrollOffset();
-        scrollOffsetRef.current = scrollOffset;
-        const contentSize = list.getChildContainerDimensions();
-        const windowSize = list.getWindowSize();
-        const viewportHeight = windowSize.height;
-        const contentHeight = contentSize.height;
-        if (viewportHeight > 0) viewportHeightRef.current = viewportHeight;
-        if (viewportHeight <= 0 || contentHeight <= 0) return null;
-        const maxOffset = Math.max(0, contentHeight - viewportHeight);
-        maxScrollOffsetRef.current = maxOffset;
-        return { distanceFromBottom: maxOffset - scrollOffset, maxOffset };
-      } catch {
-        return null;
-      }
-    },
-    [],
-  );
+  const measureScrollMetrics = useCallback((event?: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const place = readListPlace(listRef.current, event);
+    if (!place) return null;
+    scrollOffsetRef.current = place.scrollY;
+    if (place.viewportHeight > 0) viewportHeightRef.current = place.viewportHeight;
+    if (place.viewportHeight <= 0 || place.contentHeight <= 0) return null;
+    const maxOffset = Math.max(0, place.contentHeight - place.viewportHeight);
+    maxScrollOffsetRef.current = maxOffset;
+    return { distanceFromBottom: maxOffset - place.scrollY, maxOffset };
+  }, []);
 
   const readScrollThresholds = useCallback(() => {
     return getScrollThresholds({
@@ -203,52 +196,21 @@ export function useChatScroll({
   /** Follow rows or content that grew, while the reader is at the bottom and not dragging. */
   const followGrowth = useCallback(
     (source: "rows" | "content", height: number) => {
-      const grew = height > followedRef.current[source] + 0.5;
+      const growth = height - followedRef.current[source];
       followedRef.current[source] = height;
       const still = messagesLenRef.current > 0 && !readerMovingRef.current && !openingRef.current && !heldRef.current;
-      if (!grew || !atBottomRef.current || !still) return;
-      const tapped = grewFromReaderTap({
-        tap: tapRef.current,
-        now: Date.now(),
-        messages: messagesLenRef.current,
-        streaming: streamActiveRef.current,
-      });
-      if (tapped) {
-        // The growth runs on below what was tapped: past the bottom's slack, the list has left
-        // its end, and later growth is not followed either.
-        const left = measureScrollMetrics();
-        if (left && left.distanceFromBottom > readScrollThresholds().hideAtBottom) updateAtBottom(false);
+      if (growth <= 0.5 || !atBottomRef.current || !still) return;
+      // Rows a tap grew run on below it, past the bottom's slack leaving the end; the
+      // keyboard's spacer, which grows the content, is always followed.
+      if (source === "rows" && readerTap.claims()) {
+        if (growth > readScrollThresholds().hideAtBottom) updateAtBottom(false);
         return;
       }
       const metrics = measureScrollMetrics();
       if (metrics && !shouldScrollToEndWhenPinned(metrics.maxOffset)) return;
       scrollToEndNow();
     },
-    [
-      measureScrollMetrics,
-      readScrollThresholds,
-      scrollToEndNow,
-      updateAtBottom,
-      openingRef,
-      readerMovingRef,
-      messagesLenRef,
-      streamActiveRef,
-    ],
-  );
-
-  const handleReaderTouchStart = useCallback((event: GestureResponderEvent) => {
-    touchStartRef.current = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-  }, []);
-
-  // A tap while a reply streams is not one: the reply's settling growth (its follow-up
-  // questions, sources, picture) still follows once the stream has ended.
-  const handleReaderTouchEnd = useCallback(
-    (event: GestureResponderEvent) => {
-      const end = { x: event.nativeEvent.pageX, y: event.nativeEvent.pageY };
-      const tapped = isTap(touchStartRef.current, end) && !streamActiveRef.current;
-      tapRef.current = tapped ? { at: Date.now(), messages: messagesLenRef.current } : null;
-    },
-    [messagesLenRef, streamActiveRef],
+    [measureScrollMetrics, readScrollThresholds, scrollToEndNow, updateAtBottom, readerTap, openingRef, readerMovingRef, messagesLenRef],
   );
 
   useEffect(() => {
@@ -388,13 +350,11 @@ export function useChatScroll({
       onLayoutCommit: handleLayoutCommit,
       onReaderScrollBegin: handleReaderScrollBegin,
       onReaderScrollEndDrag: handleReaderScrollEndDrag,
-      onReaderTouchStart: handleReaderTouchStart,
-      onReaderTouchEnd: handleReaderTouchEnd,
+      ...readerTap.handlers,
       hidden,
     }),
     [
-      handleReaderTouchStart,
-      handleReaderTouchEnd,
+      readerTap.handlers,
       handleContentSizeChange,
       handleListLayout,
       handleLayoutCommit,
