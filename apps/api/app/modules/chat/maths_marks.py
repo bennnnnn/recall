@@ -1,0 +1,171 @@
+r"""Marks a reply writes that the phone draws wrong: a percent in maths, two word groups, a
+fence closed at the end of its last line.
+
+From the maths and chemistry rounds (2026-12-02), each a way TeX or Markdown reads a mark,
+never a reading of the question:
+
+- ``$r = 6% per year$``: in TeX a ``%`` starts a comment, so the line drew "r = 6" and
+  dropped the rest. Inside inline maths an unescaped ``%`` is ``\%``, and the words after
+  it to the maths' end are set upright as text: ``$r = 6\%\ \text{per year}$``.
+- ``$Mass of N = 28.02\,\mathrm{g}$``: maths drops the spaces between letters, and the
+  student read "MassofN". A name before the ``=`` made of words with spaces between them
+  (a word of three letters or more among them) is text: ``\text{Mass of N} = …``.
+- ``\text{requires} \text{showing}``: maths drops the space between two word groups, and
+  the student read "requiresshowing". Two word groups with only spaces between are one,
+  with the space inside it: ``\text{requires showing}``.
+- ``{"label": …}```: a fence's closer written at the end of its last line is no closer to
+  Markdown, so the fence ran on to the next ``` and the reply ended on a stray one. Inside
+  an open fence, a line that ends on the opener's own run, with something before it, is
+  that line and then the closer on its own, and a bare ``` left opening nothing at the
+  reply's end goes.
+
+Code and the inside of every fence are left alone for the first two.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.modules.chat.inline_code import read_inline_code_span
+from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
+from app.modules.chat.math_padding import maths_span_end
+from app.services.md_fence_scan import read_fence_marker
+
+_PERCENT = re.compile(r"(?<!\\)%")
+# The words after a percent, to the maths' end: "per year", "p.a.".
+_WORDS_AFTER = re.compile(r"(?<!\\)%[ \t]?([A-Za-z][A-Za-z. ]{0,40})$")
+# A name in words before the "=": "Mass of N", "mass of H₂SO₄ per L".
+_WORD_NAME = re.compile(r"^(\s*)([A-Za-z][\w₀-₉]*(?:[ \t]+[A-Za-z][\w₀-₉]*)+)(\s*=)")
+_WORD = re.compile(r"[A-Za-z]{3,}")
+# A function or a Greek letter spelled out is maths, never a name in words ("sin x").
+_MATHS_WORDS = frozenset(
+    {
+        "sin",
+        "cos",
+        "tan",
+        "cot",
+        "sec",
+        "csc",
+        "log",
+        "ln",
+        "exp",
+        "lim",
+        "max",
+        "min",
+        "theta",
+        "alpha",
+        "beta",
+        "gamma",
+        "delta",
+        "omega",
+        "lambda",
+        "sigma",
+        "mu",
+        "pi",
+        "phi",
+    }
+)
+_TWO_GROUPS = re.compile(r"(?<![_^])\\text\{([^{}]*)\}\s+\\text\{([^{}]*)\}")
+
+
+def _percent_maths(maths: str) -> str:
+    words = _WORDS_AFTER.search(maths)
+    if words is not None:
+        maths = f"{maths[: words.start()]}%\\ \\text{{{words.group(1).strip()}}}"
+    return _PERCENT.sub(r"\\%", maths)
+
+
+def _word_name(maths: str) -> str:
+    name = _WORD_NAME.match(maths)
+    words = name.group(2) if name is not None else ""
+    if name is None or "_" in words or not any(_WORD.fullmatch(w) for w in words.split()):
+        return maths
+    if any(w.lower() in _MATHS_WORDS for w in words.split()):
+        return maths
+    return f"{name.group(1)}\\text{{{name.group(2)}}}{name.group(3)}{maths[name.end() :]}"
+
+
+def _joined_groups(maths: str) -> str:
+    while (joined := _TWO_GROUPS.sub(r"\\text{\1 \2}", maths)) != maths:
+        maths = joined
+    return maths
+
+
+def tidied_maths_marks(text: str) -> str:
+    """``text`` with its percents, word names and word groups in inline maths drawn as
+    written. Maths is what the phone draws as maths (``maths_span_end``: a span it shows as prose is left): a price's dollars
+    ("$400,000 at 6% over 30 years is about $2,398") are no pair; code and fences stay."""
+    if "$" not in text:
+        return text
+    return rewrite_fenced(text, _prose, lambda _opener, _body, _closer: None)
+
+
+def _prose(prose: str) -> str:
+    return "\n".join(
+        line if leave_prose_line(line) or "$" not in line else _line(line)
+        for line in prose.split("\n")
+    )
+
+
+def _line(line: str) -> str:
+    out: list[str] = []
+    done = index = 0
+    while index < len(line):
+        code_end = read_inline_code_span(line, index) if line[index] == "`" else None
+        if code_end is not None:
+            index = code_end
+            continue
+        end = maths_span_end(line, index) if line[index] == "$" else None
+        if end is None:
+            index += 1
+            continue
+        maths = line[index + 1 : end - 1]
+        out += [line[done : index + 1], _word_name(_joined_groups(_percent_maths(maths)))]
+        done = index = end - 1
+        index += 1
+    return "".join([*out, line[done:]])
+
+
+def unglued_fence_closers(text: str) -> str:
+    """``text`` with a closer written at the end of a fence's last line on its own line; the
+    bare ``` that then opens nothing at the reply's end (the closer the model meant for the
+    fence) goes."""
+    out: list[str] = []
+    opener = None
+    opened_at = 0
+    split = False
+    pending = ""
+    for line in text.split("\n"):
+        marker = read_fence_marker(line)
+        if pending and marker is not None and not marker.info and line.strip() == pending:
+            # The model's own closer on the next line, after the glued one: no new fence.
+            pending = ""
+            continue
+        if line.strip():
+            pending = ""
+        if opener is None:
+            opener, opened_at = marker, len(out)
+            out.append(line)
+            continue
+        closes = marker is not None and marker.char == opener.char and not marker.info
+        if closes and marker is not None and marker.length >= opener.length:
+            opener = None
+            out.append(line)
+            continue
+        run = opener.char * opener.length
+        body = line.rstrip()
+        before = body[: -len(run)]
+        glued = body.endswith(run) and before.strip() and not before.endswith(opener.char)
+        if glued and run not in before:
+            out += [before.rstrip(), f"{opener.prefix}{run}"]
+            opener, split, pending = None, True, run
+            continue
+        out.append(line)
+    if (
+        split
+        and opener is not None
+        and not opener.info
+        and not "".join(out[opened_at + 1 :]).strip()
+    ):
+        out = out[:opened_at]
+    return "\n".join(out).rstrip() + "\n" if split else "\n".join(out)

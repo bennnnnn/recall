@@ -1,0 +1,13 @@
+[
+ {
+  "id": "qa1202-sine-rule",
+  "area": "qa_2026_12_02",
+  "prompt": "In triangle ABC, A = 40°, B = 60° and a = 10 cm. Find b.",
+  "expect": "answer",
+  "check": [
+   "num",
+   "13.47"
+  ],
+  "note": "b = 10 sin 60° / sin 40° = 13.4729... Live (t05) the working stopped on the unworked fraction; its row b = 13.47296 ≈ 13.47 now ends it (evaluated_end)."
+ }
+]

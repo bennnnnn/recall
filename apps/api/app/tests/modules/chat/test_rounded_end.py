@@ -191,7 +191,9 @@ def test_the_pass_runs_once_the_cards_numbers_are_final() -> None:
     from app.modules.chat.finalize_passes import FINALIZE_PASSES
 
     names = [finalize_pass.name for finalize_pass in FINALIZE_PASSES]
-    assert names.index("rounded_end") == names.index("card_numbers") + 1
+    # Only the row that reaches the card's value (``evaluated_end``) comes between them.
+    between = names[names.index("card_numbers") + 1 : names.index("rounded_end")]
+    assert between == ["evaluated_end"]
 
 
 def test_rounding_twice_changes_nothing() -> None:

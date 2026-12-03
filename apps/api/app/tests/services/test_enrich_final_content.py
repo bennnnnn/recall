@@ -17,6 +17,7 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import todos as todos_service
 from app.modules import web_search as web_search_service
 from app.modules.chat.finalize_passes import enrich_final_content
+from app.modules.chat.practice_offer import with_practice_offer
 from app.modules.chat.prompt_constants import MERMAID_FORMAT_HINT
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.conversation import chats_repository as chats_repo
@@ -471,7 +472,8 @@ async def test_direct_verified_math_skips_sympy_pool_for_fence_rewrite(
         should_cancel=None,
     )
     # The instant reply is the server's own text: it persists with its card marked.
-    assert persisted == mark_server_answer_fences(ctx.instant_reply)
+    # A server-written answer ends on its offer of a similar problem (``practice_offer``).
+    assert persisted == with_practice_offer(mark_server_answer_fences(ctx.instant_reply), "en")
 
 
 @pytest.mark.asyncio

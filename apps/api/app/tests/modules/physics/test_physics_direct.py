@@ -531,3 +531,39 @@ def test_a_photo_reply_does_not_repeat_the_verified_number_under_answer() -> Non
     assert finalized.count(shown) == 1
     assert "```answer" in finalized
     assert "**Answer**" in finalized
+
+
+@pytest.mark.parametrize(
+    ("query", "named"),
+    [
+        # Physics round k01 (2026-12-02): "(b) $s$ (displacement)" under a part titled Distance.
+        (
+            "A car accelerates uniformly from 15 m/s to 35 m/s in 8.0 s. Find (a) its "
+            "acceleration and (b) the distance it covers in that time.",
+            "(distance)",
+        ),
+        (
+            "A car moving at 20 m/s brakes uniformly to a stop in 4.0 s. How far does it travel?",
+            "(distance)",
+        ),
+        (
+            "A cart starts from rest and accelerates at 2 m/s^2 for 5 s. Find its displacement.",
+            "(displacement)",
+        ),
+    ],
+)
+def test_required_names_a_distance_as_the_question_asks_it(query: str, named: str) -> None:
+    verified = _verified(query)
+    reply = maybe_direct_physics_reply(verified, query) or ""
+    required = reply.split("**Required**", 1)[1].split("**Solution**", 1)[0]
+    assert named in required
+
+
+def test_a_part_titled_displacement_is_named_so() -> None:
+    from app.modules.physics.direct import _part_path
+    from app.services.solving import PhysicsPartWorking
+
+    part = PhysicsPartWorking("suvat_distance", "s", "Displacement", (), (), "", "")
+    intent = extract_physics_intent("A car accelerates from rest at 2 m/s^2 for 5 s. How far?")
+    assert intent is not None
+    assert _part_path(part, intent) == {"distance_path": 0.0}
