@@ -507,8 +507,17 @@ class MoneyPeer(Protocol):
         words: for a turn the read calls money that no word rule read."""
         ...
 
-    async def finish(self, turn: MoneyTurn, text: str, settings: Settings, *, english: bool) -> str:
-        """The reply with the market note and the calculator card under it."""
+    async def finish(
+        self,
+        turn: MoneyTurn,
+        text: str,
+        settings: Settings,
+        *,
+        english: bool,
+        earlier: Sequence[str] = (),
+    ) -> str:
+        """The reply with the market note and the calculator card under it; ``earlier`` is
+        the chat's earlier replies, whose reference note is not said again."""
         ...
 
     def read_requests(self, texts: Sequence[str], earlier: Sequence[str | Sequence[str]]) -> None:

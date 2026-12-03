@@ -16,6 +16,7 @@ an average of the same kind is a bar; any other is for reference, said with what
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from functools import partial
 
 from app.modules.money.numbers import day_text, money_text, percent_text
@@ -119,7 +120,25 @@ def market_note(worked: Worked, average: MarketRate | None, ratio: float) -> str
             f"**Note:** {said} is not a realistic {average.name}. As of {when}, "
             f"the average in {average.country} is {level} ({source})."
         )
-    return (
-        f"**Note:** for reference, the average {average.name} in {average.country} is "
-        f"{level} as of {when} ({source}).{caveat}"
-    )
+    return f"{_reference_head(average)} is {level} as of {when} ({source}).{caveat}"
+
+
+def _reference_head(average: MarketRate) -> str:
+    return f"{_FOR_REFERENCE} {average.name} in {average.country}"
+
+
+_FOR_REFERENCE = "**Note:** for reference, the average"
+
+
+def said_before(note: str, earlier: Sequence[str]) -> bool:
+    """A note for reference that an earlier reply in the turn's window (``earlier``, the chat's
+    recent messages) gave for the same average: said again only once it has left the window.
+    "For reference, the average savings account interest rate (APY) in the United
+    States is 0.38%" stood under every turn of one savings chat (500-turn chat test,
+    2026-12-03). A note that judges the rate or says the rate is the average stays: it is about
+    this turn's numbers."""
+    if not note.startswith(_FOR_REFERENCE):
+        return False
+    # The average, its level and its date: a changed average is said again.
+    head = note.split(" ([", 1)[0]
+    return any(head in reply for reply in earlier)
