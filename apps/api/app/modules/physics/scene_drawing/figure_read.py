@@ -86,7 +86,8 @@ _RULES = (
     "earlier user messages.\n"
     "A body at rest, held or in limiting equilibrium on a slope, or pulled or pushed along "
     "a surface, is forces; the incline scene is a block sliding down with a stated "
-    "coefficient of friction. Arrows of one quantity the question gives directions are "
+    "coefficient of friction, and a block on a frictionless or smooth slope is forces "
+    "(weight and normal). Arrows of one quantity the question gives directions are "
     "vectors. A bar with forces at points along it is beam.\n"
     'Examples: "A box is pulled along a flat table with a force of 7 N. Its mass is 2 kg. '
     'Find the coefficient of kinetic friction." -> {"draw": {"kind": "forces", "body": '

@@ -104,7 +104,7 @@ _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
-def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
+def without_picture_talk(text: str, drawn: AbstractSet[Kind], *, offers: bool = True) -> str:
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
     nothing else would be left."""
@@ -122,7 +122,7 @@ def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
         kept: list[str] = []
         cut = False
         for sentence in sentences:
-            if _denies_or_offers(sentence, drawn):
+            if _denies_or_offers(sentence, drawn, offers=offers):
                 cut = True
                 continue
             # "However, I can explain ..." turned away from the sentence that went.
@@ -156,18 +156,15 @@ def _without_turn(sentence: str) -> str:
     return plain[:1].upper() + plain[1:] if plain != sentence else sentence
 
 
-def _denies_or_offers(sentence: str, drawn: AbstractSet[Kind]) -> bool:
+def _denies_or_offers(sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True) -> bool:
     """The sentence only denies or offers a kind of picture ``drawn`` holds."""
     if _CONTENT.search(sentence) is not None:
         return False
     if drawn and _OFFER_CODE.search(sentence) is not None:
         return True
-    found = (
-        _THE_APP.search(sentence)
-        or _CANNOT.search(sentence)
-        or _OFFER_ASKED.search(sentence)
-        or _OFFER_IF.search(sentence)
-    )
+    found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
+    if found is None and offers:
+        found = _OFFER_ASKED.search(sentence) or _OFFER_IF.search(sentence)
     if found is None:
         return False
     words = sentence[found.start() :]

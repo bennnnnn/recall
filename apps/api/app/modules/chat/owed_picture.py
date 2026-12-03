@@ -260,9 +260,10 @@ def held_to_the_ask(
     note = not_drawn_line(kind, language)
     if owed_kind(decision, ctx) is not None:
         # The line says it was not drawn: the reply's own "I cannot animate this" beside it
-        # says so twice, and a program offered in its place is no answer (2026-12-02).
+        # says so twice, and a program offered in its place is no answer (2026-12-02). Its
+        # other words stay, an offer among them.
         talk: TalkKind = "graph" if kind == "graph" else "diagram"
-        out = without_picture_talk(without_drawing_code(out), {talk})
+        out = without_picture_talk(without_drawing_code(out), {talk}, offers=False)
     if shows_it(decision) and out.strip():
         # Still in place of a lead that presents the missing picture (review).
         placed = in_place_of_the_lead(out, note)

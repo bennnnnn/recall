@@ -25,6 +25,7 @@ from app.modules.math.figure.grounding import number_value
 from app.modules.math.figure.request import FigureRequest
 from app.modules.math.schemas import GraphBlockSpec, GraphSampleInput, NumberLineInterval
 from app.modules.math.schemas.figure import NumberLineMark, PlotPoint, PointsGraphSpec
+from app.modules.math.solve.graph_frame import framed_window, polynomial_graph
 from app.services.solving import SolveServiceError
 
 _MINUS = "\u2212"
@@ -200,6 +201,11 @@ def function_graph(request: FigureRequest, texts: list[str]) -> dict[str, object
     explicit = low is not None and high is not None
     x_min = low if low is not None else -_DEFAULT_RANGE
     x_max = high if high is not None else _DEFAULT_RANGE
+    if low is None and high is None:
+        # A polynomial is framed on its roots and turning points, as its solve's graph is:
+        # "show the region under y = 4 - x²" drew x from -10 to 10, y down to -96, and the
+        # region a sliver (maths round, 2026-12-02).
+        x_min, x_max = _framed(expr, variable) or (x_min, x_max)
     if x_max <= x_min:
         return None
     settings = get_settings()
@@ -230,6 +236,11 @@ def function_graph(request: FigureRequest, texts: list[str]) -> dict[str, object
         y_label=request.y_label.strip() or None,
     )
     return spec.model_dump()
+
+
+def _framed(expr: str, variable: str) -> tuple[float, float] | None:
+    graph = polynomial_graph(expr, variable)
+    return framed_window(graph) if graph is not None else None
 
 
 def _coordinate(value: float) -> str:
