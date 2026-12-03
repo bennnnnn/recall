@@ -649,7 +649,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 - **Problem:** `chat/stream.py:138` `_seams()` returns `sys.modules[__name__]`. `stream_entry.py`
   (79 uses), `stream_pipeline.py` (29) and `turn_resources.py` (20) reach every repository,
   service and gateway as `seams.<name>` through a parameter typed `Any`, "so existing
-  `app.modules.chat.transport.*` monkeypatches remain effective". The dependency surface is invisible
+  `app.modules.chat.stream.*` monkeypatches remain effective". The dependency surface is invisible
   to type checking and to the module-boundary tests. `stream.py` (438) is mostly 18-argument
   pass-through wrappers (`stream_chat_response`, `stream_regenerate_response`, …). The functions
   behind it are long as well: `stream_entry.stream_chat_response` is 240 lines.
