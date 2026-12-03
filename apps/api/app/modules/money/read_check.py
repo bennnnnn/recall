@@ -4,7 +4,8 @@ The model says what the request is (``model_read``); every value it gives must s
 the chat as it says: its quote is found in a user's line (or, for an amount the assistant
 proposed, in a reply), and the quote holds that number ("40k" holds 40000, "The interest
 is 6" holds 6). A value that fails, two values for one slot, a rate the product is never
-charged, a share down that is no part of the price, or a term off the product's slider
+charged, a share down that is no part of the price, a term off the product's slider, or a
+term or a percent the last line states for a slot the reading left empty (``_left_out``)
 leave no request: the reply's model answers as before. Nothing here calls a model.
 """
 
@@ -19,8 +20,17 @@ from datetime import UTC, date, datetime
 from app.modules.money.catalog import Product, plausible_rates, product
 from app.modules.money.fits import term_fits
 from app.modules.money.model_read import MoneyReading, StatedValue
-from app.modules.money.phrases import AMOUNT, MULTIPLIERS, TERM, amount_value, count_value
+from app.modules.money.phrases import (
+    AMOUNT,
+    MULTIPLIERS,
+    PERCENT,
+    TERM,
+    amount_value,
+    count_value,
+)
 from app.modules.money.read import MoneyRequest, named_currency
+from app.modules.money.solve import rate_name
+from app.modules.money.terms import no_term, said_as_term
 from app.services.time.calendar_dates import MONTH_NAME, MONTHS
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
@@ -75,7 +85,50 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             proposed.append("amount" if item.name == "price" else item.name)
     if not stated:
         return None  # nothing the user said to work from: the reply's model answers
+    if _left_out(found, reading, stated, chat):
+        return None
     return _request(found, stated, tuple(proposed), reading.used, chat)
+
+
+def _left_out(found: Product, reading: MoneyReading, stated: dict[str, float], chat: Chat) -> bool:
+    """A term or a rate the user's last line states that no value which stood quotes: the card
+    would put the product's default or today's average in its place. "780 a month at 4% for 24
+    months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year loan (500-turn
+    chat test, 2026-12-03, daniel#14 and #139). The reply's model answers instead, as with a
+    value that does not stand.
+
+    Only the product's own slots count, and only what is said as one (reviews of #2751): a rate
+    said as a rate ("at 6.5%", "6.5% APR", "rate is 6.5%") when the product's rate did not
+    stand (a loan's "6.5% APR" read as a card's APR did not), never "20% down" or "if inflation
+    is 3%"; and a term said as one ("for 24 months", "over 30 years") when a product with a
+    term has none, never an age, time gone by or another thing's length ("i'm 30 years old",
+    "we've had our loan for 5 years", "my 4 years of school")."""
+    last = chat.user_lines[-1] if chat.user_lines else ""
+    quotes = " | ".join(_plain(item.quote) for item in reading.values if item.name in stated)
+    said: list[str] = []
+    has_term = found.input("years") is not None or found.input("months") is not None
+    if has_term and not stated.keys() & {"years", "months"}:
+        said += [
+            match.group(0)
+            for match in TERM.finditer(last)
+            if _OPENS_TERM.search(last[: match.start()])
+            and not no_term(last, match)
+            and said_as_term(last, match, found.words)
+        ]
+    if rate_name(found) not in stated and not (found.family == "card_payoff" and "rate" in stated):
+        said += [match.group("said") for match in _SAID_RATE.finditer(last)]
+    return any(_plain(phrase) not in quotes for phrase in said)
+
+
+# What opens a term: "for 24 months", "over 30 years", "in 2 years", "within 5 years".
+_OPENS_TERM = re.compile(r"\b(?:for|over|in|within)\s+$", re.I)
+# A percent said as a rate: "at 6.5%", "6.5% APR", "rate is 6.5%", "6% interest".
+_PERCENT = PERCENT.replace("?P<pct>", "?:")
+_SAID_RATE = re.compile(
+    rf"(?P<said>(?:\bat\s+|\b(?:rate|apr|apy|interest)\s+(?:is\s+|of\s+|at\s+)?){_PERCENT}"
+    rf"|{_PERCENT}\s*(?:interest|apr|apy|rate|a\s+year|per\s+year|annually|p\.?a\b))",
+    re.I,
+)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
