@@ -116,28 +116,40 @@ def _clip(label: str | None) -> str:
     return text[:_LABEL_CHARS]
 
 
-def _said(picture: ShownPicture | None, model: str | None) -> str:
-    """One shown picture, said in words."""
+def _said(picture: ShownPicture | None, model: str | None, place: str = "") -> str:
+    """One shown picture, said in words; ``place`` its number among the reply's ("picture 1
+    of 3")."""
     source = picture.source if picture is not None else None
     label = _clip(picture.label if picture is not None else None)
+    shown = f"Shown here, {place}" if place else "Shown here"
     if source == "generated" or (source is None and model == _GENERATED_MODEL):
         what = f' from the prompt "{label}"' if label else ""
-        return f"(Shown here: a picture the app generated for the user{what}.)"
+        return f"({shown}: a picture the app generated for the user{what}.)"
     if source == "search" or (source is None and model == _PHOTO_MODEL):
         what = f' of "{label}"' if label else ""
-        return f"(Shown here: a photo the app found for the user{what}.)"
-    return "(Shown here: a picture.)"
+        return f"({shown}: a photo the app found for the user{what}.)"
+    return f"({shown}: a picture.)"
 
 
 def as_text(content: str, *, model: str | None, pictures: ShownPictures) -> str:
-    """An assistant row with each picture line said in words; any other text kept."""
+    """An assistant row with each picture line said in words; any other text kept. Several
+    pictures in one reply are numbered in the order the phone shows them: three photos said
+    alike, "which one is that first one" was answered about the taco shop the chat named
+    before them (500-turn chat test, 2026-12-03)."""
     if "[Image:" not in content:
         return content
+    count = len(_marker_ids(content))
+    seen = 0
     out: list[str] = []
     for line in content.splitlines():
         ids = _marker_ids(line)
         if ids and line.strip().startswith("[Image:"):
-            out.append(" ".join(_said(pictures.get(uid), model) for uid in ids))
+            said: list[str] = []
+            for uid in ids:
+                seen += 1
+                place = f"picture {seen} of {count}" if count > 1 else ""
+                said.append(_said(pictures.get(uid), model, place))
+            out.append(" ".join(said))
         else:
             out.append(line)
     return "\n".join(out)

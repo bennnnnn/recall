@@ -48,6 +48,9 @@ class MemorySettings(BaseModel):
     memory_embed_backfill_per_pass: int = 16
     # Hard cap on formatted memory block chars injected into the system prompt.
     memory_inject_max_chars: int = 1500
+    # "What do you know about me" reads every fact, not the 15 a question reads, up to this
+    # many characters (about 3k tokens: some 120 facts of the 150 a store may hold).
+    memory_self_max_chars: int = 12000
     memory_cache_ttl: int = 300
     memory_query_cache_ttl: int = 120
     # Run memory extraction every N completed assistant turns (always on turn 1,
