@@ -1,0 +1,52 @@
+[
+ {
+  "id": "qa1202-form-01",
+  "area": "qa_2026_12_02_form",
+  "prompt": "Calculate (3.2 × 10^5)(4 × 10^-2) and write the answer in scientific notation.",
+  "expect": "answer",
+  "check": [
+   "num",
+   "12800"
+  ],
+  "note": "a10: the card said P = 12800; the form asked is the card's",
+  "gap": "declined: the model answers; its card takes the asked form (card_numbers)"
+ },
+ {
+  "id": "qa1202-form-02",
+  "area": "qa_2026_12_02_form",
+  "prompt": "Solve 5 − 2x > 11 and write the solution in interval notation.",
+  "expect": "answer",
+  "check": [
+   "regex",
+   "-\\s*3"
+  ],
+  "note": "e06: 'In interval notation, this is written as:' over a card of x < -3; the card shows (-\\infty, -3) at finalize (card_intervals)"
+ },
+ {
+  "id": "qa1202-form-03",
+  "area": "qa_2026_12_02_form",
+  "prompt": "Find the mean, median, mode and range of 4, 8, 6, 5, 3, 8, 9, 5, 8.",
+  "expect": "answer",
+  "check": [
+   "nums",
+   [
+    "56/9",
+    "6",
+    "8"
+   ]
+  ],
+  "note": "ps01: the mean 56/9 carded 6.22222 beside its median; the card shows 6.22 at finalize (card_numbers)"
+ },
+ {
+  "id": "qa1202-form-04",
+  "area": "qa_2026_12_02_form",
+  "prompt": "Convert 3.2 × 10^4 from scientific notation to an ordinary number.",
+  "expect": "answer",
+  "check": [
+   "num",
+   "32000"
+  ],
+  "note": "look-alike: the form it starts in is no form asked",
+  "gap": "declined: the model answers"
+ }
+]
