@@ -357,10 +357,14 @@ _CLAUSE_ASK = re.compile(
 )
 
 
+# A question mark as Latin, Spanish, CJK (full-width) and Arabic text write it.
+_QUESTION_MARKS = ("?", "\u00bf", "\uff1f", "\u061f")
+
+
 def _may_ask(text: str) -> bool:
     """A light gate before the chip model: a "?", a line that opens like a question or an
     ask, or a clause after an opener that opens with a question word or a plain ask."""
-    if "?" in text or _ASKS_TO_KNOW.match(text):
+    if any(mark in text for mark in _QUESTION_MARKS) or _ASKS_TO_KNOW.match(text):
         return True
     starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
     return any(_CLAUSE_ASK.match(text, start) for start in starts)
@@ -394,15 +398,17 @@ _READS_OWN_LIST = re.compile(
 
 
 def general_question(question: str, answer: str) -> bool:
-    """A message with a full answer, outside the subjects, whose follow-ups the model decides.
+    """A message with a full answer, outside the subjects, that may ask something.
 
     A draft the user asked for, a reminder, a read of the To-do list or a setting, small
-    talk the readers know and a short reply make no call. Whether anything else is a
-    question is the model's call, not a word rule's: it returns none for small talk, news
-    and corrections (``model_prompts.GENERAL_SYSTEM``). Read from a "?" or a question word
-    at the start, people's texted questions ("hows the suns doing this season", "visiting
-    asu campus saturday, wheres a cheap good taco spot near there") got none: 64 of one
-    student's 90 everyday turns (leo, live test, 2026-12-03).
+    talk the readers know, a short reply and a line the light gate reads no ask in
+    (``_may_ask``) make no call. The chip model then says whether the message asks anything
+    (``RelatedQuestions.asks``) and writes none when it does not. Read only from a "?" or a
+    question word at the start, texted questions ("hows the suns doing this season",
+    "visiting asu campus saturday, wheres a cheap good taco spot near there") got none: 64
+    of one student's 90 everyday turns (leo, live test, 2026-12-03). With the gate and the
+    field, 2 of 60 news, update and correction turns got chips and 29 of 40 questions did
+    (the real chip model, 2026-12-03).
     """
     cleaned = collapse_ws(question)
     if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS or not _may_ask(cleaned):

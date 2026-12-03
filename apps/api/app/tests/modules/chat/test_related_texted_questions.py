@@ -19,13 +19,6 @@ from app.modules.chat.related.related_prompts import RelatedQuestions, generate_
 from app.modules.chat.related.related_questions import general_question
 
 _REPLY = "A full answer with the details. " * 12
-_CHIPS = [
-    "What should we do in Paris?",
-    "Which Paris museums are free?",
-    "What are good day trips from Paris?",
-    "Where should we eat in Paris?",
-    "How do we get around Paris?",
-]
 
 
 @pytest.mark.parametrize(
@@ -57,32 +50,60 @@ def test_news_with_no_question_in_it_makes_no_call(line: str) -> None:
     assert not general_question(line, _REPLY)
 
 
-async def _chips(line: str, *, asks: bool) -> list[str]:
+async def _chips(line: str, chips: list[str], *, asks: bool) -> list[str]:
     with patch(
         "app.modules.chat.related.related_prompts.complete_structured", new_callable=AsyncMock
     ) as complete:
-        complete.return_value = RelatedQuestions(asks=asks, questions=_CHIPS)
+        complete.return_value = RelatedQuestions(asks=asks, questions=chips)
         return await generate_related_questions(Settings(), line, _REPLY)
 
 
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "line",
-    [
-        "my sister, who lives in Paris, is visiting next week",
-        "ok, when I was a kid I loved this show so much",
-        "got home, what a long day it was today honestly",
-        "yeah and why not, let's do it tomorrow then",
-        "my landlord said, can you pay early this month, and I said yes",
+# Each line with chips on its own topic, so the topic check keeps them and only ``asks``
+# decides: with asks=True all five show three (the last test), with asks=False none.
+_ON_TOPIC = {
+    "my sister, who lives in Paris, is visiting next week": [
+        "What should my sister see in Paris?",
+        "Which Paris museums are free?",
+        "Where should we eat with my sister?",
     ],
-)
-async def test_news_the_gate_passes_gets_none_when_the_model_reads_no_ask(line: str) -> None:
-    # The model's questions are dropped when it says the message asks nothing...
-    assert await _chips(line, asks=False) == []
+    "ok, when I was a kid I loved this show so much": [
+        "Is the show streaming anywhere now?",
+        "Did the show ever get a reboot?",
+        "Who made the show I loved as a kid?",
+    ],
+    "got home, what a long day it was today honestly": [
+        "How do I unwind after a long day?",
+        "What should I eat when I get home tired?",
+        "Why do I feel so drained today?",
+    ],
+    "yeah and why not, let's do it tomorrow then": [
+        "What time should we do it tomorrow?",
+        "What should I bring tomorrow?",
+        "Is tomorrow's weather good for it?",
+    ],
+    "my landlord said, can you pay early this month, and I said yes": [
+        "Can my landlord ask me to pay early?",
+        "Should I pay my landlord early every month?",
+        "What if my landlord asks again next month?",
+    ],
+}
 
 
 @pytest.mark.asyncio
-async def test_the_same_questions_show_when_the_model_reads_an_ask() -> None:
-    # ...and shown when it says it asks: the field is what decides.
-    line = "my sister is visiting paris next week, what should we do there"
-    assert len(await _chips(line, asks=True)) == 3
+@pytest.mark.parametrize("line", list(_ON_TOPIC))
+async def test_news_the_gate_passes_gets_none_when_the_model_reads_no_ask(line: str) -> None:
+    assert await _chips(line, _ON_TOPIC[line], asks=False) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("line", list(_ON_TOPIC))
+async def test_the_same_chips_show_when_the_model_reads_an_ask(line: str) -> None:
+    # The field is what decides: the same questions, kept by every other check.
+    assert len(await _chips(line, _ON_TOPIC[line], asks=True)) == 3
+
+
+@pytest.mark.parametrize(
+    "line", ["entonces ¿cuál es mejor para mí", "so which one is better for me？"]
+)
+def test_a_spanish_or_full_width_question_mark_counts(line: str) -> None:
+    assert general_question(line, _REPLY)
