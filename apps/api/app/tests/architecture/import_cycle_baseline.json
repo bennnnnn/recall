@@ -60,11 +60,11 @@
   {
     "modules": [
       "app.modules.math.formulas",
-      "app.modules.math.solve.school_ops",
       "app.modules.math.solve",
       "app.modules.math.solve.discrete",
       "app.modules.math.solve.extract_eq",
-      "app.modules.math.solve.graph"
+      "app.modules.math.solve.graph",
+      "app.modules.math.solve.school_ops"
     ],
     "imports": 11
   },
