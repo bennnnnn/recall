@@ -66,6 +66,24 @@ def test_a_picture_with_no_label_is_said_by_its_reply_s_model() -> None:
     assert "[Image:" not in "".join(said)
 
 
+def test_several_pictures_in_one_reply_are_numbered() -> None:
+    """leo#79-#81 (2026-12-03): three photos said alike, "which one is that first one" was
+    answered about a taco shop the chat named before them."""
+    first, second, third = uuid4(), uuid4(), uuid4()
+    label = ShownPicture("search", "engineering buildings at asu")
+    content = "\n".join(image_marker(uid) for uid in (first, second, third))
+    said = shown_pictures.as_text(
+        content,
+        model="image-search-model",
+        pictures={first: label, second: label, third: label},
+    ).splitlines()
+    assert said == [
+        f'(Shown here, picture {n} of 3: a photo the app found for the user of "engineering '
+        'buildings at asu".)'
+        for n in (1, 2, 3)
+    ]
+
+
 def test_text_without_a_picture_is_kept_as_it_is() -> None:
     text = "A plain reply. [Image: not a marker]"
     assert shown_pictures.as_text(text, model="free-chat", pictures=LABELS) == text
