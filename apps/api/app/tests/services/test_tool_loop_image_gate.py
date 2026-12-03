@@ -67,7 +67,7 @@ def _offered(complete: AsyncMock) -> list[str]:
 @pytest.fixture
 def image_tools_registered():
     from app.modules.images.gen_tool import ImageGenAdapter
-    from app.modules.math.tool import SympyAdapter
+    from app.modules.math.sympy_tool import SympyAdapter
 
     mcp_registry.clear()
     mcp_registry.register(ImageGenAdapter(_image_settings()))

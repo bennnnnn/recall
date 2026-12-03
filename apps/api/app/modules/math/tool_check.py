@@ -385,7 +385,7 @@ def _integrates_the_gap(expr: str, lower: str, upper: str, text: str) -> bool:
 def _matches(args: dict[str, Any], user: _UserMath) -> bool:
     action = str(args.get("action") or "solve").strip().lower()
     if action == "integrate":
-        # The tool integrates over lower|start to upper|end (``tool.py``): the check reads
+        # The tool integrates over lower|start to upper|end (``sympy_tool.py``): the check reads
         # the bounds it integrates over, whichever name carries them (Gemini on #2481).
         args = {
             **args,

@@ -205,7 +205,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-06 — Reply presentation: one contract, a shared corpus, the phone only on the streaming tail
 
-- **Status:** done. `docs/fixtures/presentation_cases.json` (153 cases) runs on both sides; ten phone divergences fixed (the server was right in all ten), plus two shared bugs (display formulas saved broken, price tiers) and the phone's bold trim. Saved rows from `SERVER_PRESENTATION_CUTOVER` (2026-11-16, a month after the last contract change) skip the phone's prose repairs and keep only the row layout of the maths blocks the phone itself builds; live-talk rows are now presented before saving.
+- **Status:** done. `docs/fixtures/presentation_cases.json` (153 cases) runs on both sides; ten phone divergences fixed (the server was right in all ten), plus two shared bugs (display formulas saved broken, price tiers) and the phone's bold trim. Saved rows from `SERVER_PRESENTATION_CUTOVER` (2026-11-16, a month after the last contract change) skip the phone's prose repairs and keep only the row layout of the maths blocks the phone itself builds; live-talk rows are now presented before saving. The cut-over was removed before launch (structure audit S2-13): every saved row is the server's presentation, and the phone presents only the text still streaming.
 - **Problem:** the phone re-runs the server's presentation pipeline on every message:
   - `lib/markdown/presentation.ts:13`
   - `calculationLayout.ts` (582)
@@ -1296,7 +1296,7 @@ Not exceptions:
 - Every other file over 500 lines: it either has a ticket above, or it is next in line after
   them. Next in line: `services/time_context.py` 627 (`chat/related/related_prompts.py` is split:
   the call 229, its rules `related_questions.py` 462),
-  `math/school.py` 657, `math/tool.py` 650, `math/fence.py` 646, `chat/transport/ws_api.py` 618,
+  `math/solve/school_ops.py` 657, `math/sympy_tool.py` 650, `math/fence.py` 646, `chat/transport/ws_api.py` 618,
   `services/answer_check.py` 601, `features/chat/screens/ChatScreen.tsx` 639,
   `components/MathEquationScanner.tsx` 638.
 

@@ -9,15 +9,15 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways.mcp.registry import get
-from app.modules.math.tool import SympyAdapter
+from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.web_search import WebSearchAdapter
 from app.services.mcp import setup_mcp_adapters
 from app.tests.tool_context import tool_context
 
 
 def test_sympy_adapter_shim_is_the_math_tool():
-    import app.modules.math.tool as legacy
-    import app.modules.math.tool as math_tool
+    import app.modules.math.sympy_tool as legacy
+    import app.modules.math.sympy_tool as math_tool
 
     assert legacy is math_tool
     assert legacy.SympyAdapter is SympyAdapter
@@ -418,7 +418,7 @@ async def test_sympy_adapter_simplify_times_out_instead_of_blocking(
         time.sleep(1)
         raise AssertionError("should have been cancelled by the timeout")
 
-    with patch("app.modules.math.tool.math_solve.simplify_expression", side_effect=_hang):
+    with patch("app.modules.math.sympy_tool.math_solve.simplify_expression", side_effect=_hang):
         result = await asyncio.wait_for(
             adapter.invoke(
                 {"action": "simplify", "expr": "x + x", "variable": "x"}, tool_context()
@@ -455,7 +455,7 @@ async def test_sympy_adapter_a_step_that_raises_could_not_compute(
     """A required step that raises in the pool is "could not compute", never "timed out"."""
     adapter = SympyAdapter(Settings(stem_solve_timeout_seconds=5))
     broken = RuntimeError("simplify bug")
-    with patch("app.modules.math.tool.math_solve.simplify_expression", side_effect=broken):
+    with patch("app.modules.math.sympy_tool.math_solve.simplify_expression", side_effect=broken):
         result = await adapter.invoke(
             {"action": "simplify", "expr": "x + x", "variable": "x"}, tool_context()
         )
@@ -470,7 +470,9 @@ async def test_sympy_adapter_an_optional_step_that_raises_keeps_the_answer(
     it raises, the verified answer still comes back."""
     adapter = SympyAdapter(Settings(stem_solve_timeout_seconds=5))
     broken = RuntimeError("number line bug")
-    with patch("app.modules.math.tool.math_solve.number_line_spec_from_expr", side_effect=broken):
+    with patch(
+        "app.modules.math.sympy_tool.math_solve.number_line_spec_from_expr", side_effect=broken
+    ):
         result = await adapter.invoke(
             {"action": "inequality", "lhs": "2*x + 1", "rhs": "5", "comparator": ">"},
             tool_context(),
@@ -488,7 +490,7 @@ async def test_sympy_adapter_reports_a_declined_value_as_its_reason(
 
     adapter = SympyAdapter(Settings(stem_solve_timeout_seconds=5))
     declined = SolveServiceError("could not verify: an odd root kept no real value")
-    with patch("app.modules.math.tool.math_solve.simplify_expression", side_effect=declined):
+    with patch("app.modules.math.sympy_tool.math_solve.simplify_expression", side_effect=declined):
         result = await adapter.invoke(
             {"action": "simplify", "expr": "x + x", "variable": "x"}, tool_context()
         )
@@ -528,7 +530,7 @@ async def test_sympy_adapter_solve_times_out_instead_of_blocking(
         time.sleep(1)
         raise AssertionError("should have been cancelled by the timeout")
 
-    with patch("app.modules.math.tool.math_solve.solve_equation", side_effect=_hang):
+    with patch("app.modules.math.sympy_tool.math_solve.solve_equation", side_effect=_hang):
         result = await asyncio.wait_for(
             adapter.invoke(
                 {"action": "solve", "lhs": "x", "rhs": "0", "variables": ["x"]}, tool_context()
@@ -778,7 +780,7 @@ async def test_sympy_graph_failure_is_logged_as_a_warning(monkeypatch, caplog):
         raise RuntimeError("sampler bug")
 
     monkeypatch.setattr("app.modules.math.solve.graph.sample_function", broken)
-    with caplog.at_level(logging.WARNING, logger="app.modules.math.tool"):
+    with caplog.at_level(logging.WARNING, logger="app.modules.math.sympy_tool"):
         result = await SympyAdapter(Settings()).invoke(
             {"action": "graph", "expr": "x**2"}, tool_context()
         )

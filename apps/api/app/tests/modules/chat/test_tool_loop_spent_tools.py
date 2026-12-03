@@ -51,7 +51,7 @@ def test_a_spent_tool_is_no_reason_for_a_selection_round(content: str, spent: fr
 
 def test_a_spent_tool_is_not_offered() -> None:
     from app.modules.images.search_tool import ImageSearchAdapter
-    from app.modules.math.tool import SympyAdapter
+    from app.modules.math.sympy_tool import SympyAdapter
 
     settings = Settings(image_search_enabled=True, math_tools_enabled=True)
     mcp_registry.clear()

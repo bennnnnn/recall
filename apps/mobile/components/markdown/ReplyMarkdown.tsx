@@ -5,7 +5,7 @@ import { formatAssistantMathExpr } from "@/lib/math/formatInput";
 type Props = {
   content: string;
   streaming: boolean;
-  /** The server presented `content` before saving it (isServerPresentedRow). */
+  /** The server presented `content` before saving it (a saved row). */
   presented: boolean;
   /** The user message this reply answers: its links may show a preview. */
   userText: string | null;
