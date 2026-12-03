@@ -42,7 +42,7 @@ from typing import Any
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.clock_denial import model_denies_clock
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_prep.mode import continues_a_draft
 from app.modules.turn_reading.lesson_flow import active_lesson_step

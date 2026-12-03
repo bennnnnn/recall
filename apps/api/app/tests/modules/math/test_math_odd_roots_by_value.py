@@ -7,7 +7,7 @@ import pytest
 from sympy import I, Pow, Rational, sqrt
 
 from app.core.config import Settings
-from app.modules.math import school as math_school
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.expressions import simplify_expression
 from app.modules.math.solve.real_reading import complex_without_cause, real_odd_roots
 from app.modules.math.tools.block import _build_verified_block

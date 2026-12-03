@@ -37,14 +37,14 @@ def access_for(user_id: UUID) -> AccessCheck:
 def signed_in(user_id: UUID) -> Any:
     """The WebSocket's token check passes for ``user_id``: one patch for every socket test."""
     return patch(
-        "app.modules.chat.ws_api.access_tokens.check_access",
+        "app.modules.chat.transport.ws_api.access_tokens.check_access",
         AsyncMock(return_value=access_for(user_id)),
     )
 
 
 def ws_streams(stream: Any) -> Any:
     """The WebSocket's message turns run ``stream`` in place of the chat stream."""
-    return patch("app.modules.chat.ws_api.stream_entry.stream_chat_response", stream)
+    return patch("app.modules.chat.transport.ws_api.stream_entry.stream_chat_response", stream)
 
 
 def grant_quota() -> AsyncMock:

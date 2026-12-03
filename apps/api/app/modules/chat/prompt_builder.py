@@ -39,7 +39,7 @@ from app.modules.chat.prompt_window import (
     history_messages,
     load_prompt_window,
 )
-from app.modules.chat.stream_status import StreamStatusFn, status_phase_for_subject
+from app.modules.chat.transport.stream_status import StreamStatusFn, status_phase_for_subject
 from app.modules.chat.turn_prep.followups import read_prompt_inputs, role_content_dicts
 from app.modules.chat.turn_trace import untraced
 from app.modules.conversation import history_rag as chat_history_rag_service

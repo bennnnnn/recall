@@ -9,9 +9,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 from app.core.config import Settings
-from app.modules.chat import stream_pipeline
 from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES, FinalizeState
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport import stream_pipeline
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked_again import drop_working_again_pass

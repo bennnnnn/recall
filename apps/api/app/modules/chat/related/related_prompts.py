@@ -35,8 +35,8 @@ from app.modules.chat.related.related_questions import (
     follow_up_topic,
     topic_anchors,
 )
-from app.modules.chat.stream_accum import Completion
-from app.modules.chat.stream_events import build_related_prompts_event
+from app.modules.chat.transport.stream_accum import Completion
+from app.modules.chat.transport.stream_events import build_related_prompts_event
 from app.modules.chat.turn_prep.followups import role_content_dicts
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.problem_followup import message_role_content

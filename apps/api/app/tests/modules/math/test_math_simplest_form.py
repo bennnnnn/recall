@@ -7,8 +7,8 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway
-from app.modules.math import school as math_school
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.expressions import simplify_expression
 from app.modules.math.solve.key_steps import written_side
 from app.modules.math.tools.block import _build_verified_block

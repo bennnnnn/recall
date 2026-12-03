@@ -30,10 +30,11 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal, engine
 from app.gateways import mock_llm, storage_gateway
 from app.models.orm import Message, User
-from app.modules.chat import stream_entry, title_event, turn_load, turn_settle, ws_api
-from app.modules.chat import stream_pipeline as pipeline
+from app.modules.chat import title_event, turn_load, turn_settle
 from app.modules.chat.decision import turn_decision
 from app.modules.chat.finalize import finalize_registry
+from app.modules.chat.transport import stream_entry, ws_api
+from app.modules.chat.transport import stream_pipeline as pipeline
 from app.repositories import usage as usage_repo
 from app.services.quota import get_daily_usage, utc_today
 from app.tests.modules.chat.chat_test_support import picture_reads
@@ -297,7 +298,7 @@ async def test_sse_client_gone_before_the_message_saves_keeps_the_message(
     """Over SSE the phone says Stop, then leaves: its message stays as on the socket. A
     client that leaves without saying Stop is a dropped connection, whose reply finishes
     (``sse_stop``)."""
-    from app.modules.chat.sse_stop import SseStop
+    from app.modules.chat.transport.sse_stop import SseStop
 
     reached, release = _held_load(monkeypatch)
     leave = asyncio.Event()

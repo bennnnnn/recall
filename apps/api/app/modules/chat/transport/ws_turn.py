@@ -29,7 +29,7 @@ from app.gateways.litellm_gateway import ModelUnavailableError
 from app.models.schemas.chats import SHOWN_CHARS_MAX
 from app.modules.chat.client_message import UNNAMED, ClientMessageClaim
 from app.modules.chat.finalize.finalize_registry import register_inflight_stream
-from app.modules.chat.stream_events import (
+from app.modules.chat.transport.stream_events import (
     EXPECTED_TURN_ERRORS,
     TURN_KEEPALIVE_SECONDS,
     StreamEndEvent,
@@ -46,13 +46,13 @@ from app.modules.chat.stream_events import (
     settled_turn_event,
     turn_error_payload,
 )
-from app.modules.chat.turn_outcome import TurnOutcome
-from app.modules.chat.ws_limits import (
+from app.modules.chat.transport.ws_limits import (
     FrameBudget,
     close_flooding_socket,
     safe_send_json,
     socket_error_payload,
 )
+from app.modules.chat.turn_outcome import TurnOutcome
 
 logger = logging.getLogger(__name__)
 

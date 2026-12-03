@@ -18,7 +18,7 @@ from app.core.log_context import bound_log_ids
 from app.core.logging import _JsonFormatter
 from app.core.request_id import client_request_id
 from app.models import model_catalog
-from app.modules.chat import stream_pipeline, turn_trace
+from app.modules.chat import turn_trace
 from app.modules.chat.finalize.finalize_contracts import FALL_BACK, OnError
 from app.modules.chat.finalize.finalize_passes import FinalizePass, FinalizeState
 from app.modules.chat.finalize.finalize_passes import _run_pass as run_pass
@@ -31,6 +31,7 @@ from app.modules.chat.prompt_sections import (
     STABLE_SECTIONS,
     TURN_SECTIONS,
 )
+from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.turn_trace import (

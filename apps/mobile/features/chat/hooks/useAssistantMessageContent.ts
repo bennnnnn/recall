@@ -6,11 +6,11 @@ import {
   deriveAssistantMessageContent,
   type AssistantMessageContent,
 } from "@/lib/markdown/assistantMessageContent";
-import { isServerPresentedRow } from "@/lib/markdown/presentation";
+import { isServerId } from "@/lib/serverId";
 import { isFreshStreamRenderKey } from "@/lib/messageListLayout";
 
 type Options = {
-  message: Pick<Message, "id" | "content" | "search_sources" | "renderKey" | "created_at">;
+  message: Pick<Message, "id" | "content" | "search_sources" | "renderKey">;
   liveContent?: string;
   liveSearchSources?: Message["search_sources"];
   priorUserText?: string | null;
@@ -72,17 +72,18 @@ export function useAssistantMessageContent({
     ...(withLine ? { markdownContent: withLine, hasMarkdown: true } : {}),
     content,
     hasContent: content.trim().length > 0,
-    // A saved row the server presented is shown as saved; a live draft is the
+    // A saved row (a server id, not `streaming` or `streamed-…`) the server
+    // presented before saving it is shown as saved; a live draft is the
     // model's own text and the phone presents it. So is the reply that just
     // streamed in here, saved or not: it goes on being drawn as it streamed,
-    // and nothing in it moves when the turn ends. The trade-off: after the
-    // server cut-over that row shows the phone's presentation of the saved
-    // text until the chat is opened again; both follow the one contract
-    // (docs/fixtures/presentation_cases.json), so they agree.
+    // and nothing in it moves when the turn ends: that row shows the phone's
+    // presentation of the saved text until the chat is opened again; both
+    // follow the one contract (docs/fixtures/presentation_cases.json), so they
+    // agree.
     markdownPresented:
       liveContent === undefined &&
       !isUser &&
       !isFreshStreamRenderKey(message.renderKey) &&
-      isServerPresentedRow(message),
+      isServerId(message.id),
   };
 }

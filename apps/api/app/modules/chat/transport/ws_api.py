@@ -31,9 +31,10 @@ from app.core.redis import get_redis_client
 from app.exceptions import AuthenticationError, RedisUnavailableError
 from app.models.orm import User
 from app.models.schemas import ChatMessageRequest
-from app.modules.chat import stream_entry, turn_deps
+from app.modules.chat import turn_deps
 from app.modules.chat.client_message import claim_client_message
-from app.modules.chat.stream_events import (
+from app.modules.chat.transport import stream_entry
+from app.modules.chat.transport.stream_events import (
     build_duplicate_event,
     build_pong_event,
     build_reasoning_event,
@@ -43,9 +44,8 @@ from app.modules.chat.stream_events import (
     restarting_payload,
     turn_error_payload,
 )
-from app.modules.chat.stream_status import StreamReasoningFn, StreamStatusFn
-from app.modules.chat.turn_outcome import TurnOutcome
-from app.modules.chat.ws_limits import (
+from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
+from app.modules.chat.transport.ws_limits import (
     WS_IDLE_CLOSE_CODE,
     WS_TOO_MANY_SOCKETS_CLOSE_CODE,
     FrameBudget,
@@ -56,7 +56,8 @@ from app.modules.chat.ws_limits import (
     socket_error_payload,
     user_socket_slot,
 )
-from app.modules.chat.ws_turn import TURN_FRAME_TYPES, TurnLeft, run_chat_stream
+from app.modules.chat.transport.ws_turn import TURN_FRAME_TYPES, TurnLeft, run_chat_stream
+from app.modules.chat.turn_outcome import TurnOutcome
 
 logger = logging.getLogger(__name__)
 router = APIRouter(tags=["websocket"])

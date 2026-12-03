@@ -23,7 +23,7 @@ from app.models.orm import Attachment, Chat, User
 from app.modules.billing import plan as plan_service
 from app.modules.chat.model_routing.route import last_user_turn
 from app.modules.chat.model_routing.thinking import resumes_a_cut_off_reply, thinking_level
-from app.modules.chat.stream_status import StreamStatusFn
+from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.attachments import AttachmentProcessResult, _process_attachments
 from app.modules.chat.turn_prep.context import (
     StreamContext,

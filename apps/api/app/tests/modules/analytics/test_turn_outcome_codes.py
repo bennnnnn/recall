@@ -28,7 +28,7 @@ from app.exceptions import (
 )
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.modules.analytics.service import _ALLOWED_PROPERTIES
-from app.modules.chat import stream_events
+from app.modules.chat.transport import stream_events
 from app.tests.architecture.boundary_support import MOBILE_ROOT
 
 _TURN_OUTCOME = MOBILE_ROOT / "features" / "chat" / "model" / "turnOutcome.ts"

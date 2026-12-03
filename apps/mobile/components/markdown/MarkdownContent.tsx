@@ -32,7 +32,7 @@ type Props = {
   mathFormat?: (expr: string) => string;
   /** A sent bubble: no space under the last block, so the padding is even. */
   compact?: boolean;
-  /** The server presented `content` before saving it (isServerPresentedRow). */
+  /** The server presented `content` before saving it (a saved row). */
   presented?: boolean;
 };
 
