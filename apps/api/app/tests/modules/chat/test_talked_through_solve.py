@@ -86,11 +86,13 @@ async def test_the_solve_of_a_line_about_the_last_reply_goes(
     assert [card in body for body in answer_cards(saved)] == ([True] if card else [])
 
 
-@pytest.mark.parametrize(("line", "reply", "turns", "wrong", "card"), CASES)
+@pytest.mark.parametrize(("line", "reply", "turns", "wrong", "card"), CASES[:2])
 @pytest.mark.asyncio
 async def test_without_the_read_the_line_is_still_solved(
     line: str, reply: str, turns: tuple[tuple[str, str], ...], wrong: tuple[str, ...], card: str
 ) -> None:
-    """What the read now stops: each line, read alone, is solved as a problem of its own."""
+    """What the read now stops: each line, read alone, is solved as a problem of its own.
+    (aisha#108's data list is no longer solved alone either: the maths reader reads a list
+    of numbers as no product, a fix of its own.)"""
     route, _saved = await finalize_reply(line, reply, history=_history(turns))
     assert route.context.verified_subject is not None
