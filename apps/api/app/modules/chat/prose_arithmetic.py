@@ -54,11 +54,15 @@ def prose_statement_spans(reply: str) -> Iterator[tuple[str, bool, int]]:
     the number at its own place). Never one that follows the line before it."""
     prose = DISPLAY_MATH.sub(lambda m: " " * len(m.group(0)), prose_only(reply))
     for match in _SUM.finditer(prose):
-        if match["left"].count("(") != match["left"].count(")"):
+        left = match["left"]
+        # "(1000 ÷ 20 = 50)": the bracket opens the aside, not the sum.
+        while left.startswith("(") and left.count("(") > left.count(")"):
+            left = left[1:].lstrip()
+        if left.count("(") != left.count(")"):
             continue
         if _ENDS_A_SUM.search(prose[max(0, match.start() - 3) : match.start()]):
             continue
-        head = f"{_as_maths(match['left'])} {match['rel']} "
+        head = f"{_as_maths(left)} {match['rel']} "
         yield head + match["right"], False, match.start("right") - len(head)
 
 

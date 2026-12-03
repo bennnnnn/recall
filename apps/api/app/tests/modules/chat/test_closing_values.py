@@ -1,4 +1,3 @@
-
 """A closing line's point says the card's values (``closing_values``)."""
 
 from __future__ import annotations

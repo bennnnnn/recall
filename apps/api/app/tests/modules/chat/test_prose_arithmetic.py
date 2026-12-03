@@ -1,4 +1,3 @@
-
 """Sums a reply writes in its sentences are held to their values (``prose_arithmetic``)."""
 
 from __future__ import annotations
@@ -23,6 +22,10 @@ from app.modules.chat.working_pass import checked_sums
             "So ½ × 10 × 5.66² = 160.2 J of kinetic energy.",
         ),
         ("The mass is 5 x 3 = 16 kg.", "The mass is 5 x 3 = 15 kg."),
+        (
+            "Twenty times fewer (1000 ÷ 20 = 60) turns.",
+            "Twenty times fewer (1000 ÷ 20 = 50) turns.",
+        ),
         ("roughly 27 / 58.44 = 0.47 M.", "roughly 27 / 58.44 = 0.46 M."),
     ],
 )
