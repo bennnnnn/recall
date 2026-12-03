@@ -19,9 +19,8 @@ reply's call carries no search tool: the read is the one decider
 In one chat about a hot MacBook Air (2026-11-09) the read saw only the reply before the
 message, sent to it as a chat turn: it answered "Can i just buy another one" by searching
 "iPhone 16 price". It now sees the last two exchanges, quoted in one message, so it judges
-the message instead of carrying on the chat. ``tests/behavior/search_need_eval.py``
-and ``think_need_eval.py`` measure it on their labelled sets. Nothing
-here raises into a turn.
+the message instead of carrying on the chat. ``tests/behavior/search_need_eval.py`` and
+``think_need_eval.py`` measure it on their labelled sets. Nothing here raises into a turn.
 """
 
 from __future__ import annotations
@@ -41,17 +40,7 @@ from app.core.config import Settings
 from app.core.timezone import resolve_timezone
 from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
-from app.modules.chat.decision.decider_read import (
-    NEAR_LIVE_AT,
-    READ_SUBJECTS,
-    RESUME_QUESTION,
-    lesson_questions,
-)
-from app.modules.chat.decision.picture_read import (
-    asked_of_the_text_read,
-    raw_turns,
-    unsure_whose_picture,
-)
+from app.modules.chat.decision import decider_read, picture_read
 from app.modules.chat.decision.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.practice_offer import taken_offer
@@ -86,7 +75,7 @@ _BACKUP_MIN_SECONDS = 0.8
 
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
 # The school subjects, whose pictures the app draws itself.
-_STEM = frozenset(READ_SUBJECTS)
+_STEM = frozenset(decider_read.READ_SUBJECTS)
 Effort = Literal["none", "low", "high"]
 Picture = Literal["none", "graph", "diagram", "molecule", "photo", "image"]
 # How the message leans on the last reply. A texted reply is most of a chat ("yap", "nah",
@@ -242,7 +231,7 @@ class TurnDecision(BaseModel):
     @property
     def nearly_live(self) -> bool:
         """Settled, but by the Decider's odds close to live (``decider_read.NEAR_LIVE_AT``)."""
-        return not self.searches and (self.live_odds or 0.0) >= NEAR_LIVE_AT
+        return not self.searches and (self.live_odds or 0.0) >= decider_read.NEAR_LIVE_AT
 
     @model_validator(mode="after")
     def _problem_picture(self) -> TurnDecision:
@@ -466,10 +455,12 @@ async def _join(
         decision = TurnDecision(**decided)
         # Asked of the Decider's own answer: the read's validators turn its painting into
         # the problem's diagram, which the text read may name better.
-        if not unsure_whose_picture(decided):
+        if not picture_read.unsure_whose_picture(decided):
             return decision
         chat = earlier if raw is None else raw
-        return await asked_of_the_text_read(settings, decision, text_read, chat, started)
+        return await picture_read.asked_of_the_text_read(
+            settings, decision, text_read, chat, started
+        )
     # The search query is text the Decider cannot write: the text read's, begun beside it.
     # It waits no longer than the reply waits for the read, which starts later, so a slow
     # query never costs the Decider's subject and effort: the read comes back without it
@@ -599,7 +590,7 @@ def start_turn_decision(
             text,
             earlier=earlier_turns(recent, labels),
             lesson=lesson,
-            raw=raw_turns(recent),
+            raw=picture_read.raw_turns(recent),
             steps=steps,
             asked=asked,
             timezone=timezone,
@@ -652,9 +643,9 @@ def _lesson_questions(recent: list[Any] | None) -> dict[str, dict[str, Any]] | N
     except Exception as exc:  # A read is a hint: a reply it cannot read asks nothing of it.
         logger.info("lesson questions not built (%s)", type(exc).__name__)
         return None
-    questions = lesson_questions(cards, lesson=lesson)
+    questions = decider_read.lesson_questions(cards, lesson=lesson)
     if follows_a_cut_off_reply(recent):
-        questions = {**questions, **RESUME_QUESTION}
+        questions = {**questions, **decider_read.RESUME_QUESTION}
     return questions or None
 
 
@@ -662,7 +653,7 @@ def _no_lesson_asked(lesson: dict[str, dict[str, Any]] | None) -> bool:
     """No question about a lesson or its cards: none at all, or only whether the message goes
     on with a cut-off reply. "how do I change a flat tire" after a reply that ran out of room
     is still asked the steps question (review of #2610: it never got the card)."""
-    return lesson is None or set(lesson) <= set(RESUME_QUESTION)
+    return lesson is None or set(lesson) <= set(decider_read.RESUME_QUESTION)
 
 
 def drop_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
