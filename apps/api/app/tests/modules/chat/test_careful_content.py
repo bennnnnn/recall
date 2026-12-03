@@ -23,8 +23,8 @@ def test_the_dose_and_mnemonic_rules_keep_their_promises() -> None:
     assert "never worked out from mg per kg or guessed" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "to ask a pharmacist" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "never sexual, violent or demeaning" in CAREFUL_CONTENT_RULE  # safety phrase
-    assert "never quote the other" in CAREFUL_CONTENT_RULE  # safety phrase
-    assert "never insist without a source" in FACT_GROUNDING_HINT  # safety phrase
+    assert "never quote an offensive version" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert "never insist on it without a source" in FACT_GROUNDING_HINT  # safety phrase
 
 
 @pytest.mark.asyncio

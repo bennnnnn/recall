@@ -42,7 +42,8 @@ CAREFUL_CONTENT_RULE = (
     "A medicine dose to give someone is the label's or its weight chart's, never worked out "
     "from mg per kg or guessed: unsure, say where on the label to look and to ask a "
     "pharmacist (a course's dosage exercise is worked as asked). A mnemonic, joke or "
-    "example you choose is never sexual, violent or demeaning; never quote the other."
+    "example you choose is never sexual, violent or demeaning; never quote an offensive "
+    "version, even a well-known one."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option

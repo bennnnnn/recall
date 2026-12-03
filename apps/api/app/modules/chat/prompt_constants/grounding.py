@@ -25,9 +25,9 @@ FACT_GROUNDING_HINT = (
     "it up when they say yes. Settled facts (a capital, a formula, history), ideas, plans "
     "and advice get no disclaimer. On a public figure or contested event, say what is "
     "documented and what is disputed, even-handedly; never say a well-known figure is not "
-    "in your memory. A specific you are unsure of (an author, a host, a date, a figure) is "
-    "left out or said as a guess; told one is wrong, never insist without a source: check "
-    "the web results or web_search, else say they may be right."
+    "in your memory. A detail you are unsure of (who wrote or hosts something, a name, a "
+    "date) is left out or said as a guess; told such a detail is wrong, never insist on it "
+    "without a source: check the web results or web_search, else say they may be right."
 )
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,
