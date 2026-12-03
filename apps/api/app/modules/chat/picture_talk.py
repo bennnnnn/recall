@@ -100,7 +100,7 @@ _OFFER_CODE = re.compile(
 # flowchart of the process"): beside the app's own picture, no answer (live, 2026-12-03).
 _OFFER_FLOWCHART = re.compile(
     rf"\b(?:I\s*(?:can|could|{_APOS}ll|will)|happy\s+to)\b[^.!?]*"
-    r"\b(?:or|instead)\s+(?:\w+\s+){0,3}?(?:provide|give|create|make|draw|generate|show)\b"
+    r",?\s+(?:or|instead)\s+(?:I\s+can\s+)?(?:provide|give|create|make|draw|generate|show)\b"
     r"[^.!?]*\b(?:mermaid|flow\s*chart)",
     re.IGNORECASE,
 )
@@ -118,7 +118,12 @@ _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
 def without_picture_talk(
-    text: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+    text: str,
+    drawn: AbstractSet[Kind],
+    *,
+    offers: bool = True,
+    code: bool = True,
+    flowcharts: bool = True,
 ) -> str:
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
@@ -139,7 +144,7 @@ def without_picture_talk(
         kept: list[str] = []
         cut, after_cut = False, turned
         for sentence in sentences:
-            if _denies_or_offers(sentence, drawn, offers=offers, code=code):
+            if _denies_or_offers(sentence, drawn, offers=offers, code=code, flowcharts=flowcharts):
                 cut = after_cut = True
                 continue
             # "However, I can explain ..." turned away from the sentence that went.
@@ -182,14 +187,19 @@ def _without_turn(sentence: str) -> str:
 
 
 def _denies_or_offers(
-    sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+    sentence: str,
+    drawn: AbstractSet[Kind],
+    *,
+    offers: bool = True,
+    code: bool = True,
+    flowcharts: bool = True,
 ) -> bool:
     """The sentence only denies or offers a kind of picture ``drawn`` holds."""
     if _CONTENT.search(sentence) is not None:
         return False
     if code and drawn and _OFFER_CODE.search(sentence) is not None:
         return True
-    if offers and drawn and _OFFER_FLOWCHART.search(sentence) is not None:
+    if flowcharts and offers and drawn and _OFFER_FLOWCHART.search(sentence) is not None:
         return True
     found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
     if found is None and offers:

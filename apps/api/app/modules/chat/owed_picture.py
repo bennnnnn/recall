@@ -256,7 +256,11 @@ def held_to_the_ask(
             return out
         # A program offered to draw or animate it is no answer beside it either.
         code = not asks_for_code(line)
-        kept = without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
+        # A flowchart the message asks for is no stand-in, nor an offer of one.
+        flowcharts = not is_mermaid_question(line)
+        kept = without_picture_talk(
+            _without_code(out, line), drawn_kinds(out), code=code, flowcharts=flowcharts
+        )
         # Its leads into nothing go only where a stand-in came out: "Here's how to read the
         # graph:" over its own sections is a lead (review of #2718).
         return without_orphan_leads(kept) if took_out or kept != out else kept

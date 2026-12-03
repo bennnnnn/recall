@@ -347,8 +347,17 @@ async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> Non
         "I'll summarise the steps as a flowchart below:",
         "I would list the knowns first, or draw a flowchart of the method, before you start.",
         "I'd sketch the forces or draw a flowchart of the steps before solving.",
+        "I can list the knowns first, then draw a flowchart of the method.",
+        "I will check whether the block slides or not and show the result in the flowchart below:",
     ],
 )
 def test_words_about_a_flowchart_that_offer_none_stay(said: str) -> None:
     text = f"{said}\n\n{_SCENE}\n"
     assert without_picture_talk(text, _BOTH) == text
+
+
+async def test_a_flowchart_the_message_asks_for_keeps_its_offer() -> None:
+    line = "Draw the forces on the block and make a flowchart of how to solve it."
+    ctx = _ctx(line, _read(subject="physics", picture="diagram"))
+    said = "I can explain each force, or provide a flowchart of the method."
+    assert said in held_to_the_ask(f"{said}\n\n{_SCENE}\n", ctx, "en")
