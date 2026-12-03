@@ -186,8 +186,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 _RULES = 253
-_RULE_GRAMS = 20287
-_RULE_GRAMS_SHA = "3574476a9b20301d"
+_RULE_GRAMS = 20294
+_RULE_GRAMS_SHA = "2d45a4a384ccbcaa"
 
 
 def _rules() -> list[str]:

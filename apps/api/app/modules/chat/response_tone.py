@@ -117,7 +117,7 @@ def emoji_note(level: str | None, memory_block: str) -> str | None:
             + EMOJI_FITS
             + " "
             + _EMOJI_NEVER
-            + " A lesson keeps its own emoji rule."
+            + " A lesson outside a school subject keeps its own emoji rule."
         )
     elif level == "some" and competing:
         note = (
