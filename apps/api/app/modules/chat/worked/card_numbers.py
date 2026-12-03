@@ -42,6 +42,13 @@ from app.modules.chat.worked.card_decimals import with_asked_decimals
 from app.modules.chat.worked.card_intervals import interval_cards
 from app.modules.chat.worked.card_lists import known_value, listed_values
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.card_working import (
+    ROUNDED_TO,
+    measured,
+    unrounded,
+    unrounded_each,
+    worked_value,
+)
 from app.modules.chat.written_numbers import (
     WRITTEN_NUMBER,
     any_numbers,
@@ -80,11 +87,8 @@ if TYPE_CHECKING:
 
 # Left as written: money, a decimal comma, a pH, pOH or pK.
 _KEPT = re.compile(r"\\\$|[€£¥]|\{,\}|\bp(?:H|OH|K[ab]?)\b")
-_INLINE_MATHS = re.compile(r"\$([^$\n]+)\$")
 # A line that is a bold heading alone, in any language: "**Answer (b)**".
 _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
-# The rounding a line of working may end on: "t = 4.82488 s \approx 4.82 s".
-ROUNDED_TO = re.compile(r"\\approx(?![A-Za-z])|≈")
 
 
 # A temperature in degrees Celsius or Fahrenheit, as a card's unit writes it.
@@ -228,7 +232,7 @@ def _graded(body: str, above: str, checked: Precision) -> Precision | None:
     numbers = [number for number in read.numbers if number.places is not None]
     if not numbers or any(_CELSIUS_UNIT.search(number.unit or "") for number in numbers):
         return None
-    each = _unrounded_each(numbers, above)
+    each = unrounded_each(numbers, above)
     figures = min(
         _no_padding(checked, worked or number).figures
         for number, worked in zip(numbers, each, strict=True)
@@ -246,7 +250,7 @@ def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None
     if len(WRITTEN_NUMBER.findall(value)) > 1:
         return None  # several values, each its own (``_listed_precisions``)
     number = read.numbers[0]
-    return _number_precision(number, _unrounded(number, above), own)
+    return _number_precision(number, unrounded(number, above), own)
 
 
 def _number_precision(number: Number, worked: Number | None, own: OwnPrecision) -> Precision | None:
@@ -316,7 +320,7 @@ def _known_to(body: str, above: str, precision: Precision) -> bool:
     read = read_verified_value(body)
     if read is None:
         return False
-    worked = _unrounded(read.numbers[0], above) if len(read.numbers) == 1 else None
+    worked = unrounded(read.numbers[0], above) if len(read.numbers) == 1 else None
     known = [worked] if worked is not None else list(read.numbers)
     if precision.unrounded:
         return worked is not None
@@ -327,7 +331,7 @@ def _known_to(body: str, above: str, precision: Precision) -> bool:
 
 def _exactly_whole(card: Number, above: str) -> bool:
     """A whole card the working above it reached as the same whole number."""
-    worked = _worked(above)
+    worked = worked_value(above)
     return (
         card.places == 0
         and worked is not None
@@ -384,7 +388,7 @@ def _shown(
     headers, value, read = plain
     numbers = list(read.numbers)
     written = list(WRITTEN_NUMBER.finditer(value))
-    each = _unrounded_each(numbers, above)
+    each = unrounded_each(numbers, above)
     pieces, at = [], 0
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
     several = own is not None and unchecked and len(numbers) > 1
@@ -426,7 +430,7 @@ def measured_fractions(body: str, precision: Precision = RULE) -> str:
     headers, value = answer_header_and_value(body)
     if precision.unrounded or UNCHECKED_ANSWER_MARKER not in headers or ROUNDED_TO.search(value):
         return body  # "the exact value" asks for the fraction
-    units = [group for group in _UNIT_RUN.findall(value) if _measured(group.replace("·", "*"))]
+    units = [group for group in _UNIT_RUN.findall(value) if measured(group.replace("·", "*"))]
     if not value or not units or _KEPT.search(value) or _FRACTION.search(value) is None:
         return body
 
@@ -555,7 +559,7 @@ def _listed_precisions(
     if not read or len(read) != len(decimals):
         return {}
     numbers = [number for _at, number in read]
-    worked = _unrounded_each(numbers, above)
+    worked = unrounded_each(numbers, above)
     subjects = _each_own(numbers, worked, own)
     if not all(subjects):
         return {}
@@ -640,86 +644,3 @@ def _no_new_figures(
     if exponent is not None or power_of(match) is not None or abs(number.value) < SMALL_BELOW:
         return Precision(figures=written, power=precision.power)
     return Precision(places=len(digits.partition(".")[2]))
-
-
-def _measured(unit: str) -> bool:
-    """A unit of measure (N, m/s, g, kPa): a value in it is no count of things."""
-    from app.services.law_binding.units import dimension_of
-
-    kind = dimension_of(unit) if unit else None
-    return kind is not None and kind != "dimensionless"
-
-
-def _worked(above: str) -> Number | None:
-    """The one value the working above a card ends on: its last line of maths, the side
-    after its last "="."""
-    lines = _INLINE_MATHS.findall(above)
-    # "\mu \approx 0.404" under "\mu = 0.404026": the rounding on a row of its own (the
-    # calculation layout sets a chain with no unit one state per row) reaches nothing new.
-    if len(lines) > 1 and "=" not in lines[-1] and ROUNDED_TO.search(lines[-1]):
-        lines.pop()
-    return line_value(lines[-1]) if lines else None
-
-
-def line_value(line: str) -> Number | None:
-    """The one value a line of maths reaches: the side after its last "=", before the
-    rounding a line may end on ("4.82488 s \\approx 4.82 s" reaches 4.82488 s)."""
-    if "=" not in line:
-        return None
-    reached = ROUNDED_TO.split(line.rsplit("=", 1)[1], maxsplit=1)[0]
-    read = read_verified_value(reached)
-    return None if read is None or len(read.numbers) != 1 else read.numbers[0]
-
-
-def _unrounded_each(numbers: list[Number], above: str) -> list[Number | None]:
-    """Each card number's value as the working above reached it, unrounded, or None.
-
-    One number: the working's last line (``_unrounded``). Several ("2.34 s; 6.71 m; 38.3
-    m"): each the nearest line above that reached it, in the card's order, each line once. A card of three
-    values padded 38.3 to 38.30 where its working had reached 38.3157 (2026-11-21)."""
-    if len(numbers) == 1:
-        return [_unrounded(numbers[0], above)]
-    lines = [value for line in _INLINE_MATHS.findall(above) if (value := line_value(line))]
-    # The card's last number takes the lowest line that reached it, and each number before
-    # it a line above that one: card and working run in one order, so two values rounding
-    # alike (H 23.22 and R 23.16, both 23.2) never swap (review, #2525).
-    found: list[Number | None] = [None] * len(numbers)
-    below = len(lines)
-    for index in range(len(numbers) - 1, -1, -1):
-        number = numbers[index]
-        match = next(
-            (at for at in range(below - 1, -1, -1) if rounding_of(number, lines[at])), None
-        )
-        if match is not None:
-            found[index] = _signed_as(number, lines[match])
-            below = match
-    return found
-
-
-def _unrounded(card: Number, above: str) -> Number | None:
-    """The value the working above the card reached, when the card's value is a rounding
-    of it in the same unit."""
-    worked = _worked(above)
-    if worked is None or not rounding_of(card, worked):
-        return None
-    return _signed_as(card, worked)
-
-
-def _signed_as(card: Number, worked: Number) -> Number:
-    sign = -1 if card.value < 0 else 1
-    return Number(abs(worked.value) * sign, worked.places, card.unit)
-
-
-def rounding_of(card: Number, worked: Number) -> bool:
-    """The card's value is a rounding of the working's, in the same unit."""
-    # A whole card ("3" buses for 2.67) may be a count rounded up or down as the question
-    # needs (review); a whole card in a unit of measure is a rounding of its working: the
-    # tension at the bottom carded 104 N beside the top's 45.57 N (2026-11-20).
-    if worked.places is None or worked.unit != card.unit or card.places is None:
-        return False
-    if card.places == 0 and not _measured(card.unit):
-        return False
-    if round_places(worked.value, card.places) != round_places(card.value, card.places):
-        return False
-    # The working says no more than the card: nothing to take back.
-    return worked.places > card.places
