@@ -113,12 +113,36 @@ def test_a_date_the_page_never_gives_is_no_average(hit: WebSearchHit) -> None:
         replace(_PRESS, published="2026-11-24T10:00:00+00:00"),
         # A monthly figure: its month and year.
         replace(_PRESS, snippet="The average card APR in November 2026 was 15.79%."),
+        # A quarterly one: its quarter (review of #2749).
+        replace(_PRESS, snippet="Q4 2026: the average card APR was 15.79%."),
+        replace(_PRESS, snippet="In the fourth quarter of 2026 the average APR was 15.79%."),
     ],
 )
 def test_a_date_the_page_gives_keeps_the_average(hit: WebSearchHit) -> None:
     reading = _card_reading("2026-11-26", hit.url)
     rate = checked(reading, [hit], _CARD, None, "the United States", _CARD_DAY)
     assert rate is not None and rate.as_of == date(2026, 11, 26)
+
+
+@pytest.mark.parametrize(
+    ("snippet", "country", "as_of", "kept"),
+    [
+        # Review of #2749: a page's numbers in its country's order, and AP style's "Sept.".
+        ("Rates as of 26/11/2026.", "the United Kingdom", "2026-11-26", True),
+        ("Stand: 26.11.2026.", "the euro area", "2026-11-26", True),
+        ("Updated 11/05/2026.", "the United Kingdom", "2026-11-05", False),  # 11 May
+        ("Updated 11/05/2026.", "the United States", "2026-11-05", True),
+        ("Updated Sept. 24, 2026.", "the United States", "2026-09-24", True),
+        ("Average for Sept 2026.", "the United States", "2026-09-24", True),
+    ],
+)
+def test_a_page_s_date_is_read_as_its_country_writes_it(
+    snippet: str, country: str, as_of: str, kept: bool
+) -> None:
+    hit = replace(_PRESS, snippet=snippet)
+    day = date.fromisoformat(as_of)
+    rate = checked(_card_reading(as_of, hit.url), [hit], _CARD, None, country, day)
+    assert (rate is not None) is kept
 
 
 def test_a_malformed_reading_never_validates() -> None:

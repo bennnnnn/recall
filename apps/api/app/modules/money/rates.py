@@ -31,6 +31,7 @@ from app.models.orm import User
 from app.models.routing_lanes import ROUTING
 from app.modules.money.catalog import Product, RateLookup
 from app.modules.web_search import run_cached_search
+from app.services.time.calendar_dates import MONTHS
 
 logger = logging.getLogger(__name__)
 
@@ -254,7 +255,7 @@ def checked(
     if not _fresh(as_of, lookup, today):
         return None
     source = next((hit for hit in hits if hit.url == (reading.source_url or "").strip()), None)
-    if source is None or not stated_by(source, as_of):
+    if source is None or not stated_by(source, as_of, country):
         return None
     return MarketRate(
         value=round(reading.rate_percent, 3),
@@ -267,30 +268,18 @@ def checked(
     )
 
 
-# Months as pages write them: "November", "Nov", "Nov.".
-_MONTHS = (
-    "january",
-    "february",
-    "march",
-    "april",
-    "may",
-    "june",
-    "july",
-    "august",
-    "september",
-    "october",
-    "november",
-    "december",
-)
 # A weekly report's page is published within the week it describes.
 _PUBLISHED_WITHIN_DAYS = 7
+_US = "the United States"
 
 
-def stated_by(hit: WebSearchHit, as_of: date) -> bool:
+def stated_by(hit: WebSearchHit, as_of: date, country: str = _US) -> bool:
     """The page gives ``as_of`` itself: its published day (within the week a weekly report
     describes), or the date written in its title, text or address with its year ("October
-    16, 2026", "16 Oct 2026", "2026-10-16", "10/16/2026", "/2026/10/16/"), or the month and
-    year a monthly figure describes ("November 2026").
+    16, 2026", "16 Oct 2026", "Sept. 24, 2026", "2026-10-16", "/2026/10/16/"; "10/16/2026" in
+    the United States, "16/10/2026" and "16.10.2026" anywhere else), or the month and year a
+    monthly figure describes ("November 2026"), or the quarter a quarterly one does ("Q3
+    2026", "3Q2026", "third quarter of 2026").
 
     A 2017 press release, "Average card APR remains at 15.79 percent", was read as "as of Nov
     26, 2026" and stood under every card payoff, after a reply had said it was wrong (500-turn
@@ -300,15 +289,24 @@ def stated_by(hit: WebSearchHit, as_of: date) -> bool:
     if published is not None and abs((published - as_of).days) <= _PUBLISHED_WITHIN_DAYS:
         return True
     text = " ".join((hit.title, hit.snippet, hit.url)).lower()
-    month = _MONTHS[as_of.month - 1]
-    name = rf"(?:{month}|{month[:3]}\.?)"
+    words = "|".join(word for word, number in MONTHS.items() if number == as_of.month)
+    name = rf"(?:{words})\.?"
     day, number, year = as_of.day, as_of.month, as_of.year
+    quarter = (number - 1) // 3 + 1
+    ordinal = ("first", "second", "third", "fourth")[quarter - 1]
+    numeric = (
+        rf"\b0?{number}/0?{day}/{year}\b"
+        if country == _US
+        else rf"\b0?{day}[/.]0?{number}[/.]{year}\b"
+    )
     forms = (
         rf"\b{name}\s+0?{day}(?:st|nd|rd|th)?,?\s+{year}\b",
         rf"\b0?{day}(?:st|nd|rd|th)?\s+{name},?\s+{year}\b",
         rf"\b{year}[-/.]0?{number}[-/.]0?{day}\b",
-        rf"\b0?{number}/0?{day}/{year}\b",
+        numeric,
         rf"\b{name},?\s+{year}\b",
+        rf"\bq{quarter}\s*,?\s*{year}\b|\b{quarter}q\s*{year}\b",
+        rf"\b{ordinal}\s+quarter\s+(?:of\s+)?{year}\b",
     )
     return any(re.search(form, text) for form in forms)
 
