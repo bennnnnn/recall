@@ -280,6 +280,82 @@
    "note": ""
   },
   {
+   "id": "pie-after-bar-zero-days",
+   "prompt": "Can u make it a pie chart?",
+   "earlier": [
+    [
+     "user",
+     "can u make a chart of my hours this week, mon 5 tue 0 wed 6 thu 4 fri 8 sat 7 sun 0"
+    ],
+    [
+     "assistant",
+     "Here's your week at a glance."
+    ],
+    [
+     "user",
+     "whats that at 15.50 an hour before taxes"
+    ],
+    [
+     "assistant",
+     "At **$15.50 an hour** for your 30 hours this week, you'd earn **$465 before taxes**."
+    ]
+   ],
+   "reading": {
+    "kind": "pie",
+    "points": [
+     {
+      "label": "mon",
+      "value": "5"
+     },
+     {
+      "label": "tue",
+      "value": "0"
+     },
+     {
+      "label": "wed",
+      "value": "6"
+     },
+     {
+      "label": "thu",
+      "value": "4"
+     },
+     {
+      "label": "fri",
+      "value": "8"
+     },
+     {
+      "label": "sat",
+      "value": "7"
+     },
+     {
+      "label": "sun",
+      "value": "0"
+     }
+    ],
+    "label_name": "",
+    "value_name": "hours"
+   },
+   "reply": "",
+   "expect": {
+    "kind": "pie",
+    "labels": [
+     "mon",
+     "wed",
+     "thu",
+     "fri",
+     "sat"
+    ],
+    "values": [
+     5,
+     6,
+     4,
+     8,
+     7
+    ]
+   },
+   "note": "leo#49 (500-turn chat test, 2026-12-03): the app's own chip; the days at 0 have no slice, and drew nothing at all before"
+  },
+  {
    "id": "bar-year-labels",
    "prompt": "Make a bar graph of sales: 2021 120, 2022 135, 2023 150",
    "earlier": [],

@@ -20,7 +20,7 @@ from app.models.orm import Chat, User
 from app.modules.chat.prompt import prompt_memory
 from app.modules.chat.prompt.prompt_builder import _context_plan, build_prompt_messages
 from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
-from app.modules.chat.prompt_constants import PROFILE_FACT_HINT
+from app.modules.chat.prompt_constants import BROAD_SELF_ANSWER_HINT, PROFILE_FACT_HINT
 from app.modules.memory.chat_command import ChatMemoryDone
 from app.modules.memory.switch import memory_switch_on
 from app.tests.modules.chat.chat_test_support import system_prompt
@@ -147,6 +147,7 @@ async def _system_prompt(
     apply: AsyncMock | None = None,
     capped: bool = False,
     saved_rows: list[SimpleNamespace] | None = None,
+    about_self: bool = False,
 ):
     user = _user(memory=memory)
     chat = Chat(id=uuid4(), user_id=user.id, title=None)
@@ -159,6 +160,7 @@ async def _system_prompt(
             attachment_rag_block="",
             chat=chat,
             memory_status=status,
+            about_self=about_self,
         )
 
     with (
@@ -186,6 +188,17 @@ async def _system_prompt(
             holds_attachment=holds_attachment,
         )
     return "\n\n".join(m["content"] for m in messages if m["role"] == "system")
+
+
+@pytest.mark.asyncio
+async def test_a_line_the_self_read_takes_lists_every_fact_and_guesses_none():
+    """ "what else. like school, my job, my family" missed the phrase rule; read as a question
+    about the user, it gets the broad answer's rules (every fact, nothing worked out from
+    one) and keeps them whole, never ordinary chat's shorter rules (live chat, 2026-12-03)."""
+    line = "what else. like school, my job, my family"
+    system = await _system_prompt(line, block="Known facts about the user:\n- x", about_self=True)
+    assert BROAD_SELF_ANSWER_HINT in system
+    assert BROAD_SELF_ANSWER_HINT not in await _system_prompt(line, block="- x")
 
 
 @pytest.mark.asyncio

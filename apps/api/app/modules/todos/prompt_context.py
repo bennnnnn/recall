@@ -146,6 +146,12 @@ def select_todos_for_prompt(
     return ranked[:limit]
 
 
+# The list loaded and empty, said so: with nothing after the hint, a model answered "Your
+# To-do list isn't included in this chat, so I can't see it", or listed an item it made up
+# from the chat (500-turn chat test, 2026-12-03).
+EMPTY_TODOS_BLOCK = "User To-do list: empty. Nothing is saved in To-do; say so plainly when asked."
+
+
 def format_todos_block(items: list[TodoItem], *, user_timezone: str | None = None) -> str:
     if not items:
         return ""
@@ -274,11 +280,14 @@ async def build_todos_system_section(
     *,
     client_timezone: str | None = None,
     query_text: str | None = None,
+    asked: bool = False,
 ) -> str | None:
-    """Todo hint + snapshot block, or None when the turn is unrelated."""
+    """Todo hint + snapshot block, or None when the turn is unrelated. ``asked``: the turn's
+    read says the message asks what the list holds, in any words or language, so it loads
+    whatever the words say (``chat.todos_list``)."""
     tz = time_context_service.effective_timezone(user.timezone, client_timezone)
     probe: list[TodoItem] = []
-    text_hit = bool(
+    text_hit = asked or bool(
         (query_text and day_planning_service.is_day_planning_question(query_text))
         or query_implies_todos(query_text)
     )
@@ -292,5 +301,5 @@ async def build_todos_system_section(
         session, user.id, limit=settings.todo_inject_limit, needed_first=True
     )
     selected = select_todos_for_prompt(items, settings, query_text=query_text, user_timezone=tz)
-    block = format_todos_block(selected, user_timezone=tz)
-    return f"{TODO_HINT}\n\n{block}" if block else TODO_HINT
+    block = format_todos_block(selected, user_timezone=tz) or EMPTY_TODOS_BLOCK
+    return f"{TODO_HINT}\n\n{block}"

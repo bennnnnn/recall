@@ -95,7 +95,7 @@ async def test_a_ranking_layout_takes_the_note_too() -> None:
 
 
 def test_the_names_answer_rides_the_steps_call() -> None:
-    assert set(LAYOUT_QUESTIONS) == {"steps", "names", "place"}
+    assert set(LAYOUT_QUESTIONS) == {"steps", "names", "todos", "place"}
     base: dict[str, Any] = {
         "subject": {"choice": "everyday"},
         "think": {"noul": 0.0},

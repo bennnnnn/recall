@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -26,7 +27,7 @@ from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -113,7 +114,11 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
             replacement = (
                 chart_from_request(request, data) or chart_of_answers(request, data, answers) or ""
             )
-        pieces.append(text[cursor : fence.start])
+        before = text[cursor : fence.start]
+        # A model chart taken out with none in its place: its caption ("Your week's hours as a
+        # pie chart, with each day's share of the 30 total.") would say one is shown just
+        # beside the line that says none was drawn (leo#49, 500-turn chat test, 2026-12-03).
+        pieces.append(before if replacement else _without_caption(before))
         pieces.append(replacement)
         cursor = fence.end
     pieces.append(text[cursor:])
@@ -121,6 +126,37 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
     if drawn is not None and not placed:
         out = f"{out.rstrip()}\n\n{drawn}\n" if out.strip() else f"{drawn}\n"
     return out
+
+
+# A short sentence that names a chart: the caption of the one after it.
+_CAPTION = re.compile(r"\b(?:charts?|graphs?|plots?)\b", re.IGNORECASE)
+_CAPTION_CHARS = 240
+# A line's sentences, each with the space before it; "15.50" ends none.
+_SENTENCES = re.compile(r"\s*\S.*?(?:[.!?]+(?=\s|$)|$)")
+# A line that is no caption: a heading, a list item, a table row, a quote. A bullet is its
+# mark and a space: "**Your week as a pie chart.**" is a bold caption (local review).
+_NOT_PROSE = re.compile(r"\s*(?:#|[-*+](?=\s)|[>|]|\d+[.)])")
+
+
+def _without_caption(before: str) -> str:
+    """``before`` without the caption of the chart taken out right after it: the last sentence
+    of its last line, when that line is prose and the sentence names a chart. The rest of the
+    line stays ("At $15.50 an hour you'd earn $465. Here's the chart." keeps its answer), and
+    so do a heading, a list item, a table row, a quote, a fence's line and a lead into the
+    chart ("Here is the chart:"), whose place the line saying none was drawn takes
+    (``owed_picture.in_place_of_the_lead``)."""
+    text = before.rstrip()
+    if not text or line_fences(text)[-1] is not None:
+        return before
+    head, newline, last = text.rpartition("\n")
+    if _NOT_PROSE.match(last) or last.rstrip().endswith(":"):
+        return before
+    sentences = _SENTENCES.findall(last)
+    caption = sentences[-1] if sentences else ""
+    if not caption.strip() or len(caption) > _CAPTION_CHARS or not _CAPTION.search(caption):
+        return before
+    kept = f"{head}{newline}{last[: len(last) - len(caption)]}".rstrip()
+    return f"{kept}\n\n" if kept else ""
 
 
 def _answers_before(ctx: StreamContext) -> list[float]:
