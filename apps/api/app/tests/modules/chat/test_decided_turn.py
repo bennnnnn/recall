@@ -728,6 +728,30 @@ async def test_a_message_that_works_nothing_out_loses_the_readers_layout() -> No
     assert trace.decision is not None and trace.decision["work"] == "no"
 
 
+@pytest.mark.parametrize(
+    "line",
+    [
+        # 500-turn chat test (2026-12-03): each came under a Given and a Required, and ended on
+        # "Want to try a similar problem?" (aisha#90, daniel#63).
+        "quick, me and 3 friends got sushi, bill is 86.40 before tip, 18% tip, split 4 ways, "
+        "how much each",
+        "my space heater says 1500 watts. if i run it 6 hours a day how much is that a month, "
+        "power is like 14 cents a kwh",
+    ],
+)
+@pytest.mark.asyncio
+async def test_the_users_own_money_is_answered_plainly(line: str) -> None:
+    """The read calls a sum of the user's own money money: no worked layout, the numbers in a
+    plain answer, whatever the readers gave it for its numbers."""
+    trace = begin_turn_trace("new")
+    ctx = _turn(line, _read("money", False, work=True), worked=WorkedLayout())
+    ctx.prompt_messages = with_worked_contract(ctx.prompt_messages)
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.worked is None
+    assert not any("```worked" in str(m.get("content")) for m in ctx.prompt_messages)
+    assert "read.not_worked" in trace.prompt_rules
+
+
 @pytest.mark.asyncio
 async def test_a_calculation_the_read_calls_work_keeps_the_readers_layout() -> None:
     layout = WorkedLayout()

@@ -42,7 +42,9 @@ READ_INSTRUCTIONS = (
     "- maths, physics or chemistry: that school subject: a problem to work out, a concept, "
     "a practice question, a molecule to draw; gas laws and heat are physics\n"
     "- money: the user's own money worked out with amounts: a loan, mortgage or card "
-    "payment, savings or investment growth\n"
+    "payment, savings or investment growth, a savings goal, or an everyday sum of their "
+    "money (a bill to split, a tip, a budget, what an appliance costs them to run), never a "
+    "school problem\n"
     "- code: writing, explaining or fixing code, or using a programming tool\n"
     "- everyday: anything else (advice, plans, writing, facts, other subjects such as "
     'biology or history, small talk), even when a word sounds like a subject ("our '
