@@ -81,7 +81,7 @@ class MathFollowups:
         return False
 
     # An equation's numbers have no units to tell a new value by: chat reads its bare
-    # numbers (``chat.posed_read``).
+    # numbers (``chat.decision.posed_read``).
     def states_new(self, problem: str, line: str) -> bool:
         return False
 

@@ -222,13 +222,13 @@ def test_every_spend_gate_is_listed() -> None:
         # No "saving is paused" note on an outage. modules/chat/test_prompt_memory.py.
         "modules/chat/prompt_memory.py",
         # "Draw it"'s read of what "it" is: none, the turn read as before. test_referent_read.py.
-        "modules/chat/referent_read.py",
+        "modules/chat/decision/referent_read.py",
         # Follow-up questions: none (take_related_prompts_event logs the failure).
         "modules/chat/related_prompts.py",
         # Skips the tool loop: the turn was admitted. modules/chat/test_post_turn_spend.py.
         "modules/chat/stream_paths.py",
         # The turn's read answers None past the cap: modules/chat/test_turn_decision.py.
-        "modules/chat/turn_decision.py",
+        "modules/chat/decision/turn_decision.py",
         # The chat turn: the socket's and SSE's unavailable frame. test_turn_quota_reserve.py.
         "modules/chat/turn_resources.py",
         # An unasked compound's structure: none past the cap or in an outage, the reply stands.

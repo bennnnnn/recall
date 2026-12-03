@@ -9,11 +9,11 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat.decided_turn import decide_from_the_read
-from app.modules.chat.decider_read import LAYOUT_QUESTIONS, NAMES_AT, decision_fields
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decider_read import LAYOUT_QUESTIONS, NAMES_AT, decision_fields
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.prompt_constants.format import NAME_LINK_NOTE
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings

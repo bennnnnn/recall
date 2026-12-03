@@ -41,14 +41,19 @@ from app.core.config import Settings
 from app.core.timezone import resolve_timezone
 from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
-from app.modules.chat.decider_read import (
+from app.modules.chat.decision.decider_read import (
     NEAR_LIVE_AT,
     READ_SUBJECTS,
     RESUME_QUESTION,
     lesson_questions,
 )
+from app.modules.chat.decision.picture_read import (
+    asked_of_the_text_read,
+    raw_turns,
+    unsure_whose_picture,
+)
+from app.modules.chat.decision.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
-from app.modules.chat.picture_read import asked_of_the_text_read, raw_turns, unsure_whose_picture
 from app.modules.chat.practice_offer import taken_offer
 from app.modules.chat.quiz_cards import (
     block_end_of_cards,
@@ -58,7 +63,6 @@ from app.modules.chat.quiz_cards import (
 )
 from app.modules.chat.read_day import DAYS, dated_query
 from app.modules.chat.shown_pictures import ShownPicture, ShownPictures
-from app.modules.chat.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 
 logger = logging.getLogger(__name__)
@@ -142,7 +146,7 @@ class TurnDecision(BaseModel):
     hard_odds: float | None = None
     picture: Picture | None = None
     follow: Follow | None = None
-    # Whether the reply works a result out, laid out as working (``chat.decided_turn``). The
+    # Whether the reply works a result out, laid out as working (``chat.decision.decided_turn``). The
     # Decider's alone: None from the text read, and the rules decide.
     work: bool | None = None
     # How many separate results the message asks for, four standing for four or more
@@ -442,7 +446,7 @@ async def _join(
 ) -> TurnDecision | None:
     """The Decider's read, with the text read's query when it calls the turn live or asked;
     the text read's own when the Decider gives none."""
-    from app.modules.chat.decider_read import decide_turn
+    from app.modules.chat.decision.decider_read import decide_turn
 
     started = time.monotonic()
     decided = await decide_turn(

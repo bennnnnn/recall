@@ -17,11 +17,12 @@ import pytest
 
 from app.gateways import decider_gateway, llm_spend
 from app.gateways.decider_gateway import DeciderReply
-from app.modules.chat import decider_read, picture_ask, turn_decision
-from app.modules.chat.decided_turn import decide_from_the_read
+from app.modules.chat import picture_ask
+from app.modules.chat.decision import decider_read, turn_decision
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.prompt_constants.format import STEPS_FORMAT_HINT
 from app.modules.chat.steps_turn import gives_the_steps_card, lay_out_the_steps
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings

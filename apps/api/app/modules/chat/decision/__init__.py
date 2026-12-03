@@ -1,0 +1,1 @@
+"""The turn's read: the fast model call that reads each message as the turn loads (whether it needs a search, its subject, effort and lane, whether it asks for a picture or a worked result), and what applies its answer. A *reading* (``core/readings.py``, ``turn_reading``) is a pure function of the text; *the read* is this model call."""

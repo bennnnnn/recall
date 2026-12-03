@@ -96,13 +96,13 @@ class Case:
     # The user's app language: how they write numbers ("1.200" is 1200 in Spanish).
     locale: str = "en"
     # "Draw it" / "show it": the earlier user message the model's read picks as "it"
-    # (``chat.referent_read``); "" when it picks none. None: no read, as with no model.
+    # (``chat.decision.referent_read``); "" when it picks none. None: no read, as with no model.
     referent: str | None = None
     # "3" / "the area": the earlier user message the model's read picks as the problem the
     # line continues; "" when it picks none. None: no read.
     continues: str | None = None
     # "Do it" / "what if it took 10 s?": the problem the model's read names, as a message
-    # (the assistant's too) states it (``chat.posed_read``); "" when it names none ("do it"
+    # (the assistant's too) states it (``chat.decision.posed_read``); "" when it names none ("do it"
     # to an offer). None: no read. With ``posed_changes``, the line changes it: each given as
     # the problem writes it and the line's new value for it, as the read names them.
     posed: str | None = None
@@ -111,7 +111,7 @@ class Case:
     # and the values it copied, ``math.figure.read``), as JSON. None: no read.
     figure: str | None = None
     # The turn's read: the subject and the picture it says the message asks to see
-    # (``chat.turn_decision``). None: no read, as with no model.
+    # (``chat.decision.turn_decision``). None: no read, as with no model.
     read: tuple[str, str] | None = None
     # The read's steps answer: whether the reply is one procedure done in order, drawn as a
     # ```steps card (``chat.steps_turn``). None: no read, and the scan layout stands.

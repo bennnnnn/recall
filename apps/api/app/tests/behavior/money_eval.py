@@ -53,7 +53,7 @@ def _rules(row: dict[str, Any]) -> Any:
 
 async def _after(row: dict[str, Any], settings: Any, model: str | None) -> tuple[Any, str]:
     """The request the turn makes now, and what the read said the message is about."""
-    from app.modules.chat import turn_decision
+    from app.modules.chat.decision import turn_decision
     from app.modules.money.model_read import read_money_chat
     from app.modules.money.read_check import Chat, checked_request
 

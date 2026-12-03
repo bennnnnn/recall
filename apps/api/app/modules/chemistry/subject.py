@@ -54,7 +54,7 @@ class ChemistryFollowups:
         return changed_chemistry_problem(problem, changes)
 
     # Chemistry reads no asked quantity a new question could be told apart by, so a long
-    # line it claims is never read as a change (``chat.posed_read``).
+    # line it claims is never read as a change (``chat.decision.posed_read``).
     def restates(self, problem: str, line: str) -> bool:
         return False
 

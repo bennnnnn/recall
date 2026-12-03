@@ -100,7 +100,7 @@ async def money_turn(
 
 
 async def _read_says_money(settings: Settings, identity: TurnIdentity) -> bool:
-    """The turn's read (``chat.turn_decision``), waited on for at most its usual wait, says
+    """The turn's read (``chat.decision.turn_decision``), waited on for at most its usual wait, says
     the message is about the user's money. The reply waits on the same read before its
     call, so a turn no word rule read as money waits no longer than it did; small talk,
     which the reply does not wait for, is never waited on here."""

@@ -177,13 +177,13 @@ async def run_turn(settings: Any, row: dict[str, Any]) -> tuple[str, str]:
     from app.core.readings import LIVE_READ
     from app.models.orm import Chat, User
     from app.modules.chat import turn_intercepts
-    from app.modules.chat.decided_turn import decide_from_the_read
+    from app.modules.chat.decision.decided_turn import decide_from_the_read
+    from app.modules.chat.decision.turn_decision import start_turn_decision
     from app.modules.chat.finalize_passes import enrich_final_content
     from app.modules.chat.model_routing import choice as model_choice
     from app.modules.chat.model_routing.route import last_user_turn
     from app.modules.chat.stream_entry import _attach_reads
     from app.modules.chat.stream_paths import run_tool_loop_path
-    from app.modules.chat.turn_decision import start_turn_decision
     from app.modules.chat.turn_deps import default_deps
     from app.modules.chat.turn_outcome import TurnOutcome
     from app.modules.chat.turn_prep.context import (
