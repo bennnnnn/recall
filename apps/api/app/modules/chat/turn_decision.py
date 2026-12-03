@@ -31,13 +31,14 @@ import logging
 import time
 import weakref
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import date, datetime
 from typing import Any, Literal, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, field_validator, model_validator
 
 from app.core.config import Settings
+from app.core.timezone import resolve_timezone
 from app.models.routing_lanes import ROUTING
 from app.modules.chat import shown_pictures
 from app.modules.chat.decider_read import (
@@ -55,7 +56,9 @@ from app.modules.chat.quiz_cards import (
     option_letter,
     practice_cards,
 )
+from app.modules.chat.read_day import DAYS, dated_query
 from app.modules.chat.shown_pictures import ShownPicture, ShownPictures
+from app.modules.chat.turn_decision_prompt import READ_INSTRUCTIONS
 from app.modules.turn_reading.lesson_flow import active_lesson_step
 
 logger = logging.getLogger(__name__)
@@ -71,9 +74,10 @@ _EARLIER_MESSAGES = 4
 # what the reply says after it.
 _CARD_CHARS = 300
 _CLOSING_CHARS = 200
-_MAX_TOKENS = 120  # Eight short keys: about 55 tokens of JSON.
-# The backup read is asked only with this much of the budget left: it answers in about 0.7 s
-# (p95 0.82 s on the decider corpus).
+_MAX_TOKENS = 120  # Nine short keys: about 60 tokens of JSON.
+# The longest query a read keeps, its date included (``_dated``).
+_QUERY_CHARS = 200
+# The backup read is asked only with this much of the budget left (it answers in ~0.7 s).
 _BACKUP_MIN_SECONDS = 0.8
 
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
@@ -102,120 +106,6 @@ Follow = Literal[
 ]
 FOLLOWS: tuple[str, ...] = get_args(Follow)
 
-_SYSTEM = (
-    "Today is {today}. Read the user's last message and say how an assistant app should "
-    "handle it.\n\n"
-    "live is true only when the answer needs facts that change, or that a model trained in "
-    "the past cannot know as of today:\n"
-    "- news and events, results and scores, the latest or the next of anything, whether "
-    "something is out yet\n"
-    "- who holds an office or a title now\n"
-    "- prices, costs and rates; weather; schedules and opening hours\n"
-    "- a person or a product in the news\n"
-    "- places to find near the user (the nearest shop, a restaurant, what is open)\n\n"
-    "live is false for everything else, even when the conversation before it was about "
-    "something live:\n"
-    "- greetings, small talk and thanks; the user's own life, plans and feelings\n"
-    "- advice and choices: whether to repair, replace or buy something, what to do, which "
-    "to pick\n"
-    "- how things work and how to do something: steps, settings and checks on a phone, "
-    "computer or app (unless it names a model or version that may be newer than you "
-    "know); who makes or repairs something\n"
-    "- maths, science, writing, code, history and other settled knowledge, what changed "
-    "or was invented over years or decades (the last 80 years, since the 1990s) included, "
-    "even when the span reaches today\n"
-    "- where the user is: the app knows their place\n"
-    "- what the user told you or keeps here: their earlier chats, memory, notes, to-dos "
-    "and files, even when they ask you to search or look them up\n"
-    "- getting from the user to a place the conversation already named, on foot, by car, "
-    "bike, bus or train (can they walk, how to get there, how long, how far): the reply "
-    "answers with a map link, which shows the route, its time and the next bus or train; "
-    "never a web search\n"
-    "- work on the conversation itself: a summary of it, another practice problem, "
-    "explaining something again, a shorter version\n\n"
-    "Earlier turns, when given, show what the last message refers to; decide for the last "
-    "message.\n\n"
-    "subject is what the message is about, a follow-up taking the subject of what it "
-    'follows ("draw it" after a circuit is physics, "can u show me a picture" after a '
-    "percentage problem is maths):\n"
-    "- maths, physics or chemistry: that school subject: a problem to work out, a concept, "
-    "a practice question, a molecule to draw; gas laws and heat are physics\n"
-    "- money: the user's own money worked out with amounts: a loan, mortgage or card "
-    "payment, savings or investment growth\n"
-    "- code: writing, explaining or fixing code, or using a programming tool\n"
-    "- everyday: anything else (advice, plans, writing, facts, other subjects such as "
-    'biology or history, small talk), even when a word sounds like a subject ("our '
-    'chemistry is off", "draw up a budget")\n\n'
-    "think is true when a careful answer must be reasoned out before it is written: "
-    "several dependent steps or parts, a word problem to set up, a proof, a comparison or "
-    "design trade-off to weigh, code to write or debug (why it misbehaves counts), a "
-    "tricky logic puzzle, and a follow-up asking for more of such work (the next parts of "
-    "a problem in the chat). think is false for chat, simple facts, a concept or a "
-    "difference explained, how-to steps, advice, a list or plan from common knowledge (what "
-    "to pack, a workout, a recipe), writing or rewording a message, a one-step "
-    "calculation, a textbook problem one formula "
-    "answers, the same problem again with a value changed, a request to draw or show "
-    "something, setting a practice question, and a single equation or expression to "
-    "solve, differentiate or simplify (the app's solver checks those).\n"
-    "hard is true when the reasoning is the work itself: a word problem to set up with "
-    "unknowns or rates, a proof, a problem in several parts, a logic puzzle, a decision "
-    "with many factors and numbers, a system or algorithm to design, hard debugging. hard "
-    "is false for a textbook problem a formula or two answer, a short comparison or plan, "
-    "and short code.\n\n"
-    "picture is what the message asks to see: it says draw, sketch, plot, graph, chart, "
-    "show me, a picture of, or what something looks like. Otherwise none, even for a "
-    "problem a figure would help. graph: a curve, or a chart of data; diagram: a "
-    "circuit, forces, rays, a wave or a moving scene, a geometric figure, a flowchart or "
-    "mind map; molecule: a molecule's structure, flat or 3D; photo: a real thing, place, "
-    "animal or person; image: an imagined picture to paint (a scene, an animal doing "
-    'something, a logo, a poster). A map is none. "Draw it" shows what the conversation '
-    "is about: a circuit is a diagram, a compound a molecule, a curve a graph. So does a "
-    "request for a picture or an image that names nothing, after a maths, physics or "
-    "chemistry problem: that problem's graph, diagram or molecule (a word problem's is a "
-    "diagram), never a photo or a painting. A change to "
-    'a picture just shown ("make it blue", "now at night") asks for that picture again; a '
-    'remark, complaint or question about a picture already shown ("I can\'t see it", '
-    '"why did you send that", "what is it") is none.\n\n'
-    "follow is what the message does with the assistant's last reply; people text short "
-    '("yap", "nah", "the 2nd", "wdym"), so read it against that reply\'s end, where '
-    "its question or offer is; with no earlier turns it is none:\n"
-    "- none: it stands alone, a new question or request\n"
-    "- solve: work out a problem an earlier message stated, also one the assistant posed "
-    '("do it", "solve it", "what\'s the answer")\n'
-    '- explain: asks what the last answer meant or why ("why?", "how?", "wdym", "huh", '
-    '"simpler", "step by step")\n'
-    '- more: asks for more of the last answer or to keep going ("more", "go on", "and?", '
-    '"what else", "pls" when nothing was offered)\n'
-    "- change: the earlier problem or work with something changed or something else asked "
-    'of it ("what if it was 30 m/s?", "now the second derivative", "and the slowest?", '
-    '"make it shorter", "in a table")\n'
-    "- practice: a new problem like the one just worked, for the user to try themselves "
-    '("give me a similar one", "another one to practise", "a question like that to try")\n'
-    '- draw: show what the conversation is about ("draw it", "graph it", "show me it '
-    'moving")\n'
-    '- accept: yes to something the last reply offered or proposed to do ("yes", "yap", '
-    '"sure", "go", "pls", "do it")\n'
-    "- decline: no to the last reply's offer or question, or a no thanks with nothing "
-    'offered ("nah", "no thanks", "nah im good", "not now")\n'
-    "- pick: chooses one of the options or items the last reply listed or asked between "
-    '("the 2nd", "pasta", "both", "b")\n'
-    "- answer: gives a value or detail the last reply asked for (a number, a name, a "
-    "place, how many), a quiz answer, or the user's own answer to check\n"
-    "- react: a reaction, not a request, to a reply that asked and offered nothing "
-    '("ok", "cool", "lol", "thanks", "wow", "makes sense")\n\n'
-    "Reply with JSON only, eight keys in this order: asked is true when the user's last "
-    "message asks you to search the web or look up something about the world (a fact, a "
-    "person, a place, a thing), google it or check online, whatever the topic; a search of "
-    "their own chats, memory, notes, to-dos or files is not asked (the app holds those), "
-    "and otherwise asked is false; query is what a person would type into a search engine to "
-    "answer the message, standing alone (spell out who or what the conversation is about: "
-    "a full name, a product's model, a place), in the message's language, with no month or "
-    'year unless the message names one, or "" when live and asked are both false; live; '
-    'subject; think; hard; picture; follow. Example: {{"asked": false, "query": "", '
-    '"live": false, "subject": "physics", "think": false, "hard": false, "picture": '
-    '"diagram", "follow": "draw"}}.'
-)
-
 
 def _known(value: Any, choices: tuple[str, ...]) -> str | None:
     """A choice the schema names, else None: one odd field leaves the rest of the read."""
@@ -229,7 +119,12 @@ class TurnDecision(BaseModel):
     # settled. A search of their own chats or memory is not one: its words would go to the
     # web, and ``recall_chats`` is what they meant.
     asked: bool = False
-    query: str = Field(default="", max_length=200)
+    query: str = Field(default="", max_length=_QUERY_CHARS)
+    # The day from the user's today on that a live answer is about ("today", "tomorrow", a
+    # weekday: "saturday" for this weekend): the query is searched with its date
+    # (``_dated``). None: no such day. A small model named days by number wrongly (a
+    # weekend as five days on), so the read names the day and the server counts.
+    day: str | None = None
     live: bool
     # The Decider's probability that the answer needs live facts or a search was asked for;
     # None from the text read, which answers yes or no.
@@ -278,6 +173,8 @@ class TurnDecision(BaseModel):
     # (``decider_read.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
     # None from the text read, and the rules alone ask for the links (``chat.names_turn``).
     names: bool | None = None
+    # The text read still writing the query when the Decider's answer came back (``_join``).
+    _query_read: asyncio.Task[TurnDecision | None] | None = PrivateAttr(default=None)
 
     @field_validator("subject", mode="before")
     @classmethod
@@ -289,10 +186,49 @@ class TurnDecision(BaseModel):
     def _picture(cls, value: Any) -> str | None:
         return _known(value, get_args(Picture))
 
+    @field_validator("day", mode="before")
+    @classmethod
+    def _day(cls, value: Any) -> str | None:
+        """One of ``read_day.DAYS``; anything else is no day, never a failed read."""
+        return _known(value, DAYS)
+
     @field_validator("follow", mode="before")
     @classmethod
     def _follow(cls, value: Any) -> str | None:
         return _known(value, FOLLOWS)
+
+    def hold_query_read(self, text_read: asyncio.Task[TurnDecision | None]) -> None:
+        self._query_read = text_read
+
+    def holds_query_read(self, text_read: asyncio.Task[TurnDecision | None]) -> bool:
+        return self._query_read is text_read
+
+    def stop_query_read(self) -> None:
+        """Nothing will search with the held text read's query: it stops, unbilled."""
+        if self._query_read is not None and not self._query_read.done():
+            self._query_read.cancel()
+
+    async def late_query(self, seconds: float) -> TurnDecision | None:
+        """The text read this read came back without, once it wrote its query (within its own
+        budget, before the reply's model could); None past ``seconds`` or with no query."""
+        task = self._query_read
+        if task is None:
+            return None
+        try:
+            await asyncio.wait({task}, timeout=seconds)
+        finally:
+            if not task.done():
+                task.cancel()
+        if not task.done() or task.cancelled() or task.exception() is not None:
+            return None
+        late = task.result()
+        return late if late is not None and late.query.strip() else None
+
+    @property
+    def recent(self) -> bool:
+        """Searched among the last year's dated pages: not when the query names its day, whose
+        forecast pages carry no date and the year's filter dropped (QA walk, 2026-12-02)."""
+        return self.day is None
 
     @property
     def searches(self) -> bool:
@@ -385,16 +321,28 @@ def _lettered(options: tuple[str, ...]) -> str:
     return "Options: " + "; ".join(f"{option_letter(i)}) {o}" for i, o in enumerate(options))
 
 
-def decision_messages(text: str, earlier: list[tuple[str, str]]) -> list[dict[str, str]]:
+def decision_messages(
+    text: str,
+    earlier: list[tuple[str, str]],
+    timezone: str | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, str]]:
     """The instructions, and one message to judge. The earlier turns are quoted in it, not
-    sent as turns: given them as the chat, a model answered the user instead of judging."""
-    today = datetime.now(UTC).strftime("%B %Y")
+    sent as turns: given them as the chat, a model answered the user instead of judging.
+    ``timezone``: the user's, whose calendar day the read dates a query with. Told only the
+    month, it searched "San Francisco weather today", and the pages it found held this
+    minute's conditions and February's forecasts, never today's high and low (QA walk,
+    2026-12-02); searched with the day's date, the day's forecast pages come first. ``now``:
+    that clock read once for the turn, so the week the read numbers is the one its query is
+    dated from (``_dated``), across the user's midnight too."""
+    now = now or datetime.now(resolve_timezone(timezone))
+    today = f"{now:%A, %B} {now.day}, {now.year}"
     quoted = "\n".join(
         f"{'User' if role == 'user' else 'Assistant'}: {content}" for role, content in earlier
     )
     last = f"The user's last message: {text[:_MAX_INPUT_CHARS]}"
     return [
-        {"role": "system", "content": _SYSTEM.format(today=today)},
+        {"role": "system", "content": READ_INSTRUCTIONS.format(today=today)},
         {"role": "user", "content": f"Earlier turns:\n{quoted}\n\n{last}" if quoted else last},
     ]
 
@@ -409,6 +357,7 @@ async def read_decision(
     raw: list[tuple[str, str]] | None = None,
     steps: bool = True,
     asked: StepsAsked | None = None,
+    timezone: str | None = None,
 ) -> TurnDecision | None:
     """How to handle the message; None: no read. ``model_alias`` is for measurement.
     ``steps``: ask whether the answer is one procedure (``decider_read.STEPS_QUESTION``); a
@@ -417,7 +366,8 @@ async def read_decision(
     and a "Continue" keeps the reply's layout (``steps_turn.gives_the_steps_card``).
     ``asked`` records whether the steps question really goes out (``asks_steps``).
     ``raw``: the chat's last messages as stored, uncut, whose problem a draw follow-up may
-    show (``picture_read``); ``earlier`` when not given."""
+    show (``picture_read``); ``earlier`` when not given. ``timezone``: the user's
+    (``decision_messages``)."""
     question = text.strip()
     if not question:
         return None
@@ -434,7 +384,8 @@ async def read_decision(
     except Exception as exc:  # A read is a hint: any failure leaves the turn to the rules.
         logger.info("turn decision failed (%s)", type(exc).__name__)
         return None
-    messages = decision_messages(question, earlier)
+    now = datetime.now(resolve_timezone(timezone))
+    messages = decision_messages(question, earlier, now=now)
     if model_alias is not None:
         return _followed(
             await _ask(settings, model_alias, messages, settings.live_read_timeout_seconds), earlier
@@ -444,10 +395,11 @@ async def read_decision(
         # Every model the read could ask is failing: the rules decide now, with no wait.
         return None
 
-    text_read = asyncio.create_task(_text_read(settings, messages, skip))
+    text_read = asyncio.create_task(_text_read(settings, messages, skip, now.date()))
     # Only a message with a number in it can be given the worked layout (``worked_turn``),
     # so only its read asks whether it works a result out.
     ask_work = any(char.isdigit() for char in question)
+    held = False
     try:
         if ROUTING.decider in skip:
             # The Decider's breaker is open: the text read decides, as when it refuses. It
@@ -455,7 +407,7 @@ async def read_decision(
             if asked is not None:
                 asked.asked = False
             return _followed(await text_read, earlier)
-        return await _join(
+        decision = await _join(
             settings,
             text_read,
             messages[-1]["content"],
@@ -466,10 +418,14 @@ async def read_decision(
             lesson=lesson,
             raw=earlier if raw is None else raw,
         )
+        held = decision is not None and decision.holds_query_read(text_read)
+        return decision
     finally:
         # Whatever ends the read (an answer that needs no query, the reply's wait running
-        # out and cancelling it, an error), the text read and its backup stop being billed.
-        text_read.cancel()
+        # out and cancelling it, an error), the text read and its backup stop being billed,
+        # unless the search waits for the query it is still writing.
+        if not held:
+            text_read.cancel()
 
 
 async def _join(
@@ -513,14 +469,21 @@ async def _join(
     # The search query is text the Decider cannot write: the text read's, begun beside it.
     # It waits no longer than the reply waits for the read, which starts later, so a slow
     # query never costs the Decider's subject and effort: the read comes back without it
-    # and the reply's call searches (Claude review, 2026-11-11).
+    # (Claude review, 2026-11-11), holding the text read for the search to wait on. Left to
+    # the reply's model, the query lost its day: five weather questions out of five were read
+    # too late, and the model searched "weather in Paris today" for the live conditions
+    # alone (2026-12-02).
     budget = min(settings.live_read_timeout_seconds, settings.live_read_wait_seconds)
     left = budget - (time.monotonic() - started)
     try:
-        read = await asyncio.wait_for(text_read, max(0.0, left))
+        read = await asyncio.wait_for(asyncio.shield(text_read), max(0.0, left))
     except TimeoutError:
-        read = None
-    return TurnDecision(**decided, query=read.query if read is not None else "")
+        late = TurnDecision(**decided)
+        late.hold_query_read(text_read)
+        return late
+    if read is None:
+        return TurnDecision(**decided)
+    return TurnDecision(**decided, query=read.query, day=read.day)
 
 
 async def _unsteady_readers(redis: Any, settings: Settings) -> frozenset[str]:
@@ -541,10 +504,14 @@ async def _unsteady_readers(redis: Any, settings: Settings) -> frozenset[str]:
 
 
 async def _text_read(
-    settings: Settings, messages: list[dict[str, str]], skip: frozenset[str] = frozenset()
+    settings: Settings,
+    messages: list[dict[str, str]],
+    skip: frozenset[str] = frozenset(),
+    today: date | None = None,
 ) -> TurnDecision | None:
     """The JSON read by the read's model, and by the backup when it refuses at once; a model
-    whose breaker is open (``skip``) is passed over without the wait."""
+    whose breaker is open (``skip``) is passed over without the wait. Its query is dated
+    (``_dated``) from the user's ``today``."""
     budget = settings.live_read_timeout_seconds
     started = time.monotonic()
     read = None
@@ -555,7 +522,15 @@ async def _text_read(
         # The read's model is rate-limited upstream on 15-40% of calls at busy hours, and a
         # refusal comes back in about 0.3 s: the backup answers within the same budget.
         read = await _ask(settings, ROUTING.live_read_backup, messages, left)
-    return read
+    return _dated(read, today)
+
+
+def _dated(read: TurnDecision | None, today: date | None) -> TurnDecision | None:
+    """``read`` with its query naming the day it is about (``read_day``)."""
+    if read is None or today is None or read.day is None or not read.query.strip():
+        return read
+    dated = dated_query(read.query, read.day, today, _QUERY_CHARS)
+    return read.model_copy(update={"query": dated})
 
 
 def _followed(read: TurnDecision | None, earlier: list[tuple[str, str]]) -> TurnDecision | None:
@@ -599,13 +574,15 @@ def start_turn_decision(
     pictures: asyncio.Future[dict[UUID, ShownPicture]] | None = None,
     steps: bool = True,
     problem_unseen: bool = False,
+    timezone: str | None = None,
 ) -> asyncio.Task[TurnDecision | None] | None:
     """The read, started now so it runs beside the turn's prep; None when it is off.
     ``recent``: the chat's window before this message, oldest first; ``pictures``: the
     labels of the pictures it shows, being read (``shown_pictures.start_labels``). Search
     off still reads: the lane and the thinking come from it too. ``steps``: False for a
     read that only says whether a picture is asked for (``picture_ask``). ``problem_unseen``:
-    a bare scan, whose problem the read cannot see: its effort is none, as for a photo alone."""
+    a bare scan, whose problem the read cannot see: its effort is none, as for a photo alone.
+    ``timezone``: the user's, whose day a query about today is dated with."""
     if not settings.live_read_enabled:
         return None
     lesson = _lesson_questions(recent)
@@ -613,12 +590,17 @@ def start_turn_decision(
 
     async def read() -> TurnDecision | None:
         labels = await shown_pictures.settled_labels(pictures)
-        earlier, raw = earlier_turns(recent, labels), raw_turns(recent)
         decided = await read_decision(
-            settings, text, earlier=earlier, lesson=lesson, raw=raw, steps=steps, asked=asked
+            settings,
+            text,
+            earlier=earlier_turns(recent, labels),
+            lesson=lesson,
+            raw=raw_turns(recent),
+            steps=steps,
+            asked=asked,
+            timezone=timezone,
         )
-        # A yes to the server's own offer of a similar problem asks for one (``practice_offer``).
-        decided = taken_offer(decided, recent)
+        decided = taken_offer(decided, recent)  # a yes to the server's practice offer
         if decided is None or not problem_unseen:
             return decided
         return decided.model_copy(
@@ -681,9 +663,27 @@ def _no_lesson_asked(lesson: dict[str, dict[str, Any]] | None) -> bool:
 
 def drop_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
     """Stop a read nothing will ask any more: a turn an intercept answered, or an instant
-    reply. Its two or three calls run, and are billed, until they end (MODEL-06)."""
+    reply. Its two or three calls run, and are billed, until they end (MODEL-06). A read
+    already back stops the text read it holds (``stop_query_read``)."""
     if task is not None and not task.done():
         task.cancel()
+    else:
+        stop_query_read(task)
+
+
+def stop_query_read(task: asyncio.Task[TurnDecision | None] | None) -> None:
+    """The text read the read holds stops, now or once the read is back: nothing will search
+    with its query."""
+    if task is None:
+        return
+    if not task.done():
+        task.add_done_callback(stop_query_read)
+        return
+    if task.cancelled() or task.exception() is not None:
+        return
+    read = task.result()
+    if read is not None:
+        read.stop_query_read()
 
 
 async def turn_decision_result(

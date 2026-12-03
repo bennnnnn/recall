@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator, model
 
 from app.gateways.structured_completion import complete_structured
 from app.models.routing_lanes import ROUTING
+from app.modules.chat.prompt_constants.practice import QUIZ_OPTIONS_BARE
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.stream_status import announced_if_slow
 
@@ -69,7 +70,9 @@ _PRACTICE_SYSTEM = (
     "turn that one into the card. For code, prefer 'What will this code print?' or 'What "
     "should it return?', with the code it needs in `code` (lines joined with \\n) and never "
     "repeated in the question; otherwise `code` is empty. Give 3 or 4 short options; make "
-    "the wrong ones real mistakes a learner makes. `answer` is the 0-based index of the one "
+    "the wrong ones real mistakes a learner makes. "
+    + QUIZ_OPTIONS_BARE
+    + "`answer` is the 0-based index of the one "
     "right option; each option is one line (output on several lines as '3, 2, 1'). "
     "`explanation` says why in one or two sentences. `topic` names what the lesson teaches "
     "in 1 to 5 words, in the lesson's language. Plain text, no LaTeX. Return JSON: "
@@ -119,7 +122,9 @@ _FRESH_SYSTEM = (
     "question on the same idea with a different example, in the reply's language. It must "
     "not ask any question in ASKED, reworded or with the same numbers. Give 3 or 4 short "
     "options with exactly one right: check each wrong option is false for the question as "
-    "written. `answer` is the 0-based index of the right option; `explanation` says why in "
+    "written. "
+    + QUIZ_OPTIONS_BARE
+    + "`answer` is the 0-based index of the right option; `explanation` says why in "
     "one or two sentences; `code` is empty unless the question needs code. Plain text, no "
     'LaTeX. Return JSON: {"question": ..., "code": ..., "options": [...], "answer": ..., '
     '"explanation": ...}.'

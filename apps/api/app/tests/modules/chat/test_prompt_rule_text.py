@@ -175,11 +175,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a calculation as the exception to the short answer first, opening with its working and
 # saying its answer once, at the end (SCAN_LAYOUT, FORMAT_CONTRACT; the owner, 2026-11-30);
 # then a recommended name linked in a list item's bold name too, never bold alone
-# (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02); then the practice note a request for
-# a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2, 2026-12-02).
-_RULES = 245
-_RULE_GRAMS = 19971
-_RULE_GRAMS_SHA = "c8d19f6cf451df64"
+# (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02); then a quiz card's options each a
+# bare answer, never working (QUIZ_OPTIONS_BARE, in a lesson's card and a practice set's; QA
+# walk, 2026-12-02), the lesson's practice rule split in two around it; then the practice
+# note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2).
+_RULES = 248
+_RULE_GRAMS = 20025
+_RULE_GRAMS_SHA = "4048621344e30968"
 
 
 def _rules() -> list[str]:
