@@ -15,12 +15,15 @@ out.
 
 from __future__ import annotations
 
+import re
+
 from app.modules.chat.chain_cards import held_to_chains
 from app.modules.chat.worked_lead import drop_recap_tail, drop_restated_tail
 from app.modules.chat.working_approximations import corrected_approximations
 from app.modules.chat.working_cards import held_cards, held_vector_sizes, without_unbacked_senses
-from app.modules.chat.working_check import working_note
+from app.modules.chat.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.working_fix import put_right
+from app.modules.chat.working_numbers import shown_like
 from app.services.answer_fence import land_answer_card
 from app.services.md_fence_scan import close_unclosed_fences
 from app.services.part.answer_cards import land_part_answer_cards
@@ -59,6 +62,24 @@ def checked_working(
         if line:
             text = with_closing_note(text, line)
     return text
+
+
+def checked_sums(text: str, question: str) -> str:
+    """A school reply that works no solution (an explanation): each sum it writes, in maths
+    or in a sentence, put right with what is built on it, or named; no card is landed."""
+    steps = wrong_steps(text, question)
+    # A wrong sum beside its right value is quoted on purpose ("many students get 3 + 4 * 2
+    # = 14, but the answer is 11"): the explanation stands as written.
+    if steps and _says_right_value(text, steps[0]):
+        return text
+    text, note = put_right(text, question)
+    note = note or working_note(text, question)
+    return with_closing_note(text, note) if note else text
+
+
+def _says_right_value(text: str, step: WrongStep) -> bool:
+    right = shown_like(step.value, step.shown).lstrip("-")
+    return re.search(rf"(?<![\d.,]){re.escape(right)}(?![\d]|[.,]\d)", text) is not None
 
 
 def with_closing_note(text: str, note: str) -> str:
