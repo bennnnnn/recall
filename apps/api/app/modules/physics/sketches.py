@@ -207,7 +207,7 @@ _LEAST_STROKES = 2
 def _drawn_line(line: str) -> bool:
     """A line drawn more than written: mostly strokes, bars and arrows, its words labels."""
     ink = line.replace(" ", "")
-    if not ink or _MATHS.search(line):
+    if not ink or _MATHS.search(line) or _table_row(line):
         return False
     words = sum(char.isalnum() for char in ink)
     return words <= _MOST_WORDS * len(ink) and any(char in "/\\|^<>_" for char in ink)
@@ -238,13 +238,31 @@ def _without_loose_sketches(text: str) -> str:
     return "\n".join(kept) if changed else text
 
 
+# A label beside a sketch: short, indented, no list item, no maths ("   Trough   Trough").
+_LABEL_MOST = 48
+_LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d{1,3}[.)])\s")
+
+
+def _label_line(line: str) -> bool:
+    return (
+        line.startswith("  ")
+        and bool(line.strip())
+        and len(line.strip()) <= _LABEL_MOST
+        and _LIST_ITEM.match(line) is None
+        and _MATHS.search(line) is None
+        and not _table_row(line)
+    )
+
+
 def _run_end(lines: list[str], start: int, fenced: set[int]) -> int:
     """Where a run of drawn lines from ``start`` ends: drawn lines, labels indented by two
     or more spaces, and a single blank line between two such."""
+    if start in fenced or (not _drawn_line(lines[start]) and not _label_line(lines[start])):
+        return start
     end = start
     while end < len(lines) and end not in fenced:
         line = lines[end]
-        if _drawn_line(line) or (line.startswith("  ") and line.strip()):
+        if _drawn_line(line) or _label_line(line):
             end += 1
             continue
         nxt = lines[end + 1] if end + 1 < len(lines) else ""

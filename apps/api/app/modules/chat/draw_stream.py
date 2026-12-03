@@ -14,6 +14,7 @@ import json
 import re
 from collections.abc import Callable
 
+from app.modules.chat.picture_talk import presents_only
 from app.modules.chat.stream_accum import StreamAccum
 from app.services.md_fence_scan import (
     FenceMarker,
@@ -110,19 +111,11 @@ _MISNAMED = frozenset(
 _KIND = re.compile(r"^\s*\{")
 
 
-# A short paragraph that presents the block ("Here is the JSON description for the circuit
-# diagram:"): it goes with it.
-_PRESENTS = re.compile(r":\s*$")
-_SHORT_LEAD = 200
-
-
 def _lead_start(text: str, start: int) -> int:
     """Where the block's presenting paragraph starts, else the block's own start."""
     head = text[:start].rstrip()
     cut = head.rfind("\n\n") + 2 if "\n\n" in head else 0
-    lead = head[cut:].strip()
-    presents = lead and len(lead) < _SHORT_LEAD and _PRESENTS.search(lead) and "\n" not in lead
-    return cut if presents else start
+    return cut if presents_only(head[cut:].strip()) else start
 
 
 def without_misnamed_draw_blocks(text: str) -> tuple[str, list[str]]:

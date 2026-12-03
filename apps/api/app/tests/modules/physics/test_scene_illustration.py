@@ -116,6 +116,17 @@ def test_the_wave_illustration_marks_wavelength_and_amplitude_by_letter() -> Non
             "Draw light refracting from glass into air.",
         ),
         ({"kind": "illustration", "of": "orbit"}, "Animate a satellite in orbit."),
+        # Numbers with no unit and bodies said to be alike are values too (review of #2718).
+        (
+            {"kind": "illustration", "of": "projectile"},
+            "Animate a projectile with v0 = 20 and theta = 30.",
+        ),
+        ({"kind": "illustration", "of": "atwood"}, "Show an Atwood machine with equal masses."),
+        # Parts of two kinds: no picture of one kind stands for them.
+        (
+            {"kind": "illustration", "of": "circuit", "arrangement": "series"},
+            "Draw a battery, a resistor and a bulb in series.",
+        ),
     ],
 )
 def test_no_illustration_over_stated_values_or_an_unsaid_setup(

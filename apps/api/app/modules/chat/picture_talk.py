@@ -212,6 +212,20 @@ def asks_for_code(line: str) -> bool:
     )
 
 
+def presents_only(lead: str) -> bool:
+    """A short one-line paragraph that only presents what follows ("Here is the code:",
+    "Its JSON description:"): no number, no "=", no fence. One that holds the answer ("The
+    period is T = 2.0 s. To animate it, run:") is content (review of #2718)."""
+    return (
+        bool(lead)
+        and len(lead) < _SHORT_LEAD
+        and "\n" not in lead
+        and "```" not in lead
+        and _LEADS_INTO_CODE.search(lead) is not None
+        and _CONTENT.search(lead) is None
+    )
+
+
 def without_drawing_code(text: str) -> str:
     """``text`` without the programs it offers to draw or animate the picture with, and the
     short paragraph that leads into each ("Here is the code:"): beside the app's own
@@ -225,9 +239,15 @@ def without_drawing_code(text: str) -> str:
         head = text[:start].rstrip()
         cut = head.rfind("\n\n") + 2 if "\n\n" in head else 0
         lead = head[cut:].strip()
-        if lead and len(lead) < _SHORT_LEAD and _LEADS_INTO_CODE.search(lead):
+        if presents_only(lead):
             start = cut
         spans.append((start, fence.end))
-    for start, end in reversed(spans):
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    for start, end in reversed(merged):
         text = text[:start] + text[end:]
     return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n" if spans else text

@@ -65,8 +65,16 @@ _OPTICS = ("lens", "concave_mirror")
 _LABEL_MOST = 24
 _LENGTH = dimension_of("m")
 # "2F": a lens's or a mirror's point at twice its focal length, written as a figure marks it.
-_FOCAL_MARK = re.compile(r"\d?F\b")
-_BULB = re.compile(r"\b(?:bulbs?|lamps?|lights?)\b", re.IGNORECASE)
+_FOCAL_MARK = re.compile(r"\b\d?F\b")
+# A count of parts or bodies: "2 bulbs", "3 resistors", "two carts".
+_COUNT = re.compile(r"\b\d\s+[a-z]+s\b", re.IGNORECASE)
+_NUMBER = re.compile(r"\d")
+_ALIKE = re.compile(r"\b(?:equal|identical|same)\b", re.IGNORECASE)
+_BULB = re.compile(r"\b(?:bulbs?|lamps?)\b", re.IGNORECASE)
+_OTHER_PART = re.compile(
+    r"\b(?:resistors?|resistances?|capacitors?|ldr|thermistors?|diodes?|motors?|buzzers?)\b",
+    re.IGNORECASE,
+)
 
 
 class _Asked(BaseModel):
@@ -94,9 +102,14 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
         asked = _asked(body)
         if asked is None or _states_values(texts):
             continue
-        if asked.of == "circuit" and any(_BULB.search(text or "") for text in texts):
-            # The question's bulbs, whatever the block named its parts ("R1", "R2").
-            asked = asked.model_copy(update={"parts": "bulb"})
+        if asked.of == "circuit":
+            words = " ".join(text or "" for text in texts)
+            bulbs, others = _BULB.search(words), _OTHER_PART.search(words)
+            if bulbs and others:
+                continue  # parts of two kinds: no picture of one kind stands for them
+            if bulbs:
+                # The question's bulbs, whatever the block named its parts ("R1", "R2").
+                asked = asked.model_copy(update={"parts": "bulb"})
         specs = _drawn(asked)
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
@@ -133,14 +146,13 @@ def _asked(body: str) -> _Asked | None:
 
 
 def _states_values(texts: Sequence[str]) -> bool:
-    """A text states a quantity: the picture's defaults would contradict it ("A pendulum
-    has a period of 3 s" is no 1 m pendulum swinging every 2.01 s), and the title says no
-    values were given. A lens's marked point ("between F and 2F") is no quantity."""
+    """A text states a value: any number but a lens's marked point ("between F and 2F") and a
+    count of parts ("2 bulbs"), or bodies said to be alike ("equal masses"). The picture's
+    defaults would contradict it ("A pendulum has a period of 3 s" is no 1 m pendulum swinging
+    every 2.01 s; "masses 3 and 5" no 3 kg and 2 kg), and its title says none was given."""
     for text in texts:
-        if not text or not text.strip():
-            continue
-        stated = Stated.of(text)
-        if any(not _FOCAL_MARK.match(stated.text, g.start) for g in stated.left):
+        plain = _FOCAL_MARK.sub(" ", _COUNT.sub(" ", text or ""))
+        if _NUMBER.search(plain) or _ALIKE.search(plain):
             return True
     return False
 

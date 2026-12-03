@@ -228,11 +228,16 @@ def _merged(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def held_to_the_ask(
-    text: str, ctx: StreamContext, language: str, *, dropped: Kind | None = None
+    text: str,
+    ctx: StreamContext,
+    language: str,
+    *,
+    dropped: Kind | None = None,
+    took_out: bool = False,
 ) -> str:
     """The reply with no stand-in for the picture asked, and the line when none was drawn.
     ``dropped``: the kind of picture the reply as written drew, which a pass took out
-    (``dropped_kind``)."""
+    (``dropped_kind``); ``took_out``: a pass took a stand-in out of it (``took_out``)."""
     decision = answered_read(ctx.live_read)
     line = ctx.user_message_content or ""
     out = text
@@ -252,7 +257,9 @@ def held_to_the_ask(
         # A program offered to draw or animate it is no answer beside it either.
         code = not asks_for_code(line)
         kept = without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
-        return without_orphan_leads(kept)
+        # Its leads into nothing go only where a stand-in came out: "Here's how to read the
+        # graph:" over its own sections is a lead (review of #2718).
+        return without_orphan_leads(kept) if took_out or kept != out else kept
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
         # structure:") would point at nothing, so it goes too. The line that says a picture
@@ -375,6 +382,28 @@ def in_place_of_the_lead(text: str, note: str) -> str | None:
     return None
 
 
+# The fences a reply's own stand-in for a picture is written in.
+_STAND_IN_LANGS = frozenset(
+    {"mermaid", "draw", "json", "circuit", "scene", "diagram", "python", "py", "javascript",
+     "js", "html", "text", "txt", "plain", "ascii", ""}
+)  # fmt: skip
+# A line of a picture drawn in characters: two or more slashes.
+_STROKED = re.compile(r"[/\\].*[/\\]")
+
+
+def took_out(raw: str, text: str) -> bool:
+    """A pass took one of the reply's stand-ins for a picture out: a flowchart, a program, a
+    sketch or a description in a fence of its own, or a line of a sketch in characters."""
+    for fence in iter_fences(raw):
+        whole = raw[fence.start : fence.end]
+        if fence.closed and fence.lang.lower() in _STAND_IN_LANGS and whole not in text:
+            return True
+    kept = set(text.split("\n"))
+    return any(
+        _STROKED.search(line) and "$" not in line and line not in kept for line in raw.split("\n")
+    )
+
+
 async def settle_owed_picture(state: FinalizeState) -> str:
     """Finalize's pass: ``held_to_the_ask`` on the reply, committed when it changed."""
     ctx = state.ctx
@@ -388,7 +417,13 @@ async def settle_owed_picture(state: FinalizeState) -> str:
     language = line_language(ctx.user_message_content or "", locale)
     # A picture of the reply's own that a pass took out is said not drawn, in the reply's
     # language, where the reply would be empty or its lead would point at nothing.
-    text = held_to_the_ask(state.text, ctx, language, dropped=dropped_kind(state.raw, state.text))
+    text = held_to_the_ask(
+        state.text,
+        ctx,
+        language,
+        dropped=dropped_kind(state.raw, state.text),
+        took_out=took_out(state.raw, state.text),
+    )
     if text != state.text:
         # Committed, so a later pass that falls back keeps the line.
         state.committed = fallback_text(text, server_text=state.server_text)

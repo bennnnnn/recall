@@ -136,6 +136,8 @@ def test_a_sketch_drawn_outside_a_fence_comes_off() -> None:
         "| t (s) | v (m/s) |\n|---|---|\n| 1 | 2 |\n| 2 / 3 | 4 |\n",
         "The ratio a/b = c/d holds, and so does x/y = 2/3.\n",
         "Steps:\n\n  1. Divide 6/2.\n  2. Then 3/1.\n  3. Then 9/3.\n",
+        "- Speed:\n  - $v = f\\lambda$, so it moves faster.\n  - The period is $T = 1/f$.\n",
+        "| t (s) | v (m/s) |\n|---|---|\n| 1 | 2 |\n\n| 10 | 20 |\n",
         # Formulas are working, never strokes (review of #2718).
         "**Formula:**\n\n- \\(F = ma\\)\n- \\(a = F/m\\)\n- \\(v = at\\)\n\n**Answer:** 2\n",
         "$$\\begin{aligned} a &= F/m \\\\\n v &= at \\\\\n s &= ut \\end{aligned}$$\n",

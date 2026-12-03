@@ -308,3 +308,26 @@ async def test_code_named_by_its_library_stays() -> None:
     code = "```python\nimport matplotlib.pyplot as plt\nplt.plot([0, 1])\n```"
     out = held_to_the_ask(f"Here is the code:\n\n{code}\n\n{_GRAPH}\n", ctx, "en")
     assert code in out
+
+
+def test_a_lead_that_holds_the_answer_stays_with_the_code_gone() -> None:
+    code = "```python\nimport matplotlib.pyplot as plt\n```"
+    text = f"The period is T = 2.0 s. To animate it, run:\n\n{code}\n"
+    out = without_drawing_code(text)
+    assert "T = 2.0 s" in out and "matplotlib" not in out
+
+
+def test_overlapping_programs_and_their_leads_cut_nothing_else() -> None:
+    first = "```python\nimport matplotlib.pyplot as plt\n```"
+    second = "```python\nfrom matplotlib.animation import FuncAnimation\n```"
+    text = f"Intro.\n\n{first}\nThen animate it with:\n\n{second}\n\nThe period is 2.0 s. Stay.\n"
+    out = without_drawing_code(text)
+    assert "matplotlib" not in out and "The period is 2.0 s. Stay." in out and "Intro." in out
+
+
+async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> None:
+    ctx = _ctx("Plot the v-t graph of the motion.", _read(subject="physics", picture="graph"))
+    text = f"Here's how to read the graph:\n\n### Slope\n\nIt is a.\n\n{_GRAPH}\n"
+    assert held_to_the_ask(text, ctx, "en") == text
+    cut = f"Here is the graph:\n\n### Notes\n\nIt is a.\n\n{_GRAPH}\n"
+    assert "Here is the graph:" not in held_to_the_ask(cut, ctx, "en", took_out=True)
