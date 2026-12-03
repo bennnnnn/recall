@@ -56,20 +56,31 @@ _PROMPT = (
 )
 
 
-# A message that asks to see a picture of what the chemistry question is about ("can u show
+# A message that asks to see a compound: one it names ("Draw the structure of
+# 2,3-dimethylbutane", chemistry round, 2026-12-02) or the one the chat is about ("can u show
 # me a picture" after the mass of KClO3 needed): its one compound is drawn, a salt as its
 # ions and water as H-O-H, never a compound the question does not name (QA round,
 # 2026-11-22: "I couldn't draw this molecule." on 15 of 18 such requests).
 _ASKED_PROMPT = (
-    "The user asks to see a picture of what this chemistry question is about. Name the one "
-    "compound the question is about, so its structure can be drawn: a molecule, an acid, a "
-    'salt or water. Copy the words the user writes for it, exactly ("acetic acid", '
-    '"kclo3", "NaOH"), never a name or formula of your own.\n'
-    'Give "" when the question names no compound, only an element or an atom, or several '
-    "compounds none of which it is mainly about (a reaction between them).\n"
-    'Examples: "how many grams of kclo3 do i need to make 3.2 g of o2?" -> {"name": '
-    '"kclo3"}; "what is the pH of 0.01 M HCl?" -> {"name": "HCl"}; "how many molecules are '
-    'in 10 g of CO2?" -> {"name": "CO2"}; "Balance Fe + O2 -> Fe2O3" -> {"name": ""}.\n'
+    'The user asks to see a picture of a compound: the one the last message names ("Draw '
+    'the structure of 2-methylpentane"), or, when it names none ("draw it", "show me '
+    'its structure"), the one the most recent earlier question that names one is about. '
+    "Name it so its "
+    "structure can be drawn: a molecule, an acid, a salt or water. Copy the words the user "
+    'writes for it, exactly ("acetic acid", "kclo3", "NaOH"): one name or one formula, never '
+    "both, and never a name or formula of your own.\n"
+    'Give "" when the messages name no compound, only an element or an atom, or several '
+    "compounds none of which they are mainly about (a reaction between them), and when the "
+    "picture asked is of something made from a compound (a product, an isomer, a conjugate "
+    'acid or base), not the compound itself: "Draw the product when ethanol is oxidised" '
+    '-> {"name": ""}.\n'
+    'Examples: "Draw the structure of 2,3-dimethylpentane." -> {"name": '
+    '"2,3-dimethylpentane"}; "show ethanol in 3D" -> {"name": "ethanol"}; earlier "What is '
+    'the molar mass of glucose, C6H12O6?", last "show me its structure" -> {"name": '
+    '"glucose"}; earlier "Name this compound: CH3CH2CH2OH", last "show it in 3D" -> '
+    '{"name": "CH3CH2CH2OH"}; "how many grams of kclo3 do i need to make 3.2 g of o2?" -> {"name": '
+    '"kclo3"}; "what is the pH of 0.01 M HCl?" -> {"name": "HCl"}; "Balance Fe + O2 -> '
+    'Fe2O3" -> {"name": ""}.\n'
     'Return JSON: {"name": "..."}'
 )
 # The most ions a salt's picture shows: CuSO4·5H2O is its ions and five waters.
