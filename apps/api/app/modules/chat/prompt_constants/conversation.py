@@ -18,6 +18,7 @@
 Patterns read text passed through ``collapse_ws`` (one space) and lowercased.
 """
 
+from app.modules.chat.prompt_constants.practice import QUIZ_ANSWER_WORKED
 from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 # Its name, on every chat and live talk turn. Live talk (2026-11-02): told "his name is
@@ -231,8 +232,9 @@ FOLLOW_NOTES = {
         '```quiz alone on its line, then the JSON {"label": '
         '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '
         'answers with their units], "answer": <0-based index of the right one>, '
-        '"explanation": "<the short working that reaches it>"}. Work it out before you write '
-        "the options; the wrong ones are real slips (a missed square, a wrong unit). One short "
+        '"explanation": "<the short working that reaches it>"}. '
+        + QUIZ_ANSWER_WORKED
+        + "The wrong options are real slips (a missed square, a wrong unit). One short "
         "line before the heading and nothing after the card: no Given, Required, working or "
         "answer card in the text, no picture, and never the answer."
     ),

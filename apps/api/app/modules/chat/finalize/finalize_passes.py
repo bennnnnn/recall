@@ -109,6 +109,7 @@ from app.modules.chat.practice_asked import hold_new_practice
 from app.modules.chat.practice_offer import offer_practice
 from app.modules.chat.praise_opener import strip_praise_opener
 from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks_pass, drop_prompt_lines
+from app.modules.chat.quiz_check import hold_quiz_cards
 from app.modules.chat.repeated_fences import drop_repeated_pictures
 from app.modules.chat.reply_labels import one_answer_label
 from app.modules.chat.reply_links import link_reply_names, place_marks_only
@@ -435,6 +436,15 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         after=FENCE_READERS | SERVER_MEDIA | {"close_fences", "settings_card", "money_card"},
     ),
     FinalizePass("chart_and_mermaid", sanitize_fences, kind=TEXT),
+    # Every card written (the reply's, a fresh practice's, a lesson's), each repaired: right
+    # or gone, its options in no fixed place, numbered on from the chat's (``quiz_hold``).
+    FinalizePass(
+        "quiz_cards",
+        hold_quiz_cards,
+        OnError(log_as="quiz_cards"),
+        kind=EFFECT,
+        after=frozenset({"new_practice", "lesson_shape", "chart_and_mermaid"}),
+    ),
     FinalizePass("proper_case", restore_case, kind=TEXT),
     FinalizePass("presentation", present_markdown, kind=TEXT),
     FinalizePass("clock", fix_clock, kind=TEXT),

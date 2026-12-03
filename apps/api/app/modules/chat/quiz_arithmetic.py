@@ -99,6 +99,35 @@ def _unit_after(text: str) -> str:
     return ((found[1] or found[2] or "") if found else "").strip()
 
 
+def working_misses(card: dict[str, Any]) -> bool:
+    """The explanation's own working ends on a value that is none of the options, every one
+    of which is a number in that working's unit: the card contradicts itself, whatever it
+    marks. Live (2026-12-03): "mass = 2.976 × 18.015 = 53.6 g" under options 54.1, 27.1,
+    9.0 and 18.0 g, keyed 54.1 g; the learner who worked out 53.6 g found no option."""
+    options, explanation = card.get("options"), card.get("explanation")
+    if not isinstance(options, list) or not options or not isinstance(explanation, str):
+        return False
+    if not all(isinstance(option, str) for option in options):
+        return False
+    line = _last_line(explanation)
+    if line is None:
+        return False
+    value, result, start, _bare = line
+    after = explanation[start + result.end() :]
+    tail = _AFTER_RESULT.match(after)
+    # Its last word, and right: a step, or a slip the card mends, is no contradiction.
+    if tail is None or after[tail.end() :].strip(" $.\n") or not _close(value, result["number"]):
+        return False
+    unit = _unit_after(after)
+    numbers = [_OPTION_NUMBER.search(option) for option in options]
+    if any(
+        number is None or _unit_after(option[number.end() :]) != unit
+        for number, option in zip(numbers, options, strict=True)
+    ):
+        return False
+    return not any(number is not None and _close(value, number[0]) for number in numbers)
+
+
 def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
     """The card with the option its explanation's arithmetic reaches marked, and that value
     in the explanation; None to leave it as written (the module docstring)."""
