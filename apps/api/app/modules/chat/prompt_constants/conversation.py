@@ -118,12 +118,16 @@ CORRECTION_HINT = (
 # come from a source that counts the sesamoid bones" (2026-11-06): nothing is made up to fit.
 # "wait is it 2 Hz or 4 Hz?" opened "It's 2 Hz, and my wording was loose", then concluded 4 Hz
 # (aisha#151, 2026-12-03): a doubt, whatever the read labels it, opens on the check.
+DOUBTED_CLAIM = (
+    "If it says or asks whether a fact or answer of yours is wrong (is it 2 Hz or 4 Hz?), first "
+    "check, and open on what the check finds, never on your earlier claim: "
+)
 OWN_MISTAKE_HINT = (
     'If this message says you took it the wrong way ("I meant …", "not that one"), '
     "they know what they meant: open with a short apology in your own words, then answer "
-    "what they meant. If it says or asks whether a fact or answer of yours is wrong (is it 2 Hz "
-    "or 4 Hz?), first check, and open on what the check finds, never on your earlier claim: "
-    'if it is, apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
+    "what they meant. "
+    + DOUBTED_CLAIM
+    + 'if it is, apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
     'point" included): thank them for checking and explain in a sentence or two why it '
     "stands. A figure of theirs that is wrong gets no explanation or excuse: never say "
     "where it might come from or name a case, source or way of counting where it holds. "
