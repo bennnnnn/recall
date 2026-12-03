@@ -8,6 +8,9 @@ instant reply built from that one result drops the rest: "determine the number o
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
+
+from app.services.law_binding.ask import ASK_VERBS
 
 # A part's letter, a to h: "(a)", "b)", and the Answer heading's "**Answer (c)**". One owner
 # for every subject's labels; a reader with a narrower set says so where it reads.
@@ -15,7 +18,72 @@ PART_LETTER = "[a-h]"
 # A part's name in its label: a letter, or a roman numeral i to viii ("(ii)", "vi)").
 PART_NAMES = rf"{PART_LETTER}|i{{1,3}}|iv|vi{{0,3}}"
 # "(a)", "b)", "(ii)": a labelled part. Two or more distinct labels are parts.
-PART_LABEL = re.compile(rf"(?:^|[\s,;:.?!])\(?({PART_NAMES})\)(?=\s)", re.IGNORECASE)
+_BRACKETED = re.compile(rf"(?:^|[\s,;:.?!])\(?({PART_NAMES})\)(?=\s)", re.IGNORECASE)
+# "a. Find the speed", "ii. the distance": a lowercase name and a full stop, where a line or a
+# sentence starts. Anywhere else a letter and a stop end a sentence ("Solve for a. Then find
+# b."), name a plan ("Plan B."), or abbreviate ("i.e."), and none of those is a part.
+_DOTTED = re.compile(rf"(?:^|(?<=\n)|(?<=[.?!:;]\s))[ \t]*(?-i:({PART_NAMES}))\.(?=\s)")
+# Any label after a space, "a." inline too ("Find her weight a. on the earth b. on the moon"):
+# for a reader that takes only a whole a, b, c run, each part of which must solve on its own.
+_INLINE = re.compile(rf"(?:^|(?<=[\s,;:.?!]))\(?({PART_NAMES})[).](?=\s)", re.IGNORECASE)
+
+
+@dataclass(frozen=True, slots=True)
+class PartLabel:
+    """One part label of a question: its name ("b", "ii"), lowercase, where the label starts
+    (its bracket, or its letter) and where the part's own words start."""
+
+    name: str
+    start: int
+    end: int
+
+
+def part_labels(text: str, *, inline: bool = False) -> list[PartLabel]:
+    """Every part label of ``text``, in order: "(a)", "b)", "(ii)" anywhere, and "a." where a
+    line or a sentence starts, unless the dotted run is the question's answer options. The one
+    label set every subject reads (structure audit S1-3: physics read "a." and the other
+    readers did not). ``inline``: "a." after any space too, options and all, for a reader
+    that takes only a whole a, b, c run of parts it then solves one by one (physics')."""
+    if inline:
+        return [_label(text, match) for match in _INLINE.finditer(text)]
+    found: dict[int, PartLabel] = {}
+    for pattern in (_BRACKETED, _DOTTED):
+        labels = [_label(text, match) for match in pattern.finditer(text)]
+        if pattern is _DOTTED and _options(text, labels):
+            continue
+        for label in labels:
+            found.setdefault(label.start, label)
+    return [found[start] for start in sorted(found)]
+
+
+def _label(text: str, match: re.Match[str]) -> PartLabel:
+    at = match.start(1)
+    start = at - 1 if at and text[at - 1] == "(" else at
+    return PartLabel(match.group(1).lower(), start, match.end())
+
+
+def _options(text: str, dotted: list[PartLabel]) -> bool:
+    """A question's answer options, not its parts: "What is its acceleration?\na. 2 m/s²\nb.
+    4 m/s²", "Find its acceleration.\na. 2 m/s²". The words before them ask, and every one
+    is a bare answer: a value with its unit, or a word or two (review of #2744). "a. after
+    1 s", "a. On the earth, where g = 10 m/s²" and "a. 2x + 3x" are parts."""
+    if not dotted or not _ASKS.search(text[: dotted[0].start]):
+        return False
+    ends = [label.start for label in dotted[1:]] + [len(text)]
+    return all(
+        _BARE_ANSWER.fullmatch(text[label.end : end].strip())
+        for label, end in zip(dotted, ends, strict=True)
+    )
+
+
+# Words that ask: a question mark, or a verb that asks ("find", "how much").
+_ASKS = re.compile(rf"\?|{ASK_VERBS.pattern}", re.IGNORECASE)
+# A bare answer: a number with a short unit ("2 m/s²", "11", "-3.5 kJ"), or a word or two
+# ("Paris", "noble gas"), with a stop or a comma after it.
+_BARE_ANSWER = re.compile(
+    r"(?:[-+\u2212]?\d[\d.,]*(?:[ \t]*[^\s\d.,;]{1,8})?|[^\W\d_]+(?:[ \t][^\W\d_]+)?)[.,;]?"
+)
+
 
 # Said to the model beside a verified result that answers one of those parts.
 ONE_PART_NOTE = (
@@ -33,27 +101,24 @@ def asks_more_parts(text: str, answers: str) -> bool:
 
 def labelled_parts(text: str) -> int:
     """How many distinct part labels ``text`` has; 0 when fewer than two."""
-    labels = {match.group(1).lower() for match in PART_LABEL.finditer(text)}
+    labels = {label.name for label in part_labels(text)}
     return len(labels) if len(labels) >= 2 else 0
 
 
 def labelled_part_texts(text: str) -> tuple[str, tuple[str, ...]]:
     """The statement before the first label, and each labelled part's own words in order;
     no parts unless ``text`` has two distinct labels or more, each used once."""
-    found = list(PART_LABEL.finditer(text))
-    labels = [match.group(1).lower() for match in found]
+    found = part_labels(text)
+    labels = [label.name for label in found]
     if len(labels) < 2 or len(set(labels)) != len(labels):
         return text.strip(), ()
-    # A label starts at its bracket, "(a)", or at its letter, "a)".
-    starts = [
-        match.start(1) - 1 if match.start(1) and text[match.start(1) - 1] == "(" else match.start(1)
-        for match in found
-    ]
     parts = tuple(
-        text[match.end() : end].strip(" \t\n,;")
-        for match, end in zip(found, [*starts[1:], len(text)], strict=True)
+        text[label.end : end].strip(" \t\n,;")
+        for label, end in zip(
+            found, [*(label.start for label in found[1:]), len(text)], strict=True
+        )
     )
-    return text[: starts[0]].strip(), parts
+    return text[: found[0].start].strip(), parts
 
 
 def labelled_parts_by_label(text: str) -> dict[str, str]:
@@ -62,7 +127,7 @@ def labelled_parts_by_label(text: str) -> dict[str, str]:
     _stem, parts = labelled_part_texts(text)
     if not parts:
         return {}
-    labels = [match.group(1).lower() for match in PART_LABEL.finditer(text)]
+    labels = [label.name for label in part_labels(text)]
     return dict(zip(labels, parts, strict=True))
 
 
@@ -72,7 +137,7 @@ def part_named(text: str, label: str) -> str | None:
     _stem, parts = labelled_part_texts(text)
     if not parts:
         return None
-    labels = [match.group(1).lower() for match in PART_LABEL.finditer(text)]
+    labels = [label.name for label in part_labels(text)]
     return dict(zip(labels, parts, strict=True)).get(label.strip("()").lower())
 
 
