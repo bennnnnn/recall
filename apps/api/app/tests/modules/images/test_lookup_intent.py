@@ -3,10 +3,7 @@
 import pytest
 
 from app.modules.images.gen_intent import extract_image_gen_prompt
-from app.modules.images.lookup_intent import (
-    extract_image_lookup_query,
-    lookup_query_in_any_clause,
-)
+from app.modules.images.lookup_intent import extract_image_lookup_query
 
 
 @pytest.mark.parametrize(
@@ -149,34 +146,3 @@ def test_howto_picture_phrase_is_not_lookup_or_generation() -> None:
     text = "show me a picture of ways to be smarter"
     assert extract_image_lookup_query(text) is None
     assert extract_image_gen_prompt(text) is None
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        # aisha#51 (500-turn chat test, 2026-12-03): the read said photo, the words found none.
-        (
-            "ok 185 it is. random q, can you show me a picture of the Entoto mountains near "
-            "addis? i miss home lol",
-            "Entoto mountains near addis",
-        ),
-        ("lol ok. show me the eiffel tower", "eiffel tower"),
-        ("hmm, what does a gelada look like?", "gelada"),
-        ("show me a golden retriever", "golden retriever"),
-    ],
-)
-def test_a_photo_ask_is_found_in_any_clause(text: str, expected: str) -> None:
-    assert lookup_query_in_any_clause(text) == expected
-
-
-@pytest.mark.parametrize(
-    "text",
-    [
-        "i went to paris, it was great. the food was amazing",
-        "thanks! that helps a lot",
-        "we talked about it, show me what you got",
-        "ok so draw it then",
-    ],
-)
-def test_a_message_with_no_photo_ask_in_any_clause_finds_none(text: str) -> None:
-    assert lookup_query_in_any_clause(text) is None

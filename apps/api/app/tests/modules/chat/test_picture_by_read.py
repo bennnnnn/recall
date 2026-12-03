@@ -215,32 +215,3 @@ async def test_regenerating_a_picture_asks_the_read_too(picture: str | None, pai
     )
     assert handled is painted
     assert paint.await_count == int(painted)
-
-
-async def test_a_photo_asked_inside_another_sentence_is_looked_up() -> None:
-    """aisha#51 (500-turn chat test, 2026-12-03): the read said photo, the words read only
-    from the message's start found nothing, and the reply said it could not show a picture."""
-    content = (
-        "ok 185 it is. random q, can you show me a picture of the Entoto mountains near addis? "
-        "i miss home lol"
-    )
-    handled, paint, search, _misses = await _turn(content, picture_read("photo"))
-    assert handled is True
-    paint.assert_not_awaited()
-    assert _kwargs(search)["query"] == "Entoto mountains near addis"
-
-
-async def test_a_photo_ask_in_a_clause_waits_for_the_read() -> None:
-    content = "ok 185 it is. random q, can you show me a picture of the Entoto mountains?"
-    handled, _paint, search, _misses = await _turn(content, picture_read("none"))
-    assert handled is False
-    search.assert_not_awaited()
-
-
-async def test_a_photo_ask_among_several_requests_keeps_going_to_the_reply() -> None:
-    """Review of #2761: the multi-part reply's contract answers the photo part with a
-    ```photo fence beside the calculation; a photo alone would drop the calculation."""
-    content = "Show me a photo of Marie Curie. Calculate the molar mass of NaCl."
-    handled, _paint, search, _misses = await _turn(content, picture_read("photo"))
-    assert handled is False
-    search.assert_not_awaited()

@@ -50,7 +50,6 @@ from app.modules.images.lookup_intent import (
     dated_lookup_query,
     extract_image_lookup_query,
     is_reference_subject,
-    lookup_query_in_any_clause,
     names_a_drawing,
 )
 from app.modules.images.reply_picture import ReplyPicture
@@ -526,18 +525,7 @@ async def intercept_new_turn(
 
 
 def _lookup_words(settings: Settings, content: str) -> str | None:
-    """What the words would look a photo up for. A message of one request is read clause by
-    clause ("ok 185 it is. random q, can you show me a picture of …"); one of several keeps
-    going to the reply, whose contract gives its photo part a ```photo fence beside the other
-    answers: "Show me a photo of Marie Curie. Calculate the molar mass of NaCl." would be a
-    photo alone (review of #2761)."""
-    if not settings.image_search_enabled:
-        return None
-    from app.modules.chat.turn_prep.reading import plan_of
-
-    if plan_of(content, settings).multi:
-        return extract_image_lookup_query(content)
-    return lookup_query_in_any_clause(content)
+    return extract_image_lookup_query(content) if settings.image_search_enabled else None
 
 
 def _problem(referent: Referent | None) -> str | None:
