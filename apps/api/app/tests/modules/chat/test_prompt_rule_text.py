@@ -185,9 +185,10 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a wrong lesson answer tried again (lesson_continue_hint; daniel#27, 2026-12-03) and the chat's card list leaving a lesson its card (practice_asked_notes).
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
+# then the reply naming only what the user sees, never the app's parts, and no thinking aloud (NO_SELF_TALK_RULE; maya#6, #14, aisha#32, #87, daniel#14, 2026-12-03).
 _RULES = 253
-_RULE_GRAMS = 20287
-_RULE_GRAMS_SHA = "3574476a9b20301d"
+_RULE_GRAMS = 20345
+_RULE_GRAMS_SHA = "58d28cca0093e251"
 
 
 def _rules() -> list[str]:
