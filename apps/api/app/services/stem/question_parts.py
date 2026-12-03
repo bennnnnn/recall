@@ -23,6 +23,9 @@ _BRACKETED = re.compile(rf"(?:^|[\s,;:.?!])\(?({PART_NAMES})\)(?=\s)", re.IGNORE
 # sentence starts. Anywhere else a letter and a stop end a sentence ("Solve for a. Then find
 # b."), name a plan ("Plan B."), or abbreviate ("i.e."), and none of those is a part.
 _DOTTED = re.compile(rf"(?:^|(?<=\n)|(?<=[.?!:;]\s))[ \t]*(?-i:({PART_NAMES}))\.(?=\s)")
+# Any label after a space, "a." inline too ("Find her weight a. on the earth b. on the moon"):
+# for a reader that takes only a whole a, b, c run, each part of which must solve on its own.
+_INLINE = re.compile(rf"(?:^|(?<=[\s,;:.?!]))\(?({PART_NAMES})[).](?=\s)", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,10 +38,14 @@ class PartLabel:
     end: int
 
 
-def part_labels(text: str) -> list[PartLabel]:
+def part_labels(text: str, *, inline: bool = False) -> list[PartLabel]:
     """Every part label of ``text``, in order: "(a)", "b)", "(ii)" anywhere, and "a." where a
-    line or a sentence starts. The one label set every subject reads (structure audit S1-3:
-    physics read "a." and the other readers did not)."""
+    line or a sentence starts, unless the dotted run is the question's answer options. The one
+    label set every subject reads (structure audit S1-3: physics read "a." and the other
+    readers did not). ``inline``: "a." after any space too, options and all, for a reader
+    that takes only a whole a, b, c run of parts it then solves one by one (physics')."""
+    if inline:
+        return [_label(text, match) for match in _INLINE.finditer(text)]
     found: dict[int, PartLabel] = {}
     for pattern in (_BRACKETED, _DOTTED):
         labels = [_label(text, match) for match in pattern.finditer(text)]
@@ -57,18 +64,25 @@ def _label(text: str, match: re.Match[str]) -> PartLabel:
 
 def _options(text: str, dotted: list[PartLabel]) -> bool:
     """A question's answer options, not its parts: "What is its acceleration?\na. 2 m/s²\nb.
-    4 m/s²". The question asked comes before them, and none of them asks anything itself
-    (review of #2744); "a. How much work is done?" is a part."""
-    if not dotted or not text[: dotted[0].start].rstrip().endswith("?"):
+    4 m/s²", "Find its acceleration.\na. 2 m/s²". The words before them ask, and every one
+    is a bare answer: a value with its unit, or a word or two (review of #2744). "a. after
+    1 s", "a. On the earth, where g = 10 m/s²" and "a. 2x + 3x" are parts."""
+    if not dotted or not _ASKS.search(text[: dotted[0].start]):
         return False
     ends = [label.start for label in dotted[1:]] + [len(text)]
-    return not any(
-        _ASKS.search(text[label.end : end]) for label, end in zip(dotted, ends, strict=True)
+    return all(
+        _BARE_ANSWER.fullmatch(text[label.end : end].strip())
+        for label, end in zip(dotted, ends, strict=True)
     )
 
 
-# A part that asks: a question mark, or a verb that asks ("find", "how much").
+# Words that ask: a question mark, or a verb that asks ("find", "how much").
 _ASKS = re.compile(rf"\?|{ASK_VERBS.pattern}", re.IGNORECASE)
+# A bare answer: a number with a short unit ("2 m/s²", "11", "-3.5 kJ"), or a word or two
+# ("Paris", "noble gas"), with a stop or a comma after it.
+_BARE_ANSWER = re.compile(
+    r"(?:[-+\u2212]?\d[\d.,]*(?:[ \t]*[^\s\d.,;]{1,8})?|[^\W\d_]+(?:[ \t][^\W\d_]+)?)[.,;]?"
+)
 
 
 # Said to the model beside a verified result that answers one of those parts.

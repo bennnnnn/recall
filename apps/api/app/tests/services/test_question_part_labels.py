@@ -75,6 +75,17 @@ def test_one_ask_rule(sentence: str, asks: bool) -> None:
         ("What happens to the ball?\na. How long does it fall?\nb. How fast does it land?", 2),
         # Parts after a statement ask in the stem's words ("Find the").
         ("The angle is 30°. Find the\na. Angle of incidence\nb. Angle of reflection", 2),
+        # Options however the question is closed (review of #2744, round 2).
+        ("How many neutrons does Na-23 have? Choose the correct answer:\na. 11\nb. 12\nc. 23", 0),
+        ("Find its acceleration.\na. 2 m/s²\nb. 4 m/s²\nc. 5 m/s²", 0),
+        # Parts that are no bare answer stay parts.
+        (
+            "A girl has a mass of 50 kg. What is her weight?\n"
+            "a. On the earth, where g = 10 m/s².\nb. On the moon, where g = 1.6 m/s².",
+            2,
+        ),
+        ("A ball is dropped from 45 m. What is its speed?\na. after 1 s\nb. after 2 s", 2),
+        ("Simplify the following?\na. 2x+3x\nb. 4y-y", 2),
     ],
 )
 def test_answer_options_are_no_parts(text: str, parts: int) -> None:
@@ -96,3 +107,15 @@ def test_the_splitter_counts_asks_by_the_one_rule() -> None:
     )
     readings = part_readings(lettered)
     assert readings and all("g = 10" in reading for reading in readings)
+
+
+def test_the_splitter_reads_parts_written_inline() -> None:
+    """ "Find her weight a. on the earth ... b. on the moon ...": physics' splitter takes "a."
+    after any word, as a whole a, b run whose parts each solve (review of #2744, round 2)."""
+    from app.modules.physics.split_parts import part_readings
+
+    question = (
+        "A woman has a mass of 60 kg. Find her weight a. on the earth where g = 10 m/s² "
+        "b. on the moon where g = 1.6 m/s²"
+    )
+    assert len(part_readings(question)) >= 2

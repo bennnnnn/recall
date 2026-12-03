@@ -66,7 +66,7 @@ def _sentences(text: str) -> list[str]:
 
 def _lettered(text: str) -> list[PartLabel]:
     """The question's lettered part labels, in order: "a)", "(b)", "c." (no roman numeral)."""
-    return [label for label in part_labels(text) if _LETTER.fullmatch(label.name)]
+    return [label for label in part_labels(text, inline=True) if _LETTER.fullmatch(label.name)]
 
 
 def _split(text: str) -> _Parts | None:
