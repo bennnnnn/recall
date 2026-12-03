@@ -41,7 +41,7 @@ def within_rounding(value: float, number: float, places: int, *, noise: float = 
 def rounds_to(value: float, written: str, *, signed: bool = True, noise: float = 0.0) -> bool:
     """``written`` is ``value`` rounded to its own places: 14.34 for 14.339, never 49 for 50.
     ``signed=False`` holds the value's size to it (-4.8 rounds to "4.8"). The caller strips
-    what the number is written with (spaces, a thousands comma, a minus sign) first."""
+    what the number is written with (spaces, a thousands comma; a Unicode minus to "-") first."""
     places = len(written.partition(".")[2])
     return within_rounding(value if signed else abs(value), float(written), places, noise=noise)
 
