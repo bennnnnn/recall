@@ -56,7 +56,8 @@ _PROMPT = (
 )
 
 
-# A message that asks to see a picture of what the chemistry question is about ("can u show
+# A message that asks to see a compound: one it names ("Draw the structure of
+# 2,3-dimethylbutane", chemistry round, 2026-12-02) or the one the chat is about ("can u show
 # me a picture" after the mass of KClO3 needed): its one compound is drawn, a salt as its
 # ions and water as H-O-H, never a compound the question does not name (QA round,
 # 2026-11-22: "I couldn't draw this molecule." on 15 of 18 such requests).
