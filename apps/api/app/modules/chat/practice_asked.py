@@ -119,6 +119,11 @@ def asked_in_prompt(prompt_messages: Sequence[dict[str, Any]]) -> tuple[str, ...
 
 
 def _key(question: str) -> str:
+    """A card's line as a key: its options as a set, since a saved card's options are
+    shuffled (``quiz_hold``) and the model re-asks a card in its own order."""
+    head, mark, options = question.partition(" Options: ")
+    if mark:
+        question = f"{head}{mark}{'; '.join(sorted(options.split('; ')))}"
     return _NOT_WORDS.sub(" ", question.casefold()).strip()
 
 

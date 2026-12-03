@@ -229,7 +229,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
   grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
-  instead of a new lesson (`chat/decision/decided_turn.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
+  instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
+  finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
+  solved by the checked solvers, and a card none of whose options is the server's goes (a
+  reply left with no card says so in one line); a key moves to the server's option
+  only when the card's own working reaches it; a card that thinks aloud, or whose working ends
+  on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
+  through the chat; the phone draws the card once the reply settles. A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
   short fix), then teaches Lesson N+1 from the preview once the answer is right; confusion re-explains the same
