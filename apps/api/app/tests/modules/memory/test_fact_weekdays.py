@@ -10,13 +10,17 @@ weekday and date disagree, the user's own words say which is right.
 from __future__ import annotations
 
 import re
+from datetime import date
 
 import pytest
 
 from app.modules.memory import llm as memory_llm
+from app.modules.memory.fact_dates import settled_weekdays
 from app.modules.memory.schemas import MemoryFactOp
 
 _QUIZ = "User has a chemistry quiz on {}"
+# The day the cases are read on: the live chat's.
+_TODAY = date(2026, 12, 3)
 
 
 @pytest.mark.parametrize(
@@ -24,6 +28,7 @@ _QUIZ = "User has a chemistry quiz on {}"
     [
         # The user gave the date and no weekday: the weekday is the date's.
         ("Friday, December 10, 2026", "chem quiz on december 10", "Thursday, December 10, 2026"),
+        ("Friday, December 10, 2026", "quiz is on the 10th", "Thursday, December 10, 2026"),
         # The form memory's dates rule writes: a short month; an ordinal day.
         ("Friday, Dec 10, 2026", "quiz is dec 10th", "Thursday, Dec 10, 2026"),
         (
@@ -31,10 +36,16 @@ _QUIZ = "User has a chemistry quiz on {}"
             "the quiz on the 10th of december",
             "Thursday December 10th, 2026",
         ),
-        # The user named the weekday: theirs is the truth, and the miscounted date moves to it
-        # in the same week (review of #2767). The written case stays.
+        # The user named the weekday: theirs is the truth, and the miscounted date moves to the
+        # nearest one with it (review of #2767). The written case stays.
         ("Friday, December 10, 2026", "quiz next friday", "Friday, December 11, 2026"),
         ("friday, Dec 10, 2026", "on friday", "friday, Dec 11, 2026"),
+        # "back monday" written as January 3, 2027 (a Sunday): one day on, never six back.
+        ("Monday, January 3, 2027", "back monday", "Monday, January 4, 2027"),
+        # The nearest one would be before today: left as written.
+        ("Wednesday, December 3, 2026", "the wednesday", "Wednesday, December 3, 2026"),
+        # A weekday and the date, even an ordinal alone: unclear, left as written.
+        ("Friday, December 10, 2026", "friday the 10th", "Friday, December 10, 2026"),
         # Unclear or unsaid: left as written.
         ("Friday, December 10, 2026", "quiz thursday or friday", "Friday, December 10, 2026"),
         ("Friday, December 10, 2026", "quiz in a week", "Friday, December 10, 2026"),
@@ -44,10 +55,21 @@ _QUIZ = "User has a chemistry quiz on {}"
     ],
 )
 def test_the_users_words_settle_a_disagreeing_weekday(written: str, quote: str, saved: str) -> None:
+    got = settled_weekdays(_QUIZ.format(written), quote, today=_TODAY)
+    assert got == _QUIZ.format(saved)
+
+
+def test_a_saved_fact_is_settled_as_it_is_validated() -> None:
+    """Every memory op's text goes through it (a year far ahead, so today never matters)."""
     op = MemoryFactOp.model_validate(
-        {"op": "add", "confidence": 1.0, "text": _QUIZ.format(written), "quote": quote}
+        {
+            "op": "add",
+            "confidence": 1.0,
+            "text": _QUIZ.format("Friday, December 10, 2037"),
+            "quote": "on december 10",
+        }
     )
-    assert op.text == _QUIZ.format(saved)
+    assert op.text == _QUIZ.format("Thursday, December 10, 2037")
 
 
 def test_a_fact_with_no_date_is_unchanged() -> None:

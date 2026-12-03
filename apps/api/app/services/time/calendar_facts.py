@@ -184,22 +184,26 @@ DateChoice = Callable[[str, date], date | None]
 def correct_weekday_dates(text: str, *, said: str = "") -> str:
     """Replace a weekday that does not belong to the date written next to it, then say a
     weekday once: "Wednesday is Wednesday, November 4" reads "Wednesday is November 4". A
-    date ``said`` (the user's own message) holds is theirs to get wrong: it is left as
-    written."""
-    return _WEEKDAY_AS_ITSELF.sub(
-        _said_once,
-        rewrite_weekday_dates(text, lambda _day, when: None if names_date(said, when) else when),
-    )
+    date or weekday ``said`` (the user's own message) names is theirs to get wrong: it is
+    left as written, as a saved fact's is (``memory.fact_dates``)."""
+    named = weekdays_named(said)
+
+    def choose(weekday: str, when: date) -> date | None:
+        return None if weekday in named or names_date(said, when) else when
+
+    return _WEEKDAY_AS_ITSELF.sub(_said_once, rewrite_weekday_dates(text, choose))
 
 
 def names_date(said: str, when: date) -> bool:
-    """``said`` names ``when``'s month and day ("December 10", "Dec 10th", "10 December")."""
+    """``said`` names ``when``'s day: with its month ("December 10", "Dec 10th", "10 December")
+    or as an ordinal alone ("the 10th", "friday the 10th")."""
     if not said:
         return False
     month = when.strftime("%B")
     short = re.escape(month[:3])
     day = rf"{when.day}(?:st|nd|rd|th)?"
-    pattern = rf"\b(?:{short}[a-z]*\.?\s+{day}|{day}\s+(?:of\s+)?{short}[a-z]*)\b"
+    ordinal = rf"{when.day}(?:st|nd|rd|th)"
+    pattern = rf"\b(?:{short}[a-z]*\.?\s+{day}|{day}\s+(?:of\s+)?{short}[a-z]*|{ordinal})\b"
     return re.search(pattern, said, re.IGNORECASE) is not None
 
 
