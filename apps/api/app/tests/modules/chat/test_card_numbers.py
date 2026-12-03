@@ -578,3 +578,57 @@ def test_another_physics_law_s_card_keeps_the_rule_unasked() -> None:
     card = _card("3.620833\\,\\mathrm{m/s}", "true")
     state = _state(card, "A trolley travels 4.345 m in 1.2 s. Its speed?", block)
     assert format_card_numbers(cast(FinalizeState, state)) == _card("3.62\\,\\mathrm{m/s}", "true")
+
+
+def test_a_question_in_parts_is_graded_only_when_every_part_is_a_gas_law() -> None:
+    """A gas part beside a trolley part: the trolley's checked card keeps the rule, whichever
+    part comes first (review of #2743)."""
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    gas = VerifiedPhysicsBlock(text="", subject="physics", data_figures=2, figures_graded=True)
+    trolley = VerifiedPhysicsBlock(text="", subject="physics", data_figures=2)
+    card = _card("3.620833\\,\\mathrm{m/s}", "true")
+    for first in (gas, trolley):
+        block = replace(first, question_parts=(gas, trolley))
+        state = _state(card, "A gas ... A trolley ...", block)
+        assert format_card_numbers(cast(FinalizeState, state)) == _card(
+            "3.62\\,\\mathrm{m/s}", "true"
+        )
+
+
+def test_a_gas_law_turn_never_pads_the_model_s_own_card() -> None:
+    """The data's figures are the checked card's: the model's unchecked 0.02 mol stays 0.02,
+    never 0.020 (review of #2743)."""
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=3, figures_graded=True)
+    reply = _card("48.9361\\,\\mathrm{g/mol}", "true") + "\n\n" + _card("n = 0.02\\,\\mathrm{mol}")
+    shown = format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block)))
+    assert shown == _card("48.9\\,\\mathrm{g/mol}", "true") + "\n\n" + _card(
+        "n = 0.02\\,\\mathrm{mol}"
+    )
+
+
+def test_a_card_of_several_values_sharing_one_unit_is_shown_at_one_precision() -> None:
+    """ "0.41, 0.37 mol" writes the unit once: each value takes it, and its own figures, never
+    a neighbour at the rule's places (review of #2743)."""
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+
+    question = "Which contains more atoms, 10.0 g of Mg or 10.0 g of Al?"
+    reply = (
+        "$n_{Mg} = 10.0 / 24.305 = 0.41144\\,\\mathrm{mol}$\n"
+        "$n_{Al} = 10.0 / 26.982 = 0.37062\\,\\mathrm{mol}$\n\n**Answer**\n\n"
+        + _card("n_{Mg} = 0.41,\\ n_{Al} = 0.37\\,\\mathrm{mol}")
+    )
+    state = _state(reply, question, None)
+    state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
+    shown = format_card_numbers(state)  # type: ignore[arg-type]
+    assert shown.endswith(_card("n_{Mg} = 0.411,\\ n_{Al} = 0.371\\,\\mathrm{mol}"))

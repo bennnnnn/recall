@@ -82,10 +82,10 @@ def bound_figures(intent: PhysicsIntent | None, question: str, *, graded: bool =
         literal = text[given.start : given.end].replace(",", "")
         figures = written_figures(literal)
         digits = literal.lstrip("+-\u2212")
-        if graded and digits == "1":
-            continue
         if graded and _celsius(given.value, given.si):
-            figures = kelvin_figures(given.si or 0.0, digits)
+            figures = kelvin_figures(given.si or 0.0, digits)  # 1 °C is 274 K, a reading
+        elif graded and digits == "1":
+            continue
         if figures:
             counts.append(figures)
     return min(counts, default=0)

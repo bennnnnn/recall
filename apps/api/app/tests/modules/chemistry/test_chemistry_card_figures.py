@@ -148,6 +148,17 @@ def test_a_temperature_change_in_celsius_counts_its_own_figures(question: str) -
     assert precision is not None and precision.figures == 2
 
 
+def test_a_change_added_to_a_reading_limits_nothing() -> None:
+    """25.0 °C heated by 50 °C is 348.2 K, a sum that keeps the reading's places: three
+    figures from 2.00 L, never the change's two (review of #2743)."""
+    question = (
+        "A gas at 25.0 °C occupies 2.00 L. It is heated by 50 °C at constant pressure. "
+        "Find the final volume."
+    )
+    precision = card_precision(question, 2.3355, 4, "L")
+    assert precision is not None and precision.figures == 3
+
+
 def test_a_celsius_reading_beside_a_change_still_counts_its_kelvin_figures() -> None:
     precision = card_precision("A gas at 25.0 °C and 1.000 atm fills 2.000 L. Find n.", 0.08, 2)
     assert precision is not None and precision.figures == 4

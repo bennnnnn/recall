@@ -347,7 +347,15 @@ records how each given was typed, and the solve formats every number from that r
   (`VerifiedSolveBlock.card_precision_own`, set on `VerifiedChemistry`): a titration to four
   figures shows `0.1298 M`, not `0.130 M`, and a dilution `0.0500 M`, not `0.05 M`. A
   precision the question asks for ("to 2 decimal places", "3 sig figs") still applies, as
-  far as the working knows the value. Physics and maths cards are unchanged.
+  far as the working knows the value. Maths cards and every physics law but the gases are
+  unchanged; a gas law's card keeps its data's figures whichever subject reads it (below).
+- **The gas laws are graded the same way** (owner, 2026-12-03): Boyle, Charles, Gay-Lussac,
+  the combined and ideal-gas laws are physics' (`FormulaSpec.graded_in_figures`), and their
+  checked card keeps the data's figures unasked: 48.9 g/mol, never 48.94. A Celsius reading
+  counts as its kelvin value (25 °C is 298 K, three figures), "1 atm" limits nothing, and
+  the figures stay between two and four (`rounding_rule.graded_figures`,
+  `physics/data_precision.py`). A temperature said as a change ("rises by 6.5 °C") counts
+  its own figures where it stands alone, and none beside a reading it is added to.
 - **The model's own card follows the same rule** on a chemistry turn, solved or not
   (`card_figures.py`, asked through the subject's `fence.card_precision`; chemistry round,
   2026-12-02: `14.30 g` from `10.0 g` of iron, `250.23 g` from `2.5 mol`). Its precision is

@@ -28,6 +28,7 @@ from app.modules.physics.followup import (
 )
 from app.modules.physics.prompt import (
     build_physics_augmentation,
+    kept_block,
     solved_already,
     unverified_physics_note,
 )
@@ -230,7 +231,11 @@ class PhysicsFence:
     ) -> Precision | None:
         from app.modules.physics.data_precision import own_card_precision
 
-        # The one rule, but for a gas law's card: its data's figures (owner, 2026-12-03).
+        # The one rule, but for a gas law's card: its data's figures (owner, 2026-12-03). A
+        # turn the server solved follows its solve: graded only when every part is a gas law.
+        solved = kept_block(question)
+        if solved is not None and not solved.figures_graded:
+            return None
         return own_card_precision(question)
 
 

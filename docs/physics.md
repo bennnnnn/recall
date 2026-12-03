@@ -533,8 +533,8 @@ The binder reads these laws, beside the extractors' own:
 
 ## Numbers and units
 
-- **Answers** are written by the rule every card follows (`services/stem/rounding_rule.py`, owner
-  2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
+- **Answers** are written by the rule every card follows, but for a gas law's (below)
+  (`services/stem/rounding_rule.py`, owner 2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
   significant figures only below 0.1 (`0.0649`), in full below 10⁹ and a power of ten only
   for a huge or tiny value, or when the question asks for scientific notation
   (`services/stem/question_form.py`). The instant reply's card is the finished one. That is the card's
@@ -554,6 +554,11 @@ The binder reads these laws, beside the extractors' own:
   November 2026 those printed six figures (`0.939693`). One formatter does
   this, `display.py`; a solver never picks its own format. A 5 rounds up, as a class rounds:
   490.5 N is 491 N (`services/stem/school_rounding.py`, the rule every subject shares).
+- **A gas law's card keeps its data's significant figures** (owner, 2026-12-03; a chemistry
+  class grades the gases): Boyle, Charles, Gay-Lussac, the combined and ideal-gas laws carry
+  `graded_in_figures`, and their checked card shows the fewest figures a stated value has
+  (`physics/data_precision.py`): 25 °C counts as 298 K, "1 atm" limits nothing, between two
+  and four figures. 10.0 L at 2.00 atm and 300 K holds 0.812 mol, never 0.81.
 - **Givens** are echoed with the figures the user typed, up to six. A given is never rounded
   to answer precision.
 - **Constants** (c, e, mₑ, h, G, ε₀, …) are CODATA values from Pint, read once in

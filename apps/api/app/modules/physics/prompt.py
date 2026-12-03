@@ -125,6 +125,16 @@ def solved_already(user_content: str, settings: Settings) -> bool:
     return kept is not None and kept[0] == "verified"
 
 
+def kept_block(user_content: str) -> VerifiedPhysicsBlock | None:
+    """The block this turn's solve of ``user_content`` reached, never solved here: None when
+    the turn solved none (``core.readings.kept_answer``)."""
+    for needs_subject in (True, None, False):
+        kept = kept_answer(_solved_once, user_content, needs_subject)
+        if kept is not None:
+            return kept[1]
+    return None
+
+
 def _solve_physics_request(
     user_content: str, settings: Settings, needs_subject: bool | None
 ) -> tuple[PhysicsOutcome, VerifiedPhysicsBlock | None]:

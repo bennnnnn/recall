@@ -129,6 +129,8 @@ def stated_values(text: str) -> tuple[Stated, ...]:
     """Every value ``text`` measured, in written order (the module docstring)."""
     read = EQUATION_RE.sub(" ", read_chemistry_text(text)).translate(_SIGN)
     found: list[tuple[int, Stated]] = []
+    changes: list[tuple[int, Stated]] = []  # temperatures said as a change (``_a_change``)
+    readings = False  # a temperature stated as a reading
     constants: list[tuple[int, Stated]] = []
     taken: list[tuple[int, int]] = []
     for match in _POWER_OF_TEN.finditer(read):
@@ -152,15 +154,20 @@ def stated_values(text: str) -> tuple[Stated, ...]:
             continue
         if given.dimension == _SHARE or literal == _ONE:
             continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
+        temperature = given.dimension == _TEMPERATURE
+        change = temperature and _a_change(read[: given.start])
         figures = (
             kelvin_figures(given.value + CELSIUS_OFFSET_K, literal)
-            if given.dimension == _TEMPERATURE
-            and given.unit not in _KELVIN
-            and not _a_change(read[: given.start])
+            if temperature and given.unit not in _KELVIN and not change
             else figures_of(literal)
         )
         stated = Stated(given.value, figures, decimals_of(literal), given.unit)
-        found.append((given.start, stated))
+        (changes if change else found).append((given.start, stated))
+        readings = readings or (temperature and not change)
+    # A change limits by its own figures only where it stands alone (q = mcΔT); added to a
+    # reading (25.0 °C heated by 50 °C), the sum keeps the reading's places, not its figures.
+    if not readings:
+        found = sorted([*found, *changes], key=lambda item: item[0])
     return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)
 
 

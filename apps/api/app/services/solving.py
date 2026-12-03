@@ -119,6 +119,16 @@ class VerifiedSolveBlock:
         """Every card of the turn (each part's) keeps the solver's own precision."""
         return all(block.card_precision_own for block in (self, *self.question_parts))
 
+    @property
+    def graded_figures(self) -> int:
+        """The figures every checked card of the turn keeps unasked, when each part answers a
+        law graded in its data's figures (the gas laws): the fewest any part's data has; 0
+        when one part answers another law, or no part's data says any."""
+        blocks = (self, *self.question_parts)
+        if not all(block.figures_graded for block in blocks):
+            return 0
+        return min((block.data_figures for block in blocks if block.data_figures), default=0)
+
 
 @dataclass(frozen=True)
 class VerifiedMathBlock(VerifiedSolveBlock):
