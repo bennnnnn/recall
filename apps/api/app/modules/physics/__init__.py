@@ -60,6 +60,6 @@ def __getattr__(name: str) -> Any:
 
 
 # ``subject``: physics as the subject registry (services/subjects/registry) asks it: its
-# verified block, its direct reply, its prompt copy, its follow-ups and its fences.
-# ``formal_read``: the question written down as maths by a model, solved by the server.
-_MODULE_EXPORTS = ("formal_read", "subject")
+# verified block, its direct reply, its prompt copy, its follow-ups, its fences and its
+# formal reader (a question written down as maths by a model, solved by the server).
+_MODULE_EXPORTS = ("subject",)
