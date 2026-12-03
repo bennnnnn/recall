@@ -112,6 +112,7 @@ export function prepareScannerSwitchCue(): Promise<void> {
     try {
       const Audio = loadExpoAudio();
       if (!Audio) return;
+      const made: CuePlayer[] = [];
       for (const direction of DIRECTIONS) {
         if (players[direction]) continue;
         const uri = await cueFileUri(direction);
@@ -120,8 +121,10 @@ export function prepareScannerSwitchCue(): Promise<void> {
         const player = Audio.createAudioPlayer(uri) as CuePlayer;
         player.volume = VOLUME;
         players[direction] = player;
-        await warmCue(player, epoch);
+        made.push(player);
       }
+      // Both cues exist before either warms, so no switch waits on the other cue's warm-up.
+      await Promise.all(made.map((player) => warmCue(player, epoch)));
     } catch {
       /* Optional feedback must never block scanner controls. */
     } finally {
