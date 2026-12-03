@@ -1,17 +1,12 @@
 /**
  * docs/fixtures/presentation_cases.json is shared with the API test
  * (app/tests/modules/chat/test_presentation.py): the server presents a reply
- * before it is saved, the phone presents the text still streaming and rows
- * saved before the server did. Both must give every input the same output.
+ * before it is saved, the phone presents the text still streaming. Both must
+ * give every input the same output.
  */
 import { preprocessMarkdown } from "@/lib/markdown/preprocess";
 import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
-import {
-  isServerPresentedRow,
-  presentAssistantMarkdown,
-  presentStreamTail,
-  SERVER_PRESENTATION_CUTOVER,
-} from "@/lib/markdown/presentation";
+import { presentAssistantMarkdown, presentStreamTail } from "@/lib/markdown/presentation";
 
 import fixture from "../../../../docs/fixtures/presentation_cases.json";
 
@@ -104,24 +99,5 @@ describe("a saved row the server presented", () => {
       rows,
     );
     expect(presentStreamTail(String.raw`half is \frac{1}{2}`, true)).toContain(String.raw`$\frac{1}{2}$`);
-  });
-});
-
-describe("isServerPresentedRow", () => {
-  const id = "0192f5c4-6f1e-7c3a-9a55-0c2f3e4d5a6b";
-  it("starts at the cut-over", () => {
-    expect(new Date(SERVER_PRESENTATION_CUTOVER).toISOString()).toBe("2026-11-16T00:00:00.000Z");
-  });
-
-  it.each([
-    [id, "2026-11-16T00:00:00Z", true],
-    [id, "2027-02-01T09:30:00.123456Z", true],
-    [id, "2026-11-15T23:59:59.999999+00:00", false],
-    [id, "2026-10-01T12:00:00Z", false],
-    ["streaming", "2027-01-01T00:00:00Z", false],
-    ["streamed-1798761600000", "2027-01-01T00:00:00Z", false],
-    [id, "not a date", false],
-  ])("%s saved at %s: %s", (rowId, createdAt, expected) => {
-    expect(isServerPresentedRow({ id: rowId, created_at: createdAt })).toBe(expected);
   });
 });

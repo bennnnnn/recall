@@ -34,7 +34,7 @@ from app.modules.chat.turn_prep.reading import warm_pool_worker
 from app.modules.chat.ws_limits import open_socket_count
 from app.modules.images.gen_tool import ImageGenAdapter
 from app.modules.images.search_tool import ImageSearchAdapter
-from app.modules.math.tool import SympyAdapter
+from app.modules.math.sympy_tool import SympyAdapter
 from app.modules.memory.recall_tool import RecallChatsAdapter
 from app.modules.web_search import WebSearchAdapter
 

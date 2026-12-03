@@ -18,7 +18,7 @@ def web_search_registered():
 @pytest.fixture
 def sympy_registered(web_search_registered):
     """web_search and sympy, for tests whose model calls sympy (only offered tools run)."""
-    from app.modules.math.tool import SympyAdapter
+    from app.modules.math.sympy_tool import SympyAdapter
 
     mcp_registry.register(SympyAdapter(settings()))
     yield

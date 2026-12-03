@@ -6,9 +6,9 @@ import re
 from dataclasses import replace
 
 from app.core.config import Settings
-from app.modules.math import school as math_school
 from app.modules.math.match.coordinate_vector import literal_math_tuples
 from app.modules.math.schemas import MathIntent
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.services.text_match import word_index
