@@ -187,8 +187,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then everyday sums written out as lines of arithmetic with the chat's figures, each total checked against its parts (EVERYDAY_SUMS_RULE; daniel#13, #123, #138, leo#22, 2026-12-03).
 _RULES = 254
-_RULE_GRAMS = 20329
-_RULE_GRAMS_SHA = "68f873c07398f1b4"
+_RULE_GRAMS = 20347
+_RULE_GRAMS_SHA = "7cf82d4182de059e"
 
 
 def _rules() -> list[str]:
