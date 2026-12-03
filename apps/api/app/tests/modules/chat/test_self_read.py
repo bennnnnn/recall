@@ -150,3 +150,17 @@ async def test_a_new_turn_starts_the_self_read_beside_its_own(memory_on: bool) -
         stream_entry._turn_settings(Settings(live_read_enabled=False), turn, None, line)  # type: ignore[arg-type]
     assert started.call_args.args[1] == line
     assert started.call_args.kwargs["memory_on"] is memory_on
+
+
+async def test_past_the_spend_cap_nothing_is_read() -> None:
+    """A spend gate (``test_spend_cap_outages``): past the day's cap the Decider is not asked,
+    and the word rules' scope stands."""
+    from app.modules.chat.decision import self_read
+
+    decide = AsyncMock()
+    with (
+        patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=True)),
+        patch("app.gateways.decider_gateway.decide", decide),
+    ):
+        assert await self_read._odds(Settings(), "what do u know about me", []) is None
+    decide.assert_not_awaited()
