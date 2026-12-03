@@ -152,6 +152,7 @@ def test_a_wrong_sum_quoted_beside_its_right_value_stands() -> None:
     assert checked_sums(reply, "") == reply
 
 
+@pytest.mark.wall_clock
 def test_a_long_run_of_operators_is_read_quickly() -> None:
     import time
 
