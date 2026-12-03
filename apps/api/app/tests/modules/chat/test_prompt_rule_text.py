@@ -190,8 +190,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the note a photo asked for that no lookup answered opens the reply with
 # (PHOTO_ASKED_NOTE; aisha#51, 2026-12-03).
 _RULES = 254
-_RULE_GRAMS = 20380
-_RULE_GRAMS_SHA = "25033b68ac1426d7"
+_RULE_GRAMS = 20387
+_RULE_GRAMS_SHA = "d5d01decaba0b343"
 
 
 def _rules() -> list[str]:
