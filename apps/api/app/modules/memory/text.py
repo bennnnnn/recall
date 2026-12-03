@@ -10,6 +10,7 @@ import re
 
 from app.modules.memory.commands import is_explicit_memory_command, is_memory_correction
 from app.modules.memory.ops import normalize_memory_text
+from app.modules.turn_reading.routing import REPLY_WORDS, SOCIAL_WORDS
 from app.services.prompt_safety import said_by_user
 from app.services.text_normalize import SENTENCE_BREAK
 
@@ -104,50 +105,10 @@ _HIGHLY_SENSITIVE_NEEDLES = (
     "transgender",
     "sex life",
 )
+# A line that is only a social word or a short reply ("thanks", "got it") holds no fact; a
+# go-ahead ("do it", "proceed") neither.
 _NON_MEMORY_SMALL_TALK = frozenset(
-    {
-        "hi",
-        "hello",
-        "hey",
-        "hey there",
-        "hello there",
-        "hiya",
-        "yo",
-        "sup",
-        "thanks",
-        "thank you",
-        "thx",
-        "ty",
-        "ok",
-        "okay",
-        "k",
-        "cool",
-        "nice",
-        "great",
-        "perfect",
-        "awesome",
-        "got it",
-        "sounds good",
-        "makes sense",
-        "understood",
-        "yes",
-        "no",
-        "yep",
-        "nope",
-        "sure",
-        "bye",
-        "goodbye",
-        "cya",
-        "see ya",
-        "lol",
-        "lmao",
-        "haha",
-        "hehe",
-        "go",
-        "do it",
-        "please",
-        "proceed",
-    }
+    {*SOCIAL_WORDS, *REPLY_WORDS, "hey there", "hello there", "do it", "please", "proceed"}
 )
 
 

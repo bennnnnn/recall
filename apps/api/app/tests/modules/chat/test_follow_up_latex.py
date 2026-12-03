@@ -91,3 +91,16 @@ def test_a_chip_gets_the_reply_body_s_treatment() -> None:
         "What if price = 50 USD?",
     ]
     assert not any("textbackslash" in question for question in kept)
+
+
+@pytest.mark.parametrize(
+    ("question", "plain"),
+    [
+        # A bare \circ is a degree in a follow-up question (maths' reader calls it ∘).
+        (r"What if $\theta$ was 30$\circ$?", "What if θ was 30°?"),
+        # Every Greek letter reads, Γ included (the question reader keeps its own few).
+        (r"Why is $\Gamma$ constant?", "Why is Γ constant?"),
+    ],
+)
+def test_a_follow_up_reads_a_bare_circ_and_every_greek_letter(question: str, plain: str) -> None:
+    assert plain_follow_up(question) == plain

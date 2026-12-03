@@ -20,19 +20,20 @@ from collections.abc import Iterable, Sequence
 
 from app.services.glyphs import TO_SUPERSCRIPT
 from app.services.latex_groups import map_groups
+from app.services.unit_text import CELSIUS_TEX, DEGREE_TEX, PERCENT_TEX
 
 _POWER = re.compile(r"\^\{?(-?\d+)\}?")
 _TEXT_WRAP = re.compile(r"^\\(?:text|mathrm)\s*\{(?P<unit>[^{}]*)\}$")
 _UNIT_SYMBOLS = {
-    "°": r"^\circ",
-    "deg": r"^\circ",
-    "degree": r"^\circ",
-    "degrees": r"^\circ",
-    "°C": r"\,^\circ\mathrm{C}",
-    "℃": r"\,^\circ\mathrm{C}",
-    "degC": r"\,^\circ\mathrm{C}",
+    "°": DEGREE_TEX,
+    "deg": DEGREE_TEX,
+    "degree": DEGREE_TEX,
+    "degrees": DEGREE_TEX,
+    "°C": CELSIUS_TEX,
+    "℃": CELSIUS_TEX,
+    "degC": CELSIUS_TEX,
     "°F": r"\,^\circ\mathrm{F}",
-    "%": r"\,\%",
+    "%": PERCENT_TEX,
 }
 # A number ending on a digit ("5, \$3" is two items, not "5," then its dollar), then the
 # spacing before a sign that may be its currency: bare (``\$``, ``€``)
