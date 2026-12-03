@@ -339,6 +339,7 @@ async def _ask_model(
             earlier=read.context,
             # An earlier chat's "next Friday" was said on another day: no date places it.
             today=None if from_history else memory_llm.local_today(read.snapshot.user_timezone),
+            week=None if from_history else memory_llm.local_week(read.snapshot.user_timezone),
         ),
         after_seconds=settings.memory_pass_yield_seconds,
     )

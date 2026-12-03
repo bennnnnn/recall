@@ -138,3 +138,19 @@ def test_the_calendar_reads_the_weekdays_the_live_test_miscounted(
 def test_a_date_in_the_next_year_carries_its_year() -> None:
     lines = calendar_lines(datetime(2026, 12, 24, 9, 0))
     assert "Thursday December 31, Friday January 1, 2027," in lines
+
+
+def test_a_reply_quoting_the_users_own_date_is_left_as_written() -> None:
+    """A date the user wrote is theirs (review of #2767): only dates they did not write are
+    corrected, each weekday in its own case."""
+    reply = "Your quiz is Friday, December 10, 2026. See you friday, dec 17, 2026."
+    said = "my quiz is on december 10"
+    assert correct_weekday_dates(reply, said=said) == (
+        "Your quiz is Friday, December 10, 2026. See you thursday, dec 17, 2026."
+    )
+
+
+def test_a_reply_keeps_a_weekday_the_user_named() -> None:
+    """The user named the weekday this turn: the reply's is not moved to the date's."""
+    reply = "Sure, Friday, December 10, 2026 works."
+    assert correct_weekday_dates(reply, said="can we do it friday") == reply
