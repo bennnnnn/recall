@@ -296,9 +296,8 @@ async def revise_memory_facts(
     if mock_llm.should_mock_llm(settings):
         return await offline_memory_facts(transcript, existing_facts or [])
 
-    existing = existing_facts or []
     history_rule = _history_rule(from_history)
-    existing_block = _compact_json(existing)
+    existing_block = _compact_json(existing_facts or [])
 
     messages = [
         {
