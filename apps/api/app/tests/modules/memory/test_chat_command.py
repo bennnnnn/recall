@@ -261,3 +261,65 @@ async def test_a_mute_that_finds_nothing_cuts_off_nothing():
         done = await _run("stop mentioning my car", said_at=_SAID_AT)
     assert done is not None and done.outcome == "nothing"
     applied.stamped.assert_not_awaited()
+
+
+# daniel#129-#132 (live chat, 2026-12-03): "forget that my laptop wifi keeps dropping" found
+# no saved fact, and "what do you know about me" read the wifi back from the earlier chat.
+_WIFI = "forget that my laptop wifi keeps dropping"
+
+
+@pytest.mark.parametrize(
+    ("line", "model", "command", "purged"),
+    [
+        (_WIFI, _ops(), None, True),
+        ("Forget that I use React", _ops(("delete", _REACT)), None, True),
+        # The turn's forget read named it: the rule's words did not.
+        ("ok. also forget the thing about my niece doing physics", _ops(), "forget", True),
+        ("stop mentioning my job", _ops(("mute", _JOB)), None, False),
+    ],
+)
+async def test_a_forget_drops_the_lines_that_said_it_from_recall(line, model, command, purged):
+    with (
+        _memory([_row(_REACT), _row(_JOB)], model=model),
+        patch.object(chat_command, "forget_said_lines", AsyncMock()) as dropped,
+    ):
+        done = await _run(line, command=command)
+    assert done is not None
+    assert dropped.await_count == (1 if purged else 0)
+    if purged:
+        assert done.command == "forget"
+        assert dropped.await_args.args[2] == line
+
+
+async def test_an_unavailable_forget_drops_no_lines():
+    with (
+        _memory([_row(_REACT)], lock="down"),
+        patch.object(chat_command, "forget_said_lines", AsyncMock()) as dropped,
+    ):
+        done = await _run(_WIFI)
+    assert done is not None and done.outcome == "unavailable"
+    dropped.assert_not_awaited()
+
+
+async def test_the_lines_near_a_forget_go_only_the_users_own():
+    near = AsyncMock()
+    with (
+        patch.object(chat_command, "SessionLocal", lambda: FakeSessionCM(fake_session())),
+        patch("app.gateways.embedding_gateway.embed_text", AsyncMock(return_value=[0.1, 0.2])),
+        patch("app.modules.conversation.history_rag.forget_snippets_near", near),
+    ):
+        await chat_command.forget_said_lines(Settings(), uuid4(), _WIFI)
+    vector, kwargs = near.await_args.args[2], near.await_args.kwargs
+    assert vector == [0.1, 0.2]
+    assert kwargs["role"] == "user"
+    assert kwargs["max_distance"] == pytest.approx(0.6)
+
+
+async def test_a_failed_embed_drops_nothing_and_never_raises():
+    near = AsyncMock()
+    with (
+        patch("app.gateways.embedding_gateway.embed_text", AsyncMock(side_effect=RuntimeError)),
+        patch("app.modules.conversation.history_rag.forget_snippets_near", near),
+    ):
+        await chat_command.forget_said_lines(Settings(), uuid4(), _WIFI)
+    near.assert_not_awaited()

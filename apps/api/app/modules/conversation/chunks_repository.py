@@ -132,24 +132,27 @@ async def search_semantic(
 async def delete_near(
     session: AsyncSession,
     user_id: UUID,
-    vector: ColumnElement[Any],
+    vector: ColumnElement[Any] | list[float],
     *,
     max_distance: float,
+    role: str | None = None,
 ) -> None:
-    """Drop the user's chunks within ``max_distance`` (cosine) of ``vector``.
+    """Drop the user's chunks within ``max_distance`` (cosine) of ``vector``; only the
+    ``role`` ones when given.
 
     ``vector`` is a SQL expression (memory passes its fact's embedding as a subquery),
-    read inside the statement and never loaded; a NULL deletes nothing. Every chunk of
-    the user is compared, not only the window a search reads: a chat deleted later must
-    not bring an older copy back into it. No commit.
+    read inside the statement and never loaded, or a vector; a NULL deletes nothing. Every
+    chunk of the user is compared, not only the window a search reads: a chat deleted
+    later must not bring an older copy back into it. No commit.
     """
-    await session.execute(
-        delete(MessageChunk).where(
-            MessageChunk.user_id == user_id,
-            MessageChunk.embedding.isnot(None),
-            MessageChunk.embedding.cosine_distance(vector) <= max_distance,
-        )
-    )
+    filters = [
+        MessageChunk.user_id == user_id,
+        MessageChunk.embedding.isnot(None),
+        MessageChunk.embedding.cosine_distance(vector) <= max_distance,
+    ]
+    if role is not None:
+        filters.append(MessageChunk.role == role)
+    await session.execute(delete(MessageChunk).where(*filters))
 
 
 async def delete_mentioning_all(

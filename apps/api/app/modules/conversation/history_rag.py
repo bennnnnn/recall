@@ -443,10 +443,16 @@ def snippet_date(row: MessageChunk, zone: ZoneInfo, today: date) -> str:
 
 
 async def forget_snippets_near(
-    session: AsyncSession, user_id: UUID, vector: ColumnElement[Any], *, max_distance: float
+    session: AsyncSession,
+    user_id: UUID,
+    vector: ColumnElement[Any] | list[float],
+    *,
+    max_distance: float,
+    role: str | None = None,
 ) -> None:
-    """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact); no commit."""
-    await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance)
+    """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact, or what a
+    forget line names), only ``role``'s when given; no commit."""
+    await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance, role=role)
 
 
 async def forget_snippets_naming(

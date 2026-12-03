@@ -38,6 +38,7 @@ from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
+from app.modules.memory.commands import MemoryCommand
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
@@ -84,17 +85,20 @@ async def apply_chat_command(
     earlier: str = "",
     spend_capped: bool = False,
     said_at: datetime | None = None,
+    command: MemoryCommand | None = None,
 ) -> ChatMemoryDone | None:
     """Do what ``line`` tells memory to before the reply; None when it tells it nothing
     this step does (a correction, a plain "remember …" with room: the post-turn pass).
-    ``said_at``: when the line was written, the forget's cut-off (now when unknown)."""
-    command = memory_command(line)
+    ``said_at``: when the line was written, the forget's cut-off (now when unknown).
+    ``command``: what the line asks, when the turn's read said so (``chat.decision.
+    forget_read``); else the rules read it."""
+    command = command or memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
     if command not in ("forget", "mute"):
         return None
     try:
-        return await _remove(
+        done = await _remove(
             settings,
             user,
             line,
@@ -107,6 +111,44 @@ async def apply_chat_command(
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
         return ChatMemoryDone(command=command, outcome="unavailable")
+    if command == "forget" and done.outcome != "unavailable":
+        await forget_said_lines(settings, user.id, line)
+    return done
+
+
+# The user's own past-chat lines this close (cosine) to a forget line say what it names, and
+# go from the recall index. "forget that my laptop wifi keeps dropping" was 0.72 from "my
+# wifi keeps dropping on my laptop but my phone is fine", "ok. also forget the thing about
+# my niece doing physics" 0.52 and 0.45 from her two homework lines, "forget the cat thing"
+# 0.43 from the cat line; unrelated lines of the same chats were 0.31 at most (2026-12-03).
+_SAID_LINE_MIN_SIMILARITY = 0.4
+
+
+async def forget_said_lines(settings: Settings, user_id: UUID, line: str) -> None:
+    """Drop the user's past-chat lines that say what a forget line names, whether or not a
+    saved fact held it. "forget that my laptop wifi keeps dropping" found nothing saved, and
+    the next "what do you know about me" read the wifi back from the earlier chat's line
+    (live chat, 2026-12-03, daniel#130-#132). The messages stay in their chats. Best effort:
+    a failure leaves the lines and the reply as it is."""
+    from app.gateways import embedding_gateway
+    from app.modules.conversation import history_rag
+
+    try:
+        async with asyncio.timeout(settings.memory_instruct_embed_seconds):
+            vector = await embedding_gateway.embed_text(settings, line)
+        if not vector:
+            return
+        async with SessionLocal() as session:
+            await history_rag.forget_snippets_near(
+                session,
+                user_id,
+                vector,
+                max_distance=1.0 - _SAID_LINE_MIN_SIMILARITY,
+                role="user",
+            )
+            await session.commit()
+    except Exception:
+        logger.warning("Forget's past-chat lines not dropped user_id=%s", user_id, exc_info=True)
 
 
 async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:
