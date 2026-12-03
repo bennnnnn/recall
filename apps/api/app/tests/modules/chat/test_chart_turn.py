@@ -348,3 +348,13 @@ def test_a_caption_takes_only_its_own_sentence() -> None:
 def test_no_heading_or_list_is_taken_for_a_caption(before: str) -> None:
     out = chart_turn.placed_charts(f"{before}\n\n{_WRONG_PIE}", None, _WEEK)
     assert out.strip() == before
+
+
+@pytest.mark.parametrize(
+    "caption",
+    ["**Your week's hours as a pie chart.**", "*Here's your chart.*"],
+)
+def test_a_bold_or_italic_caption_goes_too(caption: str) -> None:
+    """Local review of #2762: the bullet rule read "**" and "*" as list marks."""
+    out = chart_turn.placed_charts(f"{caption}\n\n{_WRONG_PIE}", None, _WEEK)
+    assert out.strip() == ""

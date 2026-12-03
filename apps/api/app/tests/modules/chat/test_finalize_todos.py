@@ -305,8 +305,18 @@ def test_an_old_card_reaches_the_model_as_the_todo_line() -> None:
     ("reply", "kept"),
     [
         # Review of #2759: a closed fence with a label in it, and one closed on its own line.
-        ("You can do it in To-do.\n```todo_link\nOpen To-do\n```\nAnything else?", None),
+        (
+            "You can do it in To-do.\n```todo_link\nOpen To-do\n```\nAnything else?",
+            "You can do it in To-do.\nAnything else?",
+        ),
         ("Tap ```todo_link``` to open it.", "Tap to open it."),
+        # Local review of the merged #2759: a broken button's closing line, with text after it,
+        # once and as the close-fences pass leaves it.
+        ("You can add it there. ```todo_link\n```\nAnything else?", None),
+        (
+            "You can add it there. ```todo_link\n```\nAnything else?\n```\n",
+            "You can add it there.\nAnything else?",
+        ),
     ],
 )
 async def test_any_button_the_model_wrote_goes_whole(reply: str, kept: str | None) -> None:
@@ -314,5 +324,22 @@ async def test_any_button_the_model_wrote_goes_whole(reply: str, kept: str | Non
     assert out.endswith(f"\n\n{_LINK}")
     assert out.count("```") == 2
     assert "Open To-do" not in out
-    if kept is not None:
-        assert " ".join(out.split()).startswith(kept)
+    body = out[: -len(_LINK)].strip()
+    assert body == (kept or "You can add it there.\nAnything else?")
+
+
+@pytest.mark.asyncio
+async def test_a_broken_button_leaves_the_code_after_it_alone() -> None:
+    """Local review of the merged #2759: "Example:" and its code rendered inside one stray
+    block, the broken button's closing line left behind as an opener."""
+    reply = "Add it there. ```todo_link\n```\n\nExample:\n```python\nprint(1)\n```"
+    out = await _pass("can you remind me to call mom", reply)
+    assert out == f"Add it there.\n\nExample:\n```python\nprint(1)\n```\n\n{_LINK}"
+
+
+@pytest.mark.asyncio
+async def test_an_empty_fence_of_the_replys_own_stays() -> None:
+    """Only the button's closers go (local review of the merged #2759)."""
+    reply = "Steps:\n```\n```\nAdd it. ```todo_link"
+    out = await _pass("can you remind me to call mom", reply)
+    assert out == f"Steps:\n```\n```\nAdd it.\n\n{_LINK}"
