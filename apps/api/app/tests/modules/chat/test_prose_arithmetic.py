@@ -69,3 +69,55 @@ def test_checked_sums_names_a_slip_it_cannot_carry() -> None:
 def test_checked_sums_lands_no_card() -> None:
     reply = "The voltage falls by 240 ÷ 12 = 20, so the turns fall by 20 too."
     assert checked_sums(reply, "") == reply
+
+
+def test_check_working_holds_a_school_explanations_sums(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+    from types import SimpleNamespace
+    from typing import cast
+
+    from app.core import sympy_executor
+    from app.modules.chat import finalize_subjects
+    from app.modules.chat.finalize_passes import FinalizeState
+
+    reply = "Each turn gets the same share, so 1000 ÷ 20 = 60 turns are left on the secondary."
+
+    def state(school: bool) -> FinalizeState:
+        monkeypatch.setattr(finalize_subjects, "school_question", lambda _ctx: school)
+        ctx = SimpleNamespace(
+            verified_subject=None, solver_unverified=None, user_message_content="", worked=None
+        )
+        return cast(
+            FinalizeState,
+            SimpleNamespace(
+                text=reply,
+                server_text=False,
+                was_cancelled=False,
+                settings=SimpleNamespace(stem_solve_timeout_seconds=10.0),
+                ctx=ctx,
+            ),
+        )
+
+    executor = SimpleNamespace(can_start_now=lambda lane="solve": False)
+    monkeypatch.setattr(sympy_executor, "get_sympy_executor", lambda: executor)
+    assert "1000 ÷ 20 = 50 turns" in asyncio.run(finalize_subjects.check_working(state(True)))
+    assert asyncio.run(finalize_subjects.check_working(state(False))) == reply
+
+
+@pytest.mark.parametrize(
+    ("reply", "fixed"),
+    [
+        # Review of #2717: the slip carried into the next sum in a sentence.
+        (
+            "The net force is 24.5 − 8.5 = 16.5 N, so a = 16.5 ÷ 5 = 3.30 m/s².",
+            "The net force is 24.5 − 8.5 = 16.0 N, so a = 16.0 ÷ 5 = 3.20 m/s².",
+        ),
+    ],
+)
+def test_prose_slip_is_carried_into_the_sums_after_it(reply: str, fixed: str) -> None:
+    assert put_right(reply, "")[0] == fixed
+
+
+@pytest.mark.parametrize("reply", ["So 2³² − 1 = 4294967295.", "Au total 800 + 700 = 1 500 €."])
+def test_prose_powers_and_spaced_thousands_are_read_whole(reply: str) -> None:
+    assert put_right(reply, "") == (reply, None)

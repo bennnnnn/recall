@@ -334,7 +334,9 @@ Maths, physics and chemistry share one contract for a reply the model works out 
 
 The server then recomputes the working (`modules/chat/working_check.py`):
 - **What it checks:** every `$...$` equality whose two sides are plain numbers once units are
-  dropped, on unverified STEM turns and on any worked solution: roots of any degree, sin, cos
+  dropped, and every sum written in a sentence ("16.0 ÷ 5 = 3.21 m/s²", `prose_arithmetic.py`),
+  on unverified STEM turns and on any worked solution; on a school reply with no working of
+  its own (an explanation) only these sums, with no card landed (`working_pass.checked_sums`): roots of any degree, sin, cos
   and tan of degrees or radians, ln and log, e, π, powers of ten, and both roots of a ±.
   When a line writes a piece of the line before as a number (the root in
   `\frac{14.339 + 33.11}{9.81}`), that piece is held on its own (`working_align.py`).
@@ -344,7 +346,9 @@ The server then recomputes the working (`modules/chat/working_check.py`):
 - **What it does:** the wrong number is written again to its value, to the places it was
   shown with, and the lines after it that use that number, say it again or give it in a
   sentence with its unit take the right one; then the working is read again, so a result
-  built on it and the answer follow (`working_fix.py`). A number written before the slip is
+  built on it and the answer follow (`working_fix.py`); a sum in a sentence written as it
+  is read is carried into, one rewritten to be read (`5.66²`, `√98`) is not, and a slip
+  still written there is named. A number written before the slip is
   a given and is not carried; a short number ("38") is carried only to its restatements. A
   step that cannot be put right in place (two exact forms that differ) gets one line under
   the reply, "Check this step: …", and nothing after it is changed.
@@ -379,6 +383,11 @@ SymPy pool):
   more finely than the card. A card stands when it states another value of its part (the
   largest of several), its size without the sign, a count, the server's value, or a value
   right on the rounded numbers its own working wrote.
+- **A closing line's point** (`closing_values.py`, after `rounded_end`): a bracket set in bold
+  as the closing line's answer, with as many numbers as one card's values and equal to them
+  in all but one place, takes the card's number there ("the midpoint is **(1, −5)**" under
+  `x_m = 1, y_m = -1`); a bracket the question or the reply writes elsewhere, a plain one,
+  and a card of one name's several values (roots) are left as written.
 - **Units, never converted** (`working_units.py`). A card and its chain are compared only
   when the card writes exactly the unit the chain last wrote on one of its own parts (same unit,
   same prefix), read for certain, or neither writes one. A card in kJ under a chain in J, in

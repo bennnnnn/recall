@@ -11,10 +11,14 @@ The cards are final when this runs (the working check held each to its own worki
 server's to its solve), so a closing line that restates one differently is put right to
 it, in two shapes only:
 
-a point or a list in brackets with as many numbers as one card's values, equal to them in
-all but one place, where neither the card's own bracket nor this one is written anywhere
-else (the question's points, the working's, a second point named after the card): that one
-number takes the card's.
+a point or a list in brackets, set in bold as the line's answer ("is **(1, −5)**"), with as
+many numbers as one card's values, equal to them in all but one place, where neither the
+card's own bracket nor this one is written anywhere else (the question's points, the
+working's, a second point named after the card): that one number takes the card's. The
+card names each of its values once (``x_m = 1, y_m = -1``) or is one bracket: a card of
+one name's several values (the roots ``x = 2, x = -3``) is no point, and a plain bracket
+("crosses the x-axis at (2, 0)", "try the midpoint of (1, 3) and (5, 7)") is no restated
+answer (review of #2717).
 
 A value the card rounds differently is the same value (``rounded_end`` holds its spelling).
 A name said again with another value is left as written: after the cards it is as often a
@@ -35,8 +39,10 @@ if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
 
 _NUMBER = r"[-−]?\d+(?:\.\d+)?"
-# A point or a list in brackets: "(1, −5)", "**(1, −5)**", "$(1, -5)$".
+# A point or a list in brackets: "(1, −5)", "$(1, -5)$".
 _BRACKET = re.compile(rf"\(\s*{_NUMBER}(?:\s*,\s*{_NUMBER})+\s*\)")
+# One set in bold as the closing line's answer: "**(1, −5)**".
+_BOLD_BRACKET = re.compile(rf"\*\*\s*(?P<bracket>{_BRACKET.pattern})\s*\*\*")
 _IN_BRACKET = re.compile(_NUMBER)
 # Where a card's values part: a \quad, a semicolon, a comma outside brackets.
 _PARTS = re.compile(r"\\q?quad|;|,(?![^()]*\))")
@@ -58,13 +64,16 @@ def _same(a: str, b: str) -> bool:
 
 def _card_numbers(body: str) -> list[str]:
     """A card's numbers in order, the values of a bracket among them; none for a card with
-    anything but numbers in its values."""
+    anything but numbers in its values, or one that names one value twice (roots)."""
     value = _UNIT.sub(" ", answer_fence_value(body))
     numbers: list[str] = []
+    names: list[str] = []
     for part in _PARTS.split(value):
-        side = part.split("=")[-1].strip().replace("−", "-")
+        name, _equals, side = part.rpartition("=")
+        side = side.strip().replace("−", "-")
         if not side:
             continue
+        names.append(name.split("=")[0].replace(" ", ""))
         if _BRACKET.fullmatch(side) is not None:
             numbers += _IN_BRACKET.findall(side)
             continue
@@ -72,6 +81,9 @@ def _card_numbers(body: str) -> list[str]:
         if plain is None or evaluate(plain) is None or shown_number(plain) is None:
             return []
         numbers.append(side)
+    one_bracket = len(names) == 1 and len(numbers) > 1
+    if not one_bracket and (not all(names) or len(set(names)) != len(names)):
+        return []
     return numbers
 
 
@@ -103,10 +115,11 @@ def _written(number: str, like: str) -> str:
 
 def _bracket_edits(tail: str, lists: list[list[str]], elsewhere: str) -> list[tuple[int, int, str]]:
     edits: list[tuple[int, int, str]] = []
-    for bracket in _BRACKET.finditer(tail):
-        written = list(_IN_BRACKET.finditer(bracket.group(0)))
+    for bold in _BOLD_BRACKET.finditer(tail):
+        offset = bold.start("bracket")
+        written = list(_IN_BRACKET.finditer(bold["bracket"]))
         numbers = [number.group(0) for number in written]
-        if _writes(elsewhere, numbers) or _writes(tail[: bracket.start()], numbers):
+        if _writes(elsewhere, numbers) or _writes(tail[:offset], numbers):
             continue
         for card in lists:
             if len(card) != len(written):
@@ -115,8 +128,8 @@ def _bracket_edits(tail: str, lists: list[list[str]], elsewhere: str) -> list[tu
             if len(off) != 1 or _writes(tail, card):
                 continue
             number = written[off[0]]
-            start = bracket.start() + number.start()
-            edits.append((start, number.end() + bracket.start(), _written(card[off[0]], number[0])))
+            span = (offset + number.start(), offset + number.end())
+            edits.append((*span, _written(card[off[0]], number[0])))
             break
     return edits
 

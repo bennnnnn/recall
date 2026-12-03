@@ -1,8 +1,8 @@
 """Check the arithmetic in working the model wrote itself.
 
 A reply the server could not verify still shows its working, and a slip in one
-multiplication carries into the answer. This reads each ``$...$`` line of the
-reply, keeps the equalities whose two sides are plain numbers once units are
+multiplication carries into the answer. This reads each ``$...$`` line and each sum in
+a sentence (``prose_arithmetic``), keeps the equalities whose sides are plain numbers once units are
 dropped (``$3\\,\\text{m/s}^2 \\times 5\\,\\text{s} = 15\\,\\text{m/s}$`` checks
 ``3 * 5 = 15``), and recomputes the left side. A step is wrong only when its
 shown value is off by more than its own rounding and more than the slack a rounding
