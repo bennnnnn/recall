@@ -274,6 +274,8 @@ const NO_ACCOUNT_DATA = [
   "lib/theme/reduceMotion.ts#knownReduceMotion",
   "features/scanner/model/switchCue.ts#cueEpoch",
   "features/scanner/model/switchCue.ts#preparing",
+  // Cues in their silent warm-up as the scanner opens: the phone's audio, not an account's.
+  "features/scanner/model/switchCue.ts#warming",
   // The launch's install check, once a run: the phone's, not an account's.
   "lib/storage/secureStore.ts#installCheck",
   "lib/storage/secureStore.ts#failureReported",

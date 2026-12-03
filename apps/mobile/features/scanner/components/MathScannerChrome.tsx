@@ -36,6 +36,10 @@ import { Theme, useTheme, withAlpha } from "@/lib/theme/colors";
 import { Type, Weight } from "@/lib/theme/type";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 
+/** The glassy side controls' disc, and the slot each sits in beside the shutter. */
+const SIDE_CONTROL_PX = 52;
+const SIDE_SLOT_PX = 72;
+
 type Props = {
   insets: EdgeInsets;
   granted: boolean;
@@ -166,9 +170,8 @@ export function MathScannerChrome({
           <View style={s.bottomScrim} pointerEvents="none" />
           <ScannerSubjectSwitcher value={subject} onChange={onSubjectChange} />
           <View style={s.controls}>
-            <View style={s.sideSlot}>
             <GHPressable
-              style={[s.sideControl, busy ? s.dimmed : null]}
+              style={[s.sideControl, s.photosControl, busy ? s.dimmed : null]}
               onPress={onOpenPhotos}
               onLongPress={onOpenFiles}
               disabled={busy}
@@ -184,7 +187,6 @@ export function MathScannerChrome({
             >
               <Icon name="image" size={IconSize.md} color={theme.onMedia} />
             </GHPressable>
-            </View>
             <GHPressable
               onPressIn={() => {
                 shutterScale.value = withTiming(0.92, { duration: pressMs });
@@ -204,10 +206,8 @@ export function MathScannerChrome({
                 style={[s.shutter, shutterStyle, cameraReady ? null : s.dimmed]}
                 testID={`math-scanner-shutter-${camera}`}
               >
-                {/* The mark shows from the first frame; a starting camera only dims the shutter. A shot in
-                    flight turns the outer ring and keeps the mark in the middle. */}
-                <ShutterSubjectDisc subject={subject} />
-                {capturing ? <ShutterProgressRing /> : null}
+                {/* The mark shows from the first frame; a shot in flight turns the rim around it. */}
+                <ShutterSubjectDisc subject={subject} />{capturing ? <ShutterProgressRing /> : null}
               </Animated.View>
             </GHPressable>
             <View style={s.sideSlot}>
@@ -321,8 +321,8 @@ function makeStyles(theme: Theme) {
       marginTop: Space.sm,
     },
     sideControl: {
-      width: 52,
-      height: 52,
+      width: SIDE_CONTROL_PX,
+      height: SIDE_CONTROL_PX,
       borderRadius: Radius.full,
       alignItems: "center",
       justifyContent: "center",
@@ -330,9 +330,13 @@ function makeStyles(theme: Theme) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: withAlpha(theme.onMedia, 0.24),
     },
+    // The torch's glassy disc, centred in the torch's 72 pt slot on the other side.
+    photosControl: {
+      marginHorizontal: (SIDE_SLOT_PX - SIDE_CONTROL_PX) / 2,
+    },
     sideSlot: {
-      width: 72,
-      height: 52,
+      width: SIDE_SLOT_PX,
+      height: SIDE_CONTROL_PX,
       alignItems: "center",
       justifyContent: "center",
     },

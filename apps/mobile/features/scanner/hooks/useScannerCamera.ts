@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useLiveTorch } from "@/features/scanner/hooks/useLiveTorch";
+
 import type { LiveScannerCameraHandle } from "@/features/scanner/components/LiveMathScannerCamera";
 import {
   CAMERA_ERROR_GRACE_MS,
@@ -29,6 +31,7 @@ export function useScannerCamera({ live }: Args) {
   const [status, setStatus] = useState<ScannerCameraStatus>(CAMERA_STARTING);
   const [startError, setStartError] = useState(false);
   const starting = status.kind === "starting";
+  const { cameraStarted, onCameraStarted } = useLiveTorch(live);
 
   useEffect(() => {
     if (!starting || !live) return;
@@ -44,12 +47,16 @@ export function useScannerCamera({ live }: Args) {
     setStatus(statusOnOpen);
     setStartError(false);
   }, []);
-  const onReady = useCallback(() => setStatus(CAMERA_READY), []);
+  const onReady = useCallback(() => {
+    setStatus(CAMERA_READY);
+    onCameraStarted();
+  }, [onCameraStarted]);
   const onError = useCallback((error: Error) => {
     console.warn("[scanner] camera error", error.message.split("\n")[0]);
     setStartError(true);
   }, []);
   const onUnavailable = useCallback(() => setStatus(cameraUnavailable("missing")), []);
 
-  return { cameraRef, status, resetCamera, onReady, onError, onUnavailable };
+  // The torch is asked for only once the camera runs (`useLiveTorch`).
+  return { cameraRef, status, cameraStarted, resetCamera, onReady, onError, onUnavailable };
 }
