@@ -95,8 +95,9 @@ def worked_values_hint(query: str, prior: Sequence[tuple[str, str]]) -> str | No
     results = "; ".join(answers[:_MOST_VALUES])
     return (
         f"Your last reply worked a problem from these values: {values}. Its answers: "
-        f"{results}. If this message is about that problem, these are its numbers: each "
-        "number you write about it is one of them, or worked from them in a step you show, "
-        "and each value stands for what its meaning says (a length along a slope is not a "
-        "height). Never use a value for a quantity it does not name."
+        f"{results}. Answer this message as it asks (an explanation stays an explanation, "
+        "in the words it asks for). Whenever you write a number about that problem, it is "
+        "one of these, or worked from them in a step you show, and each value stands for "
+        "what its meaning says (a length along a slope is not a height): never use a value "
+        "for a quantity it does not name."
     )

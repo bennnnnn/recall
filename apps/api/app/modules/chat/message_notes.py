@@ -64,8 +64,9 @@ def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str 
     reader = None if lesson or teaching else READER_NOTE
     notes = (
         shared_numbers_hint(query),
-        missed,
+        # The problem's values, then what the message asks of them nearer it.
         worked,
+        missed,
         pointed,
         owned,
         recap,
