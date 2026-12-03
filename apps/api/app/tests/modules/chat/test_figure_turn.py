@@ -519,6 +519,19 @@ async def test_a_chemistry_request_to_see_a_molecule_its_solve_drew_reads_none()
     assert figure_turn.start_figure(_settings(), ctx) is None
 
 
+async def test_a_fresh_request_to_see_a_molecule_no_solve_drew_is_drawn_asked(
+    figure: _Figure,
+) -> None:
+    """ "Draw the structure of 2,3-dimethylbutane": no solve draws it, so chemistry's figure
+    does, asked (chemistry round, 2026-12-02: "I couldn't draw this molecule.")."""
+    line = "Draw the structure of 2,3-dimethylbutane."
+    ctx = _ctx(line, live_read=_read(subject="chemistry", picture="molecule"))
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "It is a branched hexane."))
+    assert text.endswith(_FENCE + "\n")
+    assert figure.modes == [True]
+
+
 _KCLO3 = "how many grams of kclo3 do i need to make 3.2 g of o2"
 
 
