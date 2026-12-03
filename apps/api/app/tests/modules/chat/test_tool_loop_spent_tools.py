@@ -298,7 +298,7 @@ async def test_the_turn_tells_its_tool_loop_the_photo_was_not_found() -> None:
         patch("app.modules.chat.transport.stream_entry.stream_and_finalize", fake_stream),
         # The turn's read asks for a photo: the only thing that looks one up.
         patch(
-            "app.modules.chat.turn_decision.start_turn_decision",
+            "app.modules.chat.decision.turn_decision.start_turn_decision",
             MagicMock(return_value=picture_read("photo")),
         ),
     ):

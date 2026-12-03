@@ -17,7 +17,7 @@ from app.modules.turn_reading.routing import EMOJI
 from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.services.md_fence_scan import last_fence
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text_normalize import REPLY_SENTENCE_BREAK, collapse_ws, straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -40,7 +40,6 @@ _CLOSER = re.compile(
 )
 # Words that mean the user asked about (or for) such a line themselves.
 _ASKED_ABOUT = ("hope this helps", "let me know", "feel free", "any other questions")
-_SENTENCE_BREAK = re.compile(r"(?<=[.!?…]) +")
 _LIST_ITEM = re.compile(r"(?:[-*+]|\d{1,3}[.)]) ")
 _BLOCK_STARTS = ("```", ">", "|", "#")
 _CODE_INDENT = ("    ", "\t")
@@ -97,7 +96,7 @@ def _without_last_closer(body: str) -> str | None:
     if _LIST_ITEM.match(line):
         return None
     cut = 0
-    for match in _SENTENCE_BREAK.finditer(line):
+    for match in REPLY_SENTENCE_BREAK.finditer(line):
         cut = match.end()
     # "Happy cooking! 🇳🇬 Let me know…": the emoji stays with the sentence before it.
     while cut < len(line) and (line[cut] == " " or EMOJI.fullmatch(line[cut])):

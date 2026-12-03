@@ -23,8 +23,9 @@ from app.exceptions import (
 )
 from app.models.orm import Message, User
 from app.modules.attachments.markers import strip_attachment_from_content
+from app.modules.chat.decision.referent_read import Referent, referent_for_turn
+from app.modules.chat.decision.turn_decision import TurnDecision, drop_read
 from app.modules.chat.drawn_picture import read_paints_none, read_picture
-from app.modules.chat.referent_read import Referent, referent_for_turn
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.shown_pictures import ShownPictures, labels_for_turn
 from app.modules.chat.transport.stream_status import (
@@ -32,7 +33,6 @@ from app.modules.chat.transport.stream_status import (
     StreamStatusPhase,
     clip_status_detail,
 )
-from app.modules.chat.turn_decision import TurnDecision, drop_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import RegenerateBackup

@@ -2,6 +2,9 @@
 
 import ast
 
+import pytest
+
+from . import boundary_support
 from .boundary_support import (
     APP_ROOT,
     MOBILE_ROOT,
@@ -315,7 +318,7 @@ def test_web_search_runtime_code_has_one_owner() -> None:
     assert (APP_ROOT / "tests" / "modules" / "web_search" / "test_web_search.py").is_file()
 
 
-def test_package_import_cannot_pull_a_private_name() -> None:
+def test_package_import_cannot_pull_a_private_name(monkeypatch: pytest.MonkeyPatch) -> None:
     leaked = ast.parse(
         "from app.modules.attachments import repository\nfrom app.modules.todos import repository\n"
     )
@@ -332,7 +335,14 @@ def test_package_import_cannot_pull_a_private_name() -> None:
     )
     assert not _foreign_module_import_violations(public, owner="images", label="sample")
 
-    # A submodule the owner declares public may be imported by path, nested or not.
+    # A submodule the owner declares public may be imported by path, nested or not (no
+    # package declares a nested one today: this one is declared for the test).
+    real = boundary_support._package_public_names
+    monkeypatch.setattr(
+        boundary_support,
+        "_package_public_names",
+        lambda name: real(name) | {"tools.extract"} if name == "math" else real(name),
+    )
     declared = ast.parse(
         "from app.modules.attachments.markers import strip_attachment_from_content\n"
         "from app.modules.math.tools.extract import is_graph_followup\n"

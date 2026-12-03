@@ -20,12 +20,12 @@ from app.core.ids import uuid7
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.modules.chat import title_placeholder
 from app.modules.chat.asks_turn import write_the_rest
-from app.modules.chat.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.instant_by_read import instant_reply_by_read
 from app.modules.chat.drawing_turn import write_for_a_picture
 from app.modules.chat.finalize_passes import enrich_final_content
 from app.modules.chat.finalize_registry import mark_pending_finalize, register_pending_finalize
 from app.modules.chat.follow_up_read import followed_for_questions
-from app.modules.chat.instant_by_read import instant_reply_by_read
 from app.modules.chat.late_photo import follow_late_photo
 from app.modules.chat.post_turn import enqueue_post_turn_jobs
 from app.modules.chat.prompt_inject import conversation_turns

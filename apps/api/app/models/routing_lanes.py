@@ -92,8 +92,8 @@ class RoutingLanes:
     # The chat's money request written down when no word rule read it (``money.model_read``):
     # the prompt waits on it, so a fast JSON-mode model; every value is held to the chat.
     money_read: str
-    # How to handle a message (``chat.turn_decision``): live facts, subject, effort, picture
-    # and follow-up. The reply waits on it, so the fastest JSON-mode model (Qwen3.7 Flash
+    # How to handle a message (``chat.decision.turn_decision``): live facts, subject, effort,
+    # picture and follow-up. The reply waits on it, so the fastest JSON-mode model (Qwen3.7 Flash
     # read 8 of 8 search questions right in about 0.7s; GPT-6 Luna took over 2s).
     live_read: str
     # The read again when its model refuses at once (an upstream rate limit, 15-40% of calls
@@ -101,11 +101,11 @@ class RoutingLanes:
     # corpus with the lane's subject on 94% and the effort on 94%, p95 0.82 s; Qwen3.7 Flash
     # and GPT-6 Luna both failed on 8-16% of calls in the same hour.
     live_read_backup: str
-    # How to handle a message, answered as probabilities (``chat.decider_read``): subject,
+    # How to handle a message, answered as probabilities (``chat.decision.decider_read``): subject,
     # effort, picture, follow-up, live facts. The text read above writes the search query and
     # answers when it fails.
     decider: str
-    # Which earlier message "draw it" or "show it" means (``chat.referent_read``): the turn
+    # Which earlier message "draw it" or "show it" means (``chat.decision.referent_read``): the turn
     # waits on it, so the same fast JSON-mode model.
     referent_read: str
     # Auto's lane for a turn the read decided, by its subject: the lane for effort none, low

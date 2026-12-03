@@ -87,9 +87,9 @@ def words_alone(row: dict[str, Any]) -> str:
 
 async def by_read(settings: Any, row: dict[str, Any]) -> str:
     """The decision as the chat turn (or, with a photo attached, the composer) makes it."""
+    from app.modules.chat.decision.turn_decision import start_turn_decision
     from app.modules.chat.drawn_picture import read_picture
     from app.modules.chat.picture_ask import read_picture_ask
-    from app.modules.chat.turn_decision import start_turn_decision
     from app.modules.images import intent
     from app.modules.images.lookup_intent import extract_image_lookup_query
 

@@ -46,16 +46,28 @@ _WRAPPERS = frozenset(
 # Commands that space or size, and the bracket commands that only size a bracket.
 _SPACES = {",": " ", ";": " ", ":": " ", " ": " ", "!": "", "quad": " ", "qquad": " "}
 _DROPPED = frozenset({"left", "right", "big", "Big", "bigg", "Bigg", "displaystyle"})
-# Signs and Greek letters by their command, as the glyph a student types.
-_GLYPHS = {
+# Every Greek letter by its command, as its glyph (follow-up questions read them all; reading
+# a question, the readers take those in ``_READ_GREEK``). ``math/reading`` keeps an ordered
+# list of its own, a bare ``\circ`` being composition there.
+GREEK_LETTERS = dict(
+    zip(
+        (
+            "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi "
+            "rho sigma tau upsilon phi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma "
+            "Upsilon Phi Psi Omega varepsilon vartheta varphi varrho varsigma varpi"
+        ).split(),
+        "αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΥΦΨΩεϑφϱςϖ",
+        strict=True,
+    )
+)
+# Signs by their command, as the glyph a student types.
+SIGN_GLYPHS = {
     "times": "×",
     "cdot": "·",
     "div": "÷",
     "pm": "±",
     "mp": "∓",
     "approx": "≈",
-    "sim": "~",
-    "simeq": "≈",
     "leq": "≤",
     "le": "≤",
     "geq": "≥",
@@ -64,35 +76,26 @@ _GLYPHS = {
     "ne": "≠",
     "to": "→",
     "rightarrow": "→",
-    "longrightarrow": "→",
     "infty": "∞",
+    "degree": "°",
+}
+# The Greek letters a question is read with; the rest stay as written (aligning the two is
+# a change of its own).
+_READ_GREEK = (
+    "alpha beta gamma delta epsilon varepsilon eta theta lambda mu nu pi rho sigma tau phi "
+    "varphi omega Delta Omega Phi Sigma"
+).split()
+# Signs and Greek letters by their command, as the glyph a student types.
+_GLYPHS = {
+    **SIGN_GLYPHS,
+    "sim": "~",
+    "simeq": "≈",
+    "longrightarrow": "→",
     "ldots": "…",
     "dots": "…",
     "cdots": "…",
-    "degree": "°",
     "%": "%",
-    "alpha": "α",
-    "beta": "β",
-    "gamma": "γ",
-    "delta": "δ",
-    "epsilon": "ε",
-    "varepsilon": "ε",
-    "eta": "η",
-    "theta": "θ",
-    "lambda": "λ",
-    "mu": "μ",
-    "nu": "ν",
-    "pi": "π",
-    "rho": "ρ",
-    "sigma": "σ",
-    "tau": "τ",
-    "phi": "φ",
-    "varphi": "φ",
-    "omega": "ω",
-    "Delta": "Δ",
-    "Omega": "Ω",
-    "Phi": "Φ",
-    "Sigma": "Σ",
+    **{name: GREEK_LETTERS[name] for name in _READ_GREEK},
 }
 # Functions written by their name: "\sin", "\ln".
 _FUNCTIONS = frozenset(

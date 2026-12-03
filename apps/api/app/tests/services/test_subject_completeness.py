@@ -88,9 +88,9 @@ def test_a_reply_no_subject_verified_is_finished_by_the_fallback() -> None:
 
 def test_the_subject_lists_chat_keeps_are_the_registrys() -> None:
     from app.models.routing_lanes import ROUTING
-    from app.modules.chat import turn_decision
     from app.modules.chat.answer_photo_offer import NO_PHOTO_SUBJECTS
-    from app.modules.chat.decider_read import QUESTIONS, READ_SUBJECTS
+    from app.modules.chat.decision import turn_decision
+    from app.modules.chat.decision.decider_read import QUESTIONS, READ_SUBJECTS
     from app.modules.chat.worked_turn import _STEM_SUBJECTS
 
     # The read names every registered subject, in its own words (its measured prompt), and

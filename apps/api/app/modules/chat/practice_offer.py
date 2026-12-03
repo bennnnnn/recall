@@ -20,13 +20,13 @@ import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.services.md_fence_scan import without_fences
 from app.services.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
+    from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.finalize_passes import FinalizeState
-    from app.modules.chat.turn_decision import TurnDecision
 
 OFFERS: dict[str, str] = {
     "en": "Want to try a similar problem?",

@@ -14,36 +14,12 @@ from __future__ import annotations
 
 import re
 
-_GREEK = dict(
-    zip(
-        (
-            "alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi "
-            "rho sigma tau upsilon phi chi psi omega Gamma Delta Theta Lambda Xi Pi Sigma "
-            "Upsilon Phi Psi Omega varepsilon vartheta varphi varrho varsigma varpi"
-        ).split(),
-        "αβγδεζηθικλμνξοπρστυφχψωΓΔΘΛΞΠΣΥΦΨΩεϑφϱςϖ",
-        strict=True,
-    )
-)
-# Commands that name one character, as a reader writes it.
+from app.services.latex_markup import GREEK_LETTERS, SIGN_GLYPHS
+
+# Commands that name one character, as a reader writes it; a bare ``\circ`` is a degree here.
 _SYMBOLS = {
-    **_GREEK,
-    "times": "×",
-    "cdot": "·",
-    "div": "÷",
-    "pm": "±",
-    "mp": "∓",
-    "le": "≤",
-    "leq": "≤",
-    "ge": "≥",
-    "geq": "≥",
-    "ne": "≠",
-    "neq": "≠",
-    "approx": "≈",
-    "infty": "∞",
-    "to": "→",
-    "rightarrow": "→",
-    "degree": "°",
+    **GREEK_LETTERS,
+    **SIGN_GLYPHS,
     "textdegree": "°",
     "circ": "°",
     "ell": "ℓ",

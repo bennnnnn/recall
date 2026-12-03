@@ -36,7 +36,7 @@ def load(path: Path = CORPUS) -> list[dict[str, Any]]:
 async def measure(rows: list[dict[str, Any]], runs: int) -> dict[str, list[str | None]]:
     """Each turn's ``follow`` as the read gives it, ``runs`` times."""
     from app.core.config import Settings
-    from app.modules.chat import turn_decision
+    from app.modules.chat.decision import turn_decision
 
     settings = Settings()
     found: dict[str, list[str | None]] = defaultdict(list)

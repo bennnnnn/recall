@@ -24,9 +24,9 @@ import asyncio
 from typing import TYPE_CHECKING, Literal
 
 from app.core.aio import settled_result
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.figure_turn import read_asks_for_a_picture
-from app.modules.chat.turn_decision import TurnDecision
 from app.services.md_fence_scan import iter_fences
 from app.services.solving import VerifiedSolveBlock
 from app.services.subjects.registry import subject_adapter

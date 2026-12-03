@@ -17,9 +17,9 @@ from uuid import UUID
 
 from app.core.config import Settings
 from app.modules.chat import shown_pictures
+from app.modules.chat.decision.turn_decision import start_turn_decision
 from app.modules.chat.drawn_picture import read_asks
 from app.modules.chat.shown_pictures import ShownPicture, ShownPictures
-from app.modules.chat.turn_decision import start_turn_decision
 
 PictureAsk = Literal["photo", "image"]
 # The read ends by its own budget (``live_read_timeout_seconds``); this only bounds a stuck one.

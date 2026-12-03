@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 
 from app.modules.chat.asks_turn import _may_ask_more, write_the_rest
-from app.modules.chat.decider_read import ASKS_COUNTS, decision_fields
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.decider_read import ASKS_COUNTS, decision_fields
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.physics.reply_policy import PHYSICS_PARTIAL_POLICY
 from app.services.solving import VerifiedPhysicsBlock
 from app.tests.modules.chat.test_drawing_turn import _ctx, _settings

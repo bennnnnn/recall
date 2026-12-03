@@ -22,6 +22,7 @@ from app.modules.physics.schemas import (
     SimulationTether,
     SimulationVector,
 )
+from app.modules.physics.solvers.force_scenes import ATWOOD_WHEEL, atwood_spec
 from app.modules.physics.solvers.friction import incline_scene
 
 _PULLEY = re.compile(r"\bpulleys?\b|\batwood\b", re.IGNORECASE)
@@ -110,8 +111,8 @@ def table_pulley_picture(
 
 def _atwood() -> RigPicture:
     """Two masses on one rope over a wheel: tension up on both, each one's weight down."""
-    wheel, axle, size = 0.5, 3.55, 0.36
-    left, right = [-wheel, 1.9], [wheel, 2.6]
+    size = 0.36
+    left, right = [-ATWOOD_WHEEL, 1.9], [ATWOOD_WHEEL, 2.6]
     vectors = [
         SimulationVector(anchor=[0.0, size], dx=0.0, dy=1.0, label="T", body=0),
         SimulationVector(anchor=[0.0, -size], dx=0.0, dy=-1.0, label="m₁g", body=0),
@@ -119,24 +120,13 @@ def _atwood() -> RigPicture:
         SimulationVector(anchor=[0.0, -size], dx=0.0, dy=-1.0, label="m₂g", body=1),
     ]
     forces = ["the tension T up the rope on each mass", "their weights m₁g and m₂g down"]
-    spec = SimulationBlockSpec(
-        type="free_body",
-        title="Atwood Machine",
-        title_key="atwood",
-        bodies=[
+    spec = atwood_spec(
+        [
             SimulationBody(path=[left, left], radius=size, role="primary", shape="box"),
             SimulationBody(path=[right, right], radius=size, role="secondary", shape="box"),
         ],
-        pulley=SimulationPulley(centre=[0.0, axle], radius=wheel),
-        tethers=[
-            SimulationTether(anchor=[-wheel, axle], body=0),
-            SimulationTether(anchor=[wheel, axle], body=1),
-        ],
-        vectors=vectors,
-        x_min=-2.4,
-        x_max=2.4,
-        y_min=0.0,
-        y_max=axle + wheel + 0.4,
+        vectors,
+        x_reach=2.4,
         alt="Two masses on one rope over a pulley: " + listed(forces) + ".",
     )
     return spec, "two masses on a rope over a pulley, with " + listed(forces)

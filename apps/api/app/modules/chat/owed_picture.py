@@ -27,7 +27,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Literal
 
-from app.modules.chat.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawn_picture import DRAWN_PICTURES, answered_read
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize_subjects import fallback_text
@@ -39,7 +40,6 @@ from app.modules.chat.picture_talk import (
     without_picture_talk,
 )
 from app.modules.chat.reply_language import line_language
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.services.md_fence_scan import iter_fences, line_fences
 

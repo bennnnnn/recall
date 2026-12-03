@@ -159,7 +159,7 @@ async def read_aside[T](
     timeout: float,  # noqa: ASYNC109 - the pool implements it
     **kwargs: Any,
 ) -> T | None:
-    """``read_off_loop`` for a read the turn can do without (``chat.posed_read``'s look at
+    """``read_off_loop`` for a read the turn can do without (``chat.decision.posed_read``'s look at
     the reply before it): a pool that gives up returns None and the turn's readings stay
     as they were, never declined, so its own solve still reads its message."""
     from app.core.sympy_executor import run_sympy

@@ -1,7 +1,7 @@
 """The turns that need a web search and the ones that don't (``search_need_corpus.json``).
 
 Whether a turn searches is a model's call: the read beside the prep
-(``chat.turn_decision``), then the reply's own ``web_search`` call. ``search_need_eval``
+(``chat.decision.turn_decision``), then the reply's own ``web_search`` call. ``search_need_eval``
 measures both with real model calls; this holds offline what needs none: the set is whole,
 each follow-up is read with what it refers to, and every turn of it leaves the search to
 the model (the server forces none).
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat import turn_decision
+from app.modules.chat.decision import turn_decision
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import route_case
 from app.tests.behavior.search_need_eval import Outcome, Turn, load, rates, recent_rows

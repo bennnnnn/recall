@@ -156,7 +156,7 @@ _PICTURE_WORDS = (
 )
 # Words that name nothing to draw: a picture asked for with only these ("Image", "draw
 # that", "can you make me one") is a subject the chat named, for a model to read
-# (``chat.referent_read``), never a prompt of its own.
+# (``chat.decision.referent_read``), never a prompt of its own.
 _NAMES_NOTHING = (
     _PICTURE_WORDS
     | VERBS_IMAGE
@@ -270,7 +270,7 @@ def composer_candidates(
     the attachment as its reference: any line is a candidate, and the read says whether it
     asks for one ("turn this into a table" and "what's in this photo?" do not). A picture
     of "it" goes to chat too when the user can generate one: what "it" is, a model reads
-    there (``chat.referent_read``), and a curve or a shape is drawn, never generated. A
+    there (``chat.decision.referent_read``), and a curve or a shape is drawn, never generated. A
     user who cannot (``can_generate``) keeps the composer's picture and its upgrade prompt.
     """
     subject = stem_subject(text, chemistry_enabled=chemistry_enabled)

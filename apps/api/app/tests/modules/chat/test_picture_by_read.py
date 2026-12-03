@@ -19,7 +19,7 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.attachments.markers import image_marker
-from app.modules.chat.turn_decision import TurnDecision
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.turn_intercepts import intercept_new_turn, intercept_regenerate
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import RegenerateBackup

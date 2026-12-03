@@ -25,15 +25,16 @@ from app.models.orm import Attachment, Chat, User
 from app.modules.account import profile as profile_service
 from app.modules.attachments.markers import image_attachment_ids_from_text
 from app.modules.billing import plan as plan_service
-from app.modules.chat import shown_pictures, turn_decision
+from app.modules.chat import shown_pictures
 from app.modules.chat.chart_turn import start_chart, stop_chart
+from app.modules.chat.decision import turn_decision
+from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
+from app.modules.chat.decision.turn_decision import TurnDecision, drop_read, stop_query_read
 from app.modules.chat.figure_turn import start_figure, stop_figure
 from app.modules.chat.formal_turn import start_formal, stop_formal
 from app.modules.chat.model_routing.thinking import thinking_level
-from app.modules.chat.posed_read import start_posed_read, stop_posed_read
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
-from app.modules.chat.turn_decision import TurnDecision, drop_read, stop_query_read
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_intercepts import (
     intercept_new_turn,
@@ -261,7 +262,7 @@ def _turn_settings(
 ) -> tuple[Settings, asyncio.Task[TurnDecision | None] | None]:
     """The user's own switches (web search off) narrow the server's for this turn, and
     the turn's read starts under them as early as the turn allows, beside the intercepts and
-    the prep: how to handle the message, live facts included (``chat.turn_decision``), in the
+    the prep: how to handle the message, live facts included (``chat.decision.turn_decision``), in the
     user's own day (``client_timezone``, else their profile's). An intercepted turn stops both
     reads once the intercept has answered (the live read in ``turn_intercepts``, the follow-up
     read with ``stop_posed_read``). ``content``: a new turn's line; a line answered again is

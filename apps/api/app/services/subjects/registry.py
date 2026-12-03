@@ -157,7 +157,7 @@ class SubjectFollowups(Protocol):
     ) -> str | None:
         """The problem whose card draws what the line asks to see, read in the pool.
         ``referent``: the earlier message a model read as the "it" the line asks to see
-        (``chat.referent_read``), when the turn read one. ``asked``: the turn's read says
+        (``chat.decision.referent_read``), when the turn read one. ``asked``: the turn's read says
         the line asks to see it, whatever its words ("can u show me a picture")."""
         ...
 
@@ -166,7 +166,7 @@ class SubjectFollowups(Protocol):
     ) -> str | None:
         """``problem`` with each change ``(given, new)`` put in place: ``new`` the value a
         line changes it to ("what if it took 10 s?" is "10 s"), ``given`` which, as a model
-        read it (``chat.posed_read``), each found in the problem as stated. None when the
+        read it (``chat.decision.posed_read``), each found in the problem as stated. None when the
         subject cannot put every one in place exactly. Read in the pool."""
         ...
 

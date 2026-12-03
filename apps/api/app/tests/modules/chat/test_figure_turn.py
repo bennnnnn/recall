@@ -19,8 +19,8 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat import figure_turn
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize_passes import FINALIZE_PASSES, FinalizeState
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
@@ -311,7 +311,7 @@ async def test_draw_it_reads_the_problem_and_its_follow_ups_not_the_older_chat(
     """The owner's chat (2026-11-20): vectors, then a rectangle, "Find the diagonal", "Draw
     it". Read beside the vectors, "Draw it" drew nothing and the reply said it could not.
     The referent read names the rectangle; the figure reads it and the follow-up since."""
-    from app.modules.chat import referent_read
+    from app.modules.chat.decision import referent_read
 
     async def named(*_: Any, **__: Any) -> referent_read.Referent:
         return referent_read.Referent(_RECTANGLE)
@@ -330,7 +330,7 @@ async def test_draw_it_reads_the_problem_and_its_follow_ups_not_the_older_chat(
 async def test_a_follow_up_reads_the_problem_it_continues(
     figure: _Figure, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from app.modules.chat import referent_read
+    from app.modules.chat.decision import referent_read
 
     async def continued(*_: Any) -> str:
         return f"{_RECTANGLE} Find the diagonal"
@@ -541,7 +541,7 @@ async def test_a_request_to_see_a_molecule_no_solve_drew_is_drawn_asked(
     """ "can u show me a picture" after a mass of KClO3: no solve draws on the follow-up, so
     chemistry's figure draws the compound the chat is about, asked (QA round, 2026-11-22:
     "I couldn't draw this molecule." on 15 of 18 such requests)."""
-    from app.modules.chat import referent_read
+    from app.modules.chat.decision import referent_read
 
     async def named(*_: Any, **__: Any) -> referent_read.Referent:
         return referent_read.Referent(_KCLO3)
@@ -822,7 +822,7 @@ async def test_a_picture_of_the_chat_s_problem_that_names_nothing_is_left_out(
     """ "can u show me a picture" after 7 notebooks at $2 each got a bare rectangle (QA
     round, 2026-11-22): asked by the read alone, a figure of a problem that states numbers
     must name something of it."""
-    from app.modules.chat import referent_read
+    from app.modules.chat.decision import referent_read
 
     async def named(*_: Any, **__: Any) -> referent_read.Referent:
         return referent_read.Referent(problem)

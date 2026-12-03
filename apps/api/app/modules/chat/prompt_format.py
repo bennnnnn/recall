@@ -659,7 +659,7 @@ def layout_is_open(
 
 def without_confirmation_hints(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """The prompt without the word rules' yes hints: the turn's read says the message is no
-    yes to an offer (``chat.decided_turn``)."""
+    yes to an offer (``chat.decision.decided_turn``)."""
     hints = (CONFIRM_FOLLOW_THROUGH_HINT, CONFIRMED_HINT)
     out: list[dict[str, Any]] = []
     for message in messages:

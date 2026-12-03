@@ -20,7 +20,14 @@ import re
 from app.services.glyphs import TO_SUPERSCRIPT
 from app.services.rounding_rule import number_parts
 from app.services.school_rounding import round_figures, trim_zeros
-from app.services.unit_text import LENGTH_UNITS, MASS_UNITS, TIME_UNITS
+from app.services.unit_text import (
+    CELSIUS_TEX,
+    DEGREE_TEX,
+    LENGTH_UNITS,
+    MASS_UNITS,
+    PERCENT_TEX,
+    TIME_UNITS,
+)
 
 # Figures a worked value and the answer agree to (``working_steps``); an answer itself is
 # written by the rule (``figures=None``).
@@ -129,10 +136,10 @@ _SPELLED = {
 # Solver unit spellings with a symbol of their own.
 _PLAIN_SYMBOLS = {"deg": "°", "ohm": "Ω", "degC": "°C", "D": "D", "%": "%", "": ""}
 _LATEX_SYMBOLS = {
-    "deg": r"^\circ",
+    "deg": DEGREE_TEX,
     "ohm": r"\,\Omega",
-    "degC": r"\,^\circ\mathrm{C}",
-    "%": r"\,\%",
+    "degC": CELSIUS_TEX,
+    "%": PERCENT_TEX,
     "": "",
 }
 _POWER = re.compile(r"\^\{?(-?\d+)\}?")

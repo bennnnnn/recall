@@ -9,6 +9,7 @@ from uuid import uuid4
 
 import pytest
 
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ReplyDrawing
 from app.modules.chat.owed_picture import (
     held_to_the_ask,
@@ -19,7 +20,6 @@ from app.modules.chat.owed_picture import (
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep import StreamContext
 
 _FLOWCHART = "```mermaid\nflowchart LR\n  A[Small piston] --> B[Large piston]\n```"

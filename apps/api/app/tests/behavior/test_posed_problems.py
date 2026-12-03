@@ -1,4 +1,4 @@
-"""A problem the assistant posed is solved as the same problem typed (``chat.posed_read``).
+"""A problem the assistant posed is solved as the same problem typed (``chat.decision.posed_read``).
 
 The owner's chat (2026-11-10): typed, "A car travels 120 meters in 20 seconds. What is its
 speed?" got the physics solver's Given / Required / formula / substitution and a verified
@@ -163,7 +163,7 @@ async def test_a_line_the_turn_answers_without_the_read_makes_no_model_call(
     reply. It now runs only where it decides the turn."""
     from unittest.mock import AsyncMock, patch
 
-    from app.modules.chat import posed_read
+    from app.modules.chat.decision import posed_read
 
     model = AsyncMock(return_value=None)
     with patch.object(posed_read, "pick_posed", model):
@@ -177,7 +177,7 @@ async def test_do_it_after_a_posed_problem_makes_the_model_call(
 ) -> None:
     from unittest.mock import AsyncMock, patch
 
-    from app.modules.chat import posed_read
+    from app.modules.chat.decision import posed_read
 
     model = AsyncMock(return_value=None)
     with patch.object(posed_read, "pick_posed", model):
@@ -613,7 +613,7 @@ def test_a_word_the_problem_only_shares_a_stem_with_is_a_new_setup(line: str, pr
 def test_a_change_read_in_either_scientific_spelling_is_taken(new: str) -> None:
     """A read that copies "2 x 10^-6 C" as the line writes it, or folds it to "2e-6 C", is
     one change of the 2.0 C (Gemini, PR #2482): both readers fold scientific notation."""
-    from app.modules.chat.posed_read import _line_value
+    from app.modules.chat.decision.posed_read import _line_value
 
     line = "Repeat the calculation taking the charges as 3.0 pC and 2 × 10⁻⁶ C."
     assert _line_value(line, new) == new

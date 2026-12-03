@@ -18,7 +18,8 @@ import pytest
 
 from app.core.config import Settings
 from app.exceptions import QuotaExceededError
-from app.modules.chat import turn_decision, turn_load
+from app.modules.chat import turn_load
+from app.modules.chat.decision import turn_decision
 from app.modules.chat.transport import stream_entry
 from app.modules.conversation import chats_repository, messages_repository
 from app.services import quota as quota_service

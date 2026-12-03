@@ -25,7 +25,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from app.modules.chat.turn_decision import TurnDecision
+    from app.modules.chat.decision.turn_decision import TurnDecision
 
 # The effort of a question an ordinary reply answers: one the read calls hard keeps the full
 # rules, as its thinking does.

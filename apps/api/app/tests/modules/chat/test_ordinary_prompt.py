@@ -11,7 +11,8 @@ from uuid import uuid4
 import pytest
 
 from app.models.orm import User
-from app.modules.chat.decided_turn import decide_from_the_read
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt, is_ordinary
 from app.modules.chat.prompt_constants import (
     CLARIFICATION_HINT,
@@ -35,7 +36,6 @@ from app.modules.chat.prompt_constants.privacy import (
     PRIVACY_CONTEXT_HINT,
 )
 from app.modules.chat.prompt_format import _style_format_hints
-from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep.context import RegenerateBackup, StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings

@@ -1,4 +1,4 @@
-"""The problem "do it" means, the assistant's too: a fast model's read (``chat.posed_read``)."""
+"""The problem "do it" means, the assistant's too: a fast model's read (``chat.decision.posed_read``)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import posed_read
-from app.modules.chat.posed_read import Posed, PosedChange, PosedPick, read_posed
+from app.modules.chat.decision import posed_read
+from app.modules.chat.decision.posed_read import Posed, PosedChange, PosedPick, read_posed
 
 # The read asks the subject of the exchange before it in the SymPy pool.
 pytestmark = pytest.mark.usefixtures("thread_sympy_executor")

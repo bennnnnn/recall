@@ -1,4 +1,4 @@
-"""What "it" is: a fast model's pick of an earlier message (``chat.referent_read``)."""
+"""What "it" is: a fast model's pick of an earlier message (``chat.decision.referent_read``)."""
 
 from __future__ import annotations
 
@@ -10,8 +10,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import referent_read
-from app.modules.chat.referent_read import (
+from app.modules.chat.decision import referent_read
+from app.modules.chat.decision.referent_read import (
     ContinuationPick,
     Referent,
     ReferentPick,

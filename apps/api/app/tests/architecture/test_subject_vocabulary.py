@@ -1,7 +1,7 @@
 """The subjects are named in one place: a new subject (biology) is added there and nowhere else.
 
 The registered subjects are ``services.solving.SubjectName``; the turn's read calls maths
-"maths", and its map to the registry's names is ``chat.decider_read.READ_SUBJECTS``. Every
+"maths", and its map to the registry's names is ``chat.decision.decider_read.READ_SUBJECTS``. Every
 other set of the school subjects is built from one of the two (``get_args(SubjectName)``,
 ``frozenset(READ_SUBJECTS)``), so a subject added to them reaches each. A literal that lists
 every subject again, or maps "maths" to "math" again, is a copy a new subject would miss.
@@ -24,8 +24,8 @@ _READ_WORDS = _SUBJECT_WORDS | {"everyday", "money", "code"}
 _OWNERS = frozenset(
     {
         ("services/solving.py", "SubjectName"),
-        ("modules/chat/decider_read.py", "READ_SUBJECTS"),
-        ("modules/chat/turn_decision.py", "Subject"),
+        ("modules/chat/decision/decider_read.py", "READ_SUBJECTS"),
+        ("modules/chat/decision/turn_decision.py", "Subject"),
         # The order subjects are asked to show a line, each named once by its own test.
         ("services/subjects/dispatch.py", "SHOWING"),
     }

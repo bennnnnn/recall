@@ -1,7 +1,7 @@
 """A photo or picture asked of "it", when a model read "it" as a curve, a shape or a scene.
 
 Live (2026-11-09): "show it" after sin(x) searched photos for "it". The turn's read
-(``chat.referent_read``) names the earlier message; when its subject draws it, no photo is
+(``chat.decision.referent_read``) names the earlier message; when its subject draws it, no photo is
 searched and no picture generated. Everything else keeps main's context: the photo resolver
 reads the whole chat, and a picture of "it" takes the subject the chat last asked to draw.
 """
@@ -15,8 +15,8 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat import referent_read
-from app.modules.chat.referent_read import ReferentPick
+from app.modules.chat.decision import referent_read
+from app.modules.chat.decision.referent_read import ReferentPick
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep.followups import SubjectFollowup, resolve_subject_followup
 from app.modules.images.gen_intent_thread import extract_image_gen_prompt_from_thread

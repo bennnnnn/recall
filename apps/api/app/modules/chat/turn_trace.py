@@ -66,7 +66,7 @@ class TurnTrace:
     passes_changed: list[tuple[str, int]] = field(default_factory=list)
     passes_failed: list[str] = field(default_factory=list)
     # Who decided the lane and the thinking, and what the turn's read said
-    # (``chat.decided_turn``): "read" or "rules", then subject, effort, picture, follow.
+    # (``chat.decision.decided_turn``): "read" or "rules", then subject, effort, picture, follow.
     decision: dict[str, str | None] | None = None
     emitted: bool = False
 
@@ -153,7 +153,7 @@ def note_plan(trace: TurnTrace, kinds: Iterable[str], reason: str | None = None)
 @_quietly
 def note_decision(trace: TurnTrace, decided_by: str, **fields: str | None) -> None:
     """Who decided the turn's lane and thinking ("read" or "rules"), and the read's answer
-    for each field it gave (``chat.decided_turn``)."""
+    for each field it gave (``chat.decision.decided_turn``)."""
     trace.decision = {
         "decided_by": _token(decided_by),
         **{name: _token(value) for name, value in fields.items()},
