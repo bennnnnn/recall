@@ -71,7 +71,9 @@ def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
         return None
     if _MID_SENTENCE.search(owner.string.rstrip()) and not indented.group("body").startswith("$"):
         return None
-    if _width(indented.group("indent")) <= _width(owner.group("indent")):
+    depth = _width(indented.group("indent")) - _width(owner.group("indent"))
+    # Four or more past the member column is code ("1. Run this:" then "        npm install").
+    if depth <= 0 or depth >= len(_member_indent(owner)) - _width(owner.group("indent")) + 4:
         return None
     return f"{_member_indent(owner)}- {indented.group('body')}"
 
@@ -82,10 +84,14 @@ def _typeset(line: str) -> bool:
 
 
 def _formula_block(lines: list[str], start: int, display: list[bool]) -> int:
-    """The end of the indented block at ``start`` when every line holds typeset maths."""
+    """The end of the indented block at ``start`` when every line holds typeset maths. The
+    text's last line counts when a line above it in the block does: while a reply streams it
+    is the line still being written ("    into: $mg\\cos"), and the block must not flip back to
+    code until its dollar closes."""
     end = start
     while end < len(lines) and lines[end].strip() and _CODE_INDENT.match(lines[end]):
-        if display[end] or not _typeset(lines[end]):
+        last = end == len(lines) - 1 and end > start
+        if display[end] or not (_typeset(lines[end]) or last):
             return start
         end += 1
     return end
@@ -98,7 +104,8 @@ def _nest(prose: str) -> str:
     # The item the lines just above belong to, while no blank line has come between.
     owner: re.Match[str] | None = None
     # The line above is blank, and the text before it a paragraph or a heading, not a list.
-    under_paragraph = False
+    # The text's start counts: a streaming tail starts at the block, its paragraph above it.
+    under_paragraph = True
     # A fence indented under a list item ("    ```bash"): its lines are its own.
     inner: FenceMarker | None = None
     index = 0
@@ -127,7 +134,7 @@ def _nest(prose: str) -> str:
             continue
         end = _formula_block(lines, index, display) if under_paragraph else index
         if end > index:
-            out.extend(f"- {row.strip()}" for row in lines[index:end])
+            out.extend(f"- {row.lstrip()}" for row in lines[index:end])
             index = end
             under_paragraph = False
             continue

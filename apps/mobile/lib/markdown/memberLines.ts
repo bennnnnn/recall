@@ -57,14 +57,20 @@ function member(line: string, above: string, owner: Item | null): string | null 
   if (indented == null || NOT_A_MEMBER.test(indented[2]!)) return null;
   if (hardBreak(line) || hardBreak(above)) return null;
   if (MID_SENTENCE.test(owner.line.trimEnd()) && !indented[2]!.startsWith("$")) return null;
-  if (width(indented[1]!) <= width(owner.indent)) return null;
+  const depth = width(indented[1]!) - width(owner.indent);
+  // Four or more past the member column is code ("1. Run this:" then "        npm install").
+  if (depth <= 0 || depth >= memberIndent(owner).length - width(owner.indent) + 4) return null;
   return `${memberIndent(owner)}- ${indented[2]!}`;
 }
 
+/** The end of the indented block at `start` when every line holds typeset maths. The text's
+ * last line counts when a line above it in the block does: while streaming it is the line still
+ * being written, and the block must not flip back to code until its dollar closes. */
 function formulaBlock(lines: string[], start: number, display: boolean[]): number {
   let end = start;
   while (end < lines.length && lines[end]!.trim() && CODE_INDENT.test(lines[end]!)) {
-    if (display[end] || !typeset(lines[end]!)) return start;
+    const last = end === lines.length - 1 && end > start;
+    if (display[end] || !(typeset(lines[end]!) || last)) return start;
     end += 1;
   }
   return end;
@@ -75,7 +81,8 @@ function nest(prose: string): string {
   const display = displayMathLines(lines);
   const out: string[] = [];
   let owner: Item | null = null;
-  let underParagraph = false;
+  // The text's start counts: a streaming tail starts at the block, its paragraph above it.
+  let underParagraph = true;
   // A fence indented under a list item ("    ```bash"): its lines are its own.
   let inner: OpenFence | null = null;
   let index = 0;
@@ -105,7 +112,7 @@ function nest(prose: string): string {
     }
     const end = underParagraph ? formulaBlock(lines, index, display) : index;
     if (end > index) {
-      for (const row of lines.slice(index, end)) out.push(`- ${row.trim()}`);
+      for (const row of lines.slice(index, end)) out.push(`- ${row.trimStart()}`);
       index = end;
       underParagraph = false;
       continue;
