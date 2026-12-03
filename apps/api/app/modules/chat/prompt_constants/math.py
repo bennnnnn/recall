@@ -21,7 +21,7 @@ MATH_FENCE_SAFETY_HINT = (
 # (leo#22, #23). A sum written out is one a reader, and the model, can check. In the first
 # system message, so every model reads it on every turn.
 EVERYDAY_SUMS_RULE = (
-    "An everyday sum the app has not worked (a budget, a bill; not homework or a ```worked "
-    "block) shows each step as arithmetic with the chat's exact figures (1,650 + 650 = "
+    "An everyday sum the app has not worked (a budget, a bill; not homework or a worked "
+    "solution) shows each step as arithmetic with the chat's exact figures (1,650 + 650 = "
     "2,300), every total checked against its parts."
 )

@@ -188,7 +188,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then everyday sums written out as lines of arithmetic with the chat's figures, each total checked against its parts (EVERYDAY_SUMS_RULE; daniel#13, #123, #138, leo#22, 2026-12-03).
 _RULES = 254
 _RULE_GRAMS = 20323
-_RULE_GRAMS_SHA = "537384d187621b76"
+_RULE_GRAMS_SHA = "208544c685cadb77"
 
 
 def _rules() -> list[str]:
