@@ -35,12 +35,12 @@ logger = logging.getLogger(__name__)
 
 MemoryLoadStatus = Literal["ok", "partial", "unavailable"]
 # "query": facts near this question (the default). "profile": those plus the profile
-# document, for "what's my job?" and career asks. "self": everything, for "what do
-# you know about me". "work": the stack and what the user builds. "ambient": a turn that
-# names nothing personal ("what job do I do again"), which reads no query embed on its
-# first token: a small store whole, of a large one who the user is (the profile
-# document). Every scope but "work" reads a small store whole
-# (``selection.select_whole_store``).
+# document, for "what's my job?" and career asks. "self": every fact, on its own budget
+# (``memory_self_max_chars``), for "what do you know about me". "work": the stack and what
+# the user builds. "ambient": a turn that names nothing personal ("what job do I do
+# again"), which reads no query embed on its first token: a small store whole, of a large
+# one who the user is (the profile document). Every scope but "work" reads a small store
+# whole (``selection.select_whole_store``).
 MemoryScope = Literal["query", "profile", "self", "work", "ambient"]
 # The cached whole-store block of a store too large to read whole.
 _TOO_LARGE = "\x00too-large"
@@ -319,7 +319,19 @@ async def _scoped_block(
     # theirs, and they asked (live QA, 2026-11-22: the peanut allergy was left out). With
     # Include sensitive topics off, only the private facts they asked Recall to keep.
     exclude_sensitive = exclude_sensitive and scope != "self"
-    if scope == "self" or not (query_text and settings.semantic_memory_enabled):
+    if scope == "self":
+        # Every fact, on a budget of its own: the question asks for all of them.
+        return await _cached_block(
+            session,
+            user,
+            settings,
+            suffix="s",
+            exclude_sensitive=exclude_sensitive,
+            report=report,
+            select=lambda rows: selection.select_every_fact(rows, settings, profile_name=user.name),
+            max_chars=settings.memory_self_max_chars,
+        )
+    if not (query_text and settings.semantic_memory_enabled):
         return await _cached_block(
             session,
             user,
@@ -493,8 +505,10 @@ async def _cached_block(
     exclude_sensitive: bool,
     report: MemoryLoadReport,
     select: Callable[[list[Memory]], list[Memory]] | None,
+    max_chars: int | None = None,
 ) -> str:
-    """A block that does not depend on the question: everything, or the work scope."""
+    """A block that does not depend on the question: everything, or the work scope.
+    ``max_chars``: its budget, the prompt's usual one when None."""
     redis = get_redis_client()
     key = cache.memory_block_key(user.id)
     cache_key = f"{key}:{suffix}" if suffix else key
@@ -525,7 +539,8 @@ async def _cached_block(
             report.degrade("unavailable")
             memories = []
     memories = filter_surface_memories(memories, exclude_sensitive=exclude_sensitive)
-    block = selection.format_memory_block(memories, max_chars=settings.memory_inject_max_chars)
+    budget = settings.memory_inject_max_chars if max_chars is None else max_chars
+    block = selection.format_memory_block(memories, max_chars=budget)
     # No generation read (Redis failed) means nothing to tie the block to: not cached.
     if report.status == "ok" and generation is not None:
         try:

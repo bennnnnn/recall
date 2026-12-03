@@ -183,9 +183,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
 # then a check before its verdict (CHECK_BEFORE_VERDICT, DOUBTED_CLAIM, CHECKED_ANSWER_RECORDS; aisha#6, #134, #151, leo#41, 2026-12-03).
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
+# then the broad self answer working nothing out from a fact and saying what is not saved
+# (BROAD_SELF_ANSWER_HINT; maya#130, 2026-12-03).
 _RULES = 251
-_RULE_GRAMS = 20206
-_RULE_GRAMS_SHA = "1f373d4b8060ea72"
+_RULE_GRAMS = 20237
+_RULE_GRAMS_SHA = "c2f14ef45fdde53f"
 
 
 def _rules() -> list[str]:

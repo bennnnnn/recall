@@ -488,7 +488,7 @@ async def build_prompt_messages(
         slim=plan.slim,
         recall_memory=plan.load_memory or plan.recalls_shared_past,
         advice_memory=advice_memory,
-        minimal_personal_context=minimal_personal_context,
+        minimal_personal_context=minimal_personal_context or blocks.about_self,
         prompt_location=prompt_location,
         summary=summary,
         memory_block=blocks.memory_block,

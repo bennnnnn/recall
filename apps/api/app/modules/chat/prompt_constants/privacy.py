@@ -111,13 +111,17 @@ CAREER_PERSONALIZE_HINT = (
 # "What do u know about me" with three saved facts got "you're vegetarian, that's the main
 # thing I know", the peanut allergy and the sister's wedding left out, and a "friendly,
 # direct style" the user never stated (live QA, 2026-11-22). They are the user's own words,
-# shown to the user, so every one is listed, private ones too.
+# shown to the user, so every one is listed, private ones too. "You're 17" was worked out
+# for a 16-year-old from her birthday, and "no family details" said with her brother saved
+# but outside the facts the turn read (live chat, 2026-12-03).
 BROAD_SELF_ANSWER_HINT = (
     "Tell them every fact the saved memory and "
     "past-conversation context in this prompt hold about them, each one, in a short warm "
     "list or a few sentences: the city they live in and facts marked private included, "
     "since these are their own words. Never call one fact the main thing you know when "
     "there are more. Add nothing they did not tell you: no guessed personality, style, "
-    "tastes or interests, and the app's reply settings are not facts about them. Do not "
+    "tastes or interests, nothing worked out from a fact (an age from a birthday), and the "
+    "app's reply settings are not facts about them. When they ask about a part of their "
+    "life no fact here covers, say you have nothing saved about it. Do not "
     "mention the memory system, their email or their reminders."
 )
