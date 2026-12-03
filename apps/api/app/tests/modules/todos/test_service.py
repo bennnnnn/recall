@@ -17,7 +17,7 @@ from app.modules.todos.prompt_context import (
 )
 from app.modules.todos.prompt_hint import TODO_HINT
 from app.modules.todos.schemas import TodoCreate, TodoUpdate
-from app.tests.fakes import FakeSessionCM, fake_session
+from app.tests.fakes import FakeSessionCM, fake_session, make_user
 
 
 def _session_local_side_effect(session: AsyncMock):
@@ -405,9 +405,7 @@ async def test_an_empty_list_is_said_to_be_empty():
     """maya#33, aisha#43 (2026-12-03): the hint alone, with no list under it, was answered
     "I can't see your To-do list"; the loaded list says it is empty."""
     session = fake_session()
-    user = MagicMock()
-    user.id = uuid4()
-    user.timezone = "UTC"
+    user = make_user(timezone="UTC")
     with patch.object(todos_repo, "list_for_user", AsyncMock(return_value=[])):
         section = await todos_service.build_todos_system_section(
             session, user, Settings(), query_text="oh ok. whats on my to do list rn"

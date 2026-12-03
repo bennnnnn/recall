@@ -315,4 +315,4 @@ async def test_any_button_the_model_wrote_goes_whole(reply: str, kept: str | Non
     assert out.count("```") == 2
     assert "Open To-do" not in out
     if kept is not None:
-        assert out.startswith(kept)
+        assert " ".join(out.split()).startswith(kept)

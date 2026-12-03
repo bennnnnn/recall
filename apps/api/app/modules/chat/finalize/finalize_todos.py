@@ -89,28 +89,34 @@ def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
     return True
 
 
-# What is left of a ```todo_link fence once its closed ones are gone: one opened mid-line or
-# closed on its own line ("Tap ```todo_link``` to open it"), the line it closes on, and the
-# stray fence the close-fences pass added at the reply's end after a broken one.
-_BROKEN_BUTTON = re.compile(
-    rf"[ \t]*```{_TODO_LINK}(?:[ \t]*```)?[ \t]*\n?(?:[ \t]*```[ \t]*(?:\n|$))?(?:\s*```\s*$)?"
-)
-
-
-def _gap(match: re.Match[str]) -> str:
-    """A removed fence leaves a line break where it held one, else a space."""
-    return "\n" if "\n" in match.group(0) else " "
-
-
 def _with_one_button(text: str) -> str:
     """The reply with the model's ```todo_link fences, whole or broken, as one button at its
-    end on lines of its own; a reply without one as it was."""
-    if f"```{_TODO_LINK}" not in text:
+    end on lines of its own; a reply without one as it was. A closed one goes whole; a broken
+    one's opener goes, mid-line ("…the allergy referral. ```todo_link") or closed on its own
+    line ("Tap ```todo_link``` to open it"), and so do the empty fences its closers leave."""
+    opener = f"```{_TODO_LINK}"
+    if opener not in text:
         return text
-    kept = _BROKEN_BUTTON.sub(_gap, strip_closed_fences(text, _TODO_LINK))
+    kept = strip_closed_fences(text, _TODO_LINK)
+    kept = kept.replace(f"{opener}```", " ").replace(opener, "\n")
+    kept = _without_empty_fences(kept)
     kept = re.sub(r"\n{3,}", "\n\n", kept).strip()
-    button = f"```{_TODO_LINK}\n```"
+    button = f"{opener}\n```"
     return f"{kept}\n\n{button}" if kept else button
+
+
+def _without_empty_fences(text: str) -> str:
+    """``text`` without the fences that name nothing and hold nothing: the closers of a
+    broken button, read as a fence of their own."""
+    pieces: list[str] = []
+    cursor = 0
+    for fence in iter_fences(text):
+        if fence.lang or text[fence.body_start : fence.body_end].strip():
+            continue
+        pieces.append(text[cursor : fence.start])
+        cursor = fence.end
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
 def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
