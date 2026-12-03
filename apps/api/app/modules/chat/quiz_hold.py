@@ -51,7 +51,7 @@ _ABOUT_THE_CARD = re.compile(
 # An option that names others: it has its place among them. Said in the app's languages.
 _NAMES_OTHERS = re.compile(
     r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|\babove\b|"
-    r"\b(?:[A-H] and [A-H]|[A-H] or [A-H])\b|anteriores|ci-dessus|précédent|acima|"
+    r"\b[A-H] (?:and|or|y|o|et|ou|e|и|или|ve|veya) [A-H]\b|anteriores|ci-dessus|précédent|acima|"
     r"выше|перечисленн|yukarıdaki|hepsi|hiçbiri|उपरोक्त|ከላይ",
     re.IGNORECASE,
 )
@@ -60,6 +60,9 @@ _BY_LETTER = re.compile(
     r"\b(?:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|\([A-H]\)|\b[A-H]\)",
     re.IGNORECASE,
 )
+# A capital A to H standing alone, in any language ("la A", "вариант B"): an
+# article "A" before a word is none ("A gas has…").
+_LONE_LETTER = re.compile(r"(?<![\w'’])(?:[B-H]|A(?!\s+\w))(?![\w'’])")
 # A label that counts: "Exercise 2", "Question 10", "Ejercicio 3"; not "Question 1 of 3",
 # "Question 1/3", "Exercise 1.2" or "Q1".
 _COUNTED = re.compile(r"^(?P<stem>[^\d\s]+(?: [^\d\s]+)*)(?P<space>\s)(?P<number>\d{1,3})$")
@@ -102,31 +105,67 @@ def _options(card: dict[str, Any]) -> list[str] | None:
     return options
 
 
+def _settled_working(explanation: str) -> str:
+    """The explanation before its first second thought or word about the card."""
+    before = DOUBT.split(explanation, maxsplit=1)[0]
+    return _ABOUT_THE_CARD.split(before, maxsplit=1)[0].strip().rstrip(",;:(")
+
+
+def _names(working: str, options: list[str]) -> set[int]:
+    """The options whose values the working writes."""
+    return {
+        index for index in range(len(options)) if reached_option(working, [options[index]]) == 0
+    }
+
+
+def _second_thought_moves(explanation: str, options: list[str], key: int) -> bool:
+    """The explanation thinks aloud and its thought changes the answer: the working before it
+    reaches no key, or what follows it reaches another option. "Let's double-check: 2(3) + 1
+    = 7" after "x = 3" confirms, and teaches (review of #2745); talk of the card's own
+    options or index is never teaching."""
+    if _ABOUT_THE_CARD.search(explanation):
+        return True
+    if not DOUBT.search(explanation):
+        return False
+    before = _settled_working(explanation)
+    after = DOUBT.split(explanation, maxsplit=1)[1]
+    return reached_option(before, options) != key or reached_option(after, options) not in (
+        None,
+        key,
+    )
+
+
 def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | None:
     """The card as it may be shown, or None when it goes (the module docstring)."""
     options = _options(card)
     explanation = card.get("explanation")
     if options is None or not isinstance(explanation, str):
         return card
+    key = card["answer"]
     doubts = thinks_aloud(explanation)
     if verdict is None:
-        return None if doubts or working_misses(card) else card
+        moved = _second_thought_moves(explanation, options, key)
+        return None if moved or working_misses(card) else card
     right = verdict.right
     if right is None:
         return None
-    if right == card["answer"] and not doubts:
+    if right == key and not doubts:
         return card
-    # Its working, its second thoughts cut, reaching the server's option moves the key there.
-    before = DOUBT.split(explanation, maxsplit=1)[0]
-    before = _ABOUT_THE_CARD.split(before, maxsplit=1)[0].strip().rstrip(",;:(")
-    reached = reached_option(before, options) if before else None
-    if reached == right:
+    # Working (an equation, its second thoughts cut) that writes the server's option and no
+    # other moves the key there; a sentence the repair wrote ("The answer is 17.6 g.") is no
+    # working, nor one naming each root of the question ("the roots are 4 and 3": the
+    # larger?), nor one naming its pick by letter, which a move would contradict.
+    before = _settled_working(explanation)
+    named = _names(before, options) if "=" in before else set()
+    if named == {right} and not _BY_LETTER.search(before):
         return {**card, "answer": right, "explanation": before}
-    if reached == card["answer"] and not doubts:
+    if named == {key} and not doubts:
         # Working that reaches its own key, against a solver's reading of the question that
         # reaches another option: two readings, and the server's value is never stamped
         # over working it contradicts. The card stands as written.
         return card
+    if len(named) > 1 and not doubts:
+        return card  # working that names several options settles nothing: as written
     return None
 
 
@@ -136,7 +175,8 @@ def shuffled(card: dict[str, Any]) -> dict[str, Any]:
     if options is None or len(options) < 3:
         return card
     words = " ".join([str(card.get("question", "")), str(card.get("explanation", ""))])
-    if any(_NAMES_OTHERS.search(option) for option in options) or _BY_LETTER.search(words):
+    named = _BY_LETTER.search(words) or _LONE_LETTER.search(str(card.get("explanation", "")))
+    if any(_NAMES_OTHERS.search(option) for option in options) or named:
         return card
     seed = hashlib.sha256(json.dumps([card.get("question"), options]).encode()).digest()
     order = list(range(len(options)))

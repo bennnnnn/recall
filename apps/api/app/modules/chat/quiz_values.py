@@ -38,11 +38,14 @@ _ONE_LETTER_UNITS = frozenset("msgKAVNJWCFHLTh%°Ω")
 _GOES_ON = re.compile(r"[-+*/^=×÷−\d]")
 # TeX's names for the letters units use.
 _TEX_LETTERS = {"^\\circ": "°", "\\circ": "°", "\\Omega": "Ω", "\\mu": "µ", "\\%": "%"}
-_NUMBER = re.compile(r"(?<![\w.])[-−]?\d+(?:\.\d+)?(?![\w.]*\d)")
+_NUMBER = re.compile(r"(?<![\w.])[-−]?\d+(?:\.\d+)?(?!\w)")
 # A number written to decimal places: one a value may be rounded to. A whole number is
 # exact: 3 is no rounding of √14 - 1 (2.74), the root a card keyed x = 3 missed.
-_DECIMAL = re.compile(r"-?\d+\.\d+")
-_WHOLE = re.compile(r"-?\d+")
+_DECIMAL = re.compile(r"[-+]?\d+\.\d+")
+_WHOLE = re.compile(r"[-+]?\d+")
+# A measured value this close to an option, held by none, may be that option written to fewer
+# figures: no verdict, never a dropped card.
+_NEAR = 0.02
 # Two values this close are one, whatever either is written to.
 _SAME = 1e-9
 
@@ -126,10 +129,11 @@ def _close(a: float, a_text: str, b: float, b_text: str, *, measured: bool = Fal
     whole ("m(H2O) = 54 g" is 53.6 g to two figures)."""
     if abs(a - b) <= _SAME * max(1.0, abs(a), abs(b)):
         return True
+    rounded_a = _DECIMAL.fullmatch(a_text) or (measured and _WHOLE.fullmatch(a_text))
     rounded_b = _DECIMAL.fullmatch(b_text) or (measured and _WHOLE.fullmatch(b_text))
     return bool(
-        (rounded_b and rounds_to(a, b_text))
-        or (_DECIMAL.fullmatch(a_text) and rounds_to(b, a_text))
+        (rounded_b and rounds_to(a, b_text.lstrip("+")))
+        or (rounded_a and rounds_to(b, a_text.lstrip("+")))
     )
 
 
@@ -205,11 +209,33 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     # ("54 g" beside 53.6 g and 54.1 g) is no verdict, never a dropped card.
     measured = bool(server.unit)
     holding = [i for i, value in enumerate(read) if same_value(value, server, measured=measured)]
-    if measured and len(holding) > 1:
-        return None
-    if not holding and any(same_value(value, _negated(server)) for value in read):
+    if len(holding) > 1:
+        return None  # "Simplify 6/8" beside 3/4 and 6/8: two right options are no verdict
+    if holding:
+        return Verdict(holding[0])
+    if measured and any(same_value(value, _negated(server)) for value in read):
         return None  # a sign the card and the solver write differently (-19.6 m/s, falling)
-    return Verdict(holding[0] if len(holding) == 1 else None)
+    if measured and any(_near(value, server) for value in read):
+        return None  # an option the solver's value may round to ("2.45 x 10^3 J")
+    if any(_within(value, server) for value in read):
+        return None  # the solver kept roots a condition drops ("x > 0")
+    return Verdict(None)
+
+
+def _near(option: Value, server: Value) -> bool:
+    return len(option.numbers) == len(server.numbers) == 1 and abs(
+        option.numbers[0] - server.numbers[0]
+    ) <= _NEAR * max(abs(option.numbers[0]), abs(server.numbers[0]))
+
+
+def _within(option: Value, server: Value) -> bool:
+    """Each of the option's numbers is one of the server's several."""
+    if len(server.numbers) <= len(option.numbers):
+        return False
+    return all(
+        any(abs(number - root) <= _SAME * max(1.0, abs(root)) for root in server.numbers)
+        for number in option.numbers
+    )
 
 
 def _negated(value: Value) -> Value:

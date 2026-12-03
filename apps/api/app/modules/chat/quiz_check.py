@@ -78,7 +78,10 @@ async def server_verdicts(
     cards: list[dict[str, Any] | None], settings: Settings
 ) -> list[Verdict | None]:
     """The server's word on each card, in order; None for a card it has none on in time."""
-    quiet = settings.model_copy(update={"math_llm_extract_enabled": False})
+    # No model reads beside the solvers: maths' extract, physics' cross-check reader.
+    quiet = settings.model_copy(
+        update={"math_llm_extract_enabled": False, "physics_cross_check_enabled": False}
+    )
     tasks: dict[int, asyncio.Task[Verdict | None]] = {}
     for index, card in enumerate(cards[:_MAX_SOLVED]):
         question = _question(card)

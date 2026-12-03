@@ -23,7 +23,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
-from app.modules.chat.quiz_values import read_value
+from app.modules.chat.quiz_values import Value, read_value
 from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -126,7 +126,16 @@ def working_misses(card: dict[str, Any]) -> bool:
     values = [read_value(option) for option in options]
     if any(read is None or len(read.numbers) != 1 or read.unit != unit for read in values):
         return False
-    return not any(read is not None and _close(value, read.written[0]) for read in values)
+    return not any(read is not None and _holds(value, read) for read in values)
+
+
+def _holds(value: float, read: Value) -> bool:
+    """An option's one value is the working's: rounded to its places when written as a
+    decimal, else equal ("1/4", "\\sqrt{14} - 1" are no decimal to round)."""
+    number, written = read.numbers[0], read.written[0]
+    if _OPTION_NUMBER.fullmatch(written):
+        return _close(value, written)
+    return abs(value - number) <= 1e-9 * max(1.0, abs(number))
 
 
 def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:

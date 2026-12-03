@@ -440,3 +440,73 @@ async def test_the_pass_holds_the_cards_in_the_reply_language() -> None:
 def test_a_card_whose_only_doubt_is_check_again_goes() -> None:
     card = {**_numbered(2), "explanation": "2 + 2 = 4... check again: 2 + 2 = 5."}
     assert judged(card, None) is None
+
+
+# Second review of #2745.
+
+
+def test_working_that_names_each_root_moves_no_key() -> None:
+    card = {
+        "question": "What is the larger root of $x^2 - 7x + 12 = 0$?",
+        "options": ["4", "3", "7", "12"],
+        "answer": 0,
+        "explanation": "(x - 4)(x - 3) = 0, so the roots are x = 4 and x = 3.",
+    }
+    assert judged(card, Verdict(1)) == card
+
+
+def test_options_with_no_decimal_are_held_by_value() -> None:
+    card = {
+        "question": "Two fair coins: the chance of two heads?",
+        "options": ["1/4", "1/2", "3/4"],
+        "answer": 0,
+        "explanation": "P = 1/2 × 1/2 = 0.25",
+    }
+    assert judged(card, None) == card
+
+
+@pytest.mark.parametrize(
+    ("canonical", "options"),
+    [
+        ("x = -2 \\text{ or } x = 3", ["x = 3", "x = -2", "x = 6", "x = 1"]),  # "where x > 0"
+        ("\\frac{3}{4}", ["3/4", "4/3", "6/8", "2/3"]),  # two options are the value
+        ("2450.25 J", ["2450 J", "1225 J", "4900 J", "99 J"]),  # the option to fewer figures
+        ("x = \\pm \\sqrt{2}", ["x = ±1.41", "x = ±2", "x = 1.41", "x = 2"]),
+    ],
+)
+def test_no_verdict_where_an_option_may_be_the_value(canonical: str, options: list[str]) -> None:
+    found = verdict(canonical, options)
+    assert found is None or found.right is not None
+
+
+def test_a_sign_only_slip_in_a_pure_number_is_still_wrong() -> None:
+    assert verdict("x = -3", ["x = 3", "x = 6", "x = -6", "x = 12"]) == Verdict(None)
+
+
+def test_a_repair_written_answer_is_no_working() -> None:
+    card = {**_IRON, "answer": 1, "explanation": "The answer is 17.6 g FeS."}
+    assert judged(card, Verdict(0)) is None
+
+
+def test_a_check_that_confirms_the_key_is_teaching() -> None:
+    card = {
+        "question": "Solve $2x + 1 = 7$",
+        "options": ["x = 3", "x = 4", "x = 2", "x = 6"],
+        "answer": 0,
+        "explanation": "2x = 6, so x = 3. Let's double-check: 2(3) + 1 = 7.",
+    }
+    assert judged(card, None) == card
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    ["La respuesta correcta es la A: 2+2=4.", "La bonne réponse est B.", "Правильный вариант C."],
+)
+def test_a_letter_in_any_language_keeps_the_order(explanation: str) -> None:
+    card = {**_numbered(2), "explanation": explanation}
+    assert shuffled(card) == card
+
+
+def test_an_article_a_is_no_letter() -> None:
+    card = {**_numbered(2), "explanation": "A sum of two twos is 4."}
+    assert shuffled(card) != card
