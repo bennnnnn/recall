@@ -354,8 +354,11 @@ records how each given was typed, and the solve formats every number from that r
   checked card keeps the data's figures unasked: 48.9 g/mol, never 48.94. A Celsius reading
   counts as its kelvin value (25 °C is 298 K, three figures), "1 atm" limits nothing, and
   the figures stay between two and four (`rounding_rule.graded_figures`,
-  `physics/data_precision.py`). A temperature said as a change ("rises by 6.5 °C") counts
-  its own figures where it stands alone, and none beside a reading it is added to.
+  `physics/data_precision.py`). In chemistry's own count of a model's card
+  (`card_figures.py`), a temperature said as a change in °C ("rises by 6.5 °C", "ΔT =
+  6.5 °C") counts its own figures when the question states no temperature reading, and
+  limits nothing when it does (it may be added to the reading, a sum that keeps places); a
+  change in K counts as written.
 - **The model's own card follows the same rule** on a chemistry turn, solved or not
   (`card_figures.py`, asked through the subject's `fence.card_precision`; chemistry round,
   2026-12-02: `14.30 g` from `10.0 g` of iron, `250.23 g` from `2.5 mol`). Its precision is

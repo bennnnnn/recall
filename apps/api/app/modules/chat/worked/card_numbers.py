@@ -1,7 +1,7 @@
 # ruff: noqa: RUF001, RUF002, RUF003 -- the module reads × and − as a card writes them.
 """Every answer card's number shown by the one rule (``services.stem.rounding_rule``), whoever
 wrote the card: a subject's solver, the worked layout, the formal check or the model; a
-chemistry solver's checked card is the exception (below).
+chemistry solver's checked card and a gas law's are the exceptions (below).
 
 A card that states plain values (``P = 109324.04\\,\\mathrm{Pa}``, ``x = 2 or x = -3``,
 ``1.09 \\times 10^{5}\\,\\mathrm{Pa}``) has each number written again by the rule, in the
@@ -17,6 +17,11 @@ rule chemistry textbooks teach (``chemistry.sig_figs``; owner, 2026-11-23); only
 the question asks for rounds them again here. The model's own unchecked card on a chemistry
 turn, solved or not, takes the same rule from its subject (``card_precision``): "14.30 g"
 from 10.0 g of iron is 14.3 g (chemistry round, 2026-12-02).
+
+A gas law is graded the same way whichever subject reads it (owner, 2026-12-03): physics'
+checked card of one keeps the data's figures its solve read (``graded_figures``), never more
+than the working above it knows, and a card in °C keeps the rule; the model's own card on a
+gas-law physics turn takes them from its subject (``card_precision``).
 """
 
 from __future__ import annotations
@@ -82,6 +87,8 @@ _BOLD_LINE = re.compile(r"\*\*[^*\n]+\*\*")
 ROUNDED_TO = re.compile(r"\\approx(?![A-Za-z])|≈")
 
 
+# A temperature in degrees Celsius or Fahrenheit, as a card's unit writes it.
+_CELSIUS_UNIT = re.compile(r"°\s*[CF]|\\circ|deg[CF]|celsius|fahrenheit", re.IGNORECASE)
 # A decimal comma between digits: "10,0 g", "25,0 °C".
 _DECIMAL_COMMA = re.compile(r"\d,\d(?!\d{2})")
 # How the model's own card of a value (its decimal places, its unit) rounds on the turn's
@@ -185,8 +192,9 @@ def card_numbers(
                 not ruled and not _known_to(body, above, precision)
             ):
                 continue
-        if checked is not None and VERIFIED_ANSWER_MARKER in answer_header_and_value(body)[0]:
-            shown = _shown(body, above, checked, model=False)
+        graded = _graded(body, above, checked) if checked is not None else None
+        if graded is not None:
+            shown = _shown(body, above, graded, model=False)
             if shown is not None and shown != body:
                 changes.append((fence.body_start, fence.body_end, shown))
             continue
@@ -206,6 +214,26 @@ def card_numbers(
     for start, end, body in reversed(changes):
         text = text[:start] + body + text[end:]
     return text
+
+
+def _graded(body: str, above: str, checked: Precision) -> Precision | None:
+    """The data's figures for a checked card, never more than its working or the card itself
+    knows (a card of 0.81 under no unrounded working is no 0.810); None for a card it leaves
+    to the rule: the model's own, or a temperature in Celsius, a reading moved by a change
+    whose figures are its places (review of #2743; chemistry's rule leaves one too)."""
+    headers, _value = answer_header_and_value(body)
+    read = read_verified_value(body)
+    if VERIFIED_ANSWER_MARKER not in headers or read is None:
+        return None
+    numbers = [number for number in read.numbers if number.places is not None]
+    if not numbers or any(_CELSIUS_UNIT.search(number.unit or "") for number in numbers):
+        return None
+    each = _unrounded_each(numbers, above)
+    figures = min(
+        _no_padding(checked, worked or number).figures
+        for number, worked in zip(numbers, each, strict=True)
+    )
+    return replace(checked, figures=max(figures, 1))
 
 
 def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
@@ -360,9 +388,9 @@ def _shown(
     pieces, at = [], 0
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
     several = own is not None and unchecked and len(numbers) > 1
-    for match, number, worked in zip(written, numbers, each, strict=True):
+    subjects = _each_own(numbers, each, own) if several and own else [None] * len(numbers)
+    for match, number, worked, subject in zip(written, numbers, each, subjects, strict=True):
         known = worked or _known(match, value, above, unchecked=unchecked)
-        subject = _number_precision(number, worked, own) if several and own else None
         shown_as = (
             replace(subject, power=precision.power)
             if subject is not None
@@ -524,14 +552,28 @@ def _listed_precisions(
         at, number = read[index]
         unit = number.unit or unit
         read[index] = (at, Number(number.value, number.places, unit))
-    worked = _unrounded_each([number for _at, number in read], above) if read else []
-    found = {
-        at: (known, _number_precision(number, known, own))
-        for (at, number), known in zip(read, worked, strict=True)
+    if not read or len(read) != len(decimals):
+        return {}
+    numbers = [number for _at, number in read]
+    worked = _unrounded_each(numbers, above)
+    subjects = _each_own(numbers, worked, own)
+    if not all(subjects):
+        return {}
+    return {
+        at: (known, subject)
+        for (at, _number), known, subject in zip(read, worked, subjects, strict=True)
     }
-    # All or none: one card is never shown at two precisions.
-    every = len(found) == len(decimals) and all(shown for _known, shown in found.values())
-    return found if every else {}
+
+
+def _each_own(
+    numbers: list[Number], worked: list[Number | None], own: OwnPrecision
+) -> list[Precision | None]:
+    """The subject's precision for each value of a model's card of several, all or none: one
+    card is never shown at two precisions (review of #2743)."""
+    each = [
+        _number_precision(number, known, own) for number, known in zip(numbers, worked, strict=True)
+    ]
+    return each if all(each) else [None] * len(numbers)
 
 
 # A card's name for its value before it: "\\vec{a} = ", "v_{3} = ". A name is short: its

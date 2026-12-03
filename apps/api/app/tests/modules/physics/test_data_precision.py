@@ -96,6 +96,11 @@ def test_a_value_stored_with_its_direction_s_sign_still_counts(question: str) ->
             "temperature is constant?",
             2,
         ),
+        # A typed 300 K is three figures, as 27 °C is and as chemistry counts it (review).
+        (
+            "A gas occupies 2.500 L at 300 K. At constant pressure it is heated to 400 K. Its new volume?",
+            3,
+        ),
         # "1 atm" defines the state and limits nothing: 300 K and 400 K give three.
         (
             "A sealed container of gas at 27 °C and 1 atm is heated to 127 °C. Find the new pressure.",

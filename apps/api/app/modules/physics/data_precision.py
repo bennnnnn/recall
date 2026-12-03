@@ -25,6 +25,7 @@ from app.services.stem.rounding_rule import (
     Precision,
     graded_figures,
     kelvin_figures,
+    mantissa_figures,
     written_figures,
 )
 from app.services.units import CELSIUS_OFFSET_K
@@ -80,8 +81,10 @@ def bound_figures(intent: PhysicsIntent | None, question: str, *, graded: bool =
         ):
             continue
         literal = text[given.start : given.end].replace(",", "")
-        figures = written_figures(literal)
         digits = literal.lstrip("+-\u2212")
+        # Graded, a whole number's zeros count, as chemistry counts them: 300 K is three figures,
+        # as 27 °C is (review of #2743); ungraded, "3000" may hold places only.
+        figures = mantissa_figures(digits) if graded else written_figures(literal)
         if graded and _celsius(given.value, given.si):
             figures = kelvin_figures(given.si or 0.0, digits)  # 1 °C is 274 K, a reading
         elif graded and digits == "1":

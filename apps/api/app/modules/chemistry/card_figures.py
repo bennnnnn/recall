@@ -74,6 +74,8 @@ _SHARE = "dimensionless"
 
 
 # A value named as a change before it: "ΔT = 6.5 °C", "a ΔT of 6.5 °C".
+# How far before a temperature its words are read for a change: "rises by", "ΔT =".
+_CHANGE_WORDS = 40
 # Possessive: every run gives nothing back, so no tail of spaces backtracks (CI's ReDoS check).
 _DELTA_NAMED = re.compile(r"(?:Δ|\\Delta)\s*+\w*+\s*+(?:(?:=|:|of|is)\s*+)?$")
 
@@ -155,17 +157,20 @@ def stated_values(text: str) -> tuple[Stated, ...]:
         if given.dimension == _SHARE or literal == _ONE:
             continue  # a share, or one of a unit ("for 1 mol"), which defines, never measures
         temperature = given.dimension == _TEMPERATURE
-        change = temperature and _a_change(read[: given.start])
+        celsius = temperature and given.unit not in _KELVIN
+        change = celsius and _a_change(read[max(0, given.start - _CHANGE_WORDS) : given.start])
         figures = (
             kelvin_figures(given.value + CELSIUS_OFFSET_K, literal)
-            if temperature and given.unit not in _KELVIN and not change
+            if celsius and not change
             else figures_of(literal)
         )
         stated = Stated(given.value, figures, decimals_of(literal), given.unit)
         (changes if change else found).append((given.start, stated))
         readings = readings or (temperature and not change)
-    # A change limits by its own figures only where it stands alone (q = mcΔT); added to a
-    # reading (25.0 °C heated by 50 °C), the sum keeps the reading's places, not its figures.
+    # A change in Celsius limits by its own figures only where no reading is stated (q =
+    # mcΔT); beside one (25.0 °C heated by 50 °C) it may be added to it, and a sum keeps the
+    # reading's places, not the change's figures, so it limits nothing. A change in kelvin
+    # was never a Celsius reading, and counts as written.
     if not readings:
         found = sorted([*found, *changes], key=lambda item: item[0])
     return tuple(_shared_units(read, found)) + tuple(stated for _at, stated in constants)

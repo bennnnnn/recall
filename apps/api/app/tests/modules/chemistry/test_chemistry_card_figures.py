@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.chemistry.card_figures import card_precision, stated_values
-from app.services.stem.rounding_rule import number_latex
+from app.services.stem.rounding_rule import Precision, number_latex
 
 
 @pytest.mark.parametrize(
@@ -160,5 +160,30 @@ def test_a_change_added_to_a_reading_limits_nothing() -> None:
 
 
 def test_a_celsius_reading_beside_a_change_still_counts_its_kelvin_figures() -> None:
-    precision = card_precision("A gas at 25.0 °C and 1.000 atm fills 2.000 L. Find n.", 0.08, 2)
+    question = "A gas at 25.0 °C and 1.000 atm fills 2.000 L, then is heated by 5 °C. Find n."
+    precision = card_precision(question, 0.08, 2)
     assert precision is not None and precision.figures == 4
+
+
+@pytest.mark.parametrize(
+    ("question", "value", "unit", "precision"),
+    [
+        # A change in kelvin counts as written, beside a reading too (review of #2743).
+        (
+            "A gas at 298.15 K: its temperature rises by 6.5 K. What is the final temperature?",
+            304.65,
+            "K",
+            Precision(places=1),
+        ),
+        (
+            "100.0 g of water at 25.0 °C (c = 4.184 J/g°C) rises by 6.5 K. Find q.",
+            2719.6,
+            "J",
+            Precision(figures=2),
+        ),
+    ],
+)
+def test_a_change_in_kelvin_counts_as_written(
+    question: str, value: float, unit: str, precision: Precision
+) -> None:
+    assert card_precision(question, value, 2, unit) == precision

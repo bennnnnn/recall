@@ -234,8 +234,8 @@ class PhysicsFence:
         # The one rule, but for a gas law's card: its data's figures (owner, 2026-12-03). A
         # turn the server solved follows its solve: graded only when every part is a gas law.
         solved = kept_block(question)
-        if solved is not None and not solved.figures_graded:
-            return None
+        if (solved is not None and not solved.figures_graded) or "°" in unit:
+            return None  # a Celsius reading moved by a change keeps its places, as in chemistry
         return own_card_precision(question)
 
 

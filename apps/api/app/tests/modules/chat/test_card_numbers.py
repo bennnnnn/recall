@@ -632,3 +632,48 @@ def test_a_card_of_several_values_sharing_one_unit_is_shown_at_one_precision() -
     state.ctx.live_read = _read_as("chemistry")  # type: ignore[attr-defined]
     shown = format_card_numbers(state)  # type: ignore[arg-type]
     assert shown.endswith(_card("n_{Mg} = 0.411,\\ n_{Al} = 0.371\\,\\mathrm{mol}"))
+
+
+def test_a_real_gas_law_solve_shows_its_data_s_figures() -> None:
+    """The wiring end to end: physics' solve marks the gas law graded, and the card pass
+    shows 0.812 mol from 10.0 L, 2.00 atm and 300 K (review of #2743)."""
+    from typing import cast
+
+    from app.core.config import get_settings
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.physics.prompt import solve_physics_request
+
+    question = "how many moles of gas are in a 10.0 L tank at 2.00 atm and 300 K?"
+    outcome, block = solve_physics_request(question, get_settings(), True)
+    assert outcome == "verified" and block is not None and block.graded_figures == 3
+    reply = "$n = 0.81244\\,\\mathrm{mol}$\n\n**Answer**\n\n" + _card(
+        "0.81\\,\\mathrm{mol}", "true"
+    )
+    shown = format_card_numbers(cast(FinalizeState, _state(reply, question, block)))
+    assert shown.endswith(_card("0.812\\,\\mathrm{mol}", "true"))
+
+
+@pytest.mark.parametrize(
+    ("above", "card", "shown"),
+    [
+        # No unrounded working above: the checked card is never padded (0.81 is no 0.810).
+        ("Rounded: $n = 0.81$ mol\n\n", "0.81\\,\\mathrm{mol}", "0.81\\,\\mathrm{mol}"),
+        # A temperature in Celsius keeps the rule, as chemistry's card does.
+        ("$T = 174.0833\\,°\\mathrm{C}$\n\n", "174.08\\,°\\mathrm{C}", "174.08\\,°\\mathrm{C}"),
+    ],
+)
+def test_a_gas_law_s_checked_card_is_never_padded_nor_a_celsius_reading_rounded(
+    above: str, card: str, shown: str
+) -> None:
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=3, figures_graded=True)
+    reply = above + _card(card, "true")
+    assert format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block))).endswith(
+        _card(shown, "true")
+    )
