@@ -35,6 +35,7 @@ from app.modules.chat.picture_talk import Kind as TalkKind
 from app.modules.chat.picture_talk import without_drawing_code, without_picture_talk
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_decision import TurnDecision
+from app.modules.turn_reading.coding import is_programming_turn
 from app.modules.turn_reading.diagrams import is_mermaid_question
 from app.services.md_fence_scan import iter_fences
 
@@ -245,7 +246,8 @@ def held_to_the_ask(
         if owed_kind(decision, ctx) is None:
             return out
         # A program offered to draw or animate it is no answer beside it either.
-        return without_picture_talk(without_drawing_code(out), drawn_kinds(out))
+        code = not is_programming_turn(line)
+        return without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
         # structure:") would point at nothing, so the line takes its place; with no such
@@ -263,12 +265,19 @@ def held_to_the_ask(
         # says so twice, and a program offered in its place is no answer (2026-12-02). Its
         # other words stay, an offer among them.
         talk: TalkKind = "graph" if kind == "graph" else "diagram"
-        out = without_picture_talk(without_drawing_code(out), {talk}, offers=False)
+        code = not is_programming_turn(line)
+        out = without_picture_talk(_without_code(out, line), {talk}, offers=False, code=code)
     if shows_it(decision) and out.strip():
         # Still in place of a lead that presents the missing picture (review).
         placed = in_place_of_the_lead(out, note)
         return placed if placed is not None else f"{note}\n\n{out.strip()}\n"
     return with_the_line(out, note)
+
+
+def _without_code(text: str, line: str) -> str:
+    """The reply without the programs it offers to draw the picture with, unless the message
+    asks about code ("give me the python code to plot this"): then the code is the answer."""
+    return text if is_programming_turn(line) else without_drawing_code(text)
 
 
 def _leads_into(following: str) -> bool:

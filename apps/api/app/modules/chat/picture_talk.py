@@ -58,7 +58,8 @@ _THE_APP = re.compile(
     rf"|\b(?:the|this)\s+app{_APOS}s\s+{_PICTURE}\b[^.!?]{{0,60}}?\b(?:appears?|is\s+(?:shown"
     r"|drawn|attached|below|above)|comes?\s+with)\b"
     # "It only produces a static diagram": beside a scene that moves (live, 2026-12-02).
-    rf"|\b(?:only|just)\s+(?:produces?|shows?|draws?|gives?|makes?)\s+an?\s+(?:static|still)"
+    rf"|\b(?:the\s+app|it)\s+(?:only|just)\s+(?:produces?|shows?|draws?|gives?|makes?)\s+an?\s+"
+    r"(?:static|still)"
     rf"\s+{_PICTURE}\b",
     re.IGNORECASE,
 )
@@ -88,7 +89,7 @@ _OFFER_IF = re.compile(
 _OFFER_CODE = re.compile(
     rf"\b(?:I\s*(?:can|could|{_APOS}ll|will|{_APOS}d|would)|happy\s+to|here\s+is|here{_APOS}s)\b"
     r"[^.!?]{0,60}?\b(?:code|script|program)\b[^.!?]{0,100}?"
-    r"\b(?:draw|animate|plot|simulate|visuali[sz]e|render|generate|show|display)",
+    r"\b(?:draw|animate|plot|simulate|visuali[sz]e|render)",
     re.IGNORECASE,
 )
 _NAMES: dict[Kind, re.Pattern[str]] = {
@@ -104,7 +105,9 @@ _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
-def without_picture_talk(text: str, drawn: AbstractSet[Kind], *, offers: bool = True) -> str:
+def without_picture_talk(
+    text: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+) -> str:
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
     nothing else would be left."""
@@ -122,7 +125,7 @@ def without_picture_talk(text: str, drawn: AbstractSet[Kind], *, offers: bool = 
         kept: list[str] = []
         cut = False
         for sentence in sentences:
-            if _denies_or_offers(sentence, drawn, offers=offers):
+            if _denies_or_offers(sentence, drawn, offers=offers, code=code):
                 cut = True
                 continue
             # "However, I can explain ..." turned away from the sentence that went.
@@ -150,17 +153,25 @@ _TURN = re.compile(
 )
 
 
+_WORD_START = re.compile(r"[a-z]{2,}\b")
+
+
 def _without_turn(sentence: str) -> str:
     """``sentence`` without its turn from a sentence that went, its first letter raised."""
     plain = _TURN.sub("", sentence, count=1)
-    return plain[:1].upper() + plain[1:] if plain != sentence else sentence
+    if plain == sentence:
+        return sentence
+    # Only an ordinary word is raised: "v stays", "g acts" and "pH" keep their letters.
+    return plain[:1].upper() + plain[1:] if _WORD_START.match(plain) else plain
 
 
-def _denies_or_offers(sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True) -> bool:
+def _denies_or_offers(
+    sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+) -> bool:
     """The sentence only denies or offers a kind of picture ``drawn`` holds."""
     if _CONTENT.search(sentence) is not None:
         return False
-    if drawn and _OFFER_CODE.search(sentence) is not None:
+    if code and drawn and _OFFER_CODE.search(sentence) is not None:
         return True
     found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
     if found is None and offers:
@@ -188,7 +199,7 @@ def without_drawing_code(text: str) -> str:
     spans: list[tuple[int, int]] = []
     for fence in iter_fences(text):
         body = text[fence.body_start : fence.body_end]
-        if not fence.closed or fence.lang not in _CODE_LANGS or not _DRAWS.search(body):
+        if not fence.closed or fence.lang.lower() not in _CODE_LANGS or not _DRAWS.search(body):
             continue
         start = fence.start
         head = text[:start].rstrip()

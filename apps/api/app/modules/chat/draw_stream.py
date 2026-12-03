@@ -133,7 +133,7 @@ def without_misnamed_draw_blocks(text: str) -> tuple[str, list[str]]:
     spans: list[tuple[int, int]] = []
     for fence in iter_fences(text):
         body = text[fence.body_start : fence.body_end].strip()
-        if not fence.closed or fence.lang not in _MISNAMED or not _KIND.match(body):
+        if not fence.closed or fence.lang.lower() not in _MISNAMED or not _KIND.match(body):
             continue
         try:
             data = json.loads(body)

@@ -147,16 +147,18 @@ ILLUSTRATION_VOCABULARY = (
     '"animate two carts colliding and sticking together", "draw a ray diagram for an '
     'object between F and 2F of a convex lens", "draw a transverse wave and label its '
     'wavelength and amplitude", "draw a battery with two bulbs in parallel": '
-    '{"kind":"illustration","of":"<projectile, incline, atwood, collision, pendulum, '
-    "refraction, lens (a converging lens), concave_mirror, banked_curve, table_pulley, "
-    'circuit or wave>"} with only what its words say: "sticks": true or "elastic": true '
-    '(collision; neither said, no block), "horizontal": true (projectile), "frictionless": '
-    'true (incline), "object": "beyond 2F", "at 2F" or "between F and 2F" (lens, '
-    'concave_mirror), "arrangement": "series" or "parallel", "parts": "bulb" or "resistor" '
-    'and "count": <how many> (circuit), "wave": "transverse", "longitudinal" or "standing" '
-    "(wave). The app draws it with typical values and titles it an illustration. Never "
-    "use it when the question states a value: then the block above that holds its values, "
-    "or null."
+    '{"kind":"illustration","of":"<projectile (launched at an angle, or horizontally), '
+    "incline, atwood, collision, pendulum, lens (a converging lens), concave_mirror, "
+    'banked_curve, table_pulley, circuit or wave>"} with only what its words say: '
+    '"sticks": true or "elastic": true (collision; neither said, no block), "horizontal": '
+    'true (projectile), "frictionless": true (incline), "object": "beyond 2F", "at 2F" or '
+    '"between F and 2F" (lens, concave_mirror; anywhere else, or not said, no block), '
+    '"arrangement": "series" or "parallel", "parts": "bulb" or "resistor" and "count": '
+    '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
+    "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
+    "other situation gets no block. The app draws it with typical values and titles it an "
+    "illustration. Never use it when the question states a value: then the block above "
+    "that holds its values, or null."
 )
 
 # How a reply speaks when it describes a picture: the app shows it, or says it could not.

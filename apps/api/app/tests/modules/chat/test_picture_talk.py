@@ -247,3 +247,18 @@ async def test_a_picture_not_drawn_says_so_once() -> None:
     out = held_to_the_ask(text, ctx, "en")
     assert "cannot create" not in out and "Momentum is conserved." in out
     assert "I couldn't draw this diagram." in out
+
+
+def test_a_letter_after_a_cut_turn_keeps_its_case() -> None:
+    text = f"I can't draw a diagram here. However, v stays the same horizontally.\n\n{_SCENE}\n"
+    out = without_picture_talk(text, _BOTH)
+    assert "v stays the same horizontally." in out and "V stays" not in out
+
+
+async def test_code_the_message_asks_for_stays() -> None:
+    line = "can you give me the python code to plot this?"
+    ctx = _ctx(line, _read(subject="physics", picture="graph"))
+    code = "```python\nimport matplotlib.pyplot as plt\nplt.plot([0, 1])\n```"
+    text = f"Here is the Python code you asked for:\n\n{code}\n\n{_GRAPH}\n"
+    out = held_to_the_ask(text, ctx, "en")
+    assert code in out and "Here is the Python code you asked for:" in out

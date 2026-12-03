@@ -82,9 +82,7 @@ def test_the_circuit_illustration_is_bulbs_in_parallel_with_no_values() -> None:
 
 
 def test_the_wave_illustration_marks_wavelength_and_amplitude_by_letter() -> None:
-    (spec,) = _specs(
-        {"kind": "illustration", "of": "wave"}, "Draw a transverse wave and label it."
-    )
+    (spec,) = _specs({"kind": "illustration", "of": "wave"}, "Draw a transverse wave and label it.")
     assert [vector["label"] for vector in spec["vectors"]] == ["λ", "A"]
 
 
@@ -105,6 +103,18 @@ def test_the_wave_illustration_marks_wavelength_and_amplitude_by_letter() -> Non
             "Draw a ray diagram for an object inside F of a convex lens.",
         ),
         ({"kind": "illustration", "of": "wave", "wave": "longitudinal"}, "Draw a sound wave."),
+        # Any value stated: its defaults would contradict it (review).
+        ({"kind": "illustration", "of": "pendulum"}, "A pendulum has a period of 3 s. Animate it."),
+        (
+            {"kind": "illustration", "of": "projectile", "horizontal": True},
+            "A ball rolls off a table horizontally and lands 0.5 s later. Show me its path.",
+        ),
+        # An object put nowhere is no guess of beyond 2F (a magnifying glass is virtual).
+        ({"kind": "illustration", "of": "lens"}, "Draw a ray diagram for a magnifying glass."),
+        (
+            {"kind": "illustration", "of": "refraction"},
+            "Draw light refracting from glass into air.",
+        ),
         ({"kind": "illustration", "of": "orbit"}, "Animate a satellite in orbit."),
     ],
 )
@@ -124,6 +134,22 @@ def test_a_wave_is_drawn_from_the_values_the_question_states() -> None:
     (spec,) = _specs(body, "Draw a wave of wavelength 2 m and amplitude 0.5 m.")
     assert spec["title_key"] == "wave"
     assert [vector["label"] for vector in spec["vectors"]] == ["λ = 2 m", "A = 0.5 m"]
+
+
+@pytest.mark.parametrize(
+    ("body", "question"),
+    [
+        ({"kind": "wave", "wave": "longitudinal", "wavelength": "0.5 m"},
+         "Draw a longitudinal sound wave of wavelength 0.5 m."),
+        # A rope's length is no wavelength beside an amplitude left unused.
+        ({"kind": "wave", "wavelength": "2 m"},
+         "A rope 2 m long carries a wave of amplitude 0.1 m. Draw the wave."),
+    ],
+)  # fmt: skip
+def test_a_wave_block_that_leaves_a_length_or_names_another_wave_draws_nothing(
+    body: dict[str, Any], question: str
+) -> None:
+    assert _specs(body, question) == []
 
 
 def test_a_wave_value_the_question_does_not_state_draws_nothing() -> None:

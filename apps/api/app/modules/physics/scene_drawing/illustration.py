@@ -51,7 +51,6 @@ _DEFAULTS: dict[str, Quantities] = {
     "atwood": {"m1": (3.0, "kg"), "m2": (2.0, "kg"), "g": _G},
     "collision": {"m1": (2.0, "kg"), "v1": (3.0, "m/s"), "m2": (1.0, "kg"), "v2": (0.0, "m/s")},
     "pendulum": {"L": (1.0, "m"), "g": _G},
-    "refraction": {"n1": (1.0, ""), "n2": (1.5, ""), "angle": (40.0, "deg")},
     "banked_curve": {"angle": (15.0, "deg")},
     "table_pulley": {"m1": (4.0, "kg"), "m2": (2.0, "kg")},
 }
@@ -61,15 +60,10 @@ _HORIZONTAL = {"v0": (10.0, "m/s"), "angle": (0.0, "deg"), "h0": (20.0, "m"), "g
 _FOCAL_CM = 10.0
 _OBJECT_AT: dict[str, float] = {"beyond 2f": 25.0, "at 2f": 20.0, "between f and 2f": 15.0}
 _OPTICS = ("lens", "concave_mirror")
-# The quantities a picture shows, beyond its scene's parts: a question stating one of them has
-# its own picture.
-_SHOWN: dict[str, tuple[str, ...]] = {
-    "circuit": ("V", "Ω", "A"),
-    "wave": ("m", "Hz", "m/s", "s"),
-    "lens": ("m",),
-    "concave_mirror": ("m",),
-}
 _LABEL_MOST = 24
+_LENGTH = dimension_of("m")
+# "2F": a lens's or a mirror's point at twice its focal length, written as a figure marks it.
+_FOCAL_MARK = re.compile(r"\d?F\b")
 _BULB = re.compile(r"\b(?:bulbs?|lamps?|lights?)\b", re.IGNORECASE)
 
 
@@ -96,7 +90,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
     value the picture would show."""
     for body in descriptions:
         asked = _asked(body)
-        if asked is None or _states_values(asked.of, texts):
+        if asked is None or _states_values(texts):
             continue
         specs = _drawn(asked)
         if specs:
@@ -133,20 +127,17 @@ def _asked(body: str) -> _Asked | None:
         return None
 
 
-def _states_values(of: str, texts: Sequence[str]) -> bool:
-    """A text states a quantity of a kind the picture of ``of`` shows (or a decimal, which
-    may be its coefficient or index)."""
-    samples = list(_SHOWN.get(of, ()))
-    scene = SCENES.get(of)
-    if scene is not None:
-        samples += [part.sample for part in scene.parts.values()]
-    shown = {dimension_of(sample) for sample in samples}
-    return any(
-        given.dimension in shown
-        for text in texts
-        if text and text.strip()
-        for given in Stated.of(text).left
-    )
+def _states_values(texts: Sequence[str]) -> bool:
+    """A text states a quantity: the picture's defaults would contradict it ("A pendulum
+    has a period of 3 s" is no 1 m pendulum swinging every 2.01 s), and the title says no
+    values were given. A lens's marked point ("between F and 2F") is no quantity."""
+    for text in texts:
+        if not text or not text.strip():
+            continue
+        stated = Stated.of(text)
+        if any(not _FOCAL_MARK.match(stated.text, g.start) for g in stated.left):
+            return True
+    return False
 
 
 def _drawn(asked: _Asked) -> list[SimulationBlockSpec]:
@@ -172,9 +163,10 @@ def _drawn(asked: _Asked) -> list[SimulationBlockSpec]:
 
 
 def _optics(asked: _Asked) -> list[SimulationBlockSpec]:
-    """A converging lens or a concave mirror with its object where the words put it
-    (beyond 2F when they put it nowhere); an object at F or inside it draws nothing."""
-    where = " ".join((asked.object or "beyond 2F").lower().split())
+    """A converging lens or a concave mirror with its object where the words put it; an
+    object at F or inside it, or put nowhere, draws nothing (a magnifying glass is no real
+    image beyond 2F)."""
+    where = " ".join((asked.object or "").lower().split())
     u = _OBJECT_AT.get(where)
     if u is None:
         return []
@@ -231,11 +223,17 @@ def described_wave(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]
     written = {name: data.get(name) for name in ("wavelength", "amplitude")}
     if not any(written.values()) or set(data) - {"kind", "wavelength", "amplitude", "wave"}:
         return []
+    if data.get("wave") not in (None, "transverse"):
+        return []  # a longitudinal or a standing wave is another picture
     for text in [t for t in texts if t and t.strip()]:
         stated = Stated.of(text)
         held = {name: stated.take(str(value), "m") for name, value in written.items() if value}
         if any(given is None for given in held.values()):
             continue
+        # Every length the question states is the wave's: a rope's 2 m labelled as the
+        # wavelength beside an unused 0.1 m amplitude is another picture (review).
+        if any(given.dimension == _LENGTH for given in stated.left):
+            return []
         lam, amp = held.get("wavelength"), held.get("amplitude")
         lam_si = (lam.si if lam is not None and lam.si is not None else None) or 1.0
         amp_si = (amp.si if amp is not None and amp.si is not None else None) or 0.25 * lam_si
