@@ -2,7 +2,7 @@
 
 import asyncio
 from contextlib import asynccontextmanager
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -909,3 +909,45 @@ async def test_a_backfill_write_that_fails_loses_only_its_own_message():
     assert embed.await_count == 1  # the vectors are kept, never embedded again
     assert set(written) == {row.id for row in rows} - {gone}
     assert stored == 4
+
+
+@pytest.mark.asyncio
+async def test_snippets_are_shown_in_the_order_they_were_said():
+    """maya#117 (live chat, 2026-12-03): "remind me what the first paragraph was" got the
+    draft she had called cheesy, nearest first, above the version that replaced it; the reply
+    recalled the rejected one. Oldest first, the replacement comes last."""
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    first = MagicMock(
+        text="Assistant: When I was 13 ... That night taught me that being calm matters",
+        created_at=said,
+        message_id="01a23cd0-0000-7000-8000-000000000001",
+        chunk_index=0,
+    )
+    cheesy = MagicMock(
+        text="User: its kinda cheesy ngl. i would never say that night taught me",
+        created_at=said + timedelta(seconds=9),
+        message_id="01a23cd0-0000-7000-8000-000000000002",
+        chunk_index=0,
+    )
+    revised = MagicMock(
+        text="Assistant: When I was 13 ... I didn't feel like a hero. I just knew I couldn't freeze",
+        created_at=said + timedelta(seconds=9),
+        message_id="01a23cd0-0000-7000-8000-000000000003",
+        chunk_index=0,
+    )
+    with (
+        patch("app.modules.conversation.history_rag.SessionLocal", _session_cm()),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.search_semantic",
+            AsyncMock(return_value=[first, revised, cheesy]),
+        ),
+    ):
+        block = await retrieve_for_prompt(
+            Settings(chat_history_rag_enabled=True, mock_llm_enabled=True),
+            user_id=uuid4(),
+            query="the first paragraph of the essay about my brother",
+            query_vec=[0.1] * 1536,
+            timezone="UTC",
+        )
+    assert block.index("being calm matters") < block.index("its kinda cheesy")
+    assert block.index("its kinda cheesy") < block.index("didn't feel like a hero")

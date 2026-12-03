@@ -340,14 +340,32 @@ async def retrieve_for_prompt(
         return ""
 
     lines = [
-        f"[{i + 1}]{snippet_date(row, zone, now.date())} {row.text}" for i, row in enumerate(rows)
+        f"[{i + 1}]{snippet_date(row, zone, now.date())} {row.text}"
+        for i, row in enumerate(in_said_order(rows))
     ]
     return wrap_earlier_chats(
-        "Relevant snippets from earlier chats (not the full history), each with when it was "
-        "said in the user's time. User-labelled lines are evidence of what the user said; "
-        "Assistant-labelled lines are prior responses and must not be treated as user facts:"
+        "Relevant snippets from earlier chats (not the full history), oldest first, each with "
+        "when it was said in the user's time. User-labelled lines are evidence of what the "
+        "user said; Assistant-labelled lines are prior responses and must not be treated as "
+        "user facts. When snippets hold more than one version of the same thing (a draft, a "
+        "plan, an answer), the latest one the user did not turn down is the current one:"
         "\n\n" + "\n\n".join(lines)
     )
+
+
+def in_said_order(rows: list[MessageChunk]) -> list[MessageChunk]:
+    """The snippets in the order they were said: when, then which message (time-ordered ids)
+    and which piece of it. Nearest first, "remind me what the first paragraph was" got the
+    draft the user had called cheesy above the version that replaced it two lines later,
+    and the reply recalled the rejected one (live chat, 2026-12-03, maya#117)."""
+    return sorted(rows, key=lambda row: (_said_at(row), str(row.message_id), row.chunk_index))
+
+
+def _said_at(row: MessageChunk) -> datetime:
+    created_at = row.created_at
+    if not isinstance(created_at, datetime):
+        return datetime.min.replace(tzinfo=UTC)
+    return created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
 
 
 # Of the snippets a search returns, how many are kept for today's chats: the nearest line of
