@@ -27,9 +27,11 @@ the rules' (``model_routing.decided``):
   ungraded, and a reply to the card that answers nothing ("is it 35 or 52?") is talked
   through, never laid out as a calculation; and an
   answer to a lesson's card or a message the read says goes on gets the next lesson's
-  contract (``lesson_next_contract``). On such a turn the reply waits for the read. An
-  answer to a question the last reply set as text, with maths a solver reads, gets the
-  server's result of it beside the message to grade against (``posed_answer``).
+  contract (``lesson_next_contract``), unless the server graded its one answer wrong: then
+  the same lesson is tried again with a fresh card (``lesson_retry_contract``). On such a
+  turn the reply waits for the read. An answer to a question the last reply set as text,
+  with maths a solver reads, gets the server's result of it beside the message to grade
+  against (``posed_answer``).
 
 Numbers a server path already worked keep their lane and their level (a verified solve, a
 money card): the model only presents them. A lesson's step stays quick, a regenerate or a
@@ -66,6 +68,7 @@ from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
 from app.modules.chat.lesson.lesson_again import lesson_again
+from app.modules.chat.lesson.lesson_answers import answer_contract
 from app.modules.chat.model_routing.decided import (
     Effort,
     decided_lane,
@@ -495,7 +498,8 @@ def _goes_on_with_the_lesson(
     unplaced: bool,
 ) -> None:
     """A message that answers a lesson's card, or that the read says asks to go on ("ok
-    next"), gets the next lesson's contract beside it. A yes to another offer, a pick among
+    next"), gets the next lesson's contract beside it; one answer the server grades wrong
+    gets the same lesson again with a fresh card (daniel#27). A yes to another offer, a pick among
     the choices the reply offered, or a question, one naming an option included ("why is 18
     wrong?"), gets a note to do that instead: "the first one", after "Want to try a harder
     one, or move on to ions?", was graded "Correct!" and Lesson 2 followed (review,
@@ -508,9 +512,14 @@ def _goes_on_with_the_lesson(
     if lesson_again(ctx.user_message_content or "", recent):
         return
     named = any(pick != NO_ANSWER for pick in read.card_picks or [])
-    if answered or (read.goes_on and not named):
+    words = lesson_teaches_words(recent)
+    if answered:
+        # Wrong tries the idea again; a value none of the options is, the reply judges.
+        rule, note = answer_contract(number, answered, last_reply_cards(recent), words=words)
+        note_prompt_rule(rule)
+    elif read.goes_on and not named:
         note_prompt_rule("read.lesson_next")
-        note = lesson_next_contract(number, words=lesson_teaches_words(recent))
+        note = lesson_next_contract(number, words=words)
     elif named or read.goes_on is False:
         note_prompt_rule("read.lesson_aside")
         note = LESSON_ASIDE_NOTE

@@ -65,6 +65,34 @@ async def test_a_location_ask_stays_for_a_nearby_search() -> None:
     assert ctx.instant_reply == _ASK
 
 
+@pytest.mark.parametrize(
+    ("line", "query"),
+    [
+        # maya#45 (the app's own chip) and daniel#142, 500-turn chat test, 2026-12-03.
+        ("Best nursing schools in ohio?", "best nursing schools in Ohio"),
+        (
+            "where can i get a cheap oil change near east point, like saturday morning",
+            "cheap oil change East Point GA Saturday morning",
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_location_ask_goes_when_the_read_says_the_place_is_named(
+    line: str, query: str
+) -> None:
+    ctx = _ctx(_ASK, _read(live=True, query=query, place=True), user_message_content=line)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.instant_reply is None
+
+
+@pytest.mark.parametrize("place", [False, None], ids=["near-me", "no-answer"])
+@pytest.mark.asyncio
+async def test_a_location_ask_stays_when_no_place_is_named(place: bool | None) -> None:
+    ctx = _ctx(_ASK, _read(live=True, query="coffee shops near me", place=place))
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.instant_reply == _ASK
+
+
 @pytest.mark.parametrize("follow", ["explain", "more"])
 @pytest.mark.asyncio
 async def test_a_verified_instant_reply_goes_when_it_is_asked_explained(follow: str) -> None:

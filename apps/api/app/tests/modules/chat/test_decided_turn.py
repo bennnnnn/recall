@@ -35,7 +35,12 @@ from app.modules.chat.prompt_constants.conversation import (
     SHOW_IT_NOTE,
     SHOWN_IT_NOTE,
 )
-from app.modules.chat.prompt_constants.lesson_flow import LESSON_ASIDE_NOTE, lesson_next_contract
+from app.modules.chat.prompt_constants.lesson_flow import (
+    LESSON_ASIDE_NOTE,
+    lesson_judge_contract,
+    lesson_next_contract,
+    lesson_retry_contract,
+)
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.prompt_constants.privacy import ADVICE_PERSONALIZE_HINT
 from app.modules.chat.turn_prep.context import StreamContext
@@ -952,8 +957,16 @@ async def test_an_answer_to_the_card_is_graded_by_the_server(
     assert "they chose" not in _note(ctx) and "(B)" not in _note(ctx)
     assert ctx.prompt_messages[-1] == {"role": "user", "content": content}
     assert "read.quiz_answer" in trace.prompt_rules
-    # Lesson 2's card answered: Lesson 3 comes next.
-    assert any(m["content"] == lesson_next_contract(2) for m in ctx.prompt_messages)
+    # Lesson 2's card answered: Lesson 3 comes next, once the answer is right. A wrong pick
+    # tries the idea again first ("172.16.8.224?" was followed by Lesson 3 at once, daniel#27,
+    # and "b" by Lesson 4, aisha#4; 2026-12-03); a value none of the options is, the reply
+    # judges.
+    wrong = pick in ("a", "c")
+    expected = lesson_retry_contract(2) if wrong else lesson_next_contract(2)
+    if pick == "other":
+        expected = lesson_judge_contract(2)
+    assert any(m["content"] == expected for m in ctx.prompt_messages)
+    assert ("read.lesson_retry" in trace.prompt_rules) is wrong
 
 
 @pytest.mark.parametrize(

@@ -15,7 +15,10 @@ from collections.abc import Sequence
 from typing import Any, Literal
 
 from app.modules.chat.prompt_constants.format import STEPS_CONTRACT, STEPS_FORMAT_HINT
-from app.modules.chat.prompt_constants.lesson_flow import LESSON_NEXT_OPENING
+from app.modules.chat.prompt_constants.lesson_flow import (
+    LESSON_NEXT_OPENING,
+    LESSON_RETRY_OPENING,
+)
 from app.modules.chat.prompt_constants.teaching import (
     LESSON_CONTRACT,
     TEACH_CONTRACT,
@@ -23,13 +26,15 @@ from app.modules.chat.prompt_constants.teaching import (
     WALKTHROUGH_HINT,
 )
 
-LessonLayout = Literal["teaching", "walkthrough", "next"]
+LessonLayout = Literal["teaching", "walkthrough", "next", "retry"]
 
 _CONTRACTS: dict[LessonLayout, str] = {
     "teaching": TEACH_CONTRACT,
     "walkthrough": LESSON_CONTRACT,
     # Its contract names the lesson's number: found by its opening.
     "next": LESSON_NEXT_OPENING,
+    # A wrong answer's retry: the same lesson again with a fresh card, held like "next".
+    "retry": LESSON_RETRY_OPENING,
 }
 
 

@@ -1024,3 +1024,27 @@ async def test_a_live_read_dates_the_text_reads_query_in_the_users_day(
     when = datetime.now(resolve_timezone("Pacific/Kiritimati")).date() + timedelta(days=1)
     assert read is not None and read.day == "tomorrow" and read.recent is False
     assert read.query == f"Seattle weather {when:%A %B} {when.day} {when.year}"
+
+
+@pytest.mark.parametrize(
+    ("odds", "place"), [(0.93, True), (0.5, True), (0.01, False), (None, None)]
+)
+def test_the_deciders_place_odds_say_whether_the_place_is_named(
+    odds: float | None, place: bool | None
+) -> None:
+    """A nearby ask that names its place needs no location (``instant_by_read``); unanswered,
+    the word rules decide."""
+    answers: dict[str, Any] = {
+        "subject": {"choice": "everyday"},
+        "think": {"noul": 0.1},
+        "hard": {"noul": 0.1},
+        "picture": {"choice": "none"},
+        "follow": {"choice": "none"},
+        "live": {"noul": 0.9},
+        "asked": {"noul": 0.0},
+    }
+    if odds is not None:
+        answers["place"] = {"noul": odds}
+    fields = decider_read.decision_fields(answers, has_earlier=False)
+    assert fields is not None
+    assert turn_decision.TurnDecision(**fields).place is place

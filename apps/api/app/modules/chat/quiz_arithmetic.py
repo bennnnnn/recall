@@ -23,6 +23,7 @@ import re
 from itertools import pairwise
 from typing import Any
 
+from app.modules.chat.quiz_values import Value, read_value
 from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -97,6 +98,44 @@ def _unit_after(text: str) -> str:
     """The unit written after a number, plain: "m", "kg", "" for none."""
     found = re.match(r"\s*(?:\\[,;]\s*)?(?:\\(?:text|mathrm)\{([^{}]*)\}|([A-Za-zµΩ°²³/]*))", text)
     return ((found[1] or found[2] or "") if found else "").strip()
+
+
+def working_misses(card: dict[str, Any]) -> bool:
+    """The explanation's own working ends on a value that is none of the options, every one
+    of which is a number in that working's unit: the card contradicts itself, whatever it
+    marks. Live (2026-12-03): "mass = 2.976 × 18.015 = 53.6 g" under options 54.1, 27.1,
+    9.0 and 18.0 g, keyed 54.1 g; the learner who worked out 53.6 g found no option."""
+    options, explanation = card.get("options"), card.get("explanation")
+    if not isinstance(options, list) or not options or not isinstance(explanation, str):
+        return False
+    if not all(isinstance(option, str) for option in options):
+        return False
+    line = _last_line(explanation)
+    if line is None:
+        return False
+    value, result, start, _bare = line
+    after = explanation[start + result.end() :]
+    tail = _AFTER_RESULT.match(after)
+    # Its last word, and right: a step, or a slip the card mends, is no contradiction.
+    if tail is None or after[tail.end() :].strip(" $.\n") or not _close(value, result["number"]):
+        return False
+
+    unit = _unit_after(after)
+    # Each option read whole ("1,000", "\\frac{22}{5}", "4π" are no first digit run), one
+    # value in the working's unit, or the card is not judged (review of #2745).
+    values = [read_value(option) for option in options]
+    if any(read is None or len(read.numbers) != 1 or read.unit != unit for read in values):
+        return False
+    return not any(read is not None and _holds(value, read) for read in values)
+
+
+def _holds(value: float, read: Value) -> bool:
+    """An option's one value is the working's: rounded to its places when written as a
+    decimal, else equal ("1/4", "\\sqrt{14} - 1" are no decimal to round)."""
+    number, written = read.numbers[0], read.written[0]
+    if _OPTION_NUMBER.fullmatch(written):
+        return _close(value, written)
+    return abs(value - number) <= 1e-9 * max(1.0, abs(number))
 
 
 def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:

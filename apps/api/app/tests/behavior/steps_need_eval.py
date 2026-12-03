@@ -10,7 +10,7 @@ Every turn of ``steps_need_corpus.json`` is labelled ``steps`` (a task or a meth
 out in a fixed order: tie a tie, renew a passport, balance a chemical equation) or not (tips
 and ways to reach a goal, advice, a choice to weigh, how something works, a plan, a fact,
 chat). ``read`` asks the Decider's ``steps`` question in the call the turn sends it
-(``decider_read.LAYOUT_QUESTIONS``, with the names question) at
+(``decider_read.LAYOUT_QUESTIONS``, with the names and place questions) at
 each threshold on the tuning turns, then on the held-out ones (the owner's 2026-11-27
 groups, written before any tuning) at ``--at``.
 
