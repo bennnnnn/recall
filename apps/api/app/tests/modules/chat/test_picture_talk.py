@@ -336,3 +336,17 @@ async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> Non
     assert held_to_the_ask(text, ctx, "en") == text
     cut = f"Here is the graph:\n\n### Notes\n\nIt is a.\n\n{_GRAPH}\n"
     assert "Here is the graph:" not in held_to_the_ask(cut, ctx, "en", took_out=True)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # Teaching and the user's own flowchart: content, never an offer (review).
+        "I would draw a flowchart of the algorithm before writing any code.",
+        "I can see why the flowchart in your notes confuses you: it skips the energy step.",
+        "I'll summarise the steps as a flowchart below:",
+    ],
+)
+def test_words_about_a_flowchart_that_offer_none_stay(said: str) -> None:
+    text = f"{said}\n\n{_SCENE}\n"
+    assert without_picture_talk(text, _BOTH) == text

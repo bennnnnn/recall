@@ -98,7 +98,8 @@ _OFFER_CODE = re.compile(
 # flowchart of the process"): beside the app's own picture, no answer (live, 2026-12-03).
 _OFFER_FLOWCHART = re.compile(
     rf"\b(?:I\s*(?:can|could|{_APOS}ll|will|{_APOS}d|would)|happy\s+to)\b[^.!?]*"
-    r"\b(?:mermaid|flow\s*chart)",
+    r"\b(?:or|instead)\s+(?:\w+\s+){0,3}?(?:provide|give|create|make|draw|generate|show)\b"
+    r"[^.!?]*\b(?:mermaid|flow\s*chart)",
     re.IGNORECASE,
 )
 _NAMES: dict[Kind, re.Pattern[str]] = {
@@ -186,7 +187,7 @@ def _denies_or_offers(
         return False
     if code and drawn and _OFFER_CODE.search(sentence) is not None:
         return True
-    if drawn and _OFFER_FLOWCHART.search(sentence) is not None:
+    if offers and drawn and _OFFER_FLOWCHART.search(sentence) is not None:
         return True
     found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
     if found is None and offers:

@@ -82,6 +82,8 @@ _RULES = (
     "worked out, never a coordinate. Draw what the question describes, at the moment it "
     "describes it. Never guess a value, a direction or a force the question does not give: "
     "a block that would need one is null, as no picture is better than a wrong one.\n"
+    "An illustration block is only for a question with no number at all; a question that "
+    "states values gets the block that holds them.\n"
     "When the last message only asks to draw or show it, the picture is the problem in the "
     "earlier user messages.\n"
     "A body at rest, held or in limiting equilibrium on a slope, or pulled or pushed along "
