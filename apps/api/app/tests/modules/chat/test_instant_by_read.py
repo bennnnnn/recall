@@ -13,6 +13,7 @@ from app.core.config import Settings
 from app.modules.chat.decision.instant_by_read import instant_reply_by_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.web_search import LOCATION_ASK_OPENING
+from app.services.solving import VerifiedSolveBlock
 
 _SETTINGS = Settings(_env_file=None)  # type: ignore[call-arg]
 _ASK = f"{LOCATION_ASK_OPENING}, so I can't answer that for where you are."
@@ -30,9 +31,13 @@ def _read(**fields: Any) -> asyncio.Task[TurnDecision | None]:
 
 
 def _ctx(
-    reply: str, read: asyncio.Task[TurnDecision | None] | None, verified: object = None
+    reply: str | None,
+    read: asyncio.Future[TurnDecision | None] | None,
+    verified: object = None,
+    **fields: Any,
 ) -> Any:
-    return SimpleNamespace(instant_reply=reply, live_read=read, verified_subject=verified)
+    turn = {"followup_problem": None, "prior_count": 0, "prompt_messages": [], **fields}
+    return SimpleNamespace(instant_reply=reply, live_read=read, verified_subject=verified, **turn)
 
 
 @pytest.mark.asyncio
@@ -68,3 +73,52 @@ async def test_without_a_read_the_instant_reply_stands() -> None:
     solved = _ctx("**Given** ...", _read(follow="none"), verified=object())
     await instant_reply_by_read(solved, _SETTINGS)
     assert solved.instant_reply == "**Given** ..."
+
+
+# The block a physics solve of "wouldnt V_th just be 10 V?" told the reply (500-turn chat
+# test, 2026-12-03, aisha#32), and the turn's prompt around it.
+_BLOCK = VerifiedSolveBlock(text="Verified physics result: I = V / R = 3.33 A", subject="physics")
+_PROMPT = [
+    {"role": "system", "content": "Rules."},
+    {"role": "system", "content": f"{_BLOCK.text}\n\nPolicy."},
+    {"role": "user", "content": "wouldnt V_th just be 10 V?"},
+]
+
+
+@pytest.mark.parametrize("follow", ["explain", "more"])
+@pytest.mark.asyncio
+async def test_a_solve_of_a_line_about_the_last_reply_goes(follow: str) -> None:
+    """A line about the last reply is no new problem: its solve goes, card, pictures and the
+    block that told the reply its result."""
+    ctx = _ctx(None, _read(follow=follow), _BLOCK, prior_count=6, prompt_messages=list(_PROMPT))
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.verified_subject is None
+    assert [m["content"] for m in ctx.prompt_messages] == ["Rules.", _PROMPT[2]["content"]]
+
+
+@pytest.mark.parametrize(
+    ("follow", "fields"),
+    [
+        # A new problem, a change to the last one, an answer: the solve answers the line.
+        ("none", {"prior_count": 6}),
+        ("change", {"prior_count": 6}),
+        ("answer", {"prior_count": 6}),
+        # "why?" after a projectile: the subjects solved the problem it points back to.
+        ("explain", {"prior_count": 6, "followup_problem": "A ball is thrown up at 20 m/s."}),
+    ],
+)
+@pytest.mark.asyncio
+async def test_a_solve_the_line_asks_for_stays(follow: str, fields: dict[str, Any]) -> None:
+    ctx = _ctx(None, _read(follow=follow), _BLOCK, prompt_messages=list(_PROMPT), **fields)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.verified_subject is _BLOCK
+    assert ctx.prompt_messages == _PROMPT
+
+
+@pytest.mark.asyncio
+async def test_without_a_read_in_time_the_solve_stands() -> None:
+    late: asyncio.Future[TurnDecision | None] = asyncio.get_running_loop().create_future()
+    settings = Settings(_env_file=None, live_read_wait_seconds=0.01)  # type: ignore[call-arg]
+    ctx = _ctx(None, late, _BLOCK, prior_count=6, prompt_messages=list(_PROMPT))
+    await instant_reply_by_read(ctx, settings)
+    assert ctx.verified_subject is _BLOCK

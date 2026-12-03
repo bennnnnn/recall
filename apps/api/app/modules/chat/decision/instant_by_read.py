@@ -1,4 +1,5 @@
-"""An instant reply the turn's read says the message did not ask for gives way to the model.
+"""An instant reply, or a solve, the turn's read says the message did not ask for gives way to
+the model.
 
 Two instant replies are decided by word rules before the read is in:
 
@@ -10,8 +11,17 @@ Two instant replies are decided by word rules before the read is in:
 - A subject's verified reply for a message the read says asks the last answer explained or
   carried on ("explain it simpler pls", "go on"): the same working again is no explanation.
 
-The read is waited for at most ``live_read_wait_seconds``; with no read the instant reply
-stands, as before.
+And a subject's solve of such a line's own words goes whole: its card, its pictures and its
+prompt block. The line talks about the last reply, so the numbers in it are that reply's, or
+the user's doubt about it, never a new problem: "where did 3.33 A come from?? … your quiz says
+the answer is 3 ohm" was solved as V = IR, 3.33 A through 3 Ω, and a checked 9.99 V card and a
+circuit of it stood over the reply's right working (7.2 V, 2.4 Ω); "wouldnt V_th just be 10 V?"
+got "The verified answer is 3.33 A"; "compute it step by step? x = 1..5, y = 62 71 68 80 85"
+got a checked "x = 0.5, y = 2.04e9" under a right trend line (500-turn chat test,
+2026-12-03). A follow-up the subjects rewrote into the problem it points back to ("why?" after
+a projectile) keeps its solve: that answers the problem the reply explains.
+
+The read is waited for at most ``live_read_wait_seconds``; with no read both stand, as before.
 """
 
 from __future__ import annotations
@@ -28,23 +38,55 @@ from app.modules.web_search import LOCATION_ASK_OPENING
 TALKED_THROUGH = frozenset({"explain", "more"})
 
 
+def _solved_its_own_words(ctx: StreamContext) -> bool:
+    """A subject solved the line itself, not a problem it points back to, after earlier turns:
+    the solve the read may say the line never asked for."""
+    return ctx.verified_subject is not None and ctx.followup_problem is None and ctx.prior_count > 0
+
+
+def _without_the_solve(ctx: StreamContext) -> None:
+    """The line's solve goes: no card, no picture, and no block telling the reply its result."""
+    verified = ctx.verified_subject
+    blocks = [
+        block.text.strip()
+        for block in (verified, *(verified.question_parts if verified else ()))
+        if block is not None and block.text.strip()
+    ]
+    ctx.prompt_messages = [
+        message
+        for message in ctx.prompt_messages
+        if message.get("role") != "system"
+        or not any(block in str(message.get("content") or "") for block in blocks)
+    ]
+    ctx.verified_subject = None
+    note_prompt_rule("read.explain_not_solved")
+
+
 async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
-    """Drop an instant reply the read says the message did not ask for (module docstring)."""
+    """Drop an instant reply or a solve the read says the message did not ask for (module
+    docstring)."""
     reply = ctx.instant_reply
     task = ctx.live_read
-    if not reply or task is None or task.cancelled():
+    if task is None or task.cancelled():
         return
-    location_ask = reply.startswith(LOCATION_ASK_OPENING)
-    if not location_ask and ctx.verified_subject is None:
+    location_ask = bool(reply) and str(reply).startswith(LOCATION_ASK_OPENING)
+    own_solve = not location_ask and _solved_its_own_words(ctx)
+    if not location_ask and not own_solve and not (reply and ctx.verified_subject is not None):
         return
     if not task.done():
         await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
     read = settled_result(task)
     if read is None:
         return
-    if location_ask and not read.searches:
-        ctx.instant_reply = None
-        note_prompt_rule("read.no_location_needed")
-    elif not location_ask and read.follow in TALKED_THROUGH:
+    if location_ask:
+        if not read.searches:
+            ctx.instant_reply = None
+            note_prompt_rule("read.no_location_needed")
+        return
+    if read.follow not in TALKED_THROUGH:
+        return
+    if reply:
         ctx.instant_reply = None
         note_prompt_rule("read.explain_not_instant")
+    if own_solve:
+        _without_the_solve(ctx)
