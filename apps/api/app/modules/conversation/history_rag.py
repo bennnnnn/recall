@@ -374,10 +374,12 @@ def said_at(row: MessageChunk) -> datetime:
         return datetime.fromtimestamp((message_id.int >> _V7_MS_SHIFT) / 1000, tz=UTC)
     created_at = row.created_at
     if not isinstance(created_at, datetime):
-        return datetime.min.replace(tzinfo=UTC)
+        return _NEVER
     return created_at if created_at.tzinfo is not None else created_at.replace(tzinfo=UTC)
 
 
+# A snippet with no time at all, first.
+_NEVER = datetime.min.replace(tzinfo=UTC)
 # A UUIDv7 holds the Unix time in milliseconds in its first 48 bits (RFC 9562).
 _TIME_ORDERED = 7
 _V7_MS_SHIFT = 80
@@ -463,13 +465,12 @@ def with_seats(
 
 def snippet_date(row: MessageChunk, zone: ZoneInfo, today: date) -> str:
     """When the snippet was said, in the user's time: "today 21:05", "yesterday 23:10", or
-    its date. Dated in UTC, a chat at 9 pm in California read as the next day's (2026-11-18)."""
-    created_at = row.created_at
-    if not isinstance(created_at, datetime):
+    its date. Dated in UTC, a chat at 9 pm in California read as the next day's (2026-11-18).
+    The time is the one the snippets are ordered by (``said_at``)."""
+    said = said_at(row)
+    if said == _NEVER:
         return ""
-    if created_at.tzinfo is None:
-        created_at = created_at.replace(tzinfo=UTC)
-    local = created_at.astimezone(zone)
+    local = said.astimezone(zone)
     days = (today - local.date()).days
     day = {0: "today", 1: "yesterday"}.get(days, f"{local:%Y-%m-%d}")
     return f" ({day} {local:%H:%M})"

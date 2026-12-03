@@ -976,3 +976,9 @@ def test_an_older_id_with_no_time_falls_back_to_when_it_was_stored():
     older = MagicMock(message_id=uuid4(), chunk_index=1, created_at=said)
     newer = MagicMock(message_id=uuid4(), chunk_index=0, created_at=said + timedelta(hours=1))
     assert in_said_order([newer, older]) == [older, newer]
+
+
+def test_a_late_indexed_snippet_is_dated_when_it_was_said():
+    said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
+    row = MagicMock(message_id=_v7(said), created_at=said + timedelta(hours=2))
+    assert snippet_date(row, ZoneInfo("UTC"), date(2026, 12, 3)) == " (today 16:45)"
