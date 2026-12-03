@@ -30,8 +30,8 @@ _FRAGMENT_LEAD = re.compile(
 # test, 2026-12-03, in the module docstring).
 WRITING_FACTS_RULE = (
     "Writing for them to use states only the facts about them and their people they gave "
-    "(a missing one in [brackets]), fixes a corrected fact everywhere, and never claims an "
-    "exact word count."
+    "or memory holds (a missing one in [brackets]), fixes a corrected fact everywhere, never "
+    "claims an exact word count, and goes whole in a copy block (```message for a text)."
 )
 
 WRITING_LINE_HINT = (
@@ -71,7 +71,7 @@ EMAIL_DRAFT_HINT = (
     "detail to make it vivid (which room, how bad, since when, what it damaged). A "
     "specific the message needs that you were not told is named in brackets for them to "
     "fill, like [date you first reported it]. A ```message is a text: short, with no "
-    "letter-style greeting such as Good afternoon or Dear.\n"
+    "letter-style greeting such as Good afternoon or Dear unless they ask for a formal one.\n"
     "3. Return one draft by default (except as in 4). If the user explicitly asks for "
     "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
     "before the fence explains it. After the "
@@ -208,8 +208,8 @@ PROSE_WRITING_HINT = (
     "with a name.\n"
     "- Outline markers (numbers, letters, or roman numerals) must match what the user asked for.\n"
     "- A length they ask for (~480 words) is written to.\n"
-    "A speech, toast or note they will read out, send or forward goes whole in one ```copy "
-    "fence; other prose uses one only when they want paste-and-send wording."
+    "A piece they will use elsewhere (a speech, a toast, a letter) goes whole in one ```copy "
+    "fence."
 )
 
 COPY_DELIVERABLE_HINT = (

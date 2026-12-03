@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.prompt_constants.writing import PROSE_WRITING_HINT, WRITING_FACTS_RULE
+from app.modules.chat.prompt_constants.writing import WRITING_FACTS_RULE
 from app.modules.turn_reading.writing_kind import writing_request_kind
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
@@ -52,17 +52,6 @@ async def test_the_failing_turns_carry_the_writing_rule(
     assert WRITING_FACTS_RULE in messages[0]["content"]
 
 
-@pytest.mark.asyncio
-async def test_a_speech_asked_for_is_prose_with_its_hint() -> None:
-    text = (
-        "im best man at my boy marcus wedding in feb. can you help me write a speech, like 2 "
-        "min. we met working at the warehouse"
-    )
-    assert writing_request_kind(text) == "prose"
-    messages = await _real_prompt(text)
-    assert any(PROSE_WRITING_HINT in str(message["content"]) for message in messages)
-
-
 @pytest.mark.parametrize(
     "text",
     [
@@ -73,5 +62,5 @@ async def test_a_speech_asked_for_is_prose_with_its_hint() -> None:
         "create a toast notification in react native",
     ],
 )
-def test_talk_about_a_speech_is_no_request_for_one(text: str) -> None:
+def test_talk_about_a_speech_or_code_named_after_one_is_no_draft(text: str) -> None:
     assert writing_request_kind(text) is None
