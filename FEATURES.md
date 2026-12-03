@@ -229,7 +229,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   An answer or “ok next” after a lesson gets the next lesson's contract (a pick the server
   grades wrong gets the same lesson again, a fresh card on the same idea, instead); a yes to another
   offer, a pick among offered choices or a question of its own gets a note to do that
-  instead of a new lesson (`chat/decision/decided_turn.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
+  instead of a new lesson (`chat/decision/decided_turn.py`). Every practice card is held at
+  finalize (`chat/quiz_check.py`, `quiz_hold.py`, flag `quiz_check_enabled`): its question is
+  solved by the checked solvers, and a card none of whose options is the server's goes (a
+  reply left with no card says so in one line); a key moves to the server's option
+  only when the card's own working reaches it; a card that thinks aloud, or whose working ends
+  on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
+  through the chat; the phone draws the card once the reply settles. A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
   short fix), then teaches Lesson N+1 from the preview once the answer is right; confusion re-explains the same
@@ -947,8 +953,10 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `memory_inject_max_chars`. Similarity bar `memory_min_similarity` (0.28, measured by
   `app/tests/behavior/memory_recall_eval.py --large`); a fact with no vector needs a word in
   common with the question. Scopes (`get_memory_block(scope=…)`): by query; with the profile
-  page (career, "what's my job?"); everything ("what do you know about me", private facts
-  included); **work** (programming and "my app / my backend" turns: the tech-stack page and
+  page (career, "what's my job?"); everything (a line that asks what Recall knows about the
+  user, in any words: the phrase rule, or the Decider's self read beside the turn's read,
+  `modules/chat/decision/self_read.py`; every fact, private ones included, up to
+  `memory_self_max_chars` (12000), with the past-chat snippets about them); **work** (programming and "my app / my backend" turns: the tech-stack page and
   what the user builds, no query embed); **ambient** (any other turn but a greeting or
   homework, "what job do i do again": a small store whole, of a large one the profile page,
   no query embed). An embed timeout

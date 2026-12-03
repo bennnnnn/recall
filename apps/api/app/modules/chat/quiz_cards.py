@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.modules.chat.quiz_arithmetic import held_arithmetic
+from app.modules.chat.quiz_values import reached_option
 from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
 QUIZ_LANG = "quiz"
@@ -146,15 +147,21 @@ def last_reply_cards(messages: Sequence[Any] | None) -> list[PracticeCard]:
 
 # Where the model corrects itself: everything from here is thinking aloud. Not "actually"
 # ("it actually doubles"), a bare "wait" ("wait 2 s"), "Hmm" or "Hold on", which teach.
-_DOUBT = re.compile(
+# "check again:" and "re-calculate" too: "≈ 0.68 V... check again: …" ended a card keyed to
+# 1.84 V (live, 2026-12-03). Not advice: "plug it back in to check it again" teaches.
+DOUBT = re.compile(
     r"\bwait(?=\s*[,.!\u2014\u2013-])|\blet me (?:re-?(?:calc\w*|check|do|think|compute)|"
-    r"double-check)\b|\blet's (?:re-?|double-)check\b|\bi made an? (?:mistake|error)\b|"
-    r"\bcorrection:",
+    r"double-check)\b|\blet's (?:re-?|double-)(?:check|calc\w*)\b|\bi made an? (?:mistake|error)\b|"
+    r"\bcorrection:|\b(?:let me|let's|let us) check (?:it |this |that )?again\b|"
+    r"\bcheck(?:ing)? again\s*:",
     re.IGNORECASE,
 )
-# "Correct answer is 1.0 L", "The answer is (A)", "Answer: 1.0 L" — not "isn't" / "is not".
+# "Correct answer is 1.0 L", "The correct option is 13.2 g", "The answer is (A)", "Answer: 1.0 L" —
+# not "isn't" / "is not".
 _STATED = re.compile(
-    r"\b(?:correct answer|the answer|answer)\s*(?:is(?!n['\u2019]t)\b(?!\s+not\b)|:|=)", re.I
+    r"\b(?:(?:correct|right) (?:answer|option)|the answer|answer)\s*"
+    r"(?:is(?!n['\u2019]t)\b(?!\s+not\b)|:|=)",
+    re.I,
 )
 # "A common wrong answer is", "a tempting answer is": a distractor, not the conclusion.
 _DISTRACTOR = re.compile(r"\b(?:wrong|incorrect|common|tempting|mistaken|bad)\s+$", re.I)
@@ -186,13 +193,17 @@ def _named(text: str, options: list[str]) -> list[int]:
 
 def _concluded(explanation: str, options: list[str]) -> int | None:
     """The one option a self-correcting explanation states last, or None."""
-    if _DOUBT.search(explanation) is None:
+    if DOUBT.search(explanation) is None:
         return None
-    last = _DOUBT.split(explanation)[-1]
+    last = DOUBT.split(explanation)[-1]
     stated = [m for m in _STATED.finditer(last) if not _DISTRACTOR.search(last[: m.start()])]
     if not stated:
         return None
-    named = set(_named(last[stated[-1].start() :], options))
+    said = last[stated[-1].start() :]
+    named = set(_named(said, options))
+    if not named and (reached := reached_option(said, options, first=True)) is not None:
+        # By its value: "the correct option is 13.2 g" names "13.2 g FeS".
+        named = {reached}
     return named.pop() if len(named) == 1 else None
 
 
@@ -200,10 +211,10 @@ def _settled(explanation: str, options: list[str], answer: int, moved: bool) -> 
     """The explanation without its second-guessing: the working before the first doubt
     when it reaches ``answer``, else the answer alone when the answer ``moved`` (an
     explanation that never settles stays, rather than asserting the card's own pick)."""
-    if not _DOUBT.search(explanation):
+    if not DOUBT.search(explanation):
         return explanation
-    before = _DOUBT.split(explanation, maxsplit=1)[0].strip().rstrip(",;:")
-    if before and answer in _named(before, options):
+    before = DOUBT.split(explanation, maxsplit=1)[0].strip().rstrip(",;:")
+    if before and (answer in _named(before, options) or reached_option(before, options) == answer):
         return before
     return f"The answer is {options[answer]}." if moved else explanation
 

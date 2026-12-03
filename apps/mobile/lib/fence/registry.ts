@@ -103,6 +103,8 @@ type FenceSpecRow = {
   /** Lifted out of a list item so CommonMark reads it as a real fence. */
   liftOutOfLists?: boolean;
   drawsWhileStreaming?: boolean; // A server fence drawn while streaming (lib/fence/held.ts).
+  /** A model fence the server holds after the stream (checks, reorders, numbers): drawn once the reply settles. */
+  heldWhileStreaming?: boolean;
 };
 
 const FENCE_TABLE = [
@@ -144,6 +146,9 @@ const FENCE_TABLE = [
     structured: true,
     neverCodeBlock: true,
     owner: "model", body: "data",
+    // Finalize checks its key, shuffles its options and numbers it (the API's quiz_hold): a
+    // card drawn mid-stream changed under a learner's pick, or vanished.
+    heldWhileStreaming: true,
     plainReader: "quiz",
     inDocument: "copyText",
   },

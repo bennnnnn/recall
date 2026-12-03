@@ -109,8 +109,10 @@ class _ContextReads:
     client_timezone: str | None
     memory_scope: MemoryScope
     history_rag: bool
-    # Set by ``memory_block`` when the self read turned the turn's scope to every fact.
+    # Set by ``memory_block`` when the self read turned the turn's scope to every fact, with
+    # the past-chat embed it reads then.
     about_self: bool = False
+    self_history_vec: list[float] | None = None
 
     @cached_property
     def db_slots(self) -> asyncio.Semaphore:
@@ -165,7 +167,20 @@ class _ContextReads:
             return block
         self.about_self = True
         self.memory_report = memory_service.MemoryLoadReport()
-        return await self._scoped_memory("self")
+        block, self.self_history_vec = await gather_or_cancel(
+            self._scoped_memory("self"), self._self_history_embed()
+        )
+        return block
+
+    async def _self_history_embed(self) -> list[float] | None:
+        """The past chats a phrase-rule self question reads, for the self read's yes too: the
+        same question gets the same context, whichever caught it (review of #2763). A turn
+        that planned its own history read has it from the gather."""
+        if self.history_rag:
+            return None
+        return await chat_history_rag_service.embed_query_for_prompt(
+            self.settings, user_id=self.user.id, query=_BROAD_SELF_HISTORY_QUERY
+        )
 
     async def _scoped_memory(self, scope: MemoryScope) -> str:
         async with self.db_slots, SessionLocal() as s:
@@ -248,7 +263,7 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _Promp
         recent_all=recent_all,
         attachment_rag_block="",
         chat=chat,
-        history_rag_query_vec=history_rag_query_vec,
+        history_rag_query_vec=history_rag_query_vec or reads.self_history_vec,
         memory_status=reads.memory_report.status,
         about_self=reads.about_self,
     )
@@ -277,7 +292,7 @@ async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContex
         recent_all=recent_all,
         attachment_rag_block=attachment_rag_block,
         chat=chat,
-        history_rag_query_vec=history_rag_query_vec,
+        history_rag_query_vec=history_rag_query_vec or reads.self_history_vec,
         memory_status=reads.memory_report.status,
         recalled=len(hints),
         memory_hints=hints[:3],
