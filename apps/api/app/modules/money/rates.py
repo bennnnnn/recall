@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -33,7 +34,8 @@ from app.modules.web_search import run_cached_search
 
 logger = logging.getLogger(__name__)
 
-_CACHE_PREFIX = "money:average:"
+# "v2": a rate kept before its date was held to its page (``stated_by``) is never read again.
+_CACHE_PREFIX = "money:average:v2:"
 # A product, term and country the web gave no checked rate for, kept a quarter of an hour:
 # every turn about it searched again (audit, 2026-11-25), and a rate published since is found
 # soon after.
@@ -252,7 +254,7 @@ def checked(
     if not _fresh(as_of, lookup, today):
         return None
     source = next((hit for hit in hits if hit.url == (reading.source_url or "").strip()), None)
-    if source is None:
+    if source is None or not stated_by(source, as_of):
         return None
     return MarketRate(
         value=round(reading.rate_percent, 3),
@@ -263,6 +265,59 @@ def checked(
         country=country,
         spread=lookup.spread,
     )
+
+
+# Months as pages write them: "November", "Nov", "Nov.".
+_MONTHS = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
+# A weekly report's page is published within the week it describes.
+_PUBLISHED_WITHIN_DAYS = 7
+
+
+def stated_by(hit: WebSearchHit, as_of: date) -> bool:
+    """The page gives ``as_of`` itself: its published day (within the week a weekly report
+    describes), or the date written in its title, text or address with its year ("October
+    16, 2026", "16 Oct 2026", "2026-10-16", "10/16/2026", "/2026/10/16/"), or the month and
+    year a monthly figure describes ("November 2026").
+
+    A 2017 press release, "Average card APR remains at 15.79 percent", was read as "as of Nov
+    26, 2026" and stood under every card payoff, after a reply had said it was wrong (500-turn
+    chat test, 2026-12-03, daniel#1 and #3, aisha#113, leo#65): the read wrote a date the page
+    never gave."""
+    published = _published_day(hit.published)
+    if published is not None and abs((published - as_of).days) <= _PUBLISHED_WITHIN_DAYS:
+        return True
+    text = " ".join((hit.title, hit.snippet, hit.url)).lower()
+    month = _MONTHS[as_of.month - 1]
+    name = rf"(?:{month}|{month[:3]}\.?)"
+    day, number, year = as_of.day, as_of.month, as_of.year
+    forms = (
+        rf"\b{name}\s+0?{day}(?:st|nd|rd|th)?,?\s+{year}\b",
+        rf"\b0?{day}(?:st|nd|rd|th)?\s+{name},?\s+{year}\b",
+        rf"\b{year}[-/.]0?{number}[-/.]0?{day}\b",
+        rf"\b0?{number}/0?{day}/{year}\b",
+        rf"\b{name},?\s+{year}\b",
+    )
+    return any(re.search(form, text) for form in forms)
+
+
+def _published_day(published: str) -> date | None:
+    try:
+        return date.fromisoformat(published.strip()[:10]) if published.strip() else None
+    except ValueError:
+        return None
 
 
 def _fresh(as_of: date, lookup: RateLookup, today: date) -> bool:

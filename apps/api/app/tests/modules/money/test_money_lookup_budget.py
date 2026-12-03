@@ -96,7 +96,7 @@ async def test_an_answer_with_no_rate_is_kept_briefly(
             is None
         )
     assert len(calls) == 1
-    key = "money:average:mortgage:30:the united states"
+    key = "money:average:v2:mortgage:30:the united states"
     assert await fake_redis.get(key) in ("missing", b"missing")
     assert 0 < await fake_redis.ttl(key) <= 15 * 60
 
@@ -178,7 +178,7 @@ async def test_the_stand_in_providers_answer_with_no_rate_is_never_kept(
             product("mortgage"), 30, _COUNTRY, Settings(), fake_redis, today=TODAY
         )
     assert len(calls) == 2
-    assert await fake_redis.get("money:average:mortgage:30:the united states") is None
+    assert await fake_redis.get("money:average:v2:mortgage:30:the united states") is None
 
 
 async def test_a_turn_behind_a_refused_lookup_looks_for_itself(
