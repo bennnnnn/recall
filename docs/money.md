@@ -365,7 +365,11 @@ date it describes and the URL that states it from the top results. The reading c
 
 - the rate lies in the product's plausible range (`RateLookup.plausible`);
 - the date parses and is no older than the row's `fresh_days` (and not in the future);
-- the URL is one of the pages the search returned.
+- the URL is one of the pages the search returned;
+- that page gives the date itself (`stated_by`): its published day, or the date written in its
+  title, text or address with its year (numbers in the country's order: 10/16/2026 in the United
+  States, 16/10/2026 elsewhere), or the month or quarter a monthly or quarterly figure describes.
+  A 2017 press release read as "as of Nov 26, 2026" stood under every card payoff before this.
 
 Anything else is no average. One answer serves every turn for the same product, term bucket
 and country for `money_rate_cache_seconds`, so most turns never search; an answer with no checked
@@ -385,7 +389,9 @@ could not find today's figure.
 The note compares the user's rate with the average. A rate below `average ÷ ratio` or above
 `average × ratio` (`money_unrealistic_ratio`, default 2) "is not realistic"; any other gets
 "for reference"; a rate taken from the average says so. The server writes the note, with the
-average's date and a link to its source.
+average's date and a link to its source. A note for reference is said once while an earlier
+reply in the turn's recent window still holds it (`note.said_before`; a regenerate's own reply
+does not count); the card keeps its marker.
 
 ## The `calculator` fence
 

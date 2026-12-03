@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
 import pytest
 
 from app.core.config import Settings
+from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.money import rates
 from app.modules.money.catalog import RateLookup, product
 from app.modules.money.rates import RateReading, checked, current_average
@@ -59,6 +61,95 @@ def test_checked_keeps_a_reading_that_passes() -> None:
 )
 def test_checked_drops_a_reading_that_fails(reading: RateReading | None) -> None:
     assert checked(reading, HITS, _LOOKUP, 30, "the United States", TODAY) is None
+
+
+def _card_lookup() -> RateLookup:
+    lookup = product("card").lookup
+    assert lookup is not None
+    return lookup
+
+
+_CARD = _card_lookup()
+# The page a 15.79% average came from (500-turn chat test, 2026-12-03, daniel#1, aisha#113,
+# leo#65): a 2017 press release, read as "as of Nov 26, 2026".
+_PRESS = WebSearchHit(
+    title=(
+        "CreditCards.com Weekly Credit Card Rate Report: Average card APR remains at 15.79 "
+        "percent for second week"
+    ),
+    url=(
+        "https://www.prnewswire.com/news-releases/creditcardscom-weekly-credit-card-rate-report-"
+        "average-card-apr-remains-at-1579-percent-for-second-week-300459417.html"
+    ),
+    snippet="NEW YORK, Nov. 26 /PRNewswire/ -- The average credit card APR remains at 15.79%.",
+)
+_CARD_DAY = date(2026, 11, 30)
+
+
+def _card_reading(as_of: str, url: str = _PRESS.url) -> RateReading:
+    return RateReading(found=True, rate_percent=15.79, as_of=as_of, source_url=url)
+
+
+@pytest.mark.parametrize(
+    "hit",
+    [
+        _PRESS,  # no year: the read put this year on it
+        replace(_PRESS, published="2017-11-26"),
+        replace(_PRESS, snippet="Rates as of November 26, 2017: 15.79%."),
+        # Published (or updated) this week, but the text gives another year (review of #2749).
+        replace(_PRESS, published="2026-11-25", snippet="Rates as of November 26, 2017: 15.79%."),
+    ],
+)
+def test_a_date_the_page_never_gives_is_no_average(hit: WebSearchHit) -> None:
+    reading = _card_reading("2026-11-26", hit.url)
+    assert checked(reading, [hit], _CARD, None, "the United States", _CARD_DAY) is None
+
+
+@pytest.mark.parametrize(
+    "hit",
+    [
+        replace(_PRESS, snippet="As of November 26, 2026, the average APR is 15.79%."),
+        replace(_PRESS, snippet="Week of 26 Nov 2026: 15.79%."),
+        replace(_PRESS, snippet="Updated 11/26/2026."),
+        replace(_PRESS, url="https://example.com/rates/2026/11/26/card-apr"),
+        replace(_PRESS, published="2026-11-24T10:00:00+00:00"),
+        # A monthly figure: its month and year.
+        replace(_PRESS, snippet="The average card APR in November 2026 was 15.79%."),
+        # A quarterly one: its quarter (review of #2749).
+        replace(_PRESS, snippet="Q4 2026: the average card APR was 15.79%."),
+        replace(_PRESS, snippet="4Q2026 average APR 15.79%."),
+        # An address's slug and a timestamp (review of #2749).
+        replace(_PRESS, url="https://example.com/credit-card-rates-november-26-2026"),
+        replace(_PRESS, snippet="Updated 2026-11-26T10:00:00Z."),
+        replace(_PRESS, snippet="As of the 26th of November 2026, 15.79%."),
+        replace(_PRESS, snippet="In the fourth quarter of 2026 the average APR was 15.79%."),
+    ],
+)
+def test_a_date_the_page_gives_keeps_the_average(hit: WebSearchHit) -> None:
+    reading = _card_reading("2026-11-26", hit.url)
+    rate = checked(reading, [hit], _CARD, None, "the United States", _CARD_DAY)
+    assert rate is not None and rate.as_of == date(2026, 11, 26)
+
+
+@pytest.mark.parametrize(
+    ("snippet", "country", "as_of", "kept"),
+    [
+        # Review of #2749: a page's numbers in its country's order, and AP style's "Sept.".
+        ("Rates as of 26/11/2026.", "the United Kingdom", "2026-11-26", True),
+        ("Stand: 26.11.2026.", "the euro area", "2026-11-26", True),
+        ("Updated 11/05/2026.", "the United Kingdom", "2026-11-05", False),  # 11 May
+        ("Updated 11/05/2026.", "the United States", "2026-11-05", True),
+        ("Updated Sept. 24, 2026.", "the United States", "2026-09-24", True),
+        ("Average for Sept 2026.", "the United States", "2026-09-24", True),
+    ],
+)
+def test_a_page_s_date_is_read_as_its_country_writes_it(
+    snippet: str, country: str, as_of: str, kept: bool
+) -> None:
+    hit = replace(_PRESS, snippet=snippet)
+    day = date.fromisoformat(as_of)
+    rate = checked(_card_reading(as_of, hit.url), [hit], _CARD, None, country, day)
+    assert (rate is not None) is kept
 
 
 def test_a_malformed_reading_never_validates() -> None:

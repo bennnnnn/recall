@@ -126,6 +126,9 @@ class StreamContext:
     # repeat: SymPy ran out of time on its problem; its photo lookup found none.
     solve_timed_out: bool = False
     photo_missed: bool = False
+    # The read said the line talks about the last reply, and its own solve went
+    # (``decision.instant_by_read``): the tool loop does not solve it again either.
+    solve_set_aside: bool = False
     # The words could ask for a painted picture and the turn's read did not say so: the
     # tool loop offers no picture either (``drawn_picture.read_asks``).
     picture_declined: bool = False

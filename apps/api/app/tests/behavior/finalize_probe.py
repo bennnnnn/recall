@@ -9,6 +9,8 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock
 
+from app.modules.chat.decision.instant_by_read import instant_reply_by_read
+from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_passes import enrich_final_content
 from app.modules.chat.turn_deps import default_deps
 from app.modules.chat.turn_outcome import TurnOutcome
@@ -34,14 +36,20 @@ async def finalize_reply(
     *,
     history: tuple[tuple[str, str], ...] = (),
     formal: tuple[float, str, tuple[float, ...]] | None = None,
+    read: TurnDecision | None = None,
 ) -> tuple[Any, str]:
     """``reply`` as the model wrote it on ``prompt``'s turn, saved through every pass.
 
     ``formal``: the formal reader's answer (value, unit), as the physics read's task gives it
     (it needs a model, so it is stubbed here, with the live read saying physics).
+    ``read``: the turn's read, applied as the stream applies it before the reply
+    (``instant_reply_by_read``).
     """
     route = await route_case(Case("probe", "probe", prompt, Expect(), "", history=history))
     ctx = route.context
+    if read is not None:
+        ctx.live_read = _done(read)
+        await instant_reply_by_read(ctx, battery_settings())
     ctx.instant_reply = None  # the model wrote this reply
     if formal is not None:
         ctx.live_read = _done(SimpleNamespace(subject="physics"))
