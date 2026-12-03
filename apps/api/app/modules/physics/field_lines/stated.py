@@ -18,6 +18,7 @@ from typing import Literal
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.fit import read_givens
 from app.services.number_text import fold_scientific
+from app.services.question_parts import PART_LETTER
 
 _CHARGE_DIMENSION = "[current]^1 * [time]^1"
 _MINUS = frozenset({"-", "\u2212"})
@@ -240,7 +241,7 @@ _EXPLAINS = re.compile(
 # charge") is the setup's, whatever verb it opens with.
 _DRAWS = re.compile(r"\b(?:draw|sketch|plot|illustrate)\b", re.IGNORECASE)
 # "a)" or "(a)": where a part of the question starts.
-_PART = re.compile(r"(?<![\w(])\(?([a-h])\)")
+_PART = re.compile(rf"(?<![\w(])\(?({PART_LETTER})\)")
 _COUNTS = {"two": 2, "three": 3, "2": 2, "3": 3}
 _PLURAL = re.compile(r"[ \t]+(?:point[ \t]+)?charges\b", re.IGNORECASE)
 

@@ -37,6 +37,7 @@ from app.modules.chat.working_exact import standard_values
 from app.modules.chat.working_numbers import shown_like, shown_number
 from app.modules.chat.working_systems import unheld_equations
 from app.modules.chat.working_units import conversions
+from app.services.part.answer_cards import ANSWER_BOLD
 
 # A result in a prefixed unit the working did not use (7200 m = 7.2 km, 4.52e6 J = 4.5 MJ)
 # is a conversion, not arithmetic to check.
@@ -661,7 +662,7 @@ _WORKOUT_HEADING = re.compile(
 # question (textbook round, 2026-11-26: a capillary rise worked to 2.03 mm under it had no
 # card). Elsewhere it opens a quiz's or a recipe's answer ("**Answer:** about **6 years**"),
 # which is no worked card (review of #2604).
-_COLON_ANSWER = re.compile(r"^[^\S\n]*\*\*Answer:\*\*", re.MULTILINE)
+_COLON_ANSWER = re.compile(rf"^[^\S\n]*{ANSWER_BOLD}:\*\*", re.MULTILINE)
 
 
 def is_worked_solution(reply: str, *, school: bool = False) -> bool:

@@ -26,13 +26,14 @@ from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.notation import solved_formula
 from app.modules.physics.numbers import normalize_physics_units
 from app.services.law_binding.ask import ASK_VERBS
+from app.services.question_parts import PART_LETTER
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
 from app.services.workout import PHYSICS_WORKOUT_PARTS_PROMPT
 
 logger = logging.getLogger(__name__)
 
 # "a) What is…", "(b) the moon…", "c. input work": a part's label after a space.
-_LABEL = re.compile(r"(?:^|(?<=[\s,;:.?!]))\(?([a-h])[).]\s", re.IGNORECASE)
+_LABEL = re.compile(rf"(?:^|(?<=[\s,;:.?!]))\(?({PART_LETTER})[).]\s", re.IGNORECASE)
 # "how long does it take" finds a time: the label names it as a noun.
 _HOW_NOUNS = {"how long": "Time", "how far": "Distance", "how fast": "Speed", "how high": "Height"}
 _MAX_PARTS = 8

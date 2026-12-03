@@ -28,8 +28,15 @@ from app.services.answer_fence import (
     verified_answer_fence,
 )
 from app.services.md_fence_scan import line_fences
+from app.services.part.answer_cards import (
+    ANSWER_BOLD,
+    ANSWER_CLOSE,
+    ANSWER_HASHES,
+    SECTION_ANSWER_HEADING,
+    count_cards,
+)
 from app.services.part.answer_cards import PART_ANSWER_HEADING as _PART_ANSWER
-from app.services.part.answer_cards import count_cards
+from app.services.question_parts import PART_LETTER
 
 # A line that only restates a value: maths, "t = 2.04 s", "Answer: 2.04 s".
 _RESTATED = re.compile(
@@ -38,15 +45,12 @@ _RESTATED = re.compile(
 )
 
 
-# One request's own Answer heading in a reply set out by request (``### Image position`` …
-# ``**Answer**``, ``prompt_constants.multi_part``): a part's, when there are two or more.
-_SECTION_ANSWER = re.compile(r"^\s*(?:#{1,4}\s+)?\*\*Answer:?\*\*:?\s*$")
 # Where a part's answer section ends: a rule, a heading, or the next part's Answer.
 _SECTION_BREAK = re.compile(r"^\s*(?:-{3,}|\*{3,}|_{3,}|#{1,4}\s|\*\*[^*]+\*\*\s*$)")
 
 
 # The reply's closing "**Answer**" left with nothing under it once its card moved up.
-_EMPTY_CLOSING_ANSWER = re.compile(r"\n+\s*(?:#{1,4}\s+)?\*\*Answer:?\*\*:?\s*$")
+_EMPTY_CLOSING_ANSWER = re.compile(rf"\n+\s*{ANSWER_HASHES}{ANSWER_BOLD}{ANSWER_CLOSE}\s*$")
 
 
 # How a part's lines relate to a card (``stated_verdict`` for a value), and whether one line
@@ -80,7 +84,7 @@ def _answer_end(lines: list[str], start: int) -> int:
 # A bold line that states an answer ("**4 Fe + 3 O2 -> 2 Fe2O3**", "**14.3 g**"), not one
 # that opens the next part ("**(b) Moles**").
 _STATES_ANSWER = re.compile(r"[=→>]|\d")
-_OPENS_PART = re.compile(r"^\s*(?:#{1,4}\s|\*\*\s*\(?[a-h][).])")
+_OPENS_PART = re.compile(rf"^\s*(?:#{{1,4}}\s|\*\*\s*\(?{PART_LETTER}[).])")
 
 
 def _through_end(lines: list[str], start: int) -> int:
@@ -94,7 +98,9 @@ def _through_end(lines: list[str], start: int) -> int:
         return number
     line = lines[number]
     if _SECTION_BREAK.match(line) and (
-        _OPENS_PART.match(line) or _SECTION_ANSWER.match(line) or not _STATES_ANSWER.search(line)
+        _OPENS_PART.match(line)
+        or SECTION_ANSWER_HEADING.match(line)
+        or not _STATES_ANSWER.search(line)
     ):
         return start
     return _answer_end(lines, number + 1)
@@ -115,7 +121,7 @@ def _answer_regions(
             for number in headings
         ]
         return headings, [(number + 1, end) for number, end in zip(headings, ends, strict=True)]
-    headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
+    headings = [number for number, line in enumerate(lines) if SECTION_ANSWER_HEADING.match(line)]
     if len(headings) < 2:
         return [], []
     if through_answer:
@@ -229,7 +235,7 @@ def _carded(lines: list[str]) -> bool:
 def _section_card(lines: list[str]) -> list[str]:
     """One request's section with its answer in a card, without the check: its Answer's own
     lines, or, under an Answer left empty, the value its working ends on."""
-    heading = max(number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line))
+    heading = max(number for number, line in enumerate(lines) if SECTION_ANSWER_HEADING.match(line))
     under = lines[heading + 1 :]
     if _carded(under):
         return lines
@@ -258,7 +264,7 @@ def land_section_cards(text: str) -> str | None:
     headings = [
         number
         for number, (line, owner) in enumerate(zip(lines, owners, strict=True))
-        if owner is None and _SECTION_ANSWER.match(line)
+        if owner is None and SECTION_ANSWER_HEADING.match(line)
     ]
     if len(headings) < 2:
         return None
@@ -333,7 +339,7 @@ def place_in_section(text: str, index: int, picture: str) -> str | None:
     lines = text.split("\n")
     if any(_PART_ANSWER.match(line) for line in lines):
         return None
-    headings = [number for number, line in enumerate(lines) if _SECTION_ANSWER.match(line)]
+    headings = [number for number, line in enumerate(lines) if SECTION_ANSWER_HEADING.match(line)]
     if len(headings) < 2 or index >= len(headings):
         return None
     end = _answer_end(lines, headings[index] + 1)

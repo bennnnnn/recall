@@ -22,6 +22,7 @@ from app.services.law_binding.ask import ASK_VERBS, SELF_NAMING
 from app.services.law_binding.ask import ask_clause as _verb_ask_clause
 from app.services.law_binding.ask import ask_clauses as _verb_ask_clauses
 from app.services.law_binding.roles import Role, asked_role
+from app.services.question_parts import PART_LETTER
 
 __all__ = [
     "Ask",
@@ -50,7 +51,7 @@ _ADJECTIVES = (
     r"resultant|net|peak|new|common|equivalent|effective|kinetic|potential"
 )
 # A part label between two asked quantities: "find (a) its speed and (b) the distance".
-_PART_LABEL = r"(?:\(?(?:[a-h]|i{1,3}|iv)\)\s*)?"
+_PART_LABEL = rf"(?:\(?(?:{PART_LETTER}|i{{1,3}}|iv)\)\s*)?"
 # What may sit between two asked quantities in one list: "the time of flight,
 # the maximum height and the range".
 _CONNECTOR = re.compile(
