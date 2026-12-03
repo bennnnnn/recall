@@ -10,7 +10,7 @@ Every turn of ``names_need_corpus.json`` is labelled ``names`` (the answer recom
 real things to look up: restaurants, hotels, museums, products, books, apps, courses,
 events) or not (a history, how something works, a fact, a poem, maths, code, tips, chat).
 ``read`` asks the layout questions as the turn does (``decider_read.LAYOUT_QUESTIONS``, the
-steps and names questions in one call) and reads ``names`` at each threshold on the tuning
+steps, names and place questions in one call) and reads ``names`` at each threshold on the tuning
 turns, then on the held-out ones (written before any tuning) at ``--at``.
 
 The ship rule, held out: linked names asked for on at most 5% of the rest, on at least 90%
