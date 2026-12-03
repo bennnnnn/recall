@@ -14,8 +14,8 @@ from uuid import uuid4
 
 import pytest
 
-from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask
-from app.modules.chat.picture_talk import Kind, without_picture_talk
+from app.modules.chat.owed_picture import drawn_kinds, held_to_the_ask, without_orphan_leads
+from app.modules.chat.picture_talk import Kind, without_drawing_code, without_picture_talk
 from app.modules.chat.prompt_leaks import drop_draw_block_mentions, drop_prompt_leaks
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.chat.turn_prep import StreamContext
@@ -190,3 +190,144 @@ def test_a_working_check_note_beside_picture_talk_stays_whole() -> None:
     text = f"It slides.\n\n{note}\n\n{claim} {talk}\n\n{_SCENE}\n\n{_GRAPH}\n"
     out = without_picture_talk(text, _BOTH)
     assert note in out and claim in out and talk not in out
+
+
+# Physics round (2026-12-02): an animation asked for, refused or offered as code beside the
+# app's own scene.
+@pytest.mark.parametrize(
+    ("said", "left"),
+    [
+        ("I cannot create or display animations. The carts stick.", "The carts stick."),
+        (
+            "I cannot play animations or render videos directly. The carts stick.",
+            "The carts stick.",
+        ),
+        (
+            "I cannot generate or show animations. However, I can explain the physics.",
+            "I can explain the physics.",
+        ),
+        (
+            "I cannot create or display animations. I can, however, explain the physics.",
+            "I can explain the physics.",
+        ),
+        (
+            "The app cannot animate the simulation. It only produces a static diagram of the "
+            "ball's path from the problem details.",
+            "",
+        ),
+        (
+            "I can provide the Python code using the `matplotlib` library that you can run to "
+            "animate a simple pendulum swinging.",
+            "",
+        ),
+    ],
+)
+def test_a_refused_animation_or_an_offer_of_code_comes_off(said: str, left: str) -> None:
+    out = without_picture_talk(f"The period is about 2 s.\n\n{said}\n\n{_SCENE}\n", _BOTH)
+    assert said not in out and _SCENE in out
+    if left:
+        assert left in out
+
+
+def test_a_program_that_draws_it_comes_off_with_its_lead() -> None:
+    text = (
+        "The period is about 2 s.\n\nHere is the code you can run:\n\n```python\n"
+        "import matplotlib.pyplot as plt\nplt.plot([0, 1])\n```\n\nIt swings.\n\n" + _SCENE
+    )
+    out = without_drawing_code(text)
+    assert "matplotlib" not in out and "Here is the code" not in out
+    assert "It swings." in out and _SCENE in out
+
+
+def test_a_program_that_draws_nothing_stays() -> None:
+    text = "Sort it:\n\n```python\nprint(sorted([3, 1, 2]))\n```\n"
+    assert without_drawing_code(text) == text
+
+
+async def test_a_picture_not_drawn_says_so_once() -> None:
+    line = "Show me an animation of two carts colliding and sticking together."
+    ctx = _ctx(line, _read(subject="physics", picture="diagram"))
+    text = "I cannot create or display animations. Momentum is conserved.\n"
+    out = held_to_the_ask(text, ctx, "en")
+    assert "cannot create" not in out and "Momentum is conserved." in out
+    assert "I couldn't draw this diagram." in out
+
+
+def test_a_letter_after_a_cut_turn_keeps_its_case() -> None:
+    text = f"I can't draw a diagram here. However, v stays the same horizontally.\n\n{_SCENE}\n"
+    out = without_picture_talk(text, _BOTH)
+    assert "v stays the same horizontally." in out and "V stays" not in out
+
+
+async def test_code_the_message_asks_for_stays() -> None:
+    line = "can you give me the python code to plot this?"
+    ctx = _ctx(line, _read(subject="physics", picture="graph"))
+    code = "```python\nimport matplotlib.pyplot as plt\nplt.plot([0, 1])\n```"
+    text = f"Here is the Python code you asked for:\n\n{code}\n\n{_GRAPH}\n"
+    out = held_to_the_ask(text, ctx, "en")
+    assert code in out and "Here is the Python code you asked for:" in out
+
+
+def test_leads_into_a_picture_that_went_come_off_beside_a_drawn_one() -> None:
+    text = (
+        "A wave carries energy.\n\nHere is the diagram:\n\n"
+        "The visual representation looks like this:\n\n### Key Features\n\n1. Crest.\n\n"
+        f"{_SCENE}\n"
+    )
+    out = without_orphan_leads(text)
+    assert "Here is the diagram:" not in out and "looks like this:" not in out
+    assert "### Key Features" in out and _SCENE in out
+    # A heading over nothing but the next heading of its level goes too.
+    empty = f"Intro.\n\n### Visual Representation\n\n### Setup\n\n{_SCENE}\n"
+    assert "Visual Representation" not in without_orphan_leads(empty)
+    kept = f"Here is the circuit diagram:\n\n{_SCENE}\n"
+    assert without_orphan_leads(kept) == kept
+
+
+def test_a_turn_after_a_cut_paragraph_goes_too() -> None:
+    text = f"I cannot create animations.\n\nHowever, I can explain the motion.\n\n{_SCENE}\n"
+    out = without_picture_talk(text, _BOTH)
+    assert out.startswith("I can explain the motion.")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"From the graph, the acceleration is:\n\n$a = 2$ m/s².\n\n{_SCENE}\n",
+        f"The setup:\n\nA 2 kg block rests on a slope.\n\n{_SCENE}\n",
+        f"Code:\n\n```python\n# x values\n\n# from -2 to 2\nx = 1\n```\n\n{_SCENE}\n",
+    ],
+)
+def test_a_lead_into_words_or_code_stays(text: str) -> None:
+    assert without_orphan_leads(text) == text
+
+
+async def test_code_named_by_its_library_stays() -> None:
+    line = "plot y = x^2 using matplotlib"
+    ctx = _ctx(line, _read(subject="maths", picture="graph"))
+    code = "```python\nimport matplotlib.pyplot as plt\nplt.plot([0, 1])\n```"
+    out = held_to_the_ask(f"Here is the code:\n\n{code}\n\n{_GRAPH}\n", ctx, "en")
+    assert code in out
+
+
+def test_a_lead_that_holds_the_answer_stays_with_the_code_gone() -> None:
+    code = "```python\nimport matplotlib.pyplot as plt\n```"
+    text = f"The period is T = 2.0 s. To animate it, run:\n\n{code}\n"
+    out = without_drawing_code(text)
+    assert "T = 2.0 s" in out and "matplotlib" not in out
+
+
+def test_overlapping_programs_and_their_leads_cut_nothing_else() -> None:
+    first = "```python\nimport matplotlib.pyplot as plt\n```"
+    second = "```python\nfrom matplotlib.animation import FuncAnimation\n```"
+    text = f"Intro.\n\n{first}\nThen animate it with:\n\n{second}\n\nThe period is 2.0 s. Stay.\n"
+    out = without_drawing_code(text)
+    assert "matplotlib" not in out and "The period is 2.0 s. Stay." in out and "Intro." in out
+
+
+async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> None:
+    ctx = _ctx("Plot the v-t graph of the motion.", _read(subject="physics", picture="graph"))
+    text = f"Here's how to read the graph:\n\n### Slope\n\nIt is a.\n\n{_GRAPH}\n"
+    assert held_to_the_ask(text, ctx, "en") == text
+    cut = f"Here is the graph:\n\n### Notes\n\nIt is a.\n\n{_GRAPH}\n"
+    assert "Here is the graph:" not in held_to_the_ask(cut, ctx, "en", took_out=True)

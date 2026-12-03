@@ -136,6 +136,8 @@ def without_model_drawings(text: str, user_text: str = "") -> str:
     for start, end in reversed(drawings):
         text = text[:start] + text[end:]
     text = _without_drawn_tables(text)
+    if not asks_for_text_art(user_text):
+        text = _without_loose_sketches(text)
     return re.sub(r"\n{3,}", "\n\n", text).strip() if text != original else text
 
 
@@ -185,3 +187,87 @@ def _fenced_lines(text: str) -> set[int]:
         last = text.count("\n", 0, fence.end)
         inside.update(range(first, last + 1))
     return inside
+
+
+# A stroke of a picture drawn in characters outside any fence ("|      /\\      /\\").
+_STROKES = "/\\"
+# The most of a drawn line's ink that is letters and digits: its labels ("Trough").
+_MOST_WORDS = 0.4
+# Lines with strokes a loose sketch has at least.
+_LEAST_STROKED = 3
+
+
+# Maths written in a line: TeX ("\\(", "\\frac", "\\\\"), a dollar, an equals sign or an
+# alignment mark. "a = F/m" is a formula, never a stroke of a picture.
+_MATHS = re.compile(r"[$=&]|\\[A-Za-z()\[\]\\]")
+# Strokes a drawn line has at least: one slash is a fraction or "km/h".
+_LEAST_STROKES = 2
+
+
+def _drawn_line(line: str) -> bool:
+    """A line drawn more than written: mostly strokes, bars and arrows, its words labels."""
+    ink = line.replace(" ", "")
+    if not ink or _MATHS.search(line) or _table_row(line):
+        return False
+    words = sum(char.isalnum() for char in ink)
+    return words <= _MOST_WORDS * len(ink) and any(char in "/\\|^<>_" for char in ink)
+
+
+def _without_loose_sketches(text: str) -> str:
+    """``text`` without a picture drawn in characters outside a fence: a wave of slashes with
+    its labels indented beside it, written as prose (physics round, 2026-12-02: a transverse
+    wave drawn so above the app's own). A run of drawn lines, their indented labels and
+    single blank lines between them, with three or more lines of strokes, comes off."""
+    lines = text.split("\n")
+    fenced = _fenced_lines(text)
+    kept: list[str] = []
+    index, changed = 0, False
+    while index < len(lines):
+        end = _run_end(lines, index, fenced)
+        run = lines[index:end]
+        stroked = sum(
+            1
+            for line in run
+            if _drawn_line(line) and sum(line.count(c) for c in _STROKES) >= _LEAST_STROKES
+        )
+        if end > index and stroked >= _LEAST_STROKED:
+            index, changed = end, True
+            continue
+        kept.append(lines[index])
+        index += 1
+    return "\n".join(kept) if changed else text
+
+
+# A label beside a sketch: short, indented, no list item, no maths ("   Trough   Trough").
+_LABEL_MOST = 48
+_LIST_ITEM = re.compile(r"\s*(?:[-*+]|\d{1,3}[.)])\s")
+
+
+def _label_line(line: str) -> bool:
+    return (
+        line.startswith("  ")
+        and bool(line.strip())
+        and len(line.strip()) <= _LABEL_MOST
+        and _LIST_ITEM.match(line) is None
+        and _MATHS.search(line) is None
+        and not _table_row(line)
+    )
+
+
+def _run_end(lines: list[str], start: int, fenced: set[int]) -> int:
+    """Where a run of drawn lines from ``start`` ends: drawn lines, labels indented by two
+    or more spaces, and a single blank line between two such."""
+    if start in fenced or (not _drawn_line(lines[start]) and not _label_line(lines[start])):
+        return start
+    end = start
+    while end < len(lines) and end not in fenced:
+        line = lines[end]
+        if _drawn_line(line) or _label_line(line):
+            end += 1
+            continue
+        nxt = lines[end + 1] if end + 1 < len(lines) else ""
+        if not line.strip() and end > start and nxt.strip() and _drawn_line(nxt):
+            end += 1
+            continue
+        break
+    return end

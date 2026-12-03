@@ -433,7 +433,8 @@ async def test_a_stopped_or_cut_picture_only_reply_is_never_empty(
     ("reply", "line"),
     [
         # A molecule nobody asked for, its SMILES no renderer draws: the lead that presented
-        # it would point at nothing.
+        # it would point at nothing, and goes; no line says a picture nobody asked for was not
+        # drawn (chemistry round, 2026-12-02).
         (
             "Caffeine is a stimulant.\n\nHere's its structure:\n\n```smiles\nC1CC(\n```\n",
             "I couldn't draw this molecule.",
@@ -444,11 +445,11 @@ async def test_a_stopped_or_cut_picture_only_reply_is_never_empty(
         ),
     ],
 )
-async def test_a_dropped_picture_s_lead_says_it_was_not_drawn(
+async def test_a_dropped_picture_s_lead_goes_with_it(
     monkeypatch: pytest.MonkeyPatch, reply: str, line: str
 ) -> None:
     out = await _finalize(monkeypatch, reply, prompt="tell me about it")
-    assert "Here" not in out and line in out
+    assert "Here" not in out and line not in out
     assert out.splitlines()[0] in reply
 
 

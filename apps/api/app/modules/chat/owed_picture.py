@@ -15,7 +15,8 @@ passes, the reply is held to what was asked:
   boxes (owner, 2026-11-18).
 - A maths, physics or chemistry message whose read asks for a graph, a diagram or a molecule,
   and whose reply carries none of the app's pictures, gets one short line saying so, in the
-  reply's language. The reply's text stays; an empty reply is the line alone.
+  reply's language. The reply's text stays, but for its own denials of the picture and the
+  programs it offers in its place (``picture_talk``); an empty reply is the line alone.
 
 The saved reply then says what was drawn; the chat's summary reads the pictures it shows
 from their fences (``compaction``).
@@ -32,11 +33,15 @@ from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.picture_fences import APP_PICTURES
 from app.modules.chat.picture_talk import Kind as TalkKind
-from app.modules.chat.picture_talk import without_picture_talk
+from app.modules.chat.picture_talk import (
+    asks_for_code,
+    without_drawing_code,
+    without_picture_talk,
+)
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_decision import TurnDecision
 from app.modules.turn_reading.diagrams import is_mermaid_question
-from app.services.md_fence_scan import iter_fences
+from app.services.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState
@@ -135,7 +140,7 @@ def shows_a_picture(text: str) -> bool:
 # A picture by name: a diagram, a chart, a graph, a figure, a sketch, a setup.
 _NAMES_A_PICTURE = re.compile(
     r"\b(?:diagrams?|flow\s*charts?|charts?|graphs?|plots?|pictures?|figures?|sketch|setup"
-    r"|structures?|molecules?)\b",
+    r"|structures?|molecules?|representation|illustration|animation|simulation)\b",
     re.IGNORECASE,
 )
 # The kind of picture each app fence draws, for the line that says one was not drawn.
@@ -223,11 +228,16 @@ def _merged(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
 
 
 def held_to_the_ask(
-    text: str, ctx: StreamContext, language: str, *, dropped: Kind | None = None
+    text: str,
+    ctx: StreamContext,
+    language: str,
+    *,
+    dropped: Kind | None = None,
+    took_out: bool = False,
 ) -> str:
     """The reply with no stand-in for the picture asked, and the line when none was drawn.
     ``dropped``: the kind of picture the reply as written drew, which a pass took out
-    (``dropped_kind``)."""
+    (``dropped_kind``); ``took_out``: a pass took a stand-in out of it (``took_out``)."""
     decision = answered_read(ctx.live_read)
     line = ctx.user_message_content or ""
     out = text
@@ -244,24 +254,44 @@ def held_to_the_ask(
         # this", "I can draw the graphs if you want") are false beside it (``picture_talk``).
         if owed_kind(decision, ctx) is None:
             return out
-        return without_picture_talk(out, drawn_kinds(out))
+        # A program offered to draw or animate it is no answer beside it either.
+        code = not asks_for_code(line)
+        kept = without_picture_talk(_without_code(out, line), drawn_kinds(out), code=code)
+        # Its leads into nothing go only where a stand-in came out: "Here's how to read the
+        # graph:" over its own sections is a lead (review of #2718).
+        return without_orphan_leads(kept) if took_out or kept != out else kept
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
-        # structure:") would point at nothing, so the line takes its place; with no such
-        # lead the reply stands as it is.
+        # structure:") would point at nothing, so it goes too. The line that says a picture
+        # was not drawn answers only a message that asked for one: "I couldn't draw this
+        # molecule" under a question that asked to see none read as a failure (chemistry
+        # round, 2026-12-02). With no such lead the reply stands as it is.
         if dropped is None:
             return out
-        placed = in_place_of_the_lead(out, not_drawn_line(dropped, language))
-        return placed if placed is not None else out
+        placed = in_place_of_the_lead(out, "")
+        return re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n" if placed is not None else out
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
     note = not_drawn_line(kind, language)
+    if owed_kind(decision, ctx) is not None:
+        # The line says it was not drawn: the reply's own "I cannot animate this" beside it
+        # says so twice, and a program offered in its place is no answer (2026-12-02). Its
+        # other words stay, an offer among them.
+        talk: TalkKind = "graph" if kind == "graph" else "diagram"
+        code = not asks_for_code(line)
+        out = without_picture_talk(_without_code(out, line), {talk}, offers=False, code=code)
     if shows_it(decision) and out.strip():
         # Still in place of a lead that presents the missing picture (review).
         placed = in_place_of_the_lead(out, note)
         return placed if placed is not None else f"{note}\n\n{out.strip()}\n"
     return with_the_line(out, note)
+
+
+def _without_code(text: str, line: str) -> str:
+    """The reply without the programs it offers to draw the picture with, unless the message
+    asks about code ("give me the python code to plot this"): then the code is the answer."""
+    return text if asks_for_code(line) else without_drawing_code(text)
 
 
 def _leads_into(following: str) -> bool:
@@ -280,6 +310,62 @@ def with_the_line(text: str, note: str) -> str:
     return f"{text.rstrip()}\n\n{note}\n" if text.strip() else f"{note}\n"
 
 
+_HEADING = re.compile(r"(#{1,6})[ \t]")
+
+
+def without_orphan_leads(text: str) -> str:
+    """``text`` without the paragraphs that present a picture and lead into nothing (the
+    next block is a heading, another such lead or the end): the sketch, the flowchart or the
+    description they led into went ("Here is the diagram:", then "The visual representation
+    looks like this:" over a sketch in characters that came off; physics round,
+    2026-12-02). A heading straight over a heading of its own level or above goes too: its
+    section was the picture. A lead into prose, maths or a picture stays; fences are never
+    read."""
+    blocks = _blocks(text)
+    kept: list[tuple[str, bool]] = []  # (block, is a fence), last first
+    for block, fenced in reversed(blocks):
+        after, after_fenced = kept[-1] if kept else ("", False)
+        heading = _HEADING.match(after) if not after_fenced else None
+        if not fenced and _presents(block) and (not after or heading is not None):
+            continue
+        own = _HEADING.match(block) if not fenced and "\n" not in block else None
+        if own is not None and heading is not None and len(heading[1]) <= len(own[1]):
+            continue
+        kept.append((block, fenced))
+    if len(kept) == len(blocks):
+        return text
+    return "\n\n".join(block for block, _fenced in reversed(kept)).strip() + "\n"
+
+
+def _presents(block: str) -> bool:
+    lead = block.strip()
+    return len(lead) < _SHORT and lead.endswith(":") and _NAMES_A_PICTURE.search(lead) is not None
+
+
+def _blocks(text: str) -> list[tuple[str, bool]]:
+    """The text's blocks in order: each fence whole, each run of prose lines between blank
+    lines; with whether it is a fence."""
+    owners = line_fences(text)
+    lines = text.split("\n")
+    blocks: list[tuple[str, bool]] = []
+    current: list[str] = []
+    owner = None
+
+    def close() -> None:
+        if current and any(line.strip() for line in current):
+            blocks.append(("\n".join(current).strip("\n"), owner is not None))
+        current.clear()
+
+    for index, line in enumerate(lines):
+        if owners[index] is not owner or (owner is None and not line.strip()):
+            close()
+            owner = owners[index]
+        if owner is not None or line.strip():
+            current.append(line)
+    close()
+    return blocks
+
+
 def in_place_of_the_lead(text: str, note: str) -> str | None:
     """``text`` with ``note`` in place of a paragraph presenting a picture that is no longer
     there ("Here is the diagram of the circuit:"); None when no paragraph does."""
@@ -296,6 +382,28 @@ def in_place_of_the_lead(text: str, note: str) -> str | None:
     return None
 
 
+# The fences a reply's own stand-in for a picture is written in.
+_STAND_IN_LANGS = frozenset(
+    {"mermaid", "draw", "json", "circuit", "scene", "diagram", "python", "py", "javascript",
+     "js", "html", "text", "txt", "plain", "ascii", ""}
+)  # fmt: skip
+# A line of a picture drawn in characters: two or more slashes.
+_STROKED = re.compile(r"[/\\].*[/\\]")
+
+
+def took_out(raw: str, text: str) -> bool:
+    """A pass took one of the reply's stand-ins for a picture out: a flowchart, a program, a
+    sketch or a description in a fence of its own, or a line of a sketch in characters."""
+    for fence in iter_fences(raw):
+        whole = raw[fence.start : fence.end]
+        if fence.closed and fence.lang.lower() in _STAND_IN_LANGS and whole not in text:
+            return True
+    kept = set(text.split("\n"))
+    return any(
+        _STROKED.search(line) and "$" not in line and line not in kept for line in raw.split("\n")
+    )
+
+
 async def settle_owed_picture(state: FinalizeState) -> str:
     """Finalize's pass: ``held_to_the_ask`` on the reply, committed when it changed."""
     ctx = state.ctx
@@ -309,7 +417,13 @@ async def settle_owed_picture(state: FinalizeState) -> str:
     language = line_language(ctx.user_message_content or "", locale)
     # A picture of the reply's own that a pass took out is said not drawn, in the reply's
     # language, where the reply would be empty or its lead would point at nothing.
-    text = held_to_the_ask(state.text, ctx, language, dropped=dropped_kind(state.raw, state.text))
+    text = held_to_the_ask(
+        state.text,
+        ctx,
+        language,
+        dropped=dropped_kind(state.raw, state.text),
+        took_out=took_out(state.raw, state.text),
+    )
     if text != state.text:
         # Committed, so a later pass that falls back keeps the line.
         state.committed = fallback_text(text, server_text=state.server_text)

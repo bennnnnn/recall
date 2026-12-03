@@ -17,10 +17,16 @@ is drawn):
 - the kind of picture it names, a graph or a diagram, is one the reply shows;
 - it holds nothing else: no number, no "=", no "but" going on to say something of its own.
 
+An offer of code to draw or animate it goes too, whatever picture it names, and so does a
+program that draws or animates (``without_drawing_code``: matplotlib, turtle, a canvas) with
+the short line that leads into it: "I can provide the Python code ... to animate a simple
+pendulum" came with a matplotlib program beside the app's own pendulum (2026-12-02).
+
 Every other sentence stays whole and as written: a sentence about the user's own app, a chart
 of their data, teaching ("I'd draw the free-body diagram first if you solve these by hand"),
 and words about a kind of picture the reply does not show. A reply that shows no picture keeps
-them all, and gets the line that says the picture was not drawn. Fences, tables and quotes are
+them all but its denials (the line says it once), and gets the line that says the picture was
+not drawn. Fences, tables and quotes are
 never read.
 """
 
@@ -30,7 +36,8 @@ import re
 from collections.abc import Set as AbstractSet
 from typing import Literal
 
-from app.services.md_fence_scan import line_fences
+from app.modules.turn_reading.coding import is_programming_turn
+from app.services.md_fence_scan import iter_fences, line_fences
 
 Kind = Literal["graph", "diagram"]
 
@@ -38,19 +45,24 @@ Kind = Literal["graph", "diagram"]
 _GRAPH_WORDS = r"graphs?|plots?|charts?|curves?"
 _DIAGRAM_WORDS = (
     r"diagrams?|pictures?|figures?|scenes?|sketch(?:es)?|drawings?|images?|illustrations?"
+    r"|animations?|simulations?|videos?(?:\s+files?)?"
 )
 _PICTURE = rf"(?:{_GRAPH_WORDS}|{_DIAGRAM_WORDS})"
 # A straight or a curly apostrophe: models write both.
 _APOS = r"['\u2019]"
 _NOT = rf"(?:can{_APOS}t|cannot|can\s+not|couldn{_APOS}t|could\s+not|doesn{_APOS}t|won{_APOS}t)"
-_SHOWS = r"(?:draw|sketch|plot|render|show|display|animate|produce|create|generate)"
+_SHOWS = r"(?:draw|sketch|plot|render|show|display|animate|produce|create|generate|play)"
 # The app speaking of its own pictures, as the prompt names it: "the app has no scene for
 # this", "the app can't draw the graph", "the app's picture of the setup appears".
 _THE_APP = re.compile(
     rf"\b(?:the|this)\s+app\s+(?:has|have)\s+no\s+(?:\w+\s+){{0,2}}?{_PICTURE}\b"
     rf"|\b(?:the|this)\s+app\s+{_NOT}\s+{_SHOWS}\b[^.!?]{{0,40}}?\b{_PICTURE}\b"
     rf"|\b(?:the|this)\s+app{_APOS}s\s+{_PICTURE}\b[^.!?]{{0,60}}?\b(?:appears?|is\s+(?:shown"
-    r"|drawn|attached|below|above)|comes?\s+with)\b",
+    r"|drawn|attached|below|above)|comes?\s+with)\b"
+    # "It only produces a static diagram": beside a scene that moves (live, 2026-12-02).
+    rf"|\b(?:the\s+app|it)\s+(?:only|just)\s+(?:produces?|shows?|draws?|gives?|makes?)\s+an?\s+"
+    r"(?:static|still)"
+    rf"\s+{_PICTURE}\b",
     re.IGNORECASE,
 )
 # The reply saying it cannot draw: "I can't draw diagrams here", "I'm unable to render it".
@@ -74,6 +86,14 @@ _OFFER_IF = re.compile(
     r"|prefer|need)|on\s+request|just\s+ask)\b",
     re.IGNORECASE,
 )
+# An offer of code to draw or animate it ("I can provide the Python code using matplotlib
+# that you can run to animate a simple pendulum"): beside the app's own picture, no answer.
+_OFFER_CODE = re.compile(
+    rf"\b(?:I\s*(?:can|could|{_APOS}ll|will|{_APOS}d|would)|happy\s+to|here\s+is|here{_APOS}s)\b"
+    r"[^.!?]{0,60}?\b(?:code|script|program)\b[^.!?]{0,100}?"
+    r"\b(?:draw|animate|plot|simulate|visuali[sz]e|render)",
+    re.IGNORECASE,
+)
 _NAMES: dict[Kind, re.Pattern[str]] = {
     "graph": re.compile(rf"\b(?:{_GRAPH_WORDS})\b", re.IGNORECASE),
     "diagram": re.compile(rf"\b(?:{_DIAGRAM_WORDS})\b", re.IGNORECASE),
@@ -87,7 +107,9 @@ _LEAD = re.compile(r"[ \t]*(?:(?:[-*+]|\d{1,3}[.)])[ \t]+)?")
 _SKIPPED_STARTS = ("|", ">", "    ", "\t")
 
 
-def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
+def without_picture_talk(
+    text: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+) -> str:
     """``text`` without the sentences that deny or offer a kind of picture it shows
     (``drawn``: ``owed_picture.drawn_kinds``); ``text`` itself when none does, or when
     nothing else would be left."""
@@ -95,6 +117,8 @@ def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
     lines = text.split("\n")
     out: list[str] = []
     changed = False
+    # A line wholly cut: the next one's "However," turned away from it too.
+    turned = False
     for index, line in enumerate(lines):
         if owners[index] is not None or line.startswith(_SKIPPED_STARTS) or not line.strip():
             out.append(line)
@@ -102,11 +126,20 @@ def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
         lead_match = _LEAD.match(line)
         lead = lead_match.group(0) if lead_match else ""
         sentences = _SENTENCE_BREAK.split(line[len(lead) :])
-        kept = [sentence for sentence in sentences if not _denies_or_offers(sentence, drawn)]
-        if len(kept) == len(sentences):
+        kept: list[str] = []
+        cut, after_cut = False, turned
+        for sentence in sentences:
+            if _denies_or_offers(sentence, drawn, offers=offers, code=code):
+                cut = after_cut = True
+                continue
+            # "However, I can explain ..." turned away from the sentence that went.
+            kept.append(_without_turn(sentence) if after_cut and not kept else sentence)
+        turned = cut and not kept
+        if kept != sentences:
+            changed = True
+        if not cut and kept == sentences:
             out.append(line)
             continue
-        changed = True
         if kept:
             out.append(lead + " ".join(kept))
             continue
@@ -115,21 +148,106 @@ def without_picture_talk(text: str, drawn: AbstractSet[Kind]) -> str:
         after = lines[index + 1] if index + 1 < len(lines) else ""
         if out and not out[-1].strip() and not after.strip():
             out.pop()
-    result = "\n".join(out)
+    result = "\n".join(out).lstrip("\n")
     return result if changed and result.strip() else text
 
 
-def _denies_or_offers(sentence: str, drawn: AbstractSet[Kind]) -> bool:
+# A sentence's turn from the one before it: "However, I can ...", "I can, however, ...".
+_TURN = re.compile(
+    r"^(?:however|instead|but)\s*,\s*|(?<=^I can), however,|(?<=^I can) instead,",
+    re.IGNORECASE,
+)
+
+
+_WORD_START = re.compile(r"[a-z]{2,}\b")
+
+
+def _without_turn(sentence: str) -> str:
+    """``sentence`` without its turn from a sentence that went, its first letter raised."""
+    plain = _TURN.sub("", sentence, count=1)
+    if plain == sentence:
+        return sentence
+    # Only an ordinary word is raised: "v stays", "g acts" and "pH" keep their letters.
+    return plain[:1].upper() + plain[1:] if _WORD_START.match(plain) else plain
+
+
+def _denies_or_offers(
+    sentence: str, drawn: AbstractSet[Kind], *, offers: bool = True, code: bool = True
+) -> bool:
     """The sentence only denies or offers a kind of picture ``drawn`` holds."""
     if _CONTENT.search(sentence) is not None:
         return False
-    found = (
-        _THE_APP.search(sentence)
-        or _CANNOT.search(sentence)
-        or _OFFER_ASKED.search(sentence)
-        or _OFFER_IF.search(sentence)
-    )
+    if code and drawn and _OFFER_CODE.search(sentence) is not None:
+        return True
+    found = _THE_APP.search(sentence) or _CANNOT.search(sentence)
+    if found is None and offers:
+        found = _OFFER_ASKED.search(sentence) or _OFFER_IF.search(sentence)
     if found is None:
         return False
     words = sentence[found.start() :]
     return any(_NAMES[kind].search(words) is not None for kind in drawn)
+
+
+# A program that draws or animates (plotting and graphics libraries), in a fence of code.
+_CODE_LANGS = frozenset({"python", "py", "python3", "javascript", "js", "html", "matlab", ""})
+_DRAWS = re.compile(
+    r"\b(?:matplotlib|pyplot|turtle|pygame|vpython|manim|tkinter|plotly|p5|createCanvas"
+    r"|getContext|FuncAnimation)\b",
+    re.IGNORECASE,
+)
+_LEADS_INTO_CODE = re.compile(r"[:]\s*$")
+_SHORT_LEAD = 240
+
+
+_NAMES_CODE = re.compile(r"\b(?:code|script|program|programs)\b", re.IGNORECASE)
+
+
+def asks_for_code(line: str) -> bool:
+    """The message asks about code, or for a program: "plot y = x^2 using matplotlib",
+    "give me the python code to plot this". Its code is the answer, never a substitute."""
+    return (
+        is_programming_turn(line)
+        or _DRAWS.search(line) is not None
+        or _NAMES_CODE.search(line) is not None
+    )
+
+
+def presents_only(lead: str) -> bool:
+    """A short one-line paragraph that only presents what follows ("Here is the code:",
+    "Its JSON description:"): no number, no "=", no fence. One that holds the answer ("The
+    period is T = 2.0 s. To animate it, run:") is content (review of #2718)."""
+    return (
+        bool(lead)
+        and len(lead) < _SHORT_LEAD
+        and "\n" not in lead
+        and "```" not in lead
+        and _LEADS_INTO_CODE.search(lead) is not None
+        and _CONTENT.search(lead) is None
+    )
+
+
+def without_drawing_code(text: str) -> str:
+    """``text`` without the programs it offers to draw or animate the picture with, and the
+    short paragraph that leads into each ("Here is the code:"): beside the app's own
+    picture of it they are a substitute, never the answer (physics round, 2026-12-02)."""
+    spans: list[tuple[int, int]] = []
+    for fence in iter_fences(text):
+        body = text[fence.body_start : fence.body_end]
+        if not fence.closed or fence.lang.lower() not in _CODE_LANGS or not _DRAWS.search(body):
+            continue
+        start = fence.start
+        head = text[:start].rstrip()
+        cut = head.rfind("\n\n") + 2 if "\n\n" in head else 0
+        lead = head[cut:].strip()
+        if presents_only(lead):
+            start = cut
+        spans.append((start, fence.end))
+    merged: list[tuple[int, int]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    for start, end in reversed(merged):
+        text = text[:start] + text[end:]
+    return re.sub(r"\n{3,}", "\n\n", text).strip() + "\n" if spans else text

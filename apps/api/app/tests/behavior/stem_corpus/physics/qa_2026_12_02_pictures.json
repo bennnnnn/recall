@@ -1,0 +1,103 @@
+[
+ {
+  "id": "qa1202-pic-collision",
+  "area": "qa_2026_12_02",
+  "prompt": "Show me an animation of two carts colliding and sticking together.",
+  "expect": "explain",
+  "visual": "collision",
+  "figure": {
+   "physics": [
+    {
+     "kind": "illustration",
+     "of": "collision",
+     "sticks": true
+    }
+   ]
+  },
+  "note": "No values: drawn from school defaults, titled an illustration (live: 'I cannot create or display animations ... I couldn't draw this diagram')."
+ },
+ {
+  "id": "qa1202-pic-lens",
+  "area": "qa_2026_12_02",
+  "prompt": "Draw a ray diagram for an object placed between F and 2F in front of a convex lens.",
+  "expect": "explain",
+  "visual": "rays",
+  "figure": {
+   "physics": [
+    {
+     "kind": "illustration",
+     "of": "lens",
+     "object": "between F and 2F"
+    }
+   ]
+  },
+  "note": "As qa1202-pic-collision: the object at 1.5 f."
+ },
+ {
+  "id": "qa1202-pic-circuit",
+  "area": "qa_2026_12_02",
+  "prompt": "Draw a circuit diagram of a battery with two bulbs connected in parallel.",
+  "expect": "explain",
+  "visual": "circuit",
+  "figure": {
+   "physics": [
+    {
+     "kind": "illustration",
+     "of": "circuit",
+     "arrangement": "parallel",
+     "parts": "bulb",
+     "count": 2
+    }
+   ]
+  },
+  "note": "A battery and two bulbs in parallel, no values on it (live: a ```circuit block shown as source)."
+ },
+ {
+  "id": "qa1202-pic-wave",
+  "area": "qa_2026_12_02",
+  "prompt": "Draw a transverse wave and label its wavelength and amplitude.",
+  "expect": "explain",
+  "visual": "wave",
+  "figure": {
+   "physics": [
+    {
+     "kind": "illustration",
+     "of": "wave",
+     "wave": "transverse"
+    }
+   ]
+  },
+  "note": "λ and A marked by letter (live: a vectors block in ```json shown as source)."
+ },
+ {
+  "id": "qa1202-pic-wave-values",
+  "area": "qa_2026_12_02",
+  "prompt": "Draw a transverse wave of wavelength 2 m and amplitude 0.5 m.",
+  "expect": "explain",
+  "visual": "wave",
+  "figure": {
+   "physics": [
+    {
+     "kind": "wave",
+     "wavelength": "2 m",
+     "amplitude": "0.5 m"
+    }
+   ]
+  },
+  "note": "A wave block held to the lengths the question states."
+ },
+ {
+  "id": "qa1202-pic-collision-values",
+  "area": "qa_2026_12_02",
+  "prompt": "Show me an animation of a 3 kg cart at 4 m/s hitting a 1 kg cart at rest; they stick together.",
+  "expect": "answer",
+  "note": "Look-alike: stated values are solved and drawn as stated (the solve's own scene); an illustration over them is refused in test_scene_illustration.",
+  "answers": [
+   [
+    3,
+    "m/s"
+   ]
+  ],
+  "visual": "collision"
+ }
+]

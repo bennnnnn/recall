@@ -33,9 +33,11 @@ from app.modules.physics.field_lines.contract import FIELD_DRAW_CONTRACT
 from app.modules.physics.scene_drawing.contract import (
     BEAM_VOCABULARY,
     FORCES_VOCABULARY,
+    ILLUSTRATION_VOCABULARY,
     MOTION_DRAW_CONTRACT,
     SCENE_VOCABULARY,
     VECTORS_DRAW_CONTRACT,
+    WAVE_VOCABULARY,
 )
 
 logger = logging.getLogger(__name__)
@@ -84,7 +86,8 @@ _RULES = (
     "earlier user messages.\n"
     "A body at rest, held or in limiting equilibrium on a slope, or pulled or pushed along "
     "a surface, is forces; the incline scene is a block sliding down with a stated "
-    "coefficient of friction. Arrows of one quantity the question gives directions are "
+    "coefficient of friction, and a block on a frictionless or smooth slope is forces "
+    "(weight and normal). Arrows of one quantity the question gives directions are "
     "vectors. A bar with forces at points along it is beam.\n"
     'Examples: "A box is pulled along a flat table with a force of 7 N. Its mass is 2 kg. '
     'Find the coefficient of kinetic friction." -> {"draw": {"kind": "forces", "body": '
@@ -108,7 +111,8 @@ def _prompt(asked: bool) -> str:
         MOTION_DRAW_CONTRACT,
     ]
     if asked:
-        blocks.append(FIELD_DRAW_CONTRACT)
+        # Asked to see: a field's lines, a wave, and a setup with no values as an illustration.
+        blocks += [FIELD_DRAW_CONTRACT, WAVE_VOCABULARY, ILLUSTRATION_VOCABULARY]
     return (_ASKED if asked else _TEACH) + _RULES + "\n\n".join(blocks)
 
 

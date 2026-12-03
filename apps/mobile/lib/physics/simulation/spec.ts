@@ -137,6 +137,7 @@ export const SCENE_TITLE_KEYS = [
   "momentum",
   "before_collision",
   "after_collision",
+  "illustration",
 ] as const;
 
 export type SceneTitleKey = (typeof SCENE_TITLE_KEYS)[number];

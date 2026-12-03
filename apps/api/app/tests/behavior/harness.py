@@ -424,6 +424,8 @@ def read_of(case: Case) -> TurnDecision | None:
             }
         )
     if case.figure is not None:
+        if _physics_figure(case) is not None:
+            return TurnDecision(live=False, think=False, subject="physics", picture="diagram")
         return TurnDecision(live=False, think=False, subject="maths", picture="diagram")
     if case.steps is not None:
         return TurnDecision(
@@ -704,16 +706,40 @@ def _posed_pick(case: Case, rows: list[Any]) -> AbstractContextManager[Any]:
 async def _figure(case: Case, settings: Settings, verified: Any) -> str:
     """The picture maths draws for the turn as production does once the turn's read says a
     maths question asks to see one, from the read's reading the case names; "" with none."""
+    earlier = [said for role, said in reversed(case.history) if role == "user"][:3]
+    blocks = _physics_figure(case)
+    if blocks is not None:
+        return await _physics_picture(case, settings, verified, blocks, earlier)
     figure = subject_adapter("math").figure
     if case.figure is None or figure is None or figure.shown(verified):
         return ""
     reading = FigureRequest.model_validate_json(case.figure)
-    earlier = [said for role, said in reversed(case.history) if role == "user"][:3]
     with patch("app.modules.math.figure.read.read_figure", AsyncMock(return_value=reading)):
         fence = await figure.draw(case.prompt, earlier, settings) or ""
     # Finalize adds it only beside what the solve's own pictures do not show.
     cards = subject_adapter("math").fence.cards(verified) if verified is not None else ()
     return fence if fence and figure.adds_to("\n".join(cards), fence) else ""
+
+
+def _physics_figure(case: Case) -> list[dict[str, Any]] | None:
+    """The physics figure read's blocks a case names ({"physics": [<block>, ...]}), else
+    None: a maths case's figure is maths' reading."""
+    data = json.loads(case.figure) if case.figure else None
+    blocks = data.get("physics") if isinstance(data, dict) else None
+    return blocks if isinstance(blocks, list) else None
+
+
+async def _physics_picture(
+    case: Case, settings: Settings, verified: Any, blocks: list[dict[str, Any]], earlier: list[str]
+) -> str:
+    """The picture physics' figure read draws for a picture asked for, from the blocks the
+    case names, as production does when no solve drew one."""
+    figure = subject_adapter("physics").figure
+    if figure is None or figure.shown(verified):
+        return ""
+    read = "app.modules.physics.scene_drawing.figure_read.read_physics_picture"
+    with patch(read, AsyncMock(return_value=blocks)):
+        return await figure.draw(case.prompt, list(reversed(earlier)), settings, asked=True) or ""
 
 
 def _server_pictures(verified: Any) -> str:

@@ -456,6 +456,25 @@ def test_function_graphs_cover_the_stated_range(question, reading, explicit, ys)
     assert (graph["points"][0][1], graph["points"][-1][1]) == pytest.approx(ys)
 
 
+@pytest.mark.parametrize(
+    ("question", "expr", "window"),
+    [
+        # Maths round (2026-12-02): drawn from -10 to 10, y down to -96, the region a sliver.
+        ("Find the area under y = 4 - x^2 and above the x-axis, and show the region on a "
+         "graph.", "4 - x^2", (-3.0, 3.0)),
+        ("Find the stationary points of y = x^3 - 3x^2 - 9x + 5 and sketch it.",
+         "x^3 - 3x^2 - 9x + 5", (-4.0, 7.0)),
+    ],
+)  # fmt: skip
+def test_a_polynomial_is_framed_on_its_roots_and_turning_points(
+    question: str, expr: str, window: tuple[float, float]
+) -> None:
+    drawn = _draw(question, {"kind": "function", "expr": expr})
+    assert drawn is not None and drawn[0] == "graph"
+    graph = drawn[1]
+    assert (graph["x_min"], graph["x_max"]) == window and graph["domain_explicit"] is False
+
+
 def test_a_function_the_question_writes_is_drawn_only_as_written() -> None:
     # "2x - 1" for the question's y = 2x + 1: SymPy compares them, and nothing is drawn.
     question = "Draw the graph of y = 2x + 1 for x from -3 to 3."

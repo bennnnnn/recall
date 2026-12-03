@@ -132,12 +132,45 @@ MOTION_DRAW_CONTRACT = (
     "the acceleration and draws each graph, each mass its own."
 )
 
+# A transverse wave by the values the question states (``illustration.described_wave``).
+WAVE_VOCABULARY = (
+    "A transverse wave whose wavelength or amplitude the question states: "
+    '{"kind":"wave","wavelength":"<as stated, with its unit>","amplitude":"<as stated>"}, '
+    "either left out when the question does not state it."
+)
+
+# A picture asked for with no values at all, drawn by the server from school defaults and
+# titled an illustration (``illustration``): only what the words say of the setup, never a
+# value.
+ILLUSTRATION_VOCABULARY = (
+    "A request to see a situation that states no values at all (no number with a unit): "
+    '"animate two carts colliding and sticking together", "draw a ray diagram for an '
+    'object between F and 2F of a convex lens", "draw a transverse wave and label its '
+    'wavelength and amplitude", "draw a battery with two bulbs in parallel": '
+    '{"kind":"illustration","of":"<projectile (launched at an angle, or horizontally), '
+    "incline, atwood, collision, pendulum, lens (a converging lens), concave_mirror, "
+    'banked_curve, table_pulley, circuit or wave>"} with only what its words say: '
+    '"sticks": true or "elastic": true (collision; neither said, no block), "horizontal": '
+    'true (projectile), "frictionless": true (incline), "object": "beyond 2F", "at 2F" or '
+    '"between F and 2F" (lens, concave_mirror; anywhere else, or not said, no block), '
+    '"arrangement": "series" or "parallel", "parts": "bulb" or "resistor" and "count": '
+    '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
+    "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
+    "other situation gets no block. The app draws it with typical values and titles it an "
+    "illustration. Never use it when the question states a value: then the block above "
+    "that holds its values, or null."
+)
+
 # How a reply speaks when it describes a picture: the app shows it, or says it could not.
 DESCRIBED_PICTURE_SPEECH = (
     "Never write that a picture, animation or graph is here, shown or coming, never "
     "mention the ```draw block or what the app may or may not show, draw or have (no "
-    '"the app has no scene for this"), and never offer to draw a picture the message '
-    "asks for: the app draws the picture or says in one line that it could not. Where a "
+    '"the app has no scene for this"), never say you cannot draw, show or animate it, '
+    "never offer code (Python, matplotlib) or a flowchart to draw or animate it, and never "
+    "offer to draw a picture the message asks for: the app draws the picture or animation "
+    "or says in one line that it could not. When the question states no values, never "
+    "make up numbers for it: explain it in symbols, as the app draws it with typical "
+    "values of its own, titled an illustration. Where a "
     "part asks for a picture, give what it shows (each force with its size and direction, "
     "each graph's shape and its values) in words, as a caption beside it."
 )

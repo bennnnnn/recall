@@ -734,8 +734,34 @@ a picture ("The app has no scene for a block sliding down an incline", "I can't 
 here"), that the app's picture appears with the reply, or that offers one on the reader's
 say-so ("I can draw the graphs if you want them as pictures"), naming a kind the reply shows
 and holding no number, "=" or "but". Every other sentence stays whole and as written: the
-user's own app, a chart of their data, teaching, and words about a kind not drawn. A reply with
-no picture keeps its words and gets the line that says none was drawn.
+user's own app, a chart of their data, teaching, and words about a kind not drawn. A refusal to
+animate ("I cannot create or display animations", "It only produces a static diagram") is a
+denial too, and an offer of code to draw or animate it goes with a program that draws
+(matplotlib, turtle, a canvas) and its "Here is the code:" lead, unless the message asks for
+code ("plot it using matplotlib"). A paragraph that presented a picture that went and now
+leads into nothing (a heading, another such lead, the end) goes, and so does a heading left
+straight over the next. A reply with no picture keeps its words, its denials and programs
+aside, and gets the line that says none was drawn; a picture nobody asked for that a pass
+took out takes its lead with it and gets no line (chemistry round, 2026-12-02).
+
+A picture asked for of a setup that states no value at all ("animate two carts colliding and
+sticking together", "a ray diagram for an object between F and 2F of a convex lens", "a
+transverse wave with its wavelength and amplitude", "a battery with two bulbs in parallel")
+is drawn from school defaults and titled "Illustration (no values given)" (`title_key`
+`illustration`; `scene_drawing/illustration.py`). The asked read names it
+(`{"kind":"illustration","of":"lens","object":"between F and 2F"}`) with only what the words
+say: a collision's type, a horizontal launch, a frictionless slope, where a lens's or a
+concave mirror's object is, a circuit's wiring, parts and count, a transverse wave; a scene
+block with no values, or a circuit block whose values are not the question's, is read the
+same way, its wiring and never its values. It is drawn only on the student's own request and
+only when the question states no quantity (a lens's "2F" mark aside): a value stated has its
+own picture or none, never defaults drawn over it. A collision of no type, an object at or
+inside F or put nowhere, a longitudinal or standing wave, refraction, a diverging lens, a
+convex mirror and a throw straight up draw nothing. The asked read also takes a transverse wave
+by the values the question states (`{"kind":"wave","wavelength":"2 m","amplitude":"0.5 m"}`,
+every stated length used, one left out marked by its letter). A description the reply writes
+in another fence than ```draw (```json, ```circuit) is tried as one and never shown, on a turn
+that asks to see a subject picture.
 
 When a question states both a kinetic and a static coefficient, the server checks nothing that
 takes one: whether a released block slides, or a push starts it or keeps it moving, is the
@@ -746,7 +772,9 @@ refused too. A frictionless pulley says nothing about the surface: a block resti
 level surface or a slope is never an Atwood machine's hanging mass.
 
 A picture drawn in characters (rows of tildes boxed in bars, slashes) comes off every physics
-reply, picture or none (`sketches.without_sketches`), unless the user asked for one ("as ASCII
+reply, picture or none (`sketches.without_sketches`); beside a drawn picture, so does one
+written outside any fence (three or more lines of slashes, with their indented labels; a line
+holding maths, "=", "$" or TeX is never one), unless the user asked for one ("as ASCII
 art") and no server picture stands in for it; a data table in characters stays whatever its
 frame (`+---+`, light, heavy, rounded or double box lines), any block whose rows hold words or
 numbers in two cells between bars. On a turn whose prompt asked the reply for a ```draw block,
