@@ -20,6 +20,7 @@ import math
 import re
 
 from app.modules.chat.tex_arithmetic import INLINE_MATH, masked
+from app.modules.chat.working_numbers import rounds_to
 
 # An angle in degrees: 30°, 30^\circ, 30^{\circ}, 30\degree.
 _DEGREES = re.compile(r"(?<![\d.])(\d{1,3}(?:\.\d+)?)\s*(?:°|\^\s*\{?\s*\\circ\s*\}?|\\degree\b)")
@@ -62,11 +63,10 @@ def standard_values(reply: str, question: str = "") -> dict[str, float]:
 def _rounded_from(written: str, candidates: list[float]) -> float | None:
     """The one candidate ``written`` rounds, not being it already; None for none or two."""
     number = float(written)
-    half = 0.5 * 10.0 ** -len(written.partition(".")[2])
     near = {
         candidate
         for candidate in candidates
-        if abs(abs(candidate) - number) <= half * (1 + 1e-9) and abs(candidate) != number
+        if rounds_to(candidate, written, signed=False) and abs(candidate) != number
     }
     if len({round(abs(value), 12) for value in near}) != 1:
         return None
