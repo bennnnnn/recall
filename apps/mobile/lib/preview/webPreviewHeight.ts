@@ -8,7 +8,7 @@ type PreviewHeightPolicy = {
   /** Also the placeholder until the page reports its size. */
   min: number;
   max: number;
-  /** The cap once expanded; the WebView scrolls if the page is still taller. */
+  /** The cap once expanded; the card clips a page still taller (it never scrolls inside). */
   maxExpanded: number;
   /** Ignore sub-pixel / font-settle chatter so the chat list doesn't bounce. */
   epsilon: number;

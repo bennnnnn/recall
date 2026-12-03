@@ -807,6 +807,7 @@
    "pic-sphere",
    "qa1202-form-02",
    "qa1202-form-03",
+   "qa1202-sine-rule",
    "qu-dp2",
    "qu1",
    "qu2",
@@ -2037,7 +2038,12 @@
    "qa1201-dist-01",
    "qa1201-spring-01",
    "qa1201-spring-02",
+<<<<<<< HEAD
    "qa1202-pic-collision-values",
+=======
+   "qa1202-fu-01",
+   "qa1202-fu-03",
+>>>>>>> origin/main
    "r01",
    "r02",
    "r03",
@@ -2669,6 +2675,7 @@
    "proj-11",
    "q03",
    "q09",
+   "qa1202-fu-03",
    "r03",
    "r04",
    "r3-08",

@@ -49,6 +49,7 @@ from app.modules.chat.decider_read import (
 )
 from app.modules.chat.model_routing.thinking import follows_a_cut_off_reply
 from app.modules.chat.picture_read import asked_of_the_text_read, raw_turns, unsure_whose_picture
+from app.modules.chat.practice_offer import taken_offer
 from app.modules.chat.quiz_cards import (
     block_end_of_cards,
     last_reply_cards,
@@ -73,12 +74,10 @@ _EARLIER_MESSAGES = 4
 # what the reply says after it.
 _CARD_CHARS = 300
 _CLOSING_CHARS = 200
-# Nine short keys: about 60 tokens of JSON.
-_MAX_TOKENS = 120
+_MAX_TOKENS = 120  # Nine short keys: about 60 tokens of JSON.
 # The longest query a read keeps, its date included (``_dated``).
 _QUERY_CHARS = 200
-# The backup read is asked only with this much of the budget left: it answers in about 0.7 s
-# (p95 0.82 s on the decider corpus).
+# The backup read is asked only with this much of the budget left (it answers in ~0.7 s).
 _BACKUP_MIN_SECONDS = 0.8
 
 Subject = Literal["everyday", "maths", "physics", "chemistry", "money", "code"]
@@ -97,6 +96,7 @@ Follow = Literal[
     "explain",
     "more",
     "change",
+    "practice",
     "draw",
     "accept",
     "decline",
@@ -600,6 +600,7 @@ def start_turn_decision(
             asked=asked,
             timezone=timezone,
         )
+        decided = taken_offer(decided, recent)  # a yes to the server's practice offer
         if decided is None or not problem_unseen:
             return decided
         return decided.model_copy(

@@ -1,10 +1,13 @@
 import {
   formatScrollAwayBadge,
   getScrollThresholds,
+  grewFromReaderTap,
+  isTap,
   opensChat,
   resolveScrollAtBottom,
   resolveListAnchor,
   shouldScrollToEndWhenPinned,
+  TAP_GROWTH_MS,
 } from "@/features/chat/model/scrollLogic";
 
 describe("chatScrollLogic", () => {
@@ -122,5 +125,23 @@ describe("chatScrollLogic", () => {
     ["a chat with no messages yet", "chat-a", "chat-b", 6, 0, false, false],
   ] as const)("opensChat: %s", (_case, previousChatId, chatId, previousCount, count, streamActive, expected) => {
     expect(opensChat({ previousChatId, chatId, previousCount, count, streamActive })).toBe(expected);
+  });
+});
+
+describe("a reader's tap", () => {
+  it("is a touch that lifts where it landed, either way", () => {
+    expect(isTap({ x: 100, y: 300 }, { x: 104, y: 306 })).toBe(true);
+    expect(isTap({ x: 100, y: 300 }, { x: 100, y: 340 })).toBe(false);
+    expect(isTap({ x: 100, y: 300 }, { x: 40, y: 300 })).toBe(false);
+  });
+
+  it("owns the growth just after it, with no message added and nothing streaming", () => {
+    const tap = { at: 1000, messages: 4 };
+    const now = 1000 + TAP_GROWTH_MS;
+    expect(grewFromReaderTap({ tap, now, messages: 4, streaming: false })).toBe(true);
+    expect(grewFromReaderTap({ tap, now: now + 1, messages: 4, streaming: false })).toBe(false);
+    expect(grewFromReaderTap({ tap, now, messages: 5, streaming: false })).toBe(false);
+    expect(grewFromReaderTap({ tap, now, messages: 4, streaming: true })).toBe(false);
+    expect(grewFromReaderTap({ tap: null, now, messages: 4, streaming: false })).toBe(false);
   });
 });

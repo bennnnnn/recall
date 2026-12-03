@@ -177,12 +177,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a recommended name linked in a list item's bold name too, never bold alone
 # (NAME_LINK_NOTE, NAME_LINK_RULE; QA walk, 2026-12-02); then a quiz card's options each a
 # bare answer, never working (QUIZ_OPTIONS_BARE, in a lesson's card and a practice set's; QA
-# walk, 2026-12-02), the lesson's practice rule split in two around it; then a picture asked
-# for never refused, offered as code or given made-up numbers (DESCRIBED_PICTURE_SPEECH;
-# physics round, 2026-12-02).
-_RULES = 247
-_RULE_GRAMS = 19958
-_RULE_GRAMS_SHA = "8e8a7c61a4d13656"
+# walk, 2026-12-02), the lesson's practice rule split in two around it; then the practice
+# note a request for a similar problem gets (FOLLOW_NOTES["practice"]; physics QA round 2);
+# then a picture asked for never refused, offered as code or given made-up numbers
+# (DESCRIBED_PICTURE_SPEECH; physics round, 2026-12-02).
+_RULES = 248
+_RULE_GRAMS = 20080
+_RULE_GRAMS_SHA = "765a62f2995e8df3"
 
 
 def _rules() -> list[str]:

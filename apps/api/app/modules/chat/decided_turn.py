@@ -69,6 +69,7 @@ from app.modules.chat.model_routing.thinking import (
 )
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
+from app.modules.chat.practice_offer import practises
 from app.modules.chat.prompt_constants.conversation import (
     FOLLOW_NOTES,
     SHOW_IT_CARD_NOTE,
@@ -186,7 +187,7 @@ async def _apply_the_read(
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
     # A request to see the problem works nothing out: its note asks for no working (review).
-    if _replies_to_the_card(ctx, read) or shows_it(read):
+    if _replies_to_the_card(ctx, read) or shows_it(read) or practises(read):
         _without_worked_layout(ctx)
     elif read.follow in TALKED_THROUGH:
         _talked_through(ctx)
@@ -585,6 +586,9 @@ def _without_worked_layout(ctx: StreamContext) -> None:
 
 # The kinds that reply to the last reply's question or offer, which their note names.
 _ANSWERS_THE_REPLY = frozenset({"accept", "decline", "pick", "answer"})
+# Kinds told their note even beside numbers a server path worked: a practice card asks a new
+# problem, whatever the turn solved again.
+_TALKED_OR_PRACTISED = TALKED_THROUGH | {"practice"}
 
 
 def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
@@ -593,7 +597,10 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     lesson, an outline awaiting a pick and the turn after a clarify card read the reply their
     own way (``message_notes``); numbers a server path worked are the reply's to present, and
     a calculation the subject readers gave the ```worked contract is laid out by it."""
-    note = FOLLOW_NOTES.get(read.follow or "")
+    # Practice is a maths, physics or chemistry problem's; anything else "another one" asks
+    # for is a change (``practice_offer``).
+    follow = "change" if read.follow == "practice" and not practises(read) else read.follow
+    note = FOLLOW_NOTES.get(follow or "")
     if shows_it(read):
         # A request to see the problem: the same note whether or not a solve worked it again
         # for its picture ("can u show me a picture" after a ball thrown up).
@@ -606,7 +613,7 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
             note = f"{note} {SHOW_IT_CARD_NOTE}"
     # Numbers a server path worked are the reply's to present, unless the message asks them
     # explained: then the note says how (``TALKED_THROUGH``).
-    elif (_worked(ctx) or ctx.worked is not None) and read.follow not in TALKED_THROUGH:
+    elif (_worked(ctx) or ctx.worked is not None) and follow not in _TALKED_OR_PRACTISED:
         return
     if note is None or ctx.after_card:
         return

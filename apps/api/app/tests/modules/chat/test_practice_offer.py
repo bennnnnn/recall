@@ -1,0 +1,271 @@
+"""A server-written answer ends on its offer of a similar problem; a yes to it asks for one."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.modules.chat.practice_offer import (
+    OFFERS,
+    ends_on_practice_offer,
+    offer_practice,
+    practises,
+    taken_offer,
+    with_practice_offer,
+)
+from app.modules.chat.turn_decision import TurnDecision
+
+_ANSWER = "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```"
+
+
+def _read(follow: str, subject: str = "physics") -> TurnDecision:
+    return TurnDecision.model_validate({"live": False, "subject": subject, "follow": follow})
+
+
+def _row(role: str, content: str) -> Any:
+    return SimpleNamespace(role=role, content=content)
+
+
+def _state(text: str, *, instant: str | None, verified: object | None, line: str = "KE?") -> Any:
+    ctx = SimpleNamespace(
+        instant_reply=instant,
+        verified_subject=verified,
+        user=SimpleNamespace(locale="en", custom_instructions=None),
+        user_message_content=line,
+        worked_language=None,
+        recent_messages=[],
+        live_read=None,
+    )
+    return SimpleNamespace(ctx=ctx, text=text, cut_off=False, user_stopped=False)
+
+
+def test_offer_ends_a_server_answer_once() -> None:
+    once = with_practice_offer(_ANSWER, "en")
+    assert once.rstrip().endswith(OFFERS["en"])
+    assert with_practice_offer(once, "en") == once
+
+
+@pytest.mark.parametrize("language", sorted(OFFERS))
+def test_offer_read_back_in_every_language(language: str) -> None:
+    assert ends_on_practice_offer(with_practice_offer(_ANSWER, language))
+
+
+def test_offer_pass_only_on_a_verified_server_reply() -> None:
+    server = _state(_ANSWER, instant=_ANSWER, verified=object())
+    assert offer_practice(server).rstrip().endswith(OFFERS["en"])
+    modelled = _state(_ANSWER, instant=None, verified=object())
+    assert offer_practice(modelled) == _ANSWER
+    # The time in Tokyo, a settings line: an instant reply no solve wrote.
+    other = _state("It is 9:00 in Tokyo.", instant="It is 9:00 in Tokyo.", verified=None)
+    assert offer_practice(other) == "It is 9:00 in Tokyo."
+
+
+def test_offer_pass_in_the_message_language() -> None:
+    line = "¿Por qué la pelota que lanzamos ayer en el parque cayó tan rápido al suelo?"
+    state = _state(_ANSWER, instant=_ANSWER, verified=object(), line=line)
+    assert offer_practice(state).rstrip().endswith(OFFERS["es"])
+
+
+def test_yes_to_the_offer_is_practice() -> None:
+    recent = [_row("user", "KE?"), _row("assistant", with_practice_offer(_ANSWER, "en"))]
+    taken = taken_offer(_read("accept"), recent)
+    assert taken is not None and taken.follow == "practice"
+
+
+def test_yes_to_another_offer_stays_accept() -> None:
+    recent = [_row("assistant", f"{_ANSWER}\n\nWant me to draw the graph?")]
+    taken = taken_offer(_read("accept"), recent)
+    assert taken is not None and taken.follow == "accept"
+    # Only the last reply's own last line: an offer further up was answered already.
+    earlier = with_practice_offer(_ANSWER, "en")
+    recent = [_row("assistant", earlier), _row("user", "no"), _row("assistant", "No worries.")]
+    taken = taken_offer(_read("accept"), recent)
+    assert taken is not None and taken.follow == "accept"
+
+
+@pytest.mark.parametrize(
+    ("follow", "subject", "expected"),
+    [
+        ("practice", "physics", True),
+        ("practice", "maths", True),
+        ("practice", "chemistry", True),
+        ("practice", "everyday", False),
+        ("change", "physics", False),
+    ],
+)
+def test_practises_is_a_school_subject_s(follow: str, subject: str, expected: bool) -> None:
+    assert practises(_read(follow, subject)) is expected
+
+
+@pytest.mark.parametrize(
+    ("explanation", "answer", "fixed"),
+    [
+        # Physics QA round 2: 0.5 * 15 * 3 marked 45 m, an option of 22.5 m beside it.
+        ("s = 0.5 * (15 + 0) * 3 = 45 m", 0, "s = 0.5 * (15 + 0) * 3 = 22.5 m"),
+        # Arithmetic that holds, to the places it is written to: as written.
+        ("s = 0.5 * (20 + 0) * 4.5 = 45 m", 1, None),
+        ("n = 45 / 18.015 ≈ 2.5 mol", 1, None),
+        # No arithmetic, or no option that holds the worked value: as written.
+        ("Halve the sum of the speeds and multiply by the time.", 1, None),
+        ("s = 0.5 * (15 + 0) * 5 = 45 m", 1, None),
+    ],
+)
+def test_a_practice_card_marks_the_value_its_arithmetic_reaches(
+    explanation: str, answer: int, fixed: str | None
+) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    card = {"options": ["22.5 m", "45 m", "30 m", "60 m"], "answer": 1, "explanation": explanation}
+    held = held_arithmetic(card)
+    if fixed is None:
+        assert held is None
+    else:
+        assert held is not None and held["answer"] == answer and held["explanation"] == fixed
+
+
+def test_a_yes_in_an_everyday_chat_stays_accept() -> None:
+    recent = [_row("assistant", with_practice_offer(_ANSWER, "en"))]
+    taken = taken_offer(_read("accept", "everyday"), recent)
+    assert taken is not None and taken.follow == "accept"
+
+
+def test_a_server_answer_with_no_card_gets_no_offer() -> None:
+    """A structure drawn or a curve graphed poses no problem to try (review of #2715)."""
+    text = "Caffeine, from PubChem:\n\n```smiles\nCN1C=NC2=C1C(=O)N(C(=O)N2C)C\n```"
+    assert offer_practice(_state(text, instant=text, verified=object())) == text
+
+
+def test_the_quiz_pass_moves_a_slip_to_the_option_it_reaches() -> None:
+    import json
+
+    from app.modules.chat.quiz_cards import repair_quiz_fences
+
+    card = {
+        "label": "Exercise 1",
+        "question": "A car at 15 m/s brakes to a stop in 3.0 s. How far does it go?",
+        "options": ["22.5 m", "45 m", "30 m", "60 m"],
+        "answer": 1,
+        "explanation": "s = 0.5 * (15 + 0) * 3 = 45 m",
+    }
+    fixed = repair_quiz_fences(f"```quiz\n{json.dumps(card)}\n```\n")
+    held = json.loads(fixed.split("\n")[1])
+    assert held["answer"] == 0 and held["explanation"].endswith("= 22.5 m")
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        r"$m = 3 \times 500\,\text{g} = 1.5\,\text{kg}$",
+        "15 / 60 = 25%",
+        "1/2 * 1/2 = 1/4",
+        "1 + 1 = 10 in binary",
+        "W = 1,500 * 2 = 3,000 J",
+        "s = 0.5 * (15 + 0) * 3 = 45 m.\nSo the car travels 45 m.",
+    ],
+)
+def test_a_conversion_a_percent_or_another_reading_is_no_slip(explanation: str) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    options = ["1500 kg", "0.25%", "0", "2", "3000 J", "22.5 m"]
+    assert held_arithmetic({"options": options, "answer": 1, "explanation": explanation}) is None
+
+
+@pytest.mark.asyncio
+async def test_the_read_takes_a_yes_to_the_offer_as_practice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import Settings
+    from app.modules.chat import turn_decision
+
+    async def read(*_args: Any, **_kwargs: Any) -> TurnDecision:
+        return _read("accept")
+
+    monkeypatch.setattr(turn_decision, "read_decision", read)
+    recent = [_row("user", "KE?"), _row("assistant", with_practice_offer(_ANSWER, "en"))]
+    task = turn_decision.start_turn_decision(Settings(live_read_enabled=True), "yes", recent=recent)
+    assert task is not None
+    decided = await task
+    assert decided is not None and decided.follow == "practice"
+
+
+@pytest.mark.asyncio
+async def test_a_model_worked_school_answer_ends_on_the_offer_too() -> None:
+    """Chemistry QA round 2 (u11): the model's own worked percent ended on its card, and "yes"
+    got "You're welcome."."""
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+
+    def with_read(follow: str, subject: str) -> Any:
+        read: asyncio.Future[TurnDecision] = loop.create_future()
+        read.set_result(_read(follow, subject))
+        state = _state(_ANSWER, instant=None, verified=None)
+        state.ctx.live_read = read
+        return state
+
+    assert offer_practice(with_read("none", "chemistry")).rstrip().endswith(OFFERS["en"])
+    # Everyday chat, or a reply that is itself the practice: no offer.
+    assert offer_practice(with_read("none", "everyday")) == _ANSWER
+    assert offer_practice(with_read("practice", "maths")) == _ANSWER
+
+
+@pytest.mark.parametrize(
+    ("explanation", "options"),
+    [
+        # A decimal comma, a thousands comma, an option named, a sentence's stop after a
+        # digit, an estimate (review of #2715): each left as written.
+        ("15 ÷ 4 = 3,75", ["3,75", "4", "3,5", "15"]),
+        ("W = 1500 * 2 = 3,000", ["3000", "3,000", "1500", "750"]),
+        ("s = 0.5 * 15 * 3 = 45 m, so the answer is B.", ["22.5 m", "45 m", "30 m", "60 m"]),
+        ("x = 3 + 4 = 7. 7 * 2 = 14", ["15.4", "14", "7", "21"]),
+        ("v = 9.8 * 3 ≈ 30 m/s", ["29.4 m/s", "30 m/s", "3 m/s", "98 m/s"]),
+    ],
+)
+def test_a_written_result_is_no_slip(explanation: str, options: list[str]) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    assert held_arithmetic({"options": options, "answer": 1, "explanation": explanation}) is None
+
+
+def test_no_offer_beside_a_quiz_card_an_offer_of_its_own_or_a_cut_off_reply() -> None:
+    quiz = f"{_ANSWER}\n\n```quiz\n{{}}\n```"
+    assert offer_practice(_state(quiz, instant=quiz, verified=object())) == quiz
+    own = f"{_ANSWER}\n\nWould you like me to plot the energy against speed?"
+    assert offer_practice(_state(own, instant=own, verified=object())) == own
+    cut = _state(_ANSWER, instant=_ANSWER, verified=object())
+    cut.cut_off = True
+    assert offer_practice(cut) == _ANSWER
+
+
+def test_the_offer_follows_the_reply_s_own_language() -> None:
+    reply = (
+        "Porque la pelota que lanzamos ayer en el parque cayó tan rápido al suelo, la energía "
+        "es grande.\n\n" + _ANSWER
+    )
+    state = _state(reply, instant=reply, verified=object())
+    assert offer_practice(state).rstrip().endswith(OFFERS["es"])
+
+
+def test_practice_outside_school_subjects_is_a_change() -> None:
+    taken = taken_offer(_read("practice", "everyday"), [])
+    assert taken is not None and taken.follow == "change"
+
+
+def test_a_practice_read_draws_no_figure() -> None:
+    import asyncio
+
+    from app.modules.chat.figure_turn import _figure_wanted
+
+    async def read() -> TurnDecision:
+        return TurnDecision.model_validate(
+            {"live": False, "subject": "physics", "follow": "practice", "picture": "graph"}
+        )
+
+    async def run() -> object:
+        task = asyncio.ensure_future(read())
+        await task
+        return _figure_wanted(task)
+
+    assert asyncio.run(run()) is None

@@ -20,7 +20,7 @@ describe("clampMermaidPreviewHeight", () => {
 
   it("does not grow past the active max", () => {
     expect(clampMermaidPreviewHeight(900, MERMAID_MAX_HEIGHT)).toBe(MERMAID_MAX_HEIGHT);
-    expect(clampMermaidPreviewHeight(1200, MERMAID_MAX_EXPANDED)).toBe(MERMAID_MAX_EXPANDED);
+    expect(clampMermaidPreviewHeight(MERMAID_MAX_EXPANDED + 600, MERMAID_MAX_EXPANDED)).toBe(MERMAID_MAX_EXPANDED);
   });
 });
 
