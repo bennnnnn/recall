@@ -6,13 +6,15 @@ pressure is increased to 8 atm?", options ["1.0 L", "2.0 L", "0.5 L", "16.0 L"],
 option C is 0.5L? Let's check options …") and ended "Correct answer is 1.0 L (Option A)".
 The card marked the learner's right answer wrong.
 
-Only that failure is repaired: an explanation that corrects itself ("Wait,", "let me
+That failure is repaired here: an explanation that corrects itself ("Wait,", "let me
 re-calc", "I made a mistake") and then states its answer outright ("Correct answer is
 1.0 L", "The answer is (A)"). The card's answer follows that statement, and the
 second-guessing is cut from what the learner reads: the working before it stays when it
 reaches the same option, else the answer alone. A statement that is negated or names a
 distractor ("a common wrong answer is 0.5 L", "the answer isn't C") moves nothing, nor
-does a rhetorical "Hmm", and a card whose answer is not an option index is left alone.
+does a rhetorical "Hmm", and a card whose answer is not an option index is left alone. A
+card's own arithmetic is held too (``quiz_arithmetic``): a slip in its explanation's last
+line moves the answer to the one option holding the value the line works out to.
 """
 
 from __future__ import annotations

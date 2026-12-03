@@ -188,7 +188,7 @@ _SYSTEM = (
     '"what else", "pls" when nothing was offered)\n'
     "- change: the earlier problem or work with something changed or something else asked "
     'of it ("what if it was 30 m/s?", "now the second derivative", "and the slowest?", '
-    '"make it shorter", "in a table", "another one")\n'
+    '"make it shorter", "in a table")\n'
     "- practice: a new problem like the one just worked, for the user to try themselves "
     '("give me a similar one", "another one to practise", "a question like that to try")\n'
     '- draw: show what the conversation is about ("draw it", "graph it", "show me it '

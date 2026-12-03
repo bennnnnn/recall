@@ -226,7 +226,8 @@ FOLLOW_NOTES = {
     "practice": (
         "Write one new problem like the one this chat just worked, for them to solve: the "
         "same skill, new values and a new setting. Give it as one ```quiz card under a "
-        '`### Your turn` heading: ```quiz alone on its line, then the JSON {"label": '
+        "`### Your turn` heading, the heading and the label in the reply's language: "
+        '```quiz alone on its line, then the JSON {"label": '
         '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '
         'answers with their units], "answer": <0-based index of the right one>, '
         '"explanation": "<the short working that reaches it>"}. Work it out before you write '

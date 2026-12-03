@@ -120,3 +120,68 @@ def test_a_practice_card_marks_the_value_its_arithmetic_reaches(
         assert held is None
     else:
         assert held is not None and held["answer"] == answer and held["explanation"] == fixed
+
+
+def test_a_yes_in_an_everyday_chat_stays_accept() -> None:
+    recent = [_row("assistant", with_practice_offer(_ANSWER, "en"))]
+    taken = taken_offer(_read("accept", "everyday"), recent)
+    assert taken is not None and taken.follow == "accept"
+
+
+def test_a_server_answer_with_no_card_gets_no_offer() -> None:
+    """A structure drawn or a curve graphed poses no problem to try (review of #2715)."""
+    text = "Caffeine, from PubChem:\n\n```smiles\nCN1C=NC2=C1C(=O)N(C(=O)N2C)C\n```"
+    assert offer_practice(_state(text, instant=text, verified=object())) == text
+
+
+def test_the_quiz_pass_moves_a_slip_to_the_option_it_reaches() -> None:
+    import json
+
+    from app.modules.chat.quiz_cards import repair_quiz_fences
+
+    card = {
+        "label": "Exercise 1",
+        "question": "A car at 15 m/s brakes to a stop in 3.0 s. How far does it go?",
+        "options": ["22.5 m", "45 m", "30 m", "60 m"],
+        "answer": 1,
+        "explanation": "s = 0.5 * (15 + 0) * 3 = 45 m",
+    }
+    fixed = repair_quiz_fences(f"```quiz\n{json.dumps(card)}\n```\n")
+    held = json.loads(fixed.split("\n")[1])
+    assert held["answer"] == 0 and held["explanation"].endswith("= 22.5 m")
+
+
+@pytest.mark.parametrize(
+    "explanation",
+    [
+        r"$m = 3 \times 500\,\text{g} = 1.5\,\text{kg}$",
+        "15 / 60 = 25%",
+        "1/2 * 1/2 = 1/4",
+        "1 + 1 = 10 in binary",
+        "W = 1,500 * 2 = 3,000 J",
+        "s = 0.5 * (15 + 0) * 3 = 45 m.\nSo the car travels 45 m.",
+    ],
+)
+def test_a_conversion_a_percent_or_another_reading_is_no_slip(explanation: str) -> None:
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    options = ["1500 kg", "0.25%", "0", "2", "3000 J", "22.5 m"]
+    assert held_arithmetic({"options": options, "answer": 1, "explanation": explanation}) is None
+
+
+@pytest.mark.asyncio
+async def test_the_read_takes_a_yes_to_the_offer_as_practice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import Settings
+    from app.modules.chat import turn_decision
+
+    async def read(*_args: Any, **_kwargs: Any) -> TurnDecision:
+        return _read("accept")
+
+    monkeypatch.setattr(turn_decision, "read_decision", read)
+    recent = [_row("user", "KE?"), _row("assistant", with_practice_offer(_ANSWER, "en"))]
+    task = turn_decision.start_turn_decision(Settings(), "yes", recent=recent)
+    assert task is not None
+    decided = await task
+    assert decided is not None and decided.follow == "practice"

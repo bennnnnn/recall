@@ -1653,5 +1653,20 @@
     "(x + 2)(x + 3)"
    ]
   ]
+ },
+ {
+  "id": "practice-05",
+  "follow": "practice",
+  "prompt": "another one",
+  "history": [
+   [
+    "user",
+    "A 2 kg ball moves at 3 m/s. What is its kinetic energy?"
+   ],
+   [
+    "assistant",
+    "E_k = ½ × 2 × 3² = 9 J.\n\nWant to try a similar problem?"
+   ]
+  ]
  }
 ]

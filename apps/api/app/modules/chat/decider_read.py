@@ -155,7 +155,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "more": "asks for more of the last answer or to keep going (more, go on, and?, "
             "what else, pls when nothing was offered)",
             "change": "the earlier problem or work changed or asked something else (what if, "
-            "the second derivative, make it shorter, in a table, another one)",
+            "the second derivative, make it shorter, in a table)",
             "practice": "a new problem like the one just worked, for the user to try "
             "themselves (a similar one, another one to practise, one like that to try)",
             "draw": "show what the conversation is about (draw it, graph it)",

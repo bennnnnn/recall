@@ -601,7 +601,7 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # for is a change (``practice_offer``).
     follow = "change" if read.follow == "practice" and not practises(read) else read.follow
     note = FOLLOW_NOTES.get(follow or "")
-    if shows_it(read) and follow != "practice":
+    if shows_it(read):
         # A request to see the problem: the same note whether or not a solve worked it again
         # for its picture ("can u show me a picture" after a ball thrown up).
         drawn = solve_draws(ctx.verified_subject, read.picture)

@@ -20,7 +20,6 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decider_read import READ_SUBJECTS
-from app.modules.chat.reply_language import line_language
 from app.services.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
@@ -63,7 +62,7 @@ def with_practice_offer(text: str, language: str) -> str:
 def taken_offer(decision: TurnDecision | None, recent: Sequence[Any] | None) -> TurnDecision | None:
     """The read, its acceptance of the server's practice offer read as a request for
     practice: the offer is the last reply's own last line."""
-    if decision is None or decision.follow != "accept":
+    if decision is None or decision.follow != "accept" or decision.subject not in READ_SUBJECTS:
         return decision
     last = next(
         (
@@ -87,17 +86,25 @@ def practises(decision: TurnDecision | None) -> bool:
 
 
 def server_answered(state: FinalizeState) -> bool:
-    """The reply is a subject's verified answer the server wrote whole, as it saved."""
+    """The reply is a subject's verified answer the server wrote whole, as it saved, with a
+    worked result in a card: a structure drawn or a curve graphed poses no problem to try
+    again (review of #2715)."""
+    from app.modules.chat.card_walk import answer_cards
+
     ctx = state.ctx
     if state.cut_off or state.user_stopped or not state.text.strip():
         return False
-    return bool(ctx.instant_reply) and ctx.verified_subject is not None
+    if not ctx.instant_reply or ctx.verified_subject is None:
+        return False
+    return next(answer_cards(state.text), None) is not None
 
 
 def offer_practice(state: FinalizeState) -> str:
-    """Finalize's pass: a server-written answer ends on the offer, in the reply's language."""
+    """Finalize's pass: a server-written answer ends on the offer, in the language its worked
+    layout is written in (``worked_language.layout_language``): one rule for both, so an
+    English reply from a French app never ends on a French line (review of #2715)."""
+    from app.modules.chat.worked_language import layout_language
+
     if not server_answered(state):
         return state.text
-    ctx = state.ctx
-    locale = ctx.user.locale if ctx.user is not None else None
-    return with_practice_offer(state.text, line_language(ctx.user_message_content or "", locale))
+    return with_practice_offer(state.text, layout_language(state.ctx))

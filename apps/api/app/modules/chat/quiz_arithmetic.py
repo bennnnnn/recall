@@ -28,6 +28,17 @@ _SEGMENTS = re.compile(r"\n|;|(?<=[.!?])\s+(?=[A-Z])")
 _EQUALS = re.compile(r"=|≈|\\approx(?![A-Za-z])")
 # A stated result: the number a side opens with, its sign and places.
 _RESULT = re.compile(r"\s*\$?\s*(?P<number>[-−]?\d+(?:\.\d+)?)")
+# A left side of numbers alone: digits, operators, brackets and TeX's arithmetic. A letter left
+# after them is a unit or a symbol ("3 x 500 g = 1.5 kg" converts; "2x = 6" is algebra).
+_TEX_ARITHMETIC = re.compile(
+    r"\\(?:times|cdot|div|frac|dfrac|sqrt|left|right|,|;|!|quad)(?![A-Za-z])|[\d\s.+\-−*/^×÷(){}\[\]]"
+)
+# What may follow a stated result for its number to be the whole of it: nothing, a stop, or a
+# unit. A comma's digits, a power, a fraction or a percent make it another number ("3,000",
+# "2.45 x 10^3", "1/4", "25%"), and words another reading ("10 in binary").
+_AFTER_RESULT = re.compile(
+    r"\s*(?:\\[,;]\s*)?(?P<unit>\\(?:text|mathrm)\{[^{}]*\}|[A-Za-zµΩ°²³/]{1,6})?\s*(?:[.;,)]\s*|\$|$)"
+)
 # An operation between numbers: a side with none is a number, never working.
 _OPERATION = re.compile(r"[-+*/^×÷]|\\(?:times|cdot|frac|div|sqrt)(?![A-Za-z])|\d\s*\(")
 _OPTION_NUMBER = re.compile(r"[-−]?\d+(?:\.\d+)?")
@@ -55,15 +66,32 @@ def _last_slip(explanation: str) -> tuple[float, re.Match[str], int] | None:
         sides = list(zip(cuts, ends, strict=True))
         for (left_start, left_end), (right_start, _right_end) in pairwise(sides):
             left = text[left_start:left_end]
-            if _OPERATION.search(left) is None:
+            if _OPERATION.search(left) is None or _TEX_ARITHMETIC.sub("", left).strip():
                 continue
             plain = plain_arithmetic(left)
             value = evaluate(plain) if plain is not None else None
             result = _RESULT.match(text, right_start)
-            if value is None or result is None:
+            if value is None or result is None or not _whole_result(text, result.end()):
                 continue
             found = None if _close(value, result["number"]) else (value, result, start)
     return found
+
+
+def _whole_result(text: str, end: int) -> bool:
+    """The stated result's number is the whole of it: a unit or a stop after it, no more."""
+    after = _AFTER_RESULT.match(text, end)
+    if after is None:
+        return False
+    unit = after["unit"] or ""
+    # A plain word after the number is no unit ("10 in binary", "45 apples"): only a short
+    # unit, or one the card writes as TeX.
+    return unit.startswith("\\") or len(unit) <= 3
+
+
+def _unit_after(text: str) -> str:
+    """The unit written after a number, plain: "m", "kg", "" for none."""
+    found = re.match(r"\s*(?:\\[,;]\s*)?(?:\\(?:text|mathrm)\{([^{}]*)\}|([A-Za-zµΩ°²³/]*))", text)
+    return ((found[1] or found[2] or "") if found else "").strip()
 
 
 def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
@@ -72,18 +100,26 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
     options, explanation = card.get("options"), card.get("explanation")
     if not isinstance(options, list) or not all(isinstance(o, str) for o in options):
         return None
-    if not isinstance(explanation, str):
+    given = card.get("answer")
+    if not isinstance(explanation, str) or not isinstance(given, int) or isinstance(given, bool):
         return None
     slip = _last_slip(explanation)
     if slip is None:
         return None
     value, result, start = slip
+    unit = _unit_after(explanation[start + result.end() :])
     holding = [
         index
         for index, option in enumerate(options)
-        if (number := _OPTION_NUMBER.search(option)) is not None and _close(value, number[0])
+        if (number := _OPTION_NUMBER.search(option)) is not None
+        and _close(value, number[0])
+        and _unit_after(option[number.end() :]) == unit
     ]
-    if len(holding) != 1:
+    stated = result["number"]
+    # The slip said again later ("So the car travels 45 m"): fixed once, the explanation
+    # would contradict itself. Left as written.
+    later = explanation[start + result.end() :]
+    if len(holding) != 1 or re.search(rf"(?<![\d.]){re.escape(stated)}(?![\d.])", later):
         return None
     right = holding[0]
     written = _OPTION_NUMBER.search(options[right])

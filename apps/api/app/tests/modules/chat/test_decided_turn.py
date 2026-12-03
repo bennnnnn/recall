@@ -1216,6 +1216,8 @@ async def test_a_practice_request_is_no_worked_layout() -> None:
     worked out whole, Given to the card. A practice card leaves it to the student."""
     layout = WorkedLayout(law_heading=False)
     ctx = _follow_turn("give me a similar one", _follow_read("practice", "physics"), worked=layout)
+    # The earlier problem solved again beside it: the practice note still goes on.
+    ctx.verified_subject = MagicMock(subject="physics")
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.worked is None
     assert FOLLOW_NOTES["practice"] in [m["content"] for m in ctx.prompt_messages]
