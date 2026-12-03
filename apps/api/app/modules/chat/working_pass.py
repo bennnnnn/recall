@@ -61,6 +61,14 @@ def checked_working(
     return text
 
 
+def checked_sums(text: str, question: str) -> str:
+    """A school reply that works no solution (an explanation): each sum it writes, in maths
+    or in a sentence, put right with what is built on it, or named; no card is landed."""
+    text, note = put_right(text, question)
+    note = note or working_note(text, question)
+    return with_closing_note(text, note) if note else text
+
+
 def with_closing_note(text: str, note: str) -> str:
     """``text`` with ``note`` after it, never inside a fence the reply left open: that fence
     is closed first, as the closer would close it (a card cut off at the length limit kept

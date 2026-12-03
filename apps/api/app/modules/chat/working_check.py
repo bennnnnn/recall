@@ -23,11 +23,11 @@ import math
 import re
 from dataclasses import dataclass, field, replace
 
+from app.modules.chat.prose_arithmetic import statement_spans
 from app.modules.chat.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
     log_readings,
-    math_statement_spans,
     plain_arithmetic,
     plain_branches,
 )
@@ -285,7 +285,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
     last = ""
     # The line before: the name it worked out, its last expression and its first value.
     before: _Line | None = None
-    for segment, follows, at in math_statement_spans(reply):
+    for segment, follows, at in statement_spans(reply):
         if not follows:
             # Words between two lines ("**(b)**", "For the second resistor,") start another
             # case: a name reused there is another value (review, #2520).
