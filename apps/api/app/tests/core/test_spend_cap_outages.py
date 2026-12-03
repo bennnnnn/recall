@@ -226,7 +226,7 @@ def test_every_spend_gate_is_listed() -> None:
         # No "saving is paused" note on an outage. modules/chat/test_prompt_memory.py.
         "modules/chat/prompt_memory.py",
         # Follow-up questions: none (take_related_prompts_event logs the failure).
-        "modules/chat/related_prompts.py",
+        "modules/chat/related/related_prompts.py",
         # Skips the tool loop: the turn was admitted. modules/chat/test_post_turn_spend.py.
         "modules/chat/transport/stream_paths.py",
         # The chat turn: the socket's and SSE's unavailable frame. test_turn_quota_reserve.py.

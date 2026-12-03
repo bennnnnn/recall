@@ -12,15 +12,15 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat import related_prompts, related_questions
 from app.modules.chat.follow_up_thread import subject_for_related, thread_problem
-from app.modules.chat.related_prompts import (
+from app.modules.chat.related import related_prompts, related_questions
+from app.modules.chat.related.related_prompts import (
     RelatedQuestions,
     generate_related_questions,
     load_related_prompts,
     schedule_related_prompts,
 )
-from app.modules.chat.related_questions import _digit_skeleton, accepted_questions
+from app.modules.chat.related.related_questions import _digit_skeleton, accepted_questions
 from app.modules.chat.service import list_messages_page
 from app.modules.chat.transport.stream_accum import Completion
 from app.modules.chat.transport.stream_events import DoneEvent, take_related_prompts_event
@@ -53,7 +53,7 @@ async def test_subject_question_returns_the_models_questions(
     followups: list[str],
 ) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=followups)
@@ -76,7 +76,7 @@ async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
     glued_radical = r"Why does $^5\sqrt{x} = 0^5$ equal zero?"
     glued_variable = "What is the value of $x5$ here?"
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(
@@ -98,7 +98,7 @@ async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
 async def test_a_digit_change_of_the_same_sentence_is_dropped() -> None:
     tweaked = "what is the force on a 11 kg object accelerating at 3 m/s^2"
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=[tweaked, *PHYSICS_FOLLOWUPS])
@@ -114,7 +114,7 @@ async def test_a_sum_follow_up_that_drops_both_numbers_is_rejected() -> None:
         "than either of the original numbers?"
     )
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         kept = ["What is 3 + 5?", "Why does 3 + 4 equal 7?", "How can 4 + 3 also make 7?"]
@@ -133,7 +133,7 @@ def test_an_arithmetic_follow_up_still_asks_for_more() -> None:
 @pytest.mark.parametrize("text", ["how's your day", "hi"])
 async def test_chitchat_does_not_call_the_model(text: str, fake_redis) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         task = schedule_related_prompts(
@@ -177,7 +177,7 @@ async def test_done_payload_does_not_wait_for_the_follow_up() -> None:
 
 async def test_schedule_caches_questions_for_reopen(fake_redis) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
@@ -278,7 +278,7 @@ async def test_follow_ups_stop_at_the_global_spend_cap(
 
     await record_global_spend(fake_redis, spent_usd)
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
@@ -300,7 +300,7 @@ async def test_a_stopped_or_cut_off_reply_gets_no_follow_ups(
     completion: Completion, fake_redis
 ) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         task = schedule_related_prompts(
@@ -333,7 +333,7 @@ COUNTRY_ASKS = (
 
 def test_a_reply_that_asks_with_the_new_card_gets_no_follow_ups() -> None:
     # The card waits for the picks; questions under it would compete with it.
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     assert follow_up_topic(COUNTRY, COUNTRY_ASKS, None, allow_general=True) is None
 
@@ -386,7 +386,7 @@ async def test_reopen_reads_the_cache_and_does_not_call_the_model(fake_redis) ->
             AsyncMock(return_value=(_page_rows(assistant_id), False)),
         ),
         patch(
-            "app.modules.chat.related_prompts.complete_structured",
+            "app.modules.chat.related.related_prompts.complete_structured",
             new_callable=AsyncMock,
         ) as complete,
     ):
@@ -613,7 +613,7 @@ _FULL_REPLY = "A full answer with the details. " * 12
 def test_a_follow_up_whose_reply_still_works_the_problem_ties_to_it(
     window: str, line: str, reply: str
 ) -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     prior, problem = WINDOWS[window]
     assert thread_problem(line, prior, reply) == problem
@@ -682,7 +682,7 @@ _GARDEN = (
 def test_a_line_on_a_topic_of_its_own_whose_reply_is_too_leaves_the_problem(
     window: str, line: str, reply: str
 ) -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     prior, _problem = WINDOWS[window]
     assert thread_problem(line, prior, reply) is None
@@ -973,7 +973,7 @@ def test_reading_a_long_paste_stays_quick(paste: str) -> None:
     full stop; this runs on the event loop."""
     import time
 
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     started = time.perf_counter()
     follow_up_topic(paste, paste, BALL_WINDOW, allow_general=True)
@@ -997,7 +997,7 @@ def test_reading_a_long_paste_stays_quick(paste: str) -> None:
 def test_a_read_of_the_todo_list_gets_no_follow_ups(
     line: str, window: list[dict[str, str]] | None
 ) -> None:
-    from app.modules.chat.related_questions import follow_up_topic, general_question
+    from app.modules.chat.related.related_questions import follow_up_topic, general_question
 
     assert not general_question(line, _FULL_REPLY)
     assert follow_up_topic(line, _FULL_REPLY, window, allow_general=True) is None
@@ -1023,7 +1023,7 @@ def test_a_read_of_the_todo_list_gets_no_follow_ups(
     ],
 )
 def test_a_question_about_lists_is_not_a_read_of_the_todo_list(question: str) -> None:
-    from app.modules.chat.related_questions import general_question
+    from app.modules.chat.related.related_questions import general_question
 
     assert general_question(question, _FULL_REPLY)
 
@@ -1037,7 +1037,7 @@ async def test_a_tapped_why_keeps_the_follow_ups_coming() -> None:
         "How long would 90 km take at that speed?",
     ]
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         # The original problem asked again is dropped.
@@ -1069,7 +1069,7 @@ async def test_a_follow_up_is_one_short_line() -> None:
         "How far does the car go in 5 s?",
     ]
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=[restated, too_long, *short])
@@ -1079,7 +1079,7 @@ async def test_a_follow_up_is_one_short_line() -> None:
 
 
 def test_math_counts_as_what_the_phone_shows() -> None:
-    from app.modules.chat.related_questions import _prepare_question
+    from app.modules.chat.related.related_questions import _prepare_question
 
     fraction = r"Why is $\frac{v - v_0}{t}$ the average acceleration here?"
     assert _prepare_question(fraction) == fraction
@@ -1104,7 +1104,7 @@ async def test_an_everyday_question_gets_follow_ups_on_its_topic() -> None:
         "Why does my starter smell like acetone?",
     ]
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=followups)
@@ -1134,7 +1134,7 @@ async def test_drafts_reminders_updates_and_small_talk_get_no_follow_ups(
     question: str, fake_redis
 ) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         task = schedule_related_prompts(
@@ -1171,7 +1171,7 @@ _TODO_BUTTON = f"{SOURDOUGH_REPLY}\n\nYou can add or change it in **To-do**.\n\n
     ids=["clarify-first", "clarify-after", "todo-button"],
 )
 def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str) -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     assert follow_up_topic(question, answer, None, allow_general=True) is None
     # The same reply without its card would get them.
@@ -1182,7 +1182,7 @@ def test_a_card_waiting_for_a_tap_gets_no_follow_ups(question: str, answer: str)
 
 async def test_a_short_reply_or_a_greeting_turn_gets_no_everyday_follow_ups(fake_redis) -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         short = await generate_related_questions(Settings(), SOURDOUGH, "Flour and water.")
@@ -1210,7 +1210,7 @@ async def test_a_short_reply_or_a_greeting_turn_gets_no_everyday_follow_ups(fake
 
 async def test_a_subject_problem_ignores_the_everyday_switch() -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=PHYSICS_FOLLOWUPS)
@@ -1223,7 +1223,7 @@ async def test_a_subject_problem_ignores_the_everyday_switch() -> None:
 
 async def test_the_model_may_return_no_follow_ups() -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=[])
@@ -1241,7 +1241,7 @@ async def test_the_model_may_return_no_follow_ups() -> None:
     ],
 )
 def test_a_question_that_only_sounds_like_a_command_still_counts(question: str) -> None:
-    from app.modules.chat.related_questions import general_question
+    from app.modules.chat.related.related_questions import general_question
 
     assert general_question(question, SOURDOUGH_REPLY)
 
@@ -1256,7 +1256,7 @@ def test_a_question_that_only_sounds_like_a_command_still_counts(question: str) 
     ],
 )
 def test_a_reminder_or_memory_command_gets_no_follow_ups(command: str) -> None:
-    from app.modules.chat.related_questions import general_question
+    from app.modules.chat.related.related_questions import general_question
 
     assert not general_question(command, SOURDOUGH_REPLY)
 
@@ -1269,7 +1269,7 @@ async def test_a_vague_what_if_is_dropped_for_one_that_names_the_change() -> Non
         "Could 3x + 3 = 3 have a negative x?",
     ]
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         complete.return_value = RelatedQuestions(questions=[vague, *named])
@@ -1281,7 +1281,7 @@ async def test_a_vague_what_if_is_dropped_for_one_that_names_the_change() -> Non
 
 async def test_always_three_or_none_after_one_more_ask() -> None:
     with patch(
-        "app.modules.chat.related_prompts.complete_structured",
+        "app.modules.chat.related.related_prompts.complete_structured",
         new_callable=AsyncMock,
     ) as complete:
         # The first ask keeps two; the second brings a third.
@@ -1326,7 +1326,7 @@ _LAPTOP_CARD = (
 
 
 def test_a_reply_that_asks_with_a_card_gets_no_follow_ups() -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     question = "which laptop should I buy"
     assert follow_up_topic(question, _LAPTOP_CARD, None, allow_general=True) is None
@@ -1366,7 +1366,7 @@ _MAYA_REPLY = (
 
 
 def test_a_pronoun_in_a_line_on_a_topic_of_its_own_does_not_point_back() -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     assert thread_problem(_MAYA, _CAR_WINDOW, _MAYA_REPLY, []) is None
     got = follow_up_topic(_MAYA, _MAYA_REPLY, _CAR_WINDOW, allow_general=True, shown=[])
@@ -1403,7 +1403,7 @@ _FLASHCARDS_REPLY = (
 
 
 def test_a_reply_that_names_the_users_day_and_the_subject_does_not_work_the_problem() -> None:
-    from app.modules.chat.related_questions import follow_up_topic
+    from app.modules.chat.related.related_questions import follow_up_topic
 
     assert thread_problem(_FLASHCARDS, _WATER_WINDOW, _FLASHCARDS_REPLY, []) is None
     got = follow_up_topic(

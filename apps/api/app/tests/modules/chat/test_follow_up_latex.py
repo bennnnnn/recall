@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.follow_up_latex import plain_follow_up
-from app.modules.chat.related_questions import accepted_questions
+from app.modules.chat.related.latex import plain_follow_up
+from app.modules.chat.related.related_questions import accepted_questions
 
 _INCLINE = "A 2 kg block slides down a frictionless 30 degree incline. Find its acceleration."
 

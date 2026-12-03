@@ -212,7 +212,7 @@ _LONG = (
 )
 # What the follow-up call answers: each line names a word of ``_LONG``, so a turn keeps
 # three. Each call answers five the run has not answered yet, so a chat's later replies
-# get questions it has not shown (``follow_up_repeats``), as a model told what was shown
+# get questions it has not shown (``related.repeats``), as a model told what was shown
 # would write.
 _ANCHORS = ("Louvre", "Seine", "cafes", "government", "region", "centuries", "people", "north")
 _TOPICS = ("history", "music", "trade", "schools", "parks", "bridges", "streets", "food")

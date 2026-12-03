@@ -25,10 +25,10 @@ from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.gateways.litellm_gateway import complete_structured
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.follow_up_prompts import GENERAL_SYSTEM as _GENERAL_SYSTEM
-from app.modules.chat.follow_up_prompts import SUBJECT_SYSTEM as _SYSTEM
 from app.modules.chat.follow_up_thread import Followed
-from app.modules.chat.related_questions import (
+from app.modules.chat.related.model_prompts import GENERAL_SYSTEM as _GENERAL_SYSTEM
+from app.modules.chat.related.model_prompts import SUBJECT_SYSTEM as _SYSTEM
+from app.modules.chat.related.related_questions import (
     MAX_QUESTIONS,
     accepted_questions,
     answer_excerpt,

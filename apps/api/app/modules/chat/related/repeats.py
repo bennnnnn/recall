@@ -30,8 +30,8 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
-from app.modules.chat.follow_up_latex import MATH_SPAN
 from app.modules.chat.follow_up_units import SYMBOLS, quantities
+from app.modules.chat.related.latex import MATH_SPAN
 from app.services.text_normalize import collapse_ws, straighten_apostrophes
 
 # A word of four letters or more, in any script.

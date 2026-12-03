@@ -39,7 +39,7 @@ _WORKER_JOBS = (
     "from app.modules.chat.turn_prep.followups import read_prompt_inputs, resolve_subject_followup",
     "read_prompt_inputs('how?', exchange)",
     "resolve_subject_followup('how?', exchange)",
-    "from app.modules.chat.related_questions import accepted_questions, follow_up_topic",
+    "from app.modules.chat.related.related_questions import accepted_questions, follow_up_topic",
     "follow_up_topic('solve 2x + 3 = 7', 'x = 2', exchange, allow_general=True)",
     "accepted_questions('solve 2x + 3 = 7', ['What if 2x + 3 = 9?'])",
     "from app.services.subjects.dispatch import maybe_direct_subject_reply",
