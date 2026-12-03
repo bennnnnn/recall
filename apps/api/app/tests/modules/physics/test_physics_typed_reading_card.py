@@ -15,8 +15,8 @@ import pytest
 from app.core.config import Settings
 from app.modules.physics.fence import read_from_their_words, validate_physics_fences
 from app.modules.physics.prompt import solve_physics_request
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.subject_scan import SCAN_CONFIRMED_PREFIX, SCANNER_CAMERA_PROMPTS
 
 _SETTINGS = Settings(math_tools_enabled=True)

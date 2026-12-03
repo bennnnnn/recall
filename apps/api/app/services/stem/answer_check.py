@@ -29,7 +29,7 @@ from decimal import Decimal
 from fractions import Fraction
 from typing import Literal
 
-from app.services.answer_fence import CHEMISTRY_NOTATION_LINE, answer_header_and_value
+from app.services.stem.answer_fence import CHEMISTRY_NOTATION_LINE, answer_header_and_value
 from app.services.stem.latex_markup import without_markup
 from app.services.stem.school_rounding import round_places
 from app.services.stem.workout import names_a_formula

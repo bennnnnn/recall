@@ -43,17 +43,17 @@ from app.modules.chat.written_numbers import (
     first_number,
     power_of,
 )
-from app.services.answer_fence import (
-    CHEMISTRY_NOTATION_LINE,
-    UNCHECKED_ANSWER_MARKER,
-    VERIFIED_ANSWER_MARKER,
-    answer_header_and_value,
-)
 from app.services.stem.answer_check import (
     TRAILING_DOTS,
     Number,
     VerifiedValue,
     read_verified_value,
+)
+from app.services.stem.answer_fence import (
+    CHEMISTRY_NOTATION_LINE,
+    UNCHECKED_ANSWER_MARKER,
+    VERIFIED_ANSWER_MARKER,
+    answer_header_and_value,
 )
 from app.services.stem.question_form import asks_interval
 from app.services.stem.rounding_rule import (

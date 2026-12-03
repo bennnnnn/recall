@@ -49,9 +49,9 @@ from app.core.aio import settled_result
 from app.core.config import Settings
 from app.core.readings import keep_for_turn, kept_for_turn, read_aside
 from app.modules.chat.decision.referent_read import ask_read, chat_before
-from app.services.problem_followup import stated_numbers
 from app.services.solving import SubjectName
 from app.services.stem.latex_markup import without_markup
+from app.services.stem.problem_followup import stated_numbers
 from app.services.stem.question_parts import named_label, with_only_part
 from app.services.text.number_text import fold_scientific
 from app.services.text.text_normalize import collapse_ws

@@ -46,7 +46,7 @@ from app.modules.chat.working_check import (
 )
 from app.modules.chat.working_numbers import rounds_to, shown_like
 from app.modules.chat.written_numbers import SIGNED_NUMBER, any_numbers
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.text.md_fence_scan import iter_fences
 
 # A line that is a bold heading alone: "**Answer**", "**Answer (b)**".

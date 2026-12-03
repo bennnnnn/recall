@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from app.services.answer_fence import map_outside_fences
+from app.services.stem.answer_fence import map_outside_fences
 
 if TYPE_CHECKING:
     from app.gateways.web_search_gateway import WebSearchHit

@@ -90,7 +90,7 @@ class MathFollowups:
     ) -> bool:
         # Every number the line writes is in the rewrite, as often: "What if it were
         # 5x + 3 = 13?" read as only 2x -> 5x would solve 5x + 3 = 7.
-        from app.services.problem_followup import stated_numbers
+        from app.services.stem.problem_followup import stated_numbers
 
         return not stated_numbers(line) - stated_numbers(rewritten)
 

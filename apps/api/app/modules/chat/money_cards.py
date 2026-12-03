@@ -15,8 +15,8 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.stem.answer_check import Number, read_verified_value
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER, answer_header_and_value
 from app.services.stem.rounding_rule import SMALL_BELOW
 from app.services.stem.school_rounding import money_amount, sign_currency
 

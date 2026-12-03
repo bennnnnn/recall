@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import answer_header_and_value
 from app.services.part.answer_cards import ANSWER_BOLD
+from app.services.stem.answer_fence import answer_header_and_value
 from app.services.stem.card_value import split_working
 from app.services.text.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
 

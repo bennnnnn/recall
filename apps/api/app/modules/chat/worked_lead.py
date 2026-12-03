@@ -40,8 +40,8 @@ import re
 from app.modules.chat.card_walk import answer_cards, cards_text
 from app.modules.chat.written_numbers import any_numbers
 from app.modules.turn_reading.question_kinds import asks_reasoning
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, answer_fence_value
 from app.services.law_binding.units import dimension_of
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, answer_fence_value
 from app.services.stem.closing_summary import is_one_line_summary
 from app.services.stem.workout import REQUIRED_PATTERN
 from app.services.text.md_fence_scan import iter_fences, line_fences

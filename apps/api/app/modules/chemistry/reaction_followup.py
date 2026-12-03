@@ -38,7 +38,7 @@ from app.modules.chemistry.equations import balance_equation, format_balanced
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.extractors.reaction_ask import MADE_VERB, USED_VERB
 from app.modules.chemistry.species_words import substance_mentions, with_formulas
-from app.services.problem_followup import message_role_content
+from app.services.stem.problem_followup import message_role_content
 from app.services.text.number_text import NUMBER_WORDS, TEXT_NUMBER
 
 _MAX_LINE = 120

@@ -15,7 +15,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
 from app.services.stem.card_value import final_answer_only
 from app.services.text.md_fence_scan import Fence, iter_fences
 

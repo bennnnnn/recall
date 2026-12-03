@@ -22,8 +22,8 @@ from app.modules.chat.transport import stream_pipeline
 from app.modules.chat.transport.stream_events import DoneEvent
 from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 from app.modules.chat.turn_outcome import TurnOutcome
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
 from app.services.part.fences import keep_part_fences
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 from app.services.subjects.registry import subject_adapter
 from app.services.text.md_fence_scan import iter_fences
 from app.tests.behavior.cases import Case, Expect

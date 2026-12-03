@@ -14,7 +14,7 @@ import os
 
 import pytest
 
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 from app.tests.behavior.finalize_probe import answer_cards as _cards
 from app.tests.behavior.finalize_probe import finalize_reply as _finalize
 

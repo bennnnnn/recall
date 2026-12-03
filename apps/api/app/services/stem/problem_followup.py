@@ -20,7 +20,8 @@ from typing import Any
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
-from app.services.scaled_followup import (
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.scaled_followup import (
     Scaling,
     counted,
     owns,
@@ -30,7 +31,6 @@ from app.services.scaled_followup import (
     thrown_at,
     written_owner,
 )
-from app.services.stem.latex_markup import without_markup
 from app.services.text.number_text import DECIMAL, fold_scientific
 from app.services.text.text_normalize import SENTENCE_BREAK
 

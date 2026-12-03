@@ -22,8 +22,8 @@ from app.modules.chat.finalize_passes import enrich_final_content
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.physics.reply_policy import PHYSICS_SHORT_HINT
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.subjects.registry import subject_adapter
 from app.tests.modules.chat.chat_test_support import turn_deps
 

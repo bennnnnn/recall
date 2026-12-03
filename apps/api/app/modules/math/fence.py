@@ -44,11 +44,11 @@ from app.modules.math.tools.direct_counting import verified_counting_fence
 from app.modules.math.unverified_note import (
     tidy_and_drop_unverified_math_note as tidy_and_drop_unverified_math_note,
 )
-from app.services.answer_fence import (
+from app.services.stem.answer_check import correction_line, stated_verdict
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     land_answer_card,
 )
-from app.services.stem.answer_check import correction_line, stated_verdict
 from app.services.text.md_fence_scan import (
     has_closed_fence,
     iter_fences,

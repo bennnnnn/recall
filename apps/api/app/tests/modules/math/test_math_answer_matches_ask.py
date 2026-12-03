@@ -16,7 +16,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.math.fence import validate_math_fences
 from app.modules.math.tools.extract import extract_math_intent
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.subjects.dispatch import build_subject_augmentation, maybe_direct_subject_reply
 
 _SETTINGS = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)

@@ -18,8 +18,8 @@ import re
 from dataclasses import dataclass, field
 
 from app.modules.chat.turn_prep.context import StreamContext
-from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
 from app.services.part.answer_cards import ANSWER_BOLD
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
 from app.services.stem.question_parts import PART_LETTER
 from app.services.text.md_fence_scan import iter_fences
 

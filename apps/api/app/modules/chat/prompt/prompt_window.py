@@ -28,9 +28,9 @@ from app.modules.chat.context_window import (
 )
 from app.modules.chat.prompt.prompt_context import _load_unsummarized_gap, load_anchored_history
 from app.modules.chat.shown_pictures import ShownPictures
-from app.services.answer_fence import answer_fence_value
 from app.services.part.answer_cards import ANSWER_BOLD, ANSWER_CLOSE
 from app.services.prompt_safety import wrap_persisted_attachment_excerpts
+from app.services.stem.answer_fence import answer_fence_value
 from app.services.subjects.registry import subject_adapter
 from app.services.text.md_fence_scan import map_closed_fences, strip_closed_fences
 

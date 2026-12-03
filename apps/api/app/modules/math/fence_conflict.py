@@ -24,7 +24,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.services.answer_fence import (
+from app.services.stem.answer_check import Verdict, answer_of_another_kind, stated_verdict
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     UNCHECKED_ANSWER_MARKER,
     answer_fence_value,
@@ -35,7 +36,6 @@ from app.services.answer_fence import (
     normalize_owned_fences,
     verified_answer_fence,
 )
-from app.services.stem.answer_check import Verdict, answer_of_another_kind, stated_verdict
 from app.services.stem.asked_value import QUANTITY_NAMES, asked_verdict
 from app.services.stem.card_text import card_maths
 from app.services.text.md_fence_scan import iter_fences, map_closed_fences, strip_closed_fences

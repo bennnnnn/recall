@@ -24,7 +24,7 @@ from app.modules.chat.continuation_subject import is_new_problem_request, is_pur
 from app.modules.chat.follow_up_ground import works_the_problem
 from app.modules.chat.follow_up_words import topic_words
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
-from app.services.problem_followup import message_role_content
+from app.services.stem.problem_followup import message_role_content
 from app.services.subjects.dispatch import detect_subject
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 

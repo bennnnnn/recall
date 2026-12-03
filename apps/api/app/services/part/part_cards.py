@@ -22,10 +22,6 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
-from app.services.answer_fence import (
-    land_answer_card,
-    verified_answer_fence,
-)
 from app.services.part.answer_cards import (
     ANSWER_BOLD,
     ANSWER_CLOSE,
@@ -35,6 +31,10 @@ from app.services.part.answer_cards import (
 )
 from app.services.part.answer_cards import PART_ANSWER_HEADING as _PART_ANSWER
 from app.services.stem.answer_check import Verdict, stated_verdict
+from app.services.stem.answer_fence import (
+    land_answer_card,
+    verified_answer_fence,
+)
 from app.services.stem.question_parts import PART_LETTER
 from app.services.text.md_fence_scan import line_fences
 

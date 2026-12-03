@@ -9,7 +9,7 @@ from app.modules.math.response_intent import (
     classify_math_response_intent,
 )
 from app.modules.math.tools.prompt import needs_symbolic_math
-from app.services.answer_fence import answer_fence_value
+from app.services.stem.answer_fence import answer_fence_value
 from app.services.stem.student_claim import CHECK, CLAIM_LEAD
 from app.services.text.number_text import FRACTION_OR_DECIMAL
 

@@ -103,7 +103,7 @@ def test_a_direction_by_its_angle_stays_on_the_card() -> None:
 def test_a_speed_and_its_angle_share_one_card() -> None:
     """Live (2026-11-20): the speed stayed above Answer (b) as working, and the angle's card
     ended "North of west |"."""
-    from app.services.answer_fence import land_answer_card
+    from app.services.stem.answer_fence import land_answer_card
 
     reply = land_answer_card(
         _laid_out(

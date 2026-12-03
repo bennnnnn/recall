@@ -24,7 +24,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.text.md_fence_scan import Fence, iter_fences, line_fences
 
 logger = logging.getLogger(__name__)

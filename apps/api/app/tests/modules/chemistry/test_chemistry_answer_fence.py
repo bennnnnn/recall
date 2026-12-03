@@ -11,7 +11,7 @@ from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.fence import validate_chemistry_fences
 from app.modules.chemistry.notation import typeset_json
 from app.modules.chemistry.schemas.scene import dump_scene
-from app.services.answer_fence import mark_server_answer_fences
+from app.services.stem.answer_fence import mark_server_answer_fences
 
 
 def _verified(question: str):

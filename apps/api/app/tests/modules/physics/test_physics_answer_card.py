@@ -14,8 +14,8 @@ from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.fence import validate_physics_fences
 from app.modules.physics.reply_policy import PHYSICS_SHORT_HINT
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
 
 _RANGE = "A ball is thrown at 20 m/s at 30 degrees. Find the range. Ignore air resistance."
 

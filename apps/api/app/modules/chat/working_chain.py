@@ -53,7 +53,7 @@ from app.modules.chat.working_units import (
     read_for_certain,
     unit_after,
 )
-from app.services.answer_fence import VERIFIED_ANSWER_MARKER
+from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 
 # A number in a plain side: 50.56, 1.0874e-3, 290000.
 _PLAIN_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?![\w.])")

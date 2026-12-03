@@ -170,7 +170,7 @@ g8-094–096, 098–102.
   - "and b?" has no part-letter shape;
   - a material swap ("what if the liquid was mercury … 13600 kg/m3") has no shape;
   - two sentences never fullmatch.
-- The rewriter refuses a change of the asked kind (`services/problem_followup.py:553`), so
+- The rewriter refuses a change of the asked kind (`services/stem/problem_followup.py:553`), so
   "what if the force doubles?" on a hydraulic press, where input and output are both forces,
   declines.
 - The prior must be the adjacent user message and itself physics

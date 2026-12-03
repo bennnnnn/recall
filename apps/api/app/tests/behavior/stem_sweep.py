@@ -57,7 +57,7 @@ import pint
 
 from app.modules.math.schemas.figure import FigureSpec, PointsGraphSpec
 from app.modules.physics.schemas.simulation import SimulationBlockSpec
-from app.services.answer_fence import answer_fence_value
+from app.services.stem.answer_fence import answer_fence_value
 from app.services.stem.workout import REQUIRED_HEADINGS, SOLUTION, as_formula_heading
 from app.tests.behavior.harness import Case, Expect, Route, route_case, saved_reply
 from app.tests.behavior.latex_check import latex_problems

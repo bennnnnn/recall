@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_heading, land_answer_card
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, answer_heading, land_answer_card
 from app.services.stem.question_parts import PART_LETTER
 from app.services.stem.workout import ANSWER
 from app.services.text.md_fence_scan import iter_fences, line_fences

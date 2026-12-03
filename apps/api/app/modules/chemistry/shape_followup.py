@@ -24,7 +24,7 @@ from collections.abc import Iterator, Sequence
 from typing import Any
 
 from app.modules.chemistry.extractors.shapes import shape_question
-from app.services.problem_followup import message_role_content
+from app.services.stem.problem_followup import message_role_content
 
 # A show line is short; anything longer asks something else.
 _MAX_LINE = 200

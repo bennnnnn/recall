@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 import re
 
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     ANSWER_FENCE_LANGS,
     CHEMISTRY_NOTATION_LINE,
     answer_header_and_value,

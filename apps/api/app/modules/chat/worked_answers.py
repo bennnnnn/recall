@@ -22,7 +22,7 @@ from app.modules.chat.worked_text import is_prose, names_nothing, tidy_symbol, t
 from app.modules.chat.worked_units import quantity_tex, unit_tex
 from app.modules.chat.worked_values import a_sum, one_value_each, writes_its_unit
 from app.modules.turn_reading.routing import is_short_reply
-from app.services.answer_fence import UNCHECKED_ANSWER_MARKER
+from app.services.stem.answer_fence import UNCHECKED_ANSWER_MARKER
 from app.services.stem.column_vector import without_matrix_markup
 from app.services.stem.final_value import UNIT_VECTOR
 from app.services.stem.workout import Workout, math_line, render_workout

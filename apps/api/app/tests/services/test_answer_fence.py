@@ -8,7 +8,7 @@ import pytest
 
 from app.modules.chat.simulation_fences import strip_model_drawn_fences
 from app.modules.chat.verification_claims import strip_verification_claims
-from app.services.answer_fence import (
+from app.services.stem.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     answer_fence_value,
@@ -542,7 +542,7 @@ def test_a_sentence_that_bolds_no_one_value_stays(answer: str) -> None:
     ],
 )
 def test_a_bold_that_holds_more_than_a_value_and_its_unit_is_no_card(bolded: str) -> None:
-    from app.services.answer_fence import bold_quantity
+    from app.services.stem.answer_fence import bold_quantity
 
     assert bold_quantity(bolded) is None
 

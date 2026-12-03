@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import answer_fence_value
+from app.services.stem.answer_fence import answer_fence_value
 
 _CARD = re.compile(r"```answer\n(.*?)```", re.S)
 # Where the working starts: its first label, or a first step as a heading.

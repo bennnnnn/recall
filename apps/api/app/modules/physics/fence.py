@@ -20,7 +20,6 @@ import re
 from app.modules.physics.notation import solved_formula
 from app.modules.physics.schemas.simulation import SIMULATION_SPEC_TYPES
 from app.modules.physics.sketches import without_model_drawings
-from app.services.answer_fence import ANSWER_FENCE_LANGS, land_answer_card
 from app.services.part.answer_cards import land_part_answer_cards, own_line_part_answers
 from app.services.part.part_cards import (
     land_one_part_card,
@@ -31,6 +30,7 @@ from app.services.part.part_cards import (
 from app.services.part.place import place_after_part
 from app.services.solving import VerifiedPhysicsBlock
 from app.services.stem.answer_check import asks_without_answering, correction_line, stated_verdict
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS, land_answer_card
 from app.services.stem.asked_value import asked_verdict
 from app.services.stem.closing_summary import closing_summary, with_closing_summary
 from app.services.stem.workout import as_formula_heading

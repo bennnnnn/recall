@@ -465,7 +465,7 @@ Shorthand in the table:
 
 #### Sub-steps of `prepare_model_reply` (`finalize_subjects.py:84-111`; server text is skipped)
 
-1. `strip_forged_verified_markers` (`app/services/answer_fence.py`): a model `verified: true` line goes.
+1. `strip_forged_verified_markers` (`app/services/stem/answer_fence.py`): a model `verified: true` line goes.
 2. `drop_open_fences(…, SERVER_DRAWN_LANGS + STRUCTURE_LANGS)` (`simulation_fences.py`): an unclosed model scene or structure fence goes.
 3. `normalize_owned_fences`: every spelling of an answer fence becomes ```answer.
 4. `strip_verification_claims(text, card_turn=_may_show_a_card(state))` (`verification_claims.py`). On a card turn every "✅ Verified with SymPy"-style claim goes; on other turns only a claim naming the checker goes. `_may_show_a_card` (:114) reads `verified_subject`, `solver_unverified`, `worked`, `money` and the turn's read; an unknown read counts as a card turn.

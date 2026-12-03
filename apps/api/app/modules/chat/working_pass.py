@@ -24,8 +24,8 @@ from app.modules.chat.working_cards import held_cards, held_vector_sizes, withou
 from app.modules.chat.working_check import WrongStep, working_note, wrong_steps
 from app.modules.chat.working_fix import put_right
 from app.modules.chat.working_numbers import shown_like
-from app.services.answer_fence import land_answer_card
 from app.services.part.answer_cards import land_part_answer_cards
+from app.services.stem.answer_fence import land_answer_card
 from app.services.stem.rounding_rule import asked_precision
 from app.services.text.md_fence_scan import close_unclosed_fences
 

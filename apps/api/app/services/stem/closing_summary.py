@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.text.md_fence_scan import iter_fences
 
 # A sentence or two, short.

@@ -2,7 +2,7 @@
 
 A ```simulation scene is solver-sampled; a ```chem_scene, ```molecule or ```molecule3d is
 drawn from a chemistry solve, RDKit or PubChem (``answer_fence.SERVER_DRAWN_LANGS``). Moved
-out of ``services.answer_fence`` (the answer-card protocol): chat's finalize is its one owner.
+out of ``services.stem.answer_fence`` (the answer-card protocol): chat's finalize is its one owner.
 Each is found as the phone's markdown finds a fence, then as the lenient scan does: a fence
 either reads as one goes.
 """
@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.answer_fence import SERVER_DRAWN_LANGS, normalize_owned_fences
+from app.services.stem.answer_fence import SERVER_DRAWN_LANGS, normalize_owned_fences
 from app.services.text.md_fence_scan import Fence, map_closed_fences, read_fence_marker
 
 

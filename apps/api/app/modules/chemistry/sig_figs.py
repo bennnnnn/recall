@@ -23,7 +23,7 @@ from functools import lru_cache
 from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_DECIMALS, MAX_WRITTEN
-from app.services.problem_followup import item_number
+from app.services.stem.problem_followup import item_number
 from app.services.stem.rounding_rule import mantissa_figures
 from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 

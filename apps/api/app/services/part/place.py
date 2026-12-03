@@ -14,7 +14,7 @@ import json
 import math
 import re
 
-from app.services.answer_fence import ANSWER_FENCE_LANGS
+from app.services.stem.answer_fence import ANSWER_FENCE_LANGS
 from app.services.text.md_fence_scan import Fence, block_end, iter_fences
 from app.services.text.number_text import DECIMAL
 

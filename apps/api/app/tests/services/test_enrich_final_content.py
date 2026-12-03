@@ -26,8 +26,8 @@ from app.modules.todos.chat_language import todo_screen_answer
 from app.modules.todos.prompt_hint import TODO_HINT
 from app.modules.web_search.formatting import format_sources_fence
 from app.repositories import users as users_repo
-from app.services.answer_fence import mark_server_answer_fences
 from app.services.solving import VERIFIED_PHYSICS_END, VerifiedPhysicsBlock
+from app.services.stem.answer_fence import mark_server_answer_fences
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _MERMAID_REPLY = "```mermaid\nflowchart TD\n  D --> E[Grind Beans (Medium Grind)]\n```"
