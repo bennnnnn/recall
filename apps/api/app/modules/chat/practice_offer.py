@@ -86,17 +86,28 @@ def practises(decision: TurnDecision | None) -> bool:
 
 
 def server_answered(state: FinalizeState) -> bool:
-    """The reply is a subject's verified answer the server wrote whole, as it saved, with a
-    worked result in a card: a structure drawn or a curve graphed poses no problem to try
-    again (review of #2715)."""
+    """The reply works a maths, physics or chemistry problem to a result in a card: the
+    server's verified answer, or the model's worked one (a urea's percent of nitrogen, worked
+    by the model, ended on its card, and "yes" got "You're welcome."; chemistry QA round 2,
+    u11). A structure drawn or a curve graphed poses no problem to try again, and a reply
+    that already sets practice (a lesson's card, a practice turn's) needs no offer (review of
+    #2715)."""
+    from app.core.aio import settled_result
     from app.modules.chat.card_walk import answer_cards
+    from app.modules.chat.quiz_cards import QUIZ_LANG
 
     ctx = state.ctx
     if state.cut_off or state.user_stopped or not state.text.strip():
         return False
-    if not ctx.instant_reply or ctx.verified_subject is None:
+    if next(answer_cards(state.text), None) is None or f"```{QUIZ_LANG}" in state.text:
         return False
-    return next(answer_cards(state.text), None) is not None
+    if ctx.verified_subject is not None and ctx.instant_reply:
+        return True
+    live = getattr(ctx, "live_read", None)
+    read = settled_result(live) if live is not None else None
+    if read is None or read.follow == "practice":
+        return False
+    return read.subject in READ_SUBJECTS and read.work is not False
 
 
 def offer_practice(state: FinalizeState) -> str:

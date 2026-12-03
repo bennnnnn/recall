@@ -32,8 +32,11 @@ def _state(text: str, *, instant: str | None, verified: object | None, line: str
     ctx = SimpleNamespace(
         instant_reply=instant,
         verified_subject=verified,
-        user=SimpleNamespace(locale="en"),
+        user=SimpleNamespace(locale="en", custom_instructions=None),
         user_message_content=line,
+        worked_language=None,
+        recent_messages=[],
+        live_read=None,
     )
     return SimpleNamespace(ctx=ctx, text=text, cut_off=False, user_stopped=False)
 
@@ -181,7 +184,28 @@ async def test_the_read_takes_a_yes_to_the_offer_as_practice(
 
     monkeypatch.setattr(turn_decision, "read_decision", read)
     recent = [_row("user", "KE?"), _row("assistant", with_practice_offer(_ANSWER, "en"))]
-    task = turn_decision.start_turn_decision(Settings(), "yes", recent=recent)
+    task = turn_decision.start_turn_decision(Settings(live_read_enabled=True), "yes", recent=recent)
     assert task is not None
     decided = await task
     assert decided is not None and decided.follow == "practice"
+
+
+@pytest.mark.asyncio
+async def test_a_model_worked_school_answer_ends_on_the_offer_too() -> None:
+    """Chemistry QA round 2 (u11): the model's own worked percent ended on its card, and "yes"
+    got "You're welcome."."""
+    import asyncio
+
+    loop = asyncio.get_running_loop()
+
+    def with_read(follow: str, subject: str) -> Any:
+        read: asyncio.Future[TurnDecision] = loop.create_future()
+        read.set_result(_read(follow, subject))
+        state = _state(_ANSWER, instant=None, verified=None)
+        state.ctx.live_read = read
+        return state
+
+    assert offer_practice(with_read("none", "chemistry")).rstrip().endswith(OFFERS["en"])
+    # Everyday chat, or a reply that is itself the practice: no offer.
+    assert offer_practice(with_read("none", "everyday")) == _ANSWER
+    assert offer_practice(with_read("practice", "maths")) == _ANSWER
