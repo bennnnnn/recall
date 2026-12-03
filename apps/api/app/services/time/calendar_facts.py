@@ -7,7 +7,9 @@ Friday) and miscounts days ("what is Tuesday" on a Sunday got Wednesday the
 - every date the message names (``December 25``, ``3 March 2027``,
   ``2027-01-07``, a fixed-date holiday such as Christmas or Meskel) with its
   weekday, in the year the message means;
-- the next seven days, for "Tuesday", "next Friday", "this weekend";
+- today and the next fourteen days, for "Tuesday", "next Friday", "this weekend": a week
+  alone left the second Thursday to count, and "next Thursday" said on a Thursday was
+  written as December 11, a Friday, in an email to a teacher (maya#30, 2026-12-03);
 - a reply's "Weekday, Month D, YYYY" corrected before it is saved.
 
 Holidays whose date moves (Easter, Ramadan) are not here: a search finds them.
@@ -119,11 +121,31 @@ def _written(when: date) -> str:
     return f"{when.strftime('%A')}, {when.strftime('%B')} {when.day}, {when.year}"
 
 
+# Two weeks ahead: "next Thursday" and "the Friday after" are read, never counted.
+_DAYS_AHEAD = 14
+
+
+def _listed(day: datetime, year: int, offset: int) -> str:
+    """"Friday December 4 (tomorrow)", with its year when it is not this one."""
+    listed = f"{day.strftime('%A')} {day.strftime('%B')} {day.day}"
+    if day.year != year:
+        listed += f", {day.year}"
+    return f"{listed} (tomorrow)" if offset == 1 else listed
+
+
 def calendar_lines(now: datetime, message: str | None = None) -> str:
-    """The coming week, then every date the message names, for the clock line."""
-    days = (now + timedelta(days=offset) for offset in range(1, 8))
-    week = ", ".join(f"{day.strftime('%A')} {day.strftime('%B')} {day.day}" for day in days)
-    lines = f"The next seven days: {week}."
+    """Today and the next two weeks, then every date the message names, for the clock line.
+
+    Per day, never per minute: the same text all day."""
+    days = ", ".join(
+        _listed(now + timedelta(days=offset), now.year, offset)
+        for offset in range(1, _DAYS_AHEAD + 1)
+    )
+    lines = (
+        f"The next {_DAYS_AHEAD} days: {days}. Read every weekday's date here, never count "
+        "one: a weekday named alone is its first date in this list, and today's own weekday "
+        "may mean today or a week on, so say which you take."
+    )
     named = named_dates(message or "", now.date())
     if named:
         facts = "; ".join(f"{label} is {_written(when)}" for label, when in named)

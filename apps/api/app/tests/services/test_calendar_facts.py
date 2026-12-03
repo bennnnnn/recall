@@ -56,9 +56,10 @@ def test_named_dates_lists_each_date_once_in_order() -> None:
     ]
 
 
-def test_calendar_lines_gives_the_week_and_the_named_dates() -> None:
+def test_calendar_lines_gives_two_weeks_and_the_named_dates() -> None:
     lines = calendar_lines(datetime(2026, 10, 18, 14, 0), "what day is christmas")
-    assert lines.startswith("The next seven days: Monday October 19, Tuesday October 20,")
+    assert lines.startswith("The next 14 days: Monday October 19 (tomorrow), Tuesday October 20,")
+    assert "Sunday November 1." in lines
     assert "christmas is Friday, December 25, 2026" in lines
     assert "Dates in this message" not in calendar_lines(datetime(2026, 10, 18), "hello")
 
@@ -107,3 +108,33 @@ def test_correct_weekday_dates_fixes_only_a_wrong_weekday(text: str, fixed: str)
 )
 def test_a_weekday_is_never_restated_as_itself(text: str, said: str) -> None:
     assert correct_weekday_dates(text) == said
+
+
+@pytest.mark.parametrize(
+    "message, listed",
+    [
+        # maya#13: "chem quiz thursday" said on Thursday, December 3 became "tomorrow".
+        (
+            "ty!! ngl im kinda stressed tho bc i also have a chem quiz thursday and volleyball "
+            "practice every day till 6 and i work at the bakery sat. how do i fit studying in",
+            "Friday December 4 (tomorrow)",
+        ),
+        # maya#30: "next thursday" was written as December 11, a Friday.
+        (
+            "can u help me write an email to my chem teacher mr patel asking if i can take the "
+            "quiz next thursday at lunch instead bc we have an away game that day",
+            "Thursday December 10, Friday December 11",
+        ),
+    ],
+)
+def test_the_calendar_reads_the_weekdays_the_live_test_miscounted(
+    message: str, listed: str
+) -> None:
+    lines = calendar_lines(datetime(2026, 12, 3, 8, 40), message)
+    assert listed in lines
+    assert "Thursday December 17" in lines
+
+
+def test_a_date_in_the_next_year_carries_its_year() -> None:
+    lines = calendar_lines(datetime(2026, 12, 24, 9, 0))
+    assert "Thursday December 31, Friday January 1, 2027," in lines
