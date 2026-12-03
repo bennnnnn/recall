@@ -251,12 +251,11 @@ def held_to_the_ask(
         return without_orphan_leads(kept)
     if kind is None:
         # A picture nobody asked for, taken out: a lead that presented it ("Here's its
-        # structure:") would point at nothing, so the line takes its place; with no such
-        # lead the reply stands as it is.
-        if dropped is None:
-            return out
-        placed = in_place_of_the_lead(out, not_drawn_line(dropped, language))
-        return placed if placed is not None else out
+        # structure:") would point at nothing, so it goes too. The line that says a picture
+        # was not drawn answers only a message that asked for one: "I couldn't draw this
+        # molecule" under a question that asked to see none read as a failure (chemistry
+        # round, 2026-12-02). With no such lead the reply stands as it is.
+        return out if dropped is None else without_orphan_leads(out)
     # A request to see the chat's problem was answered in words what its picture shows:
     # said first, the line leads into them; after them it read as taking them back ("A
     # ball rises 20.4 m … I couldn't draw this diagram.", QA round 2026-11-22).
@@ -299,6 +298,7 @@ def with_the_line(text: str, note: str) -> str:
 
 # The most leads one reply loses: "Here is the diagram:" then "It looks like this:".
 _MOST_LEADS = 3
+_EMPTY_HEADING = re.compile(r"(?m)^(#{1,6})[ \t][^\n]*\n[ \t]*\n?(\1[ \t])")
 
 
 def without_orphan_leads(text: str) -> str:
@@ -312,6 +312,9 @@ def without_orphan_leads(text: str) -> str:
         if placed is None:
             break
         out = re.sub(r"\n{3,}", "\n\n", placed).strip() + "\n"
+    # A heading left over nothing ("### Visual Representation" straight over a heading of
+    # its own level): its section was the picture that went.
+    out = _EMPTY_HEADING.sub(r"\2", out)
     return out if out != text else text
 
 

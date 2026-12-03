@@ -49,7 +49,7 @@ _PICTURE = rf"(?:{_GRAPH_WORDS}|{_DIAGRAM_WORDS})"
 # A straight or a curly apostrophe: models write both.
 _APOS = r"['\u2019]"
 _NOT = rf"(?:can{_APOS}t|cannot|can\s+not|couldn{_APOS}t|could\s+not|doesn{_APOS}t|won{_APOS}t)"
-_SHOWS = r"(?:draw|sketch|plot|render|show|display|animate|produce|create|generate)"
+_SHOWS = r"(?:draw|sketch|plot|render|show|display|animate|produce|create|generate|play)"
 # The app speaking of its own pictures, as the prompt names it: "the app has no scene for
 # this", "the app can't draw the graph", "the app's picture of the setup appears".
 _THE_APP = re.compile(

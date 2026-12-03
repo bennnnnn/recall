@@ -199,6 +199,10 @@ def test_a_working_check_note_beside_picture_talk_stays_whole() -> None:
     [
         ("I cannot create or display animations. The carts stick.", "The carts stick."),
         (
+            "I cannot play animations or render videos directly. The carts stick.",
+            "The carts stick.",
+        ),
+        (
             "I cannot generate or show animations. However, I can explain the physics.",
             "I can explain the physics.",
         ),
@@ -273,5 +277,8 @@ def test_leads_into_a_picture_that_went_come_off_beside_a_drawn_one() -> None:
     out = without_orphan_leads(text)
     assert "Here is the diagram:" not in out and "looks like this:" not in out
     assert "### Key Features" in out and _SCENE in out
+    # A heading over nothing but the next heading of its level goes too.
+    empty = f"Intro.\n\n### Visual Representation\n\n### Setup\n\n{_SCENE}\n"
+    assert "Visual Representation" not in without_orphan_leads(empty)
     kept = f"Here is the circuit diagram:\n\n{_SCENE}\n"
     assert without_orphan_leads(kept) == kept

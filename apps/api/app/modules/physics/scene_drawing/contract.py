@@ -165,8 +165,12 @@ ILLUSTRATION_VOCABULARY = (
 DESCRIBED_PICTURE_SPEECH = (
     "Never write that a picture, animation or graph is here, shown or coming, never "
     "mention the ```draw block or what the app may or may not show, draw or have (no "
-    '"the app has no scene for this"), and never offer to draw a picture the message '
-    "asks for: the app draws the picture or says in one line that it could not. Where a "
+    '"the app has no scene for this"), never say you cannot draw, show or animate it, '
+    "never offer code (Python, matplotlib) or a flowchart to draw or animate it, and never "
+    "offer to draw a picture the message asks for: the app draws the picture or animation "
+    "or says in one line that it could not. When the question states no values, never "
+    "make up numbers for it: explain it in symbols, as the app draws it with typical "
+    "values of its own, titled an illustration. Where a "
     "part asks for a picture, give what it shows (each force with its size and direction, "
     "each graph's shape and its values) in words, as a caption beside it."
 )
