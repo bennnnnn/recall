@@ -104,7 +104,7 @@ def _evaluated(piece: str, above: str, *, alone: bool, exact: bool) -> tuple[int
     name, side, line_end = found
     plain = plain_arithmetic(side)
     worked = evaluate(plain) if plain is not None else None
-    # A number in powers of ten (1.2 × 10⁻⁴) is a value already, not a sum to work out.
+    # A number in powers of ten (1.2 \\times 10^{-4}) is a value already, not a sum to work out.
     if plain is None or worked is None or not OPERATOR.search(_POWER_OF_TEN.sub("1", plain)):
         return None
     if not _reaches(worked, float(card.value), card.places):
