@@ -22,7 +22,7 @@ from app.modules.analytics import service as analytics_service
 from app.modules.chat import finalize_registry, title_placeholder
 from app.modules.chat.email_fence import rewrite_first_email_fence
 from app.modules.chat.late_photo import drop_late_photos
-from app.modules.chat.related_prompts import (
+from app.modules.chat.related.related_prompts import (
     RELATED_PROMPTS_TTL_SECONDS,
     forget_related_prompts,
     load_related_prompts,

@@ -17,19 +17,19 @@ import pytest
 
 from app.core.config import Settings
 from app.modules.account.lifecycle import purge_user_redis_keys
-from app.modules.chat import related_prompts
-from app.modules.chat.follow_up_repeats import (
-    changed_symbol,
-    changes_a_kept_symbol,
-    repeats_earlier,
-)
-from app.modules.chat.related_prompts import (
+from app.modules.chat.related import related_prompts
+from app.modules.chat.related.related_prompts import (
     RelatedQuestions,
     generate_related_questions,
     schedule_related_prompts,
     shown_in_chat,
 )
-from app.modules.chat.related_questions import accepted_questions, follow_up_topic
+from app.modules.chat.related.related_questions import accepted_questions, follow_up_topic
+from app.modules.chat.related.repeats import (
+    changed_symbol,
+    changes_a_kept_symbol,
+    repeats_earlier,
+)
 
 _ASKED = "Why is temperature in Kelvin for Charles's law?"
 _BLOCK = (

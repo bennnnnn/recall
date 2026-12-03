@@ -21,7 +21,8 @@ from datetime import date
 import pytest
 
 from app.gateways import text_tool_calls
-from app.modules.chat import follow_up_repeats, reply_labels, reply_meta
+from app.modules.chat import reply_labels, reply_meta
+from app.modules.chat.related import repeats as follow_up_repeats
 from app.modules.chemistry import request as chemistry_request
 from app.modules.chemistry import temperature as chemistry_temperature
 from app.modules.chemistry.extractors import (
