@@ -457,7 +457,11 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
     no answer as written ("a -5 Ω resistor") gets no block (``turn_prep.augment``)."""
     if _worked(ctx) or ctx.instant_reply:
         return
-    if read.work is False:
+    # The user's own money the read calls money (a savings goal, a card paid off sooner) is
+    # answered plainly with its numbers, its card the server's when it has one, never as a
+    # school problem: "why does it look like a homework problem" (500-turn chat test,
+    # 2026-12-03, daniel#11-12, #159).
+    if read.work is False or read.subject == "money":
         _without_worked_layout(ctx)
         return
     # The read's subject, by the registry's name.

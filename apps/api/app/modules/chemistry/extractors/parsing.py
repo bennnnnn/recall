@@ -232,7 +232,8 @@ def _target(text: str, equation: str) -> str | None:
 
 
 _PRESSURE_UNIT = r"(?:kPa|Pa|mmHg|torr|atm|bar)"
-_TEMPERATURE_UNIT = r"(?:°\s*C|deg\s*C|celsius|(?-i:K)|(?-i:C))"
+# A bare "C" is carbon or the coulomb, never a Celsius reading (``quantity``).
+_TEMPERATURE_UNIT = r"(?:°\s*C|deg\s*C|celsius|(?-i:K))"
 _CANONICAL_PRESSURE = {
     "kpa": "kPa",
     "pa": "Pa",
@@ -244,7 +245,7 @@ _CANONICAL_PRESSURE = {
 
 
 def _celsius(unit: str) -> bool:
-    return unit.lower().replace(" ", "") in {"c", "°c", "degc", "celsius"}
+    return unit.lower().replace(" ", "") in {"°c", "degc", "celsius"}
 
 
 def _partial_pressures(text: str) -> tuple[dict[str, float], str] | None:
