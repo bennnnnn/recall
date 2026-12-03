@@ -52,7 +52,7 @@ _EXPLAINED = (
 # A maths line with its own equation, asking why the last answer is what it is (review of
 # #2746): aisha#108's data list is the maths reader's to decline, a fix of its own.
 _SOLVED = "solve 2x + 5 = 17"
-_SOLVED_REPLY = "**Answer**\n\n```answer\nx = 6\n```"
+_SOLVED_REPLY = "$2x + 5 = 17$  \n$2x = 12$  \n$x = 6$\n\n**Answer**\n\n```answer\nx = 6\n```"
 _WHY = "huh? how do you solve 2x + 5 = 17"
 _WHY_REPLY = (
     "You subtract 5 from both sides first, so $2x = 12$; then divide by 2, and $x = 6$. The 17 "
@@ -82,6 +82,10 @@ async def test_the_solve_of_a_line_about_the_last_reply_goes(
     read = _EXPLAIN.model_copy(update={"subject": subject})
     route, saved = await finalize_reply(line, reply, history=_history(turns), read=read)
     assert route.context.verified_subject is None
+    # The real prompt: no verified block, nor the notes about its working, tells the reply a
+    # result (review of #2746).
+    prompt = " ".join(str(m.get("content")) for m in route.context.prompt_messages)
+    assert "[END VERIFIED" not in prompt and "Verified result" not in prompt
     assert not any(value in saved for value in wrong)
     assert "verified: true" not in saved
     assert [card in body for body in answer_cards(saved)] == ([True] if card else [])

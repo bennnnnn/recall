@@ -27,11 +27,12 @@ The read is waited for at most ``live_read_wait_seconds``; with no read both sta
 from __future__ import annotations
 
 import asyncio
+import re
 
 from app.core.aio import settled_result
 from app.core.config import Settings
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
-from app.modules.chat.prompt.prompt_repeats import without_part
+from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
@@ -41,9 +42,27 @@ TALKED_THROUGH = frozenset({"explain", "more"})
 
 
 def _solved_its_own_words(ctx: StreamContext) -> bool:
-    """A subject solved the line itself, not a problem it points back to, after earlier turns:
-    the solve the read may say the line never asked for."""
-    return ctx.verified_subject is not None and ctx.followup_problem is None and ctx.prior_count > 0
+    """A subject solved the line itself, not a problem it points back to, after earlier turns,
+    and the line's numbers are mostly the last reply's: the solve the read may say the line
+    never asked for. A new problem the read takes for a follow-up ("how do I solve 3x + 4 = 19
+    step by step?" after a reply about something else) keeps its check (review of #2746)."""
+    if ctx.verified_subject is None or ctx.followup_problem is not None or ctx.prior_count <= 0:
+        return False
+    said = _NUMBER.findall(ctx.user_message_content or "")
+    shown = set(_NUMBER.findall(_last_reply(ctx)))
+    return bool(said) and 2 * sum(number in shown for number in said) >= len(said)
+
+
+# A number as written in a line or a reply: "3.33", "10", the 2.4 of "2.4\,\Omega".
+_NUMBER = re.compile(r"(?<![\d.])\d+(?:\.\d+)?(?![\d.])")
+
+
+def _last_reply(ctx: StreamContext) -> str:
+    for row in reversed(list(ctx.recent_messages or [])):
+        content = getattr(row, "content", None)
+        if getattr(row, "role", None) == "assistant" and isinstance(content, str):
+            return content
+    return ""
 
 
 def _without_the_solve(ctx: StreamContext) -> None:
@@ -61,8 +80,10 @@ def _without_the_solve(ctx: StreamContext) -> None:
     for message in ctx.prompt_messages:
         content = message.get("content")
         if message.get("role") == "system" and isinstance(content, str):
-            for block in blocks:
-                content = without_part(content, block)
+            if any(block in content for block in blocks):
+                # The solve's message: its result and the notes about it go (the verified
+                # working, the parts it answered); only the subject's reply policy stays.
+                content = "\n\n".join(policy for policy in REPLY_POLICIES if policy in content)
             if not content.strip():
                 continue
             message = {**message, "content": content}

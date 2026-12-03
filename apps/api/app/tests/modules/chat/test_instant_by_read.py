@@ -12,6 +12,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat.decision.instant_by_read import instant_reply_by_read
 from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.web_search import LOCATION_ASK_OPENING
 from app.services.solving import VerifiedSolveBlock
@@ -85,45 +86,69 @@ async def test_without_a_read_the_instant_reply_stands() -> None:
 
 
 # The block a physics solve of "wouldnt V_th just be 10 V?" told the reply (500-turn chat
-# test, 2026-12-03, aisha#32), and the turn's prompt around it.
+# test, 2026-12-03, aisha#32), and the turn's prompt and chat around it.
+_LINE = "wouldnt V_th just be 10 V? the 3 ohm is removed"
+_LAST = "Take a 10 V source, 2 \u03a9 in series and a 3 \u03a9 load: V_Th = 10 V, R_Th = 2 \u03a9."
+_POLICY = REPLY_POLICIES[0]
 _BLOCK = VerifiedSolveBlock(text="Verified physics result: I = V / R = 3.33 A", subject="physics")
 _PROMPT = [
     {"role": "system", "content": "Rules."},
-    {"role": "system", "content": f"{_BLOCK.text}\n\nPolicy."},
-    {"role": "user", "content": "wouldnt V_th just be 10 V?"},
+    {"role": "system", "content": f"{_BLOCK.text}\nShow the verified working.\n\n{_POLICY}"},
+    {"role": "user", "content": _LINE},
 ]
+_CHAT = [
+    SimpleNamespace(role="assistant", content=_LAST),
+    SimpleNamespace(role="user", content=_LINE),
+]
+
+
+def _turn(read: asyncio.Future[TurnDecision | None], **fields: Any) -> Any:
+    turn = {
+        "prior_count": 6,
+        "prompt_messages": list(_PROMPT),
+        "recent_messages": _CHAT,
+        "user_message_content": _LINE,
+        **fields,
+    }
+    return _ctx(None, read, _BLOCK, **turn)
 
 
 @pytest.mark.parametrize("follow", ["explain", "more"])
 @pytest.mark.asyncio
 async def test_a_solve_of_a_line_about_the_last_reply_goes(follow: str) -> None:
-    """A line about the last reply is no new problem: its solve goes, card, pictures and the
-    result told to the reply. Its subject's policy stays, the scan-layout note the solve took
-    away comes back, and the tool loop does not solve the line again (review of #2746)."""
-    ctx = _ctx(None, _read(follow=follow), _BLOCK, prior_count=6, prompt_messages=list(_PROMPT))
+    """A line about the last reply, its numbers the reply's, is no new problem: its solve goes,
+    card, pictures, the result and the notes about it. Its subject's policy stays, the
+    scan-layout note the solve took away comes back, and the tool loop does not solve the line
+    again (review of #2746)."""
+    ctx = _turn(_read(follow=follow))
     await instant_reply_by_read(ctx, _SETTINGS)
     assert ctx.verified_subject is None and ctx.solve_set_aside is True
     contents = [m["content"] for m in ctx.prompt_messages]
-    assert contents == ["Rules.", "Policy.", READER_NOTE, _PROMPT[2]["content"]]
+    assert contents == ["Rules.", _POLICY, READER_NOTE, _LINE]
+
+
+@pytest.mark.asyncio
+async def test_a_new_problem_the_read_takes_for_a_follow_up_keeps_its_check() -> None:
+    """Review of #2746: "how do I solve 3x + 4 = 19 step by step?" may read as explain; its
+    numbers are its own, not the last reply's."""
+    line = "how do I solve 3x + 4 = 19 step by step?"
+    ctx = _turn(_read(follow="explain"), user_message_content=line)
+    await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.verified_subject is _BLOCK
 
 
 @pytest.mark.asyncio
 async def test_a_lesson_s_line_gets_no_scan_layout_note_back() -> None:
     """A lesson lays out its own sections: the note was never there to give back."""
     lesson = [
-        SimpleNamespace(role="assistant", content="### Lesson 1: Thevenin\n\nWhich is it, a or b?"),
-        SimpleNamespace(role="user", content="wouldnt V_th just be 10 V?"),
+        SimpleNamespace(
+            role="assistant", content=f"### Lesson 1: Thevenin\n\n{_LAST}\n\nWhich is it, a or b?"
+        ),
+        SimpleNamespace(role="user", content=_LINE),
     ]
-    ctx = _ctx(
-        None,
-        _read(follow="explain"),
-        _BLOCK,
-        prior_count=6,
-        prompt_messages=list(_PROMPT),
-        recent_messages=lesson,
-        user_message_content="wouldnt V_th just be 10 V?",
-    )
+    ctx = _turn(_read(follow="explain"), recent_messages=lesson)
     await instant_reply_by_read(ctx, _SETTINGS)
+    assert ctx.verified_subject is None
     assert READER_NOTE not in [m["content"] for m in ctx.prompt_messages]
 
 
@@ -148,16 +173,16 @@ def test_a_solve_set_aside_is_not_offered_to_the_tool_loop() -> None:
     ("follow", "fields"),
     [
         # A new problem, a change to the last one, an answer: the solve answers the line.
-        ("none", {"prior_count": 6}),
-        ("change", {"prior_count": 6}),
-        ("answer", {"prior_count": 6}),
+        ("none", {}),
+        ("change", {}),
+        ("answer", {}),
         # "why?" after a projectile: the subjects solved the problem it points back to.
-        ("explain", {"prior_count": 6, "followup_problem": "A ball is thrown up at 20 m/s."}),
+        ("explain", {"followup_problem": "A ball is thrown up at 20 m/s."}),
     ],
 )
 @pytest.mark.asyncio
 async def test_a_solve_the_line_asks_for_stays(follow: str, fields: dict[str, Any]) -> None:
-    ctx = _ctx(None, _read(follow=follow), _BLOCK, prompt_messages=list(_PROMPT), **fields)
+    ctx = _turn(_read(follow=follow), **fields)
     await instant_reply_by_read(ctx, _SETTINGS)
     assert ctx.verified_subject is _BLOCK
     assert ctx.prompt_messages == _PROMPT
@@ -167,6 +192,6 @@ async def test_a_solve_the_line_asks_for_stays(follow: str, fields: dict[str, An
 async def test_without_a_read_in_time_the_solve_stands() -> None:
     late: asyncio.Future[TurnDecision | None] = asyncio.get_running_loop().create_future()
     settings = Settings(_env_file=None, live_read_wait_seconds=0.01)  # type: ignore[call-arg]
-    ctx = _ctx(None, late, _BLOCK, prior_count=6, prompt_messages=list(_PROMPT))
+    ctx = _turn(late)
     await instant_reply_by_read(ctx, settings)
     assert ctx.verified_subject is _BLOCK
