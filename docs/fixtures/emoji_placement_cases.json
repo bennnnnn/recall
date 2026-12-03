@@ -191,6 +191,14 @@
     "expected": "### Rust\nIron reacts with oxygen and water."
   },
   {
+    "name": "a school subject's lesson at A few",
+    "level": "some",
+    "user_wrote_emoji": false,
+    "homework": true,
+    "text": "Correct! 🎉 Algebra first.\n\n### Lesson 2: The Product Rule\n\n### 1. 💡 The idea",
+    "expected": "Correct! Algebra first.\n\n### Lesson 2: The Product Rule\n\n### 1. The idea"
+  },
+  {
     "name": "keycap steps at None are numbered items",
     "level": "off",
     "user_wrote_emoji": false,
