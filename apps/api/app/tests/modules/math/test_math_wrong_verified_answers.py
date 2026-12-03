@@ -880,6 +880,14 @@ async def test_a_follow_up_that_is_not_a_sum_is_not_verified(text: str) -> None:
         "solve x = .5 .2",
         "solve x = 1.5e3 2",
         "solve x = 10 000 / 4",
+        # Round two of #2748: the arithmetic reader's own mixed numbers, a list of fractions,
+        # and spaced thousands over a larger number.
+        "what is 10 000 / 4",
+        "what is 1 000 000 / 1000",
+        "what is 2 10/4",
+        "x = 1/2 3/4 5/6",
+        "solve x = 2 400 / 600",
+        "solve x = 12 345 / 678",
     ],
 )
 async def test_a_list_of_numbers_is_never_verified_as_a_product(text: str) -> None:

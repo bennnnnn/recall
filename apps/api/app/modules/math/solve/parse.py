@@ -16,6 +16,7 @@ from sympy.parsing.sympy_parser import (
 
 from app.core.config import get_settings
 from app.core.sympy_notation import use_school_log_notation
+from app.modules.math.mixed_number import mixed_number
 from app.modules.math.schemas import EquationInput
 from app.modules.math.solve.bare_arguments import close_bare_arguments
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
@@ -112,19 +113,10 @@ def _lift_glued_exponents(text: str) -> str:
 _MIXED_NUMBER = re.compile(r"(?<![\w.^*/)])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\d.])")
 
 
-def _mixed_number(match: re.Match[str]) -> str:
-    """``2 1/2`` as one number: a whole and a proper fraction. "10 000 / 4" is ten thousand
-    over four, never 10 + 0/4: the list check refuses its spaced thousands."""
-    whole, top, bottom = match.groups()
-    if top.startswith("0") or int(top) >= int(bottom):
-        return match.group(0)
-    return f"({whole}+{top}/{bottom})"
-
-
 def _normalize_expr(text: str) -> str:
     s = text.strip()
     s = normalize_latex_to_sympy(s)
-    s = _MIXED_NUMBER.sub(_mixed_number, s)
+    s = _MIXED_NUMBER.sub(mixed_number, s)
     # Lift `x2` before `^` becomes `**`, so a real caret (`x2^3`) is not
     # reread as a glued exponent.
     s = _lift_glued_exponents(s)
@@ -187,7 +179,9 @@ def _reject_unsafe_expr(normalized: str) -> None:
 # A mixed number ("2 1/2") is read whole before this, and a power's or a quotient's digit
 # (``x^2 1/2``) starts no list.
 _NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
-_LISTED_NUMBERS = re.compile(rf"(?<![\w.*^/]){_NUMBER}\s+\.?\d|\d\s*\.\s*\.")
+# A fraction then another ("1/2 3/4 5/6") is a list too: a quotient's digit starts no list
+# of its own, but the next number being a numerator is one (review of #2748).
+_LISTED_NUMBERS = re.compile(rf"(?<![\w.*^/]){_NUMBER}\s+\.?\d|\d\s*\.\s*\.|/\s*\d+\s+\d+\s*/")
 
 
 def parse_expression(
