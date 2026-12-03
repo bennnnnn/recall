@@ -64,7 +64,7 @@ _PROMPT = (
 _ASKED_PROMPT = (
     'The user asks to see a picture of a compound: the one the last message names ("Draw '
     'the structure of 2-methylpentane"), or, when it names none ("draw it", "show me '
-    'its structure"), the one the earlier question is about. Name that one compound so its '
+    'its structure"), the one the latest earlier question names. Name that compound so its '
     "structure can be drawn: a molecule, an acid, a salt or water. Copy the words the user "
     'writes for it, exactly ("acetic acid", "kclo3", "NaOH"): one name or one formula, never '
     "both, and never a name or formula of your own.\n"
