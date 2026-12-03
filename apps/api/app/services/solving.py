@@ -106,6 +106,9 @@ class VerifiedSolveBlock:
     # says none: "to the correct number of significant figures" is this many
     # (``rounding_rule.data_precision``).
     data_figures: int = 0
+    # Every card answers a law graded in its data's figures (the gas laws): the card keeps
+    # ``data_figures`` unasked, never the rule's two places (``physics.data_precision``).
+    figures_graded: bool = False
     # The solver writes its card's numbers to the precision the subject grades, and the card
     # pass leaves them so unless the user asks another (``chat.worked.card_numbers``): chemistry's
     # significant figures of the data. False: the card is shown by the one rule.

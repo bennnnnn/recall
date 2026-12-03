@@ -166,6 +166,10 @@ class FormulaSpec:
     # network's resistance, then Ohm's law): each heads its own formula. Empty: ``law_name``
     # heads them all.
     formula_laws: tuple[str, ...] = ()
+    # The card keeps the significant figures of the data, as a chemistry class grades the
+    # law (the gas laws, a law both subjects teach: owner, 2026-12-03), never the rule's two
+    # places (``rounding_rule.graded_figures``).
+    graded_in_figures: bool = False
 
 
 def var(
@@ -233,6 +237,7 @@ def formula(
     binding: Binding | None = None,
     expression: str | None = None,
     formula_laws: tuple[str, ...] = (),
+    graded_in_figures: bool = False,
 ) -> FormulaSpec:
     return FormulaSpec(
         id=operation,
@@ -248,6 +253,7 @@ def formula(
         binding=binding,
         expression=expression,
         formula_laws=formula_laws,
+        graded_in_figures=graded_in_figures,
     )
 
 

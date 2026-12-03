@@ -166,14 +166,18 @@ def _solve_physics_request(
     if block is None:
         return _picture_or(user_content, "note" if intent is None else "failed")
     partial = answers_part_of(user_content, block.physics_intent, len(block.physics_parts))
-    from app.modules.physics.data_precision import bound_figures
+    from app.modules.physics.data_precision import data_figures, graded_law
 
+    intent_op = block.physics_intent.physics_op if block.physics_intent is not None else None
+    ops: list[str | None] = [part.op for part in block.physics_parts] or [intent_op]
+    graded = all(graded_law(op) for op in ops)
     return "verified", replace(
         block,
         text=wrap_verified_physics(block.text),
         partial=partial,
         read_text=read_text,
-        data_figures=bound_figures(block.physics_intent, user_content),
+        data_figures=data_figures(block.physics_intent, user_content, graded=graded),
+        figures_graded=graded,
     )
 
 

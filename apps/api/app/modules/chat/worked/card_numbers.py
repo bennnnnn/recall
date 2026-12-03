@@ -122,6 +122,9 @@ def format_card_numbers(state: FinalizeState) -> str:
     asked = asked_precision(question)
     own = _subject_precision(state, asked)
     verified = state.ctx.verified_subject
+    if verified is not None and verified.figures_graded and without_form(asked) == RULE:
+        # A gas law's card keeps its data's figures unasked (owner, 2026-12-03): 48.9 g/mol.
+        asked = replace(asked, data=True)
     # Only a physics solve says its data's figures; chemistry's checked card keeps its own
     # (``chemistry.sig_figs``), so the data's precision there is the rule's for every card.
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
@@ -182,7 +185,13 @@ def card_numbers(
         card_precision = _own_precision(body, above, own) if own and not server else None
         if card_precision is not None:
             card_precision = replace(card_precision, power=precision.power)
-        shown = _shown(body, above, card_precision or precision, model=model_cards and not server)
+        shown = _shown(
+            body,
+            above,
+            card_precision or precision,
+            model=model_cards and not server,
+            own=None if server else own,
+        )
         if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
     for start, end, body in reversed(changes):
@@ -193,14 +202,23 @@ def card_numbers(
 def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:
     """The subject's precision for a model's unchecked card of one value, worked out from the
     working's unrounded value when the card rounds it."""
-    headers, _value = answer_header_and_value(body)
+    headers, value = answer_header_and_value(body)
     read = read_verified_value(body)
     if UNCHECKED_ANSWER_MARKER not in headers or read is None or len(read.numbers) != 1:
         return None
+    if len(WRITTEN_NUMBER.findall(value)) > 1:
+        return None  # several values, each its own (``_listed_precisions``)
     number = read.numbers[0]
+    return _number_precision(number, _unrounded(number, above), own)
+
+
+def _number_precision(number: Number, worked: Number | None, own: OwnPrecision) -> Precision | None:
+    """The subject's precision for one number of a model's unchecked card: each value of a
+    card of several takes its own (0.411 mol and 0.371 mol from 10.0 g, chemistry round 2,
+    2026-12-02), never the rule's two places for all."""
     if number.places is None:
         return None
-    known = _unrounded(number, above) or number
+    known = worked or number
     precision = own(float(known.value), max(number.places, 0), number.unit)
     # The card is never padded past the figures its working (or, with none, the card itself)
     # knows: 58.4 g is no 58.40 g, the true 58.44 says otherwise, and a working of 3.0 g no
@@ -310,29 +328,41 @@ def plain_numbers(body: str) -> tuple[list[str], str, VerifiedValue] | None:
     return headers, value, read
 
 
-def _shown(body: str, above: str, precision: Precision, *, model: bool = True) -> str | None:
-    """The card's body with its numbers by the rule, or None to leave it as written."""
+def _shown(
+    body: str,
+    above: str,
+    precision: Precision,
+    *,
+    model: bool = True,
+    own: OwnPrecision | None = None,
+) -> str | None:
+    """The card's body with its numbers by the rule, or None to leave it as written. ``own``:
+    the subject's precision of each value of a model's unchecked card of several."""
     decimals = measured_fractions(body, precision)
     if decimals != body:
-        return _shown(decimals, above, precision, model=model) or decimals
+        return _shown(decimals, above, precision, model=model, own=own) or decimals
     plain = plain_numbers(body)
     if plain is None:
-        return _listed_shown(body, above, precision, model=model)
+        return _listed_shown(body, above, precision, model=model, own=own)
     headers, value, read = plain
     numbers = list(read.numbers)
     written = list(WRITTEN_NUMBER.finditer(value))
     each = _unrounded_each(numbers, above)
     pieces, at = [], 0
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
+    several = own is not None and unchecked and len(numbers) > 1
     for match, number, worked in zip(written, numbers, each, strict=True):
         known = worked or _known(match, value, above, unchecked=unchecked)
-        own = (
-            precision
+        subject = _number_precision(number, worked, own) if several and own else None
+        shown_as = (
+            replace(subject, power=precision.power)
+            if subject is not None
+            else precision
             if known is not None
             else _no_new_figures(match, number, precision, unchecked=unchecked, above=above)
         )
         # The sign stays where the card wrote it, before the match.
-        pieces += [value[at : match.start()], _number_shown(match, known or number, own)]
+        pieces += [value[at : match.start()], _number_shown(match, known or number, shown_as)]
         at = _past_dots(value, match.end())
     shown = "".join([*pieces, value[at:]])
     return "\n".join([*headers, shown]) + ("\n" if body.endswith("\n") else "")
@@ -421,11 +451,19 @@ def _known(
     return None if found is None else Number(Fraction(repr(found)), None)
 
 
-def _listed_shown(body: str, above: str, precision: Precision, *, model: bool = True) -> str | None:
+def _listed_shown(
+    body: str,
+    above: str,
+    precision: Precision,
+    *,
+    model: bool = True,
+    own: OwnPrecision | None = None,
+) -> str | None:
     """A card of several values no single reading takes, each a number standing as a value: a
     vector's components ("(-9.0434 î + 8.6956 ĵ) m/s"), a magnitude, an angle and its
     direction. Each decimal number is written by the rule; a whole number, a script, a
-    fraction's part, money and an expression are left as written (``listed_values``)."""
+    fraction's part, money and an expression are left as written (``listed_values``). ``own``:
+    the subject's precision of each value, on a model's unchecked card of named values."""
     headers, value = answer_header_and_value(body)
     if not value or "\n" in value or CHEMISTRY_NOTATION_LINE in headers or _KEPT.search(value):
         return None
@@ -433,22 +471,50 @@ def _listed_shown(body: str, above: str, precision: Precision, *, model: bool = 
     if not listed_values(bare, named=bare != value):
         return None
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
+    decimals = [
+        match
+        for match in WRITTEN_NUMBER.finditer(value)
+        if "." in match.group("number") and power_of(match) is None
+    ]
+    subject = _listed_precisions(value, decimals, above, own) if own and unchecked else {}
     pieces, at = [], 0
-    for match in WRITTEN_NUMBER.finditer(value):
+    for match in decimals:
         number = match.group("number")
-        if "." not in number or power_of(match) is not None:
-            continue
         read = Number(Fraction(Decimal(number.replace(",", ""))), len(number.partition(".")[2]))
         known = _known(match, value, above, unchecked=unchecked)
-        own = (
-            precision
-            if known is not None
-            else _no_new_figures(match, read, precision, unchecked=unchecked, above=above)
-        )
-        pieces += [value[at : match.start()], _number_shown(match, known or read, own)]
+        worked, shown_as = subject.get(match.start(), (None, None))
+        if shown_as is not None:
+            shown_as = replace(shown_as, power=precision.power)
+        elif known is not None:
+            shown_as = precision
+        else:
+            shown_as = _no_new_figures(match, read, precision, unchecked=unchecked, above=above)
+        pieces += [
+            value[at : match.start()],
+            _number_shown(match, worked or known or read, shown_as),
+        ]
         at = _past_dots(value, match.end())
     shown = "".join([*pieces, value[at:]])
     return "\n".join([*headers, shown]) + ("\n" if body.endswith("\n") else "")
+
+
+def _listed_precisions(
+    value: str, decimals: list[re.Match[str]], above: str, own: OwnPrecision
+) -> dict[int, tuple[Number | None, Precision | None]]:
+    """Each named value of a card of several, by where it starts: the working's value it
+    rounds and the subject's precision for it, read with its own unit ("n_{Mg} =
+    0.41\\,\\mathrm{mol}"): 0.411 mol and 0.371 mol from 10.0 g (chemistry round 2, m09)."""
+    read: list[tuple[int, Number]] = []
+    for match in decimals:
+        after = _VALUE_END.search(value, match.end())
+        found = read_verified_value(value[match.start() : after.start() if after else None])
+        if found is not None and len(found.numbers) == 1:
+            read.append((match.start(), found.numbers[0]))
+    worked = _unrounded_each([number for _at, number in read], above) if read else []
+    return {
+        at: (known, _number_precision(number, known, own))
+        for (at, number), known in zip(read, worked, strict=True)
+    }
 
 
 # A card's name for its value before it: "\\vec{a} = ", "v_{3} = ". A name is short: its
@@ -460,6 +526,8 @@ _LABEL = re.compile(
 
 
 _BETWEEN_VALUES = re.compile(r"([,;])")
+# Where one value of a card of several ends: a comma or a semicolon, never TeX's thin space.
+_VALUE_END = re.compile(r"(?<!\\)[,;]")
 
 
 def _without_label(value: str) -> str:

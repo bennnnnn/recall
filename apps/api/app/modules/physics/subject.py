@@ -228,7 +228,10 @@ class PhysicsFence:
     def card_precision(
         self, question: str, value: float, places: int, unit: str
     ) -> Precision | None:
-        return None  # the one rule
+        from app.modules.physics.data_precision import own_card_precision
+
+        # The one rule, but for a gas law's card: its data's figures (owner, 2026-12-03).
+        return own_card_precision(question)
 
 
 def _read_as_physics() -> bool:

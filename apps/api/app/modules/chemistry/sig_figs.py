@@ -24,11 +24,15 @@ from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_DECIMALS, MAX_WRITTEN
 from app.services.stem.problem_followup import item_number
-from app.services.stem.rounding_rule import mantissa_figures
+from app.services.stem.rounding_rule import (
+    GRADED_MOST_FIGURES,
+    graded_figures,
+    kelvin_figures,
+    mantissa_figures,
+)
 from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
-MIN_FIGURES = 2
-MAX_FIGURES = 4
+MAX_FIGURES = GRADED_MOST_FIGURES
 # Counts, not measurements: an electron count, a van 't Hoff factor, the atoms of an element
 # in a formula or a neutralization's mole ratio never limits an answer.
 EXACT_KEYS = frozenset(
@@ -75,12 +79,6 @@ _LITERAL = re.compile(r"(?<![\w.])-?(?:\b\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?(?
 def figures_of(literal: str) -> int:
     """Significant figures of a typed number: 0.0050 has 2, 1.10 has 3, 200 has 3."""
     return mantissa_figures(literal)
-
-
-def kelvin_figures(kelvin: float, typed: str) -> int:
-    """A Celsius reading's figures, its kelvin value's: adding 273.15 keeps the reading's
-    decimal places, so 25 °C is 298 K, three figures, and 25.0 °C 298.2 K, four."""
-    return figures_of(f"{kelvin:.{decimals_of(typed)}f}")
 
 
 def decimals_of(literal: str) -> int:
@@ -205,7 +203,7 @@ def written_numbers(text: str, intent: ChemistryIntent) -> ChemistryIntent:
                 figures.append(figures_of(typed))
     # A concentration from a typed pH has as many figures as the pH has decimals.
     measured_figures = figures or log_places
-    answer = min(max(min(measured_figures), MIN_FIGURES), MAX_FIGURES) if measured_figures else None
+    answer = graded_figures(min(measured_figures)) if measured_figures else None
     if intent.chemistry_op in WEIGHTED_MEAN_OPS:
         answer, decimals = _weighted_mean_precision(intent, forms)
     elif intent.chemistry_op in ADDITIVE_OPS:

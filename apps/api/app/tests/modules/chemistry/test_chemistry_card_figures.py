@@ -131,3 +131,23 @@ def test_a_celsius_reading_counts_its_kelvin_figures() -> None:
     """25.0 °C is 298.2 K, four figures: with 1.000 L the card keeps four, never three."""
     precision = card_precision("1.000 L of gas at 25.0 °C. Find something.", 12.3456, 4, "")
     assert precision is not None and precision.figures == 4
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "100.0 g of water (c = 4.184 J/g°C) rises by 6.5 °C. How much heat did it absorb?",
+        "100.0 g of water (c = 4.184 J/g°C) has ΔT = 6.5 °C. How much heat did it absorb?",
+        "100.0 g of water (c = 4.184 J/g°C) is heated through 6.5 °C. Find the heat.",
+    ],
+)
+def test_a_temperature_change_in_celsius_counts_its_own_figures(question: str) -> None:
+    """A change of 6.5 °C is 6.5 K, two figures; counted as a kelvin reading (279.7 K) it gave
+    the card four (chemistry round 2, 2026-12-02)."""
+    precision = card_precision(question, 2719.6, 1, "J")
+    assert precision is not None and precision.figures == 2
+
+
+def test_a_celsius_reading_beside_a_change_still_counts_its_kelvin_figures() -> None:
+    precision = card_precision("A gas at 25.0 °C and 1.000 atm fills 2.000 L. Find n.", 0.08, 2)
+    assert precision is not None and precision.figures == 4
