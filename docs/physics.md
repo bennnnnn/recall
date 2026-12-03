@@ -357,7 +357,7 @@ flowchart LR
    An instant reply that answered (b) alone left (a) unanswered. The word rules miss asks
    they have no pattern for ("the frequency heard as it approaches, and as it moves away",
    "the angle of the first-order maximum and the highest order", live round 2026-11-21), so
-   the turn's read counts the separate results a message asks for (`decider_read.ASKS_QUESTION`,
+   the turn's read counts the separate results a message asks for (`decision/decider_read.ASKS_QUESTION`,
    measured by `tests/behavior/asks_count_eval.py`): when it counts more than the verified
    block answers, the instant reply gives way, the block is marked partial and the model
    writes the rest around the same card (`chat/asks_turn.py`, the adapter's `answers_part`).
