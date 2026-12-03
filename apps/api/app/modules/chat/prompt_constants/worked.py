@@ -11,7 +11,7 @@ Told to check its result, a model wrote the check into the reply: "Let's verify:
 standard solution for this specific textbook problem (likely Hewitt or similar)" after the
 card (Grade 11 physics round, 2026-11-26). The reply is the finished working, once; its
 reasoning on the way is the model's own. The one-line **Check** an unverified answer may add
-(``services.workout.SELF_CHECK_PROMPT_RULE``) is no second try and stays.
+(``services.stem.workout.SELF_CHECK_PROMPT_RULE``) is no second try and stays.
 """
 
 from __future__ import annotations

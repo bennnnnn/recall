@@ -25,7 +25,6 @@ from app.modules.chemistry.request import is_chemistry_question
 from app.modules.chemistry.shape_followup import shape_followup_problem
 from app.modules.chemistry.species_words import substance_mentions, with_formulas
 from app.services.law_binding.units import dimension_of
-from app.services.number_text import DECIMAL
 from app.services.problem_followup import (
     EXPLAIN_RE,
     GivenRewriter,
@@ -36,6 +35,7 @@ from app.services.problem_followup import (
     written_value,
 )
 from app.services.scaled_followup import scaled_given
+from app.services.text.number_text import DECIMAL
 
 CHEMISTRY_FOLLOWUP_HINT = (
     "Read the short request as part of the chemistry problem just before it. "

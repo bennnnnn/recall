@@ -44,8 +44,8 @@ from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.turn_reading.routing import EMOJI
 from app.modules.turn_reading.school_question import in_textbook_form
 from app.modules.turn_reading.turn import is_homework
-from app.services.md_fence_scan import line_fences
-from app.services.workout import REQUIRED_PATTERN
+from app.services.stem.workout import REQUIRED_PATTERN
+from app.services.text.md_fence_scan import line_fences
 
 if TYPE_CHECKING:
     from app.core.config import Settings

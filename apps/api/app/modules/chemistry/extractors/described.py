@@ -49,7 +49,7 @@ from app.modules.chemistry.formula import parse_formula
 from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species import ARROWS, parse_reaction
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 
 _BURN_VERB = r"(?:burn(?:s|ed|t|ing)?|combust(?:s|ed|ing)?)"
 _BURN = re.compile(rf"\b(?:{_BURN_VERB}|combustion)\b", re.IGNORECASE)

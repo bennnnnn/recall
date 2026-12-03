@@ -11,7 +11,7 @@ from app.modules.chat.card_lists import known_value
 from app.modules.chat.card_numbers import card_numbers
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.bodies import orbiting_mass_fills
-from app.services.rounding_rule import RULE, Precision, number_latex, working_figures
+from app.services.stem.rounding_rule import RULE, Precision, number_latex, working_figures
 
 _SETTINGS = Settings(math_tools_enabled=True)
 

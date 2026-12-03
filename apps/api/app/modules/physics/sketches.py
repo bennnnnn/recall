@@ -3,7 +3,7 @@
 A box in ASCII art reads as broken rows of symbols on the phone, and a Mermaid "circuit"
 above the real schematic is a second, wrong one. Electric fields came as rows of slashes and
 arrows in code blocks, and as tables of slashes (live, 2026-11-16). A sketch is a plain block
-drawn in slashes, bars and arrows, or a plot in characters (``services.sketches``, the
+drawn in slashes, bars and arrows, or a plot in characters (``services.stem.sketches``, the
 rule maths uses), or a table whose cells hold no letter and no digit; a data table, a
 derivation or a LaTeX block stays. A user who asked for a flowchart or a Mermaid diagram
 keeps theirs.
@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import iter_fences
-from app.services.sketches import (
+from app.services.stem.sketches import (
     PLAIN_FENCE_TAGS,
     asks_for_a_diagram,
     is_arrow_sketch,
     is_text_plot,
 )
+from app.services.text.md_fence_scan import iter_fences
 
 _MODEL_DIAGRAM_LANGS = frozenset({"mermaid"})
 

@@ -39,7 +39,7 @@ from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.images.answer_photo import AnswerPhoto
 from app.modules.images.reply_picture import ReplyPicture
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
-from app.services.picture_copy import PICTURE_PLACEMENT_RULE
+from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 CIRCUIT = (
     "A 12 V battery is connected to a 4 Ω and a 2 Ω resistor in series. "
@@ -327,7 +327,7 @@ def test_a_solves_picture_the_message_asks_for_gets_no_words(
     """ "Draw the ray diagram" got a section saying the picture was "drawn in the app above
     this answer", under the diagram drawn below it (live, 2026-11-15)."""
     from app.modules.chat.decision.decided_turn import _leave_the_picture
-    from app.services.picture_copy import DRAWN_PICTURE_NOTE
+    from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE
 
     if message == ACCELERATION:
         verified = _solved_whole(message)

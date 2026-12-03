@@ -35,11 +35,11 @@ from typing import TYPE_CHECKING
 from app.modules.chat.generic_closer import drop_generic_closer
 from app.modules.chat.working_numbers import half_last_place
 from app.modules.turn_reading.question_kinds import asks_reasoning
-from app.services.closing_summary import is_one_line_summary
-from app.services.md_fence_scan import iter_fences
-from app.services.question_parts import PART_LETTER
-from app.services.text_normalize import straighten_apostrophes
-from app.services.workout import ANSWER
+from app.services.stem.closing_summary import is_one_line_summary
+from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.workout import ANSWER
+from app.services.text.md_fence_scan import iter_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

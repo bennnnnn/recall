@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 
 from app.services.answer_fence import SERVER_DRAWN_LANGS, normalize_owned_fences
-from app.services.md_fence_scan import Fence, map_closed_fences, read_fence_marker
+from app.services.text.md_fence_scan import Fence, map_closed_fences, read_fence_marker
 
 
 def strip_model_drawn_fences(text: str, langs: tuple[str, ...] = SERVER_DRAWN_LANGS) -> str:

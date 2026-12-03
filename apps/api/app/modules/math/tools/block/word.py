@@ -19,9 +19,9 @@ from app.modules.math.schemas.word_problem import WordProblemSetup
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.word_problem import WordSolution, solve_word_problem
 from app.modules.math.tools.block.canonical import _answer_canonical
-from app.services.school_rounding import money_amount
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.school_rounding import money_amount
+from app.services.stem.workout import Workout, math_line, render_workout
 
 _PLAIN = re.compile(r"[^A-Za-z0-9 ,.'()%/-]")
 _UNIT = re.compile(r"[^A-Za-z ]")

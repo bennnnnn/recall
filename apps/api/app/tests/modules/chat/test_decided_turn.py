@@ -42,8 +42,8 @@ from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.worked_render import WorkedLayout
 from app.modules.chat.worked_turn import with_worked_contract
-from app.services.picture_copy import DRAWN_PICTURE_NOTE
 from app.services.solving import VerifiedSolveBlock
+from app.services.stem.picture_copy import DRAWN_PICTURE_NOTE
 from app.tests.fakes import isolated_settings
 
 _LESSON = (

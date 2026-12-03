@@ -17,7 +17,7 @@ from collections.abc import Iterator
 import pytest
 
 from app.modules.chat.working_pass import checked_working
-from app.services.rounding_rule import number_latex
+from app.services.stem.rounding_rule import number_latex
 
 G = 9.81
 C = 3.00e8
@@ -453,7 +453,7 @@ def test_the_corpus_is_large() -> None:
 @pytest.mark.parametrize(("reply", "question"), _CORPUS)
 def test_right_working_in_any_unit_is_left_as_it_is(reply: str, question: str) -> None:
     from app.modules.chat.chain_cards import held_to_chains
-    from app.services.rounding_rule import asked_precision
+    from app.services.stem.rounding_rule import asked_precision
 
     text = checked_working(reply, question, school=True, laid_out=False, decimal_comma=False)
     _held, notes = held_to_chains(reply, question, asked_precision(question))

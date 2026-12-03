@@ -5,10 +5,10 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from app.services.md_fence_scan import without_fences
-from app.services.number_text import count_word_pattern
-from app.services.question_parts import labelled_parts
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.stem.question_parts import labelled_parts
+from app.services.text.md_fence_scan import without_fences
+from app.services.text.number_text import count_word_pattern
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 ReplyLength = Literal["brief", "balanced", "detailed", "mixed"]
 

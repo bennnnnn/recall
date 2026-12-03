@@ -21,7 +21,7 @@ from app.gateways import litellm_gateway, mock_llm
 from app.models.routing_lanes import ROUTING
 from app.models.schemas import ConversationReference
 from app.services import quota as quota_service
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 

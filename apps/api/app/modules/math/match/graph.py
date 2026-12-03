@@ -14,7 +14,7 @@ from app.modules.math.match.letter_runs import (
     split_glued_viz_runs,
 )
 from app.modules.math.match.scan import _BARE_COORD, strip_inline_math_delims
-from app.services.number_text import DECIMAL, DECIMAL_LITERAL
+from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL
 
 _GRAPH_PLOT_PREFIXES = ("graph ", "plot ")
 # Plot verbs that must not steal geometry (`draw a triangle`) or Vega

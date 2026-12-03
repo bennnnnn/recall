@@ -17,11 +17,9 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.latex_markup import without_markup
 from app.services.law_binding.fit import read_givens
 from app.services.law_binding.givens import Given
 from app.services.law_binding.units import UnitTable
-from app.services.number_text import DECIMAL, fold_scientific
 from app.services.scaled_followup import (
     Scaling,
     counted,
@@ -32,7 +30,9 @@ from app.services.scaled_followup import (
     thrown_at,
     written_owner,
 )
-from app.services.text_normalize import SENTENCE_BREAK
+from app.services.stem.latex_markup import without_markup
+from app.services.text.number_text import DECIMAL, fold_scientific
+from app.services.text.text_normalize import SENTENCE_BREAK
 
 # A line that asks only to have the previous result explained, read lowercase.
 EXPLAIN_RE = re.compile(

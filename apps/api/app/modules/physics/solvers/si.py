@@ -95,7 +95,7 @@ def to_si(value: float, unit: str, *, expected_key: str | None = None) -> float:
     scale, offset_reading = _si_conversion(unit, expected_key)
     if offset_reading is None:
         return value * scale
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     # Celsius is an offset unit, not a scale factor: `value * ureg("degC")` raises
     # OffsetUnitCalculusError rather than converting.
@@ -118,7 +118,7 @@ def _si_conversion(unit: str, expected_key: str | None) -> tuple[float, str | No
     if dim_spec == "dimensionless" and unit.strip().lower() in _COUNT_UNITS:
         return 1.0, None
     from app.modules.physics.givens import unit_readings
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     ureg = get_unit_registry()
     readings = unit_readings(unit)
@@ -159,7 +159,7 @@ def si_factor(unit: str, *, expected_key: str | None = None) -> tuple[float, flo
     if not unit or unit.strip().lower() in _COUNT_UNITS:
         return None
     from app.modules.physics.givens import unit_readings
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     ureg = get_unit_registry()
     try:
@@ -230,7 +230,7 @@ def _si_sized(unit: str) -> bool:
     """One of ``unit`` is one SI base unit, with no offset (radians, hertz, joules)."""
     if unit in ("", "dimensionless"):
         return True
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     try:
         base: Any = (1.0 * get_unit_registry()(unit)).to_base_units()

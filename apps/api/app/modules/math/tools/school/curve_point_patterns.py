@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import FRACTION_OR_DECIMAL as _NUMBER
+from app.services.text.number_text import FRACTION_OR_DECIMAL as _NUMBER
 
 # The curve's name before its expression: "the curve y =", "f(x) =".
 _CURVE = r"(?:the\s+(?:curve|graph|function)\s+)?(?:(?:y|[a-z]\s*\(\s*x\s*\))\s*=\s*)?"

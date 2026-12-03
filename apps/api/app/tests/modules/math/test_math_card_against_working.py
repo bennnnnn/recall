@@ -2,7 +2,7 @@
 
 The net under every misread: the quarter circle's Answer, A = 50.24 cm², stood under a
 checked ≈ 201.06 (2026-11-13). A card is held to the one value the Answer section writes
-against the asked quantity's exact symbol or name (``services/asked_value.py``); where the
+against the asked quantity's exact symbol or name (``services/stem/asked_value.py``); where the
 Answer gives several, another subscript, or no heading at all, the card stands as main's
 reading of the reply leaves it. Three reviews' cases, both ways.
 """
@@ -13,8 +13,8 @@ import pytest
 
 from app.modules.math.fence import validate_math_fences
 from app.services.answer_fence import UNCHECKED_ANSWER_MARKER, VERIFIED_ANSWER_MARKER
-from app.services.asked_value import asked_verdict
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.asked_value import asked_verdict
 
 _AREA = ("A", "area")
 _OWNER = (

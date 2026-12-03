@@ -29,8 +29,8 @@ from app.modules.math.figure.shape_names import names_shape
 from app.modules.math.function_names import FUNCTION_APPLIED
 from app.modules.math.match.derivative_order import derivative_orders
 from app.modules.math.match.shape_words import shape_call_answers
-from app.services.glyphs import OPERATOR_GLYPHS
-from app.services.script_runs import fold_superscript_runs
+from app.services.text.glyphs import OPERATOR_GLYPHS
+from app.services.text.script_runs import fold_superscript_runs
 
 logger = logging.getLogger(__name__)
 
@@ -38,8 +38,8 @@ _MAX_CANDIDATES = 24
 _MAX_VALUE_RUNS = 400
 _MAX_TEXT = 2000
 
-# The operators are the shared table (services/glyphs.py) and raised powers the shared
-# reading (services/script_runs.py); the rest are this check's.
+# The operators are the shared table (services/text/glyphs.py) and raised powers the shared
+# reading (services/text/script_runs.py); the rest are this check's.
 _UNICODE = {
     **OPERATOR_GLYPHS,
     "π": "pi",

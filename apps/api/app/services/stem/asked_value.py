@@ -19,7 +19,8 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from app.services.answer_check import (
+from app.services.answer_fence import answer_header_and_value
+from app.services.stem.answer_check import (
     VALUE_SEPARATORS,
     Number,
     Verdict,
@@ -29,9 +30,8 @@ from app.services.answer_check import (
     read_verified_value,
     statement_text,
 )
-from app.services.answer_fence import answer_header_and_value
-from app.services.glyphs import SUBSCRIPT_DIGITS
-from app.services.latex_markup import without_markup
+from app.services.stem.latex_markup import without_markup
+from app.services.text.glyphs import SUBSCRIPT_DIGITS
 
 # Each geometry quantity's symbol and the words a reply names it by.
 QUANTITY_NAMES: dict[str, tuple[str, ...]] = {

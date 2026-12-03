@@ -22,8 +22,8 @@ from app.modules.math.solve.unicode_normalize import (
     rewrite_unicode_script_runs,
     rewrite_unicode_sqrts,
 )
-from app.services.latex_groups import closed_group_end
-from app.services.symbolic_text import strip_inline_math_delimiters
+from app.services.stem.latex_groups import closed_group_end
+from app.services.stem.symbolic_text import strip_inline_math_delimiters
 
 # Shallow LaTeX → SymPy-ish text. Nested \frac needs repeated passes (capped).
 _LATEX_FRAC_RE = re.compile(r"\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")

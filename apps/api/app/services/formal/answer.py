@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.rounding_rule import number_latex
+from app.services.stem.rounding_rule import number_latex
 
 
 @dataclass(frozen=True)

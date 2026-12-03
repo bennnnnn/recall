@@ -15,7 +15,7 @@ from app.modules.chat.finalize_passes import FinalizeState, run_finalize_passes
 from app.modules.chat.finalize_text import settle_clarify
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 _ASK = "But let me ask you one thing. What do you mean by *best*?"

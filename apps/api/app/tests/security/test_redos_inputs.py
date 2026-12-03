@@ -26,7 +26,7 @@ from app.modules.physics.numbers import _LENGTH_BEFORE_PLANK, unit_names_as_symb
 from app.modules.physics.spelled import has_unread_quantity
 from app.modules.turn_reading.chart import _names_a_curve, is_chart_question
 from app.modules.web_search.release_asks import _bare_thing, released_thing
-from app.services.text_match import after_spaces
+from app.services.text.text_match import after_spaces
 
 # Twice the longest chat message. At half this, the old patterns took 1-5 s or more (the plank
 # check, already linear, excepted); the new ones take milliseconds.

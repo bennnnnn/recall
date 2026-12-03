@@ -6,7 +6,7 @@ from datetime import date, datetime
 
 import pytest
 
-from app.services.calendar_facts import calendar_lines, correct_weekday_dates, named_dates
+from app.services.time.calendar_facts import calendar_lines, correct_weekday_dates, named_dates
 
 _TODAY = date(2026, 10, 18)  # a Sunday
 

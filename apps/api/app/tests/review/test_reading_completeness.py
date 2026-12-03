@@ -48,7 +48,7 @@ def _first(values: list[tuple[float, str]]) -> float:
 
 
 async def test_unread_1_lost_superscript_mass() -> None:
-    """``fold_scientific`` folds only "x 10^n" (services/number_text.py:153); the mantissa and
+    """``fold_scientific`` folds only "x 10^n" (services/text/number_text.py:153); the mantissa and
     "x" of the book's "1.5 x 103" are dropped and 103 kg is the mass. Right: 20 m/s."""
     got = await _verified("A 1.5 × 103 kg car has 300 kJ of kinetic energy. How fast is it moving?")
     assert math.isclose(_first(got), 76.3, rel_tol=0.01)

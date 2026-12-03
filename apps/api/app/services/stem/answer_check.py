@@ -30,11 +30,11 @@ from fractions import Fraction
 from typing import Literal
 
 from app.services.answer_fence import CHEMISTRY_NOTATION_LINE, answer_header_and_value
-from app.services.glyphs import SUBSCRIPT_DIGITS, SUPERSCRIPT_SIGNED
-from app.services.latex_markup import without_markup
-from app.services.md_fence_scan import Fence, map_fence_blocks
-from app.services.school_rounding import round_places
-from app.services.workout import names_a_formula
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.school_rounding import round_places
+from app.services.stem.workout import names_a_formula
+from app.services.text.glyphs import SUBSCRIPT_DIGITS, SUPERSCRIPT_SIGNED
+from app.services.text.md_fence_scan import Fence, map_fence_blocks
 
 Verdict = Literal["same", "rounded", "conflict", "absent", "unknown"]
 

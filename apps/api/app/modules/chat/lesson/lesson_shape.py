@@ -52,7 +52,7 @@ from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES, LessonCopy, less
 from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
 from app.modules.memory.courses import PROGRESS_LINE
 from app.modules.turn_reading.lesson_flow import has_lesson_title, lesson_step, lesson_topic
-from app.services.md_fence_scan import iter_fences, without_fences
+from app.services.text.md_fence_scan import iter_fences, without_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

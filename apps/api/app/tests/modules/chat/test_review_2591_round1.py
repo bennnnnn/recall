@@ -12,7 +12,7 @@ from app.modules.chat.card_numbers import card_numbers
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import assemble, read_record
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
-from app.services.rounding_rule import RULE, number_latex
+from app.services.stem.rounding_rule import RULE, number_latex
 from app.tests.behavior.stem_sweep import _rounded_shown, same_quantity
 
 _SETTINGS = Settings(math_tools_enabled=True)

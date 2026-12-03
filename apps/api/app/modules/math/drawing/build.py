@@ -33,7 +33,7 @@ from app.modules.math.figure.honest import honours, said
 from app.modules.math.figure.request import FigureRequest, Measure
 from app.modules.math.figure.shape_names import lid_said, names_shape
 from app.modules.math.schemas.figure import FigureSpec
-from app.services.graph_facts import GraphFactReader
+from app.services.stem.graph_facts import GraphFactReader
 
 logger = logging.getLogger(__name__)
 

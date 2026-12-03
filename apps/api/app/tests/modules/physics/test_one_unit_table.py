@@ -15,7 +15,7 @@ import pytest
 from app.core.config import Settings
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.display import plain_unit
-from app.services.unit_text import LENGTH_UNITS, MASS_UNITS, TIME_UNITS
+from app.services.stem.unit_text import LENGTH_UNITS, MASS_UNITS, TIME_UNITS
 
 _EXTRACTORS = Path(__file__).resolve().parents[3] / "modules" / "physics" / "extractors"
 _SETTINGS = Settings(math_tools_enabled=True)

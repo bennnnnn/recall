@@ -16,7 +16,7 @@ from app.modules.math.tools.school.geometry_measures.working import (
     _surd_answer,
     given_degrees,
 )
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 
 def _extreme_angle(numbers: list[float], words: list[str]) -> _Solved | None:

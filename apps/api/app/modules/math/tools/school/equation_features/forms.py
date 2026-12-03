@@ -20,7 +20,7 @@ from app.modules.math.tools.school.equation_features.parsing import (
 from app.modules.math.tools.school.equation_features.parsing import (
     plain_symbols as _plain,
 )
-from app.services.workout import Workout
+from app.services.stem.workout import Workout
 
 
 def _symbols(*names: str) -> tuple[Any, ...]:

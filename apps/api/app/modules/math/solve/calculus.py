@@ -36,7 +36,7 @@ from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.display import derivative_latex, format_verified_latex
 from app.modules.math.solve.parse import SolveServiceError, parse_expression
 from app.modules.math.solve.root_latex import expr_equal
-from app.services.times_sign import TIMES
+from app.services.stem.times_sign import TIMES
 
 # A quadrature whose own error estimate is above _QUADRATURE_TRUST (relative) judges nothing; a
 # closed form within _QUADRATURE_AGREE of a trusted one passes.

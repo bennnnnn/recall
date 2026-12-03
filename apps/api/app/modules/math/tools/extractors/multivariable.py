@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.expr_rewrite import _normalize_latex_expr, math_expr_or_none
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 
 def _named_axis_bounds(text: str, var: str) -> tuple[str, str] | None:

@@ -5,8 +5,8 @@ from __future__ import annotations
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
-from app.services.number_text import DECIMAL_LITERAL
-from app.services.text_match import word_index
+from app.services.text.number_text import DECIMAL_LITERAL
+from app.services.text.text_match import word_index
 
 _SEQUENCE_LIST_MAX = 20
 _SEQUENCE_N_MAX = 10_000

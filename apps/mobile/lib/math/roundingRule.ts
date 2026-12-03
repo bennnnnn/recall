@@ -1,5 +1,5 @@
 /**
- * A figure's number as the rounding rule writes it (the server's `services/rounding_rule.py`,
+ * A figure's number as the rounding rule writes it (the server's `services/stem/rounding_rule.py`,
  * owner 2026-11-18 and 2026-11-25): a whole number stays whole (45, 3); any other to two
  * decimal places, zeros kept (36.87, 2.25, 2.50); one below 0.1 that two places would cut
  * keeps three significant figures (0.0649); a 5 rounds up, away from zero; no thousands

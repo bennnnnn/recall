@@ -21,7 +21,7 @@ from app.modules.physics.extractors.written_unit import written_unit
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.words import word_pattern
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _SPRING_CUES = (
     "hooke",

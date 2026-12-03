@@ -13,8 +13,8 @@ import re
 from app.modules.math.tools.direct_fences import solver_fences
 from app.modules.math.tools.direct_graph import can_direct_graph
 from app.modules.turn_reading.see_request import asks_for_a_drawing, asks_to_see
-from app.services.number_text import DECIMAL
 from app.services.solving import VerifiedMathBlock
+from app.services.text.number_text import DECIMAL
 
 _GEOMETRY_DECLARATION_WORDS = frozenset(
     {

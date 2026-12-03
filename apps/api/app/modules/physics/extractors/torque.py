@@ -12,7 +12,7 @@ from app.modules.physics.extractors.cues import (
 from app.modules.physics.extractors.stated_values import positioned_values
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, MASS_UNITS, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _TORQUE_CUES = (
     "torque",

@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 import re
 
-from app.services.number_text import bounded_decimal
-from app.services.text_match import word_index
+from app.services.text.number_text import bounded_decimal
+from app.services.text.text_match import word_index
 
 _NUMBER = bounded_decimal(24)
 _UNIT = r"[A-Za-zµμ°][A-Za-z0-9µμ°*/^._-]{0,63}"

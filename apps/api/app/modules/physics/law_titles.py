@@ -6,7 +6,7 @@ The catalog names a law the way a textbook index does ("Kinetic-energy formula",
 is about: "Kinetic energy", "Constant acceleration". A law named for itself
 ("Snell's law", "Continuity equation", "Stefan-Boltzmann law") keeps its name. The
 heading over the formulas is that title through the one rule every subject heads a
-formula with (``services.workout.formula_heading``): "Kinetic energy formula".
+formula with (``services.stem.workout.formula_heading``): "Kinetic energy formula".
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.services.workout import formula_heading, math_line
+from app.services.stem.workout import formula_heading, math_line
 
 if TYPE_CHECKING:
     from app.services.law_binding.spec import FormulaSpec

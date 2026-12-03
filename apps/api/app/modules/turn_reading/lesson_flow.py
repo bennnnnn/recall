@@ -12,8 +12,8 @@ from app.modules.turn_reading.teaching import (
     is_teaching_request,
 )
 from app.modules.turn_reading.walkthrough import walkthrough_topic
-from app.services.md_fence_scan import iter_fences
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.md_fence_scan import iter_fences
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # "### Lesson 2: Dictionaries": a heading with the word Lesson in an app
 # language and the lesson's number. "Day 1", "Part 2" and "Step 3" are plans,

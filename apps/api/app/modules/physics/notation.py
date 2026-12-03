@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 
-from app.services.latex_groups import group_end
+from app.services.stem.latex_groups import group_end
 
 # Constant acceleration from a starting velocity u to a final velocity v.
 _START_END: Mapping[str, str] = {"u": "v_i", "v": "v_f"}

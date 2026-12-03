@@ -27,7 +27,6 @@ from app.modules.chemistry.smiles import (
     validate_smiles,
 )
 from app.modules.chemistry.tex import chemistry_tex
-from app.services.answer_check import correction_line, stated_verdict
 from app.services.answer_fence import (
     ANSWER_FENCE_LANGS,
     answer_fence_value,
@@ -35,14 +34,15 @@ from app.services.answer_fence import (
     normalize_owned_fences,
     verified_answer_fence,
 )
-from app.services.asked_value import asked_verdict
-from app.services.md_fence_scan import (
+from app.services.stem.answer_check import correction_line, stated_verdict
+from app.services.stem.asked_value import asked_verdict
+from app.services.stem.structure_captions import UNDRAWN, uncaptioned_fence
+from app.services.text.md_fence_scan import (
     close_unclosed_fences,
     iter_closed_fences,
     map_closed_fences,
     strip_closed_fences,
 )
-from app.services.structure_captions import UNDRAWN, uncaptioned_fence
 
 logger = logging.getLogger(__name__)
 

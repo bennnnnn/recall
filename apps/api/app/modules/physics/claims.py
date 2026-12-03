@@ -26,11 +26,11 @@ from dataclasses import dataclass
 from app.modules.physics.ask import QUANTITY, SENTENCE, has_ask
 from app.modules.physics.givens import scan_givens, unit_dimension, unit_expression
 from app.services.law_binding.units import dimension_of
-from app.services.student_claim import CHECK_ONLY as CHECK_ONLY
-from app.services.student_claim import OWN as _OWN
-from app.services.student_claim import QUESTION_WORD as _QUESTION_WORD
-from app.services.student_claim import STATED as _STATED
-from app.services.student_claim import TRAILING_CHECK as _TRAILING_CHECK
+from app.services.stem.student_claim import CHECK_ONLY as CHECK_ONLY
+from app.services.stem.student_claim import OWN as _OWN
+from app.services.stem.student_claim import QUESTION_WORD as _QUESTION_WORD
+from app.services.stem.student_claim import STATED as _STATED
+from app.services.stem.student_claim import TRAILING_CHECK as _TRAILING_CHECK
 
 # The claimed value follows its lead-in closely: "I got a range of 35.3 m".
 _CLAIM_REACH = 48

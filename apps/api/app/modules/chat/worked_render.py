@@ -1,6 +1,6 @@
 """A worked solution the model wrote as parts, laid out as a verified reply is.
 
-Every section goes through ``render_workout`` (``services/workout.py``), the renderer of
+Every section goes through ``render_workout`` (``services/stem/workout.py``), the renderer of
 every verified maths, physics and chemistry reply: **Given** (each value on its line, then
 the ``where`` line naming them), **Required**, **Solution**, the formula under the heading
 the model gave it (``worked_text.formula_title``: **Conservation of energy**; none, and it
@@ -44,9 +44,8 @@ from app.modules.chat.worked_text import (
 )
 from app.modules.chat.worked_units import quantity_tex
 from app.modules.chat.worked_values import writes_its_unit
-from app.services.rounding_rule import working_figures
-from app.services.worked_parts import WorkedPart, lettered_line, part_letter, render_parts
-from app.services.workout import (
+from app.services.stem.rounding_rule import working_figures
+from app.services.stem.workout import (
     ANSWER,
     Workout,
     math_line,
@@ -56,6 +55,7 @@ from app.services.workout import (
     text_line,
     where_line,
 )
+from app.services.worked_parts import WorkedPart, lettered_line, part_letter, render_parts
 
 # The layout and the value reader are the answers module's; callers name them here too.
 __all__ = ["WorkedLayout", "in_symbols", "render_worked"]

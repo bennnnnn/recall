@@ -72,9 +72,9 @@ from app.modules.chat.turn_resources import (
 from app.modules.chat.turn_timing import TurnTimingTracker
 from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
-from app.services import time_context as time_context_service
 from app.services.quota import quota_exceeded_message
 from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
+from app.services.time import time_context as time_context_service
 
 logger = logging.getLogger(__name__)
 

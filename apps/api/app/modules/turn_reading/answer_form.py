@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import count_word_pattern
-from app.services.rounding_rule import precision_only
+from app.services.stem.rounding_rule import precision_only
+from app.services.text.number_text import count_word_pattern
 
 
 def _answer_orders() -> tuple[re.Pattern[str], re.Pattern[str]]:

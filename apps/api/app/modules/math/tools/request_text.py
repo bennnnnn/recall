@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.modules.math.match.scan import CALC_OP_SPELLINGS, ddx_cue_at, ddx_expr_after
 from app.modules.math.match.stated_pi import stated_pi
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 # Cap before any poly-time regex. CodeQL only treats a const length compare as a
 # ReDoS sanitizer — collapsing whitespace alone is not enough.

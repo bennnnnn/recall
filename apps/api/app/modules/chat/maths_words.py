@@ -22,8 +22,8 @@ from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
 from app.modules.chat.math_padding import maths_pair_end
 from app.services.answer_fence import ANSWER_FENCE_LANGS, ANSWER_HEADER_LINES
-from app.services.latex_groups import group_end
-from app.services.md_fence_scan import read_fence_marker
+from app.services.stem.latex_groups import group_end
+from app.services.text.md_fence_scan import read_fence_marker
 
 # Commands whose brace groups hold no maths: words, units, names and settings.
 _NOT_MATHS = frozenset(

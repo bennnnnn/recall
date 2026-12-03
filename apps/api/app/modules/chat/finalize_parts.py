@@ -17,9 +17,9 @@ from app.modules.chat.drawn_picture import app_draws_the_picture
 from app.modules.chat.finalize_subjects import fallback_text
 from app.modules.chat.turn_prep.reading import plan_of
 from app.modules.images.reply_picture import ReplyPicture
-from app.services.md_fence_scan import line_fences, strip_closed_fences
 from app.services.part.place import pictures_follow_parts, pictures_under_cards
-from app.services.question_parts import labelled_parts_by_label
+from app.services.stem.question_parts import labelled_parts_by_label
+from app.services.text.md_fence_scan import line_fences, strip_closed_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

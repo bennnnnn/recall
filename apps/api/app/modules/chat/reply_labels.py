@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import iter_fences, line_fences
-from app.services.workout import REQUIRED_PATTERN
+from app.services.stem.workout import REQUIRED_PATTERN
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 # **Answer**, **Answer:**, ## Answer, Answer: — alone on its line.
 # Each run of space is read once (possessive): four plain \s* around the optional marks took

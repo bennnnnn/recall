@@ -33,9 +33,9 @@ from app.modules.chat.worked_units import (
     declared_units,
     units_upright,
 )
-from app.services.latex_groups import group_end, map_groups
-from app.services.times_sign import with_times
-from app.services.workout import formula_heading
+from app.services.stem.latex_groups import group_end, map_groups
+from app.services.stem.times_sign import with_times
+from app.services.stem.workout import formula_heading
 
 _BOLD = re.compile(r"\*\*(.+?)\*\*")
 # An escaped underscore (``\_``) is a character, never a script: ``\_pigment`` stays whole.
@@ -211,7 +211,7 @@ def word_scripts(tex: str) -> str:
 def tidy_tex(tex: str) -> str:
     """A subscript of several characters in braces: ``x_final`` → ``x_{final}``; a word
     symbol's escaped subscript as a subscript (``word_scripts``); a product written with
-    a dot, with \\times as every reply writes it (``services/times_sign``), and what the
+    a dot, with \\times as every reply writes it (``services/stem/times_sign``), and what the
     model typed for maths (``pi``, ``*``, ``->``) as maths writes it. Markdown bold
     a model put in a maths field (``**1.2**``) is dropped: TeX has none. A currency sign
     after a number goes before it (``worked_units``), and a Greek letter is its command."""
@@ -260,7 +260,7 @@ _REMARK = re.compile(r"\s*(?:[(:;—–]|,\s| - )")
 
 def formula_title(name: str) -> str:
     """The heading over the model's formula, by the one rule every subject heads a formula
-    with (``services.workout.formula_heading``: "Average speed" reads Average speed
+    with (``services.stem.workout.formula_heading``: "Average speed" reads Average speed
     formula, "Ohm's law" stays), its maths drawn as maths ("Substitution $x = \\tan t$").
     A name too long to read as a heading keeps its words up to a remark ("Conservation of
     energy (the potential energy …)"). None is "": the formula follows **Solution** with

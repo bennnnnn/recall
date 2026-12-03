@@ -20,7 +20,7 @@ from app.modules.physics.extractors.unit_patterns import (
     NUMBER,
 )
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _GRAVITATION_CUES = (
     "gravitational force",

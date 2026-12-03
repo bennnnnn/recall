@@ -6,7 +6,7 @@
  * answer stays whole (`x = 1`, `pH = 2.00`, `x = 2 \text{ or } x = 3`), and so does one
  * value written two ways (`\frac{5}{6} \approx 0.833`).
  *
- * The server writes new cards this way (apps/api/app/services/card_value.py); this
+ * The server writes new cards this way (apps/api/app/services/stem/card_value.py); this
  * twin reads every card the same, old ones too. Both are held to
  * docs/fixtures/answer_card_cases.json.
  */

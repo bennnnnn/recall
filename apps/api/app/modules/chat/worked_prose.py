@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.latex_groups import group_end
+from app.services.stem.latex_groups import group_end
 
 # Maths the model marked itself: ``\(…\)``, ``\[…\]`` or ``$…$`` (a ``$`` before a space or
 # a closing one after it is a price's, never maths).

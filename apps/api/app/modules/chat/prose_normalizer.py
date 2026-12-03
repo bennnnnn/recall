@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import line_fences, read_fence_marker
+from app.services.text.md_fence_scan import line_fences, read_fence_marker
 
 _COPY_FENCE_TAGS = frozenset(
     {"email", "message", "sms", "copy", "twitter", "linkedin", "facebook", "instagram", "social"}

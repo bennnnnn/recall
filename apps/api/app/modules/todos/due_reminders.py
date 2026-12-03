@@ -29,14 +29,14 @@ from app.modules.todos.schedule_repository import (
     advance_schedules_if_current,
     stamp_pushed_if_current,
 )
-from app.services.reminder_timing import (
+from app.services.time.reminder_timing import (
     MAX_REMINDER_LEAD_MINUTES,
     OVERDUE_MAX_HOURS,
     QuietHours,
     in_quiet_hours,
     reminder_at,
 )
-from app.services.time_context import normalize_due_at
+from app.services.time.time_context import normalize_due_at
 
 
 @dataclass(frozen=True, slots=True)

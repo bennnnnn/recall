@@ -14,7 +14,7 @@ from app.modules.chemistry.reading import chemistry_text_for_solve
 from app.modules.math.followup import _claimed_values
 from app.modules.math.tools.work_request import _ANSWER_CLAIM
 from app.modules.physics.claims import read_claims
-from app.services.student_claim import (
+from app.services.stem.student_claim import (
     has_stated_result,
     only_checks_stated_results,
     question_part,

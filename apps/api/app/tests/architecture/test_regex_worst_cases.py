@@ -51,7 +51,7 @@ from app.modules.physics.extractors import friction, thermal_readings
 from app.modules.physics.symbolic import request
 from app.modules.turn_reading import answer_subject, teaching, visuals
 from app.modules.web_search import source_quality
-from app.services import latex_markup
+from app.services.stem import latex_markup
 
 # They assert on the wall clock, so CI runs them alone (``test_wall_clock_marks``).
 pytestmark = pytest.mark.wall_clock

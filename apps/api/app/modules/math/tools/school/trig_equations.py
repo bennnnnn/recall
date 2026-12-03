@@ -15,7 +15,7 @@ from app.modules.math.tools.school.trig_equation_steps import (
     identity_factor_steps,
     solutions_in,
 )
-from app.services.workout import Workout, math_line, render_workout, text_line
+from app.services.stem.workout import Workout, math_line, render_workout, text_line
 
 
 def _exact_decimals(side: Any) -> Any:

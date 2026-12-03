@@ -14,8 +14,8 @@ import math
 import re
 from collections.abc import Callable, Iterator
 
-from app.services.glyphs import fold_operator_glyphs
-from app.services.md_fence_scan import iter_fences
+from app.services.text.glyphs import fold_operator_glyphs
+from app.services.text.md_fence_scan import iter_fences
 
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _MIXED_NUMBER = re.compile(r"\d\s*\\[dt]?frac\b")

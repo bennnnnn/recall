@@ -143,7 +143,7 @@ export function looksLikeExplicitDraftContent(content: string, openerRun = 3): b
   if (/^fence!?\b/i.test(trimmed)) return false;
   // A run of backticks as long as the fence's own opener: the model nested a fence in the
   // draft. A shorter one is the draft's own text: the server lengthens a draft's fence past
-  // every run its body holds (apps/api services/md_fence_scan.py), as an email quoting code.
+  // every run its body holds (apps/api services/text/md_fence_scan.py), as an email quoting code.
   if (longestBacktickRun(trimmed) >= Math.max(3, openerRun)) return false;
   if (/^#{1,6}\s/m.test(trimmed)) return false;
   return !looksLikeSourceCode(trimmed);

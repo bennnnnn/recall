@@ -69,7 +69,7 @@ def kind_rule(kind: str | None, si_value: float, noun: str | None = None) -> str
     for a mass is held to a mass's range too: "A force of -10 N gives an acceleration of
     2 m/s². The mass?" was -5 kg, verified (review 2026-11-13)."""
     if kind == _KELVIN and si_value <= 0:
-        from app.services.units import CELSIUS_OFFSET_K
+        from app.services.stem.units import CELSIUS_OFFSET_K
 
         return f"no temperature is at or below absolute zero (-{CELSIUS_OFFSET_K:g} °C)"
     if kind in _ABOVE_ZERO and si_value <= 0:
@@ -88,7 +88,7 @@ def _above_zero(noun: str) -> str:
 def _fastest() -> float:
     """c in m/s, Pint's, with room for a school question's light at 3 x 10^8 m/s, a hair
     over it: 1.2c or 4 x 10^8 m/s is no body's speed."""
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     light = get_unit_registry()("speed_of_light").to_base_units().magnitude
     return float(light) * 1.01

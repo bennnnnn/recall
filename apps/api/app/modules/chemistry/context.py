@@ -31,9 +31,9 @@ from app.modules.chemistry.request import (
 )
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.smiles import MAX_SMILES_LENGTH, compute_descriptors
-from app.services.question_parts import ONE_PART_NOTE, asks_more_parts
 from app.services.solving import ImpossibleProblemError
-from app.services.workout import SELF_CHECK_PROMPT_RULE, WORKOUT_PROMPT_RULE
+from app.services.stem.question_parts import ONE_PART_NOTE, asks_more_parts
+from app.services.stem.workout import SELF_CHECK_PROMPT_RULE, WORKOUT_PROMPT_RULE
 
 logger = logging.getLogger(__name__)
 

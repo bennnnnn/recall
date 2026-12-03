@@ -8,9 +8,9 @@ from functools import lru_cache
 
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.services.law_binding.units import SI_PREFIXES
-from app.services.number_text import TEXT_DECIMAL, TEXT_NUMBER
-from app.services.unit_text import MASS_UNITS as MASS_UNIT_TABLE
-from app.services.unit_text import alternation
+from app.services.stem.unit_text import MASS_UNITS as MASS_UNIT_TABLE
+from app.services.stem.unit_text import alternation
+from app.services.text.number_text import TEXT_DECIMAL, TEXT_NUMBER
 
 
 @lru_cache(maxsize=256)

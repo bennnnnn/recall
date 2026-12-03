@@ -21,7 +21,7 @@ from app.modules.physics.bodies import (
 from app.modules.physics.display import si_symbol
 from app.modules.physics.extractors.surface_gravity import detect_gravity
 from app.services.law_binding.spec import VariableSpec
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 
 def fallback_value(variable: VariableSpec, text: str, lower: str) -> float | None:

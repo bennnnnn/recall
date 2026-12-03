@@ -24,7 +24,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from app.services.calendar_dates import MONTH_NAME, read_dates
+from app.services.time.calendar_dates import MONTH_NAME, read_dates
 
 _SEPARATOR_CELL = re.compile(r":?-{2,}:?")
 # A cell that is only a year ("2025") or a month and a year ("Sept 2026").

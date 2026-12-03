@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from app.services.latex_groups import closed_group_end, group_end, map_groups
+from app.services.stem.latex_groups import closed_group_end, group_end, map_groups
 
 
 @pytest.mark.parametrize(

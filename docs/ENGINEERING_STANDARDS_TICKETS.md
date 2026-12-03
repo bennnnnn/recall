@@ -35,11 +35,11 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 | # | Duplicated rule | Copies | Ticket |
 |---|---|---|---|
-| 1 | School rounding (half up vs binary float) | 6: `math/formulas.py`, `math/solve/teaching_elementary.py`, `physics/display.py`, `chemistry/solvers/types.py`, `services/answer_check.py`, `services/working_check.py` | ES-01 |
+| 1 | School rounding (half up vs binary float) | 6: `math/formulas.py`, `math/solve/teaching_elementary.py`, `physics/display.py`, `chemistry/solvers/types.py`, `services/stem/answer_check.py`, `services/working_check.py` | ES-01 |
 | 2 | "Not a picture" word lists | 6: three lists in the API (`gen_intent_words.py` ×2, `lookup_intent.py`) and three on the phone | ES-02 |
 | 3 | Image generation and photo lookup intent | API `modules/images/gen_intent*.py`, `lookup_intent.py`; phone `features/images/model/imageGenIntent*.ts`, `imageLookupIntent.ts` (1,242 phone lines) | ES-05 |
 | 4 | Reply presentation: calculation rows, inline boundaries, inline code, REPL transcripts | API `modules/chat/*.py`; phone `lib/markdown/*.ts` (913 phone lines), with no shared fixture | ES-06 |
-| 5 | "What time is it?" detection | API `services/time_context.py`; phone `lib/datetime/timeQuestion.ts` (already drifted) | ES-04 |
+| 5 | "What time is it?" detection | API `services/time/time_context.py`; phone `lib/datetime/timeQuestion.ts` (already drifted) | ES-04 |
 | 6 | Geo and location intent | API `modules/web_search/patterns.py`; phone `lib/localPlacesQuery.ts` | ES-07 |
 | 7 | Plot expression semantics | SymPy on the API; `lib/math/graphExpr.ts` on the phone | ES-07 |
 | 8 | Model catalog, prices and quota multipliers | `models/model_catalog.py`; `lib/models/catalogFallback.ts` | ES-08 |
@@ -71,7 +71,7 @@ families below were found by reading the code. Two of them are verified bugs tod
   - `physics/display.py:31-44` (`_parts`) uses `f"{v:.{n-1}e}"`.
   - `chemistry/solvers/types.py:25-60` uses `Decimal(repr(v))` half up, which is the documented
     school rule: "62.5 mL to two figures is 63 mL".
-  - `services/answer_check.py:480-482` uses half up.
+  - `services/stem/answer_check.py:480-482` uses half up.
   - `services/working_check.py:286` uses `quantize` with the default context, which rounds ties to
     even.
 - **Measured** (value and figures: physics / chemistry / math):
@@ -79,7 +79,7 @@ families below were found by reading the code. Two of them are verified bugs tod
   - 0.1225 to 3 figures: 0.122 / 0.123 / 0.122
   - 1.005 to 3 figures: 1 / 1.01 / 1
 - **Change:**
-  - Add `services/school_rounding.py`, subject-neutral, with:
+  - Add `services/stem/school_rounding.py`, subject-neutral, with:
     - `round_places(value: float | str, places) -> Decimal` (half up on the shortest decimal repr)
     - `round_figures(value, figures) -> tuple[Decimal, int]` (mantissa and exponent, with the carry
       case that chemistry `_round_significant` already handles)
@@ -155,7 +155,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 ### ES-04 — Delete the phone's "what time is it?" classifier (already drifted)
 
 - **Status:** done (the clock card reads the reply; IANA zones only).
-- **Problem:** `lib/datetime/timeQuestion.ts:2-30` copies `services/time_context.py:13-40` and
+- **Problem:** `lib/datetime/timeQuestion.ts:2-30` copies `services/time/time_context.py:13-40` and
   `is_time_question` (:497). The copies have drifted: the server normalizes curly apostrophes and
   courtesy prefixes first (`_normalize_now_ask`, :151), and the phone does not. The server answers
   "what’s the time?" (iOS smart punctuation) as a local time question; the phone regex needs a
@@ -274,7 +274,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-09 — One number-literal grammar for every subject
 
-- **Status:** done. `services/number_text.py` names the grammar every subject reads
+- **Status:** done. `services/text/number_text.py` names the grammar every subject reads
   (`SIGNED_DECIMAL`, `SIGNED_DECIMAL_SCI`, `FRACTION_OR_DECIMAL`, running-text `TEXT_NUMBER`,
   `bounded_decimal`), owns the two helpers and `fold_scientific`; maths folds with
   `style="product"`, so "1.8·10⁻⁵ divided by 3" is answered. Only `match/discrete.py` keeps its
@@ -288,13 +288,13 @@ families below were found by reading the code. Two of them are verified bugs tod
     `school/probability_formulas.py:19`, `match/discrete.py:41`, `physics/symbol_givens.py:55`,
     `physics/extractors/common.py:18`.
   - Math also keeps its own scientific-notation folder (`match/scan.py:432-450`, only `x` and
-    `^`). Physics and chemistry use `services/number_text.read_scientific_numbers`, which also
+    `^`). Physics and chemistry use `services/text/number_text.read_scientific_numbers`, which also
     reads `×`, `·`, `\times`, `**` and superscripts.
   - `mtm._NUM` (private) is imported across 9 math files.
   - `_finite_match_value` and `_number_immediately_before` live in `school/_parse.py:29-48`
     (ES-13 deleted the verbatim copy in `extractors/formulas.py`).
 - **Change:**
-  - Give `services/number_text.py` named public patterns: `SIGNED_DECIMAL`, `SIGNED_DECIMAL_SCI`,
+  - Give `services/text/number_text.py` named public patterns: `SIGNED_DECIMAL`, `SIGNED_DECIMAL_SCI`,
     `FRACTION_OR_DECIMAL` and `bounded_decimal(max_digits)`.
   - Add the two helpers there, and `fold_scientific(text, style="e" | "product")`.
   - Make `match/scan.prepare` use `style="product"` (SymPy keeps it exact).
@@ -332,7 +332,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-11 — Physical constants and offsets come from one place per subject
 
-- **Status:** done. One home each: `services/units.CELSIUS_OFFSET_K`, Pint's values in
+- **Status:** done. One home each: `services/stem/units.CELSIUS_OFFSET_K`, Pint's values in
   `physics/constants.py`, and chemistry rows that name `{N_A}`, `{R_J}`, `{R_atm}` and `{F}`.
 - **Problem:**
   - The Celsius offset 273.15 is a named constant three times in chemistry (`sig_figs.py:49`,
@@ -351,7 +351,7 @@ families below were found by reading the code. Two of them are verified bugs tod
     precisions), `:424/442/454/465/627` "8.314" and `:319` "96485". Meanwhile the expression uses
     `N_A`, `R_J` and `F` from `solvers/constants.py`, and the hand solvers print `const(AVOGADRO)`.
 - **Change:**
-  - Add `services/units.CELSIUS_OFFSET_K`, used everywhere.
+  - Add `services/stem/units.CELSIUS_OFFSET_K`, used everywhere.
   - Add `modules/physics/constants.py` with public names, all from Pint, and drop the hand-typed
     values and the `_` imports.
   - Let `FormulaLaw.substitution` rows name `{N_A}`, `{R_J}` and `{F}`, rendered by
@@ -1190,7 +1190,7 @@ not counted. ES-27 covers `layoutSimulationScene` and `readScene`, ES-36 covers
 - **Status:** done. Both sides straighten curly apostrophes first (`straighten_apostrophes`, the time rule's too); the "current" entries are written folded, and a test holds every entry to the fold.
 - **Problem:** the iPhone keyboard types a curly apostrophe by default. Neither the server nor
   the phone reads "What’s my current location?" as a location question. The typo-spelling list
-  in `services/time_context.py` collapses doubled letters, so its two "current" entries can
+  in `services/time/time_context.py` collapses doubled letters, so its two "current" entries can
   never match. Found by ES-07.
 - **Change:** normalize U+2019 to `'` before the location rule (the time rule already does, in
   `_normalize_now_ask`), and fix the collapsed "current" entries.
@@ -1294,16 +1294,16 @@ Not exceptions:
   next cut, after the shared title helpers move to a leaf both can import.
 - `lib/markdown/calculationLayout.ts`: ES-06.
 - Every other file over 500 lines: it either has a ticket above, or it is next in line after
-  them. Next in line: `services/time_context.py` 627 (`chat/related/related_prompts.py` is split:
+  them. Next in line: `services/time/time_context.py` 627 (`chat/related/related_prompts.py` is split:
   the call 229, its rules `related_questions.py` 462),
   `math/solve/school_ops.py` 657, `math/sympy_tool.py` 650, `math/fence.py` 646, `chat/transport/ws_api.py` 618,
-  `services/answer_check.py` 601, `features/chat/screens/ChatScreen.tsx` 639,
+  `services/stem/answer_check.py` 601, `features/chat/screens/ChatScreen.tsx` 639,
   `components/MathEquationScanner.tsx` 638.
 
 ## Noticed, not ticketed
 
 - Done: student-claim grammar ("I got…", "my answer is…", "is that ok?") was written three times
-  and had drifted, and chemistry had none. `services/student_claim.py` owns the lead-ins and the
+  and had drifted, and chemistry had none. `services/stem/student_claim.py` owns the lead-ins and the
   check; physics and both maths readers build on it, and chemistry solves the question without
   the stated result and leaves the verdict to the model (audit DUP-08).
 - Done: gateways repeated inline httpx timeouts (`apple_auth.py` 10 s; `expo_push_gateway.py`,

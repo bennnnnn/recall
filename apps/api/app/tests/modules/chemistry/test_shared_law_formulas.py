@@ -30,7 +30,7 @@ from app.services.law_binding.shared_laws import (
 # Every law two subjects share (``law_binding.shared_laws``).
 SHARED_LAWS = (IDEAL_GAS_DENSITY,)
 from app.services.law_binding.spec import FormulaSpec
-from app.services.units import get_unit_registry
+from app.services.stem.units import get_unit_registry
 
 # The gas constant, in whichever units a row names it.
 _GAS_CONSTANT = {"R_atm", "R_J", "R_gas"}

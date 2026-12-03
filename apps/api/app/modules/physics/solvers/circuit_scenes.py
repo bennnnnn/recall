@@ -18,7 +18,7 @@ from app.modules.physics.schemas import (
     SimulationBlockSpec,
 )
 from app.modules.physics.solvers.resistor_network import RESISTOR_KEY_RE
-from app.services.glyphs import TO_SUBSCRIPT
+from app.services.text.glyphs import TO_SUBSCRIPT
 
 # The prefixes a schematic writes each unit with: 10 kΩ and 100 µF, not 10000 Ω
 # and 1e-4 F.

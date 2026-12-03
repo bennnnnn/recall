@@ -15,7 +15,7 @@ from app.modules.physics.extractors.stated_change import change_ends
 from app.modules.physics.extractors.stated_values import positioned_values
 from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN, NUMBER, TESLA_PATTERN
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 
 def extract_gauss(text: str, lower: str) -> PhysicsIntent | None:

@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.turn_reading.teaching import programming_tag
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _NUMBERS = {
     "a": 1,

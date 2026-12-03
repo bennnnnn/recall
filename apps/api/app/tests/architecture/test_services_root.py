@@ -15,12 +15,10 @@ from pathlib import Path
 from .boundary_support import APP_ROOT
 
 _SERVICES = APP_ROOT / "services"
-# Root file -> why it stays with one owner.
-_ONE_OWNER = {
-    "calendar_facts": "time_context's calendar half, split from it for size",
-    "given_names": "workout's where line, split from it for size",
-    "remark_after_answer": "answer_fence's card value and the remark under it, split for size",
-}
+# Root file -> why it stays with one owner. The shared leaves are grouped by what they are
+# about (``stem/``, ``text/``, ``time/``, structure audit S2-5); a file split from another
+# for size lives beside it there.
+_ONE_OWNER: dict[str, str] = {}
 
 
 def _owner(path: Path) -> str:

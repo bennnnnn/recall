@@ -13,7 +13,7 @@ from app.modules.chat.reply_labels import one_answer_label
 from app.modules.images.answer_photo import strip_photo_fences
 from app.modules.math.text_plot import strip_text_plots
 from app.modules.todos.reply_claims import without_false_claims
-from app.services.draft_fences import draft_langs, has_draft
+from app.services.text.draft_fences import draft_langs, has_draft
 
 # A how-to: the ~~~ block shows a fence opener, and the reply goes on after it.
 _SHOWN = "~~~\n```python\n### not a heading\n~~~"

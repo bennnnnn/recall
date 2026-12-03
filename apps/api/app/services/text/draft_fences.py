@@ -8,7 +8,7 @@ change or a new topic.
 
 from __future__ import annotations
 
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 # The draft fences the mobile fence registry draws as copy cards.
 DRAFT_LANGS = frozenset(

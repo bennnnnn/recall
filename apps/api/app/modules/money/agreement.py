@@ -28,8 +28,8 @@ from app.modules.money.periods import ADJECTIVE, FREQUENCIES, NOUN, rate_words, 
 from app.modules.money.phrases import percent_value
 from app.modules.money.read import MoneyRequest
 from app.modules.money.solve import Worked, rate_name
-from app.services.school_rounding import to_the_cent
-from app.services.text_normalize import SENTENCE_OR_LINE_BREAK
+from app.services.stem.school_rounding import to_the_cent
+from app.services.text.text_normalize import SENTENCE_OR_LINE_BREAK
 
 logger = logging.getLogger(__name__)
 

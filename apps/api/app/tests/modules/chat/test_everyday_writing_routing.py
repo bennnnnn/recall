@@ -452,7 +452,7 @@ def test_each_draft_pattern_opens_on_a_word_edge() -> None:
 
 def test_a_tail_reads_as_it_reads_alone() -> None:
     from app.modules.turn_reading.writing_locales import DraftTails, locale_draft_kind
-    from app.services.text_normalize import collapse_ws
+    from app.services.text.text_normalize import collapse_ws
 
     text = collapse_ws(
         "Hola. ¿Escribe un correo a mi jefe? Ok, escribe un texto. ΑΣ, ኢሜይል ጻፍልኝ. "

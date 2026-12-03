@@ -13,8 +13,8 @@ import pytest
 
 from app.modules.chat.recurring_pay import _parse_target_date
 from app.modules.todos.spoken_when import find_when
-from app.services.calendar_dates import read_dates
-from app.services.calendar_facts import named_dates
+from app.services.time.calendar_dates import read_dates
+from app.services.time.calendar_facts import named_dates
 
 _TODAY = date(2026, 10, 20)
 

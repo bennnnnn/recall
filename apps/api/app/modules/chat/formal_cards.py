@@ -30,16 +30,16 @@ from typing import Any
 
 from app.modules.chat.card_walk import answer_cards, is_card
 from app.modules.chat.working_numbers import half_last_place
-from app.services.answer_check import read_verified_value
 from app.services.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
     answer_fence_value,
 )
 from app.services.formal.answer import FormalValue
-from app.services.md_fence_scan import iter_fences
 from app.services.part.answer_cards import PART_ANSWER_HEADING
-from app.services.rounding_rule import RULE, Precision
+from app.services.stem.answer_check import read_verified_value
+from app.services.stem.rounding_rule import RULE, Precision
+from app.services.text.md_fence_scan import iter_fences
 
 logger = logging.getLogger(__name__)
 
@@ -647,7 +647,7 @@ def _checked_value(written: str, value: FormalValue) -> str:
     (``formal.money``) under the card's own label: "$4" is "$4.00". A card of less than a
     cent ("$0.004") or one rounded as asked ("$36" to the nearest dollar) keeps its own."""
     from app.services.formal.money import currency_mark, whole_cents
-    from app.services.rounding_rule import SMALL_BELOW
+    from app.services.stem.rounding_rule import SMALL_BELOW
 
     # From ten cents up every sum is the server's to the cent ($10,440.125 is ≈ $10,440.13;
     # owner, 2026-12-02); below, only whole cents ($0.004 keeps its own).

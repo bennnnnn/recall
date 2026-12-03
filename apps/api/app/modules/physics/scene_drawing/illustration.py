@@ -37,8 +37,8 @@ from app.modules.physics.schemas import (
 )
 from app.modules.physics.solvers.optics_scenes import lens_scene, mirror_image_scene
 from app.modules.physics.solvers.wave_scenes import marked_wave
-from app.services.glyphs import TO_SUBSCRIPT
 from app.services.law_binding.givens import Given
+from app.services.text.glyphs import TO_SUBSCRIPT
 
 logger = logging.getLogger(__name__)
 

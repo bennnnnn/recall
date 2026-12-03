@@ -39,8 +39,8 @@ from collections.abc import Set as AbstractSet
 from typing import Literal
 
 from app.modules.turn_reading.coding import is_programming_turn
-from app.services.md_fence_scan import iter_fences, line_fences
-from app.services.text_normalize import REPLY_SENTENCE_BREAK
+from app.services.text.md_fence_scan import iter_fences, line_fences
+from app.services.text.text_normalize import REPLY_SENTENCE_BREAK
 
 Kind = Literal["graph", "diagram"]
 

@@ -23,8 +23,8 @@ from app.modules.physics.scene_drawing.contract import (
     SCENE_DRAW_CONTRACT,
     VECTORS_DRAW_CONTRACT,
 )
-from app.services.md_fence_scan import iter_closed_fences
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.text.md_fence_scan import iter_closed_fences
 from app.tests.modules.chat.test_drawing_turn import _ctx, _deadline, _decision, _settings, _state
 
 # Physics' contract: its setup's scene, the question's own arrows, then an electric

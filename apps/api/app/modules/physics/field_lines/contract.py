@@ -7,7 +7,7 @@ vocabulary cannot say is described in words. Owner decision (2026-11-14): the re
 decides what a picture shows, the server checks every item and computes every coordinate.
 """
 
-from app.services.picture_copy import PICTURE_PLACEMENT_RULE
+from app.services.stem.picture_copy import PICTURE_PLACEMENT_RULE
 
 FIELD_DRAW_CONTRACT = (
     "Picture for this question: when it asks to see the pattern of an electric field "

@@ -14,7 +14,7 @@ from app.modules.math.schemas import (
 )
 from app.modules.math.tools.block.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 
 def _format_number_theory_answer(result: NumberTheoryResult) -> str:

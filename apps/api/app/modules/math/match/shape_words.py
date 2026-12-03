@@ -26,7 +26,7 @@ import re
 from app.modules.math.match.asked_quantities import asking_spans
 from app.modules.math.match.measure_relations import another_shape_named
 from app.modules.math.schemas import MathIntent
-from app.services.question_parts import PART_NAMES
+from app.services.stem.question_parts import PART_NAMES
 
 # Asking, linking and presentation: words that change nothing a shape's card computes.
 _GLUE = frozenset(

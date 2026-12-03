@@ -13,7 +13,7 @@ from collections.abc import Callable
 from app.modules.chat.tex_arithmetic import is_unit_word, log_readings, plain_arithmetic
 from app.modules.chat.working_check import DECIMAL, RELATION, is_off
 from app.modules.chat.working_numbers import shown_like, shown_number
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 # "$\frac{\sqrt{65}}{8}$ cm (approximately 0.999 cm)", "**$2\sqrt{30}$ cm** (approx. $10.95$ cm)":
 # an exact value and the decimal a reply gives for it, a few words apart.

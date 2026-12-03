@@ -16,7 +16,7 @@ from app.modules.math.schemas import MathIntent, MatrixInput
 from app.modules.math.schemas.operations import MatrixOp
 from app.modules.math.tools.block.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout, text_line
+from app.services.stem.workout import Workout, math_line, render_workout, text_line
 
 # How the card and the working name each result of the matrix A.
 _NAMES: dict[MatrixOp, str] = {

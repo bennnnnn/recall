@@ -13,7 +13,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chemistry.extractors.parsing import _N
-from app.services.question_parts import PART_LETTER
+from app.services.stem.question_parts import PART_LETTER
 
 # A whole number, never a prefix of one: "6.01" is not read out of "6.015".
 NUMBER = rf"{_N}(?!\d|\.\d)"

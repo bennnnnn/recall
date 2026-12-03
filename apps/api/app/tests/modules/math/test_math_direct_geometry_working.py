@@ -6,7 +6,7 @@ from app.core.config import Settings
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.direct import maybe_direct_math_reply
 from app.modules.math.tools.extract import extract_math_intent
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 
 
 def _reply(query: str) -> str:

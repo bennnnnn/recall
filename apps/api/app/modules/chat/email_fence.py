@@ -1,6 +1,6 @@
 """Rewrite a stored ```email fence from structured draft fields."""
 
-from app.services.md_fence_scan import replace_first_closed_fence_body
+from app.services.text.md_fence_scan import replace_first_closed_fence_body
 
 
 def format_email_fence_body(*, to: str | None, subject: str | None, body: str) -> str:

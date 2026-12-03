@@ -207,7 +207,7 @@ const PROXIMITY_PHRASES = [
 ];
 
 /**
- * Mirrors backend `is_location_question` (apps/api/app/services/time_context.py)
+ * Mirrors backend `is_location_question` (apps/api/app/services/time/time_context.py)
  * — needs a fresh device fix. Matched, like the server, on `collapseWs` text with
  * curly apostrophes straightened.
  */

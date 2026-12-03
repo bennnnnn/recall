@@ -10,7 +10,7 @@ from app.modules.money.block import MONEY_REPLY_RULES, MONEY_WORKED_RULES, money
 from app.modules.money.read import read_money_request
 from app.modules.money.solve import work
 from app.modules.money.worked_problem import is_worked_problem, lays_out_working
-from app.services.workout import WORKOUT_PROMPT_RULE
+from app.services.stem.workout import WORKOUT_PROMPT_RULE
 
 
 @pytest.mark.parametrize(

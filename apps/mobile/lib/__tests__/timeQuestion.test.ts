@@ -2,7 +2,7 @@ import { assistantReplyIsTimeAnswer, extractClockTimezone, isIanaTimezoneOnly } 
 
 /**
  * The server's whole reply to a local "what time is it?" (`format_time_answer`
- * in apps/api/app/services/time_context.py). The server decides the question;
+ * in apps/api/app/services/time/time_context.py). The server decides the question;
  * the phone only reads the reply.
  */
 const SERVER_TIME_ANSWER = "```clock\n```";

@@ -20,7 +20,7 @@ import pytest
 
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.drawing_turn import ReplyDrawing
-from app.services.md_fence_scan import iter_closed_fences
+from app.services.text.md_fence_scan import iter_closed_fences
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import Route, route_case, saved_reply
 

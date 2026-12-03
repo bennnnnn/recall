@@ -22,7 +22,7 @@ from app.modules.chemistry.registry import (
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.sig_figs import written_numbers
 from app.modules.chemistry.temperature import holds_stated_temperature
-from app.services.number_text import fold_scientific
+from app.services.text.number_text import fold_scientific
 
 _MAX_TEXT_LENGTH = 4000
 logger = logging.getLogger(__name__)

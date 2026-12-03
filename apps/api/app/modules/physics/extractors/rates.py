@@ -9,7 +9,12 @@ from app.modules.physics.catalog.suvat import TWO_BODIES
 from app.modules.physics.motion import constant_speed_laws_hold
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.words import word_pattern
-from app.services.unit_text import LENGTH_UNITS, QUANTITY_NUMBER, TIME_UNITS, unit_after_quantity
+from app.services.stem.unit_text import (
+    LENGTH_UNITS,
+    QUANTITY_NUMBER,
+    TIME_UNITS,
+    unit_after_quantity,
+)
 
 _VELOCITY_ASK_RE = re.compile(r"\bvelocit(?:y|ies)\b")
 

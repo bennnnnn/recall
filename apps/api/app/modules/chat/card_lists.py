@@ -14,8 +14,8 @@ import re
 
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.working_numbers import within_rounding
-from app.services.answer_check import plain_text
-from app.services.rounding_rule import PLACES, format_places
+from app.services.stem.answer_check import plain_text
+from app.services.stem.rounding_rule import PLACES, format_places
 
 # A unit vector, a bracket round a vector, and what separates the card's values.
 _UNIT_VECTOR = re.compile(r"\\hat\s*\{?\s*[ijk]\s*\}?|[îĵ]|k\u0302")

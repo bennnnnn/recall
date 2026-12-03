@@ -14,8 +14,8 @@ import re
 from datetime import date, datetime
 
 from app.core.timezone import resolve_timezone
-from app.services.md_fence_scan import line_fences
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 _WEEKDAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)day"
 _MONTHS = (

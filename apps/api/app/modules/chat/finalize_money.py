@@ -13,8 +13,8 @@ from typing import TYPE_CHECKING
 
 from app.modules import todos as todos_service
 from app.modules.chat.finalize_subjects import fallback_text
-from app.services.md_fence_scan import strip_closed_fences
 from app.services.subjects.registry import MONEY
+from app.services.text.md_fence_scan import strip_closed_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

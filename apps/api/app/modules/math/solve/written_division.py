@@ -13,7 +13,7 @@ from app.modules.math.solve.written_arithmetic_common import (
     format_scaled,
     scaled_number_parts,
 )
-from app.services.school_rounding import trim_zeros
+from app.services.stem.school_rounding import trim_zeros
 
 _APPROX_DECIMAL_PLACES = 2
 _ROUNDING_GUARD_PLACES = 1

@@ -7,7 +7,7 @@ import re
 
 from app.modules.chat.worked_solution import Answer
 from app.modules.chat.worked_units import unit_tex
-from app.services.final_value import UNIT_VECTOR
+from app.services.stem.final_value import UNIT_VECTOR
 
 # A thousands comma, never two values: "1,000".
 _THOUSANDS = re.compile(r"\d,\d{3}(?!\d)")

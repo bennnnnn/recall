@@ -16,7 +16,7 @@ from app.modules.physics.fence import replace_unclosed_physics_fences_safe
 from app.modules.physics.prompt import build_physics_augmentation as build_math_augmentation
 from app.services.answer_fence import VERIFIED_ANSWER_MARKER, mark_server_answer_fences
 from app.services.solving import VerifiedPhysicsBlock
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 from app.tests.modules.physics.support import (
     build_verified_physics_block,
     extract_physics_intent,

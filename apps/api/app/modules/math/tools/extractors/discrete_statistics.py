@@ -15,7 +15,7 @@ from app.modules.math.schemas.operations import (
 def _extract_statistics_intent(cleaned: str) -> MathIntent | None:
     from app.modules.math import match as mtm
     from app.modules.math.match.statistics import bivariate_stats_signal
-    from app.services.text_match import word_index
+    from app.services.text.text_match import word_index
 
     paired = bivariate_stats_signal(cleaned)
     if paired is not None:

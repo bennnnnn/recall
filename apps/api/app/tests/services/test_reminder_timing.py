@@ -7,7 +7,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from app.core.validation import LOCALE_NAMES
-from app.services.reminder_timing import (
+from app.services.time.reminder_timing import (
     DEFAULT_REMINDER_LEAD_MINUTES,
     OVERDUE_MAX_HOURS,
     QuietHours,

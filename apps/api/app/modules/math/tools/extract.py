@@ -47,7 +47,7 @@ from app.modules.math.tools.keyboard_notation import (
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
-from app.services.glyphs import fold_primes
+from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (
     # First: a named numerical method decides the whole reading. "The trapezoidal rule with

@@ -12,7 +12,7 @@ from app.modules.chat.tool_loop import run_tool_rounds
 from app.modules.math.reply_policy import MATH_INTENT_HINT, MATH_REPLY_POLICY, MATH_TUTORING_HINT
 from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import needs_symbolic_math
-from app.services.workout import (
+from app.services.stem.workout import (
     MATH_WORKOUT_PROMPT_RULE,
     PHYSICS_WORKOUT_PROMPT_SHORT,
     SELF_CHECK_PROMPT_RULE,

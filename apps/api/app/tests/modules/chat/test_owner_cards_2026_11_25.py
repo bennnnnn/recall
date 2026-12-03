@@ -13,8 +13,8 @@ import pytest
 from app.modules.chat.card_lists import listed_values
 from app.modules.chat.card_numbers import card_numbers
 from app.modules.chat.worked_render import _line
-from app.services.answer_check import read_verified_value
-from app.services.rounding_rule import RULE, number_latex, working_figures
+from app.services.stem.answer_check import read_verified_value
+from app.services.stem.rounding_rule import RULE, number_latex, working_figures
 
 _FRICTION_RAMP = (
     "**Substitution**  \n$\\mu = \\frac{60\\sin 30^\\circ}{60\\cos 30^\\circ}$  \n"

@@ -6,7 +6,7 @@ from typing import Any
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.school.equation_features.forms import _explicit, _Solved, _symbols, _tex
-from app.services.workout import Workout, math_line
+from app.services.stem.workout import Workout, math_line
 
 
 def _sinusoid(intent: MathIntent) -> tuple[Any, Any, Any, Any] | None:

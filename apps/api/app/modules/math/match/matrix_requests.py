@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 from app.modules.math.schemas.operations import MatrixOp
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 # Each operation a single matrix can be asked, with the words that name it. A word is
 # matched at a word start; the ones in ``_WHOLE`` must be whole words ("rank", "det").

@@ -29,7 +29,7 @@ from app.modules.chat.markdown_regions import (
     leave_prose_line,
     rewrite_fenced,
 )
-from app.services.md_fence_scan import read_fence_marker
+from app.services.text.md_fence_scan import read_fence_marker
 
 _MATH_FENCE_LANGS = {"math", "latex", "tex", "equation"}
 _TEXT_COMMANDS = {"text", "mathrm", "mathbf", "textrm", "operatorname", "textbf", "mbox"}

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.modules.math.solve.declines import sympy_decline
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 # Solutions in the interval as the answer shows them, with their relation:
 # ``= \frac{\pi}{6},\;\frac{5\pi}{6}`` or ``\approx 17.46^\circ``.

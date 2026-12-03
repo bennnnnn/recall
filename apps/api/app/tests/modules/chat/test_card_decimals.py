@@ -7,7 +7,7 @@ import pytest
 
 from app.modules.chat.card_decimals import with_asked_decimals
 from app.modules.chat.card_numbers import card_numbers
-from app.services.rounding_rule import RULE, Precision, asked_precision
+from app.services.stem.rounding_rule import RULE, Precision, asked_precision
 
 TWO_PLACES = asked_precision("Give your answers to 2 decimal places.")
 THREE_PLACES = asked_precision("Give your answer to 3 decimal places.")

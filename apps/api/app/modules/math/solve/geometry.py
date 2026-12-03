@@ -30,15 +30,15 @@ from app.modules.math.schemas import (
     TriangleSidesResult,
 )
 from app.modules.math.solve.triangle import cosine_rule_angle, heron_area, sine_rule_side
-from app.services.rounding_rule import PLACES, SMALL_BELOW, SMALL_FIGURES, number_parts
-from app.services.school_rounding import format_places, round_figures
 from app.services.solving import SolveServiceError
+from app.services.stem.rounding_rule import PLACES, SMALL_BELOW, SMALL_FIGURES, number_parts
+from app.services.stem.school_rounding import format_places, round_figures
 
 _ANGLE_INT_TOL_DEG = 0.005  # what two places would show as a whole angle
 
 
 def format_geometry_decimal(value: float) -> str:
-    """A measure as every card writes it (``services.rounding_rule``; owner, 2026-12-02): two
+    """A measure as every card writes it (``services.stem.rounding_rule``; owner, 2026-12-02): two
     decimal places with the zeros kept (20.20, 62.80, 150.80), a whole measure whole (20),
     one below 0.1 to three significant figures. Geometry had kept its own rule, zeros
     stripped (20.2) or four significant figures (150.8). Never in e-notation: a measure too

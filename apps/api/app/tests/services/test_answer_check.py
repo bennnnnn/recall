@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.services.answer_check import (
+from app.services.stem.answer_check import (
     asks_without_answering,
     correction_line,
     read_verified_value,

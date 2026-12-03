@@ -36,7 +36,7 @@ from app.modules.turn_reading.lesson_flow import lesson_step
 from app.modules.turn_reading.see_request import asks_to_see
 from app.services.problem_followup import message_role_content
 from app.services.subjects.registry import subject_adapter
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 

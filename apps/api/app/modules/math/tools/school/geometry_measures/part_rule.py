@@ -27,9 +27,9 @@ from app.modules.math.match.circle_parts import (
 from app.modules.math.match.measure_relations import another_shape_named
 from app.modules.math.match.stated_pi import stated_pi
 from app.modules.math.schemas import MathIntent
-from app.services.number_text import count_word_pattern
-from app.services.school_rounding import MOST_DIGITS, asked_rounding
-from app.services.unit_text import LENGTH_UNITS
+from app.services.stem.school_rounding import MOST_DIGITS, asked_rounding
+from app.services.stem.unit_text import LENGTH_UNITS
+from app.services.text.number_text import count_word_pattern
 
 _N = r"(\d+(?:\.\d+)?)"
 _ASKED = re.compile(r"\b(area|perimeter|circumference|arc\s+length)\b", re.I)

@@ -29,7 +29,7 @@ import re
 from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
 from app.modules.chat.math_padding import maths_span_end
-from app.services.md_fence_scan import read_fence_marker
+from app.services.text.md_fence_scan import read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")
 # The words after a percent, to the maths' end: "per year", "p.a.".

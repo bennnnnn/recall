@@ -24,8 +24,8 @@ from typing import Any
 
 from app.core.validation import LOCALE_NAMES, normalize_locale_code, unify_devanagari
 from app.modules.todos import language_evidence
-from app.services.md_fence_scan import without_fences
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.md_fence_scan import without_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 _WORD = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 # English words the app's other languages do not write ("has" is Spanish, "for"

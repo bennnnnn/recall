@@ -8,7 +8,7 @@ from app.core.config import Settings
 from app.modules.physics.catalog import CATALOG
 from app.modules.physics.law_titles import law_heading
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 from app.tests.modules.physics.support import (
     build_verified_physics_block,
     extract_physics_intent,

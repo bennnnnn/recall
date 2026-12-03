@@ -19,7 +19,7 @@ from app.modules.math.solve.equation_sides import (
     side_start,
 )
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
-from app.services.glyphs import SUBSCRIPT_GLYPHS
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS
 
 _GREEK_LETTER = re.compile(rf"[{GREEK_LETTERS}]")
 

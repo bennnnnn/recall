@@ -504,7 +504,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Physics** — server-side extractors and pure solvers (see
   [docs/physics.md](./docs/physics.md)). Verified operations are the
   formula catalog, one entry per `physics_op`. Answers follow the card rule (two decimal places,
-  three significant figures below 0.1, `services/rounding_rule.py`) with upright units, in the unit the question asks for
+  three significant figures below 0.1, `services/stem/rounding_rule.py`) with upright units, in the unit the question asks for
   ("in kWh", "in psi"); scientific notation is read whole (`2 × 10^-6 C`); a solve that skips
   a stated value of a kind it uses, leaves out a stated force, speed, length or angle, or
   answers a different quantity than the one asked, is declined. A student's own result
@@ -1172,7 +1172,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   phone's 12/24-hour clock or its zone changes. Never both: a device with a token gets push only.
 - ✅ **Remote push (MVP)** — Expo push tokens registered with the backend; todo-due
   notifications (requires dev build + EAS project ID). One instant for every channel: the server
-  works out when a reminder goes out (`services/reminder_timing.reminder_at`: the user's lead time,
+  works out when a reminder goes out (`services/time/reminder_timing.reminder_at`: the user's lead time,
   when due if its due time was set inside that window (`todo_items.due_set_at`, which no other
   edit moves), moved to the end of quiet hours on the user's clock) and sends it on every to-do it
   returns as `notify_at`; push sends at it, and a late cycle still waits out quiet hours.

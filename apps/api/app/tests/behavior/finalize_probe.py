@@ -87,7 +87,7 @@ def _formal_answer(value: float, unit: str, uses: tuple[float, ...] = ()) -> Any
 
 def answer_cards(text: str) -> list[str]:
     from app.services.answer_fence import ANSWER_FENCE_LANGS
-    from app.services.md_fence_scan import iter_fences
+    from app.services.text.md_fence_scan import iter_fences
 
     return [
         text[fence.body_start : fence.body_end]

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import iter_closed_fences
+from app.services.text.md_fence_scan import iter_closed_fences
 
 STRUCTURE_LANGS = ("smiles", "chemistry")
 # The phone's SMILES line: its characters and its limit (``readSmiles``).

@@ -38,7 +38,7 @@ from app.modules.physics.scene_drawing.values import Stated, starts_from_rest
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solver import solve_physics
 from app.modules.physics.solvers.si import to_si
-from app.services.question_parts import statement_before_parts
+from app.services.stem.question_parts import statement_before_parts
 
 logger = logging.getLogger(__name__)
 

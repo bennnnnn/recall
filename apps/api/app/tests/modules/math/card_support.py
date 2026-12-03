@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.modules.math.tools.direct_working import typeset_working
-from app.services.card_value import split_working
+from app.services.stem.card_value import split_working
 
 
 def card_with_working(equation: str, user_text: str) -> str:

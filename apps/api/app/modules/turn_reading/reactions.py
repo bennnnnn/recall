@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.turn_reading.routing import EMOJI
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 # A reaction says nothing to look up or work out. It is not a lightweight turn: "really?" after
 # a solve is a challenge, "oh yeah" can accept an offer, and both need the full path. It only

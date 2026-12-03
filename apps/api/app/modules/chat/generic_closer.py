@@ -16,8 +16,12 @@ from typing import TYPE_CHECKING
 from app.modules.turn_reading.routing import EMOJI
 from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.md_fence_scan import last_fence
-from app.services.text_normalize import REPLY_SENTENCE_BREAK, collapse_ws, straighten_apostrophes
+from app.services.text.md_fence_scan import last_fence
+from app.services.text.text_normalize import (
+    REPLY_SENTENCE_BREAK,
+    collapse_ws,
+    straighten_apostrophes,
+)
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

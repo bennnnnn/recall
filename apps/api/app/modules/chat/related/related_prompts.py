@@ -41,7 +41,7 @@ from app.modules.chat.turn_prep.followups import role_content_dicts
 from app.modules.notifications.engagement_state import FOLLOW_UP_TTL_SECONDS, follow_up_entry
 from app.services.problem_followup import message_role_content
 from app.services.quota import global_spend_exceeded
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 

@@ -21,7 +21,7 @@ from app.modules.charts.read import chart_for_reading
 from app.modules.charts.request import ChartRequest
 from app.modules.chat.chart_bodies import chart_body_draws, parse_chart_body
 from app.modules.chat.chart_turn import chart_turn, placed_charts
-from app.services.md_fence_scan import iter_closed_fences
+from app.services.text.md_fence_scan import iter_closed_fences
 
 _ENTRIES: list[dict[str, Any]] = json.loads(
     Path(__file__).with_name("chart_corpus.json").read_text(encoding="utf-8")

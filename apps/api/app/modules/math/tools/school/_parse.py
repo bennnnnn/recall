@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import DECIMAL_LITERAL, finite_match_value, number_word_value
+from app.services.text.number_text import DECIMAL_LITERAL, finite_match_value, number_word_value
 
 # The side a triangle question asks for: "Find c", "calculate the length of side b". The words
 # are read in any case; the letter only as written, since "C" names the angle opposite side "c".

@@ -10,7 +10,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 SUMMARY_MAX_CHARS = 6000
 _SUMMARY_MESSAGE_MAX_CHARS = 1200

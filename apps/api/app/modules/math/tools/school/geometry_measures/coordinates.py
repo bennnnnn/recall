@@ -7,7 +7,7 @@ from dataclasses import replace
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.school.geometry_measures.working import _n, _Solved
-from app.services.workout import math_line, text_line
+from app.services.stem.workout import math_line, text_line
 
 
 def _signed(value: float, name: str) -> str:

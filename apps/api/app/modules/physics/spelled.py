@@ -16,8 +16,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from app.services.number_text import NUMBER_WORDS
-from app.services.text_match import after_spaces
+from app.services.text.number_text import NUMBER_WORDS
+from app.services.text.text_match import after_spaces
 
 _NUMBER_WORD = "|".join(
     sorted((*NUMBER_WORDS, "hundred", "thousand", "million", "billion"), key=len, reverse=True)

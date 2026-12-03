@@ -28,7 +28,7 @@ from app.models.routing_lanes import ROUTING
 from app.modules.math.request_consumption import request_consumption_complete
 from app.modules.math.schemas import MathIntent
 from app.modules.math.schemas.word_problem import WordProblemSetup
-from app.services.number_text import NUMBER_WORDS
+from app.services.text.number_text import NUMBER_WORDS
 
 logger = logging.getLogger(__name__)
 

@@ -8,8 +8,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
-from app.services.number_text import DECIMAL, DECIMAL_LITERAL
-from app.services.text_match import word_index
+from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL
+from app.services.text.text_match import word_index
 
 _DIM_SEPS = ("\u00d7", "by", "x", "*")
 _DIM_UNITS = ("units", "unit", "cm", "mm", "ft", "in", "m")

@@ -11,7 +11,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tex_numbers import short_number as _number
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 _ANGLE_BETWEEN_VECTORS = re.compile(
     r"\bangle\s+between\s+(?:the\s+)?(?:two\s+)?vectors\b", re.IGNORECASE
@@ -140,7 +140,7 @@ def _verified_block_vector(
     if working is None:
         return finish_with_answer(lines, answer)
 
-    from app.services.workout import math_line
+    from app.services.stem.workout import math_line
 
     lines.append(f"Working: ${working}$")
     return replace(

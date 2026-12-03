@@ -26,7 +26,7 @@ from app.modules.chat.worked_render import _given_row, _line
 from app.modules.chat.worked_solution import Given, Step, read_record
 from app.modules.chat.worked_stream import ReplyFilter
 from app.modules.chat.worked_turn import with_worked_contract, without_worked_contract
-from app.services.question_parts import labelled_part_texts
+from app.services.stem.question_parts import labelled_part_texts
 from app.tests.behavior.latex_check import latex_problems
 
 _FIXTURES = json.loads(

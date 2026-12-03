@@ -22,7 +22,7 @@ from app.modules.chat.prompt.prompt_builder import SubjectFetch
 from app.modules.chat.turn_prep.context import build_stream_prompt_context
 from app.modules.chat.turn_prep.mode import _TurnMode
 from app.modules.chat.turn_prep.request import TurnRequest
-from app.services.time_context import format_date_answer, format_year_answer
+from app.services.time.time_context import format_date_answer, format_year_answer
 from app.tests.fakes import FakeSessionCM, redis_mock
 
 

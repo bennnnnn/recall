@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.student_claim import without_stated_results
+from app.services.stem.student_claim import without_stated_results
 from app.services.subject_scan import confirmed_scan_reading, scanner_camera_subject
 
 

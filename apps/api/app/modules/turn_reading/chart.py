@@ -8,8 +8,8 @@ from typing import Protocol
 
 from app.core.readings import kept_per_turn
 from app.modules.turn_reading.routing import is_short_confirmation
-from app.services.diagram_kinds import names_diagram_kind, names_idea_curve
 from app.services.prompt_safety import text_before_attachment_markers
+from app.services.stem.diagram_kinds import names_diagram_kind, names_idea_curve
 
 _CHART_KINDS = ("bar", "line", "pie", "area", "scatter", "donut", "dot", "box")
 

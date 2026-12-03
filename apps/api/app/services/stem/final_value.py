@@ -9,7 +9,7 @@ from __future__ import annotations
 import math
 import re
 
-from app.services.column_vector import columns_as_values
+from app.services.stem.column_vector import columns_as_values
 
 # The name a final value is set to: a symbol (``x_1``, ``f_{max}``), a word (``type``) or a
 # command (``\gcd``, ``\operatorname{lcm}``).

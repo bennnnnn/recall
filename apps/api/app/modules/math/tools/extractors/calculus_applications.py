@@ -17,7 +17,7 @@ from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.expr_rewrite import _normalize_latex_expr, math_expr_or_none
 from app.modules.math.tools.function_def import peel_function_definition
 from app.modules.math.tools.request_text import strip_trailing_filler
-from app.services.glyphs import fold_operator_glyphs
+from app.services.text.glyphs import fold_operator_glyphs
 
 # A bound may be a number, a fraction, pi, or e — the values school questions
 # actually use ("7π/4", "1/e", "e^2" included). Anything else is left unclaimed rather

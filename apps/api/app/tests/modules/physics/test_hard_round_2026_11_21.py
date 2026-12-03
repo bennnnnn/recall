@@ -29,8 +29,8 @@ from app.modules.physics.stated_peak import without_redundant_peaks, without_sta
 from app.modules.physics.subject import PHYSICS_SUBJECT
 from app.modules.physics.working_steps import carried_to_answer
 from app.services.law_binding.reduction import reduce_substitution
-from app.services.rounding_rule import RULE
 from app.services.solving import VerifiedPhysicsBlock
+from app.services.stem.rounding_rule import RULE
 
 _SETTINGS = Settings(_env_file=None, math_tools_enabled=True)  # type: ignore[call-arg]
 

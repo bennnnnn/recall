@@ -47,8 +47,8 @@ from app.modules.chat.working_cards import (
     without_closing_headings,
 )
 from app.modules.chat.written_numbers import WRITTEN_NUMBER, in_tex, power_of
-from app.services.answer_check import Number, read_verified_value
-from app.services.school_rounding import round_places
+from app.services.stem.answer_check import Number, read_verified_value
+from app.services.stem.school_rounding import round_places
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

@@ -16,7 +16,7 @@ from math import isqrt
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import request_body
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 NUMBER_FACT_OPS = frozenset(
     {"root_words", "to_percent", "to_fraction", "standard_form", "first_n_sum", "factor_count"}

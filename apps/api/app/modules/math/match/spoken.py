@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _ORDINAL_POWERS = {
     "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6, "seventh": 7,

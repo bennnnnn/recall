@@ -11,7 +11,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import declines, sympy_decline
 from app.modules.math.tools.block.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _verified_block_limit(

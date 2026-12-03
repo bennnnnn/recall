@@ -31,14 +31,14 @@ from app.modules.chemistry.shape_followup import (
     last_question_line,
     shape_followup_problem,
 )
-from app.services.graph_facts import GraphFactReader
 from app.services.solving import PhotoReading, SubjectAugmentation
+from app.services.stem.graph_facts import GraphFactReader
 from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
-    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
+    from app.services.stem.rounding_rule import Precision
     from app.services.subjects.registry import SubjectRequest
 
 
@@ -326,7 +326,7 @@ class ChemistrySubject:
         from app.modules.chemistry.questions import MORE_QUESTIONS_NOTE, asks_more_questions
         from app.modules.chemistry.reading import chemistry_text_for_solve
         from app.modules.chemistry.reply_policy import attach_chemistry_fence_hint
-        from app.services.question_parts import ONE_PART_NOTE
+        from app.services.stem.question_parts import ONE_PART_NOTE
 
         text = chemistry_text_for_solve(request.text)
         # A message of several questions, each verified on its own, is answered in parts.
@@ -375,7 +375,7 @@ class ChemistrySubject:
         self, verified: VerifiedSolveBlock, asked: int
     ) -> tuple[VerifiedSolveBlock, str] | None:
         from app.modules.chemistry.block import VerifiedChemistry
-        from app.services.question_parts import ONE_PART_NOTE
+        from app.services.stem.question_parts import ONE_PART_NOTE
 
         if not isinstance(verified, VerifiedChemistry):
             return None

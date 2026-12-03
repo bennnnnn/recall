@@ -13,10 +13,10 @@ import re
 from dataclasses import dataclass
 
 from app.modules.math.function_names import MATH_FUNCTION_NAMES
-from app.services.glyphs import OPERATOR_GLYPHS
-from app.services.number_text import FRACTION_OR_DECIMAL
-from app.services.script_runs import fold_superscript_runs
-from app.services.student_claim import CLAIM_LEAD
+from app.services.stem.student_claim import CLAIM_LEAD
+from app.services.text.glyphs import OPERATOR_GLYPHS
+from app.services.text.number_text import FRACTION_OR_DECIMAL
+from app.services.text.script_runs import fold_superscript_runs
 
 _MAX_TEXT = 1000
 _MAX_LINES = 12
@@ -92,8 +92,8 @@ _HINT_CUES: tuple[str, ...] = (
     "i want to finish",
 )
 
-# The operators are the shared table (services/glyphs.py) and raised powers the shared
-# reading (services/script_runs.py); the rest are this reader's.
+# The operators are the shared table (services/text/glyphs.py) and raised powers the shared
+# reading (services/text/script_runs.py); the rest are this reader's.
 _UNICODE = (
     ("\u2019", "'"),
     *OPERATOR_GLYPHS.items(),

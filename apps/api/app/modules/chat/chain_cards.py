@@ -48,8 +48,8 @@ from app.modules.chat.working_chain import (
 from app.modules.chat.working_claims import Claim
 from app.modules.chat.working_numbers import shown_like, shown_number
 from app.modules.chat.working_units import quantity_unit, unit_after
-from app.services.md_fence_scan import iter_fences
-from app.services.rounding_rule import RULE, Precision, number_latex, without_form
+from app.services.stem.rounding_rule import RULE, Precision, number_latex, without_form
+from app.services.text.md_fence_scan import iter_fences
 
 # The fences whose text is a picture's data, not lines the student reads: the app's
 # pictures, a Mermaid chart's source and a described drawing.

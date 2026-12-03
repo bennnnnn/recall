@@ -53,8 +53,8 @@ from app.modules.math.tool_check import (
     written_expressions,
     written_relations,
 )
-from app.services.graph_facts import GraphFactReader, GraphFacts
 from app.services.solving import SolveServiceError
+from app.services.stem.graph_facts import GraphFactReader, GraphFacts
 
 # Where a formula written after "=" ends: a clause's punctuation or a word of English.
 _ENDS = frozenset(

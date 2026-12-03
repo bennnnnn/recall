@@ -327,7 +327,7 @@ def earlier_user_lines(recent: Sequence[Any], content: str) -> tuple[str, ...]:
     The money turn and the pool's read of its requests take this one list, so the reading
     the pool made is the one the turn asks."""
     from app.services.problem_followup import message_role_content
-    from app.services.text_normalize import collapse_ws
+    from app.services.text.text_normalize import collapse_ws
 
     rows = list(recent)
     own = collapse_ws(content)

@@ -15,7 +15,7 @@ from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
 from app.modules.physics.scene_drawing.vectors import described_vectors
 from app.modules.physics.schemas import SimulationBlockSpec
-from app.services.question_parts import statement_before_parts
+from app.services.stem.question_parts import statement_before_parts
 
 
 def scene_fences(

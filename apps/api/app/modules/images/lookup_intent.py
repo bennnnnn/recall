@@ -29,7 +29,7 @@ from app.modules.images.lookup_intent_words import (
     LOOKUP_NON_IMAGE_WORDS,
 )
 from app.modules.images.unnamed_subjects import is_count_only
-from app.services.text_normalize import fold_token
+from app.services.text.text_normalize import fold_token
 
 _ARTICLES = frozenset({"a", "an", "the"})
 _POSSESSIVES = frozenset({"my", "your", "our", "his", "her", "their", "its"})

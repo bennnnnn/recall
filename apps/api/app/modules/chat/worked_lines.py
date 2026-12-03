@@ -13,7 +13,7 @@ words are read off the line by where they stand, never by what they say:
 - words in brackets at the line's end ("(always true for positive length)").
 
 The maths is drawn as maths and the words beside it as the line's note
-(``services.workout.math_line``). A line holding ``$…$`` of its own is a sentence with its
+(``services.stem.workout.math_line``). A line holding ``$…$`` of its own is a sentence with its
 maths marked, and is shown as one (``worked_prose.prose_maths``).
 """
 

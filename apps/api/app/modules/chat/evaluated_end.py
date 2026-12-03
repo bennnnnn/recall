@@ -34,8 +34,8 @@ from app.modules.chat.tex_arithmetic import DISPLAY_MATH, INLINE_MATH, evaluate,
 from app.modules.chat.working_cards import only_headings, without_closing_headings
 from app.modules.chat.working_check import NAME, OPERATOR
 from app.modules.chat.written_numbers import WRITTEN_NUMBER
-from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import answer_header_and_value
+from app.services.stem.answer_check import Number, read_verified_value
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

@@ -16,9 +16,9 @@ from __future__ import annotations
 import re
 
 from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_heading, land_answer_card
-from app.services.md_fence_scan import iter_fences, line_fences
-from app.services.question_parts import PART_LETTER
-from app.services.workout import ANSWER
+from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.workout import ANSWER
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 # The Answer heading's grammar, one owner: a Markdown heading's hashes when it is one, the
 # bold word, a part's letter in brackets when the reply is in parts ("**Answer (a)**"), and

@@ -11,7 +11,7 @@ from typing import NamedTuple
 
 from app.modules.memory import is_sensitive_memory_text
 from app.modules.notifications.engagement_rules import EngagementKind
-from app.services.locale import normalize_locale_code
+from app.services.text.locale import normalize_locale_code
 
 
 class PushCopy(NamedTuple):
@@ -21,7 +21,7 @@ class PushCopy(NamedTuple):
     plain: str
 
 
-# Every app language (services/locale.py), each kind's title and its two bodies.
+# Every app language (services/text/locale.py), each kind's title and its two bodies.
 _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
     "en": {
         "answer_ready": PushCopy("Your answer is ready", "{detail}", "Open Recall to read it."),

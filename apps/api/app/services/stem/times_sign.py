@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.latex_groups import group_end
+from app.services.stem.latex_groups import group_end
 
 TIMES = r"\times"
 

@@ -18,7 +18,7 @@ from app.modules.physics.extractors.unit_patterns import LENGTH_UNIT_PATTERN
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.units import dimension_of
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _ELECTROSTATICS_CUES = (
     "electrostatic",

@@ -15,10 +15,10 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from app.core.timezone import resolve_timezone
-from app.services.calendar_dates import read_dates
-from app.services.number_text import count_word_pattern, number_word_value
-from app.services.school_rounding import money_amount
-from app.services.text_normalize import collapse_ws
+from app.services.stem.school_rounding import money_amount
+from app.services.text.number_text import count_word_pattern, number_word_value
+from app.services.text.text_normalize import collapse_ws
+from app.services.time.calendar_dates import read_dates
 
 _MAX_REQUEST_CHARS = 500
 _MULTIPLY = "\u00d7"

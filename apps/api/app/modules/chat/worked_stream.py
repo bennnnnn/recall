@@ -25,7 +25,7 @@ from app.modules.chat.worked_asks import fitted, plain_notes, worked_givens
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import RecordModel, assemble, read_language, read_record
 from app.modules.chat.worked_text import units_in_working
-from app.services.md_fence_scan import FenceMarker, read_fence_marker
+from app.services.text.md_fence_scan import FenceMarker, read_fence_marker
 
 logger = logging.getLogger(__name__)
 

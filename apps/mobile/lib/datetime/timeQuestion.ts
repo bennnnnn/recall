@@ -1,6 +1,6 @@
 /**
  * Time answers as the reply carries them. The server decides what a time
- * question is (`is_time_question` in apps/api/app/services/time_context.py)
+ * question is (`is_time_question` in apps/api/app/services/time/time_context.py)
  * and answers a local one with an empty ```clock fence; the phone only reads
  * the reply, never the user's words.
  */

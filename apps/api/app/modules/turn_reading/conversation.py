@@ -6,7 +6,7 @@ import re
 from collections.abc import Sequence
 
 from app.modules.turn_reading.routing import EMOJI
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 _GREETING = (
     r"(?:hi|hello|hey|heya|hiya|howdy|yo|greetings|hola"

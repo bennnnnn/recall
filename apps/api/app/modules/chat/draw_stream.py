@@ -16,7 +16,7 @@ from collections.abc import Callable
 
 from app.modules.chat.picture_talk import presents_only
 from app.modules.chat.transport.stream_accum import StreamAccum
-from app.services.md_fence_scan import (
+from app.services.text.md_fence_scan import (
     FenceMarker,
     iter_fences,
     may_become_fence_line,

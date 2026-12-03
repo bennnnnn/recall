@@ -26,9 +26,9 @@ from app.modules import todos as todos_service
 from app.modules.chat.remember_reply import without_remember_turn_claims
 from app.modules.chat.turn_deps import ChatTurnDeps
 from app.modules.chat.turn_prep import StreamContext
-from app.services.md_fence_scan import iter_fences, strip_closed_fences
 from app.services.prompt_safety import said_by_user
 from app.services.subject_scan import without_photo_reading
+from app.services.text.md_fence_scan import iter_fences, strip_closed_fences
 
 logger = logging.getLogger(__name__)
 

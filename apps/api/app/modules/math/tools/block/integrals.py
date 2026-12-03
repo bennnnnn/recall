@@ -13,7 +13,7 @@ from app.modules.math.solve.integral_steps import integral_trace
 from app.modules.math.solve.key_steps import KeyStep
 from app.modules.math.tools.calculus_outcome import infinite_integral_note, undefined_integral_note
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 
 def _integral(

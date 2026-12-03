@@ -40,7 +40,7 @@ from app.modules.todos import (
     reminder_page_key,
 )
 from app.repositories import push_tokens as push_repo
-from app.services.reminder_timing import OVERDUE_MAX_HOURS, reminder_title
+from app.services.time.reminder_timing import OVERDUE_MAX_HOURS, reminder_title
 
 logger = logging.getLogger(__name__)
 

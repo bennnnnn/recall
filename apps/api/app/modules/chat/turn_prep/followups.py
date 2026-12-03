@@ -21,8 +21,8 @@ from app.modules.chat.continuation_subject import (
     exchange_pairs,
 )
 from app.modules.chat.prompt.prompt_inject import conversation_turns
-from app.services.latex_markup import without_markup
 from app.services.problem_followup import changes_relatively, message_role_content
+from app.services.stem.latex_markup import without_markup
 from app.services.subjects.registry import SUBJECTS, SubjectName, subject_adapter
 
 

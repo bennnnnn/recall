@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.services.answer_fence import ANSWER_FENCE_LANGS
-from app.services.md_fence_scan import Fence, iter_fences
+from app.services.text.md_fence_scan import Fence, iter_fences
 
 
 @dataclass(frozen=True)

@@ -21,7 +21,7 @@ from app.modules.math.tools.school.single_draw_events import (
     one_die_event,
     two_dice_event,
 )
-from app.services.workout import math_line
+from app.services.stem.workout import math_line
 
 _CHANCE = re.compile(r"\b(?:probability|chance|likelihood)\b", re.IGNORECASE)
 _TWO_DICE = re.compile(

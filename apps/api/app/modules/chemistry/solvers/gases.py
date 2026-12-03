@@ -12,8 +12,8 @@ from app.modules.chemistry.solvers.constants import water_vapor_mmhg
 from app.modules.chemistry.solvers.display import carried, inp, num, verified
 from app.modules.chemistry.solvers.params import require
 from app.modules.chemistry.solvers.types import ChemistryResult
-from app.services.glyphs import TO_SUBSCRIPT
 from app.services.solving import SolveServiceError
+from app.services.text.glyphs import TO_SUBSCRIPT
 
 
 def _partial(name: str) -> str:

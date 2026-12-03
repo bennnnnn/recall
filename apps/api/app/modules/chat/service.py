@@ -34,8 +34,8 @@ from app.modules.conversation import service as conversation_service
 from app.modules.notifications.engagement_state import note_chat_read
 from app.repositories import usage as usage_repo
 from app.services import quota as quota_service
-from app.services import time_context as time_context_service
 from app.services.quota import utc_today
+from app.services.time import time_context as time_context_service
 
 logger = logging.getLogger(__name__)
 

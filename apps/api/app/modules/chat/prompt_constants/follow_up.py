@@ -8,7 +8,7 @@ message "step 2" and "b" belong to.
 
 from __future__ import annotations
 
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _QUOTE_CHARS = 200
 

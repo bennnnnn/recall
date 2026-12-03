@@ -3,8 +3,8 @@
 The reply policy is shared by heuristic and tool-result prompts.
 """
 
-from app.services.math_notation import MATH_NOTATION_CLARIFICATION_HINT
-from app.services.workout import MATH_WORKOUT_PROMPT_RULE
+from app.services.stem.math_notation import MATH_NOTATION_CLARIFICATION_HINT
+from app.services.stem.workout import MATH_WORKOUT_PROMPT_RULE
 
 MATH_REPLY_POLICY = (
     "Math reply policy for this request: "

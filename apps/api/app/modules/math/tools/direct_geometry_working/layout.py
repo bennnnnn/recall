@@ -8,7 +8,13 @@ from collections.abc import Callable, Mapping
 from fractions import Fraction
 
 from app.modules.math.schemas import GeometryRequest
-from app.services.workout import Workout, formula_heading, math_line, render_workout, solve_for_line
+from app.services.stem.workout import (
+    Workout,
+    formula_heading,
+    math_line,
+    render_workout,
+    solve_for_line,
+)
 
 # (what was asked, the verified figure's measures, the verified result) -> layout
 Working = Callable[[GeometryRequest, Mapping[str, object], str], str | None]

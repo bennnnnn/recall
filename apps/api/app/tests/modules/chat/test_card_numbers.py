@@ -11,7 +11,7 @@ import pytest
 
 from app.modules.chat.card_numbers import card_numbers
 from app.modules.chemistry.block import VerifiedChemistry
-from app.services.rounding_rule import Precision
+from app.services.stem.rounding_rule import Precision
 
 
 def _card(value: str, verified: str = "false") -> str:
@@ -107,7 +107,7 @@ def test_a_greek_name_is_read_and_its_number_follows_the_rule() -> None:
 def test_a_card_the_model_left_open_follows_the_rule_once_closed() -> None:
     """Review: an open card shipped "13.333333 m/s" where a closed one was 13.33. The pass
     runs after ``close_fences`` (the pass order test), so the closed card is the one read."""
-    from app.services.md_fence_scan import close_unclosed_fences
+    from app.services.text.md_fence_scan import close_unclosed_fences
 
     reply = "$v = 160 / 12$\n\n```answer\nv = 13.333333\\,\\mathrm{m/s}"
     shown = card_numbers(close_unclosed_fences(reply), Precision())

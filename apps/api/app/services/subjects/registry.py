@@ -34,7 +34,7 @@ An adapter has what the dispatcher and chat ask of every subject:
   from a model's setup, and the relations the question's values break (``SubjectFormal``),
   or None;
 - ``graph_facts``: its reader of a question's words for the graph a reply draws (a
-  particle's v(t) and s(t), ``services.graph_facts``), handed to maths' plot, or None;
+  particle's v(t) and s(t), ``services.stem.graph_facts``), handed to maths' plot, or None;
 - ``followups``: how it reads a line that goes back to its last problem
   (``SubjectFollowups``);
 - ``fence``: which verified blocks it finishes, how it holds a finished reply's fences to
@@ -71,9 +71,9 @@ from app.modules.physics.subject import PHYSICS_SUBJECT
 
 # What a subject read off a photo (``photo``).
 from app.services.formal.answer import FormalAnswer
-from app.services.graph_facts import GraphFactReader
 from app.services.solving import PhotoReading as PhotoReading
 from app.services.solving import SubjectName as SubjectName
+from app.services.stem.graph_facts import GraphFactReader
 from app.services.subjects.guard import GuardedMoney, GuardedSubject
 
 if TYPE_CHECKING:
@@ -85,8 +85,8 @@ if TYPE_CHECKING:
 
     # A money turn, from its prompt to its finalize; chat holds it for the turn.
     from app.modules.money.service import MoneyTurn as MoneyTurn
-    from app.services.rounding_rule import Precision
     from app.services.solving import SubjectAugmentation, VerifiedSolveBlock
+    from app.services.stem.rounding_rule import Precision
     from app.services.subject_hints import SubjectHints
 
 

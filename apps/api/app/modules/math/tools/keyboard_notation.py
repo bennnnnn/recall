@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.latex_groups import closed_group_end
+from app.services.stem.latex_groups import closed_group_end
 
 _SPAN_RE = re.compile(r"\$([^$]+)\$")
 
@@ -152,7 +152,7 @@ _BARE_LATEX_START = re.compile(r"^\s*\\(?:frac|dfrac|int|lim|sum|prod|binom|sqrt
 def keyboard_math_to_plain(text: str) -> str:
     """Each ``$…$`` span in the plain notation the extractors read."""
     from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
-    from app.services.symbolic_text import pin_closing_factorial
+    from app.services.stem.symbolic_text import pin_closing_factorial
 
     if "$" not in text and _BARE_LATEX_START.match(text):
         return normalize_latex_to_sympy(_template_to_words(text)).strip()

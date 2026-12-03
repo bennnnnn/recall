@@ -19,7 +19,7 @@ from app.modules.chemistry.solvers import constants
 from app.modules.chemistry.solvers.formula import CHEMISTRY_NOTATION, solve_formula_law
 from app.modules.chemistry.solvers.types import format_constant, format_number
 from app.services.law_binding.expression import parse
-from app.services.units import constant
+from app.services.stem.units import constant
 
 
 @pytest.mark.parametrize(

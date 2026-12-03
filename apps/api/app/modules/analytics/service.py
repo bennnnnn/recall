@@ -6,7 +6,7 @@ from app.models import model_catalog
 from app.models.orm import ProductEvent
 from app.models.schemas import ProductEventBatchIn, ProductEventIn
 from app.repositories import product_events as product_events_repo
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 # The phone sends the two chat events for a sample of turns and says which share
 # (code-health audit NET-15): a count divided by its rate is the whole.

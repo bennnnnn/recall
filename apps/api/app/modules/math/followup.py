@@ -10,8 +10,8 @@ from app.modules.math.response_intent import (
 )
 from app.modules.math.tools.prompt import needs_symbolic_math
 from app.services.answer_fence import answer_fence_value
-from app.services.number_text import FRACTION_OR_DECIMAL
-from app.services.student_claim import CHECK, CLAIM_LEAD
+from app.services.stem.student_claim import CHECK, CLAIM_LEAD
+from app.services.text.number_text import FRACTION_OR_DECIMAL
 
 MATH_FOLLOWUP_HINT = (
     "Read the short request as about the math exchange just before it. Give only "
@@ -263,7 +263,7 @@ def restated_math_problem(
     return problem
 
 
-# The claim's lead-in and check are the shared grammar (``services/student_claim``).
+# The claim's lead-in and check are the shared grammar (``services/stem/student_claim``).
 _CLAIM_LEAD = re.compile(
     r"^(?:(?:can|could)\s+you\s+|please\s+)?"
     r"(?:(?:check|verify|mark)\s+(?:my|this|the)\s+(?:answer|solution|result|work)\s*[:,-]?\s*"

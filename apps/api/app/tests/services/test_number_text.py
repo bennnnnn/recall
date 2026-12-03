@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from app.services.number_text import (
+from app.services.text.number_text import (
     DECIMAL_LITERAL,
     FRACTION_OR_DECIMAL,
     SIGNED_DECIMAL,

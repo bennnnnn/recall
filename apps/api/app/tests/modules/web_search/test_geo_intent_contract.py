@@ -23,7 +23,7 @@ from app.modules.web_search.geo_intent import (
     is_local_weather_query,
     is_proximity_query,
 )
-from app.services.time_context import is_location_question
+from app.services.time.time_context import is_location_question
 
 FIXTURE = Path(__file__).resolve().parents[6] / "docs" / "fixtures" / "geo_intent_cases.json"
 CONTRACT: dict[str, Any] = json.loads(FIXTURE.read_text())

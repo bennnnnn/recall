@@ -44,15 +44,15 @@ from app.modules.physics.scene_drawing.contract import (
 )
 from app.modules.physics.scene_drawing.values import states_quantities
 from app.modules.turn_reading.see_request import asks_to_see
-from app.services.graph_facts import GraphFactReader, GraphFacts
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedPhysicsBlock
+from app.services.stem.graph_facts import GraphFactReader, GraphFacts
 from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
     from app.services.formal.answer import FormalAnswer
-    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
+    from app.services.stem.rounding_rule import Precision
     from app.services.subjects.registry import SubjectRequest
 
 
@@ -317,7 +317,7 @@ _SCENE_AND_GRAPH = frozenset({"simulation", "graph"})
 
 def _picture_kinds(text: str) -> set[str]:
     """The kinds of the server's pictures ``text`` holds: "simulation", "graph", "geometry"."""
-    from app.services.md_fence_scan import iter_fences
+    from app.services.text.md_fence_scan import iter_fences
 
     return {
         fence.lang for fence in iter_fences(text) if fence.closed and fence.lang in _PICTURE_LANGS

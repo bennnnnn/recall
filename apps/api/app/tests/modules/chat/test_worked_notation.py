@@ -16,7 +16,7 @@ from app.modules.chat.worked_asks import fitted
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import Answer, Given, assemble, read_record
 from app.modules.chat.worked_text import is_word_symbol, tidy_symbol, tidy_tex
-from app.services.workout import SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import SELF_CHECK_PROMPT_RULE
 
 PHYSICS = WorkedLayout(law_heading=True)
 

@@ -21,8 +21,8 @@ from typing import Literal
 from uuid import UUID
 
 from app.models.orm import User
-from app.services import time_context as time_context_service
-from app.services.reminder_timing import in_quiet_hours
+from app.services.time import time_context as time_context_service
+from app.services.time.reminder_timing import in_quiet_hours
 
 EngagementKind = Literal["answer_ready", "lesson", "follow_up", "pick_up"]
 NudgeKind = Literal["lesson", "follow_up", "pick_up"]

@@ -21,7 +21,7 @@ from app.services.answer_fence import (
     UNCHECKED_ANSWER_MARKER,
     VERIFIED_ANSWER_MARKER,
 )
-from app.services.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences
 
 _WHY_QUESTION = re.compile(r"\b(?:why|explain)\b", re.IGNORECASE)
 _BARE_NUMBER_LINE = re.compile(r"\d+(?:\.\d+)?")

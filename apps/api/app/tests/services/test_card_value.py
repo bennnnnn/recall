@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 
 from app.services.answer_fence import verified_answer_body, verified_answer_fence
-from app.services.card_value import final_answer_only, split_working
+from app.services.stem.card_value import final_answer_only, split_working
 
 # The phone reads cards with the same rule (lib/answerNotation.ts).
 _CASES: list[dict[str, Any]] = json.loads(

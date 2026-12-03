@@ -19,7 +19,7 @@ from app.modules.math.schemas.teaching import (
     RoundingSpec,
     TenFrameSpec,
 )
-from app.services.school_rounding import format_places
+from app.services.stem.school_rounding import format_places
 
 _WHOLE_PLACES = (
     "ones",

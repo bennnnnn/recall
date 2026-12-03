@@ -12,7 +12,7 @@ from app.modules.notifications.engagement_copy import (
     engagement_text,
     shows_on_lock_screen,
 )
-from app.services.locale import LOCALE_NAMES
+from app.services.text.locale import LOCALE_NAMES
 
 KINDS = ("answer_ready", "pick_up", "follow_up", "lesson")
 

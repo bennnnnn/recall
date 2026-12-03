@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.md_fence_scan import line_fences
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.md_fence_scan import line_fences
+from app.services.text.text_normalize import straighten_apostrophes
 
 # First person, done or about to be: "I've set", "I have added", "I'll remind", "I'm setting".
 _DOES_IT = re.compile(

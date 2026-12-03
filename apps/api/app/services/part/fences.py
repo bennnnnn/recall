@@ -16,8 +16,8 @@ import unicodedata
 from collections.abc import Iterable, Sequence
 
 from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_fence_value
-from app.services.card_value import final_answer_only
-from app.services.md_fence_scan import Fence, iter_fences
+from app.services.stem.card_value import final_answer_only
+from app.services.text.md_fence_scan import Fence, iter_fences
 
 # Fences that state a result or draw one; a part's cards may add their own (a molecule).
 RESULT_FENCE_LANGS = frozenset({*ANSWER_FENCE_LANGS, "graph", "simulation", "geometry"})

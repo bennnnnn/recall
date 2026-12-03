@@ -25,7 +25,7 @@ from app.modules.physics.extractors.unit_patterns import NUMBER
 from app.modules.physics.optic_elements import diverging_element
 from app.modules.physics.schemas import PhysicsIntent
 from app.services.law_binding.ask import ASK_VERBS
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _OPTICS_CUES = (
     "focal length",

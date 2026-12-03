@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
+from app.services.stem.units import CELSIUS_OFFSET_K, get_unit_registry
 
 
 def test_the_celsius_offset_is_the_kelvin_reading_of_zero_celsius() -> None:

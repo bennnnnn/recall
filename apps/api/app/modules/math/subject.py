@@ -32,15 +32,15 @@ from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentat
 from app.modules.math.tools.prompt import needs_symbolic_math as needs_symbolic_math
 from app.modules.turn_reading.continued_problem import adds_to_problem
 from app.modules.turn_reading.see_request import asks_to_see
-from app.services.graph_facts import GraphFactReader
 from app.services.solving import PhotoReading, SubjectAugmentation, VerifiedMathBlock
+from app.services.stem.graph_facts import GraphFactReader
 from app.services.subject_hints import SubjectHints
 
 if TYPE_CHECKING:
     from app.core.config import Settings
     from app.services.formal.answer import FormalAnswer
-    from app.services.rounding_rule import Precision
     from app.services.solving import VerifiedSolveBlock
+    from app.services.stem.rounding_rule import Precision
     from app.services.subjects.registry import SubjectRequest
 
 

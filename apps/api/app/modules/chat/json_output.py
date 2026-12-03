@@ -19,7 +19,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.gateways.model_output import CURLY_QUOTES, TRAILING_COMMA
-from app.services.md_fence_scan import iter_closed_fences, read_fence_marker
+from app.services.text.md_fence_scan import iter_closed_fences, read_fence_marker
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

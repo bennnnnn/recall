@@ -67,7 +67,7 @@ The full path, with file:line for every step, is in Appendix A. In short:
 3. **The physics gate** `needs_physics` (`extract.py:114-175`): 294 phrase cues, 100 regexes
    (`registry.py:192-251`), and "some catalog law binds". It doesn't ask its own extractors.
 4. **Request preflight** (`request.py:355-377`):
-   - `fold_scientific` (`app/services/number_text.py:153`);
+   - `fold_scientific` (`app/services/text/number_text.py:153`);
    - `main_question` and `claims` stripping;
    - `has_unread_quantity`, the only "unread means decline" rule;
    - collision and projectile parsing.
@@ -107,7 +107,7 @@ wrong verified number:**
 | D5 | `reflection_angle` from the word "reflected" | `extractors/optics.py:124` (after `_BETWEEN_RAYS_RE`, `:65-68`, misses) | the ask is the angle of reflection | 40° for 80° (g8-153) |
 | D6 | the final velocity for any "speed" or "velocity" | `extractors/suvat.py:97-111` (`_PHRASE_OP`) | the ask is not an average | 10 for 5 (g7-034, g7-157); 30 for 20 (probe 2) |
 | D7 | magnitudes for velocities with compass words | `suvat.py:215`; `motion.py:126` reads only rest | directions agree | 3.17 for 4.83 (g8-156), 2 for 6 (g7-159) |
-| D16 | an unread mantissa | `app/services/number_text.py:153` (`_SCIENTIFIC` folds only "× 10^n") | the number before "×" was read | 790.4 Pa for 103,360 (g8-155); 25.8 Pa for 500 (g7-158); 76.3 m/s for 20 (probe 1) |
+| D16 | an unread mantissa | `app/services/text/number_text.py:153` (`_SCIENTIFIC` folds only "× 10^n") | the number before "×" was read | 790.4 Pa for 103,360 (g8-155); 25.8 Pa for 500 (g7-158); 76.3 m/s for 20 (probe 1) |
 | D17 | a stated equivalence read as a given | `accounting.py:8-9` (a different-kind leftover is a "distractor") | the law actually uses what was stated | 14.7 W for 4414 W (g7-069); 44.3 m/s for 8.33 (probe 7) |
 
 **The other twelve fills are read from the question's words, or are physically harmless:**
@@ -159,7 +159,7 @@ There were no harness errors.
 
 | # | mechanism | file:line | probes in `test_reading_completeness.py` |
 |---|---|---|---|
-| U1 | **An operator on a number is never read or refused.** The mantissa before "×" is dropped. "Half of 20 m" passes because number words are refused only beside a unit | `app/services/number_text.py:153`; `spelled.py:60-75` | `1` (76.3 m/s for 20), `1b` (15.7 L for 5.33), `3` (2.02 s for 1.43), `3b` (4 m/s² for 2) |
+| U1 | **An operator on a number is never read or refused.** The mantissa before "×" is dropped. "Half of 20 m" passes because number words are refused only beside a unit | `app/services/text/number_text.py:153`; `spelled.py:60-75` | `1` (76.3 m/s for 20), `1b` (15.7 L for 5.33), `3` (2.02 s for 1.43), `3b` (4 m/s² for 2) |
 | U2 | **Qualifiers in the ask are unread** ("average", "initial") | `extractors/suvat.py:97-111`; the kinematics and collision asks | `2` (30 m/s for 20), `11` (1.75 for 4) |
 | U3 | **Negation is unread** | no reader | `4` ("thrown, not dropped": 3.03 s; must decline) |
 | U4 | **Defaults fill a missing value**: v₀ = 0, a single value as the whole change, a named part without a value left out | `kinematics.py:217`; `extractors/stated_change.py:102-103` | `5` (24.3 m/s), `5b` (10 V), `5c` (1.05 mA) |
@@ -441,7 +441,7 @@ All paths are relative to `apps/api/app/`. Sizes come from `wc -l`.
    cue or law covers falls to maths.
 4. **Request preflight: `extract.py:212 read_physics_request` → `request.py:356 prepare_physics_request`.**
    - `without_markup`; `_named_symbol_request`.
-   - **`fold_scientific`** (`services/number_text.py:153 _SCIENTIFIC`, `:191`): folds
+   - **`fold_scientific`** (`services/text/number_text.py:153 _SCIENTIFIC`, `:191`): folds
      `a × 10^n` and `10^n`. A mantissa then "×" then a bare number ("1.36 × 104") **is not folded
      and not refused**: "1.36 ×" is dropped as prose, and 104 becomes a given.
    - `normalize_symbolic_request`; `main_question` (`bodies.py`, which drops a side question about
@@ -1082,7 +1082,7 @@ gets no verdict.
 
 | # | mechanism (file:line) | what it costs | probe(s) |
 |---|---|---|---|
-| U1 | **An operator on a number is never read or refused.** `fold_scientific` folds only "× 10^n" (`services/number_text.py:153`, `_SCIENTIFIC`). A mantissa and "×" before anything else are dropped, so "1.5 × 103 kg" becomes 103 kg and "2 × 5 kg" becomes 5 kg. `has_unread_quantity` (`physics/spelled.py:60-75`) refuses a number word only *beside a unit*; "half of 20 m" passes and 20 m is read | lost superscripts 118/234; half-of 836; products 624 | `test_unread_1_lost_superscript_mass` (76.3 m/s for 20), `1b` (15.7 L for 5.33), `3_half_of_a_height` (2.02 s for 1.43), `3b_a_product_given` (4 m/s² for 2) |
+| U1 | **An operator on a number is never read or refused.** `fold_scientific` folds only "× 10^n" (`services/text/number_text.py:153`, `_SCIENTIFIC`). A mantissa and "×" before anything else are dropped, so "1.5 × 103 kg" becomes 103 kg and "2 × 5 kg" becomes 5 kg. `has_unread_quantity` (`physics/spelled.py:60-75`) refuses a number word only *beside a unit*; "half of 20 m" passes and 20 m is read | lost superscripts 118/234; half-of 836; products 624 | `test_unread_1_lost_superscript_mass` (76.3 m/s for 20), `1b` (15.7 L for 5.33), `3_half_of_a_height` (2.02 s for 1.43), `3b_a_product_given` (4 m/s² for 2) |
 | U2 | **Qualifiers in the ask are unread.** `_PHRASE_OP` maps speed/velocity to `suvat_velocity` (`extractors/suvat.py:97-111`); "average", "minimum" and "initial" are never read there, nor by the kinematics or collision asks | average 25/26; initial/final 2; minimum 691 | `test_unread_2_average_speed_is_the_final_speed` (30 m/s for 20), `11_initial_velocity_of_a_collision` (1.75 for 4) |
 | U3 | **Negation is unread.** No reader looks for "not" | 411/426 | `test_unread_4_thrown_not_dropped` (3.03 s; should decline) |
 | U4 | **Defaults fill a missing value.** v0 = 0.0 when no speed is found (`extractors/kinematics.py:217`), even for "thrown straight down". One value alone is the whole change (`extractors/stated_change.py:102-103`), so "falls to 500 mA" fell from 0. A named part with no value (a galvanometer) is left out of the circuit | 61 removed-given cases (inductor 12, kinematics 11, circuits 9…) | `test_unread_5_thrown_down_with_no_speed` (24.3 m/s), `5b_one_current_is_the_whole_change` (10 V), `5c_a_named_part_without_a_value` (1.05 mA) |

@@ -15,7 +15,7 @@ from app.core.readings import reading
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import is_writing_deliverable_request
 from app.services.problem_followup import adjacent_problem, message_role_content
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 _MAX_CHARS = 80
 _POLITE_PREFIXES = ("please ", "can you ", "could you ", "would you ", "will you ")

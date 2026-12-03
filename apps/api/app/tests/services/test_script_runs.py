@@ -20,10 +20,10 @@ import pytest
 from app.modules.math.match.bare_expression import read_bare_expression
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tool_check import _normalize as tool_check_normalize
-from app.services.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
-from app.services.number_text import fold_scientific
 from app.services.solving import SolveServiceError
-from app.services.symbolic_text import normalize_symbolic_request
+from app.services.stem.symbolic_text import normalize_symbolic_request
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS, SUPERSCRIPT_GLYPHS
+from app.services.text.number_text import fold_scientific
 
 FIXTURE = Path(__file__).resolve().parents[5] / "docs" / "fixtures" / "script_glyphs.json"
 # What a script may raise or lower: a digit, a Latin letter, a sign or a round bracket.

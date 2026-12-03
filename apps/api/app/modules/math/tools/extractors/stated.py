@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import FRACTION_OR_DECIMAL, SIGNED_DECIMAL_SCI
+from app.services.text.number_text import FRACTION_OR_DECIMAL, SIGNED_DECIMAL_SCI
 
 _LONE_LETTER = re.compile(r"\s*[A-Za-z]\s*")
 _PLAIN_NUMBER = re.compile(rf"\s*(?:\u2212\s*)?(?:{FRACTION_OR_DECIMAL}|{SIGNED_DECIMAL_SCI})\s*")

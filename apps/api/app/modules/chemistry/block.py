@@ -10,7 +10,7 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers import ChemistryResult, solve_chemistry
 from app.modules.chemistry.solvers.display import verified
 from app.services.solving import ImpossibleProblemError, SolveServiceError, VerifiedSolveBlock
-from app.services.workout import WORKOUT_PROMPT_RULE, formula_heading, method_heading
+from app.services.stem.workout import WORKOUT_PROMPT_RULE, formula_heading, method_heading
 
 logger = logging.getLogger(__name__)
 

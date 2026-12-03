@@ -15,8 +15,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
-from app.services.number_text import DECIMAL
-from app.services.text_normalize import collapse_ws
+from app.services.text.number_text import DECIMAL
+from app.services.text.text_normalize import collapse_ws
 
 _NUMBER = re.compile(rf"[-+\u2212]?{DECIMAL}")
 # A setup left open on a list of numbers: "sides 5, 4,", "sides 5, 4 and", "3 by".

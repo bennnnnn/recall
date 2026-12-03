@@ -3,7 +3,7 @@ import cases from "../../../../docs/fixtures/answer_card_cases.json";
 import { splitAnswerNotation } from "@/lib/answerNotation";
 import { finalAnswerOnly, splitWorking } from "@/lib/cardValue";
 
-// The server writes cards with the same rule (apps/api/app/services/card_value.py).
+// The server writes cards with the same rule (apps/api/app/services/stem/card_value.py).
 describe("answer card value", () => {
   it.each(cases.map((c) => [c.name, c] as const))("%s", (_name, c) => {
     expect(splitWorking(c.value)).toEqual({ working: c.working, answer: c.answer });

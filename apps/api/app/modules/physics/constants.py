@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 
-from app.services.units import constant
+from app.services.stem.units import constant
 
 SPEED_OF_LIGHT = constant("speed_of_light")  # c, m/s
 ELEMENTARY_CHARGE = constant("elementary_charge")  # e, C

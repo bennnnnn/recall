@@ -31,9 +31,6 @@ _LAYER_OF = {
     "services.subjects": 2,
     "modules.turn_reading": 0,
 }
-# A composition root wires every module together (test_outside_modules.py); the model
-# tools are registered in ``process_bootstrap``, outside ``services``.
-_ROOTS: frozenset[str] = frozenset()
 
 # Upward imports, each with why it stays. Take one off when its import goes.
 _UPWARD = {
@@ -70,7 +67,7 @@ def _edges() -> set[tuple[str, str]]:
     edges: set[tuple[str, str]] = set()
     for source, targets in _import_graph(_module_imports(load_time=False, runtime=True)).items():
         start = _component(source)
-        if start is None or source in _ROOTS:
+        if start is None:
             continue
         for target in targets:
             end = _component(target)

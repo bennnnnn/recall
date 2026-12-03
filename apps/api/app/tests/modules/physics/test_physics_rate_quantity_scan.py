@@ -5,7 +5,7 @@ from unittest.mock import patch
 import pytest
 
 from app.modules.physics.extractors.rates import extract_rate_intent
-from app.services.unit_text import unit_after_quantity
+from app.services.stem.unit_text import unit_after_quantity
 
 
 @pytest.mark.parametrize("digits", [100, 10000])

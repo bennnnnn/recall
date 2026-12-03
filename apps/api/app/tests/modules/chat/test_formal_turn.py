@@ -552,7 +552,7 @@ def test_a_last_card_left_open_is_held_to_the_server_s_value() -> None:
     card with no closer, which the closer then closes. That card is held like any other
     (review of #2592), and the closer still finds it open to close."""
     from app.modules.chat.formal_cards import held_to_server
-    from app.services.md_fence_scan import close_unclosed_fences
+    from app.services.text.md_fence_scan import close_unclosed_fences
 
     reply = (
         "Kicked at 18 m/s at 35°, $R = 32.4\\ \\text{m}$.\n\n**Answer**\n\n"

@@ -15,8 +15,8 @@ from app.modules.math.match.arithmetic import (
     _unambiguous_single_slash,
     times_between_numbers,
 )
-from app.services.text_match import word_index
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_match import word_index
+from app.services.text.text_normalize import collapse_ws
 
 _MAX = 1000
 

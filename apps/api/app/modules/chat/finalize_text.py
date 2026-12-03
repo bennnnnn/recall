@@ -31,8 +31,8 @@ from app.modules.chat.prose_normalizer import (
 from app.modules.chat.quiz_cards import repair_quiz_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
 from app.modules.images.answer_photo import strip_photo_fences
-from app.services.md_fence_scan import close_unclosed_fences, iter_fences
-from app.services.time_context import correct_weekday_dates, format_shown_clock_answer
+from app.services.text.md_fence_scan import close_unclosed_fences, iter_fences
+from app.services.time.time_context import correct_weekday_dates, format_shown_clock_answer
 
 if TYPE_CHECKING:
     from app.gateways.web_search_gateway import WebSearchHit

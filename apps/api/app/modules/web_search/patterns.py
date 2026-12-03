@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from app.modules.web_search.weather import is_weather_request as is_weather_request
-from app.services.text_normalize import collapse_ws as collapse_ws
+from app.services.text.text_normalize import collapse_ws as collapse_ws
 
 _NEWS = re.compile(
     r"\b("

@@ -42,7 +42,7 @@ from app.modules.physics.solvers.si import PARAM_SI_DIMENSIONS, to_si
 from app.services.law_binding.leaf_units import LeafUnits
 from app.services.law_binding.symbols import plain_symbol
 from app.services.solving import SolveServiceError
-from app.services.units import get_unit_registry
+from app.services.stem.units import get_unit_registry
 
 # The constants a law writes by symbol, with their units; a number under one of these
 # symbols is the constant only when its value is.

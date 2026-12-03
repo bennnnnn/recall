@@ -13,8 +13,8 @@ from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.models.orm import User
-from app.services import time_context as time_context_service
-from app.services.locale import normalize_locale_code
+from app.services.text.locale import normalize_locale_code
+from app.services.time import time_context as time_context_service
 
 DEFAULT_REMINDER_LEAD_MINUTES = 10
 MAX_REMINDER_LEAD_MINUTES = 60

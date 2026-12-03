@@ -29,7 +29,7 @@ from typing import Literal
 from app.modules.chemistry.extractors.parsing import asked_quantity
 from app.modules.chemistry.extractors.stoichiometry import YIELD_ASK
 from app.modules.chemistry.species_words import substance_mentions, with_formulas
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 
 Role = Literal["made", "used"] | None
 

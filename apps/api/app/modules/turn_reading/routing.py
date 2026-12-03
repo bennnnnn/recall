@@ -6,9 +6,9 @@ from __future__ import annotations
 import re
 
 from app.modules.turn_reading.lesson_flow import lesson_step
-from app.services import time_context as time_context_service
-from app.services.md_fence_scan import without_fences
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.md_fence_scan import without_fences
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.time import time_context as time_context_service
 
 # Patterns assume input was passed through ``collapse_ws`` (single spaces only).
 # A question about the user as a whole, read as a small grammar rather than a phrase list:

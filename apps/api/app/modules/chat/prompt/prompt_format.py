@@ -112,9 +112,9 @@ from app.modules.turn_reading.visuals import is_image_generation_mention
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
 from app.modules.turn_reading.writing import draft_followup
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.day_planning import is_day_planning_question, is_day_reflection_question
-from app.services.draft_fences import has_draft
 from app.services.solving import SubjectName
+from app.services.text.draft_fences import has_draft
+from app.services.time.day_planning import is_day_planning_question, is_day_reflection_question
 
 
 def _layout_format_hint(query_text: str | None, *, picks: bool = False) -> str | None:

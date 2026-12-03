@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 # "Draw it", "graph this", "can you plot that please": a request to see the subject.
 _SEE_VERBS = ("graph", "plot", "sketch", "draw", "visualize", "visualise", "chart")

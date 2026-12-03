@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from app.modules.chemistry.species_facts import named_species
-from app.services.question_parts import labelled_part_texts, labelled_parts
+from app.services.stem.question_parts import labelled_part_texts, labelled_parts
 
 # A sentence ends at "?" or "!", or at a full stop before a capital ("… 0.010 M HCl. What …");
 # a decimal point ("0.010") ends nothing.

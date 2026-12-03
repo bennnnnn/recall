@@ -24,7 +24,7 @@ from collections.abc import Iterable, Sequence
 
 from app.modules.memory.text import is_memory_candidate
 from app.modules.memory.writes_repository import MemoryFactWrite
-from app.services.text_normalize import straighten_apostrophes
+from app.services.text.text_normalize import straighten_apostrophes
 
 # Verbs that ask for work on something the message hands over or names.
 _TASK_VERBS = frozenset({

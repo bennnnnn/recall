@@ -14,7 +14,7 @@ import math
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
 from app.services.solving import SolveServiceError
-from app.services.times_sign import times
+from app.services.stem.times_sign import times
 
 _RATE_OPERATIONS = {"average_speed", "rate_speed", "rate_distance", "rate_time"}
 
@@ -62,7 +62,7 @@ def _short_spelling(expression: str) -> str | None:
 def _in_si(value: float, unit: str, si: str) -> tuple[float, str]:
     """The value in the SI unit ``si``; a unit Pint cannot read is refused."""
     from app.modules.physics.givens import unit_expression
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     ureg = get_unit_registry()
     try:

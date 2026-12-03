@@ -21,7 +21,7 @@ import unicodedata
 from dataclasses import dataclass
 from fractions import Fraction
 
-from app.services.number_text import count_word_pattern, number_word_value
+from app.services.text.number_text import count_word_pattern, number_word_value
 
 # The denominators English names: "a third", "three quarters", "one eighth".
 _DENOMINATOR_WORDS: dict[str, int] = {

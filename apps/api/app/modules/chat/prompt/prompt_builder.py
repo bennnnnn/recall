@@ -46,7 +46,6 @@ from app.modules.conversation import history_rag as chat_history_rag_service
 from app.modules.memory.switch import memory_switch_on
 from app.modules.turn_reading.plan import TurnPlan
 from app.modules.turn_reading.turn import is_homework
-from app.services import time_context as time_context_service
 from app.services.solving import VerifiedSolveBlock
 from app.services.subjects.dispatch import (
     SubjectName,
@@ -54,6 +53,7 @@ from app.services.subjects.dispatch import (
     read_subject,
 )
 from app.services.subjects.registry import SUBJECTS, MathImageExtract, subject_adapter
+from app.services.time import time_context as time_context_service
 
 if TYPE_CHECKING:
     from app.modules.memory import ChatMemoryDone, MemoryScope

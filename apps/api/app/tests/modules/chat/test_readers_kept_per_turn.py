@@ -10,8 +10,8 @@ import pytest
 
 from app.core.readings import begin_turn
 from app.modules.turn_reading import chart, writing_kind
-from app.services.diagram_kinds import names_diagram_kind
-from app.services.text_normalize import collapse_ws
+from app.services.stem.diagram_kinds import names_diagram_kind
+from app.services.text.text_normalize import collapse_ws
 
 _ESSAY = "Here is my essay about trade routes.  " * 800 + "Rewrite it as an email to my boss."
 

@@ -13,8 +13,8 @@ from app.modules.chemistry.solvers.types import (
     format_molar_mass,
     format_number,
 )
-from app.services.school_rounding import round_places
-from app.services.units import CELSIUS_OFFSET_K
+from app.services.stem.school_rounding import round_places
+from app.services.stem.units import CELSIUS_OFFSET_K
 
 
 def verified(

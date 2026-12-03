@@ -13,9 +13,9 @@ from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import _exactly_n_numbers
-from app.services.number_text import DECIMAL_LITERAL, finite_match_value
-from app.services.text_match import word_index
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import DECIMAL_LITERAL, finite_match_value
+from app.services.text.text_match import word_index
 
 
 def _linear_abc(cleaned: str) -> tuple[float, float, float] | None:

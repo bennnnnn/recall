@@ -19,7 +19,7 @@ import re
 from app.modules.math.function_names import MATH_FUNCTION_NAMES, TRIG, function_name_alternation
 from app.modules.math.schemas import MathIntent, declined_reading
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.number_text import SIGNED_DECIMAL
 
 _DEGREE_TRIG_CALL = re.compile(
     rf"(?<![A-Za-z])(?P<name>{function_name_alternation(TRIG)})"

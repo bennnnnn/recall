@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import DECIMAL_LITERAL
-from app.services.unit_text import LENGTH_UNITS, unit_after_quantity
+from app.services.stem.unit_text import LENGTH_UNITS, unit_after_quantity
+from app.services.text.number_text import DECIMAL_LITERAL
 
 
 def normalize_leading_decimals(cleaned: str) -> str:

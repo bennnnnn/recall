@@ -18,8 +18,8 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import fraction_tex
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.school._parse import count_value
-from app.services.number_text import count_word_pattern
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
+from app.services.text.number_text import count_word_pattern
 
 _COUNT = r"(?:\d{1,3}|" + count_word_pattern() + ")"
 _COLOUR = r"(?:red|blue|green|yellow|white|black|orange|purple|pink|brown|gr[ae]y)"

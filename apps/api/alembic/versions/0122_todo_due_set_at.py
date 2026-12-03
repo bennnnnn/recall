@@ -3,7 +3,7 @@
 Revision ID: 0122_todo_due_set_at
 Revises: 0121_emoji_use
 
-A to-do's reminder instant (``services/reminder_timing.reminder_at``) reads when its time
+A to-do's reminder instant (``services/time/reminder_timing.reminder_at``) reads when its time
 was set: one set inside its own lead window goes out when due, not at once. It read
 ``updated_at``, which every edit moves, so a title edit, a reorder or an uncheck inside
 the lead window, after the reminder had gone out, moved it to the due time, and a phone

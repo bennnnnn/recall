@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.latex_groups import group_end
+from app.services.stem.latex_groups import group_end
 
 # A law's symbol in a formula: a letter (v, m), a Greek one (\\theta), either with its
 # subscript (v_f, h_{\\max}, t_{\\text{top}}) and primes, \\Delta before one (\\Delta t),

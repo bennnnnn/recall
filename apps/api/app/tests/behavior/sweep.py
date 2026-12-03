@@ -61,7 +61,7 @@ from app.modules.todos.reply_claims import without_false_claims
 from app.modules.todos.reply_offers import without_reminder_offers
 from app.modules.turn_reading.lesson_flow import has_lesson_title
 from app.modules.turn_reading.routing import EMOJI
-from app.services.md_fence_scan import iter_closed_fences, strip_closed_fences, without_fences
+from app.services.text.md_fence_scan import iter_closed_fences, strip_closed_fences, without_fences
 from app.tests.behavior.answer_order import answer_before_working
 from app.tests.behavior.cases import Case, Expect
 from app.tests.behavior.harness import (

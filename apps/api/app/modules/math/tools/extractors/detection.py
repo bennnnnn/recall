@@ -33,7 +33,7 @@ from app.modules.math.tools.school.worded_units import (
     extract_quantity_sum,
     extract_worded_conversion,
 )
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 _ALWAYS_ASKED: tuple[Reader, ...] = (
     # "3/4 divided by 2/5", "2/3 of 60": the fraction grammar reads the whole request.

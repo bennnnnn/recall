@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from app.modules.physics.bodies import SCHOOL_GRAVITY, names_our_moon
 from app.modules.physics.extractors.written_unit import written_unit
 from app.services.solving import SolveServiceError
-from app.services.text_match import word_index
+from app.services.text.text_match import word_index
 
 EARTH_G = SCHOOL_GRAVITY["earth"]
 

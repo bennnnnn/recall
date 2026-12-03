@@ -20,9 +20,13 @@ from itertools import pairwise
 from typing import Any
 
 from app.modules.math.text_plot import strip_text_plots
-from app.services.md_fence_scan import has_closed_fence, iter_closed_fences, strip_closed_fences
-from app.services.sketches import asks_for_a_diagram
 from app.services.solving import VerifiedMathBlock
+from app.services.stem.sketches import asks_for_a_diagram
+from app.services.text.md_fence_scan import (
+    has_closed_fence,
+    iter_closed_fences,
+    strip_closed_fences,
+)
 
 # The fences a picture the server drew comes in: maths' figures and graphs, physics' scenes.
 _PICTURE_FENCES = ("geometry", "graph", "simulation")

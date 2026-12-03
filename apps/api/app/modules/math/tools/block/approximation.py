@@ -31,7 +31,7 @@ from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
 from app.modules.math.tools.block.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import Workout, math_line, render_workout
+from app.services.stem.workout import Workout, math_line, render_workout
 
 # The rule's letter and name, and its formula in general.
 _RULES: dict[str, tuple[str, str, str]] = {

@@ -23,9 +23,9 @@ from app.modules.chat.tex_form import well_formed
 from app.modules.turn_reading.personal import is_personal_disclosure_turn
 from app.modules.turn_reading.routing import is_lightweight_chat_turn
 from app.modules.turn_reading.writing_kind import writing_request_kind
-from app.services.latex_groups import group_end
-from app.services.md_fence_scan import iter_fences, read_fence_marker
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.stem.latex_groups import group_end
+from app.services.text.md_fence_scan import iter_fences, read_fence_marker
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # Questions shown under a reply: three, or none.
 MAX_QUESTIONS = 3

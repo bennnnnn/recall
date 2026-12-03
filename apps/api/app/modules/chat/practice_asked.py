@@ -34,7 +34,7 @@ from app.modules.turn_reading.lesson_flow import active_lesson_step, outline_awa
 from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
-from app.services.md_fence_scan import Fence, block_end, map_fence_blocks
+from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

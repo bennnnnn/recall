@@ -21,7 +21,7 @@ from app.modules.physics.extractors.unit_patterns import (
 )
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import to_si
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 _TENSION_CUE_RES: tuple[re.Pattern[str], ...] = (
     re.compile(
@@ -268,7 +268,7 @@ def _is_unit(token: str) -> bool:
     """A token a measurement is in ("kg", "T", "m/s"), not a word ("Resolve", "decimal")."""
     from pint.errors import PintError
 
-    from app.services.units import get_unit_registry
+    from app.services.stem.units import get_unit_registry
 
     # Powers as Pint writes them: "m/s2", "m/s²" and "m/s^2" are m/s**2.
     spelled = re.sub(r"([A-Za-z])\^?([23])\b", r"\1**\2", token.replace("²", "2").replace("³", "3"))

@@ -20,9 +20,9 @@ from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.chat.turn_prep.mode import _TurnMode
 from app.modules.chat.turn_prep.saved_place import last_reported_place, saved_place
 from app.modules.chat.turn_timing import TurnTimingTracker
-from app.services import time_context as time_context_service
 from app.services.subject_scan import without_photo_reading
 from app.services.subjects.registry import MathImageExtract
+from app.services.time import time_context as time_context_service
 
 
 @dataclass(frozen=True, kw_only=True)

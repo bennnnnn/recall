@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from enum import IntEnum
 
 from app.modules.turn_reading.coding import has_code_syntax
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
 
 
 class Cut(IntEnum):

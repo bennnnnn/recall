@@ -25,7 +25,7 @@ from pydantic import (
 )
 
 from app.services.answer_fence import ANSWER_FENCE_LANGS
-from app.services.md_fence_scan import Fence, iter_fences, line_fences
+from app.services.text.md_fence_scan import Fence, iter_fences, line_fences
 
 logger = logging.getLogger(__name__)
 

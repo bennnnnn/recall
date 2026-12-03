@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.prompt_constants import ASSISTANT_NAME
-from app.services.md_fence_scan import line_fences
+from app.services.text.md_fence_scan import line_fences
 
 # A citation line naming the assistant: ``> — Recall``, ``— *Recall*``, an en dash or ``--``
 # for the em dash. A hyphen cites only inside a quote; outside one ``- Recall`` is a list item.

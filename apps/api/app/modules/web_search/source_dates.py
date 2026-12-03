@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.core.timezone import resolve_timezone
-from app.services.calendar_dates import MONTHS, read_dates
+from app.services.time.calendar_dates import MONTHS, read_dates
 
 # Words that look ahead: "expected to", "could arrive", "will launch", "slated for". "Was
 # expected" reports an old forecast and is no forecast itself.

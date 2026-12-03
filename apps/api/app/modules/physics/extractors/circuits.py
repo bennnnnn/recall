@@ -43,7 +43,7 @@ from app.modules.physics.extractors.unit_patterns import (
 )
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.text_match import has_equation
+from app.services.text.text_match import has_equation
 
 # The dimension of each Ohm's-law quantity, as the givens scan writes it.
 _ELECTRICAL_DIMENSIONS = {

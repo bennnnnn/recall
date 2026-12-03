@@ -32,7 +32,7 @@ from app.modules.chemistry.species_facts import (
     is_formula,
     longest_first,
 )
-from app.services.number_text import TEXT_NUMBER
+from app.services.text.number_text import TEXT_NUMBER
 
 # Tokens are bounded, so a run such as "a1(a1(a1(…" is read in linear time: it was cubic, 8.7 s
 # on 4,000 characters, and the gate reads every turn.

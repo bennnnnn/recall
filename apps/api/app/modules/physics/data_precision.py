@@ -14,8 +14,8 @@ import math
 from app.modules.physics.accounting import param_readings
 from app.modules.physics.givens import scan_givens
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.latex_markup import without_markup
-from app.services.rounding_rule import written_figures
+from app.services.stem.latex_markup import without_markup
+from app.services.stem.rounding_rule import written_figures
 
 
 def bound_figures(intent: PhysicsIntent | None, question: str) -> int:

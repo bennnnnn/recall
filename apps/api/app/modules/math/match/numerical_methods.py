@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.math.schemas.operations import NumericRule, WorkedNumericRule
-from app.services.number_text import SIGNED_DECIMAL
+from app.services.text.number_text import SIGNED_DECIMAL
 
 INTEGRATION_RULES: frozenset[str] = frozenset({"trapezoid", "midpoint", "simpson", "left", "right"})
 

@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from app.modules.money.catalog import Product
 from app.modules.money.solve import Worked, output_value
-from app.services.text_normalize import SENTENCE_OR_LINE_BREAK
+from app.services.text.text_normalize import SENTENCE_OR_LINE_BREAK
 
 # The terms a reply about a loan most often compares, by product; the rest are the card's.
 COMMON_TERMS: dict[str, tuple[float, ...]] = {

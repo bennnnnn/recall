@@ -221,7 +221,7 @@ def test_guess_variables_skips_function_names_after_a_number(
     ],
 )
 def test_pin_closing_factorial_brackets_the_keys_factorial(tex: str, pinned: str) -> None:
-    from app.services.symbolic_text import pin_closing_factorial
+    from app.services.stem.symbolic_text import pin_closing_factorial
 
     assert pin_closing_factorial(tex) == pinned
 

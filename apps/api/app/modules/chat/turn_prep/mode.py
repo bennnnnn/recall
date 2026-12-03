@@ -28,8 +28,8 @@ from app.modules.turn_reading.routing import (
 )
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.writing import draft_followup
-from app.services import day_planning as day_planning_service
-from app.services.text_normalize import collapse_ws
+from app.services.text.text_normalize import collapse_ws
+from app.services.time import day_planning as day_planning_service
 
 
 def _should_augment_web_and_tools(

@@ -19,7 +19,7 @@ from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import build_math_augmentation
 from app.services.answer_fence import mark_server_answer_fences
 from app.services.solving import VerifiedMathBlock
-from app.services.workout import as_formula_heading
+from app.services.stem.workout import as_formula_heading
 
 _MATRIX = [
     ("cube side 3", "27", "54"),

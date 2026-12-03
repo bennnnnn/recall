@@ -9,7 +9,7 @@ from app.modules.turn_reading.locale_cues import has_any_personal_locale_cue, ha
 from app.modules.turn_reading.routing import is_broad_self_question, is_lightweight_chat_turn
 from app.modules.turn_reading.stuck import stuck_on_a_topic
 from app.modules.turn_reading.writing_kind import is_email_or_message_request
-from app.services.text_normalize import collapse_ws, straighten_apostrophes
+from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 
 # Opt-in cues for loading memory / todos / projects.
 # Default is fast (no personal context) — do not grow a greeting allowlist.

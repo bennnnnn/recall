@@ -6,7 +6,7 @@ import pytest
 
 from app.modules.chat.card_numbers import card_numbers, cards_again, line_value
 from app.modules.chat.rounded_end import rounded_ends
-from app.services.rounding_rule import RULE, Precision
+from app.services.stem.rounding_rule import RULE, Precision
 
 
 def _card(value: str, verified: str = "true") -> str:

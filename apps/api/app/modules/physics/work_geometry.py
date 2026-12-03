@@ -19,7 +19,7 @@ from __future__ import annotations
 import re
 
 from app.services.law_binding.spec import FormulaSpec
-from app.services.number_text import NUMBER_WORDS
+from app.services.text.number_text import NUMBER_WORDS
 
 _NUMBER_WORD = "|".join(
     sorted((*NUMBER_WORDS, "half", "quarter", "third", "several", "many"), key=len)[::-1]

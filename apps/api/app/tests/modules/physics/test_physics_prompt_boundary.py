@@ -11,7 +11,7 @@ from app.modules.physics.reply_policy import (
     PHYSICS_SHORT_HINT,
 )
 from app.services.solving import VERIFIED_MATH_BEGIN
-from app.services.workout import PHYSICS_WORKOUT_PROMPT_SHORT, SELF_CHECK_PROMPT_RULE
+from app.services.stem.workout import PHYSICS_WORKOUT_PROMPT_SHORT, SELF_CHECK_PROMPT_RULE
 
 
 def test_physics_prompt_names_its_subject_and_not_math() -> None:

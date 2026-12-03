@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.number_text import NUMBER_WORDS, count_word_pattern
+from app.services.text.number_text import NUMBER_WORDS, count_word_pattern
 
 # A count in words, as a book writes a term: "seven", "twenty-five", "two and a half",
 # "one hundred twenty" (read whole: "twenty" alone of "one hundred twenty months" was a

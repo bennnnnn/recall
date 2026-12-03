@@ -22,7 +22,7 @@ from app.services.law_binding.ask import ASK_VERBS, SELF_NAMING
 from app.services.law_binding.ask import ask_clause as _verb_ask_clause
 from app.services.law_binding.ask import ask_clauses as _verb_ask_clauses
 from app.services.law_binding.roles import Role, asked_role
-from app.services.question_parts import PART_LETTER
+from app.services.stem.question_parts import PART_LETTER
 
 __all__ = [
     "Ask",

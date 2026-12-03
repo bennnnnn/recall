@@ -1,7 +1,7 @@
 """A direct reply's working goes above its answer card; the card holds the answer alone.
 
 The solver's checked line reads ``1 ÷ 2 + 1 ÷ 4 = \\frac{3}{4}``. The card shows
-``\\frac{3}{4}`` (``services.card_value``), and the reply writes the working above it,
+``\\frac{3}{4}`` (``services.stem.card_value``), and the reply writes the working above it,
 typeset: ``$\\frac{1}{2} + \\frac{1}{4}$``. A reply that was only its card still shows
 what was worked out.
 """
@@ -11,9 +11,9 @@ from __future__ import annotations
 import re
 
 from app.services.answer_fence import answer_header_and_value
-from app.services.card_value import split_working
-from app.services.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
 from app.services.part.answer_cards import ANSWER_BOLD
+from app.services.stem.card_value import split_working
+from app.services.text.md_fence_scan import iter_closed_fences, replace_first_closed_fence_body
 
 _ANSWER_HEADING = re.compile(rf"^{ANSWER_BOLD}\b", re.MULTILINE)
 _OPERATORS = (("\u00d7", "\\times"), ("\u00f7", "\\div"), ("\u00b7", "\\cdot"), ("\u2212", "-"))

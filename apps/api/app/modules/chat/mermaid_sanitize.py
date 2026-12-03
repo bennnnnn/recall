@@ -10,8 +10,8 @@ outside the quotes: the cylinder ``DB[(Database)]`` is left as it is, and
 
 from __future__ import annotations
 
-from app.services.md_fence_scan import map_closed_fences
-from app.services.text_match import parens_balanced
+from app.services.text.md_fence_scan import map_closed_fences
+from app.services.text.text_match import parens_balanced
 
 # Marks of the shapes drawn inside ``[...]``: cylinder, parallelograms, trapezoids.
 _SHAPE_EDGES: tuple[tuple[str, str], ...] = (

@@ -14,9 +14,9 @@ from app.modules.math.fence import (
     collect_canonical_specs,
     spec_fence_kind,
 )
-from app.services.md_fence_scan import iter_fences
 from app.services.part.fences import RESULT_FENCE_LANGS
 from app.services.solving import VerifiedMathBlock
+from app.services.text.md_fence_scan import iter_fences
 
 # A teaching spec is drawn in an ```arithmetic fence, as the check draws it.
 _FENCE_OF_KIND = {

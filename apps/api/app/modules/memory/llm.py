@@ -220,7 +220,7 @@ _SENSITIVITY_RULES = (
 
 def local_today(user_timezone: str | None) -> str:
     """The user's date, as the extraction rule names it: "Friday, Oct 23, 2026"."""
-    from app.services import time_context as time_context_service
+    from app.services.time import time_context as time_context_service
 
     now = datetime.now(time_context_service.resolve_timezone(user_timezone))
     return f"{now:%A}, {now:%b} {now.day}, {now.year}"

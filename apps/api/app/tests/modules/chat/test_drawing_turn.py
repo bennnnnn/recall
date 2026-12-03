@@ -36,7 +36,7 @@ from app.modules.chat.turn_prep import StreamContext
 from app.modules.chat.worked_stream import ReplyFilter
 from app.modules.math.drawing.contract import DRAW_CONTRACT
 from app.modules.physics.scene_drawing.contract import MOTION_DRAW_CONTRACT
-from app.services.md_fence_scan import iter_closed_fences, iter_fences
+from app.services.text.md_fence_scan import iter_closed_fences, iter_fences
 from app.tests.modules.chat.chat_test_support import turn_deps
 
 if TYPE_CHECKING:

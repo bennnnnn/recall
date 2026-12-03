@@ -41,7 +41,7 @@ from app.modules.math.solve.school_ops import (
     _imaginary_unit_to_sympy,
     _progression,
 )
-from app.services.school_rounding import format_places, round_figures, round_places, trim_zeros
+from app.services.stem.school_rounding import format_places, round_figures, round_places, trim_zeros
 
 
 def percent_change_from(start: float, end: float) -> str:
