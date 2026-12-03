@@ -80,3 +80,70 @@ def test_the_image_place_and_size_are_read_and_solved(
 def test_other_questions_are_not_read_as_place_and_size(question: str) -> None:
     intent = extract_physics_intent(question)
     assert intent is None or intent.physics_op != "image_place_and_size"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # A nature asked is no diverging element (review of #2721): left to the other laws.
+        "A 3 cm tall object is placed 20 cm in front of a concave mirror of focal length 10 cm. "
+        "Find the position and size of the image. Is it a real or virtual image?",
+    ],
+)
+def test_a_nature_asked_never_signs_the_element(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is not None and intent.physics_op == "image_place_and_size"
+    place, height = solve_physics(intent).quantities
+    assert place.value == pytest.approx(20.0) and place.detail == "real, in front of the mirror"
+    assert height.value == pytest.approx(3.0) and height.detail == "inverted, the same size"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # A lens and a mirror together, or the image's own distance given: declined here.
+        "An object 2 cm tall is 30 cm in front of a convex lens of focal length 10 cm, and a "
+        "concave mirror is placed behind the lens. Find the position and height of the image.",
+        "A convex lens of focal length 10 cm forms an image 30 cm from the lens. The object is "
+        "2 cm tall. Find the position of the object and the height of the image.",
+    ],
+)
+def test_two_elements_or_a_stated_image_are_not_read_here(question: str) -> None:
+    intent = extract_physics_intent(question)
+    assert intent is None or intent.physics_op != "image_place_and_size"
+
+
+def test_a_closing_statement_asks_nothing() -> None:
+    intent = extract_physics_intent(
+        "A 2 cm tall object is placed 30 cm from a convex lens of focal length 10 cm. Where is "
+        "the image located? Assume the object height is measured from the axis."
+    )
+    assert intent is None or intent.physics_op != "image_place_and_size"
+
+
+def test_millimetres_stay_millimetres_and_magnification_is_answered_when_asked() -> None:
+    intent = extract_physics_intent(
+        "An object 4 mm tall is placed 300 mm in front of a convex lens of focal length 100 mm. "
+        "Find the position and magnification of the image."
+    )
+    assert intent is not None and intent.physics_op == "image_place_and_size"
+    place, magnification = solve_physics(intent).quantities
+    assert place.value == pytest.approx(150.0) and place.unit == "mm"
+    assert magnification.value == pytest.approx(0.5) and magnification.unit == ""
+
+
+def test_an_ask_beside_place_and_size_is_left_to_the_model() -> None:
+    """The mirror's radius asked too: the op answers two of three asks (review of #2721)."""
+    from app.modules.physics.parts import answers_count
+
+    question = (
+        "An object 4.0 cm tall is placed 10 cm in front of a concave mirror of focal length "
+        "15 cm. Find the position and height of the image, and the radius of curvature."
+    )
+    intent = extract_physics_intent(question)
+    assert intent is not None and answers_count(intent) == 2
+    described = extract_physics_intent(
+        "An object 4.0 cm tall is placed 10 cm in front of a concave mirror of focal length "
+        "15 cm. Find the position and height of the image and describe it."
+    )
+    assert described is not None and answers_count(described) == 3

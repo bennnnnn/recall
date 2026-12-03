@@ -59,6 +59,9 @@ SPECS: tuple[FormulaSpec, ...] = (
             var("h_obj", "h_o", "meter"),
             var("mirror", "mirror", dimensionless=True, visible=False),
             var("diverging", "diverging", dimensionless=True, visible=False),
+            var("magnification", "magnification", dimensionless=True, visible=False),
+            var("nature", "nature", dimensionless=True, visible=False),
+            var("height", "height", dimensionless=True, visible=False),
         ),
     ),
     formula(

@@ -1,6 +1,7 @@
 """Optics extractors: lenses, mirrors, refraction, magnification.
 
-The law of reflection is tried first; then the first law a question names
+An image's place and size asked together are read first (``optics_image``); then the law of
+reflection; then the first law a question names
 (`optics_laws.NAMED_OPTICS_LAWS`) answers or declines it; else the thin-lens image
 distance.
 """
@@ -152,7 +153,8 @@ def _extract_optics_intent(cleaned: str) -> PhysicsIntent | None:
     if (image := image_place_and_size(cleaned)) is not None:
         return image
     if diverging_element(cleaned):
-        # Only a lens's: a convex mirror's sign is a convention it does not state.
+        # Only a lens's, for one ask: a convex mirror's image is answered with its size, its
+        # place and side in words (``optics_image``).
         return diverging_lens_image(cleaned)
     # The catalog owns a microscope and the lens-maker equation. This reader
     # would treat "objective" as an object distance.

@@ -37,8 +37,13 @@ def _num(value: float) -> str:
 def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     """The image's distance and its height (or its magnification, with no height given)."""
     given = intent.physics_params or {}
-    unit = (intent.physics_units or {}).get("d_obj", "m")
-    size, obj = given.get("focal", 0.0), given.get("d_obj", 0.0)
+    units = intent.physics_units or {}
+    unit = units.get("d_obj", "m")
+    if unit in ("cm", "mm") and units.get("focal") == unit:
+        size, obj, height = given.get("focal", 0.0), given.get("d_obj", 0.0), given.get("h_obj")
+    else:  # any other unit is worked in SI, metres
+        unit = "m"
+        size, obj, height = p.get("focal", 0.0), p.get("d_obj", 0.0), p.get("h_obj")
     if size <= 0 or obj <= 0:
         raise SolveServiceError("an image needs a focal length and a real object")
     mirror, diverging = given.get("mirror") == 1.0, given.get("diverging") == 1.0
@@ -55,16 +60,15 @@ def solve_image_place_and_size(intent: PhysicsIntent, p: dict[str, float]) -> Ph
     ]
     quantities = [QuantityResult("d_i", abs(image), unit, detail=_side(real=real, mirror=mirror))]
     formulas = [r"\frac{1}{f} = \frac{1}{d_o} + \frac{1}{d_i}", r"m = -\frac{d_i}{d_o}"]
-    height = given.get("h_obj")
-    if height:
+    if given.get("magnification") == 1.0:
+        quantities.append(QuantityResult("m", abs(m), "", detail=_size(m)))
+    if height and given.get("height") == 1.0:
         h_img = m * height
         rows.append(
             rf"h_i = m h_o = {_num(m)} \times {_num(height)} = {_num(h_img)}\,\mathrm{{{unit}}}"
         )
         formulas.append(r"h_i = m h_o")
         quantities.append(QuantityResult("h_i", abs(h_img), unit, detail=_size(m)))
-    else:
-        quantities.append(QuantityResult("m", abs(m), "", detail=_size(m)))
     return PhysicsResult(
         answer=rows[1],
         formulas=tuple(formulas),
