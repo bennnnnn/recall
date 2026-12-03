@@ -18,7 +18,6 @@ from app.modules.web_search import (
     format_search_block,
     format_search_empty_block,
 )
-from app.modules.web_search.formatting import SEARCH_DONE_RULE
 from app.modules.web_search.search_cache import _run_search, _search_with_cache
 from app.modules.web_search.source_quality import rank_by_source, source_tier
 from app.modules.web_search.tool import WebSearchAdapter
@@ -206,11 +205,3 @@ async def test_official_sources_are_put_first_and_ties_keep_provider_order() -> 
     block = format_search_block(merged)
     assert block.index("CDC") < block.index("Farm")
     assert rank_by_source([blog, news]) == [blog, news]
-
-
-def test_a_reply_with_results_never_offers_to_search_again() -> None:
-    """leo#52 "I can look up the forecast for Saturday and Sunday if you'd like" and aisha#53
-    "Want me to look again for the latest?" came after the turn's one search (500-turn chat
-    test, 2026-12-03): the results say so, and to give what they do hold."""
-    block = format_search_block([WebSearchHit(title="T", url="https://a.example", snippet="s")])
-    assert SEARCH_DONE_RULE in block

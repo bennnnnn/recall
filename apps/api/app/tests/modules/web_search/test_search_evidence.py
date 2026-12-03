@@ -90,7 +90,8 @@ async def test_a_model_written_search_says_it_too_and_keeps_its_pages() -> None:
         )
     assert NEWEST_SOURCE_RULE in result.content
     # The turn's one search: the reply never offers another (leo#52, aisha#53).
-    assert SEARCH_DONE_RULE in result.content
+    assert result.content.startswith(SEARCH_DONE_RULE)
+    assert result.content.index(SEARCH_DONE_RULE) < result.content.index("[BEGIN UNTRUSTED")
     # The turn's sources are the pages the reply read, not the chips' 280 characters.
     kept = _search_hits_from_tool_result(result)
     assert kept == [page]

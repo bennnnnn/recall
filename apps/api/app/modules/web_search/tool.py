@@ -228,7 +228,7 @@ class WebSearchAdapter:
                 f"{stale_note(hit.snippet, today)}{tables_as_rows(mark_dates(hit.snippet, today))}"
                 for hit in shown
             ]
-            lines[:0] = [NEWEST_SOURCE_RULE, SEARCH_DONE_RULE]
+            lines.insert(0, NEWEST_SOURCE_RULE)
             if current_news:
                 lines.insert(
                     0,
@@ -239,7 +239,9 @@ class WebSearchAdapter:
                 )
             result = ToolResult(
                 name=self.name,
-                content=wrap_untrusted("web search", "\n".join(lines)),
+                # The turn's one search: said outside the untrusted block, as the app's
+                # own rule (review of #2764).
+                content=f"{SEARCH_DONE_RULE}\n{wrap_untrusted('web search', '\n'.join(lines))}",
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.
