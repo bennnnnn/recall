@@ -731,18 +731,17 @@ async def test_a_message_that_works_nothing_out_loses_the_readers_layout() -> No
 @pytest.mark.parametrize(
     "line",
     [
-        # 500-turn chat test (2026-12-03): each came under a Given and a Required, and ended on
-        # "Want to try a similar problem?" (aisha#90, daniel#63).
-        "quick, me and 3 friends got sushi, bill is 86.40 before tip, 18% tip, split 4 ways, "
-        "how much each",
-        "my space heater says 1500 watts. if i run it 6 hours a day how much is that a month, "
-        "power is like 14 cents a kwh",
+        # 500-turn chat test (2026-12-03): each was read money and came under a Given and a
+        # Required (daniel#11, #159; daniel#12: "why does it look like a homework problem").
+        "damn ok. so how much should we save each month to have like 20k in 2 years",
+        "perfect. ok last money thing, if i put an extra 100 on the credit card each month (so "
+        "500) how much sooner is it paid off vs 400",
     ],
 )
 @pytest.mark.asyncio
 async def test_the_users_own_money_is_answered_plainly(line: str) -> None:
-    """The read calls a sum of the user's own money money: no worked layout, the numbers in a
-    plain answer, whatever the readers gave it for its numbers."""
+    """A message the read calls money: no worked layout, the numbers in a plain answer,
+    whatever the readers gave it for its numbers."""
     trace = begin_turn_trace("new")
     ctx = _turn(line, _read("money", False, work=True), worked=WorkedLayout())
     ctx.prompt_messages = with_worked_contract(ctx.prompt_messages)

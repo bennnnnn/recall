@@ -95,9 +95,7 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "question",
             "chemistry": "chemistry: a problem, a concept, a practice question, a molecule",
             "money": "the user's own money worked out with amounts: a loan, mortgage or card "
-            "payment, savings or investment growth, a savings goal, or an everyday sum of "
-            "their money (a bill to split, a tip, a budget, what an appliance costs them to "
-            "run), never a school problem",
+            "payment, savings or investment growth, a savings goal (a sum to have by a time)",
             "code": "writing, explaining or fixing code, or using a programming tool",
         },
     },
