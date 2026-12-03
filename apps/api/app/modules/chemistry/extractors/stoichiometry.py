@@ -69,7 +69,7 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
         )
     gas = re.search(
         rf"({_N})\s*(mL|L)\s+of\s+({CHEMICAL_FORMULA}){FORMULA_END}\s+at\s+"
-        rf"({_N})\s*(kPa|Pa|mmHg|torr|atm|bar)\s+and\s+({_N})\s*(°C|C|K)\b",
+        rf"({_N})\s*(kPa|Pa|mmHg|torr|atm|bar)\s+and\s+({_N})\s*(°C|K)\b",
         text,
     )
     if gas:
@@ -81,9 +81,7 @@ def extract_mass_chain(text: str) -> ChemistryIntent | None:
             species={gas.group(3): to_liters(float(gas.group(1)), gas.group(2))},
             params={
                 "pressure": to_atm(float(gas.group(4)), gas.group(5)),
-                "temperature": to_kelvin(
-                    float(gas.group(6)), "celsius" if gas.group(7).upper() == "C" else gas.group(7)
-                ),
+                "temperature": to_kelvin(float(gas.group(6)), gas.group(7)),
             },
             units={"known": "L", "find": find_unit or "L"},
         )

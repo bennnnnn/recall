@@ -66,7 +66,8 @@ def _rounded_from(written: str, candidates: list[float]) -> float | None:
     near = {
         candidate
         for candidate in candidates
-        if rounds_to(candidate, written, signed=False) and abs(candidate) != number
+        # By size: "-98.1 x 0.8660" writes cos 150 degrees' minus on another factor.
+        if rounds_to(abs(candidate), written) and abs(candidate) != number
     }
     if len({round(abs(value), 12) for value in near}) != 1:
         return None

@@ -122,7 +122,7 @@ def test_zero_order_with_k_per_minute_and_t_in_seconds_is_not_verified() -> None
 
 
 def test_calorimeter_constant_in_kilojoules_is_converted() -> None:
-    result = _solve("Find calorimetry heat when calorimeter constant Ccal=3.2 kJ/C and ΔT=2 C")
+    result = _solve("Find calorimetry heat when calorimeter constant Ccal=3.2 kJ/°C and ΔT=2 °C")
     assert _first_number(result.answer) == pytest.approx(-6400)
 
 
