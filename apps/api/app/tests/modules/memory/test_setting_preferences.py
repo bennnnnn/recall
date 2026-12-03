@@ -104,7 +104,7 @@ def test_the_lots_note_carries_where_emoji_never_go() -> None:
     note = emoji_note("more", "")
     assert note is not None
     assert _EMOJI_NEVER in note
-    assert "A lesson keeps its own emoji rule." in note
+    assert "A lesson outside a school subject keeps its own emoji rule." in note
 
 
 def test_a_fact_that_only_names_emoji_is_not_called_out_of_date() -> None:
