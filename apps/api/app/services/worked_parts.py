@@ -30,6 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.services.md_fence_scan import iter_fences
+from app.services.part.answer_cards import ANSWER_BOLD
 from app.services.workout import (
     ANSWER,
     GIVEN,
@@ -296,7 +297,7 @@ def _sentence_case(title: str) -> str:
 
 
 # A reply's answer heading, lettered when the question is in parts: "**Answer (a)**".
-_ANSWER_LABEL = re.compile(r"^\*\*Answer:?\*\*", re.MULTILINE)
+_ANSWER_LABEL = re.compile(rf"^{ANSWER_BOLD}:?\*\*", re.MULTILINE)
 
 
 def answers_in_parts(parts: Sequence[str], replies: Sequence[str]) -> str:

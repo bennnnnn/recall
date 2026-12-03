@@ -17,19 +17,34 @@ import re
 
 from app.services.answer_fence import ANSWER_FENCE_LANGS, answer_heading, land_answer_card
 from app.services.md_fence_scan import iter_fences, line_fences
+from app.services.question_parts import PART_LETTER
+from app.services.workout import ANSWER
 
-PART_ANSWER_HEADING = re.compile(r"^\s*(?:#{1,4}\s+)?\*\*Answer \((?P<letter>[a-h])\):?\*\*:?\s*$")
+# The Answer heading's grammar, one owner: a Markdown heading's hashes when it is one, the
+# bold word, a part's letter in brackets when the reply is in parts ("**Answer (a)**"), and
+# a colon inside or after the bold. Each reader composes these; one that reads more or
+# less of the heading says so where it reads.
+ANSWER_HASHES = r"(?:#{1,4}\s+)?"
+ANSWER_BOLD = rf"\*\*{ANSWER}"
+ANSWER_CLOSE = r":?\*\*:?"
+# "**Answer (a)**", "### **Answer (b):**": a part's Answer heading on a line of its own.
+PART_ANSWER_HEADING = re.compile(
+    rf"^\s*{ANSWER_HASHES}{ANSWER_BOLD} \((?P<letter>{PART_LETTER})\){ANSWER_CLOSE}\s*$"
+)
+# "**Answer**", "## **Answer:**": the Answer heading of no part, on a line of its own.
+SECTION_ANSWER_HEADING = re.compile(rf"^\s*{ANSWER_HASHES}{ANSWER_BOLD}{ANSWER_CLOSE}\s*$")
 _SECTION_HEADING = "**Answer**"
 # "(a) …", "a) …", "**(a)** …", "- (a) …": one part's answer on a line of its own.
 _LETTERED = re.compile(
-    r"^\s*(?:[-*+•]\s+)?(?:\*\*)?\(?(?P<letter>[a-h])[).](?:\*\*)?\s+(?P<value>\S.*)$"
+    rf"^\s*(?:[-*+•]\s+)?(?:\*\*)?\(?(?P<letter>{PART_LETTER})[).](?:\*\*)?\s+(?P<value>\S.*)$"
 )
 
 
 # "**Answer (a):** $20.4\,\mathrm{m}$", "**Answer (a)** $8.7\,\mathrm{A}$": a part's heading
 # with its value on the same line, a colon or none (live, 2026-11-21).
 _HEADED_VALUE = re.compile(
-    r"^\s*(?P<head>(?:#{1,4}\s+)?\*\*Answer \([a-h]\))(?::\*\*|\*\*:?)[ \t]*(?P<value>\S.*)$"
+    rf"^\s*(?P<head>{ANSWER_HASHES}{ANSWER_BOLD} \({PART_LETTER}\))(?::\*\*|\*\*:?)[ \t]*"
+    r"(?P<value>\S.*)$"
 )
 
 
