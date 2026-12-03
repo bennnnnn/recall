@@ -4,7 +4,8 @@ The model says what the request is (``model_read``); every value it gives must s
 the chat as it says: its quote is found in a user's line (or, for an amount the assistant
 proposed, in a reply), and the quote holds that number ("40k" holds 40000, "The interest
 is 6" holds 6). A value that fails, two values for one slot, a rate the product is never
-charged, a share down that is no part of the price, or a term off the product's slider
+charged, a share down that is no part of the price, a term off the product's slider, or a
+term or a percent the last line states for a slot the reading left empty (``_left_out``)
 leave no request: the reply's model answers as before. Nothing here calls a model.
 """
 
@@ -81,11 +82,25 @@ def _left_out(reading: MoneyReading, chat: Chat) -> bool:
     the card would put the product's default or today's average in its place. "780 a month at
     4% for 24 months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year
     loan (500-turn chat test, 2026-12-03, daniel#14 and #139). The reply's model answers
-    instead, as with a value that does not stand."""
+    instead, as with a value that does not stand.
+
+    Only a slot the reading left empty counts: a percent when it has no rate, APR or share
+    down ("at 7% … if inflation is 3%" keeps its card), and a term said as one ("for 24
+    months", "over 30 years", "in 2 years") when it has no term ("i'm 30 years old", "at my job
+    5 years" are no term; review of #2751)."""
     last = chat.user_lines[-1] if chat.user_lines else ""
+    names = {item.name for item in reading.values}
+    said: list[str] = []
+    if not names & {"years", "months"}:
+        said += [match.group(1) for match in _SAID_TERM.finditer(last)]
+    if not names & {"rate", "apr", "down_percent"}:
+        said += [match.group(0) for match in RATE.finditer(last)]
     quotes = " | ".join(_plain(item.quote) for item in reading.values)
-    said = [match.group(0) for pattern in (TERM, RATE) for match in pattern.finditer(last)]
     return any(_plain(phrase) not in quotes for phrase in said)
+
+
+# A term as the request says one: "for 24 months", "over 30 years", "in 2 years".
+_SAID_TERM = re.compile(rf"\b(?:for|over|in|within)\s+({TERM.pattern})(?!\s+(?:old|ago))", re.I)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:

@@ -274,6 +274,39 @@ def test_a_term_or_rate_the_line_states_is_never_left_to_a_default(
     assert checked_request(_reading(product, *values), chat) is None
 
 
+@pytest.mark.parametrize(
+    ("lines", "product", "values"),
+    [
+        # Review of #2751: a percent or a span of time the reading has no slot for, beside one
+        # it does, keeps the card.
+        (
+            ["I save 500 a month at 7%, how much in 20 years if inflation is 3%?"],
+            "savings",
+            (("deposit", 500, "500 a month"), ("rate", 7, "7%"), ("years", 20, "20 years")),
+        ),
+        (
+            ["I've been at my job 5 years and make 90k a year, what mortgage can I afford?"],
+            "afford",
+            (("income", 90000, "90k a year"),),
+        ),
+        (
+            ["i'm 30 years old, what if i put 200 a month in savings at 4%"],
+            "savings",
+            (("deposit", 200, "200 a month"), ("rate", 4, "4%")),
+        ),
+        (
+            ["mortgage of 300k for 30 years at 6%", "rate is 5% not 6%"],
+            "mortgage",
+            (("amount", 300000, "300k"), ("years", 30, "30 years"), ("rate", 5, "rate is 5%")),
+        ),
+    ],
+)
+def test_a_percent_or_span_the_request_has_no_slot_for_keeps_the_card(
+    lines: list[str], product: str, values: tuple[tuple[str, float, str], ...]
+) -> None:
+    assert checked_request(_reading(product, *values), Chat(user_lines=lines, replies=[]))
+
+
 def test_the_line_s_own_term_and_rate_make_the_card() -> None:
     reading = _reading(
         "savings",
