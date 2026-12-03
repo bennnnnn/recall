@@ -25,15 +25,16 @@ from app.modules.physics.block import build_verified_physics_block, part_title
 from app.modules.physics.extract import extract_physics_intent
 from app.modules.physics.notation import solved_formula
 from app.modules.physics.numbers import normalize_physics_units
-from app.services.law_binding.ask import ASK_VERBS
+from app.modules.physics.sentence_asks import asks_something
 from app.services.solving import PhysicsPartWorking, VerifiedPhysicsBlock
-from app.services.stem.question_parts import PART_LETTER
+from app.services.stem.question_parts import PART_LETTER, PartLabel, part_labels
 from app.services.stem.workout import PHYSICS_WORKOUT_PARTS_PROMPT
 
 logger = logging.getLogger(__name__)
 
-# "a) What is…", "(b) the moon…", "c. input work": a part's label after a space.
-_LABEL = re.compile(rf"(?:^|(?<=[\s,;:.?!]))\(?({PART_LETTER})[).]\s", re.IGNORECASE)
+# A part this reader solves on its own is lettered: "a) What is…", "(b) the moon…", "c. input
+# work" (``question_parts.part_labels``, every subject's one label set).
+_LETTER = re.compile(PART_LETTER)
 # "how long does it take" finds a time: the label names it as a noun.
 _HOW_NOUNS = {"how long": "Time", "how far": "Distance", "how fast": "Speed", "how high": "Height"}
 _MAX_PARTS = 8
@@ -63,8 +64,9 @@ def _sentences(text: str) -> list[str]:
     return [match.group().strip() for match in SENTENCE.finditer(text) if match.group().strip()]
 
 
-def _asks(sentence: str) -> bool:
-    return sentence.endswith("?") or ASK_VERBS.search(sentence) is not None
+def _lettered(text: str) -> list[PartLabel]:
+    """The question's lettered part labels, in order: "a)", "(b)", "c." (no roman numeral)."""
+    return [label for label in part_labels(text) if _LETTER.fullmatch(label.name)]
 
 
 def _split(text: str) -> _Parts | None:
@@ -74,27 +76,27 @@ def _split(text: str) -> _Parts | None:
     after the last part holds for every part, and read as that part's alone, the first
     part was solved with 9.8 (review, 2026-10-29).
     """
-    labels = list(_LABEL.finditer(text))
-    letters = [match.group(1).lower() for match in labels]
+    labels = _lettered(text)
+    letters = [label.name for label in labels]
     if len(labels) >= 2 and letters == list("abcdefgh"[: len(labels)]):
-        ends = [match.start() for match in labels[1:]] + [len(text)]
-        stem = text[: labels[0].start()].strip()
+        ends = [label.start for label in labels[1:]] + [len(text)]
+        stem = text[: labels[0].start].strip()
         asks: list[str] = []
         givens: list[str] = [stem] if stem else []
-        for match, end in zip(labels, ends, strict=True):
-            sentences = _sentences(text[match.end() : end].strip(" ,;"))
+        for label, end in zip(labels, ends, strict=True):
+            sentences = _sentences(text[label.end : end].strip(" \t\n,;"))
             if not sentences:
                 return None
             # A part's first sentence is its ask, with or without a question word.
             asks.append(sentences[0])
-            givens.extend(sentence for sentence in sentences[1:] if not _asks(sentence))
+            givens.extend(sentence for sentence in sentences[1:] if not asks_something(sentence))
         tail = " ".join(givens[1:] if stem else givens)
         through = [
             " ".join([stem, *asks[: number + 1], tail]).strip() for number in range(len(asks))
         ]
         return _Parts(" ".join(givens), asks, through)
     sentences = _sentences(text)
-    asking = [_asks(sentence) for sentence in sentences]
+    asking = [asks_something(sentence) for sentence in sentences]
     # Past the most parts it solves, nothing is split: no quadratic work on many asks.
     if not 2 <= sum(asking) <= _MAX_PARTS:
         return None
@@ -130,7 +132,9 @@ def _own_values(asks: list[str], givens: str = "") -> bool:
     # speed after 2 s, taking g = 10 m/s²?") may hold a value a later one needs, so such
     # parts are read together (review, 2026-11-20).
     return (
-        bool(givens) and _VALUE_UNIT.search(givens) is None and not any(_asks(ask) for ask in asks)
+        bool(givens)
+        and _VALUE_UNIT.search(givens) is None
+        and not any(asks_something(ask) for ask in asks)
     )
 
 
@@ -149,7 +153,7 @@ def _solved(text: str, settings: Settings) -> VerifiedPhysicsBlock | None:
 def _title(ask: str, op: str, symbol: str, givens: str) -> str:
     """The part's label from its own ask ("The power developed…" is "Power"), or from the
     question's ("What is her weight on: a) the earth" is "Weight")."""
-    asked = [sentence for sentence in _sentences(givens) if _asks(sentence)]
+    asked = [sentence for sentence in _sentences(givens) if asks_something(sentence)]
     named = QUANTITY.search(ask) or (QUANTITY.search(asked[-1]) if asked else None)
     if named is None:
         return part_title(op, symbol)
@@ -278,7 +282,7 @@ def reads_in_parts(text: str) -> bool:
     read by none ("What is her weight on: a) the earth, where g = 10 m/s²? b) the moon…")."""
     from app.modules.physics.binding import bind_physics_intent
 
-    if len(_LABEL.findall(text)) < 2:
+    if len(_lettered(text)) < 2:
         return False
     parts = _split(normalize_physics_units(text))
     return parts is not None and any(
