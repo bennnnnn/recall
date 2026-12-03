@@ -1,5 +1,8 @@
 """A worked school answer ends on one offer: a similar problem to try. A yes takes it.
 
+Not after a no (the read's "decline") or while the chat is practising (a card in one of its
+last three replies): the offer again was a nag (leo#2, #13; 2026-12-03).
+
 Physics QA round 2 (2026-12-02): a kinetic energy question answered by its solver, Given to
 the card, ended on the card; the student's "yes" then got "You're welcome.", as a yes after
 a reply that offered nothing reads as thanks. A tutor ends a worked answer on what comes
@@ -136,10 +139,14 @@ def practising(ctx: Any) -> bool:
     """The chat is practising already: one of its last few replies set a practice card."""
     from app.modules.chat.quiz_cards import practice_cards
 
+    backup = getattr(ctx, "regenerate_backup", None)
+    redoing = getattr(backup, "message_id", None)
     replies = [
         content
         for message in reversed(list(getattr(ctx, "recent_messages", None) or []))
         if getattr(message, "role", None) == "assistant"
+        # A regenerate's window ends on the reply being redone: no reply of the chat's.
+        and (redoing is None or getattr(message, "id", None) != redoing)
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
     return any(practice_cards(reply) for reply in replies)
