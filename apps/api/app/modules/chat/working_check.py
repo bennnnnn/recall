@@ -1,8 +1,8 @@
 """Check the arithmetic in working the model wrote itself.
 
 A reply the server could not verify still shows its working, and a slip in one
-multiplication carries into the answer. This reads each ``$...$`` line of the
-reply, keeps the equalities whose two sides are plain numbers once units are
+multiplication carries into the answer. This reads each ``$...$`` line and each sum in
+a sentence (``prose_arithmetic``), keeps the equalities whose sides are plain numbers once units are
 dropped (``$3\\,\\text{m/s}^2 \\times 5\\,\\text{s} = 15\\,\\text{m/s}$`` checks
 ``3 * 5 = 15``), and recomputes the left side. A step is wrong only when its
 shown value is off by more than its own rounding and more than the slack a rounding
@@ -23,11 +23,11 @@ import math
 import re
 from dataclasses import dataclass, field, replace
 
+from app.modules.chat.prose_arithmetic import statement_spans
 from app.modules.chat.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
     log_readings,
-    math_statement_spans,
     plain_arithmetic,
     plain_branches,
 )
@@ -285,7 +285,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
     last = ""
     # The line before: the name it worked out, its last expression and its first value.
     before: _Line | None = None
-    for segment, follows, at in math_statement_spans(reply):
+    for segment, follows, at in statement_spans(reply):
         if not follows:
             # Words between two lines ("**(b)**", "For the second resistor,") start another
             # case: a name reused there is another value (review, #2520).
