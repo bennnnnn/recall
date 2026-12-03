@@ -498,7 +498,13 @@ async def _asks_to_see_by_read(
 def picks_a_card_option(request: TurnRequest) -> bool:
     """The message is, word for word, an option of a practice card the last reply set: an
     answer to it, which the turn grades by the card's key and no solver reads."""
-    cards = last_reply_cards(reads_window(request))
+    redone = getattr(request, "omit_message_ids", None) or set()
+    window = [
+        row
+        for row in getattr(request, "recent_messages", None) or []
+        if getattr(row, "id", None) not in redone
+    ]
+    cards = last_reply_cards(window)
     return any(card.option_said(request.content or "") is not None for card in cards)
 
 
