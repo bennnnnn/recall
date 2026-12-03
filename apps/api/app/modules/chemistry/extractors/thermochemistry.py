@@ -65,7 +65,7 @@ def _extract_enthalpy(text: str) -> ChemistryIntent | None:
         return clausius
     if re.search(r"\b(?:calorimeter constant|Ccal)\b", text, re.IGNORECASE):
         match = re.search(
-            rf"(?:Ccal|calorimeter constant)\s*=\s*({_N})\s*(k?J)\s*/\s*(?:°\s*C|C|K)\b",
+            rf"(?:Ccal|calorimeter constant)\s*=\s*({_N})\s*(k?J)\s*/\s*(?:°\s*C|K)\b",
             text,
             re.IGNORECASE,
         )
