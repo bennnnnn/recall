@@ -59,3 +59,40 @@ def test_dotted_parts_split_like_bracketed_ones() -> None:
 )
 def test_one_ask_rule(sentence: str, asks: bool) -> None:
     assert asks_something(sentence) is asks
+
+
+@pytest.mark.parametrize(
+    ("text", "parts"),
+    [
+        # Answer options after the question asked: no parts (review of #2744).
+        (
+            "A car accelerates from rest to 20 m/s in 5 s. What is its acceleration?\n"
+            "a. 2 m/s²\nb. 4 m/s²\nc. 5 m/s²\nd. 10 m/s²",
+            0,
+        ),
+        ("How many neutrons does Na-23 have?\na. 11\nb. 12\nc. 23", 0),
+        # Parts that ask, after a question too, are parts.
+        ("What happens to the ball?\na. How long does it fall?\nb. How fast does it land?", 2),
+        # Parts after a statement ask in the stem's words ("Find the").
+        ("The angle is 30°. Find the\na. Angle of incidence\nb. Angle of reflection", 2),
+    ],
+)
+def test_answer_options_are_no_parts(text: str, parts: int) -> None:
+    assert labelled_parts(text) == parts
+
+
+def test_the_splitter_counts_asks_by_the_one_rule() -> None:
+    """A line of values ending in "?" is no second ask, and in a lettered part it stays a
+    given every part reads (S1-4: the splitter's copy read it as an ask)."""
+    from app.modules.physics.split_parts import part_readings
+
+    one_ask = (
+        "How much heat is lost by a 2 kg copper bar cooling from 100 °C to 40 °C? c = 385 J/kg °C?"
+    )
+    assert part_readings(one_ask) == []
+    lettered = (
+        "A ball is dropped from 45 m.\na. How long does it take to land? g = 10 m/s²?\n"
+        "b. How fast is it going when it lands?"
+    )
+    readings = part_readings(lettered)
+    assert readings and all("g = 10" in reading for reading in readings)

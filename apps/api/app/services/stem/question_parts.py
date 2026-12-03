@@ -10,6 +10,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.services.law_binding.ask import ASK_VERBS
+
 # A part's letter, a to h: "(a)", "b)", and the Answer heading's "**Answer (c)**". One owner
 # for every subject's labels; a reader with a narrower set says so where it reads.
 PART_LETTER = "[a-h]"
@@ -39,11 +41,34 @@ def part_labels(text: str) -> list[PartLabel]:
     physics read "a." and the other readers did not)."""
     found: dict[int, PartLabel] = {}
     for pattern in (_BRACKETED, _DOTTED):
-        for match in pattern.finditer(text):
-            at = match.start(1)
-            start = at - 1 if at and text[at - 1] == "(" else at
-            found.setdefault(start, PartLabel(match.group(1).lower(), start, match.end()))
+        labels = [_label(text, match) for match in pattern.finditer(text)]
+        if pattern is _DOTTED and _options(text, labels):
+            continue
+        for label in labels:
+            found.setdefault(label.start, label)
     return [found[start] for start in sorted(found)]
+
+
+def _label(text: str, match: re.Match[str]) -> PartLabel:
+    at = match.start(1)
+    start = at - 1 if at and text[at - 1] == "(" else at
+    return PartLabel(match.group(1).lower(), start, match.end())
+
+
+def _options(text: str, dotted: list[PartLabel]) -> bool:
+    """A question's answer options, not its parts: "What is its acceleration?\na. 2 m/s²\nb.
+    4 m/s²". The question asked comes before them, and none of them asks anything itself
+    (review of #2744); "a. How much work is done?" is a part."""
+    if not dotted or not text[: dotted[0].start].rstrip().endswith("?"):
+        return False
+    ends = [label.start for label in dotted[1:]] + [len(text)]
+    return not any(
+        _ASKS.search(text[label.end : end]) for label, end in zip(dotted, ends, strict=True)
+    )
+
+
+# A part that asks: a question mark, or a verb that asks ("find", "how much").
+_ASKS = re.compile(rf"\?|{ASK_VERBS.pattern}", re.IGNORECASE)
 
 
 # Said to the model beside a verified result that answers one of those parts.
