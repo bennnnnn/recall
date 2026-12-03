@@ -113,6 +113,8 @@ RETIRED_LEGACY_MODULES: tuple[str, ...] = (
     "app.services.live_talk",
     "app.services.live_talk_tools",
     "app.services.math",
+    # The model tools register in ``process_bootstrap.setup_mcp_adapters``.
+    "app.services.mcp",
     "app.services.mcp.calendar_adapter",
     "app.services.mcp.image_gen_adapter",
     "app.services.mcp.image_search_adapter",

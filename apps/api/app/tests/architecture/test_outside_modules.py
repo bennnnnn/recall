@@ -16,11 +16,10 @@ from .boundary_support import APP_ROOT, _foreign_module_import_violations
 # Root -> what it wires.
 _COMPOSITION_ROOTS = {
     "main.py": "mounts every module's HTTP and socket routes",
-    "process_bootstrap.py": "starts and stops each module's process-wide pieces",
+    "process_bootstrap.py": "starts each module's process-wide pieces; registers the model tools",
     "background/handlers.py": "registers each module's jobs with the queue",
     "models/orm/__init__.py": "gathers every module's tables for SQLAlchemy",
     "models/orm/user.py": "the user row's relationships to module tables",
-    "services/mcp/__init__.py": "registers each module's model tools",
 }
 
 
