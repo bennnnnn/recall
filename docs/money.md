@@ -382,7 +382,9 @@ could not find today's figure.
 The note compares the user's rate with the average. A rate below `average ÷ ratio` or above
 `average × ratio` (`money_unrealistic_ratio`, default 2) "is not realistic"; any other gets
 "for reference"; a rate taken from the average says so. The server writes the note, with the
-average's date and a link to its source.
+average's date and a link to its source. A note for reference is said once while an earlier
+reply in the turn's recent window still holds it (`note.said_before`; a regenerate's own reply
+does not count); the card keeps its marker.
 
 ## The `calculator` fence
 

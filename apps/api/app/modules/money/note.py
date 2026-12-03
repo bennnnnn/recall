@@ -131,8 +131,9 @@ _FOR_REFERENCE = "**Note:** for reference, the average"
 
 
 def said_before(note: str, earlier: Sequence[str]) -> bool:
-    """A note for reference that an earlier reply in the chat gave for the same average: said
-    once a chat. "For reference, the average savings account interest rate (APY) in the United
+    """A note for reference that an earlier reply in the turn's window (``earlier``, the chat's
+    recent messages) gave for the same average: said again only once it has left the window.
+    "For reference, the average savings account interest rate (APY) in the United
     States is 0.38%" stood under every turn of one savings chat (500-turn chat test,
     2026-12-03). A note that judges the rate or says the rate is the average stays: it is about
     this turn's numbers."""
