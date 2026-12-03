@@ -30,7 +30,7 @@ def lesson_continue_hint(number: int, *, after_gap: bool = False) -> str:
         f"A lesson is in progress. The learner has ALREADY SEEN Lesson {number}, which ended "
         "with a practice ```quiz (they can check it in the app) and a preview of the next "
         f"lesson. Do not repeat Lesson {number}. Read the latest message first:\n"
-        '- An answer to the practice question: if right, start with "Correct! 🎉", say why '
+        '- An answer to the practice question: if right, start with "Correct!", say why '
         f"in one sentence, then teach Lesson {nxt}; never ask whether to go on. If wrong or "
         'partial, start with "Not quite", fix that one misunderstanding in 1-3 sentences '
         f"with a fresh tiny example under the same `### Lesson {number}: ...` title, and end "
@@ -102,7 +102,7 @@ def lesson_next_contract(number: int, *, words: bool = False) -> str:
         f"{sections}, an unnumbered `### Your "
         "turn` heading holding one new ```quiz card, and one sentence previewing the next "
         "lesson. Open with one or two sentences grading the latest message only when it gives "
-        'an answer to the card ("Correct! 🎉", or "Not quite" and the fix); a message that '
+        'an answer to the card ("Correct!", or "Not quite" and the fix); a message that '
         "only says to go on ('next', 'ok', 'continue') gets no grade and no word about the "
         "card or about what it said. Never ask whether to go on, and never end on a question."
     )
@@ -138,7 +138,7 @@ def lesson_judge_contract(number: int, *, words: bool = False) -> str:
     sections = _NEXT_WORDS if words else _NEXT_SECTIONS
     return (
         f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right one "
-        '(the same value, rounded or reworded), open with "Correct! 🎉" and why in one '
+        '(the same value, rounded or reworded), open with "Correct!" and why in one '
         f"sentence, then teach Lesson {nxt}: the title `### Lesson {nxt}: <topic>`, "
         f"{sections}, an unnumbered `### Your turn` heading holding one new ```quiz card, and "
         f"one sentence previewing the next lesson. If it does not, it is wrong: {_retry(number)}"

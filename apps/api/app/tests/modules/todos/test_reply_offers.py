@@ -36,6 +36,12 @@ LIVE_OFFER = (
             "Done.\n\nLet me know.",
         ),
         ("Should I add it to your to-do list?", ""),
+        # maya#42 (500-turn chat test, 2026-12-03): "into" the list.
+        (
+            "The transcript deadline is May 18, 2027.\n\nWant me to put these dates into your "
+            "to-do list so you don't miss them?",
+            "The transcript deadline is May 18, 2027.",
+        ),
         ("Do you want a reminder for the test?", ""),
     ],
 )
