@@ -20,7 +20,7 @@ import pytest
 
 from app.modules.chat.finalize_passes import FinalizeState
 from app.modules.chat.finalize_subjects import check_working
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked.worked_solution import Given, assemble, read_record
 from app.modules.chat.worked.worked_stream import ReplyFilter

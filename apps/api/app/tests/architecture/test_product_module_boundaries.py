@@ -44,8 +44,9 @@ def test_physics_runtime_code_has_one_owner() -> None:
 
 def test_math_runtime_code_has_one_owner() -> None:
     module_root = APP_ROOT / "modules" / "math"
-    expected = {"fence.py", "school.py", "sympy_warmup.py", "tool.py"}
+    expected = {"fence.py", "sympy_tool.py", "sympy_warmup.py"}
     assert expected <= {path.name for path in module_root.glob("*.py")}
+    assert (module_root / "solve" / "school_ops.py").is_file()
     assert (module_root / "match").is_dir()
     assert (module_root / "tools").is_dir()
     assert (module_root / "solve").is_dir()
@@ -123,12 +124,12 @@ def test_chat_runtime_code_has_one_owner() -> None:
         "post_turn.py",
         "prompt_builder.py",
         "service.py",
-        "stream_api.py",
-        "stream_entry.py",
-        "stream_events.py",
-        "stream_pipeline.py",
+        "transport/stream_api.py",
+        "transport/stream_entry.py",
+        "transport/stream_events.py",
+        "transport/stream_pipeline.py",
         "turn_deps.py",
-        "ws_api.py",
+        "transport/ws_api.py",
     }
     assert (module_root / "turn_prep" / "prepare.py").is_file()
     assert (module_root / "prompt_constants" / "__init__.py").is_file()
@@ -136,7 +137,9 @@ def test_chat_runtime_code_has_one_owner() -> None:
     assert {"test_ws.py", "test_chat_stream.py", "test_turn_prep_parallel.py"} <= {
         path.name for path in (APP_ROOT / "tests" / "modules" / "chat").glob("*.py")
     }
-    assert expected <= {path.name for path in module_root.glob("*.py")}
+    assert expected <= {
+        path.relative_to(module_root).as_posix() for path in module_root.rglob("*.py")
+    }
     assert {
         "test_chat_management.py",
         "test_chat_history_recovery.py",

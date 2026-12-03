@@ -20,7 +20,7 @@ from app.models.orm import User
 from app.modules import memory as memory_service
 from app.modules.billing import plan as plan_service
 from app.modules.chat.prompt_builder import PromptStats, build_prompt_messages
-from app.modules.chat.stream_status import announced_if_slow
+from app.modules.chat.transport.stream_status import announced_if_slow
 from app.modules.chat.turn_prep.augment import Augmentation, augment_after_prompt
 from app.modules.chat.turn_prep.instant import recurring_pay_reply, resolve_instant_reply
 from app.modules.chat.turn_prep.mode import classify_turn_mode

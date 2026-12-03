@@ -169,7 +169,7 @@ def unit_circle_spec(degrees: int, answer: str | None = None) -> UnitCircleSpec 
     reduced = standard_degrees(degrees)
     if reduced is None or abs(degrees) > 360:
         return None
-    from app.modules.math.school import evaluate_trig_degrees
+    from app.modules.math.solve.school_ops import evaluate_trig_degrees
     from app.services.solving import SolveServiceError
 
     try:

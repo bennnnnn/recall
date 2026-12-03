@@ -1,5 +1,5 @@
 # ruff: noqa: RUF001 -- textbook formulas use minus signs and multiplication signs.
-"""One FormulaSpec per chemistry operation.
+"""One ChemistryOp per chemistry operation.
 
 The catalog is the identity of each operation: the law's name and its formula exactly as an
 answer prints them, and the one list of operations: ``ChemistryIntent`` refuses an operation
@@ -16,7 +16,7 @@ from app.modules.chemistry.formula_laws import FORMULA_LAWS
 
 
 @dataclass(frozen=True, slots=True)
-class FormulaSpec:
+class ChemistryOp:
     id: str
     kind: str
     law_name: str
@@ -50,8 +50,8 @@ METHODS = frozenset(
 )
 
 
-def _spec(operation: str, kind: str, law_name: str, base_formula: str) -> FormulaSpec:
-    return FormulaSpec(operation, kind, law_name, base_formula, operation in METHODS)
+def _spec(operation: str, kind: str, law_name: str, base_formula: str) -> ChemistryOp:
+    return ChemistryOp(operation, kind, law_name, base_formula, operation in METHODS)
 
 
 _ROWS: tuple[tuple[str, str, str, str], ...] = (
@@ -497,7 +497,7 @@ _FORMULA_ROWS = tuple(
     (law.op, law.kind, law.law_name, law.formula) for law in FORMULA_LAWS.values()
 )
 
-CATALOG: dict[str, FormulaSpec] = {}
+CATALOG: dict[str, ChemistryOp] = {}
 for _operation, _kind, _law, _formula in (*_ROWS, *_FORMULA_ROWS):
     if _operation in CATALOG:
         raise RuntimeError(f"duplicate chemistry formula {_operation}")
@@ -513,7 +513,7 @@ def check_operation(kind: str, operation: str) -> None:
         raise ValueError(f"{operation!r} is not a {kind!r} chemistry operation")
 
 
-def formula_spec(operation: str) -> FormulaSpec | None:
+def formula_spec(operation: str) -> ChemistryOp | None:
     return CATALOG.get(operation)
 
 

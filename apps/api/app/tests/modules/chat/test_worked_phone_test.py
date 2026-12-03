@@ -15,7 +15,7 @@ import itertools
 
 import pytest
 
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked.worked_prose import prose_maths
 from app.modules.chat.worked.worked_render import WorkedLayout
 from app.modules.chat.worked.worked_stream import ReplyFilter, WorkedFilter

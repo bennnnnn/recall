@@ -13,7 +13,7 @@ user input
 → neutral subject detection (`services/subjects/dispatch.py`)
 → math extraction (`modules/math/tools/extract.py`)
 → request-consumption audit (`modules/math/request_consumption.py`)
-→ math solver and typed trace (`modules/math/solve/`, `modules/math/school.py`)
+→ math solver and typed trace (`modules/math/solve/`, `modules/math/solve/school_ops.py`)
 → math direct reply OR math-only prompt context
 → math fence/finalization (`modules/math/fence.py`)
 → neutral streaming and persistence
@@ -174,7 +174,7 @@ The stored user text preserves what the composer submitted. Explicit math contro
 | Check my work | `apps/api/app/modules/math/tools/work_request.py` (reading the lines), `solve/work_check.py` + `work_lines.py` + `work_slips.py` (grading and slips), `tools/block/work.py` (reply) |
 | Word problems | `apps/api/app/modules/math/formal_read.py` (the model's setup, solved by `services/formal/`), `tools/word_problem.py` (gate; the structured call when the formal reader is off), `solve/word_problem.py`, `tools/block/word.py`, `modules/math/schemas/word_problem.py` |
 | Recurring pay + date arithmetic | `apps/api/app/modules/chat/recurring_pay.py`, hooked before prompt/model work in `modules/chat/turn_prep/instant.py` |
-| MCP sympy | `apps/api/app/modules/math/tool.py` |
+| MCP sympy | `apps/api/app/modules/math/sympy_tool.py` |
 | Prompt hints | `apps/api/app/modules/math/reply_policy.py` (the maths pack and reply policy; chat lists it in `modules/chat/prompt_subjects.py`) |
 | Mobile preprocess | `apps/mobile/lib/markdown/markdownPreprocess.ts`, `apps/mobile/lib/math/normalizeImplicit.ts` |
 | Composer math input | `apps/mobile/lib/math/keyboard/pasteNormalize.ts`, `keyboard/symbols.ts`, `features/chat/components/MathKeyboardBar.tsx` |

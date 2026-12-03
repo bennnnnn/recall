@@ -28,12 +28,12 @@ from app.gateways.mcp.base import TavilyBudget, ToolContext
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models.orm import User
 from app.modules.chat.decision.turn_decision import TurnDecision, turn_decision_result
-from app.modules.chat.stream_status import StreamStatusFn
 from app.modules.chat.tool_loop.calls import CallRound, execute_calls
 from app.modules.chat.tool_loop.parts import open_parts
 from app.modules.chat.tool_loop.results import ToolResults
 from app.modules.chat.tool_loop.rounds import first_unanswered_tool_turn
 from app.modules.chat.tool_loop.selection import last_user_content, user_words
+from app.modules.chat.transport.stream_status import StreamStatusFn
 from app.modules.memory.recall_tool import RECALL_TOOL
 from app.modules.web_search import turn_search_budget
 from app.services.prompt_safety import saved_memory_facts

@@ -12,8 +12,8 @@ from __future__ import annotations
 import pytest
 
 from app.core.config import Settings
-from app.modules.math import school as math_school
 from app.modules.math.ode import solve_ode
+from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tools import _build_verified_block, extract_math_intent
 from app.modules.math.tools.direct import maybe_direct_math_reply
 
