@@ -100,6 +100,12 @@ def test_a_bare_c_is_never_celsius() -> None:
     gas = "How many grams of H2O from 22.4 L of H2 at 1 atm and 0 C in 2H2 + O2 -> 2H2O"
     intent = extract_chemistry_intent(gas)
     assert intent is None or intent.chemistry_op != "gas_stoichiometry"
+    wet = extract_chemistry_intent("Gas collected over water at 25 C with total pressure=760 mmHg")
+    assert wet is None or "temperature_c" not in wet.params
+    calorimeter = extract_chemistry_intent(
+        "Find calorimetry heat when calorimeter constant Ccal=200 J/C and ΔT=2 °C"
+    )
+    assert calorimeter is None or calorimeter.chemistry_op != "calorimetry"
 
 
 def test_beer_lambert_solves_absorptivity_and_path() -> None:
