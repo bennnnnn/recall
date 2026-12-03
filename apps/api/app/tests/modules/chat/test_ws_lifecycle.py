@@ -20,8 +20,9 @@ from app.core import shutdown
 from app.core.access_tokens import create_access_token
 from app.core.config import Settings
 from app.main import create_app
-from app.modules.chat import finalize_registry, ws_limits
-from app.modules.chat.stream_events import SERVER_RESTARTING_MESSAGE
+from app.modules.chat import finalize_registry
+from app.modules.chat.transport import ws_limits
+from app.modules.chat.transport.stream_events import SERVER_RESTARTING_MESSAGE
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import offline_deps, signed_in, ws_streams
@@ -38,7 +39,10 @@ def _settings(**fields: Any) -> Settings:
 @pytest.fixture(autouse=True)
 def _no_redis_limits():
     with (
-        patch("app.modules.chat.ws_api.allow_request_unless_down", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
+        ),
         patch("app.core.chat_rate_limit.allow_chat_message", AsyncMock(return_value=True)),
     ):
         yield
@@ -50,7 +54,9 @@ def _client(settings: Settings, user_id) -> tuple[TestClient, ExitStack]:
     app = create_app()
     app.dependency_overrides[get_settings_dep] = lambda: settings
     stack = ExitStack()
-    stack.enter_context(patch("app.modules.chat.ws_api.get_settings", return_value=settings))
+    stack.enter_context(
+        patch("app.modules.chat.transport.ws_api.get_settings", return_value=settings)
+    )
     stack.enter_context(signed_in(user_id))
     return TestClient(app), stack
 
@@ -87,7 +93,7 @@ def test_ws_rate_limited_message_is_unsaved() -> None:
     client, stack = _client(settings, user_id)
     with (
         stack,
-        patch("app.modules.chat.ws_api._ws_rate_limit", AsyncMock(return_value=False)),
+        patch("app.modules.chat.transport.ws_api._ws_rate_limit", AsyncMock(return_value=False)),
     ):
         with client.websocket_connect(f"/ws/chats/{uuid4()}") as ws:
             _auth(ws, user_id, settings)
@@ -267,7 +273,7 @@ def _slow_model(*tokens: str):
 
 
 def _real_turn(outcome: TurnOutcome, should_cancel):
-    from app.modules.chat.stream_pipeline import stream_and_finalize
+    from app.modules.chat.transport.stream_pipeline import stream_and_finalize
     from app.modules.chat.turn_prep import StreamContext
 
     ctx = StreamContext(
@@ -296,7 +302,7 @@ def _turn_io(stream_offline_io):
     finalize = AsyncMock()
     with (
         patch("app.gateways.litellm_gateway.stream_chat_completion", _slow_model("a ", "b ", "c")),
-        patch("app.modules.chat.stream_pipeline.finalize_stream_turn_db", finalize),
+        patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", finalize),
         patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)),
         patch("app.services.model_health.record_samples", AsyncMock()),
     ):
@@ -307,7 +313,7 @@ def _turn_io(stream_offline_io):
 async def test_shutdown_stops_a_ws_turn_through_its_stop_and_saves_it(_turn_io, monkeypatch):
     """Regression: a deploy left the turn draining the model until Fly's SIGKILL;
     the reply was never saved and the chat's lock and finalize marker stayed."""
-    from app.modules.chat.ws_turn import stream_over_ws
+    from app.modules.chat.transport.ws_turn import stream_over_ws
 
     sent: list[dict] = []
     first_token = asyncio.Event()
@@ -344,7 +350,7 @@ async def test_shutdown_stops_a_ws_turn_through_its_stop_and_saves_it(_turn_io, 
 
 @pytest.mark.asyncio
 async def test_shutdown_stops_an_sse_turn_and_still_tells_the_client(_turn_io, monkeypatch):
-    from app.modules.chat import stream_api
+    from app.modules.chat.transport import stream_api
 
     request = AsyncMock()
     request.is_disconnected = AsyncMock(return_value=False)
@@ -372,7 +378,7 @@ async def test_shutdown_stops_an_sse_turn_and_still_tells_the_client(_turn_io, m
 
 @pytest.mark.asyncio
 async def test_sse_refuses_a_new_turn_once_the_server_is_stopping(monkeypatch):
-    from app.modules.chat import stream_api
+    from app.modules.chat.transport import stream_api
 
     monkeypatch.setattr(shutdown, "_stopping", True)
     factory = MagicMock()

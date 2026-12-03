@@ -18,7 +18,7 @@ from starlette.websockets import WebSocketState
 
 from app.core.config import Settings
 from app.modules.chat import late_photo
-from app.modules.chat.stream_events import DoneEvent, after_done_events
+from app.modules.chat.transport.stream_events import DoneEvent, after_done_events
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.images import answer_photo
@@ -180,8 +180,8 @@ async def test_the_chat_service_drops_a_deleted_chats_photos() -> None:
 
 
 async def test_a_stop_after_the_text_stops_a_photo_still_on_its_way() -> None:
-    from app.modules.chat import stream_pipeline
-    from app.modules.chat.stream_accum import StreamAccum
+    from app.modules.chat.transport import stream_pipeline
+    from app.modules.chat.transport.stream_accum import StreamAccum
 
     lookup = SlowLookup(5.0)
     with patch.object(answer_photo.image_search, "photos_for_answer", lookup):
@@ -260,7 +260,7 @@ async def test_a_photo_in_time_needs_no_follow() -> None:
 
 
 async def test_the_socket_sends_the_late_photo_after_done() -> None:
-    from app.modules.chat import ws_turn
+    from app.modules.chat.transport import ws_turn
 
     socket = MagicMock(client_state=WebSocketState.CONNECTED)
     socket.send_json = AsyncMock()

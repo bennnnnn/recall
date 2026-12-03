@@ -19,7 +19,7 @@ from app.gateways.structured_completion import complete_structured
 from app.models.routing_lanes import ROUTING
 from app.modules.chat.prompt_constants.practice import QUIZ_OPTIONS_BARE
 from app.modules.chat.quiz_cards import PracticeCard
-from app.modules.chat.stream_status import announced_if_slow
+from app.modules.chat.transport.stream_status import announced_if_slow
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize_passes import FinalizeState

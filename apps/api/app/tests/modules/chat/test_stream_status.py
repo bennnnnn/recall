@@ -2,7 +2,7 @@
 
 from typing import get_args
 
-from app.modules.chat.stream_status import (
+from app.modules.chat.transport.stream_status import (
     STATUS_DETAIL_MAX_CHARS,
     StreamStatusPhase,
     clip_status_detail,

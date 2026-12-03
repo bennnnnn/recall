@@ -30,8 +30,8 @@ from app.gateways.mcp.registry import register
 from app.models.model_removal import check_routing_lanes
 from app.modules.attachments import reaper as attachment_orphan_reaper
 from app.modules.chat.shutdown_drain import begin_stream_drain, wait_for_stream_drain
+from app.modules.chat.transport.ws_limits import open_socket_count
 from app.modules.chat.turn_prep.reading import warm_pool_worker
-from app.modules.chat.ws_limits import open_socket_count
 from app.modules.images.gen_tool import ImageGenAdapter
 from app.modules.images.search_tool import ImageSearchAdapter
 from app.modules.math.sympy_tool import SympyAdapter

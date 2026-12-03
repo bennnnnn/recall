@@ -160,8 +160,8 @@ class ChatMessageRequest(_StreamClientContext):
     # after a dead socket, the SSE fallback, Retry): the server runs one turn per
     # name (``modules/chat/client_message.py``). Regenerate ignores it.
     client_message_id: UUID | None = None
-    # The client's name for an SSE stream it opens, which its Stop names
-    # (``POST /chats/{id}/stream/stop``, ``modules/chat/sse_stop``). The socket ignores it.
+    # The client's name for an SSE stream it opens, which its Stop names (``POST
+    # /chats/{id}/stream/stop``, ``modules/chat/transport/sse_stop``). The socket ignores it.
     stream_id: UUID | None = None
 
 

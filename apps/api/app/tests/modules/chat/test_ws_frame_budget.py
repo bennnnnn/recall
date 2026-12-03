@@ -20,7 +20,7 @@ from starlette.websockets import WebSocketDisconnect
 from app.core.access_tokens import create_access_token
 from app.core.config import Settings
 from app.main import create_app
-from app.modules.chat import ws_limits
+from app.modules.chat.transport import ws_limits
 from app.tests.modules.chat.chat_test_support import signed_in
 
 _LIMIT = 10
@@ -30,7 +30,10 @@ _SECRET = "super-secret-key-that-is-at-least-32-chars!!"
 @pytest.fixture(autouse=True)
 def _no_redis_limits():
     with (
-        patch("app.modules.chat.ws_api.allow_request_unless_down", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.chat.transport.ws_api.allow_request_unless_down",
+            AsyncMock(return_value=True),
+        ),
         patch("app.core.chat_rate_limit.allow_chat_message", AsyncMock(return_value=True)),
     ):
         yield

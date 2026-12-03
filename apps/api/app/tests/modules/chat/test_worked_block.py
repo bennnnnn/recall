@@ -7,7 +7,7 @@ import itertools
 
 import pytest
 
-from app.modules.chat.stream_accum import StreamAccum
+from app.modules.chat.transport.stream_accum import StreamAccum
 from app.modules.chat.worked_render import WorkedLayout, render_worked
 from app.modules.chat.worked_solution import (
     Answer,

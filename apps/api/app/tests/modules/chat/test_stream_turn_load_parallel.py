@@ -8,7 +8,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
-from app.modules.chat.stream_entry import stream_chat_response
+from app.modules.chat.transport.stream_entry import stream_chat_response
 from app.tests.fakes import redis_mock
 from app.tests.modules.chat.chat_test_support import FakeSessionCM, turn_deps
 
@@ -47,10 +47,13 @@ def _photo_turn(resources: SimpleNamespace, *, answered: bool = True) -> Iterato
         yield resources
 
     with (
-        patch("app.modules.chat.stream_entry.turn_resources", turn_resources),
+        patch("app.modules.chat.transport.stream_entry.turn_resources", turn_resources),
         patch("app.modules.chat.turn_load.seed_usage_from_db", AsyncMock()),
         patch("app.modules.chat.turn_load.wait_for_pending_finalize", AsyncMock()),
-        patch("app.modules.chat.stream_entry.intercept_new_turn", AsyncMock(return_value=answered)),
+        patch(
+            "app.modules.chat.transport.stream_entry.intercept_new_turn",
+            AsyncMock(return_value=answered),
+        ),
     ):
         yield
 
@@ -207,7 +210,7 @@ async def test_a_model_the_plan_dropped_reaches_the_prep_as_auto(
 ) -> None:
     """A lapsed Pro's phone still names a Pro model: the whole turn runs as Auto (its
     routing, ``auto_routed`` and the photo lane), not only the model pick (review of #2596)."""
-    from app.modules.chat import stream_entry
+    from app.modules.chat.transport import stream_entry
 
     user = MagicMock(id=uuid4(), plan=plan, timezone="UTC", memory_enabled=True)
     user.enabled_models = None
@@ -247,7 +250,7 @@ def test_a_regenerated_photo_with_a_dropped_model_takes_autos_photo_lane(
     monkeypatch: pytest.MonkeyPatch, plan: str, explicit: bool
 ) -> None:
     from app.modules.billing import plan as plan_service
-    from app.modules.chat import stream_entry
+    from app.modules.chat.transport import stream_entry
 
     seen: dict[str, object] = {}
 

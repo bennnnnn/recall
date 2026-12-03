@@ -18,8 +18,9 @@ from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import spend_key
 from app.exceptions import QuotaExceededError, RedisUnavailableError, SpendCapReachedError
-from app.modules.chat import stream_entry, turn_load, turn_resources
-from app.modules.chat.stream_events import error_payload_for_exception
+from app.modules.chat import turn_load, turn_resources
+from app.modules.chat.transport import stream_entry
+from app.modules.chat.transport.stream_events import error_payload_for_exception
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.conversation import chats_repository, messages_repository
 from app.services import quota as quota_service
@@ -330,7 +331,7 @@ async def test_stream_chat_response_at_spend_cap_never_prepares_the_turn(
             "app.modules.chat.turn_intercepts.try_image_gen_for_turn",
             AsyncMock(return_value=False),
         ),
-        patch("app.modules.chat.stream_entry.prepare_chat_turn", prepare),
+        patch("app.modules.chat.transport.stream_entry.prepare_chat_turn", prepare),
         pytest.raises(refusal) as caught,
     ):
         async for _ in stream_entry.stream_chat_response(
