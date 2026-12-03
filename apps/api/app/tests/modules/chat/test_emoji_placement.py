@@ -341,3 +341,32 @@ def test_the_composing_status_tells_the_phone() -> None:
     # The user wrote one: the reply may mirror it, so the phone is told nothing.
     state.ctx.user_message_content = "Why does that happen? 🤔"
     assert not reply_takes_no_emoji(state.ctx, state.settings)
+
+
+# The 590-turn live test (2026-12-03): a maths, physics or chemistry lesson kept its "Correct!
+# 🎉" and emoji headings, because a lesson was left as written before the school check ran.
+_LESSON_REPLY = (
+    "Correct! 🎉 $\\log_2 8 = 3$.\n\n### Lesson 2: The Product, Quotient and Power Rules\n\n"
+    "### 1. 💡 The idea\n\nA log turns multiplication into addition."
+)
+_LESSON_PLAIN = (
+    "Correct! $\\log_2 8 = 3$.\n\n### Lesson 2: The Product, Quotient and Power Rules\n\n"
+    "### 1. The idea\n\nA log turns multiplication into addition."
+)
+
+
+@pytest.mark.parametrize(
+    ("said", "subject"),
+    [("4", "maths"), ("8.7", "physics"), ("u = x and dv = cos x dx", "maths")],
+)
+def test_a_school_subjects_lesson_has_no_emoji(said: str, subject: str) -> None:
+    state = _state(_LESSON_REPLY, "some", said=said)
+    state.ctx.live_read = _read(subject)
+    assert place_reply_emoji(state) == _LESSON_PLAIN
+
+
+def test_a_lesson_outside_school_keeps_its_own_emoji() -> None:
+    reply = "### Lesson 1: Lists 🐍\n\nCorrect! 🎉 A list holds items."
+    state = _state(reply, "some", said="teach me python lists")
+    state.ctx.live_read = _read("everyday")
+    assert place_reply_emoji(state) == reply

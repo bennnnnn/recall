@@ -256,7 +256,7 @@ def test_active_lesson_step_reads_only_the_latest_assistant_reply():
 def test_lesson_continue_hint_grades_the_practice_then_teaches_the_next_lesson():
     hint = lesson_continue_hint(2)
     assert "ALREADY SEEN Lesson 2" in hint and "Do not repeat Lesson 2" in hint
-    assert '"Correct! 🎉"' in hint and '"Not quite"' in hint
+    assert '"Correct!"' in hint and '"Not quite"' in hint
     assert "then teach Lesson 3" in hint
     # A wrong answer tries the idea again first, under the same title (daniel#27, aisha#4).
     assert "Lesson 3 comes once they get one right" in hint

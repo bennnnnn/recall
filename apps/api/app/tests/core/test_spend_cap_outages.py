@@ -219,6 +219,9 @@ def test_every_spend_gate_is_listed() -> None:
         "modules/chat/conversation_reference.py",
         # "Draw it"'s read of what "it" is: none, the turn read as before. test_referent_read.py.
         "modules/chat/decision/referent_read.py",
+        # The self read answers None past the cap: the word rules' memory scope stands.
+        # modules/chat/test_self_read.py.
+        "modules/chat/decision/self_read.py",
         # The turn's read answers None past the cap: modules/chat/test_turn_decision.py.
         "modules/chat/decision/turn_decision.py",
         # Skips: the turn's jobs. modules/chat/test_post_turn_spend.py.
