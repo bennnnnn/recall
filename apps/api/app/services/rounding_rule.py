@@ -13,7 +13,8 @@ figures (``card_precision_own``), and the model's own takes them from its subjec
   (``card_numbers``); a card the model rounded with nothing to work it from keeps the figures
   it wrote (43.9°, never 43.90° for 43.877°).
 - Written in full below 10⁹; a power of ten only from 10⁹, or below 0.001, to three
-  significant figures (6.02 × 10²³, 1.60 × 10⁻¹⁹).
+  significant figures (6.02 × 10²³, 1.60 × 10⁻¹⁹), or at any size when the question asks for
+  scientific notation (``question_form``), with the figures the value has.
 - No thousands separators: the card reads like the working above it.
 - A sum of money is the exception to both (owner, 2026-12-02): always to the cent and its
   thousands grouped, whole or not ($300,000.00, ¥1,500 in a currency with no cents;
@@ -29,11 +30,12 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from fractions import Fraction
 
 from app.services.number_text import count_word_pattern, number_word_value
+from app.services.question_form import asks_power_form
 from app.services.school_rounding import (
     MOST_DIGITS,
     asked_rounding,
@@ -62,9 +64,18 @@ class Precision:
     # "To the correct number of significant figures": the data's own precision, which only
     # the values a solver read can say (``data_precision``); unresolved, it is the rule.
     data: bool = False
+    # "In scientific notation": a power of ten at any size (``question_form``).
+    power: bool = False
 
 
 RULE = Precision()
+
+
+def without_form(precision: Precision) -> Precision:
+    """``precision`` with no form asked: a form (scientific notation) is no precision, so a
+    card asked only its form keeps the figures its value has."""
+    return replace(precision, power=False)
+
 
 # "don't round", "without rounding", "no rounding", "unrounded", "the exact value".
 _UNROUNDED = re.compile(
@@ -135,7 +146,8 @@ def data_precision(precision: Precision, figures: int) -> Precision:
     any, and then the rule's places."""
     if not precision.data:
         return precision
-    return Precision(figures=min(figures, MOST_DIGITS)) if figures > 0 else RULE
+    data = Precision(figures=min(figures, MOST_DIGITS)) if figures > 0 else RULE
+    return replace(data, power=precision.power)
 
 
 def asked_precision(text: str) -> Precision:
@@ -147,6 +159,12 @@ def asked_precision(text: str) -> Precision:
     (textbook round, 2026-11-26). Which figures those are is the solver's to say, from the
     values it read, never from any number written (a list's "1." is no datum):
     ``data_precision`` resolves it."""
+    precision = _asked_rounding(text)
+    # The form asked beside it: "write the answer in scientific notation" (``question_form``).
+    return replace(precision, power=True) if asks_power_form(text) else precision
+
+
+def _asked_rounding(text: str) -> Precision:
     if _UNROUNDED.search(text):
         return Precision(unrounded=True)
     figures, places, _span = asked_rounding(text)
@@ -194,12 +212,14 @@ def number_parts(value: float | Fraction, precision: Precision = RULE) -> tuple[
     number = float(value)
     if not math.isfinite(number) or number == 0:
         return ("0" if number == 0 else str(number)), None
-    huge_or_tiny = abs(number) >= POWER_FROM or abs(number) < POWER_BELOW
+    huge_or_tiny = abs(number) >= POWER_FROM or abs(number) < POWER_BELOW or precision.power
     if precision.unrounded:
         return _unrounded(number, huge_or_tiny)
     if precision.figures > 0:
         return _figures(number, precision.figures, huge_or_tiny)
     if precision.places >= 0:
+        if precision.power:  # "to 2 decimal places, in scientific notation": the mantissa's
+            return _figures(number, precision.places + 1, True)
         return format_places(number, precision.places), None
     # The rule's own rounding (never a precision asked for, which may want 15 digits: π to 15
     # places is 3.141592653589793): a float a hair under a tie is the tie, 0.0001 × 50² / 2
