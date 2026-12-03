@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.math.mixed_number import mixed_number
 from app.services.text.glyphs import OPERATOR_GLYPHS
 from app.services.text.text_match import parens_balanced, word_index
 from app.services.text.text_normalize import collapse_ws
@@ -288,7 +289,7 @@ def bare_arithmetic_expr(text: str) -> str | None:
     # Before "divided by" becomes a slash: "3/4 divided by 9/16" divides two fractions.
     stripped = spoken_arithmetic(group_divided_fractions(stripped))
 
-    normalized = normalize_latex_to_sympy(_MIXED_NUMBER.sub(r"(\1+\2/\3)", stripped))
+    normalized = normalize_latex_to_sympy(_MIXED_NUMBER.sub(mixed_number, stripped))
     normalized = _SPACED_CALL.sub(r"\1(", normalized)
     if _SPACED_NUMBERS.search(normalized):
         return None
