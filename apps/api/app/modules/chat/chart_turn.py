@@ -131,19 +131,27 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
 # A short paragraph that names a chart: the caption of the one after it.
 _CAPTION = re.compile(r"\b(?:charts?|graphs?|plots?)\b", re.IGNORECASE)
 _CAPTION_CHARS = 240
+# A paragraph's sentences, each with the space before it; "15.50" ends none.
+_SENTENCES = re.compile(r"\s*\S.*?(?:[.!?]+(?=\s|$)|$)", re.DOTALL)
 
 
 def _without_caption(before: str) -> str:
-    """``before`` without its last paragraph when that paragraph is a short caption naming a
-    chart, which the chart taken out right after it no longer has. A lead into it ("Here is
-    the chart:") stays: the line that says none was drawn takes its place
-    (``owed_picture.in_place_of_the_lead``)."""
+    """``before`` without the caption of the chart taken out right after it: the last sentence
+    of the paragraph just before it, when that sentence names a chart. The rest of the
+    paragraph stays ("At $15.50 an hour you'd earn $465. Here's the chart." keeps its answer),
+    and a lead into it ("Here is the chart:") stays whole: the line that says none was drawn
+    takes its place (``owed_picture.in_place_of_the_lead``)."""
     head, gap, last = before.rstrip().rpartition("\n\n")
-    caption = last.strip()
-    if not caption or caption.endswith(":") or len(caption) > _CAPTION_CHARS:
+    paragraph = last.strip()
+    if not paragraph or paragraph.endswith(":"):
         return before
-    if not _CAPTION.search(caption):
+    sentences = _SENTENCES.findall(paragraph)
+    caption = sentences[-1] if sentences else ""
+    if not caption.strip() or len(caption) > _CAPTION_CHARS or not _CAPTION.search(caption):
         return before
+    kept = paragraph[: len(paragraph) - len(caption)].rstrip()
+    if kept:
+        return f"{head}{gap}{kept}\n\n"
     return f"{head}{gap}" if gap else ""
 
 

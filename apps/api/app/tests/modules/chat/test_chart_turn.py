@@ -327,3 +327,24 @@ def test_a_caption_stays_beside_the_servers_chart() -> None:
     out = chart_turn.placed_charts(reply, drawn, _WEEK)
     assert out.startswith("Your week's hours as a pie chart.")
     assert drawn in out
+
+
+def test_a_caption_takes_only_its_own_sentence() -> None:
+    """Review of #2762: the answer before the caption stays."""
+    reply = f"At $15.50 an hour you'd earn **$465** before taxes. Here's the chart.\n\n{_WRONG_PIE}"
+    out = chart_turn.placed_charts(reply, None, _WEEK)
+    assert out.strip() == "At $15.50 an hour you'd earn **$465** before taxes."
+
+
+def test_a_model_pie_that_leaves_out_the_zero_days_holds() -> None:
+    """Review of #2762: the model's pie of the week without Tuesday and Sunday, at 0, is the
+    pie the server would draw, so it is kept, rebuilt from the user's numbers."""
+    pie = (
+        '```chart\n{"data":{"values":[{"label":"mon","value":5},{"label":"wed","value":6},'
+        '{"label":"thu","value":4},{"label":"fri","value":8},{"label":"sat","value":7}]},'
+        '"mark":{"type":"arc"},"encoding":{"theta":{"field":"value","type":"quantitative"},'
+        '"color":{"field":"label","type":"nominal"}}}\n```'
+    )
+    out = chart_turn.placed_charts(f"Your week as a pie chart.\n\n{pie}", None, _WEEK)
+    assert "```chart" in out and '"fri"' in out and '"tue"' not in out
+    assert out.startswith("Your week as a pie chart.")
