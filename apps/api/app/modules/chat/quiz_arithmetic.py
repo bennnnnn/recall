@@ -24,6 +24,7 @@ from itertools import pairwise
 from typing import Any
 
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.working_numbers import rounds_to
 
 # The pieces of an explanation a chain of "=" runs within: a line, a sentence or a clause.
 # A sentence's stop is one after a digit too ("x = 3 + 4 = 7. 7 x 2 = 14"; review of #2715).
@@ -49,9 +50,7 @@ _OPTION_NUMBER = re.compile(r"[-−]?\d+(?:\.\d+)?")
 
 def _close(value: float, written: str) -> bool:
     """``value`` rounds to ``written`` at the places it is written to."""
-    places = len(written.partition(".")[2])
-    number = float(written.replace("−", "-"))
-    return bool(abs(value - number) <= 0.5 * 10.0**-places * (1 + 1e-9) + 1e-12)
+    return rounds_to(value, written.replace("−", "-"), noise=1e-12)
 
 
 def _last_line(explanation: str) -> tuple[float, re.Match[str], int, bool] | None:

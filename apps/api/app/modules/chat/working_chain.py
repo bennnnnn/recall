@@ -46,7 +46,7 @@ from app.modules.chat.working_cards import card_value
 from app.modules.chat.working_check import NAME, OPERATOR, statement_parts
 from app.modules.chat.working_claims import Claim, claims_in, names_in, plain_name, solved_for
 from app.modules.chat.working_exact import standard_values
-from app.modules.chat.working_numbers import shown_number
+from app.modules.chat.working_numbers import ROUNDING_EDGE, shown_number
 from app.modules.chat.working_units import (
     in_base_units,
     quantity_unit,
@@ -496,7 +496,10 @@ def _named_inputs(formula: str, method: str, env: _Env) -> tuple[dict[str, float
         unit = source.unit if source is not None else ""
         si = in_base_units(abs(value), unit) if quantity_unit(unit) is not None else None
         for whole in (abs(value), si):
-            if whole is not None and abs(whole - float(number)) <= half_place(number) * (1 + 1e-9):
+            if (
+                whole is not None
+                and abs(whole - float(number)) <= half_place(number) * ROUNDING_EDGE
+            ):
                 found[key_of(number)] = whole
                 break
         else:

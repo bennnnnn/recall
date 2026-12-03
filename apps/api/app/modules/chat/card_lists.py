@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
+from app.modules.chat.working_numbers import within_rounding
 from app.services.answer_check import plain_text
 from app.services.rounding_rule import PLACES, format_places
 
@@ -96,7 +97,7 @@ def known_value(number: str, after: str, above: str, before: str = "") -> float 
             if plain is None or _BARE.fullmatch(plain):
                 continue  # no arithmetic, or a number as written: no working out
             value = evaluate(plain)
-            if value is None or abs(value - target) > 0.5 * 10**-places * (1 + 1e-9):
+            if value is None or not within_rounding(value, target, places):
                 continue
             return value if _rounds_one_way(value, plain) else None
     return None
