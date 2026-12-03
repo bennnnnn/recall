@@ -875,6 +875,11 @@ async def test_a_follow_up_that_is_not_a_sum_is_not_verified(text: str) -> None:
         "y = 62 71 68 80 85",
         "solve x = 2 3",
         "x = 1..5",
+        # Review of #2748: a bare leading dot, an exponent, spaced thousands over a number.
+        "y = .5 .2 .4",
+        "solve x = .5 .2",
+        "solve x = 1.5e3 2",
+        "solve x = 10 000 / 4",
     ],
 )
 async def test_a_list_of_numbers_is_never_verified_as_a_product(text: str) -> None:

@@ -112,10 +112,19 @@ def _lift_glued_exponents(text: str) -> str:
 _MIXED_NUMBER = re.compile(r"(?<![\w.^*/)])(\d+)\s+(\d+)\s*/\s*(\d+)(?![\d.])")
 
 
+def _mixed_number(match: re.Match[str]) -> str:
+    """``2 1/2`` as one number: a whole and a proper fraction. "10 000 / 4" is ten thousand
+    over four, never 10 + 0/4: the list check refuses its spaced thousands."""
+    whole, top, bottom = match.groups()
+    if top.startswith("0") or int(top) >= int(bottom):
+        return match.group(0)
+    return f"({whole}+{top}/{bottom})"
+
+
 def _normalize_expr(text: str) -> str:
     s = text.strip()
     s = normalize_latex_to_sympy(s)
-    s = _MIXED_NUMBER.sub(r"(\1+\2/\3)", s)
+    s = _MIXED_NUMBER.sub(_mixed_number, s)
     # Lift `x2` before `^` becomes `**`, so a real caret (`x2^3`) is not
     # reread as a glued exponent.
     s = _lift_glued_exponents(s)
@@ -177,7 +186,8 @@ def _reject_unsafe_expr(normalized: str) -> None:
 # y = 62 71 68 80 85", got a checked "x = 0.5, y = 2.04e9" (500-turn chat test, 2026-12-03).
 # A mixed number ("2 1/2") is read whole before this, and a power's or a quotient's digit
 # (``x^2 1/2``) starts no list.
-_LISTED_NUMBERS = re.compile(r"(?<![\w.*^/])\d+(?:\.\d*)?\s+\.?\d|\d\s*\.\s*\.")
+_NUMBER = r"(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+_LISTED_NUMBERS = re.compile(rf"(?<![\w.*^/]){_NUMBER}\s+\.?\d|\d\s*\.\s*\.")
 
 
 def parse_expression(
