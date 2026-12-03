@@ -14,6 +14,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 
 from app.modules.money.catalog import Product, plausible_rates, product
 from app.modules.money.fits import term_fits
@@ -29,6 +30,7 @@ _USES = {
     "card_payoff": frozenset({"balance", "apr", "rate", "payment"}),
     "savings": frozenset({"start", "deposit", "rate", "years", "months"}),
     "afford": frozenset({"income", "monthly_income", "debts", "price", "rate", "years", "months"}),
+    "goal": frozenset({"goal", "start", "rate", "years", "months"}),
 }
 _MONTHLY = re.compile(r"\bmonth(?:ly)?\b|/\s?mo\b|\bpm\b")
 _YEARLY = re.compile(r"\byear(?:ly)?\b|\bannual(?:ly)?\b|/\s?yr\b|\bp\.?a\b")
@@ -61,7 +63,8 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             # default or today's average stands in, said as assumed.
             continue
         line = _quoted_in(item, chat)
-        if line is None or not _holds(item.quote, item.value) or _other_period(item):
+        held = _holds(item.quote, item.value) or _deadline_holds(item)
+        if line is None or not held or _other_period(item):
             return None
         if item.name in stated and not math.isclose(stated[item.name], item.value):
             return None  # two values for one slot: a comparison, never one of them
@@ -81,6 +84,45 @@ def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
         return None
     lines = chat.replies if item.said_by == "assistant" else chat.user_lines
     return next((line for line in lines if quote in _plain(line)), None)
+
+
+def _deadline_holds(item: StatedValue, today: date | None = None) -> bool:
+    """A savings goal's months said as a deadline ("by august", "by June 2027"): the months
+    from this month to that one. "2000 saved by august" in December is 8 months."""
+    if item.name != "months":
+        return False
+    words = item.quote.lower()
+    named = [
+        at
+        for at, month in enumerate(_MONTH_NAMES, 1)
+        if re.search(rf"\b(?:{month}|{month[:3]})\b", words)
+    ]
+    if len(named) != 1:
+        return False
+    now = today or datetime.now(UTC).date()
+    year = re.search(r"\b(20\d\d)\b", words)
+    months = (int(year.group(1)) - now.year) * 12 if year else 0
+    months += named[0] - now.month
+    if not year and months <= 0:
+        months += 12  # "by march" in December is next March
+    return months > 0 and math.isclose(item.value, months)
+
+
+# Month names as a deadline says them ("by aug", "by august").
+_MONTH_NAMES = (
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
+)
 
 
 def _other_period(item: StatedValue) -> bool:
@@ -155,7 +197,7 @@ def _request(
                 return None
             values["debts"] = stated["debts"]
     else:
-        for name in ("start", "deposit"):
+        for name in ("goal", "start", "deposit"):
             if name in stated:
                 values[name] = stated[name]
     if found.family != "card_payoff" and "rate" in stated:
@@ -166,7 +208,10 @@ def _request(
     if term is None:
         return None
     values.update(term)
-    if not any(name in values for name in ("amount", "balance", "start", "deposit", "income")):
+    sizes = ("amount", "balance", "start", "deposit", "income", "goal")
+    if found.family == "goal" and "goal" not in values:
+        return _unsized(found, stated, used, chat)
+    if not any(name in values for name in sizes):
         return _unsized(found, stated, used, chat)
     return MoneyRequest(
         found,

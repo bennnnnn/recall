@@ -122,6 +122,13 @@ no used-car average and got no numbers at all, where the new-car average had wor
   payment). Its rate is today's mortgage average when none is given. No word names it: only
   the model's reading of the chat does ("what mortgage can I afford?", "can I afford a $1
   million home?", whose price the block sets beside the result).
+- **Savings goal** (`goal`): the sum to have, what is already put aside (0 unless said), a
+  yearly rate (0 unless said: money put aside earns nothing unless the user says where) and
+  the months to save it in → the monthly deposit needed, the total put in and the interest
+  earned. No average is looked up. No word names it: only the model's reading of the chat
+  does ("2000 saved by august, how much a month", "20k in 2 years"; saving up for a car or a
+  trip is a goal, never a loan). A deadline said as a month ("by August", "by June 2027") is
+  the months from this month to that one, which the server counts and holds the reading to.
 
 **One value per slot.** A request is worked only from what it says once, read whole: one
 sum for each input, one rate, one term, one money down, one compounding. Two rates or two

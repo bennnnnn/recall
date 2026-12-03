@@ -23,7 +23,7 @@ from typing import Literal
 from app.modules.money.periods import FREQUENCIES
 
 Format = Literal["money", "percent", "years", "months", "number"]
-Family = Literal["loan", "card_payoff", "savings", "afford"]
+Family = Literal["loan", "card_payoff", "savings", "afford", "goal"]
 
 
 @dataclass(frozen=True)
@@ -254,6 +254,18 @@ _DEPOSIT = Input(
 )
 
 
+_GOAL = Input(
+    "goal", "money.goal", "money", Span("scale", 0.25, 3.0, base=5000, ceiling=10_000_000)
+)
+# The monthly deposit that, with the start, reaches the goal by the last month at the monthly
+# rate; none when the start grows to it alone.
+_GROWN = "(1 + rate/1200)**months"
+_TO_SAVE = (
+    f"(((goal - start*{_GROWN})*(rate/1200)/({_GROWN} - 1)) if rate > 0 else (goal - start)/months)"
+)
+_NEEDED = f"({_TO_SAVE} if {_TO_SAVE} > 0 else 0)"
+
+
 def _years(low: float, high: float) -> Input:
     return Input("years", "money.term_years", "years", Span("fixed", low, high, step=1))
 
@@ -441,6 +453,27 @@ PRODUCTS: tuple[Product, ...] = (
         twin="savings",
         settings={"per_year": 12},
     ),
+    # A sum to have by a time: what to put away each month. "2000 saved by august, how much a
+    # month" got "$400" and "$2,000 ÷ 8 ≈ $250" in one reply, and "$800 to spare" where it is
+    # $1,200 (500-turn chat test, 2026-12-03, leo#22-23); a car saved for in cash got a car
+    # loan's card (maya#64). Read only by the model's reading of the chat, as ``afford`` is.
+    # Its rate is the user's, else none: money put aside earns nothing unless they say so,
+    # and no average is looked up.
+    Product(
+        key="goal",
+        family="goal",
+        title_key="money.title.goal",
+        words=(),
+        inputs=(_GOAL, _START, _RATE, _months(1, 120, 1)),
+        outputs=(
+            Output("needed", "money.deposit_needed", "money", _NEEDED, primary=True),
+            Output("deposited", "money.total_deposited", "money", f"start + {_NEEDED}*months"),
+            Output(
+                "interest", "money.interest_earned", "money", f"goal - start - {_NEEDED}*months"
+            ),
+        ),
+        defaults={"start": 0, "rate": 0},
+    ),
 )
 
 
@@ -460,4 +493,7 @@ def plausible_rates(item: Product) -> tuple[float, float]:
         for other in PRODUCTS
         if other.family == item.family and other.lookup is not None
     ]
+    if not ranges:
+        # A family with no average of its own (a savings goal): its rate is a savings rate.
+        return plausible_rates(product("savings"))
     return min(low for low, _ in ranges), max(high for _, high in ranges)
