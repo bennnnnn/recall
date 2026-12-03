@@ -27,6 +27,15 @@ from app.modules.memory.schemas import MemoryFactOp
             "User has a chemistry quiz on Thursday, December 10, 2026",
             "User has a chemistry quiz on Thursday, December 10, 2026",
         ),
+        # The form memory's dates rule writes: a short month.
+        (
+            "User has a chemistry quiz on Friday, Dec 10, 2026",
+            "User has a chemistry quiz on Thursday, Dec 10, 2026",
+        ),
+        (
+            "User's quiz is Friday December 10th, 2026",
+            "User's quiz is Thursday December 10th, 2026",
+        ),
         ("User works at a bakery on weekends", "User works at a bakery on weekends"),
     ],
 )
@@ -50,3 +59,15 @@ def test_the_dates_rule_carries_the_week_beside_today() -> None:
     rule = memory_llm._dates_rule("Thursday, Dec 3, 2026", "The next seven days: Friday X.")
     assert "Today is Thursday, Dec 3, 2026 for the user. The next seven days" in rule
     assert "The next seven days" not in memory_llm._dates_rule("Thursday, Dec 3, 2026")
+
+
+def test_a_day_past_new_year_carries_its_year() -> None:
+    """On December 28 a "Monday January 4" with no year was written down with this year's,
+    and its weekday then corrected to fit the wrong year."""
+    from datetime import datetime
+
+    from app.services.time.calendar_facts import calendar_lines
+
+    week = calendar_lines(datetime(2026, 12, 28, 9, 0))
+    assert "Thursday December 31," in week and "Thursday December 31, 2026" not in week
+    assert "Monday January 4, 2027" in week

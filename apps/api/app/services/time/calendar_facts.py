@@ -119,10 +119,17 @@ def _written(when: date) -> str:
     return f"{when.strftime('%A')}, {when.strftime('%B')} {when.day}, {when.year}"
 
 
+def _week_day(day: datetime, year: int) -> str:
+    """ "Friday December 4"; a day in the next year with its year ("Friday January 1, 2027"),
+    so a date written from it after December 31 carries the right one."""
+    said = f"{day.strftime('%A')} {day.strftime('%B')} {day.day}"
+    return said if day.year == year else f"{said}, {day.year}"
+
+
 def calendar_lines(now: datetime, message: str | None = None) -> str:
     """The coming week, then every date the message names, for the clock line."""
     days = (now + timedelta(days=offset) for offset in range(1, 8))
-    week = ", ".join(f"{day.strftime('%A')} {day.strftime('%B')} {day.day}" for day in days)
+    week = ", ".join(_week_day(day, now.year) for day in days)
     lines = f"The next seven days: {week}."
     named = named_dates(message or "", now.date())
     if named:
@@ -131,12 +138,14 @@ def calendar_lines(now: datetime, message: str | None = None) -> str:
     return lines
 
 
-# "**Monday**, December 25, 2026" is checked too: bold may wrap the weekday.
+# "**Monday**, December 25, 2026" is checked too: bold may wrap the weekday. A month may be
+# short ("Friday, Dec 10, 2026", as memory's dates rule writes them) and a day ordinal
+# ("Friday December 10th, 2026").
 _WEEKDAY_DATE = re.compile(
     r"\b(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)(?:\*\*)?,?\s+"
     r"(?:\*\*)?(January|February|March|April|May|June|July|August|September|"
-    r"October|November|December)\s+"
-    r"(\d{1,2}),?\s+(\d{4})\b",
+    r"October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\.?\s+"
+    r"(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b",
     re.IGNORECASE,
 )
 
@@ -172,7 +181,7 @@ def _correct_weekdays(text: str) -> str:
         day_raw = match.group(3)
         year_raw = match.group(4)
         try:
-            when = datetime.strptime(f"{month} {int(day_raw)} {int(year_raw)}", "%B %d %Y")
+            when = datetime.strptime(f"{month[:3]} {int(day_raw)} {int(year_raw)}", "%b %d %Y")
         except ValueError:
             return match.group(0)
         actual = when.strftime("%A")
