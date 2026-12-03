@@ -982,3 +982,53 @@ def test_a_late_indexed_snippet_is_dated_when_it_was_said():
     said = datetime(2026, 12, 3, 16, 45, tzinfo=UTC)
     row = MagicMock(message_id=_v7(said), created_at=said + timedelta(hours=2))
     assert snippet_date(row, ZoneInfo("UTC"), date(2026, 12, 3)) == " (today 16:45)"
+
+
+@pytest.mark.asyncio
+async def test_a_turn_said_before_a_forget_is_not_indexed_again() -> None:
+    """A forget stamps the memory edit just before its line and drops the lines that said
+    the thing; an earlier turn's index job retried after it must not put one back (review
+    of #2777)."""
+    settings = Settings(chat_history_rag_enabled=True, mock_llm_enabled=True)
+    said = datetime(2026, 12, 3, 9, 0, tzinfo=UTC)
+    account = SimpleNamespace(memory_enabled=True, memory_edited_at=said + timedelta(minutes=5))
+    chat_id = uuid4()
+    line = SimpleNamespace(
+        id=uuid4(),
+        chat_id=chat_id,
+        role="user",
+        created_at=said,
+        content="ok. random q, my wifi keeps dropping on my laptop but my phone is fine",
+    )
+    embed = AsyncMock()
+
+    @asynccontextmanager
+    async def _session(*_args: Any, **_kwargs: Any) -> Any:
+        yield AsyncMock()
+
+    with (
+        patch("app.modules.conversation.history_rag.SessionLocal", _session),
+        patch("app.modules.conversation.history_rag.embedding_gateway.embed_many", embed),
+        patch(
+            "app.modules.conversation.history_rag.users_repo.get_by_id",
+            AsyncMock(return_value=account),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.chunks_repo.has_chunks_for_user",
+            AsyncMock(return_value=True),
+        ),
+        patch(
+            "app.modules.conversation.history_rag.messages_repo.get_by_id",
+            AsyncMock(return_value=line),
+        ),
+    ):
+        stored = await index_turn_messages(
+            settings,
+            user_id=uuid4(),
+            chat_id=chat_id,
+            assistant_message_id=uuid4(),
+            memory_on=memory_switch_on,
+            user_message_id=line.id,
+        )
+    assert stored == 0
+    embed.assert_not_awaited()

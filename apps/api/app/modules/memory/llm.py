@@ -419,7 +419,7 @@ async def instruct_memory(
                 "The user is editing their long-term memory directly. Turn their "
                 "instruction into ops over the existing facts. Return ONLY JSON (no "
                 f"markdown): {_OP_SHAPE[:-2]}], "
-                '"reply": "one short sentence to the user"} .\n'
+                '"reply": "one short sentence to the user", "forget_words": ""} .\n'
                 f"{documents_guide()}\n\n"
                 "Rules:\n"
                 "- The instruction is the user speaking about themselves, so it counts as "
@@ -435,6 +435,10 @@ async def instruct_memory(
                 "- Each op is ONE fact in third person ('User prefers ...').\n"
                 "- reply: one short plain sentence saying what changed, or why nothing did "
                 "(for example when the message is not about memory). No markdown.\n"
+                "- forget_words: when the instruction asks to forget something, the fewest "
+                "words copied exactly from it that name that thing ('laptop wifi keeps "
+                "dropping'), whether or not a fact holds it; else empty. Never a word like "
+                "'that' or 'it' alone.\n"
                 f"{focus}"
                 f"{_SENSITIVITY_RULES}"
             ),

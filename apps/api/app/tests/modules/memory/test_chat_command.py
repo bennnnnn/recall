@@ -269,23 +269,38 @@ _WIFI = "forget that my laptop wifi keeps dropping"
 _NIECE = "ok. also forget the thing about my niece doing physics"
 
 
+def _named(*pairs: tuple[str, str], words: str = "") -> MemoryFactUpdateResult:
+    result = _ops(*pairs)
+    result.forget_words = words
+    return result
+
+
 @pytest.mark.parametrize(
     ("line", "model", "command", "named"),
     [
-        (_WIFI, _ops(), None, "my laptop wifi keeps dropping"),
-        ("Forget that I use React", _ops(("delete", _REACT)), None, "I use React"),
-        # The turn's forget read named it: the rule's words did not, so the whole line.
-        (_NIECE, _ops(), "forget", _NIECE),
-        # A bare forget points back at a saved fact: it names no past-chat line.
+        # The user's own words after "forget that", and the model's when they are the line's.
+        (
+            _WIFI,
+            _named(words="laptop wifi keeps dropping"),
+            None,
+            ["laptop wifi keeps dropping", "my laptop wifi keeps dropping"],
+        ),
+        ("Forget that I use React", _ops(("delete", _REACT)), None, ["I use React"]),
+        # The turn's forget read named it: the model's words, never the whole line.
+        (_NIECE, _named(words="my niece doing physics"), "forget", ["my niece doing physics"]),
+        # Words that are not the line's own are not taken.
+        (_NIECE, _named(words="niece's homework"), "forget", None),
+        # A bare forget, a pointer or a mute names nothing to look for.
         ("forget that", _ops(), None, None),
         ("never mind, forget about it", _ops(), None, None),
+        ("forget about that stuff", _named(words="that stuff"), None, None),
         ("stop mentioning my job", _ops(("mute", _JOB)), None, None),
     ],
 )
-async def test_a_forget_drops_the_lines_that_said_what_it_names(line, model, command, named):
+async def test_a_forget_drops_the_lines_that_say_what_it_names(line, model, command, named):
     with (
         _memory([_row(_REACT), _row(_JOB)], model=model),
-        patch.object(chat_command, "forget_said_lines", AsyncMock()) as dropped,
+        patch.object(chat_command.forget_lines, "forget_said_lines", AsyncMock()) as dropped,
     ):
         done = await _run(line, command=command)
     assert done is not None
@@ -299,45 +314,8 @@ async def test_a_forget_drops_the_lines_that_said_what_it_names(line, model, com
 async def test_an_unavailable_forget_drops_no_lines():
     with (
         _memory([_row(_REACT)], lock="down"),
-        patch.object(chat_command, "forget_said_lines", AsyncMock()) as dropped,
+        patch.object(chat_command.forget_lines, "forget_said_lines", AsyncMock()) as dropped,
     ):
         done = await _run(_WIFI)
     assert done is not None and done.outcome == "unavailable"
     dropped.assert_not_awaited()
-
-
-async def test_the_lines_near_a_forget_go_only_the_users_own():
-    near = AsyncMock()
-    with (
-        patch.object(chat_command, "SessionLocal", lambda: FakeSessionCM(fake_session())),
-        patch("app.gateways.embedding_gateway.embed_text", AsyncMock(return_value=[0.1, 0.2])),
-        patch("app.modules.conversation.history_rag.forget_snippets_near", near),
-    ):
-        await chat_command.forget_said_lines(
-            Settings(chat_history_rag_enabled=True), uuid4(), _WIFI
-        )
-    vector, kwargs = near.await_args.args[2], near.await_args.kwargs
-    assert vector == [0.1, 0.2]
-    assert kwargs["role"] == "user"
-    assert kwargs["max_distance"] == pytest.approx(0.6)
-
-
-async def test_a_failed_embed_drops_nothing_and_never_raises():
-    near = AsyncMock()
-    with (
-        patch("app.gateways.embedding_gateway.embed_text", AsyncMock(side_effect=RuntimeError)),
-        patch("app.modules.conversation.history_rag.forget_snippets_near", near),
-    ):
-        await chat_command.forget_said_lines(
-            Settings(chat_history_rag_enabled=True), uuid4(), _WIFI
-        )
-    near.assert_not_awaited()
-
-
-async def test_with_past_chats_off_nothing_is_embedded() -> None:
-    embed = AsyncMock()
-    with patch("app.gateways.embedding_gateway.embed_text", embed):
-        await chat_command.forget_said_lines(
-            Settings(chat_history_rag_enabled=False), uuid4(), _WIFI
-        )
-    embed.assert_not_awaited()

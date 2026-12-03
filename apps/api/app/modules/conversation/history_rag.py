@@ -225,7 +225,14 @@ async def index_turn_messages(
             else await messages_repo.get_last_user(session, chat_id)
         )
 
-    turn = [row for row in (user_msg, assistant) if row is not None]
+    # A line said before the user's last memory edit is not indexed: a forget stamps that
+    # edit just before its line, and a job retried after it must not put back a line the
+    # forget dropped (``memory.forget_lines``).
+    turn = [
+        row
+        for row in (user_msg, assistant)
+        if row is not None and _said_after(getattr(row, "created_at", None), user.memory_edited_at)
+    ]
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
         total += await _backfill_recent(
@@ -237,8 +244,9 @@ async def index_turn_messages(
     return total
 
 
-def _said_after(created_at: datetime | None, edited_at: datetime | None) -> bool:
-    if edited_at is None or created_at is None:
+def _said_after(created_at: object, edited_at: object) -> bool:
+    """True unless both times are known and the line was said at or before the edit."""
+    if not isinstance(edited_at, datetime) or not isinstance(created_at, datetime):
         return True
     if created_at.tzinfo is None:
         created_at = created_at.replace(tzinfo=UTC)
@@ -477,16 +485,25 @@ def snippet_date(row: MessageChunk, zone: ZoneInfo, today: date) -> str:
 
 
 async def forget_snippets_near(
-    session: AsyncSession,
-    user_id: UUID,
-    vector: ColumnElement[Any] | list[float],
-    *,
-    max_distance: float,
-    role: str | None = None,
+    session: AsyncSession, user_id: UUID, vector: ColumnElement[Any], *, max_distance: float
 ) -> None:
-    """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact, or what a
-    forget line names), only ``role``'s when given; no commit."""
-    await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance, role=role)
+    """Drop the user's past-chat snippets close to ``vector`` (a forgotten fact); no commit."""
+    await chunks_repo.delete_near(session, user_id, vector, max_distance=max_distance)
+
+
+async def user_lines_near(
+    session: AsyncSession, user_id: UUID, vector: list[float], *, min_similarity: float
+) -> list[tuple[UUID, str]]:
+    """The user's own past-chat lines at least ``min_similarity`` (cosine) from ``vector``,
+    each snippet's id with its text."""
+    return await chunks_repo.user_lines_near(
+        session, user_id, vector, max_distance=1.0 - min_similarity
+    )
+
+
+async def forget_snippets(session: AsyncSession, user_id: UUID, ids: list[UUID]) -> None:
+    """Drop these past-chat snippets of the user's; the messages stay. No commit."""
+    await chunks_repo.delete_ids(session, user_id, ids)
 
 
 async def forget_snippets_naming(

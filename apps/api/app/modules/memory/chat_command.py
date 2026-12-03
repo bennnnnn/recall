@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Literal
 from uuid import UUID
@@ -34,11 +34,11 @@ from app.core.config import Settings
 from app.core.db import SessionLocal
 from app.exceptions import RedisUnavailableError
 from app.models.orm import Memory, User
+from app.modules.memory import forget_lines, locks
 from app.modules.memory import llm as memory_llm
-from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
-from app.modules.memory.commands import MemoryCommand, forget_requests
+from app.modules.memory.commands import MemoryCommand
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
@@ -74,6 +74,8 @@ class ChatMemoryDone:
     outcome: ChatMemoryOutcome
     # The saved facts removed or muted, as they read.
     facts: tuple[str, ...] = ()
+    # What a forget names in the user's words, for its past-chat lines (``forget_lines``).
+    named: tuple[str, ...] = ()
 
 
 async def apply_chat_command(
@@ -92,7 +94,6 @@ async def apply_chat_command(
     ``said_at``: when the line was written, the forget's cut-off (now when unknown).
     ``command``: what the line asks, when the turn's read said so (``chat.decision.
     forget_read``); else the rules read it."""
-    read_named = command is not None
     command = command or memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
@@ -112,57 +113,11 @@ async def apply_chat_command(
     except Exception:
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
         return ChatMemoryDone(command=command, outcome="unavailable")
-    if command == "forget" and done.outcome != "unavailable":
-        # What the line names: its own words ("forget that my laptop wifi keeps dropping"),
-        # or the whole line when the turn's read named it. A bare "forget that" or "forget
-        # about it" names nothing here (it points back), so no past-chat line goes.
-        said = [part for part in forget_requests(line) if len(part.split()) >= _NAMED_WORDS]
-        named = said or ([line] if read_named else [])
-        if named:
-            await forget_said_lines(settings, user.id, " ".join(named))
-    return done
-
-
-# The user's own past-chat lines this close (cosine) to what a forget names say it, and go
-# from the recall index. "my laptop wifi keeps dropping" was 0.74 from "my wifi keeps
-# dropping on my laptop but my phone is fine", "the thing about my niece doing physics" 0.53
-# and 0.54 from her two homework lines, "the cat thing" 0.50 from the cat line; the whole
-# line "ok. also forget the thing about my niece doing physics" 0.52 and 0.45; unrelated
-# lines of the same chats were 0.31 at most (2026-12-03).
-_SAID_LINE_MIN_SIMILARITY = 0.4
-# A named part this short ("it") names nothing to look for.
-_NAMED_WORDS = 2
-# The forget waits this long at most for the embedding, before the reply.
-_SAID_LINE_EMBED_SECONDS = 2.0
-
-
-async def forget_said_lines(settings: Settings, user_id: UUID, named: str) -> None:
-    """Drop the user's past-chat lines that say what a forget line names, whether or not a
-    saved fact held it. "forget that my laptop wifi keeps dropping" found nothing saved, and
-    the next "what do you know about me" read the wifi back from the earlier chat's line
-    (live chat, 2026-12-03, daniel#130-#132). The messages stay in their chats. Best effort:
-    a failure leaves the lines and the reply as it is."""
-    from app.gateways import embedding_gateway
-    from app.modules.conversation import history_rag
-
-    if not settings.chat_history_rag_enabled:
-        return
-    try:
-        async with asyncio.timeout(_SAID_LINE_EMBED_SECONDS):
-            vector = await embedding_gateway.embed_text(settings, named)
-        if not vector:
-            return
-        async with SessionLocal() as session:
-            await history_rag.forget_snippets_near(
-                session,
-                user_id,
-                vector,
-                max_distance=1.0 - _SAID_LINE_MIN_SIMILARITY,
-                role="user",
-            )
-            await session.commit()
-    except Exception:
-        logger.warning("Forget's past-chat lines not dropped user_id=%s", user_id, exc_info=True)
+    if command == "forget" and done.named:
+        # What the forget names, as words of the line (``forget_lines``): a bare "forget
+        # that" names nothing, and no past-chat line goes.
+        await forget_lines.forget_said_lines(settings, user.id, list(done.named))
+    return replace(done, named=())
 
 
 async def _keep(settings: Settings, user: User) -> ChatMemoryDone | None:
@@ -201,7 +156,10 @@ async def _remove(
         # With Include sensitive topics off, the memory model reads no private fact the
         # user did not ask Recall to keep; the user's own words can still name one.
         shown = rows if sensitive_memory_on(user) else without_unasked_private(rows)
-        writes = await _model_writes(settings, line, command, shown, earlier) if use_model else []
+        writes, words = (
+            await _model_writes(settings, line, command, shown, earlier) if use_model else ([], "")
+        )
+        said = tuple(forget_lines.named_phrases(line, words)) if command == "forget" else ()
         if not writes:
             writes = _named_writes(line, command, saved, chat_id=chat_id, earlier=earlier)
         if writes:
@@ -220,7 +178,7 @@ async def _remove(
             # Nothing saved yet: what the line before asked to keep must not be kept now.
             await _stamp_edit(user.id, cutoff)
         if not writes:
-            return ChatMemoryDone(command=command, outcome="nothing")
+            return ChatMemoryDone(command=command, outcome="nothing", named=said)
         async with SessionLocal() as session:
             after = await memories_repo.list_for_user(session, user.id, include_muted=with_muted)
     finally:
@@ -234,7 +192,9 @@ async def _remove(
     }
     named = dict.fromkeys(write.match_text or "" for write in writes)
     gone = tuple(text for text in named if text and text not in still)
-    return ChatMemoryDone(command=command, outcome="removed" if gone else "nothing", facts=gone)
+    return ChatMemoryDone(
+        command=command, outcome="removed" if gone else "nothing", facts=gone, named=said
+    )
 
 
 async def _lock(user_id: UUID, wait_seconds: float) -> str | None:
@@ -275,9 +235,9 @@ async def _model_writes(
     command: Literal["forget", "mute"],
     rows: list[Memory],
     earlier: str,
-) -> list[MemoryFactWrite]:
-    """The memory model's removals, each naming a saved fact exactly; none on a failure
-    (the user's own words name them then)."""
+) -> tuple[list[MemoryFactWrite], str]:
+    """The memory model's removals, each naming a saved fact exactly, and its words for
+    what a forget names; none on a failure (the user's own words name them then)."""
     try:
         result = await memory_llm.instruct_memory(
             settings,
@@ -290,11 +250,11 @@ async def _model_writes(
         )
     except Exception:
         logger.warning("Chat memory model failed; naming by the user's words", exc_info=True)
-        return []
+        return [], ""
     if result is None:
-        return []
+        return [], ""
     op = "delete" if command == "forget" else "mute"
-    return removal_writes(result.ops, op, [row.text for row in rows])
+    return removal_writes(result.ops, op, [row.text for row in rows]), result.forget_words
 
 
 def removal_writes(ops: list[MemoryFactOp], op: str, saved: list[str]) -> list[MemoryFactWrite]:

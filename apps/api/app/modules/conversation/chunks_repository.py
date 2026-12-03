@@ -132,27 +132,49 @@ async def search_semantic(
 async def delete_near(
     session: AsyncSession,
     user_id: UUID,
-    vector: ColumnElement[Any] | list[float],
+    vector: ColumnElement[Any],
     *,
     max_distance: float,
-    role: str | None = None,
 ) -> None:
-    """Drop the user's chunks within ``max_distance`` (cosine) of ``vector``; only the
-    ``role`` ones when given.
+    """Drop the user's chunks within ``max_distance`` (cosine) of ``vector``.
 
     ``vector`` is a SQL expression (memory passes its fact's embedding as a subquery),
-    read inside the statement and never loaded, or a vector; a NULL deletes nothing. Every
-    chunk of the user is compared, not only the window a search reads: a chat deleted
-    later must not bring an older copy back into it. No commit.
+    read inside the statement and never loaded; a NULL deletes nothing. Every chunk of
+    the user is compared, not only the window a search reads: a chat deleted later must
+    not bring an older copy back into it. No commit.
     """
-    filters = [
-        MessageChunk.user_id == user_id,
-        MessageChunk.embedding.isnot(None),
-        MessageChunk.embedding.cosine_distance(vector) <= max_distance,
-    ]
-    if role is not None:
-        filters.append(MessageChunk.role == role)
-    await session.execute(delete(MessageChunk).where(*filters))
+    await session.execute(
+        delete(MessageChunk).where(
+            MessageChunk.user_id == user_id,
+            MessageChunk.embedding.isnot(None),
+            MessageChunk.embedding.cosine_distance(vector) <= max_distance,
+        )
+    )
+
+
+async def user_lines_near(
+    session: AsyncSession, user_id: UUID, vector: list[float], *, max_distance: float
+) -> list[tuple[UUID, str]]:
+    """The user's own chunks (role ``user``) within ``max_distance`` (cosine) of ``vector``,
+    each id with its text, for a caller to hold to words before it deletes any."""
+    rows = await session.execute(
+        select(MessageChunk.id, MessageChunk.text).where(
+            MessageChunk.user_id == user_id,
+            MessageChunk.role == "user",
+            MessageChunk.embedding.isnot(None),
+            MessageChunk.embedding.cosine_distance(vector) <= max_distance,
+        )
+    )
+    return [(row[0], row[1]) for row in rows.all()]
+
+
+async def delete_ids(session: AsyncSession, user_id: UUID, ids: list[UUID]) -> None:
+    """Drop the user's chunks with these ids; no commit."""
+    if not ids:
+        return
+    await session.execute(
+        delete(MessageChunk).where(MessageChunk.user_id == user_id, MessageChunk.id.in_(ids))
+    )
 
 
 async def delete_mentioning_all(
