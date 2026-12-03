@@ -70,6 +70,20 @@ NEWEST_SOURCE_RULE = (
 )
 
 
+# The turn's one search has run (``web_search.turn_search_budget``), so an offer to search
+# is one the app cannot keep: "I can look up the forecast for Saturday and Sunday if you'd
+# like" (leo#52) and "Want me to look again for the latest?" (aisha#53) came after a search
+# whose results held today's conditions or older headlines, and the user had to say yes to
+# get anything (500-turn chat test, 2026-12-03). Said with the results, on both search paths.
+SEARCH_DONE_RULE = (
+    "This search is the one this turn makes: never offer to search, look it up or look "
+    "again. When these pages do not hold what was asked (that day's forecast, a final "
+    "score, this week's news), give what they do hold that bears on it, with its date "
+    "(today's conditions, the latest result or headline found), and say in one sentence "
+    "what they don't cover."
+)
+
+
 def format_search_block(
     hits: list[WebSearchHit],
     *,
@@ -79,6 +93,7 @@ def format_search_block(
     lines = [
         "Web search results (retrieved just now — ground your answer in these):",
         NEWEST_SOURCE_RULE,
+        SEARCH_DONE_RULE,
     ]
     if team:
         lines.append(

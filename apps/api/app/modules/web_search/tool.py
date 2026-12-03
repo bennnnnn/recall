@@ -9,7 +9,11 @@ from typing import Any
 from app.core.config import Settings
 from app.gateways.mcp.base import TavilyBudget, ToolContext, ToolResult
 from app.models.schemas.tools import WebSearchToolInput
-from app.modules.web_search.formatting import NEWEST_SOURCE_RULE, sources_payload
+from app.modules.web_search.formatting import (
+    NEWEST_SOURCE_RULE,
+    SEARCH_DONE_RULE,
+    sources_payload,
+)
 from app.modules.web_search.geo_intent import is_geo_query
 from app.modules.web_search.query_builders import (
     anchor_news_query_to_today,
@@ -224,7 +228,7 @@ class WebSearchAdapter:
                 f"{stale_note(hit.snippet, today)}{tables_as_rows(mark_dates(hit.snippet, today))}"
                 for hit in shown
             ]
-            lines.insert(0, NEWEST_SOURCE_RULE)
+            lines[:0] = [NEWEST_SOURCE_RULE, SEARCH_DONE_RULE]
             if current_news:
                 lines.insert(
                     0,

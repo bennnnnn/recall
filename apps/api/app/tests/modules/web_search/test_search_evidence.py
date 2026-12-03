@@ -21,7 +21,11 @@ from app.gateways.web_search_gateway import SNIPPET_CHARS, WebSearchHit, search_
 from app.modules.chat.claim_check import _sentences
 from app.modules.chat.claim_evidence import any_on_a_page, costs_its_sentence, figures
 from app.modules.chat.tool_loop.results import _search_hits_from_tool_result
-from app.modules.web_search.formatting import NEWEST_SOURCE_RULE, format_search_block
+from app.modules.web_search.formatting import (
+    NEWEST_SOURCE_RULE,
+    SEARCH_DONE_RULE,
+    format_search_block,
+)
 from app.modules.web_search.search_cache import _search_cache_key
 from app.modules.web_search.tool import WebSearchAdapter
 from app.tests.tool_context import tool_context
@@ -85,6 +89,8 @@ async def test_a_model_written_search_says_it_too_and_keeps_its_pages() -> None:
             {"query": "premier league table"}, tool_context(user_query="who is top")
         )
     assert NEWEST_SOURCE_RULE in result.content
+    # The turn's one search: the reply never offers another (leo#52, aisha#53).
+    assert SEARCH_DONE_RULE in result.content
     # The turn's sources are the pages the reply read, not the chips' 280 characters.
     kept = _search_hits_from_tool_result(result)
     assert kept == [page]
