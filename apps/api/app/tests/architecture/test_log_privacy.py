@@ -39,7 +39,7 @@ _ALLOWED = {
     ("gateways/revenuecat_gateway.py", "raw"): "a RevenueCat webhook field (a timestamp)",
     ("background/periodic.py", "name"): "a scheduler's name",
     ("core/readings.py", "name"): "a reading function's name",
-    ("modules/chat/finalize_passes.py", "name"): "a finalize pass's name",
+    ("modules/chat/finalize/finalize_passes.py", "name"): "a finalize pass's name",
     ("modules/chat/post_turn.py", "name"): "a post-turn job's name",
     ("modules/chat/tool_loop/calls.py", "name"): "the called tool's name",
     ("modules/speech/live_talk_tools.py", "name"): "the called tool's name",

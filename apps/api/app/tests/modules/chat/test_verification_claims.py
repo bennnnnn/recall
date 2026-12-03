@@ -17,7 +17,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.readings import begin_turn
-from app.modules.chat.finalize_subjects import prepare_model_reply
+from app.modules.chat.finalize.finalize_subjects import prepare_model_reply
 from app.modules.chat.verification_claims import strip_verification_claims
 from app.modules.turn_reading.plan import single_plan
 from app.modules.turn_reading.turn import TurnReading, keep_turn_reading

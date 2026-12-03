@@ -30,8 +30,9 @@ from app.core.config import get_settings
 from app.core.db import SessionLocal, engine
 from app.gateways import mock_llm, storage_gateway
 from app.models.orm import Message, User
-from app.modules.chat import finalize_registry, title_event, turn_load, turn_settle
+from app.modules.chat import title_event, turn_load, turn_settle
 from app.modules.chat.decision import turn_decision
+from app.modules.chat.finalize import finalize_registry
 from app.modules.chat.transport import stream_entry, ws_api
 from app.modules.chat.transport import stream_pipeline as pipeline
 from app.repositories import usage as usage_repo

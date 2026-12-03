@@ -6,8 +6,8 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 from app.core.config import Settings
-from app.modules.chat.finalize_money import attach_money_card
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_money import attach_money_card
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.modules.money.catalog import product

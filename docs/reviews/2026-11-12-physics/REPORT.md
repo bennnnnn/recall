@@ -158,7 +158,7 @@ Copy-paste of whole blocks is low: pylint at ≥8 lines finds **1** hit in about
 |---|---|---|
 | Before the change | Read as **maths**, unverified | No subject knows the law |
 | Seam files only | Read as `astronomy`, **`solved: False`** | `chat/turn_prep/augment.py:211-217` `_turn_needs` returns only `(needs_math, needs_chem)`, so augmentation is skipped. Calling `build_subject_augmentation` directly does verify it, so the registry part works. |
-| + surprise edit 1 (`augment.py`) | Solved, but the saved reply **lost its answer card**, demoted to plain `m - M = 5.00` | `chat/finalize_subjects.py:149-151` `_math_owns` = "not chemistry and not physics", so maths' fence check ran on the astronomy block |
+| + surprise edit 1 (`augment.py`) | Solved, but the saved reply **lost its answer card**, demoted to plain `m - M = 5.00` | `chat/finalize/finalize_subjects.py:149-151` `_math_owns` = "not chemistry and not physics", so maths' fence check ran on the astronomy block |
 | + surprise edit 2 (`_math_owns`) | ✔ `verified: true` card. Physics, maths and chemistry samples unchanged | |
 | + surprise edit 3 | `test_subject_registry.py::test_the_subject_literals_are_the_registrys_names` failed (`Extra items … 'astronomy'`) until `model_reader/schemas.py`'s `Subject` Literal was edited | |
 

@@ -12,7 +12,7 @@ import json
 import pytest
 
 from app.modules.chat.drawing_turn import ReplyDrawing
-from app.modules.chat.finalize_passes import run_finalize_passes
+from app.modules.chat.finalize.finalize_passes import run_finalize_passes
 from app.services.md_fence_scan import iter_fences
 from app.tests.modules.chat.test_drawing_turn import _ctx, _read, _state
 

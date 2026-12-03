@@ -7,7 +7,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.readings import LIVE_READ, begin_turn, keep_for_turn
-from app.modules.chat.finalize_subjects import strip_text_plots
+from app.modules.chat.finalize.finalize_subjects import strip_text_plots
 from app.services.solving import VerifiedPhysicsBlock
 from app.tests.modules.chat.test_figure_turn import _ctx, _read, _state
 

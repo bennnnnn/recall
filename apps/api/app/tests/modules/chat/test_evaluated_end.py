@@ -118,7 +118,7 @@ def test_the_pass_reads_the_turns_subject_for_maths_exact_forms() -> None:
     from typing import cast
 
     from app.modules.chat.evaluated_end import end_on_values
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
     text = _reply(r"v = \sqrt{784}", r"v = 28")
     state = SimpleNamespace(text=text, ctx=SimpleNamespace(live_read=None))

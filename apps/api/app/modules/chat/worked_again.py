@@ -42,7 +42,7 @@ from app.services.text_normalize import straighten_apostrophes
 from app.services.workout import ANSWER
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # Maths in a reply: a display, or inline maths on one line.
 _MATHS = re.compile(r"\$\$(?P<display>.+?)\$\$|(?<![\\$])\$(?P<inline>[^$\n]+?)\$", re.DOTALL)

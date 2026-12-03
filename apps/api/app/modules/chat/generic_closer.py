@@ -20,7 +20,7 @@ from app.services.md_fence_scan import last_fence
 from app.services.text_normalize import REPLY_SENTENCE_BREAK, collapse_ws, straighten_apostrophes
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _MORE = r"(?:any )?(?:other |more |further |additional )?"
 _QUESTIONS = rf"{_MORE}questions"

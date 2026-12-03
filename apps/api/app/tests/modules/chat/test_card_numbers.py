@@ -469,7 +469,7 @@ def test_the_data_s_figures_are_the_solver_s(figures: int, shown: str) -> None:
     from typing import cast
 
     from app.modules.chat.card_numbers import format_card_numbers
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.services.solving import VerifiedPhysicsBlock
 
     block = VerifiedPhysicsBlock(text="", subject="physics", data_figures=figures)
@@ -486,7 +486,7 @@ def test_a_chemistry_card_keeps_its_own_data_figures() -> None:
     from typing import cast
 
     from app.modules.chat.card_numbers import format_card_numbers
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
     question = "What is the mass of 2.00 mol of NaCl?"
     verified = _chemistry(question)

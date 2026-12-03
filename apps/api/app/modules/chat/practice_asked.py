@@ -37,7 +37,7 @@ from app.modules.turn_reading.walkthrough import is_walkthrough_request
 from app.services.md_fence_scan import Fence, block_end, map_fence_blocks
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 logger = logging.getLogger(__name__)
 

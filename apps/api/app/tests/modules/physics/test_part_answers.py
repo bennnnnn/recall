@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.modules.chat.finalize_parts import divide_sections
+from app.modules.chat.finalize.finalize_parts import divide_sections
 from app.services.part.part_cards import land_part_cards
 
 _CARDS = [r"10\,\mathrm{m/s}", r"25\,\mathrm{m}"]

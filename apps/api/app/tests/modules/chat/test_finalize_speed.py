@@ -20,7 +20,7 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import User
-from app.modules.chat.finalize_passes import FinalizeState, run_finalize_passes
+from app.modules.chat.finalize.finalize_passes import FinalizeState, run_finalize_passes
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.tests.modules.chat.chat_test_support import turn_deps

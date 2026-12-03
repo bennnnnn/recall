@@ -38,7 +38,7 @@ from app.services.answer_check import Number, read_verified_value
 from app.services.answer_fence import answer_header_and_value
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # Where a card's values part: a \quad, a semicolon, a comma before a name and its "=".
 _PARTS = re.compile(r"\\q?quad|;|,\s*(?=[A-Za-z\\][^,;=]{0,30}=)")

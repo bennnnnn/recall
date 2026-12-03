@@ -10,7 +10,7 @@ value once; a part's letter only on the values of one symbol the parts give apar
 is asked once, then **Solution** and each part under its letter, closed by its own
 **Answer (a)**, a hairline between parts.
 The value under **Answer** becomes the card in finalize
-(``chat.finalize_subjects.check_working``), marked ``verified: false``: no solver checked
+(``chat.finalize.finalize_subjects.check_working``), marked ``verified: false``: no solver checked
 it. The words the model wrote (a heading, a move, what a symbol is) keep their maths as
 maths (``worked_prose.prose_maths``).
 """

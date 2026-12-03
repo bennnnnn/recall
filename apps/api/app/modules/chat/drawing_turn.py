@@ -44,7 +44,7 @@ from app.modules.chat.figure_turn import (
     shows_it,
     solve_graphed,
 )
-from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.turn_reading.turn import current_turn_reading
@@ -59,7 +59,7 @@ from app.services.solving import (
 from app.services.subjects.registry import SubjectFigure, subject_adapter
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep.context import StreamContext
 
 logger = logging.getLogger(__name__)

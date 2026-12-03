@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Literal, get_args
 from app.services.solving import SubjectName
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 # "text": the pass only returns the reply (SymPy pool work included). "effect": it writes
 # anything outside the text it returns: ctx/outcome fields, the committed text, usage

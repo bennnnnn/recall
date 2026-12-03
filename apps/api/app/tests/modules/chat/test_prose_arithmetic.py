@@ -77,8 +77,8 @@ def test_check_working_holds_a_school_explanations_sums(monkeypatch: pytest.Monk
     from typing import cast
 
     from app.core import sympy_executor
-    from app.modules.chat import finalize_subjects
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize import finalize_subjects
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
     reply = "Each turn gets the same share, so 1000 ÷ 20 = 60 turns are left on the secondary."
 

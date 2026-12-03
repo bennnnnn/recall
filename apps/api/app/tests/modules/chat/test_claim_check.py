@@ -18,7 +18,7 @@ from app.gateways.web_search_gateway import WebSearchHit
 from app.modules.chat import claim_check
 from app.modules.chat.claim_check import cut_unsupported_claims
 from app.modules.chat.claim_evidence import costs_its_sentence, figures
-from app.modules.chat.finalize_passes import FinalizeState
+from app.modules.chat.finalize.finalize_passes import FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 

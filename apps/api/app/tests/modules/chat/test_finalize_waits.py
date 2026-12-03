@@ -10,7 +10,7 @@ import time
 import pytest
 
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.finalize_passes import run_finalize_passes
+from app.modules.chat.finalize.finalize_passes import run_finalize_passes
 from app.tests.modules.chat.test_chart_turn import _LINE
 from app.tests.modules.chat.test_formal_turn import _ctx, _settings, _state
 

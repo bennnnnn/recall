@@ -20,7 +20,7 @@ from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat import figure_turn
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.finalize_passes import FINALIZE_PASSES, FinalizeState
+from app.modules.chat.finalize.finalize_passes import FINALIZE_PASSES, FinalizeState
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import StreamContext
 from app.services.solving import VerifiedMathBlock, VerifiedPhysicsBlock

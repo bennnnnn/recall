@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from app.modules.chat.finalize_registry import inflight_streams, stop_inflight_streams
+from app.modules.chat.finalize.finalize_registry import inflight_streams, stop_inflight_streams
 
 logger = logging.getLogger(__name__)
 

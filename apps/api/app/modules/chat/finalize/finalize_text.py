@@ -1,6 +1,6 @@
 """Finalize passes over the reply's photo, source chips, layout and clock.
 
-``chat/finalize_passes.py`` lists these passes in order. The photo and source
+``chat/finalize/finalize_passes.py`` lists these passes in order. The photo and source
 passes commit the text: ``done`` already carries what they added, so a later
 failure keeps it.
 """
@@ -13,7 +13,7 @@ from app.modules.chat.chart_sanitize import sanitize_chart_fences
 from app.modules.chat.clarify_card import CLARIFY_FENCE, NEVER_WITH_CARD, settle_clarify_cards
 from app.modules.chat.clock_denial import model_denies_clock
 from app.modules.chat.drawn_picture import app_draws_the_picture
-from app.modules.chat.finalize_subjects import fallback_text
+from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.chat.formula_fences import unfence_formulas, unwrap_code_maths
 from app.modules.chat.math_padding import without_math_padding
 from app.modules.chat.maths_marks import tidied_maths_marks
@@ -36,7 +36,7 @@ from app.services.time_context import correct_weekday_dates, format_shown_clock_
 
 if TYPE_CHECKING:
     from app.gateways.web_search_gateway import WebSearchHit
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
     from app.modules.chat.turn_prep import StreamContext
 
 

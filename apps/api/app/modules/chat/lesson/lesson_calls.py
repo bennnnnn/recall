@@ -22,7 +22,7 @@ from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.transport.stream_status import announced_if_slow
 
 if TYPE_CHECKING:
-    from app.modules.chat.finalize_passes import FinalizeState
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
 
 _REPLY_CHARS = 9000
 _MESSAGE_CHARS = 600
