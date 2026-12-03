@@ -220,6 +220,11 @@ def test_a_working_check_note_beside_picture_talk_stays_whole() -> None:
             "animate a simple pendulum swinging.",
             "",
         ),
+        (
+            "I can explain the physics of the collision, or provide a Mermaid flowchart of the "
+            "process.",
+            "",
+        ),
     ],
 )
 def test_a_refused_animation_or_an_offer_of_code_comes_off(said: str, left: str) -> None:
@@ -331,3 +336,28 @@ async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> Non
     assert held_to_the_ask(text, ctx, "en") == text
     cut = f"Here is the graph:\n\n### Notes\n\nIt is a.\n\n{_GRAPH}\n"
     assert "Here is the graph:" not in held_to_the_ask(cut, ctx, "en", took_out=True)
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        # Teaching and the user's own flowchart: content, never an offer (review).
+        "I would draw a flowchart of the algorithm before writing any code.",
+        "I can see why the flowchart in your notes confuses you: it skips the energy step.",
+        "I'll summarise the steps as a flowchart below:",
+        "I would list the knowns first, or draw a flowchart of the method, before you start.",
+        "I'd sketch the forces or draw a flowchart of the steps before solving.",
+        "I can list the knowns first, then draw a flowchart of the method.",
+        "I will check whether the block slides or not and show the result in the flowchart below:",
+    ],
+)
+def test_words_about_a_flowchart_that_offer_none_stay(said: str) -> None:
+    text = f"{said}\n\n{_SCENE}\n"
+    assert without_picture_talk(text, _BOTH) == text
+
+
+async def test_a_flowchart_the_message_asks_for_keeps_its_offer() -> None:
+    line = "Draw the forces on the block and make a flowchart of how to solve it."
+    ctx = _ctx(line, _read(subject="physics", picture="diagram"))
+    said = "I can explain each force, or provide a flowchart of the method."
+    assert said in held_to_the_ask(f"{said}\n\n{_SCENE}\n", ctx, "en")
