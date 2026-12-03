@@ -307,6 +307,67 @@ def test_a_percent_or_span_the_request_has_no_slot_for_keeps_the_card(
     assert checked_request(_reading(product, *values), Chat(user_lines=lines, replies=[]))
 
 
+@pytest.mark.parametrize(
+    ("line", "product", "values", "card"),
+    [
+        # Round two of #2751: the product's own rate slot, and only a percent said as a rate.
+        (
+            "house 400k, 20% down, 6.5% rate, 30 years",
+            "mortgage",
+            (
+                ("price", 400000, "400k"),
+                ("down_percent", 20, "20% down"),
+                ("years", 30, "30 years"),
+            ),
+            False,
+        ),
+        (
+            "car loan 20k at 6.5% APR for 60 months",
+            "car",
+            (("amount", 20000, "20k"), ("apr", 6.5, "6.5% APR"), ("months", 60, "60 months")),
+            False,
+        ),
+        (
+            "house is 400k, putting 80k down (20%), 30 years",
+            "mortgage",
+            (("price", 400000, "400k"), ("down", 80000, "80k down"), ("years", 30, "30 years")),
+            True,
+        ),
+        (
+            "500 a month into savings, how much in 20 years if inflation is 3%?",
+            "savings",
+            (("deposit", 500, "500 a month"), ("years", 20, "20 years")),
+            True,
+        ),
+        (
+            "i make 90k a year, keep housing under 28% of income, what can i afford",
+            "afford",
+            (("income", 90000, "90k a year"),),
+            True,
+        ),
+        # A card payoff has no term to leave out.
+        (
+            "I owe 5k at 22%, paying 200 a month, can I pay it off in 2 years?",
+            "card",
+            (("balance", 5000, "5k"), ("apr", 22, "22%"), ("payment", 200, "200 a month")),
+            True,
+        ),
+        # Time gone by is no term.
+        (
+            "we've had our loan for 5 years, it's 200k at 6%",
+            "loan",
+            (("amount", 200000, "200k"), ("rate", 6, "6%")),
+            True,
+        ),
+    ],
+)
+def test_only_the_product_s_own_slots_said_as_such_refuse_the_card(
+    line: str, product: str, values: tuple[tuple[str, float, str], ...], card: bool
+) -> None:
+    request = checked_request(_reading(product, *values), Chat(user_lines=[line], replies=[]))
+    assert (request is not None) is card
+
+
 def test_the_line_s_own_term_and_rate_make_the_card() -> None:
     reading = _reading(
         "savings",

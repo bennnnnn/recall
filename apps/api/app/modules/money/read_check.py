@@ -19,8 +19,17 @@ from dataclasses import dataclass
 from app.modules.money.catalog import Product, plausible_rates, product
 from app.modules.money.fits import term_fits
 from app.modules.money.model_read import MoneyReading, StatedValue
-from app.modules.money.phrases import AMOUNT, MULTIPLIERS, RATE, TERM, amount_value, count_value
+from app.modules.money.phrases import (
+    AMOUNT,
+    MULTIPLIERS,
+    PERCENT,
+    TERM,
+    amount_value,
+    count_value,
+)
 from app.modules.money.read import MoneyRequest, named_currency
+from app.modules.money.solve import rate_name
+from app.modules.money.terms import _no_term, _said_as_term
 
 # What a reply may propose: the size of the request, never a rate or a term it assumed.
 _PROPOSED = frozenset({"price", "amount", "balance", "start"})
@@ -72,35 +81,50 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
             proposed.append("amount" if item.name == "price" else item.name)
     if not stated:
         return None  # nothing the user said to work from: the reply's model answers
-    if _left_out(reading, chat):
+    if _left_out(found, reading, stated, chat):
         return None
     return _request(found, stated, tuple(proposed), reading.used, chat)
 
 
-def _left_out(reading: MoneyReading, chat: Chat) -> bool:
-    """A term or a percent the user's last line states that no value of the reading quotes:
-    the card would put the product's default or today's average in its place. "780 a month at
-    4% for 24 months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year
-    loan (500-turn chat test, 2026-12-03, daniel#14 and #139). The reply's model answers
-    instead, as with a value that does not stand.
+def _left_out(found: Product, reading: MoneyReading, stated: dict[str, float], chat: Chat) -> bool:
+    """A term or a rate the user's last line states that no value which stood quotes: the card
+    would put the product's default or today's average in its place. "780 a month at 4% for 24
+    months" got a 10-year savings card, and "1000 at 6.5% for 30 years" a 5-year loan (500-turn
+    chat test, 2026-12-03, daniel#14 and #139). The reply's model answers instead, as with a
+    value that does not stand.
 
-    Only a slot the reading left empty counts: a percent when it has no rate, APR or share
-    down ("at 7% … if inflation is 3%" keeps its card), and a term said as one ("for 24
-    months", "over 30 years", "in 2 years") when it has no term ("i'm 30 years old", "at my job
-    5 years" are no term; review of #2751)."""
+    Only the product's own slots count, and only what is said as one (reviews of #2751): a rate
+    said as a rate ("at 6.5%", "6.5% APR", "rate is 6.5%") when the product's rate did not
+    stand (a loan's "6.5% APR" read as a card's APR did not), never "20% down" or "if inflation
+    is 3%"; and a term said as one ("for 24 months", "over 30 years") when a product with a
+    term has none, never an age, time gone by or another thing's length ("i'm 30 years old",
+    "we've had our loan for 5 years", "my 4 years of school")."""
     last = chat.user_lines[-1] if chat.user_lines else ""
-    names = {item.name for item in reading.values}
+    quotes = " | ".join(_plain(item.quote) for item in reading.values if item.name in stated)
     said: list[str] = []
-    if not names & {"years", "months"}:
-        said += [match.group(1) for match in _SAID_TERM.finditer(last)]
-    if not names & {"rate", "apr", "down_percent"}:
-        said += [match.group(0) for match in RATE.finditer(last)]
-    quotes = " | ".join(_plain(item.quote) for item in reading.values)
+    has_term = found.input("years") is not None or found.input("months") is not None
+    if has_term and not stated.keys() & {"years", "months"}:
+        said += [
+            match.group(0)
+            for match in TERM.finditer(last)
+            if _OPENS_TERM.search(last[: match.start()])
+            and not _no_term(last, match)
+            and _said_as_term(last, match, found.words)
+        ]
+    if rate_name(found) not in stated and not (found.family == "card_payoff" and "rate" in stated):
+        said += [match.group("said") for match in _SAID_RATE.finditer(last)]
     return any(_plain(phrase) not in quotes for phrase in said)
 
 
-# A term as the request says one: "for 24 months", "over 30 years", "in 2 years".
-_SAID_TERM = re.compile(rf"\b(?:for|over|in|within)\s+({TERM.pattern})(?!\s+(?:old|ago))", re.I)
+# What opens a term: "for 24 months", "over 30 years", "in 2 years", "within 5 years".
+_OPENS_TERM = re.compile(r"\b(?:for|over|in|within)\s+$", re.I)
+# A percent said as a rate: "at 6.5%", "6.5% APR", "rate is 6.5%", "6% interest".
+_PERCENT = PERCENT.replace("?P<pct>", "?:")
+_SAID_RATE = re.compile(
+    rf"(?P<said>(?:\bat\s+|\b(?:rate|apr|apy|interest)\s+(?:is\s+|of\s+|at\s+)?){_PERCENT}"
+    rf"|{_PERCENT}\s*(?:interest|apr|apy|rate|a\s+year|per\s+year|annually|p\.?a\b))",
+    re.I,
+)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:
