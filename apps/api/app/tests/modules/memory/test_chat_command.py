@@ -266,29 +266,34 @@ async def test_a_mute_that_finds_nothing_cuts_off_nothing():
 # daniel#129-#132 (live chat, 2026-12-03): "forget that my laptop wifi keeps dropping" found
 # no saved fact, and "what do you know about me" read the wifi back from the earlier chat.
 _WIFI = "forget that my laptop wifi keeps dropping"
+_NIECE = "ok. also forget the thing about my niece doing physics"
 
 
 @pytest.mark.parametrize(
-    ("line", "model", "command", "purged"),
+    ("line", "model", "command", "named"),
     [
-        (_WIFI, _ops(), None, True),
-        ("Forget that I use React", _ops(("delete", _REACT)), None, True),
-        # The turn's forget read named it: the rule's words did not.
-        ("ok. also forget the thing about my niece doing physics", _ops(), "forget", True),
-        ("stop mentioning my job", _ops(("mute", _JOB)), None, False),
+        (_WIFI, _ops(), None, "my laptop wifi keeps dropping"),
+        ("Forget that I use React", _ops(("delete", _REACT)), None, "I use React"),
+        # The turn's forget read named it: the rule's words did not, so the whole line.
+        (_NIECE, _ops(), "forget", _NIECE),
+        # A bare forget points back at a saved fact: it names no past-chat line.
+        ("forget that", _ops(), None, None),
+        ("never mind, forget about it", _ops(), None, None),
+        ("stop mentioning my job", _ops(("mute", _JOB)), None, None),
     ],
 )
-async def test_a_forget_drops_the_lines_that_said_it_from_recall(line, model, command, purged):
+async def test_a_forget_drops_the_lines_that_said_what_it_names(line, model, command, named):
     with (
         _memory([_row(_REACT), _row(_JOB)], model=model),
         patch.object(chat_command, "forget_said_lines", AsyncMock()) as dropped,
     ):
         done = await _run(line, command=command)
     assert done is not None
-    assert dropped.await_count == (1 if purged else 0)
-    if purged:
+    if named is None:
+        dropped.assert_not_awaited()
+    else:
         assert done.command == "forget"
-        assert dropped.await_args.args[2] == line
+        assert dropped.await_args.args[2] == named
 
 
 async def test_an_unavailable_forget_drops_no_lines():
@@ -308,7 +313,9 @@ async def test_the_lines_near_a_forget_go_only_the_users_own():
         patch("app.gateways.embedding_gateway.embed_text", AsyncMock(return_value=[0.1, 0.2])),
         patch("app.modules.conversation.history_rag.forget_snippets_near", near),
     ):
-        await chat_command.forget_said_lines(Settings(), uuid4(), _WIFI)
+        await chat_command.forget_said_lines(
+            Settings(chat_history_rag_enabled=True), uuid4(), _WIFI
+        )
     vector, kwargs = near.await_args.args[2], near.await_args.kwargs
     assert vector == [0.1, 0.2]
     assert kwargs["role"] == "user"
@@ -321,5 +328,16 @@ async def test_a_failed_embed_drops_nothing_and_never_raises():
         patch("app.gateways.embedding_gateway.embed_text", AsyncMock(side_effect=RuntimeError)),
         patch("app.modules.conversation.history_rag.forget_snippets_near", near),
     ):
-        await chat_command.forget_said_lines(Settings(), uuid4(), _WIFI)
+        await chat_command.forget_said_lines(
+            Settings(chat_history_rag_enabled=True), uuid4(), _WIFI
+        )
     near.assert_not_awaited()
+
+
+async def test_with_past_chats_off_nothing_is_embedded() -> None:
+    embed = AsyncMock()
+    with patch("app.gateways.embedding_gateway.embed_text", embed):
+        await chat_command.forget_said_lines(
+            Settings(chat_history_rag_enabled=False), uuid4(), _WIFI
+        )
+    embed.assert_not_awaited()

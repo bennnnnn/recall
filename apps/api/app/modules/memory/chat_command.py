@@ -38,7 +38,7 @@ from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
-from app.modules.memory.commands import MemoryCommand
+from app.modules.memory.commands import MemoryCommand, forget_requests
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.ops import ACTIVE_STATUS, MUTED_STATUS, normalize_memory_text
@@ -92,6 +92,7 @@ async def apply_chat_command(
     ``said_at``: when the line was written, the forget's cut-off (now when unknown).
     ``command``: what the line asks, when the turn's read said so (``chat.decision.
     forget_read``); else the rules read it."""
+    read_named = command is not None
     command = command or memory_command(line)
     if command == "keep":
         return await _keep(settings, user)
@@ -112,19 +113,30 @@ async def apply_chat_command(
         logger.warning("Chat memory %s failed user_id=%s", command, user.id, exc_info=True)
         return ChatMemoryDone(command=command, outcome="unavailable")
     if command == "forget" and done.outcome != "unavailable":
-        await forget_said_lines(settings, user.id, line)
+        # What the line names: its own words ("forget that my laptop wifi keeps dropping"),
+        # or the whole line when the turn's read named it. A bare "forget that" or "forget
+        # about it" names nothing here (it points back), so no past-chat line goes.
+        said = [part for part in forget_requests(line) if len(part.split()) >= _NAMED_WORDS]
+        named = said or ([line] if read_named else [])
+        if named:
+            await forget_said_lines(settings, user.id, " ".join(named))
     return done
 
 
-# The user's own past-chat lines this close (cosine) to a forget line say what it names, and
-# go from the recall index. "forget that my laptop wifi keeps dropping" was 0.72 from "my
-# wifi keeps dropping on my laptop but my phone is fine", "ok. also forget the thing about
-# my niece doing physics" 0.52 and 0.45 from her two homework lines, "forget the cat thing"
-# 0.43 from the cat line; unrelated lines of the same chats were 0.31 at most (2026-12-03).
+# The user's own past-chat lines this close (cosine) to what a forget names say it, and go
+# from the recall index. "my laptop wifi keeps dropping" was 0.74 from "my wifi keeps
+# dropping on my laptop but my phone is fine", "the thing about my niece doing physics" 0.53
+# and 0.54 from her two homework lines, "the cat thing" 0.50 from the cat line; the whole
+# line "ok. also forget the thing about my niece doing physics" 0.52 and 0.45; unrelated
+# lines of the same chats were 0.31 at most (2026-12-03).
 _SAID_LINE_MIN_SIMILARITY = 0.4
+# A named part this short ("it") names nothing to look for.
+_NAMED_WORDS = 2
+# The forget waits this long at most for the embedding, before the reply.
+_SAID_LINE_EMBED_SECONDS = 2.0
 
 
-async def forget_said_lines(settings: Settings, user_id: UUID, line: str) -> None:
+async def forget_said_lines(settings: Settings, user_id: UUID, named: str) -> None:
     """Drop the user's past-chat lines that say what a forget line names, whether or not a
     saved fact held it. "forget that my laptop wifi keeps dropping" found nothing saved, and
     the next "what do you know about me" read the wifi back from the earlier chat's line
@@ -133,9 +145,11 @@ async def forget_said_lines(settings: Settings, user_id: UUID, line: str) -> Non
     from app.gateways import embedding_gateway
     from app.modules.conversation import history_rag
 
+    if not settings.chat_history_rag_enabled:
+        return
     try:
-        async with asyncio.timeout(settings.memory_instruct_embed_seconds):
-            vector = await embedding_gateway.embed_text(settings, line)
+        async with asyncio.timeout(_SAID_LINE_EMBED_SECONDS):
+            vector = await embedding_gateway.embed_text(settings, named)
         if not vector:
             return
         async with SessionLocal() as session:

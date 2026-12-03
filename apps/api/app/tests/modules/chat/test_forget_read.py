@@ -105,8 +105,9 @@ async def test_a_line_naming_a_removal_is_asked() -> None:
 
 
 def _reply(answers: dict[str, float]) -> SimpleNamespace:
+    """The Decider's reply to the forget read's choice: each choice's probability."""
     return SimpleNamespace(
-        answers={name: SimpleNamespace(noul=odds) for name, odds in answers.items()},
+        answers={"memory": SimpleNamespace(noul=None, probabilities=answers)} if answers else {},
         usage=SimpleNamespace(cost=0.0),
     )
 
@@ -114,7 +115,8 @@ def _reply(answers: dict[str, float]) -> SimpleNamespace:
 @pytest.mark.parametrize(
     ("capped", "cooling", "reply", "odds"),
     [
-        (False, False, _reply({"forget": 0.93}), 0.93),
+        (False, False, _reply({"forget": 0.93, "mute": 0.05}), 0.93),
+        (False, False, _reply({"forget": 0.02, "mute": 0.97}), 0.02),  # a mute is no forget
         (True, False, _reply({"forget": 0.93}), None),  # past the day's spend cap
         (False, True, _reply({"forget": 0.93}), None),  # the Decider's breaker is open
         (False, False, _reply({}), None),  # no answer to the question
@@ -132,5 +134,5 @@ async def test_the_decider_call_answers_or_says_nothing(capped, cooling, reply, 
         patch("app.services.model_health.read_breakers", AsyncMock(return_value=breakers)),
         patch("app.gateways.decider_gateway.decide", decide),
     ):
-        got = await memory_odds.decider_odds(Settings(), _NIECE, [], FORGET_QUESTION)
+        got = await memory_odds.decider_odds(Settings(), _NIECE, [], FORGET_QUESTION, "forget")
     assert got == odds

@@ -28,11 +28,12 @@ def start_odds(
     earlier: list[tuple[str, str]],
     questions: Mapping[str, dict[str, Any]],
     kept_as: str,
+    choice: str | None = None,
 ) -> asyncio.Task[float | None]:
-    """The Decider's odds of yes to ``questions`` (one noul) about ``text``, started now and
-    kept for the turn as ``kept_as``. ``earlier``: the turns the read quotes
-    (``turn_decision.earlier_turns``)."""
-    task = asyncio.create_task(decider_odds(settings, text, earlier, questions))
+    """The Decider's odds of yes to ``questions`` (one question) about ``text``, started now
+    and kept for the turn as ``kept_as``: a noul's yes, or a choice question's ``choice``.
+    ``earlier``: the turns the read quotes (``turn_decision.earlier_turns``)."""
+    task = asyncio.create_task(decider_odds(settings, text, earlier, questions, choice))
     keep_for_turn(kept_as, task)
     return task
 
@@ -55,9 +56,11 @@ async def decider_odds(
     text: str,
     earlier: list[tuple[str, str]],
     questions: Mapping[str, dict[str, Any]],
+    choice: str | None = None,
 ) -> float | None:
-    """The Decider's odds of yes to the one question in ``questions``; None past the day's
-    spend cap, with its breaker open, on any failure, or with no answer to it."""
+    """The Decider's odds of yes to the one question in ``questions`` (a noul), or of its
+    ``choice`` (a choice question); None past the day's spend cap, with its breaker open,
+    on any failure, or with no answer to it."""
     from app.core.redis import get_redis_client
     from app.gateways.decider_gateway import decide
     from app.gateways.llm_spend import meter_reported_cost
@@ -89,4 +92,7 @@ async def decider_odds(
         return None
     meter_reported_cost(alias, reply.usage.cost)
     answer = reply.answers.get(name)
-    return None if answer is None or answer.noul is None else float(answer.noul)
+    if answer is None:
+        return None
+    odds = answer.probabilities.get(choice) if choice is not None else answer.noul
+    return None if odds is None else float(odds)
