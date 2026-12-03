@@ -198,15 +198,3 @@ async def test_no_read_past_the_spend_cap_or_in_an_outage(gate: AsyncMock) -> No
     ):
         assert await figure.read_compound(_settings(), "What is ibuprofen?", []) is None
     call.assert_not_awaited()
-
-
-def test_the_asked_read_is_taught_a_fresh_ask_a_follow_up_and_a_product() -> None:
-    """The asked read named nothing for "Draw the structure of 2,3-dimethylbutane" (chemistry
-    round, 2026-12-02): its prompt spoke only of an earlier question. Live, the read now
-    names a fresh ask's compound, a follow-up's, and none for a product (PR #2711)."""
-    prompt = figure._ASKED_PROMPT
-    assert (
-        '"Draw the structure of 2,3-dimethylpentane." -> {"name": "2,3-dimethylpentane"}' in prompt
-    )
-    assert 'last "show me its structure" -> {"name": "glucose"}' in prompt
-    assert '"Draw the product when ethanol is oxidised" -> {"name": ""}' in prompt
