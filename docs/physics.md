@@ -736,7 +736,8 @@ say-so ("I can draw the graphs if you want them as pictures"), naming a kind the
 and holding no number, "=" or "but". Every other sentence stays whole and as written: the
 user's own app, a chart of their data, teaching, and words about a kind not drawn. A refusal to
 animate ("I cannot create or display animations", "It only produces a static diagram") is a
-denial too, and an offer of code to draw or animate it goes with a program that draws
+denial too, an offer of a flowchart in the picture's place ("…, or provide a Mermaid flowchart
+of the process") goes, and an offer of code to draw or animate it goes with a program that draws
 (matplotlib, turtle, a canvas) and its "Here is the code:" lead, unless the message asks for
 code ("plot it using matplotlib"). A paragraph that presented a picture that went and now
 leads into nothing (a heading, another such lead, the end) goes, and so does a heading left

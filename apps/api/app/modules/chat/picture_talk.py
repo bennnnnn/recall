@@ -17,7 +17,9 @@ is drawn):
 - the kind of picture it names, a graph or a diagram, is one the reply shows;
 - it holds nothing else: no number, no "=", no "but" going on to say something of its own.
 
-An offer of code to draw or animate it goes too, whatever picture it names, and so does a
+An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
+flowchart of the process") goes too. An offer of code to draw or animate it goes too, whatever
+picture it names, and so does a
 program that draws or animates (``without_drawing_code``: matplotlib, turtle, a canvas) with
 the short line that leads into it: "I can provide the Python code ... to animate a simple
 pendulum" came with a matplotlib program beside the app's own pendulum (2026-12-02).
@@ -97,7 +99,7 @@ _OFFER_CODE = re.compile(
 # An offer of a flowchart in the picture's place ("I can explain it, or provide a Mermaid
 # flowchart of the process"): beside the app's own picture, no answer (live, 2026-12-03).
 _OFFER_FLOWCHART = re.compile(
-    rf"\b(?:I\s*(?:can|could|{_APOS}ll|will|{_APOS}d|would)|happy\s+to)\b[^.!?]*"
+    rf"\b(?:I\s*(?:can|could|{_APOS}ll|will)|happy\s+to)\b[^.!?]*"
     r"\b(?:or|instead)\s+(?:\w+\s+){0,3}?(?:provide|give|create|make|draw|generate|show)\b"
     r"[^.!?]*\b(?:mermaid|flow\s*chart)",
     re.IGNORECASE,

@@ -345,6 +345,8 @@ async def test_a_lead_into_its_own_sections_stays_when_nothing_came_out() -> Non
         "I would draw a flowchart of the algorithm before writing any code.",
         "I can see why the flowchart in your notes confuses you: it skips the energy step.",
         "I'll summarise the steps as a flowchart below:",
+        "I would list the knowns first, or draw a flowchart of the method, before you start.",
+        "I'd sketch the forces or draw a flowchart of the steps before solving.",
     ],
 )
 def test_words_about_a_flowchart_that_offer_none_stay(said: str) -> None:
