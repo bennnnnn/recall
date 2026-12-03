@@ -336,15 +336,15 @@ def test_a_caption_takes_only_its_own_sentence() -> None:
     assert out.strip() == "At $15.50 an hour you'd earn **$465** before taxes."
 
 
-def test_a_model_pie_that_leaves_out_the_zero_days_holds() -> None:
-    """Review of #2762: the model's pie of the week without Tuesday and Sunday, at 0, is the
-    pie the server would draw, so it is kept, rebuilt from the user's numbers."""
-    pie = (
-        '```chart\n{"data":{"values":[{"label":"mon","value":5},{"label":"wed","value":6},'
-        '{"label":"thu","value":4},{"label":"fri","value":8},{"label":"sat","value":7}]},'
-        '"mark":{"type":"arc"},"encoding":{"theta":{"field":"value","type":"quantitative"},'
-        '"color":{"field":"label","type":"nominal"}}}\n```'
-    )
-    out = chart_turn.placed_charts(f"Your week as a pie chart.\n\n{pie}", None, _WEEK)
-    assert "```chart" in out and '"fri"' in out and '"tue"' not in out
-    assert out.startswith("Your week as a pie chart.")
+@pytest.mark.parametrize(
+    "before",
+    [
+        # Review 2 of #2762: only a prose caption line goes.
+        "## Your week",
+        "Your hours:\n- Mon: 5\n- Fri: 8 (the biggest slice in the chart)",
+        "1. Mon 5\n2. Fri 8, the top of the chart",
+    ],
+)
+def test_no_heading_or_list_is_taken_for_a_caption(before: str) -> None:
+    out = chart_turn.placed_charts(f"{before}\n\n{_WRONG_PIE}", None, _WEEK)
+    assert out.strip() == before

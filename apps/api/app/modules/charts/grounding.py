@@ -61,8 +61,7 @@ def _occurrences(text: str, label: str) -> list[tuple[int, int]]:
 
 
 def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]] | None:
-    """The chart's (label, value) pairs when every one is the user's, else None. A pie may
-    leave out the categories at 0, which have no slice (``read._pie_slices``)."""
+    """The chart's (label, value) pairs when every one is the user's, else None."""
     points = request.points
     labels = [_SPACES.sub(" ", point.label).strip() for point in points]
     values = [number_value(point.value) for point in points]
@@ -78,29 +77,22 @@ def grounded_points(request: ChartRequest, text: str) -> list[tuple[str, float]]
     numbers = [n for n in _numbers(text) if not any(s <= n.start < e for s, e in taken)]
     for after in (True, False):
         paired = _pair(labels, values, spans, numbers, after=after)
-        zeros = request.kind == "pie"
-        if paired is not None and _whole_and_in_order(paired[1], numbers, zeros_left=zeros):
+        if paired is not None and _whole_and_in_order(paired[1], numbers):
             return paired[0]
     return None
 
 
-def _whole_and_in_order(
-    used: list[int], numbers: list[_Number], *, zeros_left: bool = False
-) -> bool:
+def _whole_and_in_order(used: list[int], numbers: list[_Number]) -> bool:
     """The reading is the user's whole list, in their order: every number they wrote is one
     category's, read in the order written. "rent 1200, food 400, transport 150" read as rent
     and food alone drew two slices of the wrong sizes, and "Jan, Feb, Mar" read backwards a
     line in the wrong order (review, 2026-11-14). A year on its own ("my 2024 spending") is no
-    value; any other number left over means the list was not read whole, but a 0 a pie
-    leaves out (``zeros_left``)."""
+    value; any other number left over means the list was not read whole."""
     if used != sorted(used):
         return False
     claimed = set(used)
     left = [n for n in numbers if n.start not in claimed]
-    return all(
-        (n.value.is_integer() and 1900 <= n.value <= 2099) or (zeros_left and n.value == 0)
-        for n in left
-    )
+    return all(n.value.is_integer() and 1900 <= n.value <= 2099 for n in left)
 
 
 def _pair(

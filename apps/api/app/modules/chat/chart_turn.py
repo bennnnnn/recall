@@ -27,7 +27,7 @@ from app.modules.chat.chart_bodies import parse_chart_body
 from app.modules.chat.continuation_subject import exchange_pairs
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.modules.turn_reading.chart_data import named_chart_kind, own_data_chart
-from app.services.text.md_fence_scan import iter_fences
+from app.services.text.md_fence_scan import iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -128,31 +128,34 @@ def placed_charts(text: str, drawn: str | None, data: str, answers: Sequence[flo
     return out
 
 
-# A short paragraph that names a chart: the caption of the one after it.
+# A short sentence that names a chart: the caption of the one after it.
 _CAPTION = re.compile(r"\b(?:charts?|graphs?|plots?)\b", re.IGNORECASE)
 _CAPTION_CHARS = 240
-# A paragraph's sentences, each with the space before it; "15.50" ends none.
-_SENTENCES = re.compile(r"\s*\S.*?(?:[.!?]+(?=\s|$)|$)", re.DOTALL)
+# A line's sentences, each with the space before it; "15.50" ends none.
+_SENTENCES = re.compile(r"\s*\S.*?(?:[.!?]+(?=\s|$)|$)")
+# A line that is no caption: a heading, a list item, a table row, a quote.
+_NOT_PROSE = re.compile(r"\s*(?:#|[-*+>|]|\d+[.)])")
 
 
 def _without_caption(before: str) -> str:
     """``before`` without the caption of the chart taken out right after it: the last sentence
-    of the paragraph just before it, when that sentence names a chart. The rest of the
-    paragraph stays ("At $15.50 an hour you'd earn $465. Here's the chart." keeps its answer),
-    and a lead into it ("Here is the chart:") stays whole: the line that says none was drawn
-    takes its place (``owed_picture.in_place_of_the_lead``)."""
-    head, gap, last = before.rstrip().rpartition("\n\n")
-    paragraph = last.strip()
-    if not paragraph or paragraph.endswith(":"):
+    of its last line, when that line is prose and the sentence names a chart. The rest of the
+    line stays ("At $15.50 an hour you'd earn $465. Here's the chart." keeps its answer), and
+    so do a heading, a list item, a table row, a quote, a fence's line and a lead into the
+    chart ("Here is the chart:"), whose place the line saying none was drawn takes
+    (``owed_picture.in_place_of_the_lead``)."""
+    text = before.rstrip()
+    if not text or line_fences(text)[-1] is not None:
         return before
-    sentences = _SENTENCES.findall(paragraph)
+    head, newline, last = text.rpartition("\n")
+    if _NOT_PROSE.match(last) or last.rstrip().endswith(":"):
+        return before
+    sentences = _SENTENCES.findall(last)
     caption = sentences[-1] if sentences else ""
     if not caption.strip() or len(caption) > _CAPTION_CHARS or not _CAPTION.search(caption):
         return before
-    kept = paragraph[: len(paragraph) - len(caption)].rstrip()
-    if kept:
-        return f"{head}{gap}{kept}\n\n"
-    return f"{head}{gap}" if gap else ""
+    kept = f"{head}{newline}{last[: len(last) - len(caption)]}".rstrip()
+    return f"{kept}\n\n" if kept else ""
 
 
 def _answers_before(ctx: StreamContext) -> list[float]:
