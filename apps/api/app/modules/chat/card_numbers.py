@@ -24,12 +24,14 @@ from __future__ import annotations
 import asyncio
 import re
 from collections.abc import Callable
+from dataclasses import replace
 from decimal import Decimal
 from fractions import Fraction
 from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.card_decimals import with_asked_decimals
+from app.modules.chat.card_intervals import interval_cards
 from app.modules.chat.card_lists import known_value, listed_values
 from app.modules.chat.card_walk import answer_cards
 from app.modules.chat.decider_read import READ_SUBJECTS
@@ -53,6 +55,7 @@ from app.services.answer_fence import (
     VERIFIED_ANSWER_MARKER,
     answer_header_and_value,
 )
+from app.services.question_form import asks_interval
 from app.services.rounding_rule import (
     PLACES,
     RULE,
@@ -62,6 +65,7 @@ from app.services.rounding_rule import (
     data_precision,
     number_latex,
     number_parts,
+    without_form,
 )
 from app.services.school_rounding import round_places, trim_zeros
 from app.services.subjects.registry import subject_adapter
@@ -90,7 +94,7 @@ def _subject_precision(state: FinalizeState, asked: Precision) -> OwnPrecision |
     none: the solving subject's, else the one the turn's read names."""
     # "To the correct number of significant figures" asks for the data's figures, which the
     # subject reads as when nothing is asked (review of #2706).
-    if asked not in (RULE, Precision(data=True)):
+    if without_form(asked) not in (RULE, Precision(data=True)):
         return None
     verified = state.ctx.verified_subject
     live = getattr(state.ctx, "live_read", None)
@@ -113,7 +117,9 @@ def format_card_numbers(state: FinalizeState) -> str:
     """The reply with each card's numbers by the rule (the module docstring). A solver that
     writes its cards to its subject's own precision (chemistry's significant figures of the
     data) keeps them, unless the question asks for another."""
-    asked = asked_precision(state.ctx.user_message_content or "")
+    question = state.ctx.user_message_content or ""
+    text = interval_cards(state.text) if asks_interval(question) else state.text
+    asked = asked_precision(question)
     own = _subject_precision(state, asked)
     verified = state.ctx.verified_subject
     # Only a physics solve says its data's figures; chemistry's checked card keeps its own
@@ -121,7 +127,7 @@ def format_card_numbers(state: FinalizeState) -> str:
     precision = data_precision(asked, verified.data_figures if verified is not None else 0)
     laid_out = getattr(state.ctx, "worked", None) is not None
     if verified is None or not verified.cards_keep_precision:
-        return card_numbers(state.text, precision, model_cards=not laid_out, own=own)
+        return card_numbers(text, precision, model_cards=not laid_out, own=own)
     # A photo read uncertainly unchecks the solver's card; it is still the solver's, and is
     # known by its numbers. The model's own card there takes its subject's rounding (``own``).
     unchecked: frozenset[str] = frozenset()
@@ -130,7 +136,7 @@ def format_card_numbers(state: FinalizeState) -> str:
         unchecked = frozenset(
             number for block in answers for number in any_numbers(block.canonical_answer or "")
         )
-    return card_numbers(state.text, precision, keep_checked=True, solver_numbers=unchecked, own=own)
+    return card_numbers(text, precision, keep_checked=True, solver_numbers=unchecked, own=own)
 
 
 def card_numbers(
@@ -160,15 +166,22 @@ def card_numbers(
             continue
         # A sum of money to the cent: by the rule only (a precision asked wins), and never a
         # server's own value, which writes a price of a fraction of a cent as it is.
-        cents = money_to_the_cent(body) if precision == RULE and not server_valued(above) else body
+        ruled = without_form(precision) == RULE
+        cents = money_to_the_cent(body) if ruled and not server_valued(above) else body
         if cents != body:
             changes.append((fence.body_start, fence.body_end, cents))
             continue
         if keep_checked and _solver_card(body, solver_numbers):
-            if precision == RULE or not _known_to(body, above, precision):
+            # A form asked (scientific notation) is no precision: a checked card keeps its
+            # data's figures, shown in the form (146 g is 1.46 x 10^2 g; review of #2716).
+            if (ruled and not precision.power) or (
+                not ruled and not _known_to(body, above, precision)
+            ):
                 continue
         server = server_valued(above)
         card_precision = _own_precision(body, above, own) if own and not server else None
+        if card_precision is not None:
+            card_precision = replace(card_precision, power=precision.power)
         shown = _shown(body, above, card_precision or precision, model=model_cards and not server)
         if shown is not None and shown != body:
             changes.append((fence.body_start, fence.body_end, shown))
@@ -416,7 +429,8 @@ def _listed_shown(body: str, above: str, precision: Precision, *, model: bool = 
     headers, value = answer_header_and_value(body)
     if not value or "\n" in value or CHEMISTRY_NOTATION_LINE in headers or _KEPT.search(value):
         return None
-    if not listed_values(_without_label(value)):
+    bare = _without_label(value)
+    if not listed_values(bare, named=bare != value):
         return None
     unchecked = model and UNCHECKED_ANSWER_MARKER in headers
     pieces, at = [], 0
@@ -445,16 +459,24 @@ _LABEL = re.compile(
 )
 
 
+_BETWEEN_VALUES = re.compile(r"([,;])")
+
+
 def _without_label(value: str) -> str:
-    """The card's value without the name it gives it: "\\vec{a} = 0.298\\hat{i} m/s²" lists
-    one vector, as its value alone does."""
-    return _LABEL.sub("", value, count=1)
+    """The card's values without the names it gives them: "\\vec{a} = 0.298\\hat{i} m/s²"
+    lists one vector, as its value alone does, and "\\bar{x} = 6.22222,\\quad \\text{median}
+    = 6" a mean and a median (maths QA round 2: a statistics card kept 6.22222)."""
+    pieces = _BETWEEN_VALUES.split(value)
+    return "".join(
+        piece if at % 2 else _LABEL.sub("", piece.lstrip(), count=1)
+        for at, piece in enumerate(pieces)
+    )
 
 
 def _number_shown(match: re.Match[str], number: Number, precision: Precision) -> str:
     """The number by the rule; a whole number with no unit written in full stays whole at
     any size: 2^40 is 1099511627776, an exact answer, not 1.10 x 10^12 (review)."""
-    if number.places == 0 and not number.unit and power_of(match) is None:
+    if number.places == 0 and not number.unit and power_of(match) is None and not precision.power:
         return str(abs(int(number.value)))
     return number_latex(abs(number.value), precision)
 
@@ -476,17 +498,20 @@ def _no_new_figures(
     1.242 x 10^-4) as 1.20 x 10^-4 claimed a precision it never had, and a θ of 43.9° (from
     43.879°) as 43.90° a digit the true value contradicts (owner, 2026-11-25). A value the
     working knows, or one the card wrote to more places, is written by the rule."""
-    if precision != RULE:
+    if without_form(precision) != RULE:
         return precision
     mantissa, exponent = number_parts(abs(number.value), precision)
     digits = _written_digits(match, unchecked=unchecked, above=above)
     written = _figures(digits)
+    if precision.power and "." not in digits:
+        # Asked in scientific notation, 12800 has the figures 128 (8, never 8.00 × 10⁰).
+        written = _figures(digits.rstrip("0") or "0")
     if _figures(mantissa) <= written:
         return precision
     # Places come only from a number written in full: "1.5 \times 10^{3}" has one place in
     # its mantissa, and 1500 none (review, #2591: it read 1500.0 J).
     if exponent is not None or power_of(match) is not None or abs(number.value) < SMALL_BELOW:
-        return Precision(figures=written)
+        return Precision(figures=written, power=precision.power)
     return Precision(places=len(digits.partition(".")[2]))
 
 

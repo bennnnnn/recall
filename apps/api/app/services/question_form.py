@@ -1,0 +1,36 @@
+# ruff: noqa: RUF002 -- the questions quoted write the times and minus signs.
+"""The form a question asks its answer in, read beside the precision it asks
+(``rounding_rule.asked_precision``): scientific notation, or interval notation.
+
+Maths QA round (2026-12-02): "Calculate (3.2 × 10^5)(4 × 10^-2) and write the answer in
+scientific notation" worked to 1.28 × 10^4 and carded "P = 12800"; "Solve 5 − 2x > 11 and
+write the solution in interval notation" said "In interval notation, this is written as:"
+over a card of "x < -3". Like a precision, the form is the card's to show, whoever wrote it
+(``chat.card_numbers``, ``chat.card_intervals``).
+"""
+
+from __future__ import annotations
+
+import re
+
+# "in scientific notation", "as standard index form", "into scientific form", "using
+# exponential notation": the form the answer is to be in. "From scientific notation" names the
+# form it starts in, and "what is scientific notation?" asks about the form; "standard form"
+# alone names ax + by = c in the US, and "exponential form" a power (log_3 x = 4 as 3^4 = x)
+# or re^{iθ} (review of #2716).
+_POWER_FORM = re.compile(
+    r"\b(?:in|into|as|to|using)\s+(?:proper\s+|normalized\s+)?(?:scientific\s+(?:notation|form)"
+    r"|exponential\s+notation|standard\s+index\s+form)\b",
+    re.IGNORECASE,
+)
+_INTERVAL = re.compile(r"\b(?:in|into|as|to|using)\s+interval\s+(?:notation|form)\b", re.IGNORECASE)
+
+
+def asks_power_form(text: str) -> bool:
+    """The question asks its answer in scientific notation."""
+    return _POWER_FORM.search(text) is not None
+
+
+def asks_interval(text: str) -> bool:
+    """The question asks its answer in interval notation."""
+    return _INTERVAL.search(text) is not None

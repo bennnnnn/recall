@@ -536,7 +536,8 @@ The binder reads these laws, beside the extractors' own:
 - **Answers** are written by the rule every card follows (`services/rounding_rule.py`, owner
   2026-11-18 and 2026-11-25): two decimal places with zeros kept (`66.61 m`, `0.58`), three
   significant figures only below 0.1 (`0.0649`), in full below 10⁹ and a power of ten only
-  for a huge or tiny value. The instant reply's card is the finished one. That is the card's
+  for a huge or tiny value, or when the question asks for scientific notation
+  (`services/question_form.py`). The instant reply's card is the finished one. That is the card's
   precision: the Substitution ends on the value it reaches, unrounded (`a = 4.905 m/s²`
   over a card of `4.91 m/s²`, `R = 31.0357 m` over `31.04 m`, `R_p = 1.78723 Ω` over `1.79 Ω`;
   `working_steps._unrounded`), or the card's own value when nothing rounds (`v = 15 km/h`
