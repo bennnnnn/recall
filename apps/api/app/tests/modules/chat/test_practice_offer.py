@@ -311,3 +311,52 @@ def test_a_card_that_reads_and_holds_is_left_as_written() -> None:
     assert repair_quiz_fences(text) == text
     card, mended = card_json(body)
     assert card is not None and not mended and card["explanation"].startswith("Line one.\n")
+
+
+def test_a_step_before_the_answer_moves_no_mark() -> None:
+    """Review of #2723: the discount is a step, the sale price the answer."""
+    from app.modules.chat.quiz_arithmetic import held_arithmetic
+
+    card = {
+        "options": ["$20", "$60", "$100", "$55"],
+        "answer": 1,
+        "explanation": "Discount = 0.25 * 80 = 20, so the sale price is $60.",
+    }
+    assert held_arithmetic(card) is None
+
+
+@pytest.mark.parametrize(
+    ("body", "mended", "field", "text"),
+    [
+        # Valid JSON whose \frac decodes as a form feed: mended, in the options too.
+        (
+            '{"question": "q", "options": ["$\\frac{1}{2}$", "1"], "answer": 0, '
+            '"explanation": "half"}',
+            True,
+            "options",
+            ["$\\frac{1}{2}$", "1"],
+        ),
+        # A real line break stays one, beside LaTeX mended or with none.
+        (
+            '{"question": "q", "options": ["1"], "answer": 0, "explanation": '
+            '"$\\frac{1}{2}$ line\\nnext"}',
+            True,
+            "explanation",
+            "$\\frac{1}{2}$ line\nnext",
+        ),
+        (
+            '{"question": "q", "options": ["9 J"], "answer": 0, "explanation": '
+            '"E = 9 J\\nso the answer is 9 J"}',
+            False,
+            "explanation",
+            "E = 9 J\nso the answer is 9 J",
+        ),
+    ],
+)
+def test_a_card_s_latex_is_read_as_written(
+    body: str, mended: bool, field: str, text: object
+) -> None:
+    from app.modules.chat.quiz_cards import card_json
+
+    card, was_mended = card_json(body)
+    assert card is not None and was_mended is mended and card[field] == text

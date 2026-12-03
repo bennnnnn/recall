@@ -6,13 +6,15 @@ Physics QA round 2 (2026-12-02): a practice card asked a car braking from 15 m/s
 22.5 m, an option the card also offered. The learner who worked it out correctly was told
 they were wrong.
 
-So the last line of arithmetic a card's explanation writes (an expression of numbers alone,
-then the value it says it comes to) is worked out here. When the value it states is not
-what the expression comes to (beyond the rounding it is written to), and exactly one option
-holds the value the expression does come to, the card marks that option and its explanation
-says that value. The expression is the working; its stated result is the slip, which the
-working contradicts. Any other card is left as written: no arithmetic in its explanation, a
-result that holds, or no option that holds the worked value.
+So the last line of arithmetic a card's explanation writes (an expression, then the value
+it says it comes to) is worked out here. When that line is the explanation's last word and
+holds, the card marks the one option holding its value, in its unit (a card whose working
+reached 75 m had marked 150 m). When its stated value is not what an expression of numbers
+alone comes to (beyond the rounding it is written to), and exactly one option holds the
+value the expression does come to, the card marks that option and its explanation says that
+value: the expression is the working, its stated result the slip. Any other card is left as
+written: no arithmetic, a step before the answer, a pick named by letter, a unit converted,
+or no one option holding the worked value.
 """
 
 from __future__ import annotations
@@ -128,8 +130,12 @@ def held_arithmetic(card: dict[str, Any]) -> dict[str, Any] | None:
     right = holding[0]
     if _close(value, result["number"]):
         # The working holds and reaches one option, but another is marked (rerun of #2715:
-        # "0.5 x (30 + 0) x 5 = 75 m" marked 150 m). The card marks the one it works out to.
-        return None if right == given else {**card, "answer": right}
+        # "0.5 x (30 + 0) x 5 = 75 m" marked 150 m). The card marks the one it works out to,
+        # only when that line is the explanation's last word: "Discount = 0.25 x 80 = 20, so
+        # the sale price is $60" reaches a step, not its answer (review of #2723).
+        if right == given or re.search(r"\d", explanation[start + result.end() :]):
+            return None
+        return {**card, "answer": right}
     if not bare:
         return None  # a slip in working with units may be a conversion: left as written
     stated = result["number"]

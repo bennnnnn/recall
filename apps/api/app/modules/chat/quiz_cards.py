@@ -13,8 +13,8 @@ second-guessing is cut from what the learner reads: the working before it stays 
 reaches the same option, else the answer alone. A statement that is negated or names a
 distractor ("a common wrong answer is 0.5 L", "the answer isn't C") moves nothing, nor
 does a rhetorical "Hmm", and a card whose answer is not an option index is left alone. A
-card's own arithmetic is held too (``quiz_arithmetic``): a slip in its explanation's last
-line moves the answer to the one option holding the value the line works out to.
+card's own arithmetic is held too (``quiz_arithmetic``): its explanation's last line marks
+the option it works out to, and a slip in a line of numbers alone is said as that value.
 """
 
 from __future__ import annotations
@@ -224,11 +224,25 @@ def _repaired(card: dict[str, Any]) -> dict[str, Any] | None:
     return {**card, "answer": answer, "explanation": settled}
 
 
+# A newline stays one unless it opens a LaTeX name ("\\nu", "\\neq", "\\nabla", "\\not"): a
+# real line break before a word is no mistake (review of #2723).
+_TEX_AFTER_N = r"(?:u|eq|abla|ot|eg|e|i|ewline)(?![a-z])"
 # A backslash in a card's JSON that is no JSON escape: LaTeX the model wrote single ("\\frac",
 # "\\,"). "\\f", "\\t", "\\b", "\\n" and "\\r" before a letter decode as control characters
 # ("\\frac" is a form feed and "rac"), which no explanation means.
-_LONE_BACKSLASH = re.compile(r'(?<!\\)((?:\\\\)*)\\(?!["\\/]|u[0-9a-fA-F]{4})')
-_CONTROL = re.compile(r"[\x08\x0c]|\t(?=[a-z])|\n(?=[a-z]{2})|\r(?=[a-z])")
+_LONE_BACKSLASH = re.compile(
+    rf'(?<!\\)((?:\\\\)*)\\(?!["\\/]|u[0-9a-fA-F]{{4}}|n(?!{_TEX_AFTER_N}))'
+)
+_CONTROL = re.compile(rf"[\x08\x0c]|\t(?=[a-z])|\r(?=[a-z])|\n(?={_TEX_AFTER_N})")
+
+
+def _card_texts(card: dict[str, Any]) -> list[str]:
+    """The card's words: its top-level strings and its options'."""
+    texts = [value for value in card.values() if isinstance(value, str)]
+    options = card.get("options")
+    return (
+        texts + [o for o in options if isinstance(o, str)] if isinstance(options, list) else texts
+    )
 
 
 def card_json(body: str) -> tuple[dict[str, Any] | None, bool]:
@@ -240,9 +254,7 @@ def card_json(body: str) -> tuple[dict[str, Any] | None, bool]:
         card = json.loads(body)
     except (ValueError, RecursionError):
         card = None
-    if isinstance(card, dict) and not any(
-        isinstance(value, str) and _CONTROL.search(value) for value in card.values()
-    ):
+    if isinstance(card, dict) and not any(_CONTROL.search(text) for text in _card_texts(card)):
         return card, False
     try:
         mended = json.loads(_LONE_BACKSLASH.sub(lambda m: m[1] + "\\\\", body))
