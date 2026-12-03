@@ -17,7 +17,7 @@ from app.modules.chemistry.law_record import (
     _law,
 )
 from app.services.law_binding.spec import VariableSpec, var
-from app.services.stem.units import CELSIUS_OFFSET_K
+from app.services.units import CELSIUS_OFFSET_K
 
 
 def _concentration() -> VariableSpec:

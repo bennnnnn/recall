@@ -6,7 +6,7 @@ chemistry unit goes through this alias table before Pint sees it.
 
 from __future__ import annotations
 
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 
 _ALIASES = {
     "atm": "atm",

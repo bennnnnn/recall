@@ -31,6 +31,7 @@ import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.services.latex_groups import closed_group_end
 from app.services.stem.card_text import (
     approx_as_equals,
     card_maths,
@@ -41,7 +42,6 @@ from app.services.stem.card_text import (
 )
 from app.services.stem.card_value import final_answer_only
 from app.services.stem.final_value import is_final_value
-from app.services.stem.latex_groups import closed_group_end
 from app.services.stem.remark_after_answer import split_tail
 from app.services.text.md_fence_scan import fence_lang as fence_lang
 from app.services.text.md_fence_scan import map_closed_fences, read_fence_marker

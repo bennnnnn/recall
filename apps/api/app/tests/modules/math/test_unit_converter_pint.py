@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 
 _CONVERTER = (
     Path(__file__).resolve().parents[6]

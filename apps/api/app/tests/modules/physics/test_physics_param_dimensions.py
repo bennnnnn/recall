@@ -15,7 +15,7 @@ import pytest
 from app.modules.physics.catalog import CATALOG, variable_for
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.si import PARAM_SI_DIMENSIONS
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 from app.tests.modules.physics.support import extract_physics_intent
 
 _TESTS = Path(__file__).resolve().parent

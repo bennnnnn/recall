@@ -98,7 +98,7 @@ def _shown(name: str, value: float) -> str:
 
 def convert_quantity(value: float, unit: str, target: str) -> float:
     """A value from one chemistry unit spelling to another, through Pint (K to °C included)."""
-    from app.services.stem.units import get_unit_registry
+    from app.services.units import get_unit_registry
 
     source, wanted = CHEMISTRY_UNITS.expression(unit), CHEMISTRY_UNITS.expression(target)
     if source is None or wanted is None:

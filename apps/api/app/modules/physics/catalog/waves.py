@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
-from app.services.stem.units import CELSIUS_OFFSET_K
+from app.services.units import CELSIUS_OFFSET_K
 
 _POWER = var("power", "P", "watt")
 

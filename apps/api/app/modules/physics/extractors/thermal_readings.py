@@ -11,7 +11,7 @@ from app.modules.physics.extractors.stated_values import (
 )
 from app.modules.physics.extractors.unit_patterns import DECIMAL, NUMBER
 from app.modules.physics.schemas import PhysicsIntent
-from app.services.stem.units import CELSIUS_OFFSET_K
+from app.services.units import CELSIUS_OFFSET_K
 
 _KELVIN_PATTERN = r"K|kelvins?"
 

@@ -60,7 +60,7 @@ from app.services.law_binding.fit import (
     read_question,
 )
 from app.services.law_binding.spec import VariableSpec
-from app.services.stem.units import CELSIUS_OFFSET_K, get_unit_registry
+from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 logger = logging.getLogger(__name__)
 

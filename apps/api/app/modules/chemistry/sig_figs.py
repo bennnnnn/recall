@@ -25,7 +25,7 @@ from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_DECIMALS, MAX_WRITTEN
 from app.services.problem_followup import item_number
 from app.services.stem.rounding_rule import mantissa_figures
-from app.services.stem.units import CELSIUS_OFFSET_K, get_unit_registry
+from app.services.units import CELSIUS_OFFSET_K, get_unit_registry
 
 MIN_FIGURES = 2
 MAX_FIGURES = 4

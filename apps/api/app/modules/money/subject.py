@@ -189,7 +189,7 @@ def _names_currency(unit: str) -> bool:
     from pint.errors import UndefinedUnitError
 
     from app.modules.money.phrases import CURRENCY_WORDS
-    from app.services.stem.units import get_unit_registry
+    from app.services.units import get_unit_registry
 
     if any(unicodedata.category(mark) == "Sc" for mark in unit):
         return True

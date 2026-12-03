@@ -16,7 +16,7 @@ from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.results import PhysicsResult
 from app.services.law_binding.inverse import solved_input
 from app.services.solving import SolveServiceError
-from app.services.stem.times_sign import with_times
+from app.services.times_sign import with_times
 
 _DECIMAL_VALUE = re.compile(r"(?<![\d.])([+-]?\d+\.\d+)(?![\d.])")
 

@@ -9,7 +9,7 @@ import pytest
 from app.modules.physics.display import latex_given
 from app.services.law_binding.leaf_units import LeafUnits
 from app.services.law_binding.reduction import reduce_substitution
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 
 
 @pytest.mark.parametrize(

@@ -332,7 +332,7 @@ families below were found by reading the code. Two of them are verified bugs tod
 
 ### ES-11 — Physical constants and offsets come from one place per subject
 
-- **Status:** done. One home each: `services/stem/units.CELSIUS_OFFSET_K`, Pint's values in
+- **Status:** done. One home each: `services/units.CELSIUS_OFFSET_K`, Pint's values in
   `physics/constants.py`, and chemistry rows that name `{N_A}`, `{R_J}`, `{R_atm}` and `{F}`.
 - **Problem:**
   - The Celsius offset 273.15 is a named constant three times in chemistry (`sig_figs.py:49`,
@@ -351,7 +351,7 @@ families below were found by reading the code. Two of them are verified bugs tod
     precisions), `:424/442/454/465/627` "8.314" and `:319` "96485". Meanwhile the expression uses
     `N_A`, `R_J` and `F` from `solvers/constants.py`, and the hand solvers print `const(AVOGADRO)`.
 - **Change:**
-  - Add `services/stem/units.CELSIUS_OFFSET_K`, used everywhere.
+  - Add `services/units.CELSIUS_OFFSET_K`, used everywhere.
   - Add `modules/physics/constants.py` with public names, all from Pint, and drop the hand-typed
     values and the `_` imports.
   - Let `FormulaLaw.substitution` rows name `{N_A}`, `{R_J}` and `{F}`, rendered by

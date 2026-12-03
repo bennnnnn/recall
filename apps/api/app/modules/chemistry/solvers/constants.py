@@ -11,7 +11,7 @@ import math
 from itertools import pairwise
 
 from app.services.solving import SolveServiceError
-from app.services.stem.units import CELSIUS_OFFSET_K, constant
+from app.services.units import CELSIUS_OFFSET_K, constant
 
 # CODATA values from the shared unit registry, in the units chemistry works in. A test pins
 # each, so a Pint upgrade cannot move an answer.

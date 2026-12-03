@@ -559,7 +559,7 @@ The binder reads these laws, beside the extractors' own:
 - **Constants** (c, e, mₑ, h, G, ε₀, …) are CODATA values from Pint, read once in
   `constants.py` and pinned by a test; no solver or extractor types one. A binder substitution
   prints a constant to six figures (`expression.PHYSICS_NOTATION`). The one 273.15 is
-  `services/stem/units.CELSIUS_OFFSET_K`, shared with chemistry.
+  `services/units.CELSIUS_OFFSET_K`, shared with chemistry.
 - **Units** are upright, with their symbols: m/s², kg·m², J/(kg·K), Ω, °. In LaTeX the unit
   is a `\mathrm{…}` run holding that plain spelling, because MathText draws a `\mathrm` group
   as written.

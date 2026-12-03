@@ -7,8 +7,8 @@ import pytest
 
 from app.services.law_binding.expression import Notation, to_latex
 from app.services.law_binding.reduction import reduce_substitution
-from app.services.stem.times_sign import times, with_times
 from app.services.stem.workout import math_line
+from app.services.times_sign import times, with_times
 
 
 @pytest.mark.parametrize(

@@ -14,7 +14,7 @@ Not read for certain, so never converted and never held to another unit:
 - a percentage, and anything Pint cannot parse.
 
 The checks act only on what is certain: two units that are not both read are compared as
-written, or not at all. Pure: no IO. The Pint registry is the app's one (``services.stem.units``).
+written, or not at all. Pure: no IO. The Pint registry is the app's one (``services.units``).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from pint import Unit
 from pint.errors import PintError
 
 from app.modules.chat.tex_arithmetic import evaluate, plain_arithmetic
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 
 # A unit written but not read for certain: its text follows, so two such units still differ.
 UNREAD = "?"

@@ -23,7 +23,7 @@ from app.modules.chemistry.solvers.display import (
 from app.modules.chemistry.solvers.params import require
 from app.modules.chemistry.solvers.types import ChemistryResult, format_number
 from app.services.solving import SolveServiceError
-from app.services.stem.units import CELSIUS_OFFSET_K
+from app.services.units import CELSIUS_OFFSET_K
 
 
 def _volume_in_l(value: float, unit: str) -> float:

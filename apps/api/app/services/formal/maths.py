@@ -14,7 +14,7 @@ _MAX_SYMBOL = 24
 
 
 def unit_registry() -> Any:
-    from app.services.stem.units import get_unit_registry
+    from app.services.units import get_unit_registry
 
     return get_unit_registry()
 

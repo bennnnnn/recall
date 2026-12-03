@@ -18,7 +18,7 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
-from app.services.stem.latex_groups import map_groups
+from app.services.latex_groups import map_groups
 from app.services.stem.unit_text import CELSIUS_TEX, DEGREE_TEX, PERCENT_TEX
 from app.services.text.glyphs import TO_SUPERSCRIPT
 

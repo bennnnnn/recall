@@ -14,7 +14,7 @@ from app.modules.chemistry.solvers.types import (
     format_number,
 )
 from app.services.stem.school_rounding import round_places
-from app.services.stem.units import CELSIUS_OFFSET_K
+from app.services.units import CELSIUS_OFFSET_K
 
 
 def verified(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.modules.math.solve import SolveServiceError
-from app.services.stem.units import get_unit_registry
+from app.services.units import get_unit_registry
 
 # Aliases the old hardcoded tables accepted that Pint doesn't by default.
 # Maps user-facing unit strings → Pint-compatible strings.

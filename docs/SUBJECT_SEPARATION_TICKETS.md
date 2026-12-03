@@ -70,7 +70,7 @@ or fence behavior.
   structure ticket ST-07);
 - dispatch direct presentation based on the verified block subtype.
 
-`app.services.stem.symbolic_text`, `app.services.stem.unit_text`, and `app.services.stem.units` contain scanning
+`app.services.stem.symbolic_text`, `app.services.stem.unit_text`, and `app.services.units` contain scanning
 or unit primitives that have no subject policy. `app.core.sympy_executor` owns the bounded
 worker execution mechanism (math hands it the warm-up solve at process start). Moving these primitives out of math prevents physics from importing a
 different subject merely to parse text, units, or run the shared symbolic engine.

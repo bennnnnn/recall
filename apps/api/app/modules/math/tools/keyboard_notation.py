@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from app.services.stem.latex_groups import closed_group_end
+from app.services.latex_groups import closed_group_end
 
 _SPAN_RE = re.compile(r"\$([^$]+)\$")
 
