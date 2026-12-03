@@ -733,8 +733,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Finalize waits for it at most 2 s (`chart_wait_seconds`). A reading that adds, drops, changes
   or mis-pairs a number draws nothing; a pie the server draws leaves out the categories at 0,
   which have no slice, and draws none for a negative one. A model chart taken out with none in
-  its place takes its caption sentence with it, so no line says a chart is shown beside the
-  line that says none was drawn. With the server's chart in, the model's charts of those
+  its place takes its caption with it: the last sentence of the prose line just before it,
+  when that sentence names a chart (bold or italic too). A heading, list item, table row,
+  quote or code line stays, and so does the first part of a caption wrapped over two lines. With the server's chart in, the model's charts of those
   kinds give way to it, so there are never two; with none, a model chart read as one series
   (a temporal axis, a Chart.js body) is held to the same check and drawn from its checked
   numbers, or taken out. One of several series is not judged and stays, as a kind the user

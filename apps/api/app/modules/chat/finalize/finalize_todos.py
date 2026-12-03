@@ -91,32 +91,53 @@ def _asks_what_is_saved(ctx: StreamContext, message: str) -> bool:
 
 def _with_one_button(text: str) -> str:
     """The reply with the model's ```todo_link fences, whole or broken, as one button at its
-    end on lines of its own; a reply without one as it was. A closed one goes whole; a broken
-    one's opener goes, mid-line ("…the allergy referral. ```todo_link") or closed on its own
-    line ("Tap ```todo_link``` to open it"), and so do the empty fences its closers leave."""
+    end on lines of its own; a reply without one as it was. A closed one goes whole. A broken
+    one goes with the lines it owns: opened mid-line ("…the allergy referral. ```todo_link")
+    with the bare closing line right after it, or closed on its own line ("Tap ```todo_link```
+    to open it"). Then, and only then, a fence left open and empty at the reply's end, the
+    stray a close-fences pass added after such a closer, goes too (review of #2759)."""
     opener = f"```{_TODO_LINK}"
     if opener not in text:
         return text
-    kept = strip_closed_fences(text, _TODO_LINK)
-    kept = kept.replace(f"{opener}```", " ").replace(opener, "\n")
-    kept = _without_empty_fences(kept)
-    kept = re.sub(r"\n{3,}", "\n\n", kept).strip()
-    button = f"{opener}\n```"
-    return f"{kept}\n\n{button}" if kept else button
-
-
-def _without_empty_fences(text: str) -> str:
-    """``text`` without the fences that name nothing and hold nothing: the closers of a
-    broken button, read as a fence of their own."""
-    pieces: list[str] = []
-    cursor = 0
-    for fence in iter_fences(text):
-        if fence.lang or text[fence.body_start : fence.body_end].strip():
+    lines = strip_closed_fences(text, _TODO_LINK).split("\n")
+    kept: list[str] = []
+    broken = False
+    skip_closer = False
+    for line in lines:
+        if skip_closer and line.strip() == "```":
+            skip_closer = False
             continue
-        pieces.append(text[cursor : fence.start])
-        cursor = fence.end
-    pieces.append(text[cursor:])
-    return "".join(pieces)
+        skip_closer = False
+        if opener not in line:
+            kept.append(line)
+            continue
+        broken = True
+        before, _, after = line.partition(opener)
+        closed_here = after.lstrip(" \t")[:3] == "```"
+        rest = after.lstrip(" \t")[3:] if closed_here else after
+        joined = " ".join(part for part in (before.strip(), rest.strip()) if part)
+        if joined:
+            kept.append(f"{before[: len(before) - len(before.lstrip())]}{joined}")
+        skip_closer = not closed_here
+    out = "\n".join(kept)
+    if broken:
+        out = _without_open_empty_tail(out)
+    out = re.sub(r"\n{3,}", "\n\n", out).strip()
+    button = f"{opener}\n```"
+    return f"{out}\n\n{button}" if out else button
+
+
+def _without_open_empty_tail(text: str) -> str:
+    """``text`` without a fence left open and empty at its end: the stray closer of a broken
+    button, which the close-fences pass had paired with one it added. Any other fence stays."""
+    last = None
+    for fence in iter_fences(text):
+        last = fence
+    if last is None or last.lang or last.closed:
+        return text
+    if text[last.body_start : last.body_end].strip():
+        return text
+    return text[: last.start]
 
 
 def _without_changes(text: str, ctx: StreamContext, message: str) -> str:
