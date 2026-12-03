@@ -187,8 +187,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the practice note naming the latest problem a reply worked or set (leo#9, 2026-12-03).
 # then anything written for the user holding to the facts they gave, a corrected fact fixed everywhere and no exact word count, in the stable rules (WRITING_FACTS_RULE), a text without a letter greeting, and a speech or note to forward in a copy fence (writing.py; maya#102, #103, aisha#19, daniel#110, 2026-12-03).
 _RULES = 254
-_RULE_GRAMS = 20382
-_RULE_GRAMS_SHA = "a6210810bdcc2cc6"
+_RULE_GRAMS = 20394
+_RULE_GRAMS_SHA = "bc84e8f46e2da562"
 
 
 def _rules() -> list[str]:

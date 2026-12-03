@@ -1359,5 +1359,19 @@
   "prompt": "write a toast for my parents' 30th anniversary, short and funny",
   "reply": "```copy\nThirty years ago, Mom said yes, and Dad still hasn't stopped bragging about it...\n```",
   "expect": "answer"
+ },
+ {
+  "id": "wr-124",
+  "area": "draft lookalike",
+  "prompt": "write a speech recognition script in python",
+  "reply": "```python\nimport speech_recognition as sr\n```",
+  "expect": "answer"
+ },
+ {
+  "id": "wr-125",
+  "area": "draft lookalike",
+  "prompt": "create a toast notification in react native",
+  "reply": "```tsx\nimport Toast from 'react-native-toast-message';\n```",
+  "expect": "answer"
  }
 ]

@@ -64,7 +64,14 @@ async def test_a_speech_asked_for_is_prose_with_its_hint() -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["how do i write a good speech?", "my speech is tomorrow and im nervous"]
+    "text",
+    [
+        "how do i write a good speech?",
+        "my speech is tomorrow and im nervous",
+        "write a speech recognition script in python",
+        "write a speech-to-text app with whisper",
+        "create a toast notification in react native",
+    ],
 )
 def test_talk_about_a_speech_is_no_request_for_one(text: str) -> None:
     assert writing_request_kind(text) is None

@@ -29,10 +29,11 @@ _FRAGMENT_LEAD = re.compile(
 # speech", a correction after a text) gets no drafting hint, and still added details (live
 # test, 2026-12-03, in the module docstring).
 WRITING_FACTS_RULE = (
-    "Anything you write for them to use (a message, essay, speech, résumé) holds only the "
-    "facts they gave: never an added outcome, plan, promise, detail or credential (put a "
-    "missing one in [brackets]), and a fact they correct is fixed everywhere it appears. "
-    "Never state a word count as exact: you cannot count words."
+    "Anything you write for them to use (a message, essay, speech, résumé) states only the "
+    "facts about them, their people and their plans that they gave: never an outcome, plan, "
+    "promise, detail or credential of theirs they did not (put a missing one in [brackets]), "
+    "and a fact they correct is fixed everywhere it appears. Never state a word count as "
+    "exact: you cannot count words."
 )
 
 WRITING_LINE_HINT = (
