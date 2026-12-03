@@ -336,36 +336,12 @@ def answer_excerpt(answer: str) -> str:
 # A line that asks for something to know: a question, or "explain", "tips for", "pros
 # and cons of", "make me a plan". A draft is a writing request and gets none.
 _ASKS_TO_KNOW = re.compile(
-    r"^(?:how|what|what's|whats|hows|wheres|whos|whys|isnt|arent|doesnt|"
-    r"why|when|where|which|who|whose|can|could|would|should|"
+    r"^(?:how|what|what's|whats|why|when|where|which|who|whose|can|could|would|should|"
     r"is|are|was|were|do|does|did|will|explain|tell me|teach me|show me|give me|list|"
     r"compare|describe|summari[sz]e|recommend|suggest|help me|ideas?|tips?|best|"
     r"pros and cons|make me|plan (?:a|an|my|our|the|me)|create)\b",
     re.IGNORECASE,
 )
-# Where a texted question may start after an opener: "ok cool. random but whats a cheap
-# dinner…", "visiting asu campus saturday, wheres a cheap good taco spot near there". Read
-# only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
-# live test, 2026-12-03).
-_CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
-# What opens a question after an opener: a question word or a plain ask, never a word news
-# opens with too ("…, did a double shift", "…, best night ever", "no, was 400").
-_CLAUSE_ASK = re.compile(
-    r"(?:how|hows|what|what's|whats|why|whys|when|where|wheres|which|who|whos|whose|"
-    r"isnt|arent|doesnt|(?:can|could|would|should|will) (?:u|you|i|we)|"
-    r"tell me|teach me|show me|give me|explain|recommend|suggest|help me|make me)\b",
-    re.IGNORECASE,
-)
-
-
-def _asks_somewhere(text: str) -> bool:
-    """A question: it ends with "?", opens like a question or an ask, or a clause after an
-    opener opens with a question word or a plain ask."""
-    if text.endswith("?") or _ASKS_TO_KNOW.match(text):
-        return True
-    return any(_CLAUSE_ASK.match(text, match.end()) for match in _CLAUSE_START.finditer(text))
-
-
 # A reminder, a saved fact or a setting is done once it is done. "How do I
 # remember vocabulary?" and "best to-do list app?" are questions, not commands.
 _ADMIN_REQUEST = re.compile(
@@ -394,17 +370,18 @@ _READS_OWN_LIST = re.compile(
 
 
 def general_question(question: str, answer: str) -> bool:
-    """A real question with a full answer, outside the subjects.
+    """A message with a full answer, outside the subjects, whose follow-ups the model decides.
 
-    Small talk, a personal update, a draft the user asked for, a reminder, a read
-    of the To-do list or a setting, and a short reply get no follow-ups.
-    Small talk that reads like a question ("how's your day?") gets a short reply,
-    which the length check catches.
+    A draft the user asked for, a reminder, a read of the To-do list or a setting, small
+    talk the readers know and a short reply make no call. Whether anything else is a
+    question is the model's call, not a word rule's: it returns none for small talk, news
+    and corrections (``model_prompts.GENERAL_SYSTEM``). Read from a "?" or a question word
+    at the start, people's texted questions ("hows the suns doing this season", "visiting
+    asu campus saturday, wheres a cheap good taco spot near there") got none: 64 of one
+    student's 90 everyday turns (leo, live test, 2026-12-03).
     """
     cleaned = collapse_ws(question)
     if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS:
-        return False
-    if not _asks_somewhere(cleaned):
         return False
     if is_lightweight_chat_turn(cleaned) or is_personal_disclosure_turn(cleaned):
         return False
