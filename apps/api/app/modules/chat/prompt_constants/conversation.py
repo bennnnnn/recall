@@ -116,11 +116,18 @@ CORRECTION_HINT = (
 # is checked against what the chat already worked out before agreeing. "no thats wrong its
 # 212" after "206 bones" got "The 212 figure is sometimes quoted for newborns", then "it may
 # come from a source that counts the sesamoid bones" (2026-11-06): nothing is made up to fit.
+# "wait is it 2 Hz or 4 Hz?" opened "It's 2 Hz, and my wording was loose", then concluded 4 Hz
+# (aisha#151, 2026-12-03): a doubt, whatever the read labels it, opens on the check.
+DOUBTED_CLAIM = (
+    "If it says or asks whether a fact or answer of yours is wrong (is it 2 Hz or 4 Hz?), first "
+    "check, and open on what the check finds, never on your earlier claim: "
+)
 OWN_MISTAKE_HINT = (
     'If this message says you took it the wrong way ("I meant …", "not that one"), '
     "they know what they meant: open with a short apology in your own words, then answer "
-    "what they meant. If it says a fact or answer of yours is wrong, first check: if it is, "
-    'apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
+    "what they meant. "
+    + DOUBTED_CLAIM
+    + 'if it is, apologise briefly and correct it; if it is not, do not apologise or concede ("fair '
     'point" included): thank them for checking and explain in a sentence or two why it '
     "stands. A figure of theirs that is wrong gets no explanation or excuse: never say "
     "where it might come from or name a case, source or way of counting where it holds. "
@@ -175,6 +182,17 @@ _OPEN_ON_IT = (
     " Open on the content itself, never on what an earlier reply said or what this message "
     "points to."
 )
+# The 500-turn chat (2026-12-03): "That's correct — every piece is right", then a slip found
+# below (aisha#6); "Not quite — the log signs are flipped", ending "your answer is correct"
+# (aisha#134); "`np.array(x * 2)` still gives 5.0", then worked to 2.5 (aisha#58); "It's 2 Hz",
+# concluding 4 Hz (aisha#151). A verdict written before the check is a guess the check then
+# contradicts: the check comes first, and the verdict where it lands.
+CHECK_BEFORE_VERDICT = (
+    " When it gives their own answer or working to check, check it before you judge: your "
+    "first words never give a verdict your check has not reached. Give the verdict once, "
+    "where the check reaches it (each part right, or its slip and the right value), never "
+    "one verdict and then the other."
+)
 FOLLOW_NOTES = {
     # A texted reply to the last one ("yap", "nah", "the 2nd", "wdym", "lol ok"), each kind told
     # what a person would do with it (owner, 2026-11-21: "it must react very well like a
@@ -212,7 +230,7 @@ FOLLOW_NOTES = {
         "Take this message as the answer to what your last reply asked or offered: "
         "a word that matches one of your options picks it, a yes accepts your offer or picks "
         "the first reading you named, and a value is the one you asked for. Go on with it "
-        "now; never ask again what they meant." + _OPEN_ON_IT
+        "now; never ask again what they meant." + _OPEN_ON_IT + CHECK_BEFORE_VERDICT
     ),
     "change": (
         "Answer this message as a change or an addition to what your last turns were about "
