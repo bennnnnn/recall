@@ -7,13 +7,20 @@ explanation thought aloud ("Wait—the correct option is 13.2 g, so the answer i
 0"), the right option first on nearly every card, and "Exercise 1" on every card of a lesson.
 Each card is held here, after the reply's own repair (``quiz_cards``):
 
+A key the server cannot confirm is not shown unless the card's own working, every step of
+its arithmetic right, works it out (``quiz_working``): the STEM chat (2026-12-03/04) still
+showed 61.3 m for 62.74, 5.35 for 5.18 and a remainder of 7 for 3, each keyed by working with
+a wrong step, and marked the learners who worked them out right wrong. A wrong card is worse
+than none.
+
 - The server's answer to its question (``quiz_check``), when it has one of the options' kind:
   the card keeps its key when that is the server's option; a key on another option moves to
-  it when the card's working, its second thoughts cut, reaches that option, stays when that
-  working reaches its own key (two readings: the server's value never overrides working),
+  it when the card's working, its second thoughts cut, writes that option, stays when right
+  working writes its own key (two readings: the server's value never overrides working),
   and otherwise the card goes, as it does when no option, or more than one, is the server's.
-- With no such answer, a card that still thinks aloud, or whose working ends on a value that
-  is none of its options (``quiz_arithmetic.working_misses``), goes.
+- With no such answer, a card goes that still thinks aloud, whose working ends on a value
+  that is none of its options (``quiz_arithmetic.working_misses``), writes a wrong step or
+  names another option by letter, or, asking for a value, never works its key out.
 - The options of a card that stands are shuffled, the key following its option: the same
   card always the same way, so a regenerate or a re-read moves nothing. A card whose options
   name each other ("all of the above") or whose words name one by letter keeps its order.
@@ -36,6 +43,15 @@ from typing import Any
 from app.modules.chat.quiz_arithmetic import working_misses
 from app.modules.chat.quiz_cards import DOUBT, QUIZ_LANG, card_json, practice_cards
 from app.modules.chat.quiz_values import Verdict, reached_option
+from app.modules.chat.quiz_working import (
+    asks_a_value,
+    checked_to,
+    named_options,
+    names_another,
+    unlettered,
+    worked_to,
+    wrong_working,
+)
 from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 # A card's explanation talking about the card rather than the question: what it builds,
@@ -111,13 +127,6 @@ def _settled_working(explanation: str) -> str:
     return _ABOUT_THE_CARD.split(before, maxsplit=1)[0].strip().rstrip(",;:(")
 
 
-def _names(working: str, options: list[str]) -> set[int]:
-    """The options whose values the working writes."""
-    return {
-        index for index in range(len(options)) if reached_option(working, [options[index]]) == 0
-    }
-
-
 def _second_thought_moves(explanation: str, options: list[str], key: int) -> bool:
     """The explanation thinks aloud and its thought changes the answer: the working before it
     reaches no key, or what follows it reaches another option. "Let's double-check: 2(3) + 1
@@ -144,8 +153,7 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
     key = card["answer"]
     doubts = thinks_aloud(explanation)
     if verdict is None:
-        moved = _second_thought_moves(explanation, options, key)
-        return None if moved or working_misses(card) else card
+        return _unconfirmed(card, options, key)
     right = verdict.right
     if right is None:
         return None
@@ -154,19 +162,39 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
     # Working (an equation, its second thoughts cut) that writes the server's option and no
     # other moves the key there; a sentence the repair wrote ("The answer is 17.6 g.") is no
     # working, nor one naming each root of the question ("the roots are 4 and 3": the
-    # larger?), nor one naming its pick by letter, which a move would contradict.
+    # larger?), nor one naming its pick by letter, which a move would contradict, nor
+    # working with a wrong step.
     before = _settled_working(explanation)
-    named = _names(before, options) if "=" in before else set()
-    if named == {right} and not _BY_LETTER.search(before):
+    named = named_options(before, options) if "=" in before else set()
+    ends = named == {right} or (not named and worked_to(card, right, before))
+    if (
+        ends
+        and not _BY_LETTER.search(before)
+        and not wrong_working({**card, "explanation": before})
+    ):
         return {**card, "answer": right, "explanation": before}
-    if named == {key} and not doubts:
-        # Working that reaches its own key, against a solver's reading of the question that
-        # reaches another option: two readings, and the server's value is never stamped
-        # over working it contradicts. The card stands as written.
+    if not doubts and not wrong_working(card) and checked_to(card, key, before):
+        # Arithmetic, every step right and from the question's numbers, that comes to its
+        # own key, against a solver's reading that reaches another option: two readings, and
+        # the server's value is never stamped over working it contradicts. The card stands;
+        # a key only restated goes, which stamps nothing either.
         return card
-    if len(named) > 1 and not doubts:
-        return card  # working that names several options settles nothing: as written
-    return None
+    return None  # a key the server answers otherwise and no right working reaches
+
+
+def _unconfirmed(card: dict[str, Any], options: list[str], key: int) -> dict[str, Any] | None:
+    """A card the server has no word on stands only on its own working: never thinking aloud
+    to another answer, never ending on a value that is no option, with no wrong step and no
+    other option named by letter, and, when the card asks for a value, working its key out
+    (``quiz_working``)."""
+    explanation = str(card["explanation"])
+    if _second_thought_moves(explanation, options, key) or working_misses(card):
+        return None
+    if wrong_working(card) or names_another(card):
+        return None
+    if asks_a_value(card) and not worked_to(card, key, _settled_working(explanation)):
+        return None
+    return card
 
 
 def shuffled(card: dict[str, Any]) -> dict[str, Any]:
@@ -253,7 +281,7 @@ def held_cards(
         card, _mended = card_json(body)
         if card is None:
             return original
-        kept = judged(card, verdict)
+        kept = judged(unlettered(card), verdict)
         if kept is None:
             gone += 1
             return _GONE
@@ -275,11 +303,13 @@ def held_cards(
 
 
 def closed_cards(text: str) -> list[dict[str, Any] | None]:
-    """Each closed quiz card's JSON in order, None for one that does not read."""
+    """Each closed quiz card's JSON in order, its options unlettered, None for one that does
+    not read."""
     found: list[dict[str, Any] | None] = []
 
     def note(fence: Fence, body: str) -> str:
-        found.append(card_json(body)[0])
+        card = card_json(body)[0]
+        found.append(None if card is None else unlettered(card))
         return text[fence.start : block_end(text, fence)]
 
     map_fence_blocks(text, note, lang=QUIZ_LANG)
