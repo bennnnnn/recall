@@ -22,6 +22,7 @@ import re
 from typing import Any
 
 from app.core.aio import settled_result
+from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES
 from app.modules.chat.quiz_cards import QUIZ_LANG, last_reply_cards
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.worked_turn import states_a_quantity
@@ -37,13 +38,15 @@ from app.services.text.md_fence_scan import map_fence_blocks
 _TAKES_PRACTICE = frozenset({"practice", "accept"})
 
 
-def poses_its_own_problem(ctx: Any) -> bool:
+def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
     """The message is a problem of its own: the server solved one in it, it reads as a school
-    exercise, or it states a quantity to work with ("1.25 m", "30 N")."""
+    exercise, or it states a quantity to work with ("1.25 m", "30 N"). ``answering``: a set
+    is under way, where a quantity is an answer to its card ("for the exercise i get 5.18
+    m/s²"), never a problem of its own."""
     text = getattr(ctx, "user_message_content", None) or ""
     if getattr(ctx, "verified_subject", None) is not None:
         return True
-    return is_school_exercise(text) or states_a_quantity(text)
+    return is_school_exercise(text) or (not answering and states_a_quantity(text))
 
 
 def unasked_cards(ctx: Any, text: str) -> bool:
@@ -58,7 +61,7 @@ def unasked_cards(ctx: Any, text: str) -> bool:
 def asked_for_practice(ctx: Any) -> bool:
     """The turn asked for a practice card (the module docstring)."""
     text = getattr(ctx, "user_message_content", None) or ""
-    recent = list(getattr(ctx, "recent_messages", None) or [])
+    recent = _answered_window(ctx)
     if active_lesson_step(recent) or outline_awaits_pick(recent):
         return True
     if teaching_of(text) or is_walkthrough_request(text) or is_practice_request(text):
@@ -67,9 +70,18 @@ def asked_for_practice(ctx: Any) -> bool:
     read = settled_result(live) if live is not None else None
     # A set under way (the last reply set a card) or no read to say: any message but a new
     # problem of its own may get the next card.
-    if read is not None and read.follow not in _TAKES_PRACTICE and not last_reply_cards(recent):
+    answering = bool(last_reply_cards(recent))
+    if read is not None and read.follow not in _TAKES_PRACTICE and not answering:
         return False
-    return not poses_its_own_problem(ctx)
+    return not poses_its_own_problem(ctx, answering=answering)
+
+
+def _answered_window(ctx: Any) -> list[Any]:
+    """The chat's rows the message answers: a regenerate's window without the reply it redoes."""
+    backup = getattr(ctx, "regenerate_backup", None)
+    redoing = getattr(backup, "message_id", None)
+    rows = list(getattr(ctx, "recent_messages", None) or [])
+    return [row for row in rows if redoing is None or getattr(row, "id", None) != redoing]
 
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<title>\S.*?)\s*#*\s*$")
@@ -86,9 +98,9 @@ _FENCE_CLOSE = re.compile(r"^\s*```\s*$")
 
 def without_cards(text: str) -> str:
     """``text`` with every closed practice card gone, and with it only what belongs to the
-    card: a heading whose section holds only the card and up to two short lead-in lines ("###
-    Your turn", "### Tu turno", "Here's one to try."), those lines, or, with no heading, a
-    lead-in ending on a colon right above it. Nothing at or above the last answer card before
+    card: a practice heading ("### Your turn", "### Tu turno") whose section holds only the
+    card and up to two short lead-in lines ("Here's one to try."), and those lines; any other
+    heading with nothing but the card under it; or a lead-in ending on a colon right above it. Nothing at or above the last answer card before
     the card goes, nor any question (the offer)."""
     marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
     if marked == text:
@@ -124,8 +136,15 @@ def _belongs_to_card(lines: list[str], card: int, floor: int) -> set[int]:
         if not line.strip():
             at -= 1
             continue
-        if _HEADING.match(line) is not None:
-            return {at, *leads} if _section_ends(lines, card) else set()
+        heading = _HEADING.match(line)
+        if heading is not None:
+            # A practice heading ("Your turn" in the app's languages) goes with its lead-ins;
+            # any other ("### Conclusion" over its sentence) only when nothing but the card is
+            # under it (review of #2785).
+            practice = " ".join(heading["title"].strip("*_ ").casefold().split()) in PRACTICE_NAMES
+            if practice or not leads:
+                return {at, *leads} if _section_ends(lines, card) else set()
+            break
         if len(leads) == _LEAD_INS or not _lead_in(line):
             break
         leads.append(at)

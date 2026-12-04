@@ -140,6 +140,8 @@ def test_a_conclusion_over_a_card_stays() -> None:
     conclusion = "### Conclusion\n\nThe image is real, inverted and smaller than the object."
     text = f"{conclusion}\n\n{_OFFER}\n\n{_CARD}\n"
     assert without_cards(text) == f"{conclusion}\n\n{_OFFER}\n"
+    # Review of #2785: with nothing after the card either.
+    assert without_cards(f"{conclusion}\n\n{_CARD}\n") == f"{conclusion}\n"
     more = f"{conclusion}\n\n{_CARD}\n\nA real image can be caught on a screen.\n"
     assert without_cards(more) == f"{conclusion}\n\nA real image can be caught on a screen.\n"
 
@@ -148,7 +150,6 @@ def test_a_conclusion_over_a_card_stays() -> None:
     "section",
     [
         "### Tu turno\n\nAquí tienes uno para practicar.",
-        "### Try it yourself\n\nHere's a similar one.",
         "### Your turn\n\nHere's one to try on your own.\n\nTake your time.",
     ],
 )
@@ -204,6 +205,20 @@ async def test_p_a_32_ends_on_the_offer_not_a_card() -> None:
 
 @pytest.mark.asyncio
 async def test_a_yes_keeps_its_card() -> None:
-    reply = f"Here's one to try.\n\n{_CARD}\n"
+    reply = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n"
     state = _state(reply, _ctx("yes", "practice", _OFFERED))
     assert "```quiz" in await hold_quiz_cards(state)
+
+
+def test_an_answer_with_a_quantity_in_a_set_keeps_the_next_card() -> None:
+    # Review of #2785, p-a#33: an answer to the last card states a quantity; it is no problem
+    # of its own, so the set's next card stands.
+    message = "for the exercise i get 5.18 m/s², 9.81 x 0.5279. thats not one of the options"
+    assert asked_for_practice(_ctx(message, "answer", _SET))
+
+
+def test_a_regenerate_reads_the_window_the_message_answered() -> None:
+    redone = SimpleNamespace(role="assistant", content="Right! Nothing more.", id="r1")
+    ctx = _ctx("b", "answer", [*_SET, SimpleNamespace(role="user", content="b"), redone])
+    ctx.regenerate_backup = SimpleNamespace(message_id="r1")
+    assert asked_for_practice(ctx)
