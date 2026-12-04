@@ -1,0 +1,258 @@
+"""A practice card only on a turn that asked for one (``practice_asked_for``).
+
+The messages are the STEM chat's (2026-12-03/04): each posed a problem of its own after a
+reply's "Want to try a similar problem?", the read took it for a yes, and the reply appended
+a card nobody asked for.
+"""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.practice_asked_for import asked_for_practice, without_cards
+from app.modules.chat.practice_offer import OFFERS, offer_practice
+from app.modules.chat.quiz_check import hold_quiz_cards
+
+_OFFERED = [
+    SimpleNamespace(
+        role="assistant", content="**Answer**\n\n12 m\n\nWant to try a similar problem?"
+    )
+]
+_CARD = (
+    '```quiz\n{"label": "Exercise 1", "question": "What is 2 + 2?", "options": ["3", "4", "5"], '
+    '"answer": 1, "explanation": "2 + 2 = 4"}\n```'
+)
+_SET = [SimpleNamespace(role="assistant", content=f"Here's one.\n\n{_CARD}")]
+
+
+class _Done:
+    """The turn's read, settled: what ``settled_result`` reads, with no event loop."""
+
+    def __init__(self, decision: TurnDecision) -> None:
+        self._decision = decision
+
+    def done(self) -> bool:
+        return True
+
+    def cancelled(self) -> bool:
+        return False
+
+    def exception(self) -> None:
+        return None
+
+    def result(self) -> TurnDecision:
+        return self._decision
+
+
+def _read(follow: str) -> _Done:
+    return _Done(
+        TurnDecision.model_validate(
+            {"live": False, "subject": "physics", "think": False, "follow": follow, "work": True}
+        )
+    )
+
+
+def _ctx(content: str, follow: str | None, recent: list[Any], **fields: Any) -> Any:
+    return SimpleNamespace(
+        user_message_content=content,
+        recent_messages=recent,
+        live_read=None if follow is None else _read(follow),
+        verified_subject=fields.get("verified_subject"),
+    )
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        # p-a#32, m-b#78, p-a#77: a problem of its own, read as practice.
+        "A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
+        "acceleration and its speed at the bottom.",
+        "Find the volume of a cone with base radius 6 cm and height 10 cm.",
+        "A 0.4 kg mass oscillates on a spring with k = 160 N/m. Find the period and the frequency.",
+    ],
+)
+def test_a_problem_of_its_own_asks_no_card(content: str) -> None:
+    assert not asked_for_practice(_ctx(content, "practice", _OFFERED))
+
+
+def test_a_problem_the_server_solved_asks_no_card() -> None:
+    # m-b#87 and m-a#30, solved by the server.
+    for content in (
+        "Differentiate y = sin(x³).",
+        "Solve 2x² − 3x − 4 = 0, answers to 2 decimal places",
+    ):
+        ctx = _ctx(content, "practice", _OFFERED, verified_subject=object())
+        assert not asked_for_practice(ctx)
+
+
+@pytest.mark.parametrize("content", ["yes", "sure, give me one", "another one pls"])
+def test_a_yes_to_the_offer_asks_a_card(content: str) -> None:
+    assert asked_for_practice(_ctx(content, "practice", _OFFERED))
+    assert asked_for_practice(_ctx(content, "accept", _OFFERED))
+
+
+def test_a_worked_answer_with_no_offer_taken_asks_no_card() -> None:
+    assert not asked_for_practice(_ctx("what about at 45 degrees?", "answer", _OFFERED))
+
+
+@pytest.mark.parametrize(
+    "content", ["quiz me on projectile motion", "give me 5 multiple choice questions on forces"]
+)
+def test_a_quiz_asked_in_words_asks_cards(content: str) -> None:
+    assert asked_for_practice(_ctx(content, "none", []))
+
+
+def test_an_answer_to_a_set_may_get_its_next_card() -> None:
+    assert asked_for_practice(_ctx("b", "answer", _SET))
+
+
+def test_no_read_keeps_a_card_on_anything_but_a_problem() -> None:
+    assert asked_for_practice(_ctx("yes", None, _OFFERED))
+    problem = "Find the volume of a cone with base radius 6 cm and height 10 cm."
+    assert not asked_for_practice(_ctx(problem, None, _OFFERED))
+
+
+# p-a#32 as it was shown: a worked answer, then an unasked card under its own heading.
+_WORKED = (
+    "**Answer**\n\n```answer\nverified: false\n3.21\\,\\mathrm{m/s}^{2}, 5.66\\,\\mathrm{m/s}\n```"
+)
+_P_A_32 = f"{_WORKED}\n\n### Your turn\n\nHere's one to try on your own.\n\n{_CARD}\n"
+
+
+def test_an_unasked_card_goes_with_its_heading_and_lead_in() -> None:
+    assert without_cards(_P_A_32) == f"{_WORKED}\n"
+
+
+def test_a_section_with_more_than_the_card_keeps_it() -> None:
+    text = f"### Why\n\nFriction is 0.2 × 9.81 × cos 30° per kg.\n\n{_CARD}\n"
+    assert without_cards(text) == "### Why\n\nFriction is 0.2 × 9.81 × cos 30° per kg.\n"
+
+
+# Review of #2785: a section's words above the card are its answer, and the offer stays.
+_OFFER = "Want to try a similar problem?"
+
+
+def test_a_conclusion_over_a_card_stays() -> None:
+    conclusion = "### Conclusion\n\nThe image is real, inverted and smaller than the object."
+    text = f"{conclusion}\n\n{_OFFER}\n\n{_CARD}\n"
+    assert without_cards(text) == f"{conclusion}\n\n{_OFFER}\n"
+    # Review of #2785: with nothing after the card either.
+    assert without_cards(f"{conclusion}\n\n{_CARD}\n") == f"{conclusion}\n"
+    more = f"{conclusion}\n\n{_CARD}\n\nA real image can be caught on a screen.\n"
+    assert without_cards(more) == f"{conclusion}\n\nA real image can be caught on a screen.\n"
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "### Tu turno\n\nAquí tienes uno para practicar.",
+        "### Your turn\n\nHere's one to try on your own.\n\nTake your time.",
+    ],
+)
+def test_a_practice_section_in_any_words_goes_with_its_card(section: str) -> None:
+    assert without_cards(f"{_WORKED}\n\n{section}\n\n{_CARD}\n") == f"{_WORKED}\n"
+
+
+def test_a_part_left_with_only_its_card_goes_before_the_final_answer() -> None:
+    text = f"## Part (a)\n\n{_CARD}\n\n## Part (b)\n\n{_WORKED}\n"
+    assert without_cards(text) == f"## Part (b)\n\n{_WORKED}\n"
+
+
+def test_an_answer_in_words_never_empties_the_reply() -> None:
+    answer = (
+        "Oxygen runs out first, so it limits the reaction.\n\n**Answer**\n\n```answer\n"
+        "Oxygen is the limiting reagent\n```"
+    )
+    text = f"{answer}\n\n{_OFFER}\n\n{_CARD}\n"
+    assert without_cards(text) == f"{answer}\n\n{_OFFER}\n"
+
+
+def test_a_lead_in_on_a_colon_goes_with_its_card() -> None:
+    text = f"{_WORKED}\n\nTry this one yourself:\n\n{_CARD}\n"
+    assert without_cards(text) == f"{_WORKED}\n"
+
+
+def _state(text: str, ctx: Any) -> Any:
+    ctx.instant_reply = None
+    ctx.user = SimpleNamespace(locale="en", custom_instructions=None)
+    ctx.worked_language = None
+    ctx.regenerate_backup = None
+    return SimpleNamespace(
+        ctx=ctx,
+        text=text,
+        cut_off=False,
+        user_stopped=False,
+        was_cancelled=False,
+        settings=SimpleNamespace(quiz_check_enabled=False),
+    )
+
+
+@pytest.mark.asyncio
+async def test_p_a_32_ends_on_the_offer_not_a_card() -> None:
+    content = (
+        "A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
+        "acceleration and its speed at the bottom."
+    )
+    state = _state(_P_A_32, _ctx(content, "practice", _OFFERED))
+    state.text = await hold_quiz_cards(state)
+    assert "```quiz" not in state.text and "Your turn" not in state.text
+    assert offer_practice(state).rstrip().endswith(OFFERS["en"])
+
+
+@pytest.mark.asyncio
+async def test_a_yes_keeps_its_card() -> None:
+    reply = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n"
+    state = _state(reply, _ctx("yes", "practice", _OFFERED))
+    assert "```quiz" in await hold_quiz_cards(state)
+
+
+def test_an_answer_with_a_quantity_in_a_set_keeps_the_next_card() -> None:
+    # Review of #2785, p-a#33: an answer to the last card states a quantity; it is no problem
+    # of its own, so the set's next card stands.
+    message = "for the exercise i get 5.18 m/s², 9.81 x 0.5279. thats not one of the options"
+    assert asked_for_practice(_ctx(message, "answer", _SET))
+
+
+def test_a_regenerate_reads_the_window_the_message_answered() -> None:
+    redone = SimpleNamespace(role="assistant", content="Right! Nothing more.", id="r1")
+    ctx = _ctx("b", "answer", [*_SET, SimpleNamespace(role="user", content="b"), redone])
+    ctx.regenerate_backup = SimpleNamespace(message_id="r1")
+    assert asked_for_practice(ctx)
+
+
+# Review of #2785, round 2.
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "Solve 2x + 3 = 11, then give me a practice problem like it",
+        "Solve 2x + 3 = 11 and give me one to practice",
+        "Solve 2x + 3 = 11, then a similar question to try",
+    ],
+)
+def test_practice_asked_in_words_beside_a_problem_keeps_its_card(content: str) -> None:
+    assert asked_for_practice(_ctx(content, "none", []))
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "### Practice Problem\n\nHere's one for you to try.",
+        "### Your Turn!\n\nHere's one for you to try.",
+        "**Your turn**\n\nHere's one for you to try.",
+        "### Practice\n\nTry this one:",
+    ],
+)
+def test_a_practice_section_however_titled_goes_with_its_card(section: str) -> None:
+    assert without_cards(f"{_WORKED}\n\n{section}\n\n{_CARD}\n") == f"{_WORKED}\n"
+
+
+def test_blank_lines_away_from_the_card_stay() -> None:
+    code = "```python\ndef a():\n    pass\n\n\ndef b():\n    pass\n```"
+    text = f"{code}\n\n{_WORKED}\n\n### Your turn\n\n{_CARD}\n"
+    assert without_cards(text) == f"{code}\n\n{_WORKED}\n"
