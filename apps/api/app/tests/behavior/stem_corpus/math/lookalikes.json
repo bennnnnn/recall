@@ -80,5 +80,11 @@
   {"id": "L79", "area": "lookalike", "prompt": "how many solutions does this company offer", "expect": "not_math"},
   {"id": "L80", "area": "lookalike", "prompt": "how many roots does a tree have", "expect": "not_math"},
   {"id": "L81", "area": "lookalike", "prompt": "how many real solutions does the climate crisis have", "expect": "not_math"},
-  {"id": "L82", "area": "lookalike", "prompt": "what is the number of solutions to the housing crisis", "expect": "not_math"}
+  {"id": "L82", "area": "lookalike", "prompt": "what is the number of solutions to the housing crisis", "expect": "not_math"},
+  {"id": "L83", "area": "lookalike", "prompt": "solve x + 5 = 150 using subtraction, between 0 and 200", "expect": "answer", "check": ["num", "145"], "note": "150 - 5 = 145, inside 0..200. \"using\" holds a \"sin\": the trig interval reader took it and carded no solution (review of #2784)"},
+  {"id": "L84", "area": "lookalike", "prompt": "find x if the square root of x = 5", "expect": "answer", "check": ["num", "25"], "note": "sqrt(x) = 5, so x = 25. \"root of\" read as Newton's method on x = 5 carded x = 5 (review of #2779)"},
+  {"id": "L85", "area": "lookalike", "prompt": "find x if the twelfth root of x = 2", "expect": "decline", "note": "x = 2^12 = 4096. Any ordinal before \"root of\" is a radical: Newton ran on x - 2 and carded a checked x = 2 (review of #2779, fifth pass)"},
+  {"id": "L86", "area": "lookalike", "prompt": "find x if the hundredth root of x = 2", "expect": "decline", "note": "x = 2^100, a radical, never Newton on x = 2"},
+  {"id": "L87", "area": "lookalike", "prompt": "find x if the squre root of x = 5", "expect": "decline", "note": "x = 25: a misspelt square root is still a radical, never Newton on x = 5"},
+  {"id": "L88", "area": "lookalike", "prompt": "Use Newton's method to find the root of x^2 - 5x + 6 = 0", "expect": "decline", "note": "two real roots, x = 2 and x = 3, and no start: a default start reaches one of them, so no card (review of #2779, fifth pass)"}
 ]

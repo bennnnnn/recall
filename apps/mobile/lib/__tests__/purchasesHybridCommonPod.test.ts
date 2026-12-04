@@ -1,6 +1,7 @@
 /**
- * plugins/purchasesHybridCommonPod.js: the iOS Podfile takes PurchasesHybridCommon's podspec
- * from RevenueCat's release tag, at the version the installed RNPurchases.podspec needs.
+ * plugins/purchasesHybridCommonPod.js: the iOS Podfile takes PurchasesHybridCommon's and
+ * PurchasesHybridCommonUI's podspecs from RevenueCat's release tag, at the versions the installed
+ * RNPurchases.podspec and RNPaywalls.podspec need.
  */
 import * as ts from "typescript";
 
@@ -23,8 +24,9 @@ jest.mock("expo/config-plugins", () => ({
 }));
 
 type Plugin = ((config: object) => { mod: DangerousMod }) & {
-  withPodLine: (contents: string, version: string) => string;
-  requiredVersion: (projectRoot: string) => string;
+  withPodLine: (contents: string, version: string, name?: string) => string;
+  requiredVersion: (projectRoot: string, name?: string) => string;
+  PODS: { name: string; pkg: string; podspec: string }[];
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- the config plugin is CommonJS
 const plugin: Plugin = require("../../plugins/purchasesHybridCommonPod.js");
@@ -78,6 +80,18 @@ describe("withPodLine", () => {
     expect(upgraded).toBe(plugin.withPodLine(PODFILE, "20.2.0"));
   });
 
+  it("keeps the UI pod's line apart from the core pod's: upgrading one leaves the other", () => {
+    const ui = "PurchasesHybridCommonUI";
+    const both = plugin.withPodLine(plugin.withPodLine(PODFILE, "21.3.0"), "21.3.0", ui);
+    expect(both).toContain(line("21.3.0"));
+    expect(both).toContain(`  pod '${ui}', :podspec => 'https://raw.githubusercontent.com/RevenueCat/purchases-hybrid-common/21.3.0/${ui}.podspec'\n`);
+    const upgraded = plugin.withPodLine(both, "21.4.0");
+    expect(upgraded.match(/pod 'PurchasesHybridCommon'/g)).toHaveLength(1);
+    expect(upgraded.match(/pod 'PurchasesHybridCommonUI'/g)).toHaveLength(1);
+    expect(upgraded).toContain(line("21.4.0"));
+    expect(upgraded).toContain(`/21.3.0/${ui}.podspec`);
+  });
+
   it("fails the prebuild, by name, when the Podfile has no use_expo_modules! line", () => {
     const changed = PODFILE.replace("  use_expo_modules!\n", "  use_expo_modules!(exclude: [])\n");
     expect(() => plugin.withPodLine(changed, "20.1.0")).toThrow(/purchasesHybridCommonPod: .*use_expo_modules!/);
@@ -96,14 +110,22 @@ describe("the iOS mod", () => {
   const run = () => plugin({}).mod({ modRequest: { platformProjectRoot: iosDir, projectRoot: PROJECT_ROOT } });
   const podfile = () => ts.sys.readFile(`${iosDir}/Podfile`);
 
-  it("writes the version the installed RNPurchases.podspec needs, over a stale one", async () => {
-    const version = plugin.requiredVersion(PROJECT_ROOT);
-    const podspec = ts.sys.readFile(`${PROJECT_ROOT}/node_modules/react-native-purchases/RNPurchases.podspec`);
-    expect(podspec).toContain(`"PurchasesHybridCommon", '${version}'`);
+  it("writes, for every pod it lists, the version the installed podspec needs, over a stale one", async () => {
+    // Both RevenueCat bridges: the core one and the UI one (react-native-purchases-ui).
+    expect(plugin.PODS.map((pod) => pod.name)).toEqual(["PurchasesHybridCommon", "PurchasesHybridCommonUI"]);
+    let stale = PODFILE;
+    let expected = PODFILE;
+    for (const pod of plugin.PODS) {
+      const version = plugin.requiredVersion(PROJECT_ROOT, pod.name);
+      const podspec = ts.sys.readFile(`${PROJECT_ROOT}/node_modules/${pod.pkg}/${pod.podspec}`);
+      expect(podspec).toContain(`"${pod.name}", '${version}'`);
+      stale = plugin.withPodLine(stale, "0.0.1", pod.name);
+      expected = plugin.withPodLine(expected, version, pod.name);
+    }
 
-    ts.sys.writeFile(`${iosDir}/Podfile`, plugin.withPodLine(PODFILE, "0.0.1"));
+    ts.sys.writeFile(`${iosDir}/Podfile`, stale);
     await run();
-    expect(podfile()).toBe(plugin.withPodLine(PODFILE, version));
+    expect(podfile()).toBe(expected);
   });
 
   it("rejects, and leaves the Podfile alone, when the anchor is missing", async () => {

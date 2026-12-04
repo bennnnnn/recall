@@ -10,8 +10,9 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.tex_arithmetic import is_unit_word, log_readings, plain_arithmetic
-from app.modules.chat.worked.working_check import DECIMAL, RELATION, is_off
+from app.modules.chat.worked.working_check import DECIMAL, is_off
 from app.modules.chat.worked.working_numbers import shown_like, shown_number
 from app.services.text.md_fence_scan import iter_fences
 
@@ -30,7 +31,7 @@ def corrected_approximations(reply: str) -> str:
     is held, never a side that carries a rounded decimal itself."""
 
     def fix(match: re.Match[str]) -> str:
-        exact_tex = RELATION.split(match.group("exact"))[-1].strip()
+        exact_tex = statement_parts(match.group("exact"), 0)[0][-1].strip()
         plain = plain_arithmetic(exact_tex)
         if plain is None or DECIMAL.search(plain) is not None:
             return match.group(0)

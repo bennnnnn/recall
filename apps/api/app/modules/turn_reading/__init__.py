@@ -38,6 +38,7 @@ _MODULE_EXPORTS = (
     "routing",
     "school_question",
     "see_request",
+    "solution_asks",
     "stuck",
     "teaching",
     "turn",

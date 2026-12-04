@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterator
 
 from app.services.text.glyphs import fold_operator_glyphs
 from app.services.text.md_fence_scan import iter_fences
+from app.services.text.text_match import parens_balanced
 
 _INLINE_CODE = re.compile(r"`[^`\n]*`")
 _MIXED_NUMBER = re.compile(r"\d\s*\\[dt]?frac\b")
@@ -157,6 +158,9 @@ def plain_arithmetic(tex: str) -> str | None:
     text = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", text)
     letters = re.sub(rf"{_FUNCTIONS}|(?<=\d)e(?=[-+]?\d)", "", text)
     if not text or re.search(r"[A-Za-z\\%°',#]", letters):
+        return None
+    if not parens_balanced(text):
+        # "3)" cut from "P(X=3)" is no number: a side not read whole is never checked.
         return None
     # 2(3), (2)(3), 25sqrt(73), 2pi, pi(3): a product written without a sign.
     text = re.sub(

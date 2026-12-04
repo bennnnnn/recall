@@ -29,8 +29,10 @@ from app.modules.math.match.asked_quantities import ASKS, asking_spans
 from app.modules.math.match.calculus import lagrange_prime_run
 from app.modules.math.match.derivative_order import leibniz_order, orders_before
 from app.modules.math.match.scan import CALC_OP, CALC_OP_SPELLINGS
+from app.modules.math.match.spoken import spoken_math_to_plain
 from app.modules.math.schemas import MathIntent
 from app.modules.turn_reading.derivative_notation import LEIBNIZ, asks_at_a_point
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.services.text.glyphs import fold_operator_glyphs, fold_primes
 from app.services.text.script_runs import fold_superscript_runs
 from app.services.text.text_match import has_equation
@@ -448,6 +450,45 @@ _SOLUTION_SETS = frozenset({"equation", "system", "inequality"})
 _DIFFERENTIATED_READINGS = frozenset({None, "implicit"})
 
 
+def _own(intent: MathIntent) -> tuple[str, ...]:
+    """The reading's sides as a message writes them: "x^2 - 4" for x**2 - 4."""
+    sides = [
+        intent.lhs,
+        intent.rhs,
+        *(side for pair in intent.system_equations or [] for side in pair),
+    ]
+    return tuple(side.replace("**", "^") for side in sides if side)
+
+
+_SIDE_FUNCTIONS = frozenset(
+    "sin cos tan cot sec csc asin acos atan sinh cosh tanh ln log sqrt exp abs pi oo".split()
+)
+
+
+def _unknowns(intent: MathIntent) -> set[str]:
+    """The reading's unknowns and every letter its equations write ("find x and y if
+    x + y = 10")."""
+    sides = [
+        intent.lhs,
+        intent.rhs,
+        *(side for pair in intent.system_equations or [] for side in pair),
+    ]
+    # "ax" is a times x; "sin", "exp" are functions, no letters of the unknowns.
+    letters = {
+        letter
+        for side in sides
+        if side
+        for run in re.findall(r"[A-Za-z]+", side)
+        if run.lower() not in _SIDE_FUNCTIONS
+        for letter in run
+    }
+    return (
+        letters
+        | set(intent.system_variables or [])
+        | ({intent.variable} if intent.variable else set())
+    )
+
+
 def unasked_reading(text: str, intent: MathIntent) -> list[str]:
     """Why a reader's reading of ``text`` computes something its asking sentences do not
     ask; none when it computes what they ask.
@@ -466,6 +507,14 @@ def unasked_reading(text: str, intent: MathIntent) -> list[str]:
     why: list[str] = []
     if intent.kind in _SOLUTION_SETS and asked.calculus:
         why.append("a derivative, integral, limit or rate asked, not solutions")
+    if (
+        intent.kind in _SOLUTION_SETS
+        and not intent.school_op
+        and asks_more_than_the_unknowns(
+            spoken_math_to_plain(fold_superscript_runs(text)), _unknowns(intent), _own(intent)
+        )
+    ):
+        why.append("more asked of the unknown than its value")
     differentiated = intent.kind == "calculus" and intent.operation == "differentiate"
     if differentiated and not asked.derivative_orders and asked.derivative_given:
         # "Check that f, g, h and k all have the same derivative 2x + 3" differentiated the

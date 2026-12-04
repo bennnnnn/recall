@@ -244,7 +244,7 @@ def claim_verdict(text: str, value: float, unit: str, *, worded_sign: bool = Fal
             worded_sign and _matches(claim.value, abs(claimed_si), abs(verified_si), reading[1])
         ):
             return f"{whose} {shown} is right."
-        return f"{whose} {shown} is not right; the verified answer is below."
+        return f"{whose} {shown} is not right; the correct answer is below."
     return None
 
 

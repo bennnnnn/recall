@@ -27,6 +27,7 @@ from uuid import UUID
 
 from app.core.aio import gather_or_cancel
 from app.modules.chat.lesson.lesson_calls import QuizCard, fresh_practice
+from app.modules.chat.practice_asked_for import unasked_cards
 from app.modules.chat.practice_worked import earlier_texts, worked_already
 from app.modules.chat.prompt import prompt_context
 from app.modules.chat.prompt_constants.practice import PRACTICE_ASKED_OPENING
@@ -145,6 +146,8 @@ async def hold_new_practice(state: FinalizeState) -> str:
     text = state.text
     if state.server_text or state.was_cancelled or f"```{QUIZ_LANG}" not in text:
         return text
+    if unasked_cards(state.ctx, text):
+        return text  # its cards go at ``quiz_cards``: no fresh card to write for them
     listed = asked_in_prompt(state.ctx.prompt_messages)
     # A card is a repeat only when it is a listed card whole: a line cut for length matches
     # none (two Python cards sharing their first 200 characters of code are two cards, and

@@ -7,7 +7,7 @@ class BillingSettings(BaseModel):
     revenuecat_secret_key: str = ""
     revenuecat_webhook_auth: str = ""
     # Pro's entitlement: the monthly and the yearly product both grant it.
-    revenuecat_entitlement_id: str = "pro"
+    revenuecat_entitlement_id: str = "recall_pro"
     # Who a sandbox or test purchase (TestFlight, a sandbox Apple ID, a Play license tester,
     # App Review) grants Pro to outside development: these account ids (JSON list), or
     # ["*"] for every account, kept only while a build is in App Review (its reviewer's

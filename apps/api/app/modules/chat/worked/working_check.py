@@ -24,6 +24,11 @@ import re
 from dataclasses import dataclass, field, replace
 
 from app.modules.chat.prose_arithmetic import statement_spans
+from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
+
+# statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
+from app.modules.chat.worked.statement_sides import statement_parts as statement_parts
+from app.modules.chat.worked.statement_sides import top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
@@ -46,7 +51,6 @@ _PREFIXED_UNIT = re.compile(r"\\(?:text|mathrm)\s*\{\s*([kMGmµμnpc][A-Za-z]+)"
 # never a step to millis.
 _NOT_PREFIXED = frozenset({"mol", "min", "mph", "mmHg", "cal", "cd", "mi", "mile", "miles"})
 OPERATOR = re.compile(r"[-+*/]|sqrt|abs|pi|sind|cosd|tand|rsin|rcos|rtan|ln|lg|lbin|exp|euler")
-RELATION = re.compile(r"\\approx|≈|=")
 # Models round as they go: a step within 1% of its value is not called a slip.
 _RELATIVE_SLACK = 0.01
 
@@ -266,16 +270,6 @@ def _note_rounded(left_tex: str, left: str | None, right: str | None, memory: _M
         rounded[key] = exact
 
 
-def statement_parts(segment: str, at: int) -> tuple[list[str], list[int]]:
-    """A statement's sides around its relations, and where each starts (spaces off) in the
-    reply."""
-    bounds = [0, *(edge for match in RELATION.finditer(segment) for edge in match.span())]
-    bounds.append(len(segment))
-    parts = [segment[bounds[i] : bounds[i + 1]] for i in range(0, len(bounds), 2)]
-    starts = [at + bounds[2 * i] + len(part) - len(part.lstrip()) for i, part in enumerate(parts)]
-    return parts, starts
-
-
 def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
     """The steps in ``reply`` whose arithmetic does not hold, in reading order; a number of
     the ``question`` is a given, exact as written."""
@@ -292,13 +286,13 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
             # case: a name reused there is another value (review, #2520).
             before = None
         parts, starts = statement_parts(segment, at)
-        relations = RELATION.findall(segment)
+        relations = [match.group() for match in top_relations(segment)]
         if len(parts) > 1 and not parts[0].strip():
             # "$= 0.36$" goes on from the line before.
             parts[0] = last
         last = parts[-1]
         before = _chain(parts, relations, starts, before, found, memory)
-        name = parts[0].strip() if NAME.fullmatch(parts[0].replace(" ", "")) else ""
+        name = parts[0].strip() if names_a_value(parts[0].replace(" ", ""), NAME) else ""
         for index in range(len(parts) - 1):
             left_tex, right_tex = parts[index].strip(), parts[index + 1].strip()
             left, right = plain_arithmetic(left_tex), plain_arithmetic(right_tex)
@@ -605,7 +599,7 @@ def _chain(
             before.expression, first_tex, relations[0] != "=", memory, first=before.first
         )
         if step is not None:
-            found.append(_placed(step, starts[1], name if NAME.fullmatch(name) else ""))
+            found.append(_placed(step, starts[1], name if names_a_value(name, NAME) else ""))
     worked = [part.strip() for part in parts[1:] if plain_branches(part.strip()) is not None]
     exprs = [part for part in worked if _worked_out(part)]
     if not exprs:

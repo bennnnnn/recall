@@ -47,6 +47,7 @@ from app.modules.math.tools.keyboard_notation import (
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
+from app.modules.math.tools.school.trig_said import TRIG_NAME
 from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (
@@ -73,8 +74,12 @@ _MAKE_SUBJECT_RE = re.compile(
     re.IGNORECASE,
 )
 _ROOTS_RE = re.compile(r"\b(?:find(?:\s+the)?\s+)?(?:roots|zeros)\s+of\s+(.+)", re.IGNORECASE)
+# A trig function with its argument, in brackets or bare: "sin(x)", "tan x", "cos²θ", "\sin x".
+# Bare, "tan x = 3 solve it between 0 and 360 pls" kept its interval out of the guard below and
+# got a checked general solution in radians under working on [0°, 360°] (live, 2026-12-03).
 _TRIG_FUNCTION_RE = re.compile(
-    r"\b(?:sin|cos|tan|cot|sec|csc)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*\(",
+    TRIG_NAME + r"\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*"
+    r"(?:\(|\{|[A-Za-z\u0370-\u03ff\d\\])",
     re.IGNORECASE,
 )
 _RESTRICTED_TRIG_DOMAIN_RE = re.compile(
@@ -106,9 +111,18 @@ def trig_domain_would_be_dropped(expression: str, text: str) -> bool:
     user-specified domain and certify an all-real answer in its place.
     Explicit real-domain wording remains supported.
     """
+    from app.modules.math.tools.school.trig_said import says_more_than
+
     return bool(
         _TRIG_FUNCTION_RE.search(expression)
-        and (_RESTRICTED_TRIG_DOMAIN_RE.search(text) or _TRIG_INTERVAL_RE.search(text))
+        and (
+            _RESTRICTED_TRIG_DOMAIN_RE.search(text)
+            or _TRIG_INTERVAL_RE.search(text)
+            # Anything else said beside the equation, for the reading and the model's own
+            # sympy call alike: "tan x = 3 for acute x" got a checked general solution
+            # through the tool loop (review of #2784).
+            or says_more_than(text, ())
+        )
     )
 
 

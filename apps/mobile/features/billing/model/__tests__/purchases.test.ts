@@ -27,6 +27,7 @@ jest.mock("react-native-purchases", () => {
     PURCHASES_ERROR_CODE: { PAYMENT_PENDING_ERROR: "20" },
     setLogLevel: jest.fn(),
     configure: jest.fn(),
+    isConfigured: jest.fn(async () => true),
     logIn: jest.fn(async () => ({})),
     logOut: jest.fn(async () => ({})),
     getOfferings: jest.fn(),
@@ -57,6 +58,12 @@ jest.mock("react-native-purchases", () => {
   return { ...api, default: api };
 });
 
+const mockPresentCustomerCenter = jest.fn(async () => {});
+jest.mock("react-native-purchases-ui", () => {
+  const ui = { presentCustomerCenter: () => mockPresentCustomerCenter() };
+  return { ...ui, default: ui };
+});
+
 import {
   configurePurchases,
   currentStoreTrial,
@@ -65,6 +72,7 @@ import {
   isPurchaseCancelled,
   isStoreReady,
   planFromCustomerInfo,
+  presentCustomerCenter,
   purchasePlanPackage,
   recheckPendingPurchase,
   registerPlanChangeListener,
@@ -99,16 +107,16 @@ describe("registerPlanChangeListener", () => {
     expect(purchasesMod.default.addCustomerInfoUpdateListener).toHaveBeenCalledTimes(1);
 
     // First fire seeds lastActive → change recorded.
-    purchasesMod.default.__fire({ entitlements: { active: { pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     // Same state again → de-duped, no second change.
-    purchasesMod.default.__fire({ entitlements: { active: { pro: {} } } });
-    purchasesMod.default.__fire({ entitlements: { active: { pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     // Entitlement lapses → change recorded.
     purchasesMod.default.__fire({ entitlements: { active: {} } });
     // Same lapsed state → de-duped.
     purchasesMod.default.__fire({ entitlements: { active: {} } });
     // Re-activates → change recorded.
-    purchasesMod.default.__fire({ entitlements: { active: { pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
 
     expect(changes).toEqual(["pro", "free", "pro"]);
 
@@ -129,9 +137,10 @@ describe("registerPlanChangeListener", () => {
 describe("planFromCustomerInfo", () => {
   it("reads the paid plan's entitlement, the way the server does", () => {
     expect(planFromCustomerInfo({ entitlements: { active: {} } })).toBe("free");
-    expect(planFromCustomerInfo({ entitlements: { active: { pro: {} } } })).toBe("pro");
-    // An entitlement the app does not sell grants nothing.
+    expect(planFromCustomerInfo({ entitlements: { active: { recall_pro: {} } } })).toBe("pro");
+    // An entitlement the app does not sell grants nothing: the old id `pro` neither.
     expect(planFromCustomerInfo({ entitlements: { active: { plus: {} } } })).toBe("free");
+    expect(planFromCustomerInfo({ entitlements: { active: { pro: {} } } })).toBe("free");
   });
 });
 
@@ -292,13 +301,13 @@ describe("a purchase the store holds for approval", () => {
     purchasesMod.default.__fire({ entitlements: { active: {} } });
     expect(purchasePending()).toBe("pro");
     // Approved: the store's update lands the plan.
-    purchasesMod.default.__fire({ entitlements: { active: { pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     expect(purchasePending()).toBeNull();
     cleanup?.();
   });
 
   it.each([
-    ["finds the plan", { pro: {} }, "pro"],
+    ["finds the plan", { recall_pro: {} }, "pro"],
     // The user's way out of a payment that never came.
     ["finds nothing", {}, "free"],
   ])("a restore that %s lets go of the hold, and sign-out forgets it", async (_case, active, plan) => {
@@ -337,7 +346,7 @@ describe("a purchase the store holds for approval", () => {
 
     it("lets go once the store grants the plan", async () => {
       const since = await hold();
-      purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({ entitlements: { active: { pro: {} } } });
+      purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({ entitlements: { active: { recall_pro: {} } } });
       await recheckPendingPurchase(since + 1_000);
       expect(purchasePending()).toBeNull();
     });
@@ -419,7 +428,7 @@ describe("the store's free trial", () => {
   const trialing = (extra: Record<string, unknown> = {}) => ({
     entitlements: {
       active: {
-        pro: { periodType: "TRIAL", willRenew: true, expirationDateMillis: ENDS, productIdentifier: "recall_monthly", ...extra },
+        recall_pro: { periodType: "TRIAL", willRenew: true, expirationDateMillis: ENDS, productIdentifier: "recall_monthly", ...extra },
       },
     },
   });
@@ -485,5 +494,27 @@ describe("subscriptionManagementUrl", () => {
   ])("leaves the platform's page to the caller when the store %s", async (_case, managementURL) => {
     purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({ entitlements: { active: {} }, managementURL });
     await expect(subscriptionManagementUrl()).resolves.toBeNull();
+  });
+});
+
+describe("presentCustomerCenter", () => {
+  it("opens RevenueCat's Customer Center", async () => {
+    mockPresentCustomerCenter.mockClear();
+    await expect(presentCustomerCenter()).resolves.toBe(true);
+    expect(mockPresentCustomerCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("never opens before the store is set up (a launch offline): that would crash natively", async () => {
+    mockPresentCustomerCenter.mockClear();
+    purchasesMod.default.isConfigured.mockResolvedValueOnce(false);
+    await expect(presentCustomerCenter()).resolves.toBe(false);
+    expect(mockPresentCustomerCenter).not.toHaveBeenCalled();
+  });
+
+  it("leaves the store's page to the caller when it fails, and reports it", async () => {
+    const failure = new Error("customer center unavailable");
+    mockPresentCustomerCenter.mockRejectedValueOnce(failure);
+    await expect(presentCustomerCenter()).resolves.toBe(false);
+    expect(reportFailure).toHaveBeenCalledWith("store", failure);
   });
 });
