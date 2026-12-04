@@ -36,6 +36,7 @@ from app.modules.chat.prompt_constants.privacy import (
     NO_SENDING_RULE,
     PRIVACY_CONTEXT_HINT,
 )
+from app.modules.chat.prompt_constants.writing import DRAFT_CARD_RULE
 from app.modules.chat.turn_prep.context import RegenerateBackup, StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.tests.fakes import isolated_settings
@@ -87,6 +88,20 @@ def test_a_plain_turn_gets_the_short_guide_and_keeps_its_own_rules(text: str) ->
 
 def test_the_card_rule_stays_where_a_card_may_ask() -> None:
     assert CLARIFY_CARD_HINT in _hints("what is the best country", ordinary=True)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Live after #2775 (2026-12-03): read as everyday chat, the speech came as loose text.
+        "write a speech to persuade my class to recycle more",
+        "write a toast for my parents' anniversary",
+    ],
+)
+def test_a_writing_request_read_as_everyday_still_gets_the_card_rule(text: str) -> None:
+    ordinary = _hints(text, ordinary=True)
+    assert ORDINARY_FORMAT_GUIDE in ordinary
+    assert any(DRAFT_CARD_RULE in hint for hint in ordinary)
 
 
 @pytest.mark.parametrize(
