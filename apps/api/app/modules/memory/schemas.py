@@ -221,7 +221,8 @@ class MemoryFactUpdateResult(BaseModel):
                 continue
             try:
                 valid.append(MemoryFactOp.model_validate(item))
-            except (ValidationError, TypeError):
+            # The model writes these ops: a date past the calendar overflows in a validator.
+            except (ValidationError, TypeError, ArithmeticError):
                 _logger.debug("Skipping invalid memory fact op", exc_info=True)
         raw_reply = data.get("reply")
         reply = raw_reply.strip()[:MEMORY_REPLY_MAX_LENGTH] if isinstance(raw_reply, str) else ""

@@ -429,9 +429,11 @@ async def _back_off_after_read_error(redis: Redis, exc: Exception) -> None:
         logger.warning("Jobs consumer group is gone; creating it again")
         try:
             await _ensure_group(redis)
-        except Exception as exc:
+        except Exception as create_exc:
             logger.log(
-                redis_failure_level(exc), "jobs consumer group re-create failed", exc_info=True
+                redis_failure_level(create_exc),
+                "jobs consumer group re-create failed",
+                exc_info=True,
             )
 
 
