@@ -23,12 +23,9 @@ from app.modules.chemistry.elements import BY_NAME, BY_NUMBER, BY_SYMBOL, Elemen
 from app.modules.chemistry.equations import balance_equation, format_balanced
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.extractors.atom_particles import asks_more_particles
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.input_text import read_chemistry_text
-from app.modules.chemistry.request import (
-    EQUATION_RE,
-    extract_compound_name,
-    is_chemistry_question,
-)
+from app.modules.chemistry.request import extract_compound_name, is_chemistry_question
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.smiles import MAX_SMILES_LENGTH, compute_descriptors
 from app.services.solving import ImpossibleProblemError

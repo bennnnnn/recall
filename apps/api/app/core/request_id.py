@@ -13,7 +13,6 @@ formatter picks up automatically.
 
 from __future__ import annotations
 
-import contextvars
 import re
 import time
 from urllib.parse import parse_qs
@@ -23,6 +22,8 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.client_version import app_version_context, client_app_version
+from app.core.log_context import request_id_context
+from app.core.logging import log_http_request
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -31,13 +32,6 @@ REQUEST_ID_HEADER = "X-Request-ID"
 # long values) is rejected and a fresh UUID is generated instead -- this
 # prevents log injection and keeps log lines readable.
 _CLIENT_REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-
-#: Contextvar holding the current request ID, set by RequestIdMiddleware and
-#: read by the logging formatter/filter so every log line for a request is
-#: correlated without threading the ID through every call.
-request_id_context: contextvars.ContextVar[str | None] = contextvars.ContextVar(
-    "request_id_context", default=None
-)
 
 
 def route_path(scope: Scope) -> str:
@@ -99,9 +93,6 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id if scope["type"] == "http" else send)
         finally:
             if scope["type"] == "http":
-                # Lazy import: logging.py reads request_id_context from this module.
-                from app.core.logging import log_http_request
-
                 log_http_request(
                     method=str(scope.get("method", "")),
                     path=route_path(scope),

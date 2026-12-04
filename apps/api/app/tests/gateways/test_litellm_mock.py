@@ -100,7 +100,7 @@ async def test_stream_chat_completion_handles_exception():
     async def _fail(**_kwargs):
         raise RuntimeError("network down")
 
-    with patch("app.gateways.litellm_gateway.acompletion", _fail):
+    with patch("app.gateways.provider_call.acompletion", _fail):
         with pytest.raises(ModelUnavailableError) as exc_info:
             async for _t in litellm_gateway.stream_chat_completion(
                 settings=settings,

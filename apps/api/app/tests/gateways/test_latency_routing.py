@@ -3,23 +3,23 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 
 
 def test_latency_sensitive_openrouter_kwargs_prefer_low_ttft_provider() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    route = litellm_gateway.resolve_route("free-chat")
+    route = provider_call.resolve_route("free-chat")
 
-    kwargs = litellm_gateway._litellm_kwargs(settings, route, latency_sensitive=True)
+    kwargs = provider_call.litellm_kwargs(settings, route, latency_sensitive=True)
 
     assert kwargs["extra_body"] == {"provider": {"sort": "latency", "data_collection": "deny"}}
 
 
 def test_background_openrouter_kwargs_keep_default_provider_routing() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    route = litellm_gateway.resolve_route("memory-model")
+    route = provider_call.resolve_route("memory-model")
 
-    kwargs = litellm_gateway._litellm_kwargs(settings, route)
+    kwargs = provider_call.litellm_kwargs(settings, route)
 
     # Default routing (no sort), and still no provider that keeps the data.
     assert kwargs["extra_body"] == {"provider": {"data_collection": "deny"}}
@@ -51,7 +51,7 @@ async def test_visible_stream_passes_latency_routing_to_litellm() -> None:
             return chunk
 
     completion = AsyncMock(return_value=OneChunk())
-    with patch("app.gateways.litellm_gateway.acompletion", completion):
+    with patch("app.gateways.provider_call.acompletion", completion):
         text = "".join(
             [
                 token
@@ -73,39 +73,39 @@ async def test_visible_stream_passes_latency_routing_to_litellm() -> None:
 def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
-    qwen = litellm_gateway._litellm_kwargs(
+    qwen = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("qwen-3.7-flash"),
+        provider_call.resolve_route("qwen-3.7-flash"),
         latency_sensitive=True,
         thinking=False,
     )
-    luna = litellm_gateway._litellm_kwargs(
+    luna = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("gpt-6-luna"),
+        provider_call.resolve_route("gpt-6-luna"),
         latency_sensitive=True,
         thinking=False,
     )
-    haiku = litellm_gateway._litellm_kwargs(
+    haiku = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("free-chat"),
+        provider_call.resolve_route("free-chat"),
         latency_sensitive=True,
         thinking=False,
     )
-    deepseek = litellm_gateway._litellm_kwargs(
+    deepseek = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("smart-chat"),
+        provider_call.resolve_route("smart-chat"),
         latency_sensitive=True,
         thinking=False,
     )
-    glm_flash = litellm_gateway._litellm_kwargs(
+    glm_flash = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("glm-5.3-flash"),
+        provider_call.resolve_route("glm-5.3-flash"),
         latency_sensitive=True,
         thinking=False,
     )
-    glm = litellm_gateway._litellm_kwargs(
+    glm = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("qwen-3.8-flash"),
+        provider_call.resolve_route("qwen-3.8-flash"),
         latency_sensitive=True,
         thinking=False,
     )
@@ -122,21 +122,21 @@ def test_ordinary_question_turns_thinking_off_for_models_that_allow_it() -> None
 def test_hard_job_asks_for_the_cheapest_level_that_thinks() -> None:
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
-    proving = litellm_gateway._litellm_kwargs(
+    proving = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("glm-5.3-flash"),
+        provider_call.resolve_route("glm-5.3-flash"),
         latency_sensitive=True,
         thinking=True,
     )
-    hard = litellm_gateway._litellm_kwargs(
+    hard = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("smart-chat"),
+        provider_call.resolve_route("smart-chat"),
         latency_sensitive=True,
         thinking=True,
     )
-    unpriced = litellm_gateway._litellm_kwargs(
+    unpriced = provider_call.litellm_kwargs(
         settings,
-        litellm_gateway.resolve_route("embedding-model"),
+        provider_call.resolve_route("embedding-model"),
         latency_sensitive=True,
         thinking=False,
     )

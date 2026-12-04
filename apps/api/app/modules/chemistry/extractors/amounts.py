@@ -13,7 +13,7 @@ from app.modules.chemistry.extractors.parsing import (
     _search,
 )
 from app.modules.chemistry.formula import parse_formula
-from app.modules.chemistry.request import (
+from app.modules.chemistry.formula_patterns import (
     CHEMICAL_FORMULA,
     EQUATION_RE,
     FORMULA_END,

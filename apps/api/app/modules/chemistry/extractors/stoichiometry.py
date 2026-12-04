@@ -13,8 +13,8 @@ from app.modules.chemistry.extractors.parsing import (
     asked_quantity,
 )
 from app.modules.chemistry.formula import parse_formula
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin, to_liters
-from app.modules.chemistry.request import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 
 _HOW_MUCH = re.compile(r"\bhow\s+(?:many|much)\b", re.IGNORECASE)

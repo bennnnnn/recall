@@ -16,6 +16,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from app.gateways import provider_call
 from app.modules.math.figure.build import figure_fence
 from app.modules.math.figure.drawing import angle_at, distance
 from app.modules.math.figure.request import FigureRequest
@@ -616,7 +617,6 @@ async def test_a_range_end_written_as_text_is_read_in_the_pool_not_on_the_loop()
     and only the build, in the SymPy pool, reads it to a number (the loop guard fails this
     test on any SymPy call made while validating)."""
     from app.core.config import Settings
-    from app.gateways import litellm_gateway
     from app.modules.math.figure import read
 
     choice = MagicMock()
@@ -628,7 +628,7 @@ async def test_a_range_end_written_as_text_is_read_in_the_pool_not_on_the_loop()
     with (
         patch("app.core.redis.get_redis_client", MagicMock()),
         patch("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False)),
-        patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=response)),
+        patch.object(provider_call, "acompletion", AsyncMock(return_value=response)),
     ):
         request = await read.read_figure(settings, _RANGED, [])
         fence = await read.draw_figure(_RANGED, [], settings)

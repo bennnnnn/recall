@@ -21,8 +21,7 @@ from app.core.config import Settings
 from app.modules.math.match import graph_expr
 from app.modules.math.tools import extract_math_intent, needs_symbolic_math
 from app.modules.math.tools.direct import maybe_direct_math_reply
-from app.modules.math.tools.extract import resolve_graph_followup
-from app.modules.math.tools.graph_followup import drawing_of
+from app.modules.math.tools.graph_followup import drawing_of, resolve_graph_followup
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH, build_math_augmentation
 
 

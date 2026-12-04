@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from app.core.readings import reading
 from app.modules.physics.numbers import fold_lost_powers
+from app.modules.physics.question_split import reads_in_parts
 from app.modules.physics.registry import (
     PHYSICS_CUE_RES,
     PHYSICS_CUES,
@@ -172,8 +173,6 @@ def needs_physics(text: str) -> bool:
     ):
         return True
     # A question in lettered parts whose parts a law reads, though the whole is read by none.
-    from app.modules.physics.split_parts import reads_in_parts
-
     return reads_in_parts(cleaned)
 
 

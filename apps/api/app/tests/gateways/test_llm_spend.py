@@ -17,7 +17,7 @@ import pytest
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
 from app.core.spend_counter import get_global_spend_micro_usd, usd_to_micro_usd
-from app.gateways import embedding_gateway, litellm_gateway, llm_spend
+from app.gateways import embedding_gateway, litellm_gateway, llm_spend, provider_call
 from app.gateways.tool_completion import NO_TOOL_NAME
 from app.models.model_catalog import estimate_cost_usd
 from app.models.schemas import ConversationReference
@@ -122,7 +122,7 @@ async def _vision() -> None:
 )
 async def test_gateway_completions_are_metered(model_spend_redis, call, alias: str) -> None:
     response = _completion('{"needs_search": false}')
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=response)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=response)):
         await call()
 
     assert await _metered(model_spend_redis) == _cost(alias, 1_000, 200)
@@ -154,7 +154,7 @@ async def test_a_chat_turns_tool_round_is_metered_at_the_selectors_price(model_s
         usage=_usage(3_000, 40),
     )
     usage: dict[str, int] = {}
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=response)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=response)):
         await litellm_gateway.complete_with_tools(
             settings=_SETTINGS,
             model_alias="free-chat",
@@ -216,7 +216,7 @@ class _Stream:
 
 async def _stream_reply(providers: list[Any], usage: dict[str, int]) -> str:
     fake = AsyncMock(side_effect=providers)
-    with patch.object(litellm_gateway, "acompletion", fake):
+    with patch.object(provider_call, "acompletion", fake):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -281,7 +281,7 @@ async def test_a_reply_cut_off_after_its_text_is_metered(model_spend_redis) -> N
 async def _stop_after_first_chunk(usage: dict[str, int], text: str) -> str:
     """Stream ``text`` then more, and stop (close the stream) after the first piece."""
     stream = _Stream([_delta_chunk(text), _delta_chunk("y" * 400)])
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=stream)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=stream)):
         tokens = cast(
             AsyncGenerator[str],
             litellm_gateway.stream_chat_completion(
@@ -326,7 +326,7 @@ async def test_a_stopped_answer_adds_its_own_output_to_the_turns_earlier_calls()
 
 async def test_stream_calls_disable_litellm_and_sdk_retries() -> None:
     fake = AsyncMock(return_value=_Stream([_delta_chunk("Hi.")]))
-    with patch.object(litellm_gateway, "acompletion", fake):
+    with patch.object(provider_call, "acompletion", fake):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -345,7 +345,7 @@ async def test_stream_calls_disable_litellm_and_sdk_retries() -> None:
 @pytest.mark.parametrize("call", [_complete_text, _complete_structured, _vision])
 async def test_completion_calls_disable_litellm_and_sdk_retries(model_spend_redis, call) -> None:
     fake = AsyncMock(return_value=_completion('{"needs_search": false}'))
-    with patch.object(litellm_gateway, "acompletion", fake):
+    with patch.object(provider_call, "acompletion", fake):
         await call()
     assert fake.await_args is not None
     kwargs = fake.await_args.kwargs

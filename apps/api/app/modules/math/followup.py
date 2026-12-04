@@ -4,10 +4,12 @@ import re
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
+from app.modules.math.followup_what_if import changed_amount, changed_part_equation
 from app.modules.math.response_intent import (
     MathResponseMode,
     classify_math_response_intent,
 )
+from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.prompt import needs_symbolic_math
 from app.services.stem.answer_fence import answer_fence_value
 from app.services.stem.student_claim import CHECK, CLAIM_LEAD
@@ -81,44 +83,6 @@ def _referenced_math_problem(
             return None
         cursor -= 2
         checked += 1
-    return None
-
-
-# A lone unknown or value: ``x``, ``$\theta$``, ``5``, ``-2.5``, ``for y``.
-_FRAGMENT_RE = re.compile(
-    r"(?:for\s+)?(?:[a-z\u03b1-\u03c9]|\\[a-z]+|[-+\u2212]?\d+(?:\.\d+)?)\s*[.?!]?",
-    re.IGNORECASE,
-)
-_RELATION_RE = re.compile(r"[=<>≤≥≠]|\\(?:leq|geq|le|ge|lt|gt|neq|ne)(?![a-z])", re.IGNORECASE)
-
-
-def is_fragment(text: str) -> bool:
-    """A lone number or letter (``5``, ``x``, ``for x``): part of the open problem, not one."""
-    cleaned = " ".join(text.strip().strip("$").split())
-    return bool(_FRAGMENT_RE.fullmatch(cleaned))
-
-
-def open_math_problem(text: str, prior_user_messages: list[str] | None) -> str | None:
-    """The equation still in progress when this message is only a fragment.
-
-    ``5`` or ``x`` after ``3x^2 + 3 = 5`` is the same problem, not a new chat.
-    Anything else is a message of its own: ``What?`` asks about the last reply
-    and ``[4,4]`` is new input, and re-solving ``convert 1 m to cm`` answered
-    neither. Earlier fragments on the same equation are walked past; any
-    other message ends it.
-    """
-    if not prior_user_messages or not is_fragment(text):
-        return None
-    from app.modules.turn_reading.routing import is_lightweight_chat_turn
-
-    if is_lightweight_chat_turn(" ".join(text.split())):
-        return None
-    for prior in reversed(prior_user_messages):
-        if not prior or not prior.strip() or is_fragment(prior):
-            continue
-        if _RELATION_RE.search(prior) and needs_symbolic_math(prior):
-            return prior
-        return None
     return None
 
 
@@ -249,8 +213,6 @@ def restated_math_problem(
     line = " ".join(query.split()).rstrip("?.! ")
     match = _RESTATE_LEAD.match(line)
     if match is None or "=" not in line[match.end() :]:
-        from app.modules.math.followup_what_if import changed_part_problem
-
         return changed_part_problem(line, recent, blocked)
     problem = line[match.end() :].strip()
     if "=" not in problem or not needs_symbolic_math(problem):
@@ -261,6 +223,24 @@ def restated_math_problem(
     if (blocked is not None and blocked(prior)) or not needs_symbolic_math(prior):
         return None
     return problem
+
+
+def changed_part_problem(
+    line: str, recent: Sequence[Any], blocked: Callable[[str], bool] | None
+) -> str | None:
+    """``what if the coefficient was 2`` after ``3x + 5 = 0`` is ``2x + 5 = 0``; ``what if
+    I convert 10 miles instead`` after ``convert 5 miles to km`` is ``convert 10 miles to
+    km``, when the new line still reads as maths."""
+    prior = _last_user_text(recent[:-1])
+    if _message_field(recent[-1], "role") != "assistant" or prior is None:
+        return None
+    if (blocked is not None and blocked(prior)) or not needs_symbolic_math(prior):
+        return None
+    intent = extract_math_intent(prior)
+    if intent is None or not intent.lhs or not intent.rhs:
+        rewritten = changed_amount(line, prior)
+        return rewritten if rewritten is not None and needs_symbolic_math(rewritten) else None
+    return changed_part_equation(line, intent.lhs, intent.rhs, intent.variable or "x")
 
 
 # The claim's lead-in and check are the shared grammar (``services/stem/student_claim``).
@@ -408,7 +388,6 @@ _SAME_VALUE_OPERATIONS = frozenset({"simplify", "expand", "factor"})
 def _expression_in(text: str) -> str | None:
     """The one expression a message is about: ``expand (x+1)^2`` → ``(x+1)^2``."""
     from app.modules.math.tools.expr_rewrite import math_expr_or_none
-    from app.modules.math.tools.extract import extract_math_intent
 
     if "=" in text or "<" in text or ">" in text:
         return None

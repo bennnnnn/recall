@@ -23,7 +23,11 @@ from app.modules.billing.plan import (
     pick_preferred_tier,
     pick_smart_from_pool,
 )
-from app.modules.chat.model_routing.signals import SMART_TRIGGERS, needs_strong_model
+from app.modules.chat.model_routing.signals import (
+    SMART_TRIGGERS,
+    is_answer_dispute,
+    needs_strong_model,
+)
 from app.modules.chat.turn_trace import note_route
 from app.services.subject_scan import words_after_scanner_caption
 
@@ -357,8 +361,6 @@ def routed_chat_model(
     settings: Settings | None = None,
 ) -> tuple[str, str]:
     """``route_chat_model``'s alias and a short code saying why (the turn's trace)."""
-    from app.modules.chat.model_routing.thinking import is_answer_dispute
-
     smart = model_catalog.auto_smart_alias()
     if lesson_active:
         return model_catalog.auto_fast_alias(), "lesson"

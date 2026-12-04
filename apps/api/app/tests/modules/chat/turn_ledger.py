@@ -4,7 +4,7 @@
 counts model calls (by the code that made them), embedding requests, web and photo
 searches, SQL statements, pool checkouts, transactions and Redis round trips.
 
-The model is faked at the provider seam (``litellm_gateway.acompletion``,
+The model is faked at the provider seam (``provider_call.acompletion``,
 ``embedding_gateway.aembedding``), not in mock mode: mock mode skips most model
 calls (``should_mock_llm``), and the point is to see each call production makes. The
 fakes answer each kind of call as a model would: a stream of words (or a tool call),
@@ -227,7 +227,7 @@ class _Stream:
 
 
 def fake_acompletion(ledger: Ledger) -> Callable[..., Any]:
-    """``litellm_gateway.acompletion``: counted, answered by the kind of call."""
+    """``provider_call.acompletion``: counted, answered by the kind of call."""
 
     async def acompletion(**kwargs: Any) -> Any:
         if ledger.counting:
