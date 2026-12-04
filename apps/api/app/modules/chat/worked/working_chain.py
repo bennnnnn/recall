@@ -14,15 +14,14 @@ is exact. A given, a number of the question, is exact as written.
 
 Each form is held to the method within its own rounding and the reach of the method's own
 rounded inputs (``tex_spread``). One that misses is a slip; one right on the rounded numbers
-its own line wrote but not at full precision is drift (rounding carried, not arithmetic).
-Either way the chain keeps the method's value, and a later chain that uses the wrong number,
-or a wrong form of it ("\\frac{3.27}{\\pi}"), gets the right one: the reply's own method with
-the arithmetic redone, never another law.
+its own line, or the form before it, wrote but not at full precision is drift ("6.283 ×
+0.05", then 0.31415 for 0.1π). Either way the chain keeps the method's value, and a later
+chain that uses the wrong number, or a wrong form of it ("\\frac{3.27}{\\pi}"), gets the right
+one: the reply's own method with the arithmetic redone, never another law.
 
-Units are never converted. Each part's unit is the one written on it; a chain that goes on
-in another unit ends there, and a part that names a unit the chain has not ("375 kJ" after
-"½ × 1200 × 25²") is held only when it is within a slip's reach of the chain's value or
-follows the part before it. Nothing after an ended chain is held.
+Units are never converted: a chain that goes on in another unit ends there, and a part that
+names a unit the chain has not ("375 kJ" after "½ × 1200 × 25²") is held only when within a
+slip's reach of its value or it follows the part before it. Nothing after an end is held.
 
 Nothing is eval-ed (``tex_arithmetic.evaluate``). Pure: no IO.
 """
@@ -65,8 +64,7 @@ from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 _PLAIN_NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?![\w.])")
 # A power's own digits: "10**(-8)", "x**2".
 _EXPONENT_BEFORE = re.compile(r"\*\*\(?[-+]?$")
-# A number written rounded is carried only with this many figures: "0.5", "38" are too
-# common to be sure of (the ½ of a kinetic energy), as ``working_fix`` carries them.
+# A rounded number is carried only with this many figures ("0.5", "38" are too common).
 CARRIED_FIGURES = 3
 # A TeX token: a command, a number, or one character (the form a later line writes again).
 _TOKEN = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|\\.|\S")
@@ -115,6 +113,7 @@ class Chain:
     written: tuple[float, float] | None = None
     # What the last part was worth as written: a part that follows it carries its slip.
     last: float | None = None
+    step: tuple[float, float] | None = None  # the last worked form as written, and its reach
 
 
 @dataclass(frozen=True)
@@ -543,6 +542,8 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
         _hold_number(chain, part, written, env)
         return
     reach = _reach(whole, env, placed)
+    if as_written is not None:
+        chain.step = (as_written, _reach(written, env, set()))
     if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + 1e-12 * abs(chain.value):
         return
     pattern = _form_pattern(part)
@@ -571,10 +572,10 @@ def _hold_number(chain: Chain, part: str, written: str, env: _Env) -> None:
         if math.isclose(value, chain.value, rel_tol=1e-12):
             env.exact.add(key_of(written))
         return
-    raw = chain.written
-    if raw is not None and abs(value - raw[0]) <= (shown[1] + raw[1]) * (1 + 1e-9):
-        chain.drift = chain.drift or part
-        return
+    for raw in (chain.written, chain.step):  # the method's digits, or the form before it
+        if raw is not None and abs(value - raw[0]) <= (shown[1] + raw[1]) * (1 + 1e-9):
+            chain.drift = chain.drift or part
+            return
     chain.slip = chain.slip or part
 
 
@@ -595,8 +596,7 @@ def _written_value(chain: Chain, env: _Env) -> tuple[float, float] | None:
     return value, reach
 
 
-# How far a part may be off its chain and still be a slip of its own when one of the two
-# names a unit and the other none: beyond this it may be the value in that unit (×3.6, ×60).
+# How far a part may be off its chain beside a unit it lacks and still be a slip (×3.6, ×60).
 _NEAR = 1.5
 
 
