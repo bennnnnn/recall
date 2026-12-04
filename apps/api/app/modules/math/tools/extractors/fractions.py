@@ -81,111 +81,174 @@ def _fraction_body(text: str) -> str:
     return collapse_ws(body)
 
 
+def _simplify_intent(body: str) -> MathIntent | None:
+    """``simplify 6/8``."""
+    match = _SIMPLE.fullmatch(body)
+    if not match:
+        return None
+    operand = _compact_fraction(match["a"])
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_simplify",
+        fraction_operands=[operand],
+        expr=operand,
+        operation="solve",
+    )
+
+
+def _binary_intent(body: str) -> MathIntent | None:
+    """``1/2 + 1 1/3``: two fractions or mixed numbers and one operation."""
+    match = _BINARY.fullmatch(body)
+    if not match:
+        return None
+    left, right = _improper(match["a"]), _improper(match["b"])
+    op = match["op"].lower()
+    operation = {
+        "+": "fraction_add",
+        "-": "fraction_subtract",
+        "*": "fraction_multiply",
+        "\u00d7": "fraction_multiply",
+        "x": "fraction_multiply",
+        "\u00f7": "fraction_divide",
+        "divided by": "fraction_divide",
+    }[op]
+    return MathIntent(
+        kind="arithmetic",
+        school_op=operation,
+        fraction_operands=[left, right],
+        # As written, so a mixed number is shown the way it was asked.
+        expr=f"{_written(match['a'])} {match['op']} {_written(match['b'])}",
+        operation="solve",
+    )
+
+
+def _divide_by_intent(body: str) -> MathIntent | None:
+    """``divide 3/4 by 1/2``."""
+    match = _DIVIDE_BY.fullmatch(body)
+    if not match:
+        return None
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_divide",
+        fraction_operands=[_improper(match["a"]), _improper(match["b"])],
+        expr=f"{_written(match['a'])} ÷ {_written(match['b'])}",
+        operation="solve",
+    )
+
+
+def _part_of_fraction_intent(body: str) -> MathIntent | None:
+    """``half of 3/4``: a named part times the fraction."""
+    match = _PART_OF_FRACTION.fullmatch(body)
+    if not match:
+        return None
+    part = _PART_NAMES[match["part"].lower()]
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_multiply",
+        fraction_operands=[part, _improper(match["a"])],
+        expr=f"{part} \u00d7 {_written(match['a'])}",
+        operation="solve",
+    )
+
+
+def _of_quantity_intent(body: str) -> MathIntent | None:
+    """``3/4 of 20``."""
+    match = _OF_QUANTITY.fullmatch(body)
+    if not match:
+        return None
+    fraction = _compact_fraction(match["a"])
+    quantity = match["quantity"]
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_of_quantity",
+        fraction_operands=[fraction, quantity],
+        expr=f"{fraction} of {quantity}",
+        operation="solve",
+    )
+
+
+def _mixed_to_improper_intent(body: str) -> MathIntent | None:
+    """A mixed number to write as an improper fraction."""
+    match = _MIXED_TO_IMPROPER.fullmatch(body)
+    if not match:
+        return None
+    fraction = _compact_fraction(match["a"])
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_mixed_to_improper",
+        fraction_operands=[match["whole"], fraction],
+        expr=f"{match['whole']} {fraction}",
+        operation="solve",
+    )
+
+
+def _improper_to_mixed_intent(body: str) -> MathIntent | None:
+    """An improper fraction to write as a mixed number."""
+    match = _IMPROPER_TO_MIXED.fullmatch(body)
+    if not match:
+        return None
+    operand = _compact_fraction(match["a"])
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_improper_to_mixed",
+        fraction_operands=[operand],
+        expr=operand,
+        operation="solve",
+    )
+
+
+def _equivalent_intent(body: str) -> MathIntent | None:
+    """An equivalent fraction with a given denominator."""
+    match = _EQUIVALENT.fullmatch(body)
+    if not match:
+        return None
+    operand = _compact_fraction(match["a"])
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_equivalent",
+        fraction_operands=[operand],
+        fraction_target=int(match["target"]),
+        expr=operand,
+        operation="solve",
+    )
+
+
+def _compare_intent(body: str) -> MathIntent | None:
+    """Which of two fractions is larger."""
+    match = _COMPARE.fullmatch(body)
+    if not match:
+        return None
+    left, right = _compact_fraction(match["a"]), _compact_fraction(match["b"])
+    return MathIntent(
+        kind="arithmetic",
+        school_op="fraction_compare",
+        fraction_operands=[left, right],
+        expr=f"{left} ? {right}",
+        operation="solve",
+    )
+
+
+# Tried in this order: the first shape that reads the whole request wins.
+_FRACTION_READERS = (
+    _simplify_intent,
+    _binary_intent,
+    _divide_by_intent,
+    _part_of_fraction_intent,
+    _of_quantity_intent,
+    _mixed_to_improper_intent,
+    _improper_to_mixed_intent,
+    _equivalent_intent,
+    _compare_intent,
+)
+
+
 def extract_fraction_intent(text: str) -> MathIntent | None:
     """Extract only when the complete remaining request is one fraction task."""
     body = _fraction_body(text)
     if not body:
         return None
-    match = _SIMPLE.fullmatch(body)
-    if match:
-        operand = _compact_fraction(match["a"])
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_simplify",
-            fraction_operands=[operand],
-            expr=operand,
-            operation="solve",
-        )
-    match = _BINARY.fullmatch(body)
-    if match:
-        left, right = _improper(match["a"]), _improper(match["b"])
-        op = match["op"].lower()
-        operation = {
-            "+": "fraction_add",
-            "-": "fraction_subtract",
-            "*": "fraction_multiply",
-            "\u00d7": "fraction_multiply",
-            "x": "fraction_multiply",
-            "\u00f7": "fraction_divide",
-            "divided by": "fraction_divide",
-        }[op]
-        return MathIntent(
-            kind="arithmetic",
-            school_op=operation,
-            fraction_operands=[left, right],
-            # As written, so a mixed number is shown the way it was asked.
-            expr=f"{_written(match['a'])} {match['op']} {_written(match['b'])}",
-            operation="solve",
-        )
-    match = _DIVIDE_BY.fullmatch(body)
-    if match:
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_divide",
-            fraction_operands=[_improper(match["a"]), _improper(match["b"])],
-            expr=f"{_written(match['a'])} ÷ {_written(match['b'])}",
-            operation="solve",
-        )
-    match = _PART_OF_FRACTION.fullmatch(body)
-    if match:
-        part = _PART_NAMES[match["part"].lower()]
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_multiply",
-            fraction_operands=[part, _improper(match["a"])],
-            expr=f"{part} \u00d7 {_written(match['a'])}",
-            operation="solve",
-        )
-    match = _OF_QUANTITY.fullmatch(body)
-    if match:
-        fraction = _compact_fraction(match["a"])
-        quantity = match["quantity"]
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_of_quantity",
-            fraction_operands=[fraction, quantity],
-            expr=f"{fraction} of {quantity}",
-            operation="solve",
-        )
-    match = _MIXED_TO_IMPROPER.fullmatch(body)
-    if match:
-        fraction = _compact_fraction(match["a"])
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_mixed_to_improper",
-            fraction_operands=[match["whole"], fraction],
-            expr=f"{match['whole']} {fraction}",
-            operation="solve",
-        )
-    match = _IMPROPER_TO_MIXED.fullmatch(body)
-    if match:
-        operand = _compact_fraction(match["a"])
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_improper_to_mixed",
-            fraction_operands=[operand],
-            expr=operand,
-            operation="solve",
-        )
-    match = _EQUIVALENT.fullmatch(body)
-    if match:
-        operand = _compact_fraction(match["a"])
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_equivalent",
-            fraction_operands=[operand],
-            fraction_target=int(match["target"]),
-            expr=operand,
-            operation="solve",
-        )
-    match = _COMPARE.fullmatch(body)
-    if match:
-        left, right = _compact_fraction(match["a"]), _compact_fraction(match["b"])
-        return MathIntent(
-            kind="arithmetic",
-            school_op="fraction_compare",
-            fraction_operands=[left, right],
-            expr=f"{left} ? {right}",
-            operation="solve",
-        )
+    for reader in _FRACTION_READERS:
+        intent = reader(body)
+        if intent is not None:
+            return intent
     return None

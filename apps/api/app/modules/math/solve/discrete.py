@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 import statistics as _stats
-from typing import Literal
+from typing import Any, Literal
 
 from sympy import Matrix, Rational, factorint, isprime, latex, mod_inverse, totient
 
@@ -262,10 +262,83 @@ def _matrix_basis_latex(vectors: list[object]) -> str:
     )
 
 
-def compute_matrix(data: MatrixInput) -> MatrixResult:
-    """Small-matrix ops via sympy.Matrix using exact rational entries."""
+def _inverse_result(mat: Any) -> MatrixResult:
+    """``A^{-1}``, refused for a singular matrix."""
+    det = mat.det()
+    if det == 0:
+        raise SolveServiceError("Matrix is singular (determinant is 0) — no inverse exists")
+    inv = mat.inv()
+    steps = [f"\\det = {latex(det)}", f"\\text{{inverse}} = {latex(inv)}"]
+    return MatrixResult(
+        operation="inverse", determinant=float(det), inverse_latex=latex(inv), steps=steps
+    )
+
+
+def _product_result(mat: Any, rows_b: list[list[float]] | None) -> MatrixResult:
+    """``AB``, when the inner dimensions agree."""
+    if rows_b is None:
+        raise SolveServiceError("multiply needs a second matrix")
+    other = _matrix_from_rows(rows_b)
+    if mat.cols != other.rows:
+        raise SolveServiceError("matrix multiply inner dimensions must agree")
+    product = mat * other
+    steps = [f"AB = {latex(product)}"]
+    return MatrixResult(operation="multiply", result_latex=latex(product), steps=steps)
+
+
+def _sum_result(mat: Any, rows_b: list[list[float]] | None) -> MatrixResult:
+    """``A + B``, when the shapes match."""
+    if rows_b is None:
+        raise SolveServiceError("add needs a second matrix")
+    other = _matrix_from_rows(rows_b)
+    if mat.rows != other.rows or mat.cols != other.cols:
+        raise SolveServiceError("matrix add needs matching shapes")
+    summed = mat + other
+    steps = [f"A+B = {latex(summed)}"]
+    return MatrixResult(operation="add", result_latex=latex(summed), steps=steps)
+
+
+def _eigenvectors_result(mat: Any) -> MatrixResult:
+    """Each eigenvalue with a basis of its eigenspace."""
     from app.modules.math.solve.display import format_verified_latex
 
+    parts: list[str] = []
+    for value, _multiplicity, vectors in mat.eigenvects():
+        eigenvalue = format_verified_latex(value)
+        basis = _matrix_basis_latex(vectors)
+        parts.append(rf"\lambda={eigenvalue}:\ {basis}")
+    answer = r";\quad ".join(parts)
+    return MatrixResult(
+        operation="eigenvectors",
+        result_latex=answer,
+        steps=[f"\\text{{eigenspaces: }} {answer}"],
+    )
+
+
+def _diagonalize_result(mat: Any) -> MatrixResult:
+    """``A = PDP^{-1}``, refused when the matrix is not diagonalizable."""
+    try:
+        p_matrix, d_matrix = mat.diagonalize()
+    except Exception as exc:
+        raise SolveServiceError("matrix is not diagonalizable") from exc
+    answer = f"P={latex(p_matrix)},\\quad D={latex(d_matrix)}"
+    steps = [f"A=PDP^{{-1}},\\quad {answer}"]
+    return MatrixResult(operation="diagonalize", result_latex=answer, steps=steps)
+
+
+def _eigenvalues_result(mat: Any) -> MatrixResult:
+    """The eigenvalues, real part then imaginary part ascending."""
+    from app.modules.math.solve.display import format_verified_latex
+
+    evals = mat.eigenvals()
+    keys = sorted(evals.keys(), key=lambda value: (complex(value).real, complex(value).imag))
+    answer = ", ".join(format_verified_latex(key) for key in keys)
+    steps = [f"\\lambda = {answer}"]
+    return MatrixResult(operation="eigenvalues", result_latex=answer, steps=steps)
+
+
+def compute_matrix(data: MatrixInput) -> MatrixResult:
+    """Small-matrix ops via sympy.Matrix using exact rational entries."""
     mat = _matrix_from_rows(data.rows)
     square_ops = {"determinant", "inverse", "eigenvalues", "eigenvectors", "diagonalize"}
     if data.operation in square_ops and mat.rows != mat.cols:
@@ -277,24 +350,10 @@ def compute_matrix(data: MatrixInput) -> MatrixResult:
         return MatrixResult(operation="determinant", determinant=float(det), steps=steps)
 
     if data.operation == "inverse":
-        det = mat.det()
-        if det == 0:
-            raise SolveServiceError("Matrix is singular (determinant is 0) — no inverse exists")
-        inv = mat.inv()
-        steps = [f"\\det = {latex(det)}", f"\\text{{inverse}} = {latex(inv)}"]
-        return MatrixResult(
-            operation="inverse", determinant=float(det), inverse_latex=latex(inv), steps=steps
-        )
+        return _inverse_result(mat)
 
     if data.operation == "multiply":
-        if data.rows_b is None:
-            raise SolveServiceError("multiply needs a second matrix")
-        other = _matrix_from_rows(data.rows_b)
-        if mat.cols != other.rows:
-            raise SolveServiceError("matrix multiply inner dimensions must agree")
-        product = mat * other
-        steps = [f"AB = {latex(product)}"]
-        return MatrixResult(operation="multiply", result_latex=latex(product), steps=steps)
+        return _product_result(mat, data.rows_b)
 
     if data.operation == "rref":
         reduced = mat.rref()[0]
@@ -335,14 +394,7 @@ def compute_matrix(data: MatrixInput) -> MatrixResult:
         )
 
     if data.operation == "add":
-        if data.rows_b is None:
-            raise SolveServiceError("add needs a second matrix")
-        other = _matrix_from_rows(data.rows_b)
-        if mat.rows != other.rows or mat.cols != other.cols:
-            raise SolveServiceError("matrix add needs matching shapes")
-        summed = mat + other
-        steps = [f"A+B = {latex(summed)}"]
-        return MatrixResult(operation="add", result_latex=latex(summed), steps=steps)
+        return _sum_result(mat, data.rows_b)
 
     if data.operation == "transpose":
         transposed = mat.T
@@ -350,29 +402,9 @@ def compute_matrix(data: MatrixInput) -> MatrixResult:
         return MatrixResult(operation="transpose", result_latex=latex(transposed), steps=steps)
 
     if data.operation == "eigenvectors":
-        parts: list[str] = []
-        for value, _multiplicity, vectors in mat.eigenvects():
-            eigenvalue = format_verified_latex(value)
-            basis = _matrix_basis_latex(vectors)
-            parts.append(rf"\lambda={eigenvalue}:\ {basis}")
-        answer = r";\quad ".join(parts)
-        return MatrixResult(
-            operation="eigenvectors",
-            result_latex=answer,
-            steps=[f"\\text{{eigenspaces: }} {answer}"],
-        )
+        return _eigenvectors_result(mat)
 
     if data.operation == "diagonalize":
-        try:
-            p_matrix, d_matrix = mat.diagonalize()
-        except Exception as exc:
-            raise SolveServiceError("matrix is not diagonalizable") from exc
-        answer = f"P={latex(p_matrix)},\\quad D={latex(d_matrix)}"
-        steps = [f"A=PDP^{{-1}},\\quad {answer}"]
-        return MatrixResult(operation="diagonalize", result_latex=answer, steps=steps)
+        return _diagonalize_result(mat)
 
-    evals = mat.eigenvals()
-    keys = sorted(evals.keys(), key=lambda value: (complex(value).real, complex(value).imag))
-    answer = ", ".join(format_verified_latex(key) for key in keys)
-    steps = [f"\\lambda = {answer}"]
-    return MatrixResult(operation="eigenvalues", result_latex=answer, steps=steps)
+    return _eigenvalues_result(mat)

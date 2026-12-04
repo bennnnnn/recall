@@ -82,6 +82,38 @@ def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool
     )
 
 
+def _interval_ends(lower: str, upper: str, *, degrees: bool) -> tuple[Any, Any]:
+    """The interval's ends in radians: degrees converted exactly, radians parsed as written."""
+    from sympy import nsimplify, pi
+
+    from app.modules.math import solve as math_solve
+
+    if degrees:
+        low = nsimplify(lower, rational=True) * pi / 180
+        high = nsimplify(upper, rational=True) * pi / 180
+    else:
+        low = math_solve.parse_expression(lower, [])
+        high = math_solve.parse_expression(upper, [])
+    return low, high
+
+
+def _domain_tex(intent: MathIntent, ends: tuple[Any, Any], *, degrees: bool) -> str:
+    """The domain as the reply shows it, in degrees when the interval was given in degrees."""
+    from sympy import latex, pi
+
+    low, high = ends
+    degree_suffix = "^\\circ" if degrees else ""
+    left_comparator = r"\le" if intent.comparator == "<=" else "<"
+    right_comparator = r"\le" if intent.comparator_upper == "<=" else "<"
+    # In degrees the domain reads as written: ``0^\circ \le x \le 360^\circ``.
+    shown_low = latex(low * 180 / pi) if degrees else latex(low)
+    shown_high = latex(high * 180 / pi) if degrees else latex(high)
+    return (
+        f"{shown_low}{degree_suffix} {left_comparator} {intent.variable} "
+        f"{right_comparator} {shown_high}{degree_suffix}"
+    )
+
+
 def bounded_equation_block(
     intent: MathIntent,
     lines: list[str],
@@ -95,16 +127,8 @@ def bounded_equation_block(
 
     Declines when the solutions in the interval are not a finite set.
     """
-    from sympy import (
-        Interval,
-        Symbol,
-        latex,
-        nsimplify,
-        pi,
-        simplify,
-    )
+    from sympy import Interval, Symbol, latex, pi, simplify
 
-    from app.modules.math import solve as math_solve
     from app.modules.math.solve.parse import parse_equation
 
     _, lhs, rhs = parse_equation(
@@ -119,12 +143,7 @@ def bounded_equation_block(
         Symbol(intent.variable, real=True),
     )
     degrees = intent.school_op == "bounded_degree_equation"
-    if degrees:
-        low = nsimplify(lower, rational=True) * pi / 180
-        high = nsimplify(upper, rational=True) * pi / 180
-    else:
-        low = math_solve.parse_expression(lower, [])
-        high = math_solve.parse_expression(upper, [])
+    low, high = _interval_ends(lower, upper, degrees=degrees)
     domain = Interval(
         low,
         high,
@@ -145,16 +164,7 @@ def bounded_equation_block(
         answer = r"\text{no solution}"
     else:
         answer = f"{intent.variable} {values_text(radian_values)}"
-    degree_suffix = "^\\circ" if degrees else ""
-    left_comparator = r"\le" if intent.comparator == "<=" else "<"
-    right_comparator = r"\le" if intent.comparator_upper == "<=" else "<"
-    # In degrees the domain reads as written: ``0^\circ \le x \le 360^\circ``.
-    shown_low = latex(low * 180 / pi) if degrees else latex(low)
-    shown_high = latex(high * 180 / pi) if degrees else latex(high)
-    domain_tex = (
-        f"{shown_low}{degree_suffix} {left_comparator} {intent.variable} "
-        f"{right_comparator} {shown_high}{degree_suffix}"
-    )
+    domain_tex = _domain_tex(intent, (low, high), degrees=degrees)
     periodic = _periodic_steps(
         intent, lhs, rhs, variable, radian_values, domain_tex, degrees
     ) or identity_factor_steps(lhs, rhs, SolveRange(variable, domain, values_text, degrees), solved)
