@@ -75,6 +75,14 @@ def test_a_bare_draw_it_never_gets_typical_values_over_a_problem() -> None:
     assert _drawn("show the ray diagram", [_LENS], {"kind": "illustration", "of": "lens"}) == []
 
 
+def test_a_later_window_with_no_values_draws_no_illustration() -> None:
+    """The message alone states no value, so its window alone would take typical values: a
+    1 m pendulum under a 0.8 m one. Only the whole window may be illustrated, and it states
+    the problem's values, so nothing is drawn."""
+    block = {"kind": "illustration", "of": "pendulum"}
+    assert _drawn("can you animate it though? the pendulum", [_PENDULUM], block) == []
+
+
 @pytest.mark.parametrize(
     ("question", "block"),
     [
