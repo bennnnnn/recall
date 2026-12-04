@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.prompt_constants.math import EVERYDAY_SUMS_RULE
+from app.modules.chat.prompt_constants.care import CAREFUL_CONTENT_RULE
 from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
 
@@ -28,4 +28,4 @@ from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 )
 async def test_the_failing_turns_carry_the_shown_sums_rule(text: str) -> None:
     messages = await _real_prompt(text)
-    assert EVERYDAY_SUMS_RULE in messages[0]["content"]
+    assert CAREFUL_CONTENT_RULE in messages[0]["content"]

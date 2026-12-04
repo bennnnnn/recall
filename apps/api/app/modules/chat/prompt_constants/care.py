@@ -37,13 +37,18 @@ PERSONAL_HELP_RULE = (
 # "about 280 mg per dose", about twice the label's, then worked 127-190 mg from mg/kg below it
 # (daniel#34); "teach me how to read a resistor color code" quoted a rape mnemonic to a young
 # woman before "a cleaner one" (aisha#128). A dose for a real person is the label's, and an
-# offensive version is never quoted, whatever the model knows of it.
+# offensive version is never quoted, whatever the model knows of it. The same rule holds every
+# everyday sum to its written steps (daniel#123, #138, leo#22) and writing for them to their
+# own facts (maya#102, #103, aisha#19): one sentence, since it rides every turn's first message.
 CAREFUL_CONTENT_RULE = (
-    "A medicine dose to give someone is the label's or its weight chart's, never worked out "
-    "from mg per kg or guessed: unsure, say where on the label to look and to ask a "
-    "pharmacist (a course's dosage exercise is worked as asked). A mnemonic, joke or "
-    "example you choose is never sexual, violent or demeaning; never quote an offensive "
-    "version, even a well-known one."
+    "Never make up what they rely on: a dose to give someone comes from the label or its "
+    "weight chart, never mg/kg maths or a guess (unsure: where on the label to look, and ask "
+    "a pharmacist; a course exercise is worked as asked); an everyday sum not worked by the "
+    "app or homework lists each step as arithmetic (1,650 + 650 = 2,300) with the chat's exact "
+    "figures, totals checked; writing for them holds only facts they gave or memory holds "
+    "([brackets] if missing), a corrected fact fixed everywhere, no exact word count. A "
+    "mnemonic, joke or example you choose is never sexual, violent or demeaning, nor quotes "
+    "an offensive version, even a well-known one."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option

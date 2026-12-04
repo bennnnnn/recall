@@ -684,19 +684,33 @@ def test_only_a_voice_a_reply_model_has_can_be_saved() -> None:
 
 
 @pytest.mark.asyncio
-async def test_a_kokoro_clip_of_several_sentences_plays_whole_on_an_iphone() -> None:
-    """Kokoro joins one MP3 per sentence; an iPhone stopped at the first one's Xing header."""
+async def test_a_kokoro_clip_of_several_sentences_plays_whole_at_its_own_length() -> None:
+    """Kokoro joins one MP3 per sentence; an iPhone stopped at the first one's Xing header, and
+    with no header an Android phone played the clip ~6x too long (mostly silence)."""
     from pathlib import Path
 
     joined = (Path(__file__).parents[2] / "gateways/fixtures/kokoro_two_sentences.mp3").read_bytes()
     assert joined.count(b"Xing") == 2
     openrouter = _client(_response(joined, "audio/mpeg"))
+    from app.core.blocking import run_blocking
+
+    pools: list[str] = []
+
+    async def off_the_loop(kind: Any, fn: Any, *args: Any) -> Any:
+        pools.append(kind)
+        return await run_blocking(kind, fn, *args)
+
     with (
         patch(_OPENROUTER, return_value=openrouter),
         patch(_OPENAI, return_value=_client(_response(b"x", "audio/mpeg"))),
+        patch("app.gateways.openrouter_speech_gateway.run_blocking", off_the_loop),
     ):
         result = await synthesize_speech(_keys(), SPANISH, reply_voice="af_bella")
+    # The rewrite reads every byte for its checksums: never on the event loop.
+    assert pools == ["audio"]
     assert result is not None
     audio, content_type = result
     assert content_type == "audio/mpeg"
-    assert b"Xing" not in audio and len(audio) > len(joined) - 1000
+    # One header, counting the whole stream: the first sentence's said only its own frames.
+    assert audio.count(b"Xing") == 1 and len(audio) > len(joined) - 1000
+    assert int.from_bytes(audio[25:29], "big") == len(audio)
