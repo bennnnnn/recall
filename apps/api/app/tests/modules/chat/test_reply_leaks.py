@@ -56,6 +56,12 @@ def test_a_role_tag_ends_the_reply_and_its_notes_and_second_copy_go() -> None:
             "Show it a pair first:\n<user>What's 2+2?</user>\n<assistant>It's 4!\n</assistant>\n"
             "Then add two more pairs.",
         ),
+        # Review of #2789: a developer pair in prose, its own opener before the close.
+        (
+            "how should I set up my chatbot's rules?",
+            "Wrap your rules like this:\n<developer>\nYou are a terse tutor.\n</developer>\n"
+            "Then add the user message.",
+        ),
         # A prompt's own system tags in prose.
         (
             "how should I structure a prompt for my study bot?",
@@ -106,6 +112,9 @@ async def _tokens(parts: list[str]) -> AsyncIterator[str]:
         # Review of #2789: the gateway hands the tag over in two pieces.
         ["The time is 32 s.\n</ass", "istant>\nWait developer specifically", " more"],
         ["The time is 32 s.<|i", "m_end|>\nWait the user asked", " more"],
+        # Review of #2789: the turn end shares a piece with the reply's last words.
+        ["The time is", " 32 s.\n</assistant>\nWait developer specifically", " more"],
+        ["The time is", " 32 s.<|im_end|>\nWait the user asked", " more"],
     ],
 )
 async def test_the_stream_ends_where_the_saved_reply_is_cut(parts: list[str]) -> None:
@@ -152,6 +161,9 @@ def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
         "The system states at the start and end of each cycle are equal.",
         "If the developer wants stable references, pin the version.",
         "The developer explicitly has to pass the token in the header.",
+        # Review of #2789: a system of equations.
+        "Let me re-read the system: 2x + y = 5 and x - y = 1.",
+        "Let me re-read the system of equations to be sure.",
         "Looking at that card again, I made a mistake: 9.81 × 0.5279 = 5.18.",
     ],
 )

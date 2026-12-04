@@ -13,7 +13,10 @@ block", "BEGIN UNTRUSTED CONTENT"), or a word that also has an everyday meaning
 this user's chat with Recall ("this conversation", "what you've told me", "your … on
 file"; not a bare "your name" or "about you", which an answer about a CMS or an LLM
 uses). The sentence after it goes too when it points back ("It names a different
-person…"). Never inside a code fence, an inline code span, a table, a heading or a
+person…"). A third kind goes as well: the model speaking of its own instructions in the
+first person ("I must follow this instruction", "let me re-read the system prompt", "my
+instructions say"; STEM round, 2026-12-03), unless the user spoke of prompts, instructions
+or a developer. Never inside a code fence, an inline code span, a table, a heading or a
 quote, never the whole reply, and never on a turn whose recent messages name these
 parts or prompt writing, or whose message asks about language models or Recall's memory.
 """
@@ -95,8 +98,9 @@ _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re
 _OWN_INSTRUCTIONS = re.compile(
     r"\bI\s+(?:must|have\s+to|need\s+to|am\s+(?:told|instructed)\s+to)\s+"
     r"(?:follow|obey)\s+(?:this|these|my)\s+(?:prompt(?:'s)?\s+)?instructions?\b"
-    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the|my)\s+(?:prompt(?:'s)?|system)\s*"
-    r"(?:instructions?|message|prompt)?\b"
+    # The system prompt by name, never a bare "system" (of equations; review of #2789).
+    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the|my)\s+"
+    r"(?:prompt(?:'s)?(?:\s+instructions?)?|system\s+(?:prompt|message|instructions?))\b"
     r"|\bmy\s+(?:instructions|system\s+prompt)\s+(?:say|says|state|states|tell|told)\b"
     # Its own note's shape, a bare "developer" opening the sentence: "The developer
     # explicitly has to pass the token" is someone's job (review of #2789).

@@ -47,8 +47,7 @@ _TURN_END = re.compile(
 # own turn opening its line, and never after an "<assistant>" the reply wrote itself: a
 # few-shot pair in prose ("<user>What's 2+2?</user> <assistant>It's 4!</assistant>") and a
 # prompt's "<system>…</system>" are text (review of #2789). It is a cut, never stripped.
-_ROLE_END = re.compile(r"(?<![^\n])[ \t]*</(?:assistant|developer)>")
-_ROLE_OPENER = "<assistant>"
+_ROLE_END = re.compile(r"(?<![^\n])[ \t]*</(?P<role>assistant|developer)>")
 # A message about chat templates, whose reply may write the tokens on purpose.
 _TEMPLATE_TALK = re.compile(r"<\||\|>|\btokens?\b|\btemplates?\b|chatml|tokeni[sz]", re.IGNORECASE)
 # A message about markup, whose reply may write a role tag on purpose: it spares the role tag
@@ -122,19 +121,21 @@ def _cut_at_turn_end(text: str, *, roles: bool = True) -> str:
     return text
 
 
-def _turn_ends(text: str, start: int, *, roles: bool) -> list[tuple[int, bool]]:
-    """Where a turn may end in ``text`` from ``start``, in order, each with whether it is a
-    role tag."""
-    ends = [(found.start(), False) for found in _TURN_END.finditer(text, start)]
+def _turn_ends(text: str, start: int, *, roles: bool) -> list[tuple[int, str]]:
+    """Where a turn may end in ``text`` from ``start``, in order, each with the role a role
+    tag closes ("" for a token)."""
+    ends = [(found.start(), "") for found in _TURN_END.finditer(text, start)]
     if roles:
-        ends += [(found.start(), True) for found in _ROLE_END.finditer(text, start)]
+        ends += [(found.start(), found["role"]) for found in _ROLE_END.finditer(text, start)]
     return sorted(ends)
 
 
-def _ends_the_turn(text: str, at: int, *, role: bool) -> bool:
-    """A turn end at ``at`` follows some reply, and a role tag no opener the reply wrote."""
+def _ends_the_turn(text: str, at: int, *, role: str) -> bool:
+    """A turn end at ``at`` follows some reply, and a role tag closes no opener of its own
+    role the reply wrote: "<developer>…</developer>" in an answer about prompting is text
+    (review of #2789)."""
     before = text[:at]
-    return bool(CONTROL_TOKEN.sub("", before).strip()) and not (role and _ROLE_OPENER in before)
+    return bool(CONTROL_TOKEN.sub("", before).strip()) and not (role and f"<{role}>" in before)
 
 
 def drop_control_tokens(text: str) -> str:
@@ -169,7 +170,12 @@ async def until_control_run(
     text, sent = "", 0
     async for token in tokens:
         text += token
-        if _stops(text, max(0, len(text) - len(token) - 200), unasked=unasked, roles=roles):
+        stop = _stops(text, max(0, len(text) - len(token) - 200), unasked=unasked, roles=roles)
+        if stop is not None:
+            # The reply's words before a turn end in this piece are the reply's (review of
+            # #2789: " 32 s.\n</assistant>" in one piece lost "32 s.").
+            if unasked and stop > sent:
+                yield text[sent:stop]
             return
         if not unasked:
             sent = len(text)
@@ -185,16 +191,17 @@ async def until_control_run(
         yield text[sent:]
 
 
-def _stops(text: str, start: int, *, unasked: bool, roles: bool) -> bool:
-    """A run, or (``unasked``) a turn end after some reply, outside code from ``start``."""
+def _stops(text: str, start: int, *, unasked: bool, roles: bool) -> int | None:
+    """Where the stream stops: the first run, or (``unasked``) turn end after some reply,
+    outside code from ``start``; None when there is none."""
 
     def in_code(at: int) -> bool:
         return _in_open_fence(text[:at]) or _in_inline_code(text, at)
 
-    if any(not in_code(run.start()) for run in _RUN.finditer(text, start)):
-        return True
+    runs = [run.start() for run in _RUN.finditer(text, start) if not in_code(run.start())]
     ends = _turn_ends(text, start, roles=roles) if unasked else []
-    return any(not in_code(at) and _ends_the_turn(text, at, role=role) for at, role in ends)
+    turns = [at for at, role in ends if not in_code(at) and _ends_the_turn(text, at, role=role)]
+    return min([*runs, *turns], default=None)
 
 
 def _in_open_fence(text: str) -> bool:
