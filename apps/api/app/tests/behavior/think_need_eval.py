@@ -6,9 +6,10 @@ an OpenRouter key in the environment, and nothing else (no database).
     python -m app.tests.behavior.think_need_eval rules
     python -m app.tests.behavior.think_need_eval read --runs 3
 
-Every turn of ``think_need_corpus.json`` is labelled ``think`` (several dependent steps or
-parts, a word problem to set up, a proof, a trade-off, code to write or debug, a logic
-puzzle) or not (chat, simple facts, how-to, writing, a one-step calculation, a line the
+Every turn of ``think_need_corpus.json`` is labelled ``think`` (laws that feed each other,
+equations solved together, a word problem to set up, a proof, a trade-off, code to write or
+debug, a logic puzzle) or not (an easy textbook problem however many parts it has, owner
+2026-12-03; chat, simple facts, how-to, writing, a one-step calculation, a line the
 server's solver checks). ``rules`` asks the word rules the turn falls back on
 (``thinking_level`` with no read); ``read`` asks the turn's read (``chat.decision.turn_decision``,
 its ``think``). Each prints recall on the think set, false thinking on the rest (and the
@@ -72,6 +73,20 @@ def rules_think(turn: ThinkTurn) -> bool:
     return thinking_level(turn.prompt, prior_user=prior_user, settings=Settings()) == "hard"
 
 
+def _thinks(read: Any) -> bool:
+    """Whether the turn thinks, as live decides it (``model_routing.decided.decided_level``):
+    a maths, physics or chemistry turn only at effort high, whichever read answered (the text
+    read's own ``think`` reads several parts as thinking; review of #2792); any other by
+    ``think``."""
+    from app.modules.chat.decision.decider_read import READ_SUBJECTS
+
+    if read is None:
+        return False
+    if read.subject in READ_SUBJECTS:
+        return getattr(read, "effort", None) == "high"
+    return bool(read.think)
+
+
 @dataclass
 class Outcome:
     turn: ThinkTurn
@@ -103,7 +118,7 @@ async def measure_read(turns: list[ThinkTurn], runs: int) -> tuple[list[Outcome]
             outcome.seconds.append(time.monotonic() - started)
             outcome.unread += read is None
             outcome.answered.append(read is not None)
-            outcome.thought.append(bool(read is not None and read.think))
+            outcome.thought.append(_thinks(read))
 
     def meter(alias: str, response: object) -> None:
         # A measurement is not the product's spend: priced here, never counted.
