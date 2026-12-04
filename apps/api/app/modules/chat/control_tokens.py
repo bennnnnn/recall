@@ -56,10 +56,10 @@ _MARKUP_TALK = re.compile(r"<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b", 
 # The start of a token still streaming at the end of the text ("</ass", "<|i"): held back
 # until the next piece says whether it is one (review of #2789: the gateway hands a tag over
 # in two pieces, and the first was shown and saved).
-# A role opener whose role word has not come yet ("<|im_start|>", then "user") waits too.
+# A role opener whose role word has not come in whole ("<|im_start|>us", then "er") waits too.
 _PARTIAL = re.compile(
     rf"<(?:[/|]?[\w|]{{0,30}}|{_BAR}[^{_BAR}>\n]{{0,40}}{_BAR}?)\Z"
-    r"|<\|(?:im_start|start_header_id)\|>\s*\Z"
+    r"|<\|(?:im_start|start_header_id)\|>\s*[a-z]{0,8}\Z"
 )
 
 
@@ -203,9 +203,15 @@ def _stops(text: str, start: int, *, unasked: bool, roles: bool) -> int | None:
     def in_code(at: int) -> bool:
         return _in_open_fence(text[:at]) or _in_inline_code(text, at)
 
+    def quoted(at: int) -> bool:
+        # A turn end is read as the saved cut reads it: a closed span or a fence is code, a
+        # stray backtick ("Press Ctrl+` to open it") is none (review of #2789).
+        spans = _INLINE_CODE.finditer(text)
+        return _in_open_fence(text[:at]) or any(span.start() <= at < span.end() for span in spans)
+
     runs = [run.start() for run in _RUN.finditer(text, start) if not in_code(run.start())]
     ends = _turn_ends(text, start, roles=roles) if unasked else []
-    turns = [at for at, role in ends if not in_code(at) and _ends_the_turn(text, at, role=role)]
+    turns = [at for at, role in ends if not quoted(at) and _ends_the_turn(text, at, role=role)]
     return min([*runs, *turns], default=None)
 
 

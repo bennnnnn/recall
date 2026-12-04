@@ -156,6 +156,8 @@ async def test_the_stream_runs_on_when_the_message_asks_about_markup(asked: str)
         ["The time is 32 s.<\uff5cend\u2581of\u2581sentence\uff5c", ">\nWait notes"],
         # A role opener whose role word comes in the next piece.
         ["The time is 32 s.\n<|im_start|>", "user\nWhat else"],
+        # Review of #2789: and one whose role word is split too.
+        ["The time is 32 s.\n<|im_start|>us", "er\nWhat else"],
     ],
 )
 async def test_a_split_turn_end_is_held_back_until_it_is_whole(parts: list[str]) -> None:
@@ -200,3 +202,11 @@ def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
     """Review of #2789: none of these is the model speaking of its own instructions."""
     reply = f"Here's the answer.\n\n{sentence}\n\nGood luck."
     assert drop_prompt_leaks(reply, "can you help with this?") == reply
+
+
+async def test_a_stray_backtick_is_no_code_to_the_stream() -> None:
+    """Review of #2789: the saved cut reads a stray backtick as no code; so does the stream."""
+    parts = ["Press Ctrl+` to open it.", "<|im_end|>\nWait notes", " more"]
+    seen = "".join([token async for token in until_control_run(_tokens(parts), _TRAIN)])
+    assert seen == "Press Ctrl+` to open it."
+    assert strip_control_tokens("".join(parts), _TRAIN) == seen
