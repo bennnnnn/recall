@@ -25,9 +25,11 @@ from app.modules.turn_reading.answer_form import orders_the_answer
 
 _MAX_TEXT = 2000
 # A LaTeX command is one token of maths: "\\leq", "\\frac", "\\in".
-_TOKEN = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|[^\W\d_]+|\S")
+_TOKEN = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|[^\W\d_]+(?:['\u2019][^\W\d_]+)*|\S")
 # A run with one of these is the equation, an inequality or a condition on the unknown
 # ("x in R", written with its set sign), never an ask about it.
+# The pieces a value is made of: numbers, letters, functions, a root sign.
+_PIECES = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|[^\W\d_]+|√")
 _STATEMENT = re.compile(r"[=<>≤≥≠∈]|\\(?:le|leq|ge|geq|lt|gt|ne|neq|in|approx|mathbb)(?![A-Za-z])")
 _CLAUSE_ENDS = frozenset(".,;:?!¿¡")
 # The function names maths is written with.
@@ -36,6 +38,16 @@ _FUNCTIONS = frozenset("sin cos tan cot sec csc ln log sqrt exp abs pi".split())
 _SOLUTION_WORDS = frozenset(
     """
     answer answers result results root roots solution solutions zero zeros zeroes value values
+    it
+    """.split()
+)
+# What may be asked of a solution beyond itself, besides a value written in maths: its
+# operations and properties ("the square of x", "double x", "x in base 2", "is x even?").
+# A closed class, the maths' own words, never the ways of asking.
+_OF_THE_SOLUTION = frozenset(
+    """
+    square squared cube cubed double twice triple half times plus minus divided power base
+    even odd prime integer whole reciprocal inverse sum product difference sign
     """.split()
 )
 # The words of an ask for the solution: "find all real x such that", "what are the roots of",
@@ -43,6 +55,7 @@ _SOLUTION_WORDS = frozenset(
 _ASKING = frozenset(
     """
     solve find what s is are calculate compute determine work out give state evaluate get
+    what's whats
     tell me the a an of for and if when where given that then also now please pls in to
     its their all both this these real such number numbers final or
     """.split()
@@ -62,8 +75,8 @@ def _mathy(token: str, names: set[str], depth: int) -> bool:
     "ax"), a function, a sign, or punctuation inside brackets ("f(x,2)")."""
     if token[0].isdigit() or token[0] == "\\" or token.lower() in _FUNCTIONS:
         return True
-    if token.isalpha():
-        return len(token) == 1 or set(token.lower()) <= names
+    if token[0].isalpha():  # a word, "what's" with its apostrophe
+        return token.isalpha() and (len(token) == 1 or set(token.lower()) <= names)
     return depth > 0 or token not in _CLAUSE_ENDS
 
 
@@ -127,7 +140,7 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
             continue
         if said.made or (said.named and said.picked):
             return True
-        if index > asked_at and (said.asked_side or (said.named and said.more)):
+        if index > asked_at and (said.asked_side or (said.named and said.property)):
             return True
     return False
 
@@ -153,6 +166,7 @@ class _Said:
     more: bool = False  # it says a word or a number beyond an ask
     made: bool = False  # it asks a value made from the unknowns: "x^2", "x^2 = ?"
     picked: bool = False  # it picks one solution by order: "the larger root"
+    property: bool = False  # it names an operation or property: "the square of", "even"
     asked_side: bool = False  # it asks a side of the equation: "Find x - y."
 
 
@@ -179,14 +193,17 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
                 said.named = True
             elif _compact(run.text) in sides:
                 restated = True
-            elif letters & names:
+            elif letters & names and len(_PIECES.findall(run.text)) > 1:
                 said.named = said.made = True  # "x^2", "2x + 1", "xy": a value made from them
+            elif letters & names:
+                said.named = True  # "x -" of "x-ray": a letter, no value made
             else:
                 said.more = True  # a number: "in base 2", "greater than 2.5"
         elif word in _SOLUTION_WORDS:
             said.named = True
         else:
             said.picked = said.picked or word in _PICKING
+            said.property = said.property or word in _OF_THE_SOLUTION
             said.more = said.more or word not in _ASKING
     words = {run.text.lower() for run in clause}
     said.asked_side = restated and bool(words & _ASKS_A_VALUE)

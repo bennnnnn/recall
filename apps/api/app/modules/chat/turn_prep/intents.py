@@ -105,7 +105,7 @@ def _continues_solve(
     A physics solve reads its asked quantity from the whole question; a maths command
     ("graph y = x^2") is its own request."""
     body = request_body(clause.text)
-    joined = ". " if clause.cut >= Cut.SENTENCE else " "
+    joined = ". " if clause.cut >= Cut.AND else " "
     if last_kind == "solve" and kind == "ask" and _asks_of_its_unknowns(body, last.text, joined):
         return True
     return (

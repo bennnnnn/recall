@@ -149,3 +149,50 @@ async def test_the_correction_line_names_no_internal_check() -> None:
     out = validate_math_fences("So $x = 7$.\n\n**Answer**\n\n$x = 7$", verified=verified)
     assert "verified answer" not in out
     assert f"```answer\n{VERIFIED_ANSWER_MARKER}\nx = 6\n```" in out
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # Review of #2779 (Claude): a plain ask for the solution keeps its card.
+        ("Solve 2x+1=7. What does x equal?", "x = 3"),
+        ("Solve 2x+1=7. Box your final answer.", "x = 3"),
+        ("Solve 2x+1=7. My answer is 3, is that right?", "x = 3"),
+        ("Solve x^2-5x+6=0. What are the two values of x?", r"x = 2 \text{ or } x = 3"),
+        ("Solve 2x+1=7. Give x to 2 decimal places", "x = 3"),
+        ("what's x if 2x+1=7", "x = 3"),
+        # A radical's "square root of" is no equation's root: x = 25, never Newton's 5.
+        ("find x if the square root of x = 5", "x = 25"),
+    ],
+)
+async def test_a_plain_ask_for_the_solution_keeps_its_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Solve 2x+1=7 and find x squared",
+        "Solve 2x+1=7 and find the square of x",
+        "Solve 2x+1=7. Now square it.",
+        # "The root" of a degree past the count, or a double root Newton only nears.
+        "find the root of x^400 - 2 = 0",
+        "find the root of x^2-4x+4=0",
+    ],
+)
+async def test_an_and_clause_or_a_pronoun_asks_more(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (verified.display_answer or verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Solve 2x+1=7. What is the answer to 12*4?",
+        "Solve 2x+1=7. What does the x in x-ray stand for?",
+    ],
+)
+def test_another_question_stays_its_own_request(text: str) -> None:
+    assert plan_turn(text).multi

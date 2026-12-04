@@ -246,21 +246,34 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
     return var if var in letters else None
 
 
+# "The root of" an equation; a square, cube or nth root of a number is a radical
+# ("the square root of x = 5" asks x = 25, never Newton on x = 5).
+_EQUATION_ROOT = re.compile(
+    r"(?<!square )(?<!cube )(?<!fourth )(?<!fifth )(?<!nth )(?<!th )\broot of"
+)
+# Past this degree the real roots are not counted on a turn's time.
+_MAX_COUNTED_DEGREE = 20
+
+
 @declines(False)
 def _one_real_root(expr: str, variable: str) -> bool:
-    """``expr = 0`` is a polynomial with exactly one real root (any number of complex ones)."""
+    """``expr = 0`` is a polynomial with exactly one real root, simple (any number of
+    complex ones). A double root ("x^2 - 4x + 4") is "the root" but Newton reaches it only
+    near it (x ≈ 1.99902 for 2): it declines."""
     from sympy import Poly, Symbol
 
     from app.modules.math.solve.parse import parse_expression
 
     symbol = Symbol(variable)
-    poly = Poly(parse_expression(expr, [variable]).subs(Symbol(variable), symbol), symbol)
-    return len(set(poly.real_roots())) == 1
+    poly = Poly(parse_expression(expr, [variable]), symbol)
+    if poly.degree() > _MAX_COUNTED_DEGREE:
+        return False
+    return len(poly.real_roots()) == 1
 
 
 def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
-    if not ("newton" in lower or "numerically" in lower or "root of" in lower):
+    if not ("newton" in lower or "numerically" in lower or _EQUATION_ROOT.search(lower)):
         return None
     # Deferred: direct_newton loads direct_calculus, which loads extract, which loads this.
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
