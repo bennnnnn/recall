@@ -65,6 +65,15 @@ def _shifted_argument(expr: Any, variable: Any) -> bool:
     return any(call.args[0].subs(variable, 0) != 0 for call in expr.atoms(TrigonometricFunction))
 
 
+def _unsure(
+    intent: MathIntent, solved: Any, ends: tuple[Any, Any], expr: Any, variable: Any
+) -> bool:
+    """A solution set the reading cannot vouch for: an end guessed, or a degree argument
+    the solver reads in radians."""
+    degrees = intent.school_op == "bounded_degree_equation"
+    return _guessed_end(intent, solved, ends) or (degrees and _shifted_argument(expr, variable))
+
+
 def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool:
     """ "Between 0 and 360" leaves open whether 0 and 360 are in: a solution at an end of an
     interval said in words is the student's to say, not the server's to guess."""
@@ -122,10 +131,8 @@ def bounded_equation_block(
         left_open=intent.comparator == "<",
         right_open=intent.comparator_upper == "<",
     )
-    if degrees and _shifted_argument(lhs - rhs, variable):
-        return None
     solved = solutions_in(lhs - rhs, variable, domain)
-    if solved is None or _guessed_end(intent, solved, (low, high)):
+    if solved is None or _unsure(intent, solved, (low, high), lhs - rhs, variable):
         return None
     radian_values = sorted(solved, key=lambda value: float(value))
     display_values = (
