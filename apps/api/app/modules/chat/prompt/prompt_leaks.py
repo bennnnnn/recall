@@ -98,8 +98,11 @@ _OWN_INSTRUCTIONS = re.compile(
     r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the|my)\s+(?:prompt(?:'s)?|system)\s*"
     r"(?:instructions?|message|prompt)?\b"
     r"|\bmy\s+(?:instructions|system\s+prompt)\s+(?:say|says|state|states|tell|told)\b"
-    r"|\bdeveloper\s+(?:specifically|explicitly)\b",
-    re.IGNORECASE,
+    # Its own note's shape, a bare "developer" opening the sentence: "The developer
+    # explicitly has to pass the token" is someone's job (review of #2789).
+    r"|(?:^|(?<=[.!?]\s))[*_\s]*(?:(?:wait|hmm|ok|so|but)\W+)?developer\s+"
+    r"(?:specifically|explicitly)\b",
+    re.IGNORECASE | re.MULTILINE,
 )
 # The user's own words about prompts or instructions: a reply may speak of them then.
 _ASKED_ABOUT_INSTRUCTIONS = re.compile(

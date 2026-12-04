@@ -135,6 +135,7 @@ def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
         "The instructions say to round to 2 decimal places, so the answer is 3.14.",
         "The system states at the start and end of each cycle are equal.",
         "If the developer wants stable references, pin the version.",
+        "The developer explicitly has to pass the token in the header.",
         "Looking at that card again, I made a mistake: 9.81 × 0.5279 = 5.18.",
     ],
 )
