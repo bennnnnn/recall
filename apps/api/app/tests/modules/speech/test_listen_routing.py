@@ -692,11 +692,22 @@ async def test_a_kokoro_clip_of_several_sentences_plays_whole_at_its_own_length(
     joined = (Path(__file__).parents[2] / "gateways/fixtures/kokoro_two_sentences.mp3").read_bytes()
     assert joined.count(b"Xing") == 2
     openrouter = _client(_response(joined, "audio/mpeg"))
+    from app.core.blocking import run_blocking
+
+    pools: list[str] = []
+
+    async def off_the_loop(kind: Any, fn: Any, *args: Any) -> Any:
+        pools.append(kind)
+        return await run_blocking(kind, fn, *args)
+
     with (
         patch(_OPENROUTER, return_value=openrouter),
         patch(_OPENAI, return_value=_client(_response(b"x", "audio/mpeg"))),
+        patch("app.gateways.openrouter_speech_gateway.run_blocking", off_the_loop),
     ):
         result = await synthesize_speech(_keys(), SPANISH, reply_voice="af_bella")
+    # The rewrite reads every byte for its checksums: never on the event loop.
+    assert pools == ["audio"]
     assert result is not None
     audio, content_type = result
     assert content_type == "audio/mpeg"
