@@ -108,7 +108,7 @@ __all__ = [
 
 
 # Seams the chat turn uses to decide on a search and read prior turns.
-_MODULE_EXPORTS = ("detection", "subject")
+_MODULE_EXPORTS = ("subject",)
 
 
 def __getattr__(name: str) -> Any:
