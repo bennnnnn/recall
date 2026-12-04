@@ -491,7 +491,7 @@ async def _stream_round(
         tool_calls=reply_round.calls,
         require_tool=reply_round.require,
     )
-    guarded = until_control_run(llm_stream)
+    guarded = until_control_run(llm_stream, ctx.user_message_content or "")
     try:
         async for token in guarded:
             if should_cancel and should_cancel():
