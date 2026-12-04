@@ -9,13 +9,12 @@ import pytest
 
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.practice_offer import (
-    OFFERS,
-    ends_on_practice_offer,
     offer_practice,
     practises,
     taken_offer,
     with_practice_offer,
 )
+from app.modules.chat.practice_offer_line import OFFERS, ends_on_practice_offer
 
 _ANSWER = "**Answer**\n\n```answer\nverified: true\n24\\,\\mathrm{J}\n```"
 

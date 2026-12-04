@@ -118,7 +118,9 @@ def _ctx() -> Any:
     )
 
 
-async def _run(fake_stream: Any, outcome: TurnOutcome | None = None) -> AsyncMock:
+async def _run(
+    fake_stream: Any, outcome: TurnOutcome | None = None, shown: list[str] | None = None
+) -> AsyncMock:
     from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
     record = AsyncMock()
@@ -132,7 +134,7 @@ async def _run(fake_stream: Any, outcome: TurnOutcome | None = None) -> AsyncMoc
             patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )
         stack.enter_context(patch("app.repositories.users.get_by_id", AsyncMock(return_value=None)))
-        async for _ in stream_and_finalize(
+        async for piece in stream_and_finalize(
             offline_deps(),
             redis_mock(),
             Settings(max_output_tokens=100, mcp_tool_loop_enabled=False),
@@ -140,7 +142,8 @@ async def _run(fake_stream: Any, outcome: TurnOutcome | None = None) -> AsyncMoc
             should_cancel=None,
             outcome=outcome,
         ):
-            pass
+            if shown is not None:
+                shown.append(piece)
         if outcome.finalize_db_task is not None:
             await outcome.finalize_db_task
     return record
@@ -187,15 +190,38 @@ async def test_a_run_ends_the_reply_whole_and_closes_the_provider(
         finally:
             closed.append(True)
 
-    outcome = TurnOutcome()
-    record = await _run(fake_stream, outcome)
+    outcome, shown = TurnOutcome(), list[str]()
+    record = await _run(fake_stream, outcome, shown)
     assert outcome.completion != "interrupted"
-    assert outcome.final_content == "The time is 2e-8 s."
+    # The stream stops where the saved reply is cut, so the phone shows the reply whole and
+    # done carries no other text (review of #2789).
+    assert "".join(shown) == "The time is 2e-8 s." and outcome.final_content is None
     assert closed == [True]
     assert len(read) < 10
     # The model wrote a reply: a run is its health, not a failure.
     assert record.await_args is not None
     assert [s.success for s in record.await_args.args[1]] == [True]
+
+
+@pytest.mark.asyncio
+async def test_a_role_tag_ends_the_streamed_reply_where_the_saved_one_is_cut(
+    stream_offline_io: None,
+) -> None:
+    """Review of #2789: the stream path hands the user's message to the guard, so one
+    "</assistant>" (split in two, as the gateway hands it over) stops reading the model."""
+    read: list[int] = []
+
+    async def fake_stream(**kwargs: Any) -> Any:
+        yield "The time is 32 s.\n</ass"
+        yield "istant>\nWait developer specifically no text after"
+        for count in range(200):
+            read.append(count)
+            yield " notes"
+
+    outcome, shown = TurnOutcome(), list[str]()
+    await _run(fake_stream, outcome, shown)
+    assert "".join(shown).strip() == "The time is 32 s." and outcome.final_content is None
+    assert len(read) < 5
 
 
 @pytest.mark.asyncio

@@ -19,7 +19,9 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.core.readings import read_aside, reads_aside
-from app.modules.chat.practice_asked_for import unasked_cards, without_cards
+from app.modules.chat.answered_window import answered_window
+from app.modules.chat.practice_asked_for import unasked_cards
+from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
@@ -105,13 +107,10 @@ async def server_verdicts(
 
 def _earlier_replies(state: FinalizeState) -> list[str]:
     """The chat's earlier replies, but the one a regenerate redoes."""
-    backup = state.ctx.regenerate_backup
-    redoing = backup.message_id if backup is not None else None
     return [
         content
-        for message in state.ctx.recent_messages or []
+        for message in answered_window(state.ctx)
         if getattr(message, "role", None) == "assistant"
-        and (redoing is None or getattr(message, "id", None) != redoing)
         and isinstance(content := getattr(message, "content", None), str)
     ]
 

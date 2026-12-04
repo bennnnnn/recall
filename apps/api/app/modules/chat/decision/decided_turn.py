@@ -53,6 +53,7 @@ from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
@@ -200,7 +201,7 @@ async def _apply_the_read(
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
     # An answer to the question the last reply ended on, as text: its server key beside it.
-    await note_the_posed_key(ctx, settings, read, _answered_window(ctx))
+    await note_the_posed_key(ctx, settings, read, answered_window(ctx))
     # A request to see the problem works nothing out: its note asks for no working (review).
     if _replies_to_the_card(ctx, read) or shows_it(read) or practises(read):
         _without_worked_layout(ctx)
@@ -311,17 +312,6 @@ def _photo_at_stake(ctx: StreamContext) -> bool:
     return ctx.instant_reply is None and offers_photo_in(ctx.prompt_messages)
 
 
-def _answered_window(ctx: StreamContext) -> list[Any]:
-    """The window the message answers, as the read saw it: on a regenerate, without the reply
-    being redone (``RegenerateTurn.before_line``). Lesson 1's card, "b", then a regenerate of
-    Lesson 2: graded against Lesson 2's options, with Lesson 3 asked for (review of #2456)."""
-    recent = list(ctx.recent_messages or [])
-    backup = ctx.regenerate_backup
-    if backup is None:
-        return recent
-    return [message for message in recent if getattr(message, "id", None) != backup.message_id]
-
-
 def _reads_the_cards(ctx: StreamContext) -> bool:
     """The last reply ended on practice cards or a lesson: the read says which option the
     message gives, which the server grades, and whether it goes on, which the lesson follows.
@@ -329,7 +319,7 @@ def _reads_the_cards(ctx: StreamContext) -> bool:
     2026-11-14); late past the reply's wait, the system prompt's lesson steps stand."""
     if ctx.instant_reply is not None:
         return False
-    recent = _answered_window(ctx)
+    recent = answered_window(ctx)
     return bool(last_reply_cards(recent)) or active_lesson_step(recent) is not None
 
 
@@ -506,7 +496,7 @@ def _goes_on_with_the_lesson(
     wrong?"), gets a note to do that instead: "the first one", after "Want to try a harder
     one, or move on to ions?", was graded "Correct!" and Lesson 2 followed (review,
     2026-11-14). An answer whose card is asked about first starts nothing."""
-    recent = _answered_window(ctx)
+    recent = answered_window(ctx)
     number = active_lesson_step(recent)
     # "Let's start with lesson 1", the lesson just above, is pointed to (``lesson_again``).
     if number is None or unplaced:
@@ -544,7 +534,7 @@ def _answered(ctx: StreamContext, read: TurnDecision) -> list[tuple[PracticeCard
     if read.answers is not True:
         return []
     message = ctx.user_message_content or ""
-    cards = last_reply_cards(_answered_window(ctx))
+    cards = last_reply_cards(answered_window(ctx))
     return [
         (card, pick if (said := card.option_said(message)) is None else option_letter(said).lower())
         for card, pick in zip(cards, read.card_picks or [], strict=False)
@@ -560,7 +550,7 @@ def _replies_to_the_card(ctx: StreamContext, read: TurnDecision) -> bool:
     return (
         read.answers is False
         and read.follow in ("answer", "pick")
-        and bool(last_reply_cards(_answered_window(ctx)))
+        and bool(last_reply_cards(answered_window(ctx)))
     )
 
 
@@ -657,7 +647,7 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
 
 def _last_reply_draft(ctx: StreamContext) -> str | None:
     """The fence of the last draft in the reply before the message, when it holds one."""
-    for message in reversed(_answered_window(ctx)):
+    for message in reversed(answered_window(ctx)):
         if getattr(message, "role", None) == "assistant":
             fences = draft_langs(getattr(message, "content", None))
             return fences[-1] if fences else None
