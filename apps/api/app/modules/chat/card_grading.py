@@ -1,0 +1,138 @@
+"""An answer to a practice card graded against the server's own solve of its question; the
+card's key, when nothing confirms it, only as the card's claim.
+
+The STEM chat (2026-12-03/04): a card keyed 5.35 m/s² for a block sliding down a 40° slope
+with μk = 0.15 (5.18 is right) was answered "for the exercise i get 5.18 m/s², 9.81 x 0.5279.
+thats not one of the options". Told "the right answer is 5.35 m/s²", the reply worked 5.18 out
+itself, then wrote "I must follow this instruction" and graded the learner wrong (p-a#33).
+Right answers were marked wrong four more times (p-a#10, #59, #78, #92; m-a#42).
+
+So each card the message answers is solved by the checked solvers, as it was when it was shown
+(``quiz_check``), for at most ``_WAIT_SECONDS``:
+
+- the server's option is the key: the verdict is the app's, said as checked;
+- the server's option is another: the answer is graded against the server's option, and the
+  card's key named wrong (a lesson's retry follows the server's option too);
+- the server finds no option right: the reply is told so and works the question out;
+- the server has no word, or the card stands against it on its own working (the finalize
+  pass keeps such a card: two readings, ``quiz_hold.judged``): the key is given as what the
+  card was keyed to, never as the truth, and the reply works the question out and judges the
+  answer, and any working, on its merits; a lesson's card is judged so too, never retried on
+  that key.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from typing import TYPE_CHECKING, Any
+
+from app.modules.chat.decision.decider_read import OTHER_ANSWER
+from app.modules.chat.quiz_cards import PracticeCard
+from app.modules.chat.quiz_check import server_verdicts
+from app.modules.chat.quiz_hold import judged
+from app.modules.chat.quiz_values import Verdict
+
+if TYPE_CHECKING:
+    from app.core.config import Settings
+
+logger = logging.getLogger(__name__)
+
+# The longest the turn waits for the server's solves before the reply begins.
+_WAIT_SECONDS = 2.0
+# An option's words, cut to this many characters in a verdict.
+OPTION_CHARS = 120
+
+
+@dataclass(frozen=True)
+class AnsweredCard:
+    """A card the message answers, the option the read says it gives, and the server's word
+    on the card (None when it has none)."""
+
+    card: PracticeCard
+    pick: str
+    server: Verdict | None = None
+
+    @property
+    def checked(self) -> bool:
+        """The server confirms the card's key."""
+        return self.server is not None and self.server.right == self.card.answer
+
+    @property
+    def keyed(self) -> PracticeCard:
+        """The card keyed to the server's option, when the server names one."""
+        right = self.server.right if self.server is not None else None
+        if right is None or right == self.card.answer:
+            return self.card
+        return replace(self.card, answer=right)
+
+
+def _as_card(card: PracticeCard) -> dict[str, Any]:
+    return {
+        "question": card.question,
+        "options": list(card.options),
+        "answer": card.answer,
+        "code": card.code,
+        "explanation": card.explanation,
+    }
+
+
+def _standing(card: PracticeCard, found: Verdict | None) -> Verdict | None:
+    """The server's word as grading takes it: none where the card stands on its own working
+    against it (the server's value is never stamped over working it contradicts)."""
+    if found is None or found.right == card.answer:
+        return found
+    kept = judged(_as_card(card), found)
+    return None if kept is not None and kept.get("answer") == card.answer else found
+
+
+async def answered_cards(
+    answered: Sequence[tuple[PracticeCard, str]], settings: Settings
+) -> list[AnsweredCard]:
+    """Each answered card with the server's word on it."""
+    if not answered or not settings.quiz_check_enabled:
+        return [AnsweredCard(card, pick) for card, pick in answered]
+    wait = min(settings.quiz_check_wait_seconds, _WAIT_SECONDS)
+    quick = settings.model_copy(update={"quiz_check_wait_seconds": wait})
+    try:
+        verdicts = await server_verdicts([_as_card(card) for card, _ in answered], quick)
+    except Exception as exc:  # a key is a help: with none, the reply judges on the merits
+        logger.info("card grading: not solved (%s)", type(exc).__name__)
+        verdicts = [None] * len(answered)
+    return [
+        AnsweredCard(card, pick, _standing(card, found))
+        for (card, pick), found in zip(answered, verdicts, strict=True)
+    ]
+
+
+def verdict_line(item: AnsweredCard) -> str | None:
+    """One answer's grade in words the reply may repeat as they stand, or None for a card
+    with no right option named. An option goes by its words: the phone shows no letters.
+    Each line says whose answer it grades."""
+    card, pick, server = item.card, item.pick, item.server
+    if card.right is None or card.answer is None:
+        return None
+    name = card.label or card.question[:60]
+    index = ord(pick[:1] or "?") - ord("a")
+    chosen = None
+    if pick != OTHER_ANSWER and 0 <= index < len(card.options):
+        chosen = card.options[index][:OPTION_CHARS]
+    key = card.right[:OPTION_CHARS]
+    if server is None:
+        given = "is none of the options" if chosen is None else f"picks {chosen}"
+        written = f"keyed to {key} when it was written; not worked out by the app"
+        return f"{name} ({written}): the answer {given}."
+    if server.right is None:
+        return (
+            f"{name}: the app worked this question out and none of the card's options is "
+            f"right, so the card's key, {key}, is wrong."
+        )
+    right = card.options[server.right][:OPTION_CHARS]
+    wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
+    if chosen is None:
+        none = "the answer given is none of the options"
+        return f"{name}: {none}; the right answer is {right}.{wrong_key}"
+    if index == server.right:
+        return f"{name}: the answer given, {chosen}, is right.{wrong_key}"
+    return f"{name}: the answer given, {chosen}, is wrong; the right answer is {right}.{wrong_key}"
