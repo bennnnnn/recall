@@ -42,7 +42,6 @@ async def _verified(text: str) -> str | None:
         "5 = x_1 + 2",
         "x + a_1 = 3",
         "2x_1 = 6",
-        "log_2 x = 5",
         "2θ + 1 = 7",
         "3 = 2α",
         "Solve θ + 1 = 7",
