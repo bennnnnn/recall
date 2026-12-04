@@ -146,6 +146,12 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         # A word before a bare "closed pipe" says more than the textbook's one closed end.
         ("a fully closed pipe", None),
         ("a completely closed tube", None),
+        ("a half open pipe", None),
+        ("a half open organ pipe", None),
+        ("a fully open pipe", None),
+        # At the start of the text.
+        ("closed pipe of length 0.6 m", 4.0),
+        ("open organ pipe, 0.6 m long", 2.0),
     ],
 )
 def test_the_ends_are_read_once(words: str, factor: float | None) -> None:

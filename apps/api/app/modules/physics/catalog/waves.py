@@ -17,22 +17,20 @@ from app.services.units import CELSIUS_OFFSET_K
 _PIPE = r"\b(?:pipes?|tubes?)\b"
 _STRUNG = r"\b(?:strings?|wires?)\b"
 _ROD = r"\b(?:rods?|bars?)\b"
+# A bare "closed pipe" or "open pipe" counts only at the start or right after an article or a
+# length: any other word before it ("fully closed", "half open", "closed-closed") says more
+# than the textbook's pipe, and gets no checked answer.
+_BARE = r"(?:^|(?:\b(?:a|an|the|one|this|that|each)|\d(?:\.\d+)?\s*(?:c?m|mm|metres?|meters?)?)\s+)"
 STANDING_ENDS: tuple[tuple[str, str, float], ...] = (
     # A quarter-wave resonator: odd harmonics only.
     (r"\bclosed at one end\b|\bopen at one end\b", _PIPE, 4.0),
     (r"\bclosed[-\u2013]open\b|\bopen[-\u2013]closed\b|\bstopped (?:pipe|tube)s?\b", _PIPE, 4.0),
-    # A textbook's bare "closed pipe" is closed at one end: only right after an article or a
-    # length, so a word before it ("fully closed", "closed-closed") is no such pipe.
-    (
-        r"(?:^|\b(?:a|an|the|one|this|that|each)|\d(?:\.\d+)?\s*(?:c?m|mm|metres?|meters?)?)"
-        r"\s+closed (?:organ )?(?:pipe|tube)s?\b",
-        _PIPE,
-        4.0,
-    ),
+    # A textbook's bare "closed pipe" is closed at one end.
+    (_BARE + r"closed (?:organ )?(?:pipe|tube)s?\b", _PIPE, 4.0),
     # A half-wave one.
     (
         r"\b(?:open|closed) at both ends\b|\bopen[-\u2013]open\b|\bclosed[-\u2013]closed\b"
-        r"|(?<![-\u2013])\bopen (?:organ )?(?:pipe|tube)s?\b",
+        r"|" + _BARE + r"open (?:organ )?(?:pipe|tube)s?\b",
         _PIPE,
         2.0,
     ),
