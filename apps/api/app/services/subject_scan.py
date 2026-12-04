@@ -172,3 +172,9 @@ async def read_scanned_problem(
         logger.warning("Scanner photo read failed; the photo goes as it is", exc_info=True)
         return content
     return with_confirmed_reading(content, reading)
+
+
+def scan_problem_unseen(content: str) -> bool:
+    """A scan whose problem the read cannot see: the scanner's caption over its photo, with
+    no confirmed reading. A draft typed beside it ("help") is no problem either."""
+    return is_scanner_camera_prompt(content) and confirmed_scan_reading(content) is None

@@ -75,7 +75,7 @@ def _cap_slim_memory_block(block: str) -> str:
 
 
 @dataclass
-class _PromptContextBlocks:
+class PromptContextBlocks:
     memory_block: str
     todos_section: str | None
     recent_all: list[Any]
@@ -226,7 +226,7 @@ def _memory_hints(memory_block: str) -> list[str]:
     ]
 
 
-async def _slim_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContextBlocks:
+async def _slim_blocks(reads: _ContextReads, chat: Chat | None) -> PromptContextBlocks:
     """A slim turn without memory: the recent window, and the history embed if asked."""
     if reads.history_rag:
         recent_all, history_rag_query_vec = await gather_or_cancel(
@@ -236,7 +236,7 @@ async def _slim_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContex
     else:
         recent_all = await reads.recent(pooled=False)
         history_rag_query_vec = None
-    return _PromptContextBlocks(
+    return PromptContextBlocks(
         memory_block="",
         todos_section=None,
         recent_all=recent_all,
@@ -246,7 +246,7 @@ async def _slim_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContex
     )
 
 
-async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContextBlocks:
+async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> PromptContextBlocks:
     """A slim turn that recalls: memory too, capped to whole facts."""
     recent_all, memory_block, history_rag_query_vec = await gather_or_cancel(
         reads.recent(pooled=False),
@@ -257,7 +257,7 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _Promp
     # block's own budget, not the slim one.
     whole = reads.memory_scope == "self" or reads.about_self or reads.memory_report.whole_store
     capped = memory_block if whole else _cap_slim_memory_block(memory_block)
-    return _PromptContextBlocks(
+    return PromptContextBlocks(
         memory_block=capped,
         todos_section=None,
         recent_all=recent_all,
@@ -269,7 +269,7 @@ async def _slim_memory_blocks(reads: _ContextReads, chat: Chat | None) -> _Promp
     )
 
 
-async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContextBlocks:
+async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> PromptContextBlocks:
     """A rich turn: memory, the schedule, the recent window, file excerpts and the
     history embed, each an independent read, gathered instead of awaited in turn."""
     (
@@ -286,7 +286,7 @@ async def _full_blocks(reads: _ContextReads, chat: Chat | None) -> _PromptContex
         reads.history_rag_embed(),
     )
     hints = _memory_hints(memory_block)
-    return _PromptContextBlocks(
+    return PromptContextBlocks(
         memory_block=memory_block,
         todos_section=todos_section,
         recent_all=recent_all,
@@ -314,7 +314,7 @@ async def _load_context_blocks(
     memory_scope: MemoryScope = "query",
     history_rag: bool = False,
     recent_messages: list[Any] | None = None,
-) -> _PromptContextBlocks:
+) -> PromptContextBlocks:
     """Load memory/todos/RAG + recent messages for the system prompt.
 
     A slim turn reads the recent window (and memory, when it recalls); a rich

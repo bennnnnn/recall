@@ -11,7 +11,7 @@ import pytest
 
 from app.core.config import Settings
 from app.models.orm import Chat, User
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.chat.turn_prep.context import build_stream_prompt_context
 from app.modules.chat.turn_prep.mode import _TurnMode
@@ -66,10 +66,10 @@ async def test_actual_c12_how_through_prepare_context_and_prompt_builder(overlap
         persisted_ids.append(message.id)
         return message
 
-    async def context_blocks(*_args: object, **kwargs: object) -> _PromptContextBlocks:
+    async def context_blocks(*_args: object, **kwargs: object) -> PromptContextBlocks:
         recent = kwargs["recent_messages"]
         assert recent is None or isinstance(recent, list)
-        return _PromptContextBlocks(
+        return PromptContextBlocks(
             memory_block="",
             todos_section=None,
             recent_all=list(recent) if recent is not None else list(history),
@@ -163,7 +163,7 @@ async def test_how_replays_code_owned_steps_instead_of_calling_the_llm(
         ),
         current,
     ]
-    blocks = _PromptContextBlocks(
+    blocks = PromptContextBlocks(
         memory_block="",
         todos_section=None,
         recent_all=history,

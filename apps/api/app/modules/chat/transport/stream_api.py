@@ -34,7 +34,7 @@ from app.modules.chat.transport.stream_events import (
     TURN_KEEPALIVE_SECONDS,
     StreamEndEvent,
     after_done_events,
-    await_finalize_commit,
+    await_settled_turn_event,
     build_duplicate_event,
     build_keepalive_event,
     build_reasoning_event,
@@ -43,11 +43,9 @@ from app.modules.chat.transport.stream_events import (
     build_token_event,
     clear_task_cancellation,
     finish_open_stream,
-    pop_finalize_tasks,
     restarting_payload,
     settle_after_transport,
     settle_when_done,
-    settled_turn_event,
     turn_error_payload,
 )
 from app.modules.chat.transport.stream_status import StreamReasoningFn, StreamStatusFn
@@ -202,6 +200,76 @@ def _queued_event(
     return build_token_event(text)
 
 
+class _SseTurn:
+    """One SSE turn's producer side: the reply streamed onto the queue its SSE lines read,
+    and the Stop that a client's leaving (``client_gone``) or a server shutdown runs."""
+
+    def __init__(
+        self,
+        outcome: TurnOutcome,
+        event_queue: _EventQueue,
+        cancel_event: asyncio.Event,
+        stop: SseStop | None,
+    ) -> None:
+        self.outcome = outcome
+        self.event_queue = event_queue
+        self.cancel_event = cancel_event
+        self.stop = stop
+        self.producer: asyncio.Task[None] | None = None
+        self.producer_cancelled = False
+        self.on_status = _queued_status(event_queue)
+
+    async def on_reasoning(self, chunk: str) -> None:
+        """The model's reasoning, queued as the SSE lines read it."""
+        await self.event_queue.put(("reasoning", chunk, None, None))
+
+    def should_cancel(self) -> bool:
+        """Whether the user's Stop (or a shutdown) asked the turn to end."""
+        return self.cancel_event.is_set()
+
+    async def produce_tokens(self, stream_factory: _TokenStream) -> None:
+        """Run the turn's stream, each token onto the queue; None on it once it ends."""
+        stream = stream_factory(self.outcome, self.on_status, self.on_reasoning, self.should_cancel)
+        try:
+            async for token_text in stream:
+                if self.should_cancel():
+                    break
+                await self.event_queue.put(("token", token_text, None, None))
+        except asyncio.CancelledError:
+            # Cancel often lands in this task, not inside the generator.
+            # The generator is then parked at yield and would never save.
+            clear_task_cancellation()
+            self.cancel_event.set()
+        finally:
+            await finish_open_stream(stream)
+            with suppress(Exception):
+                await self.event_queue.put(None)
+
+    def cancel_producer_once(self) -> None:
+        """Cancel the producer once it is safe, and only once: a second cancel lands in the
+        partial reply's save."""
+        producer = self.producer
+        if self.producer_cancelled or producer is None or producer.done():
+            return
+        self.producer_cancelled = True
+        self.outcome.stop_when_safe(producer.cancel)
+
+    async def client_gone(self) -> None:
+        """The client left: a named stream stops only for its Stop (``sse_stop``), else it
+        finishes and saves; an unnamed one (``apps/web``) stops, as it always did."""
+        if self.stop is None:
+            self.stop_reply()
+        elif (asked := await self.stop.wait()) is not None:
+            self.outcome.client_shown_chars = asked.shown_chars
+            self.stop_reply()
+        await self.event_queue.put(None)
+
+    def stop_reply(self) -> None:
+        """The user's Stop (``client_gone``); a server shutdown runs the same one."""
+        self.cancel_event.set()
+        self.cancel_producer_once()
+
+
 async def _turn_sse_lines(
     *,
     chat_id: UUID,
@@ -214,7 +282,6 @@ async def _turn_sse_lines(
 ) -> AsyncGenerator[str]:
     outcome = TurnOutcome()
     event_queue = queue_factory()
-    producer_cancelled = False
     cancel_event = cancel_event or asyncio.Event()
     claim = await _claim_turn(claim_message)
     if isinstance(claim, str):
@@ -227,63 +294,15 @@ async def _turn_sse_lines(
         claim.settle_after(None, outcome)
         raise
 
-    on_status = _queued_status(event_queue)
-
-    async def on_reasoning(chunk: str) -> None:
-        await event_queue.put(("reasoning", chunk, None, None))
-
-    def should_cancel() -> bool:
-        return cancel_event.is_set()
-
-    async def produce_tokens() -> None:
-        stream = stream_factory(outcome, on_status, on_reasoning, should_cancel)
-        try:
-            async for token_text in stream:
-                if should_cancel():
-                    break
-                await event_queue.put(("token", token_text, None, None))
-        except asyncio.CancelledError:
-            # Cancel often lands in this task, not inside the generator.
-            # The generator is then parked at yield and would never save.
-            clear_task_cancellation()
-            cancel_event.set()
-        finally:
-            await finish_open_stream(stream)
-            with suppress(Exception):
-                await event_queue.put(None)
-
-    producer: asyncio.Task[None] | None = None
-
-    def cancel_producer_once() -> None:
-        nonlocal producer_cancelled
-        if producer_cancelled or producer is None or producer.done():
-            return
-        producer_cancelled = True
-        outcome.stop_when_safe(producer.cancel)
-
-    async def client_gone() -> None:
-        """The client left: a named stream stops only for its Stop (``sse_stop``), else it
-        finishes and saves; an unnamed one (``apps/web``) stops, as it always did."""
-        if stop is None:
-            stop_reply()
-        elif (asked := await stop.wait()) is not None:
-            outcome.client_shown_chars = asked.shown_chars
-            stop_reply()
-        await event_queue.put(None)
-
-    def stop_reply() -> None:
-        """The user's Stop (``client_gone``); a server shutdown runs the same one."""
-        cancel_event.set()
-        cancel_producer_once()
-
-    producer = asyncio.create_task(produce_tokens())
+    turn = _SseTurn(outcome, event_queue, cancel_event, stop)
+    producer = turn.producer = asyncio.create_task(turn.produce_tokens(stream_factory))
     if stop is not None:
         producer.add_done_callback(stop.clear_soon)  # a Stop said late is the stream's alone
-    register_inflight_stream(chat_id, producer, stop=stop_reply)
+    register_inflight_stream(chat_id, producer, stop=turn.stop_reply)
     # Kept by the process, not this response: it outlives a dropped client's response.
     left = asyncio.Event()
     disconnect_watcher = create_background_task(
-        _watch_disconnect(request, cancel_event, producer, client_gone, left),
+        _watch_disconnect(request, cancel_event, producer, turn.client_gone, left),
         name="sse_disconnect",
     )
 
@@ -316,8 +335,8 @@ async def _turn_sse_lines(
             raise exc
 
         yield _sse(StreamEndEvent.from_outcome(outcome).model_dump())
-        commit = await await_finalize_commit(pop_finalize_tasks(outcome))
-        yield _sse(settled_turn_event(outcome, commit))
+        commit, settled = await await_settled_turn_event(outcome)
+        yield _sse(settled)
         if not outcome.done_reached_client(commit):
             return
         async for event in after_done_events(outcome):
