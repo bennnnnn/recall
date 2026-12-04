@@ -16,23 +16,23 @@ def test_entitlement_active_lifetime():
     payload = {
         "subscriber": {
             "entitlements": {
-                "pro": {"expires_date": None},
+                "recall_pro": {"expires_date": None},
             }
         }
     }
-    assert revenuecat_gateway.entitlement_active(payload, "pro") is True
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro") is True
 
 
 def test_entitlement_active_future_expiry():
     future = (datetime.now(UTC) + timedelta(days=7)).isoformat().replace("+00:00", "Z")
-    payload = {"subscriber": {"entitlements": {"pro": {"expires_date": future}}}}
-    assert revenuecat_gateway.entitlement_active(payload, "pro") is True
+    payload = {"subscriber": {"entitlements": {"recall_pro": {"expires_date": future}}}}
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro") is True
 
 
 def test_entitlement_active_expired():
     past = (datetime.now(UTC) - timedelta(days=1)).isoformat().replace("+00:00", "Z")
-    payload = {"subscriber": {"entitlements": {"pro": {"expires_date": past}}}}
-    assert revenuecat_gateway.entitlement_active(payload, "pro") is False
+    payload = {"subscriber": {"entitlements": {"recall_pro": {"expires_date": past}}}}
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro") is False
 
 
 def _rc_time(delta: timedelta) -> str:
@@ -56,8 +56,8 @@ def test_entitlement_active_honors_the_grace_period(expires, grace, active) -> N
         return _rc_time(value) if isinstance(value, timedelta) else value
 
     ent = {"expires_date": _field(expires), "grace_period_expires_date": _field(grace)}
-    payload = {"subscriber": {"entitlements": {"pro": ent}}}
-    assert revenuecat_gateway.entitlement_active(payload, "pro") is active
+    payload = {"subscriber": {"entitlements": {"recall_pro": ent}}}
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro") is active
 
 
 @pytest.mark.asyncio
@@ -67,7 +67,7 @@ async def test_reconcile_keeps_a_grace_period_subscriber_paid():
         "expires_date": _rc_time(timedelta(hours=-2)),
         "grace_period_expires_date": _rc_time(timedelta(days=5)),
     }
-    payload = {"subscriber": {"entitlements": {"pro": ent}}}
+    payload = {"subscriber": {"entitlements": {"recall_pro": ent}}}
     with patch.object(
         subscription_service.revenuecat_gateway,
         "fetch_subscriber",
@@ -85,8 +85,8 @@ async def test_sync_user_plan_from_revenuecat_upgrades():
     user.id = uuid4()
     user.plan = "free"
     session = AsyncMock()
-    settings = Settings(revenuecat_secret_key="sk_test", revenuecat_entitlement_id="pro")
-    payload = {"subscriber": {"entitlements": {"pro": {"expires_date": None}}}}
+    settings = Settings(revenuecat_secret_key="sk_test", revenuecat_entitlement_id="recall_pro")
+    payload = {"subscriber": {"entitlements": {"recall_pro": {"expires_date": None}}}}
 
     with patch(
         "app.modules.billing.subscription.revenuecat_gateway.fetch_subscriber",
@@ -229,7 +229,7 @@ async def test_handle_revenuecat_transfer_downgrades_old_and_syncs_new():
     user.id = new_id
     user.plan = "free"
     session = AsyncMock()
-    settings = Settings(revenuecat_secret_key="sk_test", revenuecat_entitlement_id="pro")
+    settings = Settings(revenuecat_secret_key="sk_test", revenuecat_entitlement_id="recall_pro")
 
     plans = {
         str(new_id): SubscriberPlan("pro", FREE_PERIOD),
@@ -483,7 +483,10 @@ def _bought(*, sandbox: bool, product: str = "recall_pro_monthly", key: str | No
     return {
         "subscriber": {
             "entitlements": {
-                "pro": {"expires_date": _rc_time(timedelta(days=3)), "product_identifier": product}
+                "recall_pro": {
+                    "expires_date": _rc_time(timedelta(days=3)),
+                    "product_identifier": product,
+                }
             },
             "subscriptions": {key or product: {"is_sandbox": sandbox, "store": "app_store"}},
         }
@@ -501,22 +504,24 @@ def _bought(*, sandbox: bool, product: str = "recall_pro_monthly", key: str | No
     ],
 )
 def test_a_sandbox_purchase_counts_only_where_allowed(payload, counts) -> None:
-    assert revenuecat_gateway.entitlement_active(payload, "pro", allow_sandbox=False) is counts
-    assert revenuecat_gateway.entitlement_active(payload, "pro") is True
+    assert (
+        revenuecat_gateway.entitlement_active(payload, "recall_pro", allow_sandbox=False) is counts
+    )
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro") is True
 
 
 def test_a_promotional_grant_is_no_test_purchase() -> None:
     payload = {
         "subscriber": {
             "entitlements": {
-                "pro": {"expires_date": None, "product_identifier": "rc_promo_pro_lifetime"}
+                "recall_pro": {"expires_date": None, "product_identifier": "rc_promo_pro_lifetime"}
             },
             "subscriptions": {
                 "rc_promo_pro_lifetime": {"is_sandbox": False, "store": "promotional"}
             },
         }
     }
-    assert revenuecat_gateway.entitlement_active(payload, "pro", allow_sandbox=False) is True
+    assert revenuecat_gateway.entitlement_active(payload, "recall_pro", allow_sandbox=False) is True
 
 
 @pytest.mark.parametrize(
