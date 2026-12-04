@@ -51,8 +51,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   **Pinned** section at the top of the drawer. At most 20 pinned chats per account
   (`modules/conversation/pins.py`); one more is refused with `pin_limit`, which the phone
   words with the server's number.
-- ✅ **Share / Export** — the chat `⋯` menu and the drawer long-press have **Share**, **Export
-  as text** and **Export as PDF**. **Share** makes a public link, ChatGPT-style
+- ✅ **Share / Export** — the chat `⋯` menu and the drawer long-press have **Share** and
+  **Export as PDF**. **Share** makes a public link, ChatGPT-style
   (`{PUBLIC_SHARE_BASE_URL}/s/{id}`, an unguessable id), to a copy of the whole chat at that
   moment: later messages are not in it. The copy keeps the user and assistant messages as
   their reader sees them (no system rows, control cards or web sources; a photo or file is a
