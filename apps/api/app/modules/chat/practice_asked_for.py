@@ -13,7 +13,8 @@ never one the message states, #2798). So a card beside a worked answer stands wh
 runs or starts, a quiz is asked in the message's words, the read says practice (in any
 wording, a problem of the message's own beside it included) or a yes to the offer on a message
 that poses no problem of its own, a set goes on and the message is no new problem of its own,
-or there is no read to say: dropping a card is
+any read but none, an answer or an explanation of a message after the offer that poses no
+problem of its own ("ok let me try" reads as a change), or there is no read to say: dropping a card is
 the confident case only. On any other turn the reply's cards go (``quiz_check``, taken out by
 ``practice_sections``), with no line saying so, and the offer follows where its own rules
 allow.
@@ -25,6 +26,7 @@ from typing import Any
 
 from app.core.aio import settled_result
 from app.modules.chat.answered_window import answered_window
+from app.modules.chat.practice_offer import ends_on_practice_offer
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.worked_turn import states_a_quantity
@@ -34,6 +36,9 @@ from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
+
+# The read's kinds that take no offer: a message about nothing before, an answer, a question.
+_NOT_TAKING = frozenset({"none", "answer", "explain"})
 
 
 def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
@@ -74,4 +79,15 @@ def asked_for_practice(ctx: Any) -> bool:
     if last_reply_cards(recent):
         # A set goes on: its next card stands beside an answer, never beside a new problem.
         return not poses_its_own_problem(ctx, answering=True)
+    if _after_the_offer(recent) and read.follow not in _NOT_TAKING:
+        # "ok let me try" after "Want to try a similar problem?" reads as a change: any read
+        # but none, an answer or an explanation, on no problem of its own, takes the offer.
+        return not poses_its_own_problem(ctx)
     return False
+
+
+def _after_the_offer(recent: list[Any]) -> bool:
+    """The last reply ended on the practice offer."""
+    replies = [row for row in recent if getattr(row, "role", None) == "assistant"]
+    last = getattr(replies[-1], "content", None) if replies else None
+    return isinstance(last, str) and ends_on_practice_offer(last)

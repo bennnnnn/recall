@@ -359,3 +359,12 @@ async def test_new_practice_writes_no_fresh_card_for_cards_that_go(
     state.ctx.prompt_messages = []
     assert await practice_asked.hold_new_practice(state) == _P_A_32
     assert calls == []
+
+
+@pytest.mark.parametrize(
+    ("follow", "asked"), [("change", True), ("none", False), ("explain", False)]
+)
+def test_ok_let_me_try_after_the_offer_takes_it(follow: str, asked: bool) -> None:
+    # The read takes "ok let me try" for a change (#2798 could not move it): after the offer,
+    # on no problem of its own, any read but none, an answer or an explanation takes it.
+    assert asked_for_practice(_ctx("ok let me try", follow, _OFFERED)) is asked
