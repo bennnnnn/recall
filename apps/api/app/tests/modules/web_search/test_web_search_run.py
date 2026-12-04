@@ -596,15 +596,11 @@ async def test_search_with_cache_single_flight_on_miss(fake_redis):
 @pytest.mark.parametrize("cached", ["not json", '{"hits": "x"}', "\\xff"])
 async def test_an_unreadable_cached_search_searches_again(fake_redis, cached: str):
     """A cache entry this code can't read (an older deploy's, or a corrupt one) is a miss."""
-    from unittest.mock import MagicMock
-    from uuid import uuid4
-
     from app.modules.web_search.search_cache import run_cached_search
+    from app.tests.fakes import make_user
 
     settings = Settings(web_search_max_results=10, mock_llm_enabled=True, tavily_api_key="test-key")
-    user = MagicMock()
-    user.id = uuid4()
-    user.plan = "free"
+    user = make_user(plan="free")
     searches = 0
 
     async def allow(*_args):
