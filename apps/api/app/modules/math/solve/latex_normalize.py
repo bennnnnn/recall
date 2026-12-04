@@ -11,6 +11,7 @@ import re
 
 from app.modules.math.function_names import (
     HYPERBOLIC,
+    MATH_FUNCTION_NAMES,
     TRIG,
     function_name_alternation,
 )
@@ -271,6 +272,33 @@ def _starts_bare_argument(char: str) -> bool:
     return char.isascii() and char.isalnum()
 
 
+# A bare argument ends, outside brackets, at one of these, as "ln x" ends: "ln x/2" is ln(x)/2.
+_ENDS_BARE_ARGUMENT = frozenset("+-=<>,;/")
+
+
+def _bare_argument_end(s: str, start: int) -> int:
+    """Where the bare argument from ``start`` ends, as SymPy ends ``ln``'s: on through
+    products and powers (``2x^2``, ``x y``), never past another operator, a closing bracket
+    it did not open, or the next function name (``log_2 x log_2 4`` is two logarithms)."""
+    depth, index = 0, start
+    while index < len(s):
+        char = s[index]
+        if char == "(":
+            depth += 1
+        elif char == ")":
+            if depth == 0:
+                break
+            depth -= 1
+        elif depth == 0 and char in _ENDS_BARE_ARGUMENT and s[:index].rstrip()[-1:] != "^":
+            break
+        elif char.isalpha() and index > start and not s[index - 1].isalpha():
+            word = re.match(r"[A-Za-z]+", s[index:])
+            if word and (word[0] in MATH_FUNCTION_NAMES or s.startswith("log_", index)):
+                break
+        index += 1
+    return len(s[:index].rstrip())
+
+
 def _rewrite_log_bases_once(s: str) -> str:
     """``log_2(x)`` -> ``ln(x)/ln(2)`` without dropping the logarithm.
 
@@ -299,11 +327,12 @@ def _rewrite_log_bases_once(s: str) -> str:
         while paren < n and s[paren].isspace():
             paren += 1
         if paren < n and _starts_bare_argument(s[paren]):
-            # "log_2 x" takes its argument as "ln x" does: the same bare application reads
-            # it ("log_2 x^2" is log(x^2)/log(2)). "y = log₂ x" was no curve, and a plot of
-            # it and 2^x drew only 2^x (stem-math-a#92, 2026-12-03).
-            out.append(f"(1/ln({s[base_start:base_end]}))*ln ")
-            i = paren
+            # "log_2 x" takes its argument as "ln x" does ("log_2 x^2" is log(x^2)/log(2)),
+            # closed here into one quotient, so "1/log_2 x" divides by all of it. "y = log₂ x"
+            # was no curve, and a plot of it and 2^x drew only 2^x (stem-math-a#92).
+            end = _bare_argument_end(s, paren)
+            out.append(f"(ln({s[paren:end]})/ln({s[base_start:base_end]}))")
+            i = end
             continue
         if paren >= n or s[paren] != "(":
             out.append(s[i])

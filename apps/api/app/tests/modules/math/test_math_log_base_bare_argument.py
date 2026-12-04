@@ -11,7 +11,7 @@ import asyncio
 import json
 
 import pytest
-from sympy import Symbol, log
+from sympy import Rational, Symbol, log
 
 from app.core.config import Settings
 from app.modules.math.drawing.build import drawn_fence
@@ -36,6 +36,12 @@ x, y = Symbol("x"), Symbol("y")
         ("2 log_2 x", 2 * log(x) / log(2)),
         ("log_2 8", log(8) / log(2)),
         ("log_2(x - 1)", log(x - 1) / log(2)),
+        # One quotient, never a factor another operator splits off (review of #2805).
+        ("1/log_2 x", log(2) / log(x)),
+        ("6/log_2 x", 6 * log(2) / log(x)),
+        ("log_2 x log_2 4", log(x) * log(4) / log(2) ** 2),
+        ("log_2 x/2", log(x) / (2 * log(2))),
+        ("(log_2 x)^2", (log(x) / log(2)) ** 2),
     ],
 )
 def test_a_written_base_takes_a_bare_argument(written: str, expected: object) -> None:
@@ -66,10 +72,22 @@ def test_both_curves_are_drawn() -> None:
 
 @pytest.mark.parametrize(
     ("text", "answer"),
-    [("log_2 x = 5", "x = 32"), ("Solve log₂ x = 5", "x = 32"), ("log_2 x + log_2 4 = 5", "x = 8")],
+    [
+        ("log_2 x = 5", "x = 32"),
+        ("Solve log₂ x = 5", "x = 32"),
+        ("log_2 x + log_2 4 = 5", "x = 8"),
+        ("Solve 1/log_2 x = 1", "x = 2"),
+        ("Solve 6/log_2 x = 2", "x = 8"),
+        ("Solve log_2 x log_2 4 = 6", "x = 8"),
+    ],
 )
 def test_an_equation_reads_the_whole_logarithm(text: str, answer: str) -> None:
     """Once cut inside the name ("log_2 x" read as "2 x"), and so declined; now read whole."""
     settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
     verified = asyncio.run(build_subject_augmentation(text, settings)).verified
     assert verified is not None and verified.canonical_answer == answer
+
+
+def test_a_sum_of_reciprocal_logarithms_is_its_value() -> None:
+    """1/log_2 8 + 1/log_8 8 = 1/3 + 1 (review of #2805: it read 12 ln² 2)."""
+    assert parse_expression("1/log_2 8 + 1/log_8 8").equals(Rational(4, 3))
