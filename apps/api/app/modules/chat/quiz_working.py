@@ -25,6 +25,7 @@ from typing import Any
 
 from app.modules.chat.quiz_arithmetic import last_arithmetic
 from app.modules.chat.quiz_values import Value, reached_option, read_value
+from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -231,7 +232,23 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
         return False
     given = _numbers(question if isinstance(question, str) else "")
     known = set(given) | set(_numbers(text[:start]))  # the lines before it
+    # The sides before it on its own line: one from known numbers grounds the side after it
+    # that has its value ("2π√(2/50) = 2π(0.2) = 1.257 s": 0.2 is √(2/50) worked out).
+    line = text.replace("$", " ")[start:]
+    sides = re.split(r"=|≈|\\approx", line[: max(line.rfind(left), 0)])
+    for side in sides:
+        plain = plain_arithmetic(side.strip()) if side.strip() else None
+        worked = evaluate(plain) if plain is not None else None
+        grounded = all(
+            n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(side)
+        )
+        if worked is not None and grounded:
+            known |= set(_numbers(left)) if _same(worked, value) else set()
     return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(left))
+
+
+def _same(one: float, two: float) -> bool:
+    return abs(one - two) <= 1e-9 * max(1.0, abs(one), abs(two))
 
 
 def worked_to(card: dict[str, Any], index: int, working: str) -> bool:

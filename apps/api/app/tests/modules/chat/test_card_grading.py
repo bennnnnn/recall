@@ -208,3 +208,20 @@ async def test_a_card_standing_on_its_own_arithmetic_is_graded_on_its_merits(
     monkeypatch.setattr(card_grading, "server_verdicts", disagrees)
     [item] = await answered_cards([(card, "b")], _SETTINGS)
     assert item.server is None and item.keyed is card
+
+
+@pytest.mark.asyncio
+async def test_a_lesson_card_no_option_of_is_right_is_judged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Review of #2783: Verdict(None) at grading names no right option, so "5.35" (the card's
+    # key) gets no "Correct!" and the next lesson beside a line saying the key is wrong.
+    async def none_right(cards: list[Any], _settings: Any) -> list[Verdict]:
+        return [Verdict(None) for _ in cards]
+
+    monkeypatch.setattr(card_grading, "server_verdicts", none_right)
+    trace = begin_turn_trace("new")
+    ctx = _turn("5.35", _card_read(["a"], follow="answer"), recent_messages=_lesson(_SLOPE))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.lesson_judge" in trace.prompt_rules
+    assert "read.lesson_next" not in trace.prompt_rules

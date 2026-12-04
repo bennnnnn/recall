@@ -398,3 +398,17 @@ def test_a_units_power_is_no_value() -> None:
         "explanation": "$V = \\frac{1}{3}\\pi (4^2)(9) = 48\\pi \\approx 151\\,\\text{cm}^3$",
     }
     assert judged(card, None) == card
+
+
+def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
+    # Review of #2783: "2π(0.2)" works from √(2.0/50), written on the same line: a right card
+    # against a server that misread it stands (two readings).
+    card = {
+        "question": "A 2.0 kg mass oscillates on a spring with k = 50 N/m. Find the period.",
+        "options": ["0.157 s", "0.628 s", "1.257 s", "0.314 s"],
+        "answer": 2,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{50}} = 2\\pi(0.2) = 1.257$ s",
+    }
+    assert judged(card, Verdict(1)) == card
+    restated = {**card, "explanation": "$T = 2\\pi(0.2) = 1.257$ s"}
+    assert judged(restated, Verdict(1)) is None
