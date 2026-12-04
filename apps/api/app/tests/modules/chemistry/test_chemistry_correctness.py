@@ -20,11 +20,11 @@ from app.modules.chemistry.extractors.amounts import (
     _percents,
 )
 from app.modules.chemistry.formula import parse_formula as parse_formula_atoms
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.lewis import lewis_structure
 from app.modules.chemistry.nuclear import balance_nuclear, format_nuclear
 from app.modules.chemistry.organic import organic_facts
 from app.modules.chemistry.reactions import named_product
-from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import ChemistryKind
 from app.modules.chemistry.schemas.scene import TitrationScene

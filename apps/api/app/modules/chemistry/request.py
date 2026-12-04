@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chemistry.binding import bind_chemistry_intent
 from app.modules.chemistry.compound_words import (
     COMMON_COMPOUNDS,
     COMPOUND_ENDINGS,
@@ -29,48 +30,13 @@ from app.modules.chemistry.compound_words import (
     NOT_NAMES,
 )
 from app.modules.chemistry.elements import BY_SYMBOL
+from app.modules.chemistry.extractors.described import reaction_question
+from app.modules.chemistry.extractors.shapes import shape_question
 from app.modules.chemistry.formula import LEADING_GROUP
-from app.modules.chemistry.input_text import HYDRATE_DOT, read_chemistry_text
+from app.modules.chemistry.formula_patterns import ARROW, EQUATION_RE
+from app.modules.chemistry.input_text import read_chemistry_text
 from app.modules.chemistry.particle_cues import PARTICLE_WORD, asks_about_particles
-from app.modules.chemistry.species import ARROWS
 from app.modules.chemistry.species_facts import ELEMENT_NAMES, KNOWN_SUBSTANCES, is_formula
-
-# Formula characters are case-sensitive on purpose: under ``re.IGNORECASE`` "sodium" split into
-# "so" + "di" + "um" in Fibonacci-many ways (a 32-letter run cost seconds); ``(?-i:…)`` pins only
-# the formula, callers keep their flags. Subscripts are read whole (possessive): given back one
-# at a time to a charge ("Fe3+" is Fe, 3, +), a long run of digits took quadratic time.
-CHEMICAL_FORMULA = (
-    rf"(?-i:(?:e-|{LEADING_GROUP}[A-Z][a-z]?[0-9]*+(?:\([A-Za-z0-9]+\)[0-9]*+)*"
-    r"(?:[A-Z][a-z]?[0-9]*+(?:\([A-Za-z0-9]+\)[0-9]?)?)*)"
-    r"(?:\^(?:\{\d*[+-]\}|\d*[+-])|\d*[+-])?"
-    r"(?:\((?:aq|s|l|g)\))?)"
-)
-# A formula has ended: no letter, digit or subscript ("CO_x") follows, and no hydrate dot
-# carries it on. A reader without hydrates declines CuSO4·5H2O, never reading its CuSO4.
-FORMULA_END = rf"(?![A-Za-z0-9_{HYDRATE_DOT}])"
-# A formula with the water (or second salt) of a hydrate: CuSO4·5H2O, Na2CO3·10H2O. The input
-# reader (``input_text``) writes every hydrate dot as this one character.
-SAMPLE_FORMULA = (
-    rf"{CHEMICAL_FORMULA}"
-    rf"(?-i:(?:{HYDRATE_DOT}\d{{0,2}}(?:[A-Z][a-z]?\d*|\([A-Za-z0-9]+\)\d*)+)*)"
-)
-_ARROW = "(?:" + "|".join(re.escape(arrow) for arrow in ARROWS) + ")"
-# Coefficients stop at two digits so a nuclide such as 238U is not "238 U".
-_TERM = rf"(?:\d{{1,2}}\s*)?{CHEMICAL_FORMULA}"
-# A match may not start inside a token ("CuSO4.5H2O" must not truncate to
-# "H2O -> …") and may not end where a bracket, hydrate dot or digit continues.
-# A period that ends a sentence ("… -> H2O.") is still allowed.
-# A side has at most this many species. Unbounded, a long "Al + Al + …" with no arrow
-# was rescanned from every term: quadratic, 0.14 s on the 4,000-character gate window.
-# A match never starts after a "+", so a longer side matches nothing rather than its
-# last few species.
-_MAX_TERMS_PER_SIDE = 24
-EQUATION_RE = re.compile(
-    rf"(?<![A-Za-z0-9·\[])(?<![A-Za-z0-9]\.)(?<!\+)(?<!\+\s)(?<!\+\s\s)"
-    rf"((?:{_TERM}\s*\+\s*){{0,{_MAX_TERMS_PER_SIDE}}}{_TERM}\s*{_ARROW}\s*"
-    rf"(?:{_TERM}\s*\+\s*){{0,{_MAX_TERMS_PER_SIDE}}}{_TERM})"
-    rf"(?![A-Za-z0-9·\]]|\.\d)"
-)
 
 # Longest message the gate reads. The head and tail windows keep a question that
 # follows a long pasted passage without scanning 32k characters.
@@ -341,7 +307,7 @@ def _window(content: str) -> str:
 
 
 def _has_equation(text: str) -> bool:
-    return re.search(_ARROW, text) is not None and EQUATION_RE.search(text) is not None
+    return re.search(ARROW, text) is not None and EQUATION_RE.search(text) is not None
 
 
 def is_chemistry_question(content: str) -> bool:
@@ -394,11 +360,9 @@ def is_chemistry_question(content: str) -> bool:
     if extract_compound_name(cleaned) is not None:
         return True
     # No cue word, but one law ("how many moles in 36 g of water?"), a reaction or a shape.
-    from app.modules.chemistry.binding import bind_chemistry_intent as binds
-    from app.modules.chemistry.extractors.described import reaction_question
-    from app.modules.chemistry.extractors.shapes import shape_question
-
-    return bool(reaction_question(cleaned) or shape_question(cleaned) or binds(cleaned))
+    return bool(
+        reaction_question(cleaned) or shape_question(cleaned) or bind_chemistry_intent(cleaned)
+    )
 
 
 def _clean_name(raw: str) -> str | None:

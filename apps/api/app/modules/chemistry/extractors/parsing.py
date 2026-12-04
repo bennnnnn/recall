@@ -7,8 +7,8 @@ import re
 from dataclasses import dataclass
 
 from app.modules.chemistry.equations import balance_equation
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.quantity import to_atm, to_kelvin
-from app.modules.chemistry.request import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.species import counts_in_mass_action
 from app.services.text.number_text import TEXT_NUMBER
 

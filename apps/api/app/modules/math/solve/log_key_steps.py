@@ -9,13 +9,12 @@ solution", where it was once a checked x = -5 (2026-11-13 audit, MATH-02).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from sympy import E, Eq, latex, log, prod, simplify, solve
 
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.solve.key_step import KeyStep, canonical_root_formula, equation_tex
+from app.modules.math.solve.key_step import KeyStep, Worked, canonical_root_formula, equation_tex
 from app.modules.math.solve.real_domain import (
     domain_rules,
     rejected_root_steps,
@@ -65,11 +64,6 @@ def _checked(
             )
         )
     return closing
-
-
-# The dispatcher's own working of the equation a log trace reaches (``worked_steps``),
-# passed in so this module stays below it.
-Worked = Callable[..., list[KeyStep]]
 
 
 def logarithm_key_steps(lhs: Any, rhs: Any, var: Any, worked: Worked) -> list[KeyStep] | None:

@@ -131,7 +131,7 @@ class MathFollowups:
 
     def continues_alone(self, line: str) -> bool:
         # "graph it" / "plot this equation" with no new formula.
-        from app.modules.math.tools.extract import is_graph_followup
+        from app.modules.math.tools.graph_followup import is_graph_followup
 
         return is_graph_followup(line)
 

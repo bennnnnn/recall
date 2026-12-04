@@ -19,6 +19,7 @@ from app.gateways import (
     image_gateway,
     litellm_gateway,
     openrouter_speech_gateway,
+    provider_call,
     transcription_gateway,
 )
 from app.gateways.openrouter_privacy import provider_preferences
@@ -57,8 +58,8 @@ def test_routing_options_never_turn_it_off() -> None:
 def test_every_openrouter_completion_alias_denies_collection(
     alias: str, latency_sensitive: bool
 ) -> None:
-    route = litellm_gateway.resolve_route(alias)
-    kwargs = litellm_gateway._litellm_kwargs(_SETTINGS, route, latency_sensitive=latency_sensitive)
+    route = provider_call.resolve_route(alias)
+    kwargs = provider_call.litellm_kwargs(_SETTINGS, route, latency_sensitive=latency_sensitive)
     assert kwargs["extra_body"]["provider"]["data_collection"] == "deny"
 
 
@@ -113,7 +114,7 @@ async def test_decider_denies_collection(monkeypatch: pytest.MonkeyPatch) -> Non
 
 def test_every_gateway_that_calls_openrouter_uses_the_preferences() -> None:
     """A gateway naming an OpenRouter URL or route builds its ``provider`` from the helper,
-    or from ``_litellm_kwargs``, which does."""
+    or from ``provider_call.litellm_kwargs``, which does."""
     gateways = Path(litellm_gateway.__file__).parent
     missing = []
     for path in sorted(gateways.rglob("*.py")):
@@ -128,7 +129,7 @@ def test_every_gateway_that_calls_openrouter_uses_the_preferences() -> None:
         calls_openrouter = any("openrouter.ai/api" in text for text in strings) or any(
             text == "openrouter/" for text in strings
         )
-        builds_preferences = "provider_preferences" in source or "_litellm_kwargs(" in source
+        builds_preferences = "provider_preferences" in source or "litellm_kwargs(" in source
         if calls_openrouter and not builds_preferences:
             missing.append(path.name)
     assert missing == []

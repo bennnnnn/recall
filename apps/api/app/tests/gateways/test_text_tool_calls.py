@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.stream_tool_calls import StreamedToolCalls
 from app.gateways.text_tool_calls import TextToolCalls, read_text_call
 from app.tests.fakes import isolated_settings
@@ -136,7 +136,7 @@ async def test_the_reply_stream_turns_the_text_call_into_a_search() -> None:
         return _chunks(*pieces)
 
     calls: list[dict[str, Any]] = []
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -160,7 +160,7 @@ async def test_with_no_tools_a_reply_that_was_only_a_call_goes_to_the_next_model
     async def fake_acompletion(**_kwargs: Any) -> AsyncIterator[Any]:
         return next(replies)
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(

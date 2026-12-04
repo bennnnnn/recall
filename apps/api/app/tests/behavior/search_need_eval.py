@@ -198,15 +198,16 @@ async def reply_searches(
     """Whether the reply's model call, offered these tools, calls ``web_search``. ``again``:
     the line is answered again, with the thinking a regenerate raises (``thinking_level``)."""
     from app.gateways import litellm_gateway as gateway
+    from app.gateways import provider_call
     from app.gateways.stream_tool_calls import ToolOffer
 
     if not any((tool.get("function") or {}).get("name") == "web_search" for tool in tools):
         return False, ""
-    route = gateway.resolve_route(model)
+    route = provider_call.resolve_route(model)
     thinking = "escalate" if again else False
     kwargs, _calls = gateway._call_kwargs(settings, route, thinking, ToolOffer(tools, None))
     max_tokens = _THINKING_MAX_TOKENS if again else _REPLY_MAX_TOKENS
-    response = await gateway.acompletion(
+    response = await provider_call.acompletion(
         model=route.model, messages=messages, max_tokens=max_tokens, **kwargs
     )
     message = response.choices[0].message

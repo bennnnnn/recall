@@ -16,11 +16,11 @@ from app.modules.math.followup import (
     is_math_followup,
     math_working_followup_problem,
     offered_equation_problem,
-    open_math_problem,
     readable_standalone_answer,
     restated_math_problem,
 )
 from app.modules.math.reply_policy import MATH_REPLY_POLICY
+from app.modules.math.tools.prompt import open_math_problem
 from app.tests.modules.chat.chat_test_support import system_prompt
 
 _EQUATION_ASK = "Solve 2x + 7 = 19"

@@ -35,9 +35,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import read_chemistry_text
-from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.sig_figs import (
     decimals_of,
     figures_of,

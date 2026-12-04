@@ -17,7 +17,6 @@ from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from app.modules.images.gen_intent_local import extract_other_language_prompt
-from app.modules.images.gen_intent_second import SECOND_ASKS, asks_separately
 from app.modules.images.gen_intent_words import (
     ARTICLES,
     CODEISH_WORDS,
@@ -31,11 +30,13 @@ from app.modules.images.gen_intent_words import (
     NOUN_MESSAGE_FILE_WORDS,
     POSSESSIVES,
     REVISION_PRONOUNS,
+    SECOND_ASKS,
     SUBJECTLESS_FILLER,
     VERBS_DRAW,
     VERBS_IMAGE,
 )
 from app.modules.images.gen_intent_words import IMAGE_NOUNS as IMAGE_NOUNS  # chat reads it here
+from app.modules.images.lookup_intent import extract_image_lookup_query
 from app.modules.images.subject_phrase import MARKUP_WORDS, first_phrase
 from app.services.stem.diagram_kinds import names_diagram_kind, names_idea_curve
 from app.services.text.text_normalize import fold_token
@@ -449,6 +450,27 @@ def extract_image_gen_prompt(text: str) -> str | None:
 
     # "Dibújame un gato", "нарисуй мне кошку": draw-me requests in other languages.
     return extract_other_language_prompt(trimmed)
+
+
+def _is_picture(body: str) -> bool:
+    """A request the plan reads as a picture: one the draw reader takes, not a photo lookup
+    (any other kind after a picture cuts alike)."""
+    return not extract_image_lookup_query(body) and bool(extract_image_gen_prompt(body))
+
+
+def asks_separately(text: str) -> bool:
+    """True for "draw me a cat and also explain black holes": the plan cuts the line after
+    the picture and answers the rest apart, so the line is no single picture.
+
+    The cut is the plan's own (``chat.cuts_after_picture``: its clause and cut rules):
+    "… and also <request>", "…. Also, <request>", "… and suggest names", "… and give me
+    facts about cats" are cut; "… and tell me about dog breeds" after a dog, "… and show
+    the cat sleeping", "… then suggest names" and "… and tell me its name" stay with the
+    picture, as the plan keeps them, and draw whole.
+    """
+    from app.modules.chat import cuts_after_picture
+
+    return cuts_after_picture(text, _is_picture)
 
 
 def stem_subject(text: str, *, chemistry_enabled: bool = True) -> SubjectName | None:

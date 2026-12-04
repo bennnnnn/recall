@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 from uuid import uuid4
 
 from app.core.config import Settings
+from app.core.log_context import request_id_context
 from app.core.logging import (
     _JsonFormatter,
     _PIIRedactFilter,
@@ -12,7 +13,6 @@ from app.core.logging import (
     setup_logging,
     should_skip_access_log,
 )
-from app.core.request_id import request_id_context
 from app.core.sentry import before_breadcrumb, before_send, init_sentry
 
 

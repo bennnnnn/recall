@@ -7,7 +7,7 @@ import re
 import statistics as _stats
 from typing import Literal
 
-from sympy import Matrix, Rational, factorint, isprime, latex
+from sympy import Matrix, Rational, factorint, isprime, latex, mod_inverse, totient
 
 from app.modules.math.function_names import (
     GREEK_LETTERS,
@@ -167,6 +167,23 @@ def _gcd_lcm_of_list(operation: Literal["gcd", "lcm"], values: list[int]) -> Num
     )
 
 
+def modular_inverse(a: int, modulus: int) -> str:
+    """``a``'s inverse modulo ``modulus``, written as an integer."""
+    if modulus <= 1:
+        raise SolveServiceError("modular inverse needs modulus > 1")
+    try:
+        return str(int(mod_inverse(a, modulus)))
+    except ValueError as exc:
+        raise SolveServiceError("no modular inverse") from exc
+
+
+def euler_totient(n: int) -> str:
+    """Euler's totient of ``n``, written as an integer."""
+    if n < 1:
+        raise SolveServiceError("totient needs a positive integer")
+    return str(int(totient(n)))
+
+
 def compute_number_theory(data: NumberTheoryInput) -> NumberTheoryResult:
     """GCD / LCM / prime factorization / primality / modulo — integer-only,
     bypasses the expression parser entirely (see NumberTheoryInput's bounds
@@ -198,8 +215,6 @@ def compute_number_theory(data: NumberTheoryInput) -> NumberTheoryResult:
         )
 
     if data.operation == "mod_inverse":
-        from app.modules.math.formulas import modular_inverse
-
         if data.b is None:
             raise SolveServiceError("modular inverse requires two integers")
         result = int(modular_inverse(a, data.b))
@@ -212,8 +227,6 @@ def compute_number_theory(data: NumberTheoryInput) -> NumberTheoryResult:
         )
 
     if data.operation == "totient":
-        from app.modules.math.formulas import euler_totient
-
         result = int(euler_totient(a))
         return NumberTheoryResult(
             operation="totient", a=a, b=None, result_int=result, steps=[f"\\phi({a}) = {result}"]

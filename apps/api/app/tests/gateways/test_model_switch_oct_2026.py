@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.think_stripper import (
     STRAY_THINK_LEAD_HOLD,
     THINK_CLOSE,
@@ -101,15 +101,15 @@ def test_only_the_glm_5_3_models_hold_the_start_of_a_reply() -> None:
 def test_background_aliases_answer_without_a_thinking_pass(
     alias: str, reasoning: dict[str, Any]
 ) -> None:
-    kwargs = litellm_gateway._litellm_kwargs(
-        _SETTINGS, litellm_gateway.resolve_route(alias), thinking=False
+    kwargs = provider_call.litellm_kwargs(
+        _SETTINGS, provider_call.resolve_route(alias), thinking=False
     )
     assert kwargs["extra_body"]["reasoning"] == reasoning
 
 
 def test_vision_chat_reads_a_photo_without_a_thinking_pass() -> None:
-    kwargs = litellm_gateway._litellm_kwargs(
-        _SETTINGS, litellm_gateway.resolve_route("vision-chat"), thinking=False
+    kwargs = provider_call.litellm_kwargs(
+        _SETTINGS, provider_call.resolve_route("vision-chat"), thinking=False
     )
     assert kwargs["extra_body"]["reasoning"] == {"enabled": False}
 
@@ -122,7 +122,7 @@ async def test_structured_background_call_turns_thinking_off() -> None:
         seen.append(kwargs)
         return _response('{"actions": []}')
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         await litellm_gateway.complete_structured(
             settings=_SETTINGS,
             model_alias="memory-model",
@@ -141,7 +141,7 @@ async def test_text_background_call_turns_thinking_off() -> None:
         seen.append(kwargs)
         return _response("A title")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         text = await litellm_gateway.complete_text(
             settings=_SETTINGS,
             model_alias="title-model",
@@ -155,7 +155,7 @@ async def test_text_background_call_turns_thinking_off() -> None:
 
 
 async def _vision(fake: Any) -> Any:
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake)):
         return await litellm_gateway.vision_completion(
             settings=_SETTINGS,
             model_alias="vision-chat",

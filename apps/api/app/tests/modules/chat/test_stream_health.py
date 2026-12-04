@@ -289,7 +289,7 @@ async def _live_turn(redis: Any, model: str, fallbacks: list[str], probe: set[st
     ctx.probe_models = frozenset(probe)
     outcome = TurnOutcome()
     with ExitStack() as stack:
-        stack.enter_context(patch("app.gateways.litellm_gateway.acompletion", acompletion))
+        stack.enter_context(patch("app.gateways.provider_call.acompletion", acompletion))
         stack.enter_context(
             patch("app.modules.chat.transport.stream_pipeline.finalize_stream_turn_db", AsyncMock())
         )

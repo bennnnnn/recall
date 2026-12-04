@@ -9,7 +9,7 @@ from app.modules.chemistry.extractors.parsing import (
     _floats,
     _search,
 )
-from app.modules.chemistry.request import CHEMICAL_FORMULA, FORMULA_END
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species_facts import (
     NAMED_COMPOUNDS,

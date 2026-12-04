@@ -24,7 +24,7 @@ async def test_augment_subject_injects_math_block_only_once():
     fake_block = VerifiedMathBlock(text="Verified (SymPy): d/dx(x^2) = 2x. Do NOT recompute.")
 
     with patch(
-        "app.modules.math.tools._build_verified_block_async",
+        "app.modules.math.tools.prompt._build_verified_block_async",
         AsyncMock(return_value=fake_block),
     ):
         updated, verified_math = await augment_subject(
@@ -58,7 +58,7 @@ async def test_augment_subject_keeps_math_when_tool_loop_on():
     fake_block = VerifiedMathBlock(text="Verified (SymPy): d/dx(x^2) = 2x. Do NOT recompute.")
 
     with patch(
-        "app.modules.math.tools._build_verified_block_async",
+        "app.modules.math.tools.prompt._build_verified_block_async",
         AsyncMock(return_value=fake_block),
     ):
         updated, verified_math = await augment_subject(
