@@ -27,6 +27,7 @@ jest.mock("react-native-purchases", () => {
     PURCHASES_ERROR_CODE: { PAYMENT_PENDING_ERROR: "20" },
     setLogLevel: jest.fn(),
     configure: jest.fn(),
+    isConfigured: jest.fn(async () => true),
     logIn: jest.fn(async () => ({})),
     logOut: jest.fn(async () => ({})),
     getOfferings: jest.fn(),
@@ -501,6 +502,13 @@ describe("presentCustomerCenter", () => {
     mockPresentCustomerCenter.mockClear();
     await expect(presentCustomerCenter()).resolves.toBe(true);
     expect(mockPresentCustomerCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("never opens before the store is set up (a launch offline): that would crash natively", async () => {
+    mockPresentCustomerCenter.mockClear();
+    purchasesMod.default.isConfigured.mockResolvedValueOnce(false);
+    await expect(presentCustomerCenter()).resolves.toBe(false);
+    expect(mockPresentCustomerCenter).not.toHaveBeenCalled();
   });
 
   it("leaves the store's page to the caller when it fails, and reports it", async () => {

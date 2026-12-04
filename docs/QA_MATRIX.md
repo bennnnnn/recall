@@ -117,7 +117,7 @@ Manual QA checklist for iOS and Android before store submission. Run against a *
 | 7.3 | RevenueCat paywall + Pro unlock | ☐ | ☐ | Sandbox purchases (a production API grants Pro only to an account in `REVENUECAT_SANDBOX_ALLOWED_USER_IDS`) |
 | 7.3a | Trial price line | ☐ | ☐ | With a trial offered, the largest price on the plans page is "$7.99 / month after 3 days free" (the store's localized price), and "Due today $0.00" is a quieter row under it. In every app language. |
 | 7.3b | Trial reminder | ☐ | ☐ | Start the trial: a notification is set for 48 h before the store's expiry (sandbox trials are minutes long, so check with a production-length trial on a review build or read `getAllScheduledNotificationsAsync`). Cancel in the store and reopen the app: the reminder is gone. Sign out: gone. Reinstall and sign in: set again. |
-| 7.3c | Manage subscription | ☐ | ☐ | Settings → Manage subscription opens the store that billed the plan (bought on Android, opened on an iPhone: Google Play's page). |
+| 7.3c | Manage subscription | ☐ | ☐ | Settings → Manage subscription opens RevenueCat's Customer Center in a store build. Only where it cannot open (Expo Go, no store key, the store not set up yet, or it fails) does the store that billed the plan open instead (bought on Android, opened on an iPhone: Google Play's page). |
 | 7.4 | Pro quota (500k) reflected in Settings | ☐ | ☐ | |
 
 ---
