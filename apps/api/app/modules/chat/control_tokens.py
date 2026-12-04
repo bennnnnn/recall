@@ -56,7 +56,11 @@ _MARKUP_TALK = re.compile(r"<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b", 
 # The start of a token still streaming at the end of the text ("</ass", "<|i"): held back
 # until the next piece says whether it is one (review of #2789: the gateway hands a tag over
 # in two pieces, and the first was shown and saved).
-_PARTIAL = re.compile(rf"<(?:[/|]?[\w|]{{0,30}}|{_BAR}[^{_BAR}>\n]{{0,40}})\Z")
+# A role opener whose role word has not come yet ("<|im_start|>", then "user") waits too.
+_PARTIAL = re.compile(
+    rf"<(?:[/|]?[\w|]{{0,30}}|{_BAR}[^{_BAR}>\n]{{0,40}}{_BAR}?)\Z"
+    r"|<\|(?:im_start|start_header_id)\|>\s*\Z"
+)
 
 
 def _reply_parts(text: str) -> list[tuple[str, bool]]:

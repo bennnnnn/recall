@@ -148,11 +148,33 @@ async def test_the_stream_runs_on_when_the_message_asks_about_markup(asked: str)
     assert "".join([t async for t in until_control_run(_tokens(parts), asked)]) == "".join(parts)
 
 
-async def test_a_full_width_end_token_is_held_back_until_it_is_whole() -> None:
-    """Review of #2789: the full-width end token's start was shown, then dropped."""
-    parts = ["The time is 32 s.<\uff5cend\u2581of", "\u2581sentence\uff5c>\nWait notes"]
+@pytest.mark.parametrize(
+    "parts",
+    [
+        # Review of #2789: a full-width end token split anywhere, its closing bar included.
+        ["The time is 32 s.<\uff5cend\u2581of", "\u2581sentence\uff5c>\nWait notes"],
+        ["The time is 32 s.<\uff5cend\u2581of\u2581sentence\uff5c", ">\nWait notes"],
+        # A role opener whose role word comes in the next piece.
+        ["The time is 32 s.\n<|im_start|>", "user\nWhat else"],
+    ],
+)
+async def test_a_split_turn_end_is_held_back_until_it_is_whole(parts: list[str]) -> None:
+    """Review of #2789: the token's start was shown, then the saved reply dropped it."""
     seen = [token async for token in until_control_run(_tokens(parts), _TRAIN)]
-    assert "".join(seen) == "The time is 32 s."
+    assert "".join(seen).strip() == "The time is 32 s."
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        # Review of #2789: a turn end quoted in code is text, open fence or closed span.
+        ["The template ends:\n```\n<|im_end|>\n", "Then the next turn.", "\n```"],
+        ["Write `<|im_end|>` at", " the end of each turn."],
+    ],
+)
+async def test_a_turn_end_in_code_does_not_stop_the_stream(parts: list[str]) -> None:
+    seen = [token async for token in until_control_run(_tokens(parts), _TRAIN)]
+    assert "".join(seen) == "".join(parts)
 
 
 @pytest.mark.parametrize(
