@@ -358,6 +358,15 @@ def settled_turn_event(
     ).model_dump()
 
 
+async def await_settled_turn_event(
+    outcome: TurnOutcome, *, title_follows: bool = False
+) -> tuple[CommitStatus, dict[str, Any]]:
+    """The turn's commit, waited on (bounded) once ``stream_end`` is out, and the event that
+    follows it on either transport (``settled_turn_event``)."""
+    commit = await await_finalize_commit(pop_finalize_tasks(outcome))
+    return commit, settled_turn_event(outcome, commit, title_follows=title_follows)
+
+
 async def settle_after_transport(outcome: TurnOutcome, *, note: bool = True) -> None:
     """Await a still-pending DB finalize after the transport drops, and note a reply
     its client never got.

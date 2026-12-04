@@ -170,10 +170,7 @@ async def stream_chat_completion(
         if has_next and may_try is not None and not await may_try(alias):
             logger.info("Chat stream %s passed over: another turn is probing it", alias)
             continue
-        # Buffer until the first non-whitespace token: a whitespace-only "success" stream
-        # (a flaky provider's quirk) falls through instead of locking in an empty reply.
-        pending: list[str] = []
-        started = False
+        lead = _BlankLead()
         # Only a kept attempt merges into `usage`; a discarded one counts as global spend.
         attempt_usage: dict[str, int] = {}
         attempt_calls: list[dict[str, Any]] = []
@@ -201,17 +198,9 @@ async def stream_chat_completion(
                 tools=ToolOffer(tools, require_tool) if tools else None,
                 tool_calls=attempt_calls,
             ):
-                if not started:
-                    pending.append(token)
-                    if not "".join(pending).strip():
-                        continue
-                    started = True
-                    for piece in pending:
-                        yield piece
-                    pending.clear()
-                    continue
-                yield token
-            if started or attempt_calls:
+                for piece in lead.release(token):
+                    yield piece
+            if lead.started or attempt_calls:
                 _keep(attempt, tool_calls, attempt_calls, stream_meta)
                 return
             raise _answered_nothing(alias, aliases[index + 1] if has_next else None, attempt, think)
@@ -219,25 +208,63 @@ async def stream_chat_completion(
             last_error = exc
             attempt.end(failed=True, cause=exc.cause)
             # Text already shown: a fallback would join two replies into one saved reply.
-            if started:
+            if lead.started:
                 raise
-            if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):
-                continue
-            if has_next:
-                logger.warning("Chat stream %s unavailable; trying %s", alias, aliases[index + 1])
-                continue
-            if _try_again(aliases, exc, attempt, settings, stream_meta):
+            if _hands_on(exc, aliases, index, route, plan, attempt, settings, stream_meta):
                 continue
             failed = exc.failed_alias or alias
             if stream_meta is not None:
                 stream_meta["model_alias"] = failed
             raise ModelUnavailableError.for_alias(failed, cause=exc.cause) from exc
         finally:  # billed, kept or not: global spend, and the reply's usage when it kept it
-            kept = usage if started or attempt_calls else None
+            kept = usage if lead.started or attempt_calls else None
             llm_spend.settle_stream_attempt(alias, attempt_usage, shape.chars, attempt, kept)
 
     if last_error is not None:
         raise last_error
+
+
+class _BlankLead:
+    """A reply's opening tokens held until the first that is not whitespace: a whitespace-only
+    "success" stream (a flaky provider's quirk) falls through instead of locking in an empty
+    reply."""
+
+    def __init__(self) -> None:
+        self.pending: list[str] = []
+        self.started = False
+
+    def release(self, token: str) -> list[str]:
+        """The tokens to stream now: none while the reply is only whitespace, then every held
+        one at once, then each as it comes."""
+        if self.started:
+            return [token]
+        self.pending.append(token)
+        if not "".join(self.pending).strip():
+            return []
+        self.started = True
+        released, self.pending = self.pending, []
+        return released
+
+
+def _hands_on(
+    exc: ModelUnavailableError,
+    aliases: list[str],
+    index: int,
+    route: ChatModel,
+    plan: ThinkingPlan,
+    attempt: StreamAttempt,
+    settings: Settings,
+    stream_meta: dict[str, str] | None,
+) -> bool:
+    """Whether a model that failed before its text hands the reply on: to itself without
+    its thinking, to the next model, or to itself once more (``_try_again``)."""
+    has_next = index < len(aliases) - 1
+    if exc.cause == THOUGHT_OUT and plan.drop(aliases, route, last=not has_next):
+        return True
+    if has_next:
+        logger.warning("Chat stream %s unavailable; trying %s", attempt.alias, aliases[index + 1])
+        return True
+    return _try_again(aliases, exc, attempt, settings, stream_meta)
 
 
 def _keep(

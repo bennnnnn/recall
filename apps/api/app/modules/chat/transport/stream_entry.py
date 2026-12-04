@@ -304,6 +304,17 @@ def _turn_settings(
     return settings, read
 
 
+def _begin_turn(
+    on_status: StreamStatusFn | None,
+) -> tuple[TurnTimingTracker, StreamStatusFn | None]:
+    """A turn's start, new or answered again: its readings begun, its clock started at
+    ``turn_start``, and its status emitter timed by that clock."""
+    readings.begin_turn()
+    timing = TurnTimingTracker()
+    timing.mark_phase("turn_start")
+    return timing, wrap_stream_status(timing, on_status)
+
+
 @traced_turn("new")
 async def stream_chat_response(
     deps: ChatTurnDeps,
@@ -334,10 +345,7 @@ async def stream_chat_response(
     content = content.strip()
     if not content and not attachment_ids:
         raise ChatNotFoundError("Message cannot be empty.")
-    readings.begin_turn()
-    timing = TurnTimingTracker()
-    timing.mark_phase("turn_start")
-    status = wrap_stream_status(timing, on_status)
+    timing, status = _begin_turn(on_status)
 
     async with turn_resources(
         deps, redis, user_id=user_id, chat_id=chat_id, borrowed=resources
@@ -400,20 +408,38 @@ async def stream_chat_response(
             _attach_reads(ctx, settings, live_read, misses, budget)
             ctx.reply_picture = _start_picture(deps, settings, ctx, turn.user, content, live_read)
             await _top_up(res, settings, ctx, turn.daily_limit, live_read)
-            async for token in stream_and_finalize(
-                deps,
-                redis,
-                settings,
-                ctx,
-                should_cancel=should_cancel,
-                outcome=outcome,
-                on_status=status,
-                on_reasoning=on_reasoning,
-                resources=res,
+            async for token in _reply_tokens(
+                deps, redis, settings, ctx, res, should_cancel, outcome, status, on_reasoning
             ):
                 yield token
         finally:
             await _end_new_turn(ctx, chat_id)
+
+
+def _reply_tokens(
+    deps: ChatTurnDeps,
+    redis: Redis,
+    settings: Settings,
+    ctx: StreamContext,
+    res: TurnResources,
+    should_cancel: Callable[[], bool] | None,
+    outcome: TurnOutcome | None,
+    on_status: StreamStatusFn | None,
+    on_reasoning: StreamReasoningFn | None,
+) -> AsyncIterator[str]:
+    """The reply of a turn no intercept answered, new or answered again: streamed, then
+    finalized and saved under the turn's resources (``stream_pipeline``)."""
+    return stream_and_finalize(
+        deps,
+        redis,
+        settings,
+        ctx,
+        should_cancel=should_cancel,
+        outcome=outcome,
+        on_status=on_status,
+        on_reasoning=on_reasoning,
+        resources=res,
+    )
 
 
 async def _new_turn_intercepted(
@@ -514,6 +540,75 @@ async def _regenerate_intercepted(
     return handled
 
 
+async def _regenerate_context(
+    redis: Redis,
+    settings: Settings,
+    res: TurnResources,
+    turn: RegenerateTurn,
+    timing: TurnTimingTracker,
+    *,
+    user_id: UUID,
+    chat_id: UUID,
+    model: str,
+    image_ids: list[UUID],
+    search_budget: TavilyBudget,
+    on_status: StreamStatusFn | None,
+    client_timezone: str | None,
+    client_location: str | None,
+    client_latitude: float | None,
+    client_longitude: float | None,
+) -> StreamContext:
+    """The context of a line answered again: its prompt built afresh, with the photos the
+    line carries put back into it, for the reply that replaces the old one."""
+    request = TurnRequest(
+        user_id=user_id,
+        chat_id=chat_id,
+        content=turn.content,
+        model=model,
+        client_timezone=client_timezone,
+        client_location=client_location,
+        client_latitude=client_latitude,
+        client_longitude=client_longitude,
+        on_status=on_status,
+        user=turn.user,
+        chat=turn.chat,
+        timing=timing,
+        omit_message_ids=turn.omit_message_ids,
+        turn_mode=turn.turn_mode,
+        has_image_attachment=bool(image_ids),
+        recent_messages=turn.recent,
+        prior_count=turn.prior_count,
+        unhealthy_models=turn.unhealthy,
+        search_budget=search_budget,
+    )
+    bundle = await build_stream_prompt_context(request, settings, redis)
+    if image_ids:
+        await inject_regenerated_image_content(
+            bundle.prompt_messages,
+            settings=settings,
+            user_id=user_id,
+            attachment_ids=image_ids,
+        )
+    return stream_context_from_bundle(
+        bundle,
+        user_id=user_id,
+        chat_id=chat_id,
+        model=model,
+        user_message_content=turn.content,
+        reserved_tokens=res.reserved_tokens,
+        user=turn.user,
+        prior_count=turn.prior_count,
+        timing=timing,
+        run_title=False,
+        skip_memory_jobs=False,
+        regenerate_backup=turn.backup,
+        user_message_id=turn.user_message_id,
+        # Its model runs whatever its health; a regenerate thinks one level more.
+        model_named=True,
+        thinking=thinking_level(turn.content, regenerate=True, settings=settings),
+    )
+
+
 @traced_turn("regenerate")
 async def stream_regenerate_response(
     deps: ChatTurnDeps,
@@ -532,10 +627,7 @@ async def stream_regenerate_response(
     on_status: StreamStatusFn | None = None,
     on_reasoning: StreamReasoningFn | None = None,
 ) -> AsyncIterator[str]:
-    readings.begin_turn()
-    timing = TurnTimingTracker()
-    timing.mark_phase("turn_start")
-    status = wrap_stream_status(timing, on_status)
+    timing, status = _begin_turn(on_status)
     async with turn_resources(deps, redis, user_id=user_id, chat_id=chat_id) as res:
         turn = await load_regenerate_turn(
             deps, redis, settings, user_id=user_id, chat_id=chat_id, model_alias=model_alias
@@ -551,70 +643,33 @@ async def stream_regenerate_response(
             ):
                 return
             current_image_ids, model = await _reserve_regenerate(res, settings, turn, model_alias)
-            request = TurnRequest(
+            budget = res.search_budget(settings, turn.user)
+            ctx = await _regenerate_context(
+                redis,
+                settings,
+                res,
+                turn,
+                timing,
                 user_id=user_id,
                 chat_id=chat_id,
-                content=turn.content,
                 model=model,
+                image_ids=current_image_ids,
+                search_budget=budget,
+                on_status=status,
                 client_timezone=client_timezone,
                 client_location=client_location,
                 client_latitude=client_latitude,
                 client_longitude=client_longitude,
-                on_status=status,
-                user=turn.user,
-                chat=turn.chat,
-                timing=timing,
-                omit_message_ids=turn.omit_message_ids,
-                turn_mode=turn.turn_mode,
-                has_image_attachment=bool(current_image_ids),
-                recent_messages=turn.recent,
-                prior_count=turn.prior_count,
-                unhealthy_models=turn.unhealthy,
-                search_budget=res.search_budget(settings, turn.user),
-            )
-            bundle = await build_stream_prompt_context(request, settings, redis)
-            if current_image_ids:
-                await inject_regenerated_image_content(
-                    bundle.prompt_messages,
-                    settings=settings,
-                    user_id=user_id,
-                    attachment_ids=current_image_ids,
-                )
-            ctx = stream_context_from_bundle(
-                bundle,
-                user_id=user_id,
-                chat_id=chat_id,
-                model=model,
-                user_message_content=turn.content,
-                reserved_tokens=res.reserved_tokens,
-                user=turn.user,
-                prior_count=turn.prior_count,
-                timing=timing,
-                run_title=False,
-                skip_memory_jobs=False,
-                regenerate_backup=turn.backup,
-                user_message_id=turn.user_message_id,
-                # Its model runs whatever its health; a regenerate thinks one level more.
-                model_named=True,
-                thinking=thinking_level(turn.content, regenerate=True, settings=settings),
             )
         try:
-            _attach_reads(ctx, settings, live_read, misses, request.search_budget)
+            _attach_reads(ctx, settings, live_read, misses, budget)
             limit = deps.quota.daily_limit_for_user(turn.user, settings)
             await _top_up(res, settings, ctx, limit, live_read)
             ctx.reply_picture = _start_picture(
                 deps, settings, ctx, turn.user, turn.content, live_read
             )
-            async for token in stream_and_finalize(
-                deps,
-                redis,
-                settings,
-                ctx,
-                should_cancel=should_cancel,
-                outcome=outcome,
-                on_status=status,
-                on_reasoning=on_reasoning,
-                resources=res,
+            async for token in _reply_tokens(
+                deps, redis, settings, ctx, res, should_cancel, outcome, status, on_reasoning
             ):
                 yield token
         finally:

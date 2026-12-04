@@ -24,9 +24,9 @@ from app.modules.chat.decision.self_read import (
     start_self_read,
 )
 from app.modules.chat.prompt.prompt_context import (
+    PromptContextBlocks,
     _ContextReads,
     _load_context_blocks,
-    _PromptContextBlocks,
 )
 from app.tests.modules.memory.test_whole_store_recall import _fact
 
@@ -81,7 +81,7 @@ async def test_no_read_starts_without_the_read_memory_or_a_line(
     assert start_self_read(settings, text, earlier=[], memory_on=memory_on) is None
 
 
-async def _blocks(line: str, *, slim: bool) -> _PromptContextBlocks:
+async def _blocks(line: str, *, slim: bool) -> PromptContextBlocks:
     with (
         patch("app.modules.memory.repository.list_for_user", AsyncMock(return_value=_STORE)),
         patch(
