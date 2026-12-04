@@ -39,12 +39,18 @@ _ASKING = frozenset(
 )
 
 
+# A variable spelled out: "sin(theta) = 1/2".
+_GREEK = frozenset(
+    "alpha beta gamma delta epsilon theta lambda mu phi psi omega rho sigma tau".split()
+)
+
+
 def _mathy(piece: str) -> bool:
     """A piece an equation is written with: a number, a letter, a function, a sign."""
     if piece[0].isdigit() or piece.lower() in _FUNCTIONS:
         return True
     if piece.isalpha():
-        return len(piece) == 1
+        return len(piece) == 1 or piece.lower() in _GREEK
     # Punctuation ends the equation: "tan x = 3, 0 to 360".
     return piece not in ",.;:?!¿¡"
 

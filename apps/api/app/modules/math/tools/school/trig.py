@@ -10,6 +10,7 @@ from app.modules.math import match as mtm
 from app.modules.math.function_names import TRIG
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
+from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block
@@ -88,7 +89,7 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
     """A trig equation and its interval in words: "tan x = 3 solve it between 0 and 360 pls".
     Read as a closed interval; a solution at an end declines (``loose_bounds``)."""
     domain = _LOOSE_DOMAIN.search(cleaned)
-    if domain is None or not any(name in cleaned.lower() for name in TRIG):
+    if domain is None:
         return None
     from app.modules.math import solve as math_solve
 
@@ -97,12 +98,13 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
         return None
     lhs, rhs = pairs[0]
     variables = math_solve.guess_variables(f"{lhs} {rhs}")
-    if len(variables) != 1:
+    # The equation itself is trig: "using subtraction, between 0 and 200" holds a "sin".
+    if len(variables) != 1 or _TRIG_CALL.search(f"{lhs} {rhs}") is None:
         return None
-    lower, upper = (
-        re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", bound.replace("π", "pi"))
-        for bound in domain.group(1, 2)
-    )
+    bounds = _ordered(domain.group(0), _bound(domain.group(1)), _bound(domain.group(2)))
+    if bounds is None:
+        return None
+    lower, upper = bounds
     unit = _loose_unit(domain.group(0), lower, upper)
     if unit is None or says_more_than(cleaned, (domain.group(0),)):
         return None
@@ -121,14 +123,42 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
     )
 
 
+# A trig function applied in an equation: "2sin(x)", "tan x"; never "using" or "sinh".
+_TRIG_CALL = re.compile(r"(?<![A-Za-z])(?:sin|cos|tan|cot|sec|csc)(?![a-z])", re.IGNORECASE)
+
+
+def _bound(text: str) -> str:
+    """A bound as SymPy reads it: "2pi" and "2π" are 2*pi."""
+    return re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", text.replace("π", "pi"))
+
+
+def _ordered(said: str, lower: str, upper: str) -> tuple[str, str] | None:
+    """The bounds low to high: "between 360 and 0" is either order in English; "from 360
+    to 0" runs backwards and declines (review of #2784)."""
+    from app.modules.math import solve as math_solve
+
+    with sympy_decline() as declined:
+        low, high = (float(math_solve.parse_expression(bound, [])) for bound in (lower, upper))
+    if declined:
+        return None
+    if low <= high:
+        return lower, upper
+    return (upper, lower) if said.lower().startswith("between") else None
+
+
 def _loose_unit(said: str, lower: str, upper: str) -> str | None:
     """The unit of bounds in words: as the words say it, else degrees from 90 up and
-    radians up to a full turn; None between ("between 0 and 45" is either)."""
-    if _RADIANS_SAID.search(said):
+    radians up to a full turn; None between ("between 0 and 45" is either), and None when
+    the marks disagree ("between 0° and 2pi", "0° to 360 radians")."""
+    pi_bound = any("pi" in bound.lower() for bound in (lower, upper))
+    radians, degrees = _RADIANS_SAID.search(said), _DEGREES_SAID.search(said)
+    if (radians or pi_bound) and degrees:
+        return None
+    if radians:
         return "radian"
-    if _DEGREES_SAID.search(said) or _unmarked_degree_bounds(lower, upper):
+    if degrees or _unmarked_degree_bounds(lower, upper):
         return "degree"
-    if any(mark in bound.lower() for bound in (lower, upper) for mark in ("pi", "π")):
+    if pi_bound:
         return "radian"
     try:
         top = max(abs(float(lower)), abs(float(upper)))
@@ -194,10 +224,6 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
         else:
             lhs = rhs = ""
         if lhs and rhs:
-
-            def normalize_bound(value: str) -> str:
-                return re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", value.replace("π", "pi"))
-
             bounds = (radian_domain.group(1), radian_domain.group(5))
             return MathIntent(
                 kind="trig",
@@ -211,8 +237,8 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
                 variable=variable,
                 comparator="<=" if radian_domain.group(2) in {"<=", "≤"} else "<",
                 comparator_upper=("<=" if radian_domain.group(4) in {"<=", "≤"} else "<"),
-                integral_lower=normalize_bound(radian_domain.group(1)),
-                integral_upper=normalize_bound(radian_domain.group(5)),
+                integral_lower=_bound(radian_domain.group(1)),
+                integral_upper=_bound(radian_domain.group(5)),
                 operation="solve",
             )
     if mtm.has_equation(cleaned):

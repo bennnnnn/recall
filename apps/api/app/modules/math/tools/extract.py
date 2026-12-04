@@ -77,7 +77,8 @@ _ROOTS_RE = re.compile(r"\b(?:find(?:\s+the)?\s+)?(?:roots|zeros)\s+of\s+(.+)", 
 # Bare, "tan x = 3 solve it between 0 and 360 pls" kept its interval out of the guard below and
 # got a checked general solution in radians under working on [0°, 360°] (live, 2026-12-03).
 _TRIG_FUNCTION_RE = re.compile(
-    r"\b(?:sin|cos|tan|cot|sec|csc)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*(?:\(|\{|[A-Za-zͰ-Ͽ\d\\])",
+    r"(?<![A-Za-z])(?:sin|cos|tan|cot|sec|csc)(?!h)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*"
+    r"(?:\(|\{|[A-Za-z\u0370-\u03ff\d\\])",
     re.IGNORECASE,
 )
 _RESTRICTED_TRIG_DOMAIN_RE = re.compile(

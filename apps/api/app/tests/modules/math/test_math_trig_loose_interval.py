@@ -130,3 +130,40 @@ async def test_the_interval_and_the_ask_around_it_are_read(text: str, answer: st
 async def test_an_interval_after_on_is_not_the_right_side() -> None:
     answer = await _answer("solve tan x = 3 on 0 <= x < 2pi")
     assert answer is not None and r"\arctan" in answer and "x = 0" not in answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2784 (Claude): a coefficient against the name, a reversed "from", a
+        # degree mark beside a pi bound, an end that is a decimal.
+        "solve 2sin(x)=1 from 0 through 360",
+        "solve 3tan(x)=3 btw 0 and 360",
+        "solve 2sin(x) = 1 for acute x",
+        "solve sin x = 0.5 from 360 to 0",
+        "solve sin x = 0.5 between 0° and 2pi",
+        "solve tan(x - 0.5) = 0 between 0.5 and 3",
+    ],
+)
+async def test_a_bound_the_reader_cannot_be_sure_of_stamps_no_card(text: str) -> None:
+    assert await _answer(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("solve sin x = 0.5 between 360 and 0", r"x = 30^\circ,\;150^\circ"),
+        ("solve sin x = 0.5 between 2pi and 0", r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"),
+        # Not trig at all: "using" holds a "sin", and the algebra reader answers.
+        ("solve x + 5 = 150 using subtraction, between 0 and 200", "x = 145"),
+        ("solve sinh(x) = 1 over the reals", r"x = \ln{\left(1 + \sqrt{2} \right)}"),
+    ],
+)
+async def test_bounds_in_either_order_and_look_alikes(text: str, answer: str) -> None:
+    assert await _answer(text) == answer
+
+
+@pytest.mark.parametrize("text", ["Solve sin(theta) = 1/2", "solve 2 sin(theta) = 1"])
+async def test_a_spelled_out_variable_keeps_the_general_solution(text: str) -> None:
+    answer = await _answer(text)
+    assert answer is not None and r"2 \pi k" in answer

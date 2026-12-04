@@ -59,7 +59,9 @@ def _values_text(*, degrees: bool, approximate: bool) -> ValuesText:
 def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool:
     """ "Between 0 and 360" leaves open whether 0 and 360 are in: a solution at an end of an
     interval said in words is the student's to say, not the server's to guess."""
-    return intent.loose_bounds and any(value in ends for value in solved)
+    return intent.loose_bounds and any(
+        abs(float(value - end)) < 1e-9 for value in solved for end in ends
+    )
 
 
 def bounded_equation_block(
