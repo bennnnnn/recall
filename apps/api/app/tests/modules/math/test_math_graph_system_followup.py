@@ -46,3 +46,12 @@ def test_a_systems_lines_come_before_the_named_ones() -> None:
     content, _ = resolve_graph_followup("graph it", ["find where y = x^2 and y = 2x + 3 meet"])
     lines = content.removeprefix("graph ").split(" and ")
     assert len(lines) == 2
+
+
+def test_a_system_read_with_a_word_in_a_side_falls_back_to_the_named_lines() -> None:
+    """ "do y" read as a side gave (2x + 1)/(d·o), which drew nothing (review of #2802)."""
+    content, skip = resolve_graph_followup(
+        "graph it", ["where do y = 2x + 1 and y = -x + 4 intersect"]
+    )
+    assert not skip
+    assert content == "graph 2x + 1 and -x + 4"

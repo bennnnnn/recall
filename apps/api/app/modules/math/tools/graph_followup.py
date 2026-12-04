@@ -92,6 +92,16 @@ def _function_of_x(expr: str) -> bool:
     return not declined and {str(symbol) for symbol in parsed.free_symbols} <= {"x"}
 
 
+def _without_trailing_words(expr: str) -> str:
+    """``expr`` less the prose after it: "-x + 4 intersect" is -x + 4."""
+    from app.modules.math.match.letter_runs import has_unknown_english_run
+
+    words = expr.split()
+    while words and words[-1].isalpha() and has_unknown_english_run(words[-1]):
+        words.pop()
+    return " ".join(words)
+
+
 def _named_functions(text: str) -> list[str]:
     """The curves a sentence names: ``slope of y = 3x + 2 and y = 2x + 3``."""
     found: list[str] = []
@@ -104,7 +114,7 @@ def _named_functions(text: str) -> list[str]:
         before = clause[: match.start()].translate(_MINUSES).rstrip()
         if before and before[-1] in _TERM_END:
             continue
-        expr = match.group(1).strip().rstrip(".")
+        expr = _without_trailing_words(match.group(1).strip().rstrip("."))
         if expr and _function_of_x(expr) and expr not in found:
             found.append(expr)
     return found
@@ -167,7 +177,9 @@ def _plottable_graph_source(text: str, intent: MathIntent | None) -> str | None:
         from app.modules.math.tools.extractors.graph import _solve_for_y_as_function_of_x
 
         lines = [_solve_for_y_as_function_of_x(f"{lhs}={rhs}") for lhs, rhs in equations]
-        if all(lines):
+        # Each a curve of x alone: "where do y = 2x + 1 and y = -x + 4 intersect" read "do y"
+        # as a side, and its line (2x + 1)/(d·o) drew nothing; the named lines answer then.
+        if all(line and _function_of_x(line) for line in lines):
             return " and ".join(line for line in lines if line)
     # A derivative or a slope question about named lines: graph those lines.
     named = _named_functions(text)
