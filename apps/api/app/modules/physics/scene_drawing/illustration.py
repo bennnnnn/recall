@@ -145,13 +145,17 @@ def _asked(body: str) -> _Asked | None:
         return None
 
 
+# An ordinal: "the 2nd and 3rd harmonics" states no value (review of #2782).
+_ORDINAL = re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE)
+
+
 def states_values(texts: Sequence[str]) -> bool:
     """A text states a value: any number but a lens's marked point ("between F and 2F") and a
     count of parts ("2 bulbs"), or bodies said to be alike ("equal masses"). The picture's
     defaults would contradict it ("A pendulum has a period of 3 s" is no 1 m pendulum swinging
     every 2.01 s; "masses 3 and 5" no 3 kg and 2 kg), and its title says none was given."""
     for text in texts:
-        plain = _FOCAL_MARK.sub(" ", _COUNT.sub(" ", text or ""))
+        plain = _ORDINAL.sub(" ", _FOCAL_MARK.sub(" ", _COUNT.sub(" ", text or "")))
         if _NUMBER.search(plain) or _ALIKE.search(plain):
             return True
     return False

@@ -828,16 +828,27 @@ current, or its total resistance. Its values are still held to the block, and th
 wiring to the reader's: a pair in parallel in series with a third resistor is
 `"arrangement": "series_parallel"`, never three in series.
 
+One rule holds this fallback: the picture carries every condition and value the message
+states, or nothing is drawn, as before it. A dropped sentence must ask and say nothing else
+the statement does not: no value ("what if the battery were 12 V?"), no world ("What is its
+period on Jupiter?"), no condition ("What is the drag force on it?", "... if the battery has
+internal resistance?"; `setup._only_asks`). A circuit draws only when every resistance and
+voltage the words state is in its network (an 8 Ω replacing the 4 Ω, a 12 V supply the block
+leaves out). And no scene is drawn in a frame that speeds up: a lift, an accelerating car or
+train, falling freely (`guards._OTHER_FRAME`; review of #2782).
+
 Three more pictures are the read's: a floating body's forces, asked for or not (`{"kind":
 "forces","body":"ship","forces":["weight","upthrust"]}`, `scene_drawing/floating.py`: drawn
-only when the words say that body floats, never that it sinks or cannot float, in water, not
-air, and nothing holds it, no string, no push, no third force: its weight mg down and the
+only when the words say that body floats, never that it sinks or cannot float ("float and
+not sink" is floating), in water, not air, and nothing holds it, no string, no push, no load
+on it, no third force: its weight mg down and the
 upthrust U up, the water's surface through it); asked to see, a standing wave's
 harmonics on a string, an open pipe or a closed one (`{"kind":"standing_wave","holder":
 "string","length":"1.2 m","harmonics":[3]}`, `scene_drawing/standing.py`: the holder the words
-name, drawn only when the solver reads the same words' ends alike (the resonance law's
-`mode_factor` and `pipe`, and the waves extractor's `standing_mode_factor`), the one length
-they state, the harmonics they name, a closed pipe's odd harmonics; with no length stated, each
+name, drawn only when the solver reads the same words' ends alike (`catalog/waves.standing_mode_factor`, which the solver reads them by, and the law's `pipe`),
+the one length they state, the harmonics the message names or counts ("the first three"),
+else the problem's, a closed pipe's odd harmonics, never an overtone; with no length stated
+("the 2nd and 3rd harmonics" state none), each
 harmonic on a typical 1 m string titled an illustration, only when the words, the parts
 included, state no value at all; "open at one end" is a pipe closed at the other, and a pipe
 closed at both ends, a string free at one end, or ends the solver reads otherwise ("one open

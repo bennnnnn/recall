@@ -120,6 +120,15 @@ def described_apparatus(
     return []
 
 
+def _kind(sample: str) -> str | None:
+    read = read_givens(f"1 {sample}", PHYSICS_UNITS)
+    return read[0].dimension if read else None
+
+
+# The kinds of value a circuit's network carries: its resistances and its supply's voltage.
+_CIRCUIT_KINDS = frozenset(kind for kind in (_kind("Ω"), _kind("V")) if kind is not None)
+
+
 def _quantity(written: str, sample: str) -> Given | None:
     """``written`` as one quantity of ``sample``'s kind ("40 Ω" of "Ω"), else None."""
     read = list(read_givens(f"{written}", PHYSICS_UNITS))
@@ -153,6 +162,12 @@ def _circuit(described: _Circuit, text: str, asked: bool = False) -> list[Simula
         return []
     if described.supply and (supply is None or not _stated(supply, stated)):
         return []
+    # Every resistance and voltage the words state is the network's: "what if the battery
+    # were 12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a source's 0.5 Ω, or a 12 V
+    # supply the block leaves out is another circuit (review of #2782).
+    named = [r for r in resistors if r is not None] + ([supply] if supply is not None else [])
+    if not _all_stated_named(stated, named):
+        return []
     ohms = sorted(_si(r) for r in resistors if r is not None)
     found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
     if found is None and asked:
@@ -160,6 +175,19 @@ def _circuit(described: _Circuit, text: str, asked: bool = False) -> list[Simula
         readings = asked_setup_readings(stated.text, ask)
         found = _network_reading(readings, described.arrangement, ohms, supply)
     return _drawn(found) if found is not None else []
+
+
+def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
+    """Each resistance and voltage ``stated`` holds is one of ``named``."""
+    kinds = {given.dimension for given in named} | _CIRCUIT_KINDS
+    return all(
+        any(
+            one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
+            for given in named
+        )
+        for one in stated.left
+        if one.dimension in kinds
+    )
 
 
 def _network_reading(

@@ -524,3 +524,133 @@ def test_a_harmonic_the_words_do_not_name_draws_nothing() -> None:
     assert spec["type"] == "wave"
     listed = "Draw the 2nd and 3rd harmonics of a 1.2 m string fixed at both ends."
     assert len(_drawn(listed, [], {**block, "harmonics": [2, 3]})) == 2
+
+
+_PENDULUM_BLOCK = {"kind": "pendulum", "length": "0.8 m"}
+_LAUNCH_BLOCK = {
+    "kind": "scene",
+    "scene": "projectile",
+    "values": {"speed": "20 m/s", "angle": "30°"},
+}
+_SERIES = {"kind": "circuit", "arrangement": "series", "supply": "6 V", "resistors": ["2 Ω", "4 Ω"]}
+
+
+@pytest.mark.parametrize(
+    ("question", "block"),
+    [
+        # Review of #2782, round 4: an asking sentence that holds more than its ask (a world,
+        # a drag, a source's resistance) is never dropped for the picture.
+        ("A 0.8 m pendulum is released from 10°. What is its period on Jupiter? Draw it.",
+         _PENDULUM_BLOCK),
+        ("A 0.8 m pendulum is released from 10°. What is its period on the Moon? Draw it.",
+         _PENDULUM_BLOCK),
+        ("A ball is kicked at 20 m/s at 30°. How far does it go on Jupiter? Draw it.",
+         _LAUNCH_BLOCK),
+        ("A ball is kicked at 20 m/s at 30°. What is the drag force on it? Draw its path.",
+         _LAUNCH_BLOCK),
+        ("Draw the circuit: a 6 V battery with a 2 Ω and a 4 Ω resistor in series. What is the "
+         "power in each resistor if the battery has internal resistance?", _SERIES),
+        # A condition in the statement: a lift falling freely is no swing on the ground.
+        ("A 0.8 m pendulum is released from 10° in a lift falling freely. Draw it.",
+         _PENDULUM_BLOCK),
+    ],
+)  # fmt: skip
+def test_a_stated_condition_the_picture_leaves_out_draws_nothing(
+    question: str, block: dict[str, Any]
+) -> None:
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier", "block"),
+    [
+        # Review of #2782, round 4: every resistance and voltage stated is the network's.
+        ("what if the battery were 12 V? draw it",
+         ["A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Find the "
+          "voltage across each resistor."], _SERIES),
+        ("A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Draw the circuit. "
+         "How would the current change if the 4 Ω were replaced by an 8 Ω resistor?", [],
+         _SERIES),
+        ("Draw the circuit: a 2 Ω and a 4 Ω resistor in parallel connected to a 12 V battery. "
+         "Find the current in each.", [],
+         {"kind": "circuit", "arrangement": "parallel", "resistors": ["2 Ω", "4 Ω"]}),
+    ],
+)  # fmt: skip
+def test_a_circuit_leaving_out_a_stated_value_draws_nothing(
+    question: str, earlier: list[str], block: dict[str, Any]
+) -> None:
+    assert _drawn(question, earlier, block) == []
+
+
+def test_a_circuit_no_one_asked_to_see_is_not_read_again() -> None:
+    """Only a picture asked for reads its setup with the picture's own question."""
+    from app.modules.physics.scene_drawing.figure_read import normalized
+
+    question = (
+        "A 6 V battery with a 2 Ω and a 4 Ω resistor in series. Find the current and the "
+        "voltage across each resistor."
+    )
+    assert problem_fences([json.dumps(normalized(_SERIES))], question, [], False) == []
+
+
+def test_a_concave_mirror_beside_a_lens_draws_nothing() -> None:
+    question = (
+        "A concave mirror of focal length 15 cm and a converging lens of focal length 10 cm "
+        "face each other. An object is placed 25 cm in front of the mirror. Where is the image?"
+    )
+    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #2782, round 4: the commonest wordings of the question this picture is for.
+        "Why does a steel ship float and not sink? Draw the forces on the ship.",
+        "How can a heavy ship float without sinking? Draw the forces on the ship.",
+    ],
+)
+def test_a_ship_said_not_to_sink_is_drawn_floating(question: str) -> None:
+    block = {"kind": "forces", "body": "ship", "forces": ["weight", "upthrust"]}
+    (spec,) = _drawn(question, [], block)
+    assert sorted(vector["label"] for vector in spec["vectors"]) == ["U", "mg"]
+
+
+@pytest.mark.parametrize(
+    ("question", "body"),
+    [
+        ("A boat floats on a lake while a man stands in it. Draw the forces on the boat.", "boat"),
+        ("A wooden block floats with a 50 g coin resting on top. Draw the forces on the block.",
+         "block"),
+    ],
+)  # fmt: skip
+def test_a_floating_body_carrying_a_load_draws_nothing(question: str, body: str) -> None:
+    block = {"kind": "forces", "body": body, "forces": ["weight", "upthrust"]}
+    assert _drawn(question, [], block) == []
+
+
+def test_the_harmonics_the_message_counts_are_drawn() -> None:
+    """Review of #2782, round 4: the problem named the 1st and 3rd; the message asks for the
+    first three."""
+    block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m",
+             "harmonics": [1, 2, 3]}  # fmt: skip
+    assert len(_drawn("can you draw the first three harmonics?", [_STRING], block)) == 3
+
+
+@pytest.mark.parametrize(
+    ("question", "harmonics"),
+    [
+        ("Draw the 2nd and 3rd harmonics on a guitar string.", [2, 3]),
+        ("Draw the 3rd harmonic on a string fixed at both ends.", [3]),
+    ],
+)
+def test_ordinals_are_no_stated_values(question: str, harmonics: list[int]) -> None:
+    block = {"kind": "standing_wave", "holder": "string", "harmonics": harmonics}
+    specs = _drawn(question, [], block)
+    assert [spec["title_key"] for spec in specs] == ["illustration"] * len(harmonics)
+
+
+def test_an_overtone_draws_nothing() -> None:
+    block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}
+    question = "Draw the third overtone of a guitar string 1.2 m long fixed at both ends."
+    assert _drawn(question, [], block) == []

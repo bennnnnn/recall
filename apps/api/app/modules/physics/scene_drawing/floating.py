@@ -17,10 +17,13 @@ from app.modules.physics.schemas import SimulationBlockSpec, SimulationSolid, Si
 from app.modules.physics.solvers.force_scenes import free_body_scene
 
 _FLOAT = r"(?:float(?:s|ing|ed)?|afloat)"
-# A body the water does not hold up alone: tied down, pushed or held under, or speeding up.
+# A body the water does not hold up alone: tied down, pushed or held under, speeding up,
+# or carrying a load ("a man stands in it", "a coin resting on top"; review of #2782).
 _HELD = re.compile(
     r"\b(?:string|rope|cable|chain|tied|anchored|moored|towed|pulled|push(?:es|ed|ing)?|"
-    r"held\s+(?:down|under)|accelerat\w*)\b",
+    r"held\s+(?:down|under)|accelerat\w*|stands?|standing|sits?|sitting|rest(?:s|ing)?\s+on|"
+    r"placed\s+on|on\s+top|loads?|loaded|cargo|passengers?|carr(?:y|ies|ying)|"
+    r"weighs?\s+down)\b",
     re.IGNORECASE,
 )
 # A body in air, not water: a balloon's upthrust is the air's (review of #2782).
@@ -39,7 +42,12 @@ def _floats(question: str, body: str) -> bool:
     name = rf"{re.escape(body.strip().lower())}(?:e?s)?"
     # "the floating ship", or the body then its own verb; never "a cork floats but a stone".
     near = rf"\bfloating\s+(?:\w+\s+)?{name}\b|\b{name}\b(?:\W+\w+){{0,3}}?\W+{_FLOAT}\b"
-    sinks = rf"\b{name}\b(?:\W+\w+){{0,3}}?\W+(?:sinks?|sank|sinking)\b"
+    # A sink word said of it, never one it is said not to do: "float and not sink",
+    # "float without sinking" (review of #2782).
+    sinks = (
+        rf"\b{name}\b(?:\W+\w+){{0,3}}?\W+(?<!\bnot\s)(?<!\bnever\s)(?<!\bwithout\s)"
+        r"(?:sinks?|sank|sinking)\b"
+    )
     if _SINKS.search(question) or re.search(sinks, question, re.IGNORECASE):
         return False  # "Does the steel bolt float? No, it sinks."
     return re.search(near, question, re.IGNORECASE) is not None

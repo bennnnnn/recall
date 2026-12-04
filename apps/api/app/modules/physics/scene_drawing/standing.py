@@ -66,6 +66,14 @@ _NAMED_HARMONICS = re.compile(
 )
 _ORDINAL_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6}
 _FUNDAMENTAL = re.compile(r"\bfundamental\b", re.IGNORECASE)
+# A count of harmonics from the first: "the first three harmonics".
+_COUNTED = re.compile(
+    r"\bfirst\s+(two|three|four|five|six|[2-6])\s+(?:harmonics|modes)\b", re.IGNORECASE
+)
+_COUNTS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
+# An overtone is numbered from the harmonic after the fundamental, and a closed pipe's from
+# its odd ones: not a number the block's harmonics are (review of #2782).
+_OVERTONE = re.compile(r"\bovertones?\b", re.IGNORECASE)
 # The illustration's own length, when the words give none.
 _TYPICAL_LENGTH = 1.0
 
@@ -91,23 +99,20 @@ def _holder(words: str) -> Holder | None:
 
 
 def _solved_holder(words: str) -> Holder | None:
-    """The holder the solver's readings of the ends give: the resonance law's own (its
-    ``mode_factor`` and ``pipe``) and the waves extractor's; None when they differ or read
-    none, or read a string free at one end."""
+    """The holder the solver's one reading of the ends gives (``catalog.waves.
+    standing_mode_factor``, the resonance law's ``pipe``); None when it reads none, or a
+    string free at one end."""
     from app.modules.physics.catalog import formula_spec
-    from app.modules.physics.extractors.waves import standing_mode_factor
+    from app.modules.physics.catalog.waves import standing_mode_factor
     from app.services.law_binding.words import implied_value
 
     spec = formula_spec("resonance_frequency")
-    if spec is None:
+    lower = words.lower()
+    factor = standing_mode_factor(lower)
+    if spec is None or factor is None:
         return None
     variables = {variable.name: variable for variable in spec.variables}
-    lower = words.lower()
-    factors = {implied_value(variables["mode_factor"], lower), standing_mode_factor(lower)}
-    factors.discard(None)
-    if len(factors) != 1:
-        return None
-    quarter = factors.pop() == 4.0
+    quarter = factor == 4.0
     if implied_value(variables["pipe"], lower) is not None:
         return "closed_pipe" if quarter else "open_pipe"
     return None if quarter else "string"
@@ -116,6 +121,9 @@ def _solved_holder(words: str) -> Holder | None:
 def _named_harmonics(words: str) -> set[int]:
     """The harmonics the words name; empty when they name none."""
     named = {1} if _FUNDAMENTAL.search(words) else set()
+    for counted in _COUNTED.finditer(words):
+        word = counted.group(1).lower()
+        named |= set(range(1, (_COUNTS.get(word) or int(word)) + 1))
     for found in _NAMED_HARMONICS.finditer(words):
         for ordinal in re.findall(_ORDINAL, found.group(1), re.IGNORECASE):
             lower = ordinal.lower()
@@ -157,7 +165,12 @@ def described_standing(body: str, texts: Sequence[str]) -> list[SimulationBlockS
     if _holder(words) != described.holder:
         logger.info("described standing wave not drawn: its holder")
         return []
-    named = _named_harmonics(words)
+    if _OVERTONE.search(words):
+        logger.info("described standing wave not drawn: an overtone")
+        return []
+    # The harmonics the message names, else the problem's: "can you draw the first three
+    # harmonics?" after a question about the 1st and the 3rd (review of #2782).
+    named = _named_harmonics(texts[-1] if texts else "") or _named_harmonics(words)
     if named and not named.issuperset(described.harmonics):
         logger.info("described standing wave not drawn: its harmonics")
         return []
