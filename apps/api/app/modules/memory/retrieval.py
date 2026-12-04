@@ -25,7 +25,6 @@ from app.core.redis import (
     REDIS_FAILURES,
     REDIS_OR_DECODE_FAILURES,
     get_redis_client,
-    redis_failure_level,
 )
 from app.models.orm import Memory, User
 from app.modules.memory import cache, selection
@@ -410,10 +409,10 @@ async def _whole_store_block(
 
 
 def _log_warm_failure(task: asyncio.Task[None]) -> None:
-    """A failed cache warm: at DEBUG for a Redis outage, at WARNING for anything else."""
+    """A failed cache warm is a bug: the warm itself swallows an outage (``_WARM_FAILURES``)."""
     if task.cancelled() or (exc := task.exception()) is None:
         return
-    logger.log(redis_failure_level(exc), "Semantic memory warm failed", exc_info=exc)
+    logger.warning("Semantic memory warm failed", exc_info=exc)
 
 
 async def _query_block(

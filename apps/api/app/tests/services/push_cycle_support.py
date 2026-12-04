@@ -8,7 +8,6 @@ every page at once. Steps are read from the modules at call time, so ``patch.obj
 
 from __future__ import annotations
 
-import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -18,8 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.modules.notifications import push as push_service
 from app.modules.todos import advance_recurring_without_device
-
-logger = logging.getLogger(push_service.__name__)
 
 
 async def process_todo_reminders(

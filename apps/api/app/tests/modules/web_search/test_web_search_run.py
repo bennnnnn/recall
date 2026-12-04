@@ -590,3 +590,40 @@ async def test_search_with_cache_single_flight_on_miss(fake_redis):
 
     assert call_count == 1
     assert all(result == results[0] for result in results)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cached", ["not json", '{"hits": "x"}', "\\xff"])
+async def test_an_unreadable_cached_search_searches_again(fake_redis, cached: str):
+    """A cache entry this code can't read (an older deploy's, or a corrupt one) is a miss."""
+    from unittest.mock import MagicMock
+    from uuid import uuid4
+
+    from app.modules.web_search.search_cache import run_cached_search
+
+    settings = Settings(web_search_max_results=10, mock_llm_enabled=True, tavily_api_key="test-key")
+    user = MagicMock()
+    user.id = uuid4()
+    user.plan = "free"
+    searches = 0
+
+    async def allow(*_args):
+        return True
+
+    async def fake_search(_settings, query, *, max_results=10, skip_tavily=False):
+        nonlocal searches
+        searches += 1
+        return [WebSearchHit(title=query, url=f"https://ex/{query}", snippet="s")]
+
+    with (
+        patch("app.modules.web_search.search_cache.get_redis_client", return_value=fake_redis),
+        patch("app.modules.web_search.search_cache.counters.reserve", allow),
+        patch("app.modules.web_search.search_cache.web_search_gateway.search_web", fake_search),
+    ):
+        await run_cached_search(settings, ["q1"], user=user, redis=fake_redis)
+        keys = [key async for key in fake_redis.scan_iter("websearch:*")]
+        assert keys
+        for key in keys:
+            await fake_redis.set(key, cached)
+        await run_cached_search(settings, ["q1"], user=user, redis=fake_redis)
+    assert searches == 2
