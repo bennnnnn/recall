@@ -43,12 +43,16 @@ def _checked(question: str) -> str | None:
          "340 m/s. Find the fundamental frequency.", 141.67),
         ("A standing wave forms in a stopped pipe 0.6 m long. The speed of sound is 340 m/s. "
          "Find the fundamental frequency.", 141.67),
+        ("A closed pipe is 0.6 m long. The speed of sound is 340 m/s. Find the fundamental "
+         "frequency.", 141.67),
         # Both ends alike: f_n = n v / 2L.
         ("A standing wave forms in a pipe 0.6 m long open at both ends. The speed of sound is "
          "340 m/s. Find the fundamental frequency.", 283.33),
         ("A standing wave forms in a pipe 0.6 m long closed at both ends. The speed of sound "
          "is 340 m/s. Find the fundamental frequency.", 283.33),
         ("An open pipe is 0.6 m long. The speed of sound is 340 m/s. Find the fundamental "
+         "frequency.", 283.33),
+        ("An open organ pipe is 0.6 m long. The speed of sound is 340 m/s. Find the fundamental "
          "frequency.", 283.33),
         ("A standing wave on a string 0.6 m long fixed at both ends has a wave speed of "
          "340 m/s. Find the fundamental frequency.", 283.33),
@@ -121,6 +125,11 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         ("an open-open pipe", 2.0),
         ("a closed-closed pipe", 2.0),
         ("an open pipe", 2.0),
+        ("an open organ pipe", 2.0),
+        # A textbook's bare "closed pipe" is closed at one end.
+        ("a closed pipe", 4.0),
+        ("a closed organ pipe", 4.0),
+        ("a 0.5 m closed pipe", 4.0),
         ("a string fixed at both ends", 2.0),
         ("a wire clamped at both ends", 2.0),
         ("a string 0.6 m long", 2.0),
@@ -133,9 +142,16 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         # Any other word about an end.
         ("a string fixed at one end", None),
         ("a string tied at both ends to two posts", None),
-        ("an open organ pipe", None),
-        ("a closed pipe", None),
         ("a pipe", None),
+        # A word before a bare "closed pipe" says more than the textbook's one closed end.
+        ("a fully closed pipe", None),
+        ("a completely closed tube", None),
+        ("a half open pipe", None),
+        ("a half open organ pipe", None),
+        ("a fully open pipe", None),
+        # At the start of the text.
+        ("closed pipe of length 0.6 m", 4.0),
+        ("open organ pipe, 0.6 m long", 2.0),
     ],
 )
 def test_the_ends_are_read_once(words: str, factor: float | None) -> None:

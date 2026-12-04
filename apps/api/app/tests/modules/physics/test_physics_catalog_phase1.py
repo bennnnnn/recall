@@ -56,7 +56,6 @@ CASES: list[tuple[str, str, str, str, str]] = [
         "Standing-wave resonance:",
     ),
     (
-        # "closed pipe" alone is no unmistakable end (``catalog.waves.STANDING_ENDS``).
         "A 0.5 m pipe closed at one end has sound speed 340 m/s. Find its fundamental "
         "standing-wave frequency.",
         "waves",
