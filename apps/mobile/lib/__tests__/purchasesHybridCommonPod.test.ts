@@ -26,6 +26,7 @@ jest.mock("expo/config-plugins", () => ({
 type Plugin = ((config: object) => { mod: DangerousMod }) & {
   withPodLine: (contents: string, version: string, name?: string) => string;
   requiredVersion: (projectRoot: string, name?: string) => string;
+  PODS: { name: string; pkg: string; podspec: string }[];
 };
 // eslint-disable-next-line @typescript-eslint/no-require-imports -- the config plugin is CommonJS
 const plugin: Plugin = require("../../plugins/purchasesHybridCommonPod.js");
@@ -109,18 +110,22 @@ describe("the iOS mod", () => {
   const run = () => plugin({}).mod({ modRequest: { platformProjectRoot: iosDir, projectRoot: PROJECT_ROOT } });
   const podfile = () => ts.sys.readFile(`${iosDir}/Podfile`);
 
-  it("writes the versions the installed podspecs need, over stale ones", async () => {
-    const ui = "PurchasesHybridCommonUI";
-    const version = plugin.requiredVersion(PROJECT_ROOT);
-    const uiVersion = plugin.requiredVersion(PROJECT_ROOT, ui);
-    const podspec = ts.sys.readFile(`${PROJECT_ROOT}/node_modules/react-native-purchases/RNPurchases.podspec`);
-    expect(podspec).toContain(`"PurchasesHybridCommon", '${version}'`);
-    const uiPodspec = ts.sys.readFile(`${PROJECT_ROOT}/node_modules/react-native-purchases-ui/RNPaywalls.podspec`);
-    expect(uiPodspec).toContain(`"${ui}", '${uiVersion}'`);
+  it("writes, for every pod it lists, the version the installed podspec needs, over a stale one", async () => {
+    // Both RevenueCat bridges: the core one and the UI one (react-native-purchases-ui).
+    expect(plugin.PODS.map((pod) => pod.name)).toEqual(["PurchasesHybridCommon", "PurchasesHybridCommonUI"]);
+    let stale = PODFILE;
+    let expected = PODFILE;
+    for (const pod of plugin.PODS) {
+      const version = plugin.requiredVersion(PROJECT_ROOT, pod.name);
+      const podspec = ts.sys.readFile(`${PROJECT_ROOT}/node_modules/${pod.pkg}/${pod.podspec}`);
+      expect(podspec).toContain(`"${pod.name}", '${version}'`);
+      stale = plugin.withPodLine(stale, "0.0.1", pod.name);
+      expected = plugin.withPodLine(expected, version, pod.name);
+    }
 
-    ts.sys.writeFile(`${iosDir}/Podfile`, plugin.withPodLine(plugin.withPodLine(PODFILE, "0.0.1"), "0.0.1", ui));
+    ts.sys.writeFile(`${iosDir}/Podfile`, stale);
     await run();
-    expect(podfile()).toBe(plugin.withPodLine(plugin.withPodLine(PODFILE, version), uiVersion, ui));
+    expect(podfile()).toBe(expected);
   });
 
   it("rejects, and leaves the Podfile alone, when the anchor is missing", async () => {
