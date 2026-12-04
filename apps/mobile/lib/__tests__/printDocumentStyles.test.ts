@@ -59,7 +59,7 @@ describe("PDF print document", () => {
       '"values":["Asia","Europe"]},{"id":"b","label":"B","question":"Budget?","options":["Low","High"],' +
       '"values":["Low","High"]}]}';
     const md = `Pick:\n\n\`\`\`clarify\n${card}\n\`\`\``;
-    const text = markdownToDocumentText(md, (block) => block, "print");
+    const text = markdownToDocumentText(md, (block) => block);
     expect(await body(`**Recall:**\n${text}`)).toContain(
       "<p>Pick:</p>\n<p>Which region? (Asia / Europe)<br>Budget? (Low / High)</p>",
     );
