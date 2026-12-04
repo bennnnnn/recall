@@ -86,29 +86,24 @@ _STYLE_RULE = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re.IGNORECASE)
-# The model reasoning about its own instructions, sent as the reply: "Let me re-read the
-# prompt's instruction: ...", "The prompt *states* as a fact for this exercise ...", "I must
-# follow this instruction" (a student's right answer marked wrong on a card's say-so, STEM
-# round, 2026-12-03): the prompt, the developer or its instructions as what told it.
+# The model reasoning about its own instructions, sent as the reply, in the first person:
+# "Let me re-read the prompt's instruction: ...", "I must follow this instruction" (a
+# student's right answer marked wrong on a card's say-so), "Wait developer specifically no
+# text after ..." (STEM round, 2026-12-03). Never the instructions as a thing of the world
+# ("follow the instructions on the packet", "the prompt wants you to compare both poems",
+# "the instructions say to round to 2 decimal places"): review of #2789.
 _OWN_INSTRUCTIONS = re.compile(
-    r"\b(?:the|my|these|this)\s+(?:prompt|developer|system)(?:'s)?\s+"
-    r"(?:instructions?|rules?|says|states|stated|wants)\b"
-    r"|\b(?:the\s+)?(?:prompt|developer)\s+(?:[a-z]+\s+)?"
-    r"[*_]*(?:says|states|stated|specifically|wants|claims|instructs)\b"
-    r"|\b(?:re-?read|follow|obey)\s+(?:the|my|this|these)\s+(?:prompt(?:'s)?\s+)?"
-    r"instructions?\b"
-    r"|\b(?:the|my|these)\s+instructions\s+(?:say|state|stated|explicitly|tell|told|claim)\b",
+    r"\bI\s+(?:must|have\s+to|need\s+to|am\s+(?:told|instructed)\s+to)\s+"
+    r"(?:follow|obey)\s+(?:this|these|my)\s+(?:prompt(?:'s)?\s+)?instructions?\b"
+    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the|my)\s+(?:prompt(?:'s)?|system)\s*"
+    r"(?:instructions?|message|prompt)?\b"
+    r"|\bmy\s+(?:instructions|system\s+prompt)\s+(?:say|says|state|states|tell|told)\b"
+    r"|\bdeveloper\s+(?:specifically|explicitly)\b",
     re.IGNORECASE,
 )
-# An answer card redone where the student never saw the first: "Looking at that card again,
-# I slipped: ..." (STEM round, 2026-12-03). "Card" is the app's word, not the user's.
-_REDONE_CARD = re.compile(
-    r"\bcard\b[^.!?\n]{0,40}\bI\s+(?:slipped|made\s+an?\s+(?:slip|mistake|error))\b",
-    re.IGNORECASE,
-)
-# The user's own words about prompts, instructions or cards: a reply may speak of them then.
+# The user's own words about prompts or instructions: a reply may speak of them then.
 _ASKED_ABOUT_INSTRUCTIONS = re.compile(
-    r"\bprompts?\b|\binstructions?\b|\bdeveloper\b|\bcards?\b", re.IGNORECASE
+    r"\bprompts?\b|\binstructions?\b|\bdeveloper\b", re.IGNORECASE
 )
 # Or the message labelled as the reason for it: "This is a school-style problem, so no emoji."
 # (live, 2026-12-01, a photographed equation).
@@ -385,9 +380,9 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
 
 
 def _talks_of_its_instructions(text: str, asked: tuple[str | None, ...]) -> bool:
-    """The reply speaks of its own instructions, or redoes a card, on a turn whose user
-    never spoke of prompts, instructions or cards."""
-    if _OWN_INSTRUCTIONS.search(text) is None and _REDONE_CARD.search(text) is None:
+    """The reply speaks of its own instructions on a turn whose user never spoke of
+    prompts or instructions."""
+    if _OWN_INSTRUCTIONS.search(text) is None:
         return False
     return not any(line and _ASKED_ABOUT_INSTRUCTIONS.search(line) for line in asked)
 
@@ -431,7 +426,7 @@ def _without_leaks(
 def _leaks(prose: str, *, own: bool = False) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
         return True
-    if own and (_OWN_INSTRUCTIONS.search(prose) or _REDONE_CARD.search(prose)):
+    if own and _OWN_INSTRUCTIONS.search(prose):
         return True
     if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
         return True

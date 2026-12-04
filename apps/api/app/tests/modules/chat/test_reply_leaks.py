@@ -3,9 +3,11 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import pytest
 
-from app.modules.chat.control_tokens import strip_control_tokens
+from app.modules.chat.control_tokens import strip_control_tokens, until_control_run
 from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks
 from app.modules.chat.repeated_fences import last_worked_copy
 
@@ -54,14 +56,67 @@ def test_two_parts_each_with_its_own_given_stay() -> None:
     assert last_worked_copy(text).count("**Given**") == 2
 
 
+# m-a#82 (STEM round, 2026-12-03): two scenarios whose Given blocks share P and r.
+_TWO_SCENARIOS = (
+    "To find out how much more you would get with yearly compounding, we need to compare the "
+    "final amounts from both scenarios.\n\n"
+    "## Scenario 1: Quarterly Compounding (Previous Answer)\n\n"
+    "**Given**\n$P = 1200\\,\\mathrm{USD}$\n$r = 3.5\\%$\n$r = 0.035$\n"
+    "$n = 4$ (compounded quarterly)\n$t = 4\\,\\mathrm{years}$\n\n"
+    "**Formula**\n$A_q = P \\left(1 + \\frac{r}{n}\\right)^{nt}$\n\n"
+    "**Substitution**\n$A_q = 1200 \\left(1 + \\frac{0.035}{4}\\right)^{4 \\times 4}$\n"
+    "$A_q \\approx 1379.48\\,\\mathrm{USD}$\n\n"
+    "## Scenario 2: Yearly Compounding\n\n"
+    "**Given**\n$P = 1200\\,\\mathrm{USD}$\n$r = 3.5\\%$\n$r = 0.035$\n"
+    "$n = 1$ (compounded yearly)\n$t = 4\\,\\mathrm{years}$\n\n"
+    "**Formula**\n$A_y = P \\left(1 + \\frac{r}{n}\\right)^{nt}$\n\n"
+    "**Substitution**\n$A_y = 1200 \\left(1.035\\right)^{4}$\n"
+    "$A_y \\approx 1377.02\\,\\mathrm{USD}$\n\n"
+    "## Comparison\n\n$\\Delta A = 1379.48 - 1377.02$\n$\\Delta A = 2.46\\,\\mathrm{USD}$\n"
+)
+
+
+def test_two_scenarios_that_share_their_first_givens_stay() -> None:
+    """Review of #2789: Scenario 1 was cut as a first copy of Scenario 2."""
+    assert last_worked_copy(_TWO_SCENARIOS) == _TWO_SCENARIOS
+
+
+def test_a_prompt_s_system_tags_in_prose_stay() -> None:
+    """Review of #2789: an answer about prompting writes "<system>" and "</system>"."""
+    reply = (
+        "Wrap the rules in <system>You are a tutor.</system> and put the question after "
+        "them. Then test it with a few questions."
+    )
+    assert strip_control_tokens(reply, "how should I structure a prompt for my study bot?") == reply
+
+
+async def _tokens(parts: list[str]) -> AsyncIterator[str]:
+    for part in parts:
+        yield part
+
+
+async def test_the_stream_ends_where_the_saved_reply_is_cut() -> None:
+    """Review of #2789: one "</assistant>" ended the saved reply but not the stream."""
+    asked = "train going 25m/s brakes and stops in 400m how long"
+    parts = ["The time is 32 s.", "\n</assistant>", "\nWait developer specifically", " more"]
+    seen = [token async for token in until_control_run(_tokens(parts), asked)]
+    assert seen == ["The time is 32 s."]
+    assert strip_control_tokens("".join(parts), asked).strip() == "The time is 32 s."
+
+
+async def test_the_stream_runs_on_when_the_message_asks_about_markup() -> None:
+    asked = "what does </assistant> mean in a chat template?"
+    parts = ["It closes", " the turn: </assistant>", " ends it."]
+    assert [token async for token in until_control_run(_tokens(parts), asked)] == parts
+
+
 @pytest.mark.parametrize(
     "sentence",
     [
         "Let me re-read the prompt's instruction: grade the answer first.",
-        "The prompt *states* as a fact for this exercise that the key is right.",
-        "Since the instructions explicitly state the right answer is 5.35 m/s², I will align with that.",
         "I must follow this instruction even if my own calculation differs.",
-        "Looking at that card again, I slipped: the correct distance is about 17.1 m.",
+        "My instructions say to grade the answer first.",
+        "Wait developer specifically no text after repeats answer?",
     ],
 )
 def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
@@ -69,6 +124,24 @@ def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
     out = drop_prompt_leaks(reply, "for the exercise i get 5.18 m/s²")
     assert sentence not in out
     assert "Your working is right" in out and "Well done." in out
+
+
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "Always follow the instructions on the packet, and ask a pharmacist if unsure.",
+        "If it still won't start, follow the instructions in the manual.",
+        "The prompt wants you to compare both poems, so start with their imagery.",
+        "The instructions say to round to 2 decimal places, so the answer is 3.14.",
+        "The system states at the start and end of each cycle are equal.",
+        "If the developer wants stable references, pin the version.",
+        "Looking at that card again, I made a mistake: 9.81 × 0.5279 = 5.18.",
+    ],
+)
+def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
+    """Review of #2789: none of these is the model speaking of its own instructions."""
+    reply = f"Here's the answer.\n\n{sentence}\n\nGood luck."
+    assert drop_prompt_leaks(reply, "can you help with this?") == reply
 
 
 @pytest.mark.parametrize(
@@ -81,10 +154,6 @@ def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
         (
             "what do the instructions on the exam paper say about calculators?",
             "The instructions say a scientific calculator is allowed.",
-        ),
-        (
-            "my flashcards app has a card for each word",
-            "Each card holds a word; I made a mistake earlier with the card count.",
         ),
     ],
 )

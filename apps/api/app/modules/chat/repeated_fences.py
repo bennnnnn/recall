@@ -6,11 +6,13 @@ model control token alone on its line between the two goes with it. Every other 
 whatever its script (a Chinese or a Russian line, a working line): a picture shown twice is
 a smaller fault than a line of the reply lost.
 
-A worked answer written out twice, its Given block and its givens the same, the second after
-the first's answer, is the model starting again (STEM round, 2026-12-03: a braking train's
-solution twice, the first card a = -0.78, the second 0.78): the last copy stays, the one the
-model settled on, with whatever came before the first. Two parts or two problems, each with
-its own Given block, differ in their givens and stay.
+A worked answer written out twice is the model starting again (STEM round, 2026-12-03: a
+braking train's solution twice, the first card a = -0.78, the second 0.78): the last copy
+stays, the one the model settled on, with whatever came before the first. It is written twice
+only when its Given and Required blocks are the same word for word, or when the second Given
+follows the first copy's answer card with no heading between. Two scenarios that share their
+first givens under headings of their own ("## Scenario 2: Yearly Compounding") are two
+answers, and stay (review of #2789: one was cut).
 """
 
 from __future__ import annotations
@@ -80,14 +82,15 @@ def drop_repeated_fences(text: str) -> str:
 
 # A worked answer's opening heading.
 _GIVEN = re.compile(r"^\*\*Given\*\*[ \t:]*$", re.MULTILINE)
-# The lines after the heading that must be the same for two copies to be one answer twice.
-_SAME_LINES = 2
+# A heading line: Markdown's, or a bold line of its own ("**Required**", "**(b) Time**").
+_HEADING = re.compile(r"^[ \t]*(?:#{1,6}[ \t]|\*\*[^*\n].*\*\*[ \t:]*$)", re.MULTILINE)
+_SOLUTION = re.compile(r"^\*\*Solution\*\*", re.MULTILINE)
+_ANSWER_LANG = "answer"
 
 
 def last_worked_copy(text: str) -> str:
     """``text`` with a worked answer written twice kept once: what came before the first
-    copy, then the last copy. Unchanged unless two Given headings outside code open with
-    the same lines."""
+    copy, then the last copy (the module docstring)."""
     owners = line_fences(text)
     starts = [
         heading.start()
@@ -97,15 +100,37 @@ def last_worked_copy(text: str) -> str:
     if len(starts) < 2:
         return text
     first, last = starts[0], starts[-1]
-    opening = _opening(text, first)
-    if not opening or opening != _opening(text, last):
-        return text
-    return text[:first] + text[last:]
+    same = _setup(text, first) == _setup(text, last)
+    restarted = _given(text, first) == _given(text, last) and _straight_after_its_answer(
+        text, first, last
+    )
+    return text[:first] + text[last:] if same or restarted else text
 
 
-def _opening(text: str, at: int) -> list[str]:
-    lines = [line.strip() for line in text[at:].split("\n")[1:] if line.strip()]
-    return lines[:_SAME_LINES]
+def _setup(text: str, at: int) -> list[str]:
+    """A copy's Given and Required lines, as written, up to its Solution heading."""
+    found = _SOLUTION.search(text, at)
+    return _lines(text[at : found.start() if found else len(text)])
+
+
+def _given(text: str, at: int) -> list[str]:
+    """A copy's Given lines, as written, up to the next heading."""
+    found = _HEADING.search(text, text.find("\n", at) + 1)
+    return _lines(text[at : found.start() if found else len(text)])
+
+
+def _lines(block: str) -> list[str]:
+    return [line.strip() for line in block.split("\n") if line.strip()]
+
+
+def _straight_after_its_answer(text: str, first: int, last: int) -> bool:
+    """The second Given follows the first copy's last answer card with no heading between."""
+    cards = [
+        fence
+        for fence in iter_fences(text)
+        if fence.closed and fence.lang == _ANSWER_LANG and first < fence.start < last
+    ]
+    return bool(cards) and _HEADING.search(text, cards[-1].end, last) is None
 
 
 def drop_repeated_pictures(state: FinalizeState) -> str:

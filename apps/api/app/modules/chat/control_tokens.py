@@ -24,8 +24,9 @@ from app.services.text.md_fence_scan import iter_fences, last_fence, read_fence_
 _BAR = chr(0xFF5C)
 # A role tag in markup form, which one model wrote to end its turn: "</assistant>", then
 # "Wait developer specifically no text after repeats answer? ..." and the whole worked
-# solution again (STEM round, 2026-12-03).
-_ROLE_TAG = r"</?(?:assistant|developer|system)>"
+# solution again (STEM round, 2026-12-03). Only the closing tag of the model's own turn: a
+# "<system>…</system>" an answer about prompting writes is text (review of #2789).
+_ROLE_TAG = r"</(?:assistant|developer)>"
 _TOKEN = rf"</?\|[a-z_]{{2,24}}\|>|<{_BAR}[^{_BAR}\n]{{1,40}}{_BAR}>|{_ROLE_TAG}"
 CONTROL_TOKEN = re.compile(_TOKEN)
 # One token over and over: the model is no longer writing a reply.
@@ -134,16 +135,25 @@ def _strip_piece(piece: str) -> str:
     return _BLANK_RUN.sub("\n\n", "".join(pieces))
 
 
-async def until_control_run(tokens: AsyncIterator[str]) -> AsyncGenerator[str]:
+async def until_control_run(
+    tokens: AsyncIterator[str], asked: str | None = None
+) -> AsyncGenerator[str]:
     """``tokens`` until one control token repeats outside code, then no more: the stream is
     left unread and closed by its caller, and its usage is estimated at settle as for a
-    stop. A run in a fence or `inline` code a reply quotes, closed or still open, is text."""
+    stop. A run in a fence or `inline` code a reply quotes, closed or still open, is text.
+    ``asked``: the user's message; when it says nothing of tokens, templates or markup, the
+    stream also ends at the first turn-ending token after some reply, where the saved reply
+    is cut (``strip_control_tokens``), so the two agree."""
+    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
     text = ""
     async for token in tokens:
         text += token
         start = max(0, len(text) - len(token) - 200)
-        for run in _RUN.finditer(text, start):
-            if not _in_open_fence(text[: run.start()]) and not _in_inline_code(text, run.start()):
+        ends = [*_RUN.finditer(text, start), *(_TURN_END.finditer(text, start) if unasked else ())]
+        for end in ends:
+            if _in_open_fence(text[: end.start()]) or _in_inline_code(text, end.start()):
+                continue
+            if end.re is _RUN or CONTROL_TOKEN.sub("", text[: end.start()]).strip():
                 return
         yield token
 
