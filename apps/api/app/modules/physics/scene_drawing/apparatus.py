@@ -57,6 +57,7 @@ _MAX_TEXTS = 4
 _READS: dict[str, tuple[str, ...]] = {
     "series": ("series_current", "series_resistance"),
     "parallel": ("parallel_current", "parallel_resistance"),
+    "series_parallel": ("series_parallel_current", "series_parallel_resistance"),
 }
 _PLANE_MIRROR = re.compile(r"\bplane\s+mirrors?\b", re.IGNORECASE)
 _CURVED = re.compile(
@@ -69,7 +70,7 @@ class _Circuit(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["circuit"]
-    arrangement: Literal["series", "parallel"]
+    arrangement: Literal["series", "parallel", "series_parallel"]
     resistors: list[str] = Field(min_length=2, max_length=6)
     supply: str | None = None
 
@@ -110,6 +111,15 @@ def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlock
     return []
 
 
+def _kind(sample: str) -> str | None:
+    read = read_givens(f"1 {sample}", PHYSICS_UNITS)
+    return read[0].dimension if read else None
+
+
+# The kinds of value a circuit's network carries: its resistances and its supply's voltage.
+_CIRCUIT_KINDS = frozenset(kind for kind in (_kind("Ω"), _kind("V")) if kind is not None)
+
+
 def _quantity(written: str, sample: str) -> Given | None:
     """``written`` as one quantity of ``sample``'s kind ("40 Ω" of "Ω"), else None."""
     read = list(read_givens(f"{written}", PHYSICS_UNITS))
@@ -133,6 +143,9 @@ def _stated(given: Given, stated: Stated) -> bool:
 
 
 def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
+    """The network the readers read in ``text`` with the described resistors, supply and
+    wiring: two readings that agree (a pair in parallel in series with a third resistor is
+    ``series_parallel``, never three in series)."""
     stated = Stated.of(normalize_physics_units(text))
     resistors = [_quantity(value, "Ω") for value in described.resistors]
     supply = _quantity(described.supply, "V") if described.supply else None
@@ -140,16 +153,40 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
         return []
     if described.supply and (supply is None or not _stated(supply, stated)):
         return []
+    # Every resistance and voltage the words state is the network's: "what if the battery
+    # were 12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a source's 0.5 Ω, or a 12 V
+    # supply the block leaves out is another circuit (review of #2782).
+    named = [r for r in resistors if r is not None] + ([supply] if supply is not None else [])
+    if not _all_stated_named(stated, named):
+        return []
     ohms = sorted(_si(r) for r in resistors if r is not None)
-    readings = [
-        r for r in setup_readings(stated.text) if r.physics_op in _READS[described.arrangement]
-    ]
-    # The current's reading first: it carries the supply, which the schematic labels.
-    readings.sort(key=lambda r: _READS[described.arrangement].index(r.physics_op or ""))
-    for reading in readings:
-        if _same_network(reading, ohms, supply):
-            return _drawn(reading)
-    return []
+    found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
+    return _drawn(found) if found is not None else []
+
+
+def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
+    """Each resistance and voltage ``stated`` holds is one of ``named``."""
+    kinds = {given.dimension for given in named} | _CIRCUIT_KINDS
+    return all(
+        any(
+            one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
+            for given in named
+        )
+        for one in stated.left
+        if one.dimension in kinds
+    )
+
+
+def _network_reading(
+    readings: Sequence[PhysicsIntent], arrangement: str, ohms: list[float], supply: Given | None
+) -> PhysicsIntent | None:
+    """The first reading of the described network, wired as described: the current's
+    reading first (it carries the supply, which the schematic labels)."""
+    ops = _READS[arrangement]
+    networks = sorted(
+        (r for r in readings if r.physics_op in ops), key=lambda r: ops.index(r.physics_op or "")
+    )
+    return next((r for r in networks if _same_network(r, ohms, supply)), None)
 
 
 def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | None) -> bool:

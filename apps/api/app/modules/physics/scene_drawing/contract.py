@@ -33,12 +33,15 @@ SCENE_VOCABULARY = (
     "- refraction (light entering a material): angle* (of incidence), index* (of the "
     "material it enters), index_from (of the material it comes from, when not air);\n"
     "- lens (one converging lens): focal_length*, object_distance*, object_height;\n"
+    "- concave_mirror (one concave mirror): focal_length*, object_distance*, object_height;\n"
     "- banked_curve (a car on a banked road, seen from behind): angle* (of the bank);\n"
     "- table_pulley (a block on a smooth level table pulled over a pulley at its edge by a "
     "hanging mass): mass1* (of the block on the table), mass2* (of the hanging mass).\n"
     "A circuit of resistors on one supply is its own block: "
-    '{"kind":"circuit","arrangement":"series" or "parallel","supply":"<the voltage>",'
-    '"resistors":["<each resistance, one entry per resistor>"]}. A plane mirror\'s image is '
+    '{"kind":"circuit","arrangement":"series", "parallel" or "series_parallel" (one '
+    'resistor in series with a parallel group),"supply":"<the voltage>",'
+    '"resistors":["<each resistance, one entry per resistor, every resistor in the '
+    "circuit>\"]}. A plane mirror's image is "
     '{"kind":"plane_mirror","object_distance":"<only when the question states it>"}. On a '
     'follow-up ("draw it", "draw the circuit for this") the values are the earlier '
     "problem's, as it states them. Never answer a request to draw, show or animate a thing "
@@ -65,9 +68,11 @@ FORCES_VOCABULARY = (
     "The forces on one body (a free-body diagram), when no scene above draws its setup: "
     '{"kind":"forces","body":"<the body, one word as the question names it: box, block, '
     'car, ball, crate, lorry>","forces":["<each force acting on that body, one word each: '
-    'weight, normal, friction, tension, push, drag>"]}. A pull by a rope or a string is '
-    "tension; an applied push, a driving force or a thrust is push; air resistance is "
-    "drag. Only the forces acting at the moment the question describes, none it does not "
+    'weight, normal, friction, tension, push, drag, upthrust>"]}. A pull by a rope or a '
+    "string is tension; an applied push, a driving force or a thrust is push; air "
+    "resistance is drag; a liquid's buoyant force on a body in it is upthrust (a floating "
+    "boat: weight and upthrust). Only the forces acting at the moment the question "
+    "describes, none it does not "
     "state or imply: no friction on a smooth or frictionless surface, no drag unless air "
     'resistance acts. Add "components": true for a body on a slope when the question asks '
     "for its weight's components along and perpendicular to the slope. Two masses over one "

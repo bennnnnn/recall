@@ -1,0 +1,165 @@
+[
+  {
+    "id": "qa1203-fig-mixed-circuit",
+    "area": "qa_2026_12_03",
+    "prompt": "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? (b) What is the current from the battery? (c) What is the current through the 3 Ω resistor?",
+    "expect": "explain",
+    "visual": "circuit",
+    "figure": {
+      "physics": [
+        {
+          "kind": "circuit",
+          "arrangement": "series_parallel",
+          "supply": "12 V",
+          "resistors": [
+            "6 Ω",
+            "3 Ω",
+            "4 Ω"
+          ]
+        }
+      ]
+    },
+    "note": "p-b#4: a pair in parallel (6·3/9 = 2 Ω) in series with 4 Ω: 6 Ω, 2 A, 4 V / 3 Ω = 1.33 A. The block had only series or parallel."
+  },
+  {
+    "id": "qa1203-fig-mixed-circuit-followup",
+    "area": "qa_2026_12_03",
+    "prompt": "can you draw the circuit though? i need to see it",
+    "expect": "explain",
+    "visual": "circuit",
+    "history": [
+      [
+        "user",
+        "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? (b) What is the current from the battery? (c) What is the current through the 3 Ω resistor?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 6 Ω\n\n**Answer (b)** 2 A\n\n**Answer (c)** 1.33 A"
+      ]
+    ],
+    "figure": {
+      "physics": [
+        {
+          "kind": "circuit",
+          "arrangement": "series_parallel",
+          "supply": "12 V",
+          "resistors": [
+            "4 Ω",
+            "6 Ω",
+            "3 Ω"
+          ]
+        }
+      ]
+    },
+    "note": "p-b#5."
+  },
+  {
+    "id": "qa1203-fig-lens-followup",
+    "area": "qa_2026_12_03",
+    "prompt": "show the ray diagram",
+    "expect": "explain",
+    "visual": "rays",
+    "history": [
+      [
+        "user",
+        "A converging lens has a focal length of 10 cm. A 4 cm tall object is placed 30 cm from it. (a) Where is the image? (b) What is the magnification? (c) How tall is the image?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 15 cm\n\n**Answer (b)** −0.50\n\n**Answer (c)** −2 cm"
+      ]
+    ],
+    "figure": {
+      "physics": [
+        {
+          "kind": "lens",
+          "focal_length": "10 cm",
+          "object_distance": "30 cm",
+          "object_height": "4 cm"
+        }
+      ]
+    },
+    "note": "p-b#35: the problem reads as its image's height, which the lens scene did not take. 1/v = 1/10 − 1/30: v = 15 cm."
+  },
+  {
+    "id": "qa1203-fig-mirror-followup",
+    "area": "qa_2026_12_03",
+    "prompt": "show the ray diagram for that mirror",
+    "expect": "explain",
+    "visual": "rays",
+    "history": [
+      [
+        "user",
+        "An object is placed 25 cm in front of a concave mirror of focal length 15 cm. (a) Find the image distance. (b) Find the magnification. (c) Is the image real or virtual, upright or inverted?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 37.50 cm\n\n**Answer (b)** −1.50\n\n**Answer (c)** real and inverted"
+      ]
+    ],
+    "figure": {
+      "physics": [
+        {
+          "kind": "concave_mirror",
+          "focal_length": "15 cm",
+          "object_distance": "25 cm"
+        }
+      ]
+    },
+    "note": "p-b#16: no scene for a concave mirror with values. 1/v = 1/15 − 1/25: v = 37.5 cm, real."
+  },
+  {
+    "id": "qa1203-fig-magnifier",
+    "area": "qa_2026_12_03",
+    "prompt": "Show the ray diagram for an object 8 cm from a converging lens of focal length 12 cm, and find where the image is.",
+    "expect": "answer",
+    "answer": [
+      24,
+      "cm"
+    ],
+    "visual": "rays",
+    "note": "p-b#23: an object inside F: 1/v = 1/12 − 1/8 = −1/24, a virtual image 24 cm from the lens on the object's side. Only real images were drawn."
+  },
+  {
+    "id": "qa1203-fig-shaving-mirror",
+    "area": "qa_2026_12_03",
+    "prompt": "An object is placed 10 cm in front of a concave mirror of focal length 15 cm. Find the image distance.",
+    "expect": "answer",
+    "answer": [
+      30,
+      "cm"
+    ],
+    "visual": "rays",
+    "note": "1/v = 1/15 − 1/10 = −1/30: a virtual image 30 cm behind the mirror, drawn with its rays traced back."
+  },
+  {
+    "id": "qa1203-fig-floating-ship",
+    "area": "qa_2026_12_03",
+    "prompt": "can you draw the forces on the floating ship",
+    "expect": "explain",
+    "visual": "free_body",
+    "history": [
+      [
+        "user",
+        "Why does a steel ship float when a steel bolt sinks?"
+      ],
+      [
+        "assistant",
+        "A steel ship floats because its hollow shape lets it displace enough water to support its weight."
+      ]
+    ],
+    "figure": {
+      "physics": [
+        {
+          "kind": "forces",
+          "body": "ship",
+          "forces": [
+            "weight",
+            "upthrust"
+          ]
+        }
+      ]
+    },
+    "note": "p-a#96: weight down, upthrust up, equal: no force word named the water's push."
+  }
+]

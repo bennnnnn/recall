@@ -95,6 +95,13 @@ def _banked(values: Quantities) -> Scenes:
     return [picture[0]] if picture is not None else []
 
 
+def _concave_mirror(values: Quantities) -> Scenes:
+    """The mirror's image as its solve draws it: the reader's values with the mirror flag,
+    which an image-height reading leaves out (its guard holds the words to one concave
+    mirror)."""
+    return _solved("optics", "image_distance")({**values, "mirror": (1.0, "")})
+
+
 def _table_pulley(values: Quantities) -> Scenes:
     """A block on a level table pulled over a pulley at its edge by a hanging mass: the rig
     ``force_pictures`` draws for a request to see its forces, each body labelled with the
@@ -107,6 +114,10 @@ def _table_pulley(values: Quantities) -> Scenes:
 
 _SPEED, _ANGLE, _LENGTH, _MASS = "m/s", "°", "m", "kg"
 _G = Part("g", "m/s^2", required=False)
+# The readings of a lens's or a concave mirror's image: where it is, and how tall. Each
+# carries the focal length and the object's distance the picture is drawn from (a mirror's
+# image height without the reader's mirror flag, which its scene sets itself).
+_IMAGED = frozenset({"image_distance", "image_place_and_size", "image_height"})
 _LAUNCHED = frozenset(
     {"range", "max_height", "time_of_flight", "impact_speed", "projectile_time_to_peak"}
 )
@@ -198,7 +209,18 @@ SCENES: dict[str, SceneKind] = {
             "object_height": Part("", _LENGTH, required=False),
         },
         _solved("optics", "image_distance"),
-        reads=frozenset({"image_distance", "image_place_and_size"}),
+        reads=_IMAGED,
+        ask="Where is the image formed?",
+        setup=("focal", "d_obj"),
+    ),
+    "concave_mirror": SceneKind(
+        {
+            "focal_length": Part("focal", _LENGTH),
+            "object_distance": Part("d_obj", _LENGTH),
+            "object_height": Part("", _LENGTH, required=False),
+        },
+        _concave_mirror,
+        reads=_IMAGED,
         ask="Where is the image formed?",
         setup=("focal", "d_obj"),
     ),
