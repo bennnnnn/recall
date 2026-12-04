@@ -119,7 +119,6 @@ function HeaderMenu() {
         archived={false}
         onClose={jest.fn()}
         onShare={result.onShareFromMenu}
-        onExportText={result.onExportTextFromMenu}
         onExportPdf={result.onExportPdfFromMenu}
         onRename={result.onRenameFromMenu}
         onTogglePin={result.onTogglePinFromMenu}
@@ -137,7 +136,7 @@ beforeEach(() => {
   jest.mocked(api.setArchive).mockResolvedValue({ ...chat, archived: true });
 });
 
-const ROWS = ["common.share", "chat.export_text", "chat.export_pdf", "chat.rename", "chat.pin", "chat.archive", "common.delete"];
+const ROWS = ["common.share", "chat.export_pdf", "chat.rename", "chat.pin", "chat.archive", "common.delete"];
 
 it.each(ROWS)("the chat header's ⋮ %s plays one haptic", async (row) => {
   const view = await render(<HeaderMenu />);

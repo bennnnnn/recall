@@ -1,5 +1,5 @@
 /**
- * The lines a chat carries when it leaves the app, as text or as a PDF: what it came from,
+ * The lines a chat carries when it leaves the app as a PDF: what it came from,
  * and where its reader gets the app (the user, 2026-11-18: a share converted no one). The
  * link is the build's `shareUrl` (a redirect on our own domain to the right store) marked
  * `ref=share`, so installs from shares can be counted; a build without one names the app only.
@@ -41,9 +41,4 @@ export function shareFooterLines(
     i18n.t("share.footer_from", { app }),
     ...(link ? [i18n.t("share.footer_get", { url: asLink(link) })] : []),
   ];
-}
-
-/** The footer as plain text after a transcript, set apart by a rule. */
-export function withShareFooter(text: string, url: string | null = config.shareUrl): string {
-  return `${text.trimEnd()}\n\n—\n${shareFooterLines(url).join("\n")}`;
 }

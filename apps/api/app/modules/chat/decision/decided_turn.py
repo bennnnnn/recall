@@ -519,7 +519,9 @@ def _goes_on_with_the_lesson(
         # Wrong tries the idea again; a value none of the options is, the reply judges.
         # A key the server has no word on is no grade: the reply judges on the merits.
         keyed = [(item.keyed, item.pick) for item in answered]
-        checked = all(item.server is not None for item in answered)
+        checked = all(
+            item.server is not None and item.server.right is not None for item in answered
+        )
         cards = last_reply_cards(recent)
         rule, note = answer_contract(number, keyed, cards, words=words, checked=checked)
         note_prompt_rule(rule)

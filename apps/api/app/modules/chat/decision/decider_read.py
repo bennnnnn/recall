@@ -119,11 +119,20 @@ QUESTIONS: dict[str, dict[str, Any]] = {
     "hard": {
         "type": "noul",
         "instructions": (
+            # An easy textbook problem never thinks, however many parts it has (owner,
+            # 2026-12-03): 15 of 15 of the STEM round's took 18 s to a first word.
             "Is the reasoning the work itself: a word problem to set up with unknowns or "
-            "rates, a proof, a problem in several parts, a logic puzzle, a decision with many "
-            "factors and numbers, a system or algorithm to design, hard debugging? Not for a "
-            "textbook problem a formula or two answer, a short comparison or plan, or short "
-            "code."
+            "rates, equations to set up and solve together (Kirchhoff's laws round two loops, "
+            "two unknown forces), a body held in balance by forces at angles with moments to "
+            "take, a result of one law that another law then needs (a friction force giving "
+            "an acceleration that gives a speed), an unusual setup, a growth or a chance "
+            "worked over several steps (a doubling time, draws without replacement), a proof, "
+            "a logic puzzle, a decision with many factors and numbers, a system or algorithm "
+            "to design, hard debugging? Not for a textbook problem whose parts a formula or "
+            "two each answer, however many parts it has (a fall's time and speed, a "
+            "projectile's range, height and time, a launch off a cliff, a lens's image and its "
+            "size, a circuit's current and voltages, an orbit's speed and period, the heat to "
+            "melt then to warm), a short comparison or plan, or short code."
         ),
     },
     "picture": {

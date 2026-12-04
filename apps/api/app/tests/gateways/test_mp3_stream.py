@@ -8,7 +8,14 @@ from pathlib import Path
 
 import pytest
 
-from app.gateways.mp3_stream import _crc16, _frame_length, _split_frames, with_one_header_frame
+from app.gateways.mp3_stream import (
+    _crc16,
+    _end_padding,
+    _frame_length,
+    _lame_at,
+    _split_frames,
+    with_one_header_frame,
+)
 
 FIXTURE = Path(__file__).parent / "fixtures" / "kokoro_two_sentences.mp3"
 # The fixture is MPEG-2 Layer III, 24 kHz mono: 576 samples a frame, the Xing tag at byte 13.
@@ -82,6 +89,38 @@ def test_the_lame_tag_is_kept_true_to_the_whole_stream():
     assert int.from_bytes(out[lame + 28 : lame + 32], "big") == len(out)
     assert int.from_bytes(out[lame + 32 : lame + 34], "big") == _crc16(out[header_length:])
     assert int.from_bytes(out[lame + 34 : lame + 36], "big") == _crc16(out[: lame + 34])
+
+
+def _delay_and_padding(header: bytes) -> tuple[int, int]:
+    lame = _lame_at(header)
+    assert lame is not None
+    both = int.from_bytes(header[lame + 21 : lame + 24], "big")
+    return both >> 12, both & 0xFFF
+
+
+def test_the_start_s_delay_is_the_first_sentence_s_and_the_end_s_padding_the_last_s():
+    """A player trims the encoder's padding off the end: the last sentence's, not the first's."""
+    headers, _audio = _split_frames(FIXTURE.read_bytes()) or ([], [])
+    first, last = _delay_and_padding(headers[0]), _delay_and_padding(headers[-1])
+    assert first[1] != last[1]
+    out = with_one_header_frame(FIXTURE.read_bytes())
+    assert _delay_and_padding(out[: _frame_length(out[:4]) or 0]) == (first[0], last[1])
+    assert _end_padding(out) == last[1]
+
+
+def _bitwise_crc16(data: bytes) -> int:
+    crc = 0
+    for byte in data:
+        crc ^= byte
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+@pytest.mark.parametrize("data", [b"", b"123456789", bytes(range(256)) * 3])
+def test_the_table_crc_is_crc16_arc(data):
+    assert _crc16(data) == _bitwise_crc16(data)
+    assert _crc16(b"123456789") == 0xBB3D  # CRC-16/ARC's check value
 
 
 def test_a_stream_with_no_header_gets_one():

@@ -104,6 +104,7 @@ def server_answered(state: FinalizeState) -> bool:
     that already sets practice (a lesson's card, a practice turn's) needs no offer (review of
     #2715)."""
     from app.core.aio import settled_result
+    from app.modules.chat.practice_asked_for import poses_its_own_problem
     from app.modules.chat.quiz_cards import QUIZ_LANG
     from app.modules.chat.worked.card_walk import answer_cards
 
@@ -126,7 +127,9 @@ def server_answered(state: FinalizeState) -> bool:
         return False
     if ctx.verified_subject is not None and ctx.instant_reply:
         return True
-    if read is None or read.follow == "practice":
+    # A yes to practice gets a card, no offer; a problem of the message's own read as one
+    # (after the last offer: p-a#32, m-b#78, 2026-12-03) is answered, and offered.
+    if read is None or (read.follow == "practice" and not poses_its_own_problem(ctx)):
         return False
     return read.subject in READ_SUBJECTS and read.work is not False
 
