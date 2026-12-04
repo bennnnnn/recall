@@ -74,7 +74,11 @@ def _member(line: str, above: str, owner: re.Match[str] | None) -> str | None:
     # under their item (``layout_calculations``).
     if _hard_break(line) or _hard_break(above):
         return None
-    if _MID_SENTENCE.search(owner.string.rstrip()) and not indented.group("body").startswith("$"):
+    # The item's line stops mid-sentence, or the line just above ends on a comma: this line goes
+    # on with it ("   $\\sum \\frac{1}{n^2} = \\frac{\\pi^2}{6}$," then "   known as the Basel
+    # problem").
+    stops_mid = _MID_SENTENCE.search(owner.string.rstrip()) or above.rstrip().endswith(",")
+    if stops_mid and not indented.group("body").startswith("$"):
         return None
     width = _width(indented.group("indent"))
     # Four or more past the item's content column is code, as CommonMark reads it ("1. Run

@@ -57,7 +57,10 @@ function member(line: string, above: string, owner: Item | null): string | null 
   const indented = INDENTED.exec(line);
   if (indented == null || NOT_A_MEMBER.test(indented[2]!)) return null;
   if (hardBreak(line) || hardBreak(above)) return null;
-  if (MID_SENTENCE.test(owner.line.trimEnd()) && !indented[2]!.startsWith("$")) return null;
+  // The item's line stops mid-sentence, or the line just above ends on a comma: this line goes
+  // on with it.
+  const stopsMid = MID_SENTENCE.test(owner.line.trimEnd()) || above.trimEnd().endsWith(",");
+  if (stopsMid && !indented[2]!.startsWith("$")) return null;
   const indent = width(indented[1]!);
   // Four or more past the item's content column is code, as CommonMark reads it.
   if (indent <= width(owner.indent) || indent >= owner.content + 4) return null;

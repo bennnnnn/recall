@@ -1494,6 +1494,12 @@
       "area": "lists",
       "input": "1. Run this:\n       npm install\n2. Then start it.",
       "expected": "1. Run this:\n       npm install\n2. Then start it."
+    },
+    {
+      "id": "a-line-after-a-comma-goes-on-with-its-sentence",
+      "area": "lists",
+      "input": "2. **Series**:\n   $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734.",
+      "expected": "2. **Series**:\n    - $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734."
     }
   ]
 }
