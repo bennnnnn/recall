@@ -42,7 +42,7 @@ from app.modules.chat.worked.tex_arithmetic import (
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_cards import card_value
-from app.modules.chat.worked.working_check import NAME, OPERATOR, statement_parts
+from app.modules.chat.worked.working_check import NAME, OPERATOR, names_a_value, statement_parts
 from app.modules.chat.worked.working_claims import (
     Claim,
     claims_in,
@@ -405,7 +405,7 @@ _TEN_FOLD_SLACK = 0.002
 def _name_of(head: str) -> str:
     """The name a statement works out ("e", "v_{y}", "K_{rot}"), or "" for no single name."""
     compact = head.replace(" ", "")
-    if not compact or NAME.fullmatch(compact) is None:
+    if not compact or not names_a_value(compact, NAME):
         return ""
     return plain_name(compact)
 

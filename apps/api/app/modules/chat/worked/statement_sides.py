@@ -40,3 +40,12 @@ def statement_parts(segment: str, at: int) -> tuple[list[str], list[int]]:
     parts = [segment[bounds[i] : bounds[i + 1]] for i in range(0, len(bounds), 2)]
     starts = [at + bounds[2 * i] + len(part) - len(part.lstrip()) for i, part in enumerate(parts)]
     return parts, starts
+
+
+def names_a_value(head: str, name: re.Pattern[str]) -> bool:
+    """``head`` (spaces off) names one value: a ``name`` ("v_{y}"), or one with its bracketed
+    argument ("P(X=3)", "f(2)"), whose card is held to its working like any other's
+    (review of #2790)."""
+    return name.fullmatch(head) is not None or (
+        re.fullmatch(rf"(?:{name.pattern})\([^()]*\)", head) is not None
+    )

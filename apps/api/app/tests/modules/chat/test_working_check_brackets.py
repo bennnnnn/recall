@@ -75,3 +75,17 @@ def test_a_card_of_a_bracketed_name_is_held_to_its_working() -> None:
     assert len(slips) == 1
     right = card_slips(reply.replace("0.35", "0.25"))
     assert right == []
+
+
+def test_a_wrong_card_of_a_bracketed_name_is_set_to_its_working() -> None:
+    """Review of #2790: with the working's last line a plain value, the card is held to the
+    chain, which named no "P(X=3)" and so tied the card to nothing."""
+    from app.modules.chat.worked.working_pass import checked_working
+
+    wrong = _BINOMIAL.replace("P = 0.25", "P(X=3) = 0.35")
+    out = checked_working(wrong, _QUESTION, school=True, laid_out=True, decimal_comma=False)
+    assert "P(X=3) = 0.35" not in out
+    assert "P(X=3) = 0.25" in out
+    right = _BINOMIAL.replace("P = 0.25", "P(X=3) = 0.25")
+    kept = checked_working(right, _QUESTION, school=True, laid_out=True, decimal_comma=False)
+    assert "P(X=3) = 0.25" in kept and "Check" not in kept
