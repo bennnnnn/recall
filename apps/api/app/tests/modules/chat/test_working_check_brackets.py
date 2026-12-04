@@ -126,3 +126,24 @@ def test_a_number_in_brackets_names_no_value(head: str) -> None:
     from app.modules.chat.worked.working_check import NAME
 
     assert not names_a_value(head, NAME)
+
+
+@pytest.mark.parametrize("card", ["x = \\boxed{12}\\ \\text{m}", "x = \\mathbf{12}\\,\\text{m}"])
+def test_a_wrapped_card_with_a_unit_is_never_spliced(card: str) -> None:
+    """Review of #2790 (Claude, round 3): the card's value was read unwrapped, not found in
+    the card, and the card was spliced into itself ("…13erified: false…")."""
+    reply = f"**Working**\n$x = 5 + 8$\n\n**Answer**\n\n```answer\n{card}\n```\n"
+    out = _checked(reply)
+    assert out.count("erified") <= 1
+    assert out.count("```answer") == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "$\\boxed{a = 2 \\times 3 = 6, b = 2 \\times 6 = 13}$",
+        "$(x = 2 \\times 3 = 7)$",
+    ],
+)
+def test_a_box_of_statements_or_a_bracketed_statement_is_checked(line: str) -> None:
+    assert working_note(f"**Working**\n{line}\n", "") is not None

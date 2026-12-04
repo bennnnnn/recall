@@ -50,15 +50,35 @@ def _unwrapped(segment: str) -> str:
                 chars[index] = " "
                 break
         chars[match.start() : match.end()] = " " * (match.end() - match.start())
+    _blank_edges(chars)
     return "".join(chars)
 
 
-def statement_parts(segment: str, at: int) -> tuple[list[str], list[int]]:
+def _blank_edges(chars: list[str]) -> None:
+    """A bracket round the whole statement ("(x = 2 * 3 = 7)"), and the closer a box left
+    at the edge of its last statement ("b = 2 * 6 = 13}" of "\\boxed{a = …, b = …}"), are
+    no part of a side (review of #2790)."""
+    filled = [index for index, char in enumerate(chars) if not char.isspace()]
+    if not filled:
+        return
+    first, last = filled[0], filled[-1]
+    depth, closes_first = 0, None
+    for index in range(first, last + 1):
+        depth += (chars[index] in "({") - (chars[index] in ")}")
+        if depth == 0 and closes_first is None:
+            closes_first = index
+    if chars[first] == "(" and closes_first == last:
+        chars[first] = chars[last] = " "
+    elif depth < 0 and chars[last] in ")}":
+        chars[last] = " "
+
+
+def statement_parts(segment: str, at: int, *, unwrap: bool = True) -> tuple[list[str], list[int]]:
     """A statement's sides around its relations, and where each starts (spaces off) in the
     reply; a wrapper round the statement is no part of a side ("7.95", not "7.95}")."""
     bounds = [0, *(edge for match in top_relations(segment) for edge in match.span())]
     bounds.append(len(segment))
-    bare = _unwrapped(segment)
+    bare = _unwrapped(segment) if unwrap else segment
     parts = [bare[bounds[i] : bounds[i + 1]] for i in range(0, len(bounds), 2)]
     starts = [at + bounds[2 * i] + len(part) - len(part.lstrip()) for i, part in enumerate(parts)]
     return parts, starts

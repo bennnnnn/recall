@@ -80,7 +80,8 @@ def card_value(body: str) -> tuple[str, str, bool] | None:
         return None
     value = value.strip("*$ ")
     # "P(X=3) = 0.25" relates P(X=3) and 0.25 (``top_relations``).
-    parts = statement_parts(value, 0)[0]
+    # The card's own text: "x = \\boxed{12}" is set in place, wrapper and all.
+    parts = statement_parts(value, 0, unwrap=False)[0]
     relations = [match.group() for match in top_relations(value)]
     if len(parts) > 2:
         return None
@@ -231,6 +232,8 @@ def held_cards(text: str, question: str = "") -> tuple[str, str | None]:
         said = shown_like(found.value, number)
         body = text[found.body_start : found.body_end]
         at = body.rfind(found.shown)
+        if at < 0:  # a value the card does not write as read: leave the card as written
+            continue
         body = body[:at] + said + body[at + len(number) :]
         wrong = repeats({number, plain_arithmetic(number) or number})
         closing = closing_end(text, found.body_end)
