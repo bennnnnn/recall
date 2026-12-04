@@ -78,8 +78,8 @@ _CLAUSE_SPLIT = re.compile(r"\s+(?:and|or|vs\.?|versus)\s+|[,;?]", re.IGNORECASE
 _NAMED_FUNCTION = re.compile(r"\b(?:y|f\(x\))\s*=\s*(.+)$")
 # ``x + y = 5`` is not ``y = 5``: a term before ``y`` makes it one side of an equation.
 _TERM_END = frozenset("+-*/^=).0123456789")
-# A minus however it is typed (U+2212, an en dash); an em dash is prose ("this line — y = 3x").
-_MINUSES = str.maketrans({"\u2212": "-", "\u2013": "-"})
+# The typographic minus (U+2212) is a minus; a dash is prose ("this one \u2013 y = 2x + 5").
+_MINUSES = str.maketrans({"\u2212": "-"})
 
 
 def _function_of_x(expr: str) -> bool:

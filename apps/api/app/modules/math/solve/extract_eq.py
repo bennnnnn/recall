@@ -19,7 +19,7 @@ from app.modules.math.solve.equation_sides import (
     side_start,
 )
 from app.modules.math.solve.latex_normalize import normalize_latex_to_sympy
-from app.services.text.glyphs import SUBSCRIPT_GLYPHS
+from app.services.text.glyphs import SUBSCRIPT_GLYPHS, fold_operator_glyphs
 
 _GREEK_LETTER = re.compile(rf"[{GREEK_LETTERS}]")
 
@@ -109,7 +109,8 @@ def _strip_leading_prefixes(text: str, *, strip_bare_x: bool) -> str:
         # "x + y". Only strip when the next character is not math.
         if strip_bare_x and low.startswith("x "):
             rest = s[2:].lstrip()
-            if rest and rest[0] not in "+-*/=^().0123456789":
+            # "x \u2212 y = 1": a typed minus is maths too, never filler (review of #2802).
+            if rest and fold_operator_glyphs(rest[0]) not in "+-*/=^().0123456789":
                 s = rest
                 low = s.lower()
         if low.startswith("if "):

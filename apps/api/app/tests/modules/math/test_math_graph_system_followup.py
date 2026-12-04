@@ -17,6 +17,8 @@ from app.modules.math.tools.graph_followup import resolve_graph_followup
     [
         "Solve the system 2x + 3y = 12 and x \u2212 y = 1",
         "Solve the system 2x + 3y = 12 and x - y = 1",
+        # Swapped: the leading "x" was taken for filler before a typed minus (review).
+        "Solve the system x \u2212 y = 1 and 2x + 3y = 12",
     ],
 )
 def test_graph_it_after_a_system_draws_both_lines(prior: str) -> None:
@@ -25,7 +27,7 @@ def test_graph_it_after_a_system_draws_both_lines(prior: str) -> None:
     assert content.startswith("graph ")
     lines = content.removeprefix("graph ").split(" and ")
     assert len(lines) == 2
-    assert "1" not in [line.replace(" ", "") for line in lines]
+    assert all("x" in line for line in lines)  # never the flat y = 1 or y = -1
 
 
 def test_named_lines_are_still_drawn() -> None:
@@ -70,3 +72,25 @@ def test_maths_words_stay_in_the_named_line(prior: str, drawn: str) -> None:
     """Spoken maths is the line itself, never cut as prose (review of #2802)."""
     content, _ = resolve_graph_followup("graph it", [prior])
     assert content == drawn
+
+
+@pytest.mark.parametrize(
+    "prior",
+    [
+        "my teacher gave us this one \u2013 y = 2x + 5",
+        "Here's the function \u2013 f(x) = x^2 - 4",
+    ],
+)
+def test_a_dash_after_a_word_is_prose(prior: str) -> None:
+    """An en dash after a word introduces the line; it is no minus (review of #2802)."""
+    content, skip = resolve_graph_followup("graph it", [prior])
+    assert not skip and content.startswith("graph ")
+
+
+def test_a_typed_minus_before_y_is_a_term_where_the_named_lines_answer() -> None:
+    """The circle is no curve of x, so the named lines answer: "x \u2212 y = 1" is never
+    y = 1 (review of #2802)."""
+    content, _ = resolve_graph_followup(
+        "graph it", ["Solve the system x^2 + y^2 = 25 and x \u2212 y = 1"]
+    )
+    assert content != "graph 1"
