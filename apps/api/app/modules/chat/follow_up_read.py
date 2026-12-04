@@ -130,7 +130,10 @@ async def note_the_follow_up(ctx: StreamContext, settings: Settings, deadline: f
     # is in by now still counts.
     seconds = 0.0 if ctx.lightweight_turn or _stands_alone(ctx) else left
     follow = await follow_up_for_turn(ctx.user_message_content or "", seconds=seconds)
-    if follow is None:
+    # A line the turn's read says stands alone solves no earlier problem: "Graph y = 2x - 1
+    # and y = -x + 5 and find where they meet" was told it followed the ticket problem
+    # before it, and the reply worked the tickets again (stem-math-a#24, 2026-12-03).
+    if follow is None or (follow.kind == "solve" and _stands_alone(ctx)):
         return
     note_prompt_rule(f"follow_up.{follow.kind}")
     note = follow_up_note(
@@ -162,6 +165,10 @@ def followed_for_questions(ctx: StreamContext) -> Followed | None:
     follow = kept_for_turn(_KEPT)
     if not isinstance(follow, FollowUp):
         follow = _read_by_now(ctx.user_message_content or "")
+    if follow is not None and follow.kind == "solve" and _stands_alone(ctx):
+        # The note dropped it: the questions follow no earlier problem either (review of
+        # #2799).
+        follow = None
     problem = follow.problem if follow is not None else None
     if problem is None and not _stands_alone(ctx):
         return None
