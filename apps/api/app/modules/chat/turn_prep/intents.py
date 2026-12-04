@@ -46,6 +46,7 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.subjects.dispatch import detect_subject
 from app.services.subjects.registry import subject_adapter
@@ -114,6 +115,42 @@ def _continues_solve(
     )
 
 
+# A letter standing alone: an unknown ("2x", "x squared"), not a word's.
+_LONE_LETTER = re.compile(r"(?<![A-Za-z'\u2019])[A-Za-z](?![A-Za-z'\u2019])")
+# An expression of a letter with no "=" ("the roots of x^2 - 5x + 6"): a power of it or a
+# number before it.
+_EXPRESSION = re.compile(r"(?<![A-Za-z])[A-Za-z]\s*(?:\^|²|³)|\d\s*[A-Za-z](?![A-Za-z])")
+
+
+# The article and the pronoun, which are words.
+_WORD_LETTERS = frozenset({"a", "A", "I"})
+# One of them written as a term: after a number or an operator, or before one ("2a + 3").
+_AS_A_TERM = {
+    letter: re.compile(
+        rf"(?:[\d^+\-*/=(]\s*{letter}(?![A-Za-z]))|(?:(?<![A-Za-z]){letter}\s*[\^+\-*/=)])"
+    )
+    for letter in _WORD_LETTERS
+}
+_RELATION = re.compile(r"[=<>≤≥]")
+
+
+def _asks_of_its_unknowns(body: str, last: str, joined: str) -> bool:
+    """A question that asks more of the solution of the equation before it than its values
+    is about that equation: "Solve 2x+1=7. What is x squared?" and "Solve x^2-5x+6=0. Which
+    root is larger?" are one problem each, which the solve's card does not answer. Cut apart, the
+    solve's x = 3 was the checked card and the asked 9 sat below it unchecked (live,
+    2026-12-03)."""
+    if not (_RELATION.search(last) or _EXPRESSION.search(last)) or _RELATION.search(body):
+        return False
+    # "a" and "I" are words, unless the equation writes one as a term ("2a + 3 = 9").
+    unknowns = {
+        letter
+        for letter in _LONE_LETTER.findall(last)
+        if letter not in _WORD_LETTERS or _AS_A_TERM[letter].search(last)
+    }
+    return bool(unknowns) and asks_more_than_the_unknowns(f"{last}{joined}{body}", unknowns)
+
+
 def _other_subjects(
     clause: Clause, kind: PartKind, last: Clause, last_kind: PartKind, *, chemistry_enabled: bool
 ) -> bool:
@@ -140,6 +177,14 @@ def _keeps_cut(
     thing after what they want ("… What will my monthly payment be?"). An order about the answer ("Give your
         answer in m/s") asks nothing: it is the question's before it (``answer_form``)."""
     if orders_the_answer(request_body(clause.text)):
+        return False
+    # "Solve 2x+1=7. Also, what is x squared?": a question of the equation's solution is
+    # that problem's, whatever cut stands before it (review of #2816).
+    if (
+        last_kind == "solve"
+        and kind == "ask"
+        and _asks_of_its_unknowns(request_body(clause.text), last.text, ". ")
+    ):
         return False
     if clause.cut == Cut.STRONG:
         return True
