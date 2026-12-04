@@ -507,7 +507,9 @@ _FRAMED = [
         "\\frac{1}{13} \\approx 0.07692",
     ),
     ("Solve the system x + y = 5, x - y = 1 and check that (3, 2) works.", "x = 3, y = 2"),
-    ("Solve the system 2x + y = 7 and x - y = 2. Is the solution (3, 1)?", "x = 3, y = 1"),
+    # A later question about the solution asks more than its values: the model answers it,
+    # unchecked (review of #2779: anything asked of the solution but itself declines).
+    ("Solve the system 2x + y = 7 and x - y = 2. Is the solution (3, 1)?", None),
     (
         "Two dice are rolled. Find the probability that the sum is 7, in simplest form.",
         "\\frac{1}{6} \\approx 0.1667",

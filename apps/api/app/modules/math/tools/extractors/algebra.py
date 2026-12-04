@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from app.modules.math import solve as math_solve
-from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas import MathIntent, declined_reading
+from app.modules.math.solve.declines import declines
 from app.modules.math.tools.extractors.stated import (
     already_solved,
     lists_alternatives,
@@ -245,6 +246,18 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
     return var if var in letters else None
 
 
+@declines(False)
+def _one_real_root(expr: str, variable: str) -> bool:
+    """``expr = 0`` is a polynomial with exactly one real root (any number of complex ones)."""
+    from sympy import Poly, Symbol
+
+    from app.modules.math.solve.parse import parse_expression
+
+    symbol = Symbol(variable)
+    poly = Poly(parse_expression(expr, [variable]).subs(Symbol(variable), symbol), symbol)
+    return len(set(poly.real_roots())) == 1
+
+
 def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
     if not ("newton" in lower or "numerically" in lower or "root of" in lower):
@@ -253,11 +266,7 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
 
     guess, text_for_eq = _parse_newton_guess(cleaned)
-    if "newton" not in lower and "numerically" not in lower and text_for_eq == cleaned:
-        # "the root of" with no method and no start asks the equation's roots, which the
-        # equation reader solves exactly. Newton from a default start found the root nearest
-        # it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03).
-        return None
+    named = "newton" in lower or "numerically" in lower or text_for_eq != cleaned
     text_for_eq = _strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:
@@ -267,6 +276,11 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     expr = lhs if rhs_is_zero else f"({lhs})-({rhs})"
     variables = math_solve.guess_variables(f"{lhs} {rhs}")
     var = variables[0] if variables else "x"
+    if not named and not _one_real_root(expr, var):
+        # "The root of" with no method and no start, run from a default start, finds the
+        # root nearest it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2"
+        # (live, 2026-12-03). Only an equation with one real root has "the root".
+        return declined_reading("root_of_several")
     return MathIntent(
         kind="numerical_method",
         expr=expr,

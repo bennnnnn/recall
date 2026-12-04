@@ -142,15 +142,6 @@ _SIGNED_OUTPUT_RESTRICTION = re.compile(
     rf"(?:(?:not|never|{_LINK_ADVERB})\s+)?{_DOMAIN_ADJECTIVE}\b",
     re.IGNORECASE,
 )
-# One solution picked from several by its size or place: "the larger root", "the smallest
-# solution", "the other zero". The solution set is not what was asked: the larger root of
-# x^2 - 5x + 6 = 0 was a checked "x ≈ 2" (live, 2026-12-03).
-_PICKED_SOLUTION = re.compile(
-    r"\b(?:larger|largest|bigger|biggest|greater|greatest|smaller|smallest|lesser|least|"
-    r"lower|lowest|higher|highest|first|second|other)\s+(?:real\s+)?"
-    r"(?:roots?|solutions?|zeros?|zeroes|x[-\s]?intercepts?)\b",
-    re.IGNORECASE,
-)
 # A feature of the equation was asked for, not its solutions. Solving
 # "find the vertex of y = x^2 - 6x + 5" for x answered a different question
 # with a verified card; the feature rules in ``school/equation_features``
@@ -301,7 +292,7 @@ def audit_math_request(text: str, intent: MathIntent) -> ConsumptionAudit:
     has_unrepresented_domain = bool(_NONDEFAULT_DOMAIN.search(text))
     if _linked_equality_would_be_dropped(text, intent):
         has_unrepresented_domain = True
-    if _SIGNED_OUTPUT_RESTRICTION.search(text) or _PICKED_SOLUTION.search(text):
+    if _SIGNED_OUTPUT_RESTRICTION.search(text):
         has_unrepresented_domain = True
     if intent.kind in _SOLUTION_SET_KINDS and (
         _BARE_DOMAIN.search(text) or _BARE_SET_LETTER.search(text)

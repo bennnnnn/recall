@@ -17,9 +17,9 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.math.fence import validate_math_fences
-from app.modules.math.match.asked_operations import asks_value_of_expression
 from app.modules.math.schemas import NewtonMethodInput
 from app.modules.math.tools.block.algebra import _exact_root
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.services.stem.answer_check import correction_line
 from app.services.stem.answer_fence import VERIFIED_ANSWER_MARKER
 from app.services.subjects.dispatch import build_subject_augmentation
@@ -41,6 +41,26 @@ async def _verified(text: str) -> Any:  # a VerifiedMathBlock or None
         "Solve 2x+1=7. What is x squared?",
         "solve 2x+1=7, then what is x^2",
         "Solve 3x - 2 = 10. Find 2x + 1.",
+        # Review of #2779: no list of asks; anything asked of the unknown but itself.
+        "Solve 2x+1=7. What is x to the power of 2?",
+        "Solve 2x+1=7. What is the square of x?",
+        "Solve 2x+1=7. Square the answer.",
+        "Solve 2x+1=7. What is double x?",
+        "Solve 2x+1=7. What is x times 3?",
+        "Solve 2x+1=7. What is x in base 2?",
+        "Solve 2x + 1 = 7. Is x even?",
+        "Solve x+y=5 and x-y=1. What is xy?",
+        "Solve x^2-5x+6=0. Which root is larger?",
+        "Solve x+y=5, x-y=1. Find x - y.",
+        "Find the larger of the two roots of x^2-5x+6=0",
+        "Solve x^2-5x+6=0. Give the greater value of x.",
+        "Solve x^2 - 5x + 6 = 0 for the larger x",
+        "Find the root of x^2-5x+6=0 which is greater than 2.5",
+        "Resuelve 2x+1=7. ¿Cuánto es x al cuadrado?",
+        # "The root" of an equation with several real roots names none of them.
+        "find the root of x^2-5x+6=0",
+        "find the root of x^2 - 2 = 0 correct to 3 decimal places",
+        "find the root of e^x = 3x",
     ],
 )
 async def test_an_asked_quantity_the_solve_does_not_give_gets_no_card(text: str) -> None:
@@ -51,17 +71,34 @@ async def test_an_asked_quantity_the_solve_does_not_give_gets_no_card(text: str)
 @pytest.mark.parametrize(
     ("text", "answer"),
     [
-        ("find the root of x^2-5x+6=0", r"x = 2 \text{ or } x = 3"),
         ("find the root of 2x-4=0", "x = 2"),
         ("Find x if 2x + 1 = 7", "x = 3"),
         ("Solve 2x+1=7. What is x?", "x = 3"),
+        ("Solve 2x+1=7, what is x", "x = 3"),
+        ("find the roots of x^2-5x+6=0", r"x = 2 \text{ or } x = 3"),
+        ("Solve x + y = 5 and x - y = 1", "x = 3, y = 2"),
     ],
 )
-async def test_the_roots_asked_are_solved_exactly(text: str, answer: str) -> None:
+async def test_the_unknowns_asked_keep_their_card(text: str, answer: str) -> None:
     verified = await _verified(text)
     assert verified is not None
-    assert verified.display_answer == answer or verified.canonical_answer == answer
-    assert verified.newton_input is None
+    assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # One real root: "the root" is that one, worked numerically as before (review of #2779).
+        ("Find the root of x^3 - 2x - 5 = 0 between 2 and 3", r"x \approx 2.09455"),
+        ("Find the root of x^3 - 2x - 5 = 0 using bisection", r"x \approx 2.09455"),
+        ("find the real root of x^3+x-1=0", r"x \approx 0.682328"),
+        ("find a root of x^3 - x - 2 = 0", r"x \approx 1.52138"),
+        ("find the root of x^5 - x - 1 = 0", r"x \approx 1.1673"),
+    ],
+)
+async def test_the_one_real_root_is_never_a_complex_set(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None and verified.display_answer == answer
 
 
 async def test_a_named_newton_start_still_iterates() -> None:
@@ -84,21 +121,25 @@ def test_newton_writes_approx_only_on_an_approximation(expr: str, shown: str, ex
     ("text", "asks"),
     [
         ("Solve 2x+1=7. What is x squared?", True),
-        ("solve 2x+1=7, then what is x^2", True),
-        ("Calculate 2x if x + 1 = 3", True),
+        ("If 2x+1=7, what is x^2?", True),
+        ("2x+1=7. x^2 = ?", True),
+        ("Solve x^2-5x+6=0. Which root is larger?", True),
         ("Find x if 2x + 1 = 7", False),
         ("What is x? 2x+1=7", False),
         ("find the value of x in 3x + 2 = 11", False),
-        ("find x² + 1 = 10", False),
         ("Solve x + y = 5 and x - y = 1. Find x and y.", False),
+        ("Find the roots of x^2 - 5x + 6 = 0", False),
+        ("hey can you solve 2x+1=7 step by step pls", False),
+        ("solve for x: 4(x-2) = 12", False),
     ],
 )
-def test_a_value_of_an_expression_is_told_from_the_unknown(text: str, asks: bool) -> None:
-    assert asks_value_of_expression(text, {"x", "y"}) is asks
+def test_more_asked_of_the_unknown_than_its_value(text: str, asks: bool) -> None:
+    assert asks_more_than_the_unknowns(text, {"x", "y"}) is asks
 
 
 def test_a_question_about_the_unknown_is_one_problem_with_its_equation() -> None:
     assert not plan_turn("Solve 2x+1=7. What is x squared?").multi
+    assert not plan_turn("Solve x^2-5x+6=0. Which root is larger?").multi
     assert plan_turn("Solve 3x = 12. Also, what's the capital of France?").multi
 
 
