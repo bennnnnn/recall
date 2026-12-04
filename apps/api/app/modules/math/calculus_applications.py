@@ -24,6 +24,7 @@ from app.modules.math.solve import (
     format_verified_latex,
     parse_expression,
 )
+from app.modules.math.solve.parse import parse_one_variable
 
 # A region split at more crossings than this is not a homework question, and
 # each split multiplies the symbolic work.
@@ -31,18 +32,13 @@ _MAX_CROSSINGS = 32
 
 
 def _expression(expr: str, variable: str):
-    if not (expr or "").strip():
-        raise SolveServiceError("an expression is required")
-    try:
-        parsed = parse_expression(expr, [variable], real=True)
-    except SolveServiceError:
-        raise
-    except Exception as exc:
-        raise SolveServiceError("could not parse the expression") from exc
-    extra = {str(symbol) for symbol in parsed.free_symbols if str(symbol) != variable}
-    if extra:
-        raise SolveServiceError("calculus applications support one variable at a time")
-    return parsed
+    return parse_one_variable(
+        expr,
+        variable,
+        missing="an expression is required",
+        unreadable="could not parse the expression",
+        other_letters="calculus applications support one variable at a time",
+    )
 
 
 def _ordered_bounds(lower: str, upper: str):

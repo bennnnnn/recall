@@ -21,7 +21,7 @@ from fractions import Fraction
 
 from app.modules.math.schemas import CircleGeometryBlockSpec, SectorGeometryBlockSpec
 from app.modules.math.solve.geometry import format_geometry_decimal
-from app.modules.math.tex_numbers import fraction_tex
+from app.modules.math.tex_numbers import fraction_tex, has_terminating_decimal
 from app.modules.math.tools.school.geometry_measures.working import _approx, _n, _Solved, _unit
 from app.services.stem.asked_value import QUANTITY_NAMES
 from app.services.stem.school_rounding import format_places, round_figures
@@ -274,17 +274,9 @@ def _short(value: Fraction) -> bool:
     return max(len(str(value.numerator)), len(str(value.denominator))) <= _SHORT_DIGITS
 
 
-def _terminating(value: Fraction) -> bool:
-    denominator = value.denominator
-    for prime in (2, 5):
-        while denominator % prime == 0:
-            denominator //= prime
-    return denominator == 1
-
-
 def _pi_text(pi: Fraction) -> str:
     """π as the question gave it: ``3.14``, or ``\\frac{22}{7}``."""
-    return _n(float(pi)) if _terminating(pi) else fraction_tex(pi)
+    return _n(float(pi)) if has_terminating_decimal(pi) else fraction_tex(pi)
 
 
 @dataclass(frozen=True)
@@ -312,9 +304,9 @@ class _Measure:
             same = Fraction(rounded) == exact
             return f"{rounded}{shown}" if same else rf"\approx {rounded}{shown}"
         if exact is not None:
-            if _terminating(exact) and Fraction(rounded) == exact:
+            if has_terminating_decimal(exact) and Fraction(rounded) == exact:
                 return f"{rounded}{shown}"  # 2 * 3.14 * 10 is 62.80 (the card rule)
-            if _short(exact) and not _terminating(exact):  # 352/7: a fraction, then ≈
+            if _short(exact) and not has_terminating_decimal(exact):  # 352/7: a fraction, then ≈
                 return rf"{fraction_tex(exact)} \approx {rounded}{shown}"
             return rf"\approx {rounded}{shown}"
         if not _short(self.coefficient):

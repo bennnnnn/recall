@@ -44,7 +44,7 @@ def canonical_replacement(
     so a geometry fence from round 1 isn't lost when round 2 produced a graph
     fence. The primary is searched **alongside** it, not only when it is empty:
     the other two readers of this pair (`collect_canonical_specs` and
-    `_solver_fences`) already prepend the primary, and this one treating the
+    `physics.fence.solver_specs`) already prepend the primary, and this one treating the
     list as a replacement meant a caller storing only the extras would have its
     primary silently stop matching — which is exactly what happened when a
     physics scene was added beside a trajectory graph, striking out the graph

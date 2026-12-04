@@ -4,21 +4,14 @@ latent heat and the first law.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
 def solve_thermal(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or ""
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported thermal op: {op}")
-    return solver(intent, p)
+    return solve_by_operation(intent, _OPERATIONS, "thermal")
 
 
 def _carnot_efficiency(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -148,7 +141,7 @@ def _thermal_efficiency(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsRe
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "carnot_efficiency": _carnot_efficiency,
     "entropy_change": _entropy_change,
     "heat_conduction_rate": _heat_conduction_rate,
