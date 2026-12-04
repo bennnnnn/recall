@@ -251,9 +251,102 @@ def test_a_right_card_its_working_works_out_stands(card: dict[str, Any]) -> None
     assert judged(card, None) == card
 
 
-def test_a_value_card_with_no_working_goes() -> None:
-    card = {**_RIGHT[0], "explanation": "The answer is 4.22 m/s²."}
+def test_a_value_card_with_no_working_to_its_key_goes() -> None:
+    card = {**_RIGHT[0], "explanation": "Use Newton's second law with the kinetic friction."}
     assert judged(card, None) is None
+
+
+# Review of #2780.
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["3/4", "2/3", "9/12", "4/3"],
+        ["$\\frac{\\sqrt{3}}{2}$", "$\\frac{1}{2}$", "$\\sqrt{3}$", "$1$"],
+        ["$2\\pi$", "$\\pi$", "$4\\pi$", "$\\frac{\\pi}{2}$"],
+    ],
+)
+def test_exact_options_are_read_without_a_crash(options: list[str]) -> None:
+    card = {
+        "question": "Simplify 18/24.",
+        "options": options,
+        "answer": 0,
+        "explanation": "Divide both by 6: 18 ÷ 6 = 3 and 24 ÷ 6 = 4.",
+    }
+    judged(card, None)  # no ValueError from rounding an exact option
+    assert held_cards(f"```quiz\n{json.dumps(card)}\n```", [None])
+
+
+@pytest.mark.parametrize(
+    ("question", "options", "explanation"),
+    [
+        (
+            "A rectangle is 6 cm by 4 cm. What is its perimeter?",
+            ["20 cm", "24 cm", "10 cm", "48 cm"],
+            "Add the four sides: 6 + 4 + 6 + 4 gives 20 cm.",
+        ),
+        (
+            "What is one fifth of $50?",
+            ["$10", "$5", "$25", "$250"],
+            "One fifth of $50 is $10.",
+        ),
+    ],
+)
+def test_prose_working_with_no_equation_stands_on_its_value(
+    question: str, options: list[str], explanation: str
+) -> None:
+    card = {"question": question, "options": options, "answer": 0, "explanation": explanation}
+    assert judged(card, None) == card
+
+
+def test_a_distractor_named_by_letter_is_no_pick() -> None:
+    card = {
+        "question": "Which of these is a vector quantity?",
+        "options": ["Velocity", "Speed", "Mass", "Time"],
+        "answer": 0,
+        "explanation": "Velocity has a direction. Option B is incorrect: speed has no direction.",
+    }
+    assert judged(card, None) == card
+    picked = {**card, "explanation": "Speed has a size only, so option B."}
+    assert judged(picked, None) is None
+
+
+def test_a_restated_key_does_not_beat_the_server() -> None:
+    # 0.2 kg on 80 N/m: T = 2π√(0.2/80) = 0.314 s. "2π × 0.1" works from a 0.1 nothing gave.
+    card = {**_SPRING, "answer": 2, "explanation": "Period T = 2π × 0.1 = 0.628 s"}
+    assert judged(card, Verdict(1)) is None
+    worked = {**card, "explanation": "T = 2π × 0.05 = 0.314 s, and twice that is 0.628 s."}
+    assert judged(worked, Verdict(1)) is None  # its arithmetic reaches 0.314, not its key
+
+
+@pytest.mark.parametrize(
+    ("options", "answer", "explanation"),
+    [
+        # p-a#84: the period of 2.0 kg on 50 N/m, worked to 1.26 against an option of 1.257.
+        (
+            ["0.157 s", "0.628 s", "1.257 s", "0.314 s"],
+            2,
+            "$T = 2\\pi\\sqrt{\\frac{2.0}{50}} = 2\\pi\\sqrt{0.04} = 2\\pi(0.2) "
+            "\\approx 1.26\\,\\mathrm{s}$",
+        ),
+        (
+            ["150.80 cm³", "452.39 cm³", "113.10 cm³", "226.19 cm³"],
+            0,
+            "V = ⅓πr²h = ⅓π × 16 × 9 = 48π ≈ 151 cm³",
+        ),
+    ],
+)
+def test_a_last_value_coarser_than_its_option_names_it(
+    options: list[str], answer: int, explanation: str
+) -> None:
+    card = {
+        "question": "Find it from 2.0 kg, 50 N/m, radius 4 cm and height 9 cm.",
+        "options": options,
+        "answer": answer,
+        "explanation": explanation,
+    }
+    assert judged(card, None) == card
 
 
 def test_a_card_asking_no_sum_needs_none() -> None:
@@ -271,3 +364,14 @@ def test_a_reply_whose_wrong_card_goes_says_so() -> None:
     held = held_cards(text, [None])
     assert "```quiz" not in held
     assert held.rstrip().endswith(LEFT_OUT["en"])
+
+
+def test_arithmetic_from_the_givens_to_its_key_stands_against_the_server() -> None:
+    # Two readings: the server's value is never stamped over working it contradicts.
+    card = {
+        "question": "A sound wave has a frequency of 425 Hz and a wavelength of 0.80 m. Its speed?",
+        "options": ["425 m/s", "340 m/s", "272 m/s", "531 m/s"],
+        "answer": 1,
+        "explanation": "$v = f\\lambda = 425 \\times 0.80 = 340$ m/s",
+    }
+    assert judged(card, Verdict(0)) == card

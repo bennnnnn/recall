@@ -45,6 +45,7 @@ from app.modules.chat.quiz_cards import DOUBT, QUIZ_LANG, card_json, practice_ca
 from app.modules.chat.quiz_values import Verdict, reached_option
 from app.modules.chat.quiz_working import (
     asks_a_value,
+    checked_to,
     named_options,
     names_another,
     unlettered,
@@ -172,10 +173,11 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
         and not wrong_working({**card, "explanation": before})
     ):
         return {**card, "answer": right, "explanation": before}
-    if not doubts and not wrong_working(card) and worked_to(card, key, before):
-        # Working, every step of it right, that writes its own key, against a solver's
-        # reading of the question that reaches another option: two readings, and the
-        # server's value is never stamped over working it contradicts. The card stands.
+    if not doubts and not wrong_working(card) and checked_to(card, key, before):
+        # Arithmetic, every step right and from the question's numbers, that comes to its
+        # own key, against a solver's reading that reaches another option: two readings, and
+        # the server's value is never stamped over working it contradicts. The card stands;
+        # a key only restated goes, which stamps nothing either.
         return card
     return None  # a key the server answers otherwise and no right working reaches
 

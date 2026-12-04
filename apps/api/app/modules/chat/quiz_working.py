@@ -23,7 +23,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.modules.chat.quiz_values import Value, read_value
+from app.modules.chat.quiz_arithmetic import last_arithmetic
+from app.modules.chat.quiz_values import Value, reached_option, read_value
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -36,7 +37,7 @@ _VULGAR = {
     "⅕": "\\frac{1}{5}",
     "⅛": "\\frac{1}{8}",
 }
-_POWERS = {"²": "^2", "³": "^3"}
+_POWERS = {"²": "^2", "³": "^3", "π": "\\pi "}
 # A plain equation's unit after its last number ("= 50 m"): set after the maths, as a
 # card's working writes it, so the number reads alone.
 _TRAILING_UNIT = re.compile(r"(?<=\d)(\s+[A-Za-zµΩ°%][\w/°^·()-]*)$")
@@ -51,8 +52,19 @@ _DECIMAL = re.compile(r"[-+]?\d+\.\d+")
 _WHOLE_FIGURES = 3
 # A thousands separator inside a number: "15,400", "54 000", "18\\,000".
 _GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
-# An option named by its letter: "option C", "answer: (B)", "choice D".
-_BY_LETTER = re.compile(r"\b(?i:option|choice|answer)\s*(?:is\s*)?:?\s*\(?([A-H])\)?(?![\w'])")
+# An option named by its letter as the pick: "so option C", "the answer is (B)", "Answer: D",
+# "the correct option is C".
+_PICKED = re.compile(
+    r"(?:\b(?i:so|hence|thus|therefore),?\s+(?i:option|choice)\s*"
+    r"|\b(?i:answer|correct option|right option|correct choice)\s*(?i:is)?\s*:?\s*"
+    r"(?i:option\s*)?)\(?([A-H])\)?(?![\w'])"
+)
+_WHOLE = re.compile(r"[-+]?\d+")
+_NUMBER_WHOLE = re.compile(r"-?\d+(?:\.\d+)?")
+# A working's last value names an option that rounds to it when it shows this many figures.
+_COARSE_FIGURES = 3
+# A whole number this small in a line of arithmetic is a formula's own (2 in 2π, ½'s 2).
+_CONSTANT = 12
 # An option's own letter before it, as a model writes it: "A) ", "(B) ", "C. ", "D: ".
 _OWN_LETTER = re.compile(r"^\s*\(?([A-H])[).:]\s+")
 
@@ -62,6 +74,7 @@ def checkable(explanation: str) -> str:
     plain equation with numbers set as maths."""
     for glyph, fraction in _VULGAR.items():
         explanation = explanation.replace(glyph, fraction)
+    explanation = _GROUPED.sub("", explanation)  # "15,400 J" is one number
     out: list[str] = []
     for chunk in _INLINE_MATHS.split(explanation):
         if chunk.startswith("$") or "=" not in chunk:
@@ -119,19 +132,38 @@ def _writes(number: float, option: Value) -> bool:
     if abs(number - option.numbers[0]) <= 1e-9 * max(1.0, abs(number)):
         return True
     written = option.written[0]
-    rounded = _DECIMAL.fullmatch(written) or len(written.lstrip("-+")) >= _WHOLE_FIGURES
-    return bool(rounded) and rounds_to(number, written, noise=1e-12)
+    # Only a number written as one is rounded to: "3/4", "2*pi" or "sqrt(3)/2" are exact.
+    whole = _WHOLE.fullmatch(written) and len(written.lstrip("-+")) >= _WHOLE_FIGURES
+    if not (_DECIMAL.fullmatch(written) or whole):
+        return False
+    return rounds_to(number, written, noise=1e-12)
+
+
+def _rounds_it(option: Value, written: str) -> bool:
+    """The option's one value rounds to ``written``, a working's last value given to fewer
+    places ("2π(0.2) ≈ 1.26 s" for an option of 1.257 s; "48π ≈ 151" for 150.80)."""
+    if len(option.numbers) != 1 or not _NUMBER_WHOLE.fullmatch(written):
+        return False
+    figures = len(written.lstrip("-+").replace(".", "").lstrip("0"))
+    return figures >= _COARSE_FIGURES and rounds_to(option.numbers[0], written, noise=1e-12)
 
 
 def named_options(working: str, options: list[str]) -> set[int]:
-    """The options whose one value the working writes."""
+    """The options whose one value the working writes; its last value names, too, the one
+    option that rounds to it (``_rounds_it``)."""
     values = [read_value(option) for option in options]
-    return {
+    named = {
         index
         for number in _numbers(working)
         for index, value in enumerate(values)
         if value is not None and _writes(number, value)
     }
+    written = _NUMBER.findall(_GROUPED.sub("", working).replace("−", "-"))
+    if written:
+        coarse = [i for i, value in enumerate(values) if value and _rounds_it(value, written[-1])]
+        if len(coarse) == 1:
+            named.add(coarse[0])
+    return named
 
 
 def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
@@ -156,19 +188,46 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
 
 
 def names_another(card: dict[str, Any]) -> bool:
-    """The explanation names by letter an option that is not its key ("…= 498.3. Recheck:
-    the value is 498 J/(kg°C), so option C" under a card keyed A; p-b#48)."""
+    """The explanation names as its pick, by letter, an option that is not its key ("…=
+    498.3. Recheck: the value is 498 J/(kg°C), so option C" under a card keyed A; p-b#48). A
+    distractor it explains ("Option B is wrong: speed has no direction") is no pick."""
     explanation, key, options = card.get("explanation"), card.get("answer"), card.get("options")
     if not isinstance(explanation, str) or not isinstance(options, list):
         return False
-    named = {ord(found[1]) - ord("A") for found in _BY_LETTER.finditer(explanation)}
-    return any(index != key and index < len(options) for index in named)
+    picked = {ord(found[1]) - ord("A") for found in _PICKED.finditer(explanation)}
+    return any(index != key and index < len(options) for index in picked)
+
+
+def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
+    """A line of arithmetic in the ``working``, right and from the question's own numbers or
+    the working's earlier results, comes to option ``index``'s value: the key worked out, not
+    restated. "T = 2π × 0.1 = 0.628 s" works from a 0.1 nothing gave (the period of 0.2 kg on
+    80 N/m is 0.314 s)."""
+    options, question = card.get("options"), card.get("question")
+    if not isinstance(options, list) or not 0 <= index < len(options):
+        return False
+    text = checkable(working)
+    found = last_arithmetic(text)
+    option = read_value(str(options[index]))
+    if found is None or option is None or len(option.numbers) != 1:
+        return False
+    value, stated, left, start = found
+    if not rounds_to(value, stated, noise=1e-12) or not _writes(float(stated), option):
+        return False
+    given = _numbers(question if isinstance(question, str) else "")
+    known = set(given) | set(_numbers(text[:start]))  # the lines before it
+    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(left))
 
 
 def worked_to(card: dict[str, Any], index: int, working: str) -> bool:
     """The ``working`` works option ``index`` out: it holds an equation and writes the
-    option's value. "The answer is 17.6 g." says a key, and works out none."""
-    return "=" in working and writes_option(card, working, index)
+    option's value, or, written as prose with no equation ("6 + 4 + 6 + 4 gives 20 cm",
+    "one fifth of $50 is $10"), the last option value it writes is that one's. "The answer
+    is 17.6 g." beside "= 13.2 g" works out none."""
+    if "=" not in working:
+        options = [str(option) for option in card.get("options") or []]
+        return reached_option(working, options) == index
+    return writes_option(card, working, index)
 
 
 def unlettered(card: dict[str, Any]) -> dict[str, Any]:
