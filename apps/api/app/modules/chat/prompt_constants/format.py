@@ -6,6 +6,7 @@ how-to", the owner, 2026-11-27).
 """
 
 from app.modules.chat.prompt_constants.privacy import CARD_DECIDES_WANTS
+from app.modules.chat.prompt_constants.writing import DRAFT_CARD_RULE
 
 COMPARISON_FORMAT_HINT = (
     "Lay the comparison out like this, never as a wall of prose:\n"
@@ -378,6 +379,9 @@ TONE_FORMAT_GUARD = (
 )
 
 
+# A writing request the words do not name ("write a speech to persuade my class") is read as
+# everyday chat and gets this guide alone: live after #2775 the speech came as loose text. The
+# card rule rides here too (the owner, 2026-11-09: anything they would copy is a card).
 # Ordinary chat's layout rules: FORMAT_CONTRACT's table, quote and ending rules and the
 # baseline's spacing, in one short guide. The shape itself (SCAN_LAYOUT) is said once, beside
 # the message (READER_NOTE); this guide points to it and does not say it again.
@@ -394,5 +398,6 @@ ORDINARY_FORMAT_GUIDE = (
     'note beside the message says so), never "Let me know if you have any other '
     'questions". A space goes outside bold markers (**40 km/h**, never at**40 km/h**); no '
     f"colon alone on a line. {NAME_LINK_RULE} Money is plain text ($48), never in `$...$`; "
-    "maths is inline `$...$`, never a ```latex fence."
+    "maths is inline `$...$`, never a ```latex fence. When they ask you to write something "
+    f"for them to use, {DRAFT_CARD_RULE}"
 )
