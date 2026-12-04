@@ -199,7 +199,7 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the dose, everyday-sum, writing-facts and clean-content rules said as one first-message rule (CAREFUL_CONTENT_RULE; prompt size, 2026-12-03).
 # then a steps card holding no code fence (STEPS_CONTRACT; aisha#56, 2026-12-03).
 # then the card rule in ordinary chat's guide too, for a writing request its words do not name (ORDINARY_FORMAT_GUIDE; live check after #2775, 2026-12-03).
-# then the scene contract's concave mirror, series-parallel circuit and a floating body's upthrust (STEM round, 2026-12-03).
+# then the scene contract's concave mirror and series-parallel circuit (STEM round, 2026-12-03).
 _RULES = 256
 _RULE_GRAMS = 20688
 _RULE_GRAMS_SHA = "9abc66cd746f9cb7"

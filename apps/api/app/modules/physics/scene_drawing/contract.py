@@ -68,11 +68,9 @@ FORCES_VOCABULARY = (
     "The forces on one body (a free-body diagram), when no scene above draws its setup: "
     '{"kind":"forces","body":"<the body, one word as the question names it: box, block, '
     'car, ball, crate, lorry>","forces":["<each force acting on that body, one word each: '
-    'weight, normal, friction, tension, push, drag, upthrust>"]}. A pull by a rope or a '
-    "string is tension; an applied push, a driving force or a thrust is push; air "
-    "resistance is drag; a liquid's buoyant force on a body in it is upthrust (a floating "
-    "boat: weight and upthrust). Only the forces acting at the moment the question "
-    "describes, none it does not "
+    'weight, normal, friction, tension, push, drag>"]}. A pull by a rope or a string is '
+    "tension; an applied push, a driving force or a thrust is push; air resistance is "
+    "drag. Only the forces acting at the moment the question describes, none it does not "
     "state or imply: no friction on a smooth or frictionless surface, no drag unless air "
     'resistance acts. Add "components": true for a body on a slope when the question asks '
     "for its weight's components along and perpendicular to the slope. Two masses over one "

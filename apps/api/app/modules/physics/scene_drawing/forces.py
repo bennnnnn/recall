@@ -26,13 +26,12 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from app.modules.physics.force_pictures import force_picture
-from app.modules.physics.scene_drawing.floating import FLOATING_FORCES, floating_picture
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
 
 logger = logging.getLogger(__name__)
 
-Force = Literal["weight", "normal", "friction", "tension", "push", "drag", "upthrust"]
+Force = Literal["weight", "normal", "friction", "tension", "push", "drag"]
 
 
 class _Forces(BaseModel):
@@ -106,11 +105,6 @@ def described_forces(body: str, texts: Sequence[str]) -> list[SimulationBlockSpe
     if not _names_body(question, described.body):
         logger.info("described forces not drawn: the question names no such body")
         return []
-    if "upthrust" in described.forces:
-        # A floating body, the one picture with the water's push (``floating``).
-        floats = set(described.forces) == FLOATING_FORCES
-        spec = floating_picture(question, described.body) if floats else None
-        return [spec] if spec is not None else []
     picture = force_picture(question, asked=False)
     if picture is None:
         logger.info("described forces not drawn: no situation the server draws")

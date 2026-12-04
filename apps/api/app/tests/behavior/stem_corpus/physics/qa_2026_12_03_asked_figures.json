@@ -131,35 +131,5 @@
     ],
     "visual": "rays",
     "note": "1/v = 1/15 − 1/10 = −1/30: a virtual image 30 cm behind the mirror, drawn with its rays traced back."
-  },
-  {
-    "id": "qa1203-fig-floating-ship",
-    "area": "qa_2026_12_03",
-    "prompt": "can you draw the forces on the floating ship",
-    "expect": "explain",
-    "visual": "free_body",
-    "history": [
-      [
-        "user",
-        "Why does a steel ship float when a steel bolt sinks?"
-      ],
-      [
-        "assistant",
-        "A steel ship floats because its hollow shape lets it displace enough water to support its weight."
-      ]
-    ],
-    "figure": {
-      "physics": [
-        {
-          "kind": "forces",
-          "body": "ship",
-          "forces": [
-            "weight",
-            "upthrust"
-          ]
-        }
-      ]
-    },
-    "note": "p-a#96: weight down, upthrust up, equal: no force word named the water's push."
   }
 ]
