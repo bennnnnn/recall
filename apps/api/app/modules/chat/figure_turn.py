@@ -63,8 +63,10 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
-# What the read calls a message about the last reply's card: an answer to it, a why.
-_ABOUT_THE_CARD = frozenset({"answer", "explain"})
+# The follows the read gives a new problem posed after a card, taking it for the next
+# practice problem or for the card's own, changed. Every other follow after a card is about
+# the card (an answer, a pick, a why: review of #2791).
+_NEW_PROBLEM_FOLLOWS = frozenset({"practice", "change"})
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -175,7 +177,16 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
     # A message that poses a problem of its own is no answer to the last reply's card, even
     # when the read takes it for practice (review of #2791): its picture is its own.
     own = poses_its_own_problem(ctx, answering=True)
-    task = _draw(settings, ctx.live_read, line, recent, solved_by, graphs_only=graphs_only, own=own)
+    task = _draw(
+        settings,
+        ctx.live_read,
+        line,
+        recent,
+        solved_by,
+        graphs_only=graphs_only,
+        own=own,
+        after_card=_after_a_practice_card(ctx),
+    )
     return asyncio.create_task(task)
 
 
@@ -258,6 +269,7 @@ async def _draw(
     *,
     graphs_only: bool = False,
     own: bool = False,
+    after_card: bool = False,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
@@ -270,7 +282,7 @@ async def _draw(
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
         return None
-    if _about_a_practice_card(read.result(), recent, own=own):
+    if after_card and _about_the_card(read.result(), own=own):
         return None
     topic = await _topic(settings, read, line, recent)
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
@@ -292,25 +304,36 @@ async def _draw(
     return fence
 
 
-def _about_a_practice_card(
-    decision: TurnDecision | None, recent: Sequence[Any], *, own: bool = False
-) -> bool:
-    """The message follows a reply that set a practice card (an answer to it, a question
-    about it): the problem is the card's, which the figure never reads, so the user's own
-    earlier problem was drawn beside it ("i got 3.28 s, 13.16 m and 62.7 m" under a 40°
-    kick got the 35° launch of three turns before; STEM round, 2026-12-03). A new problem
-    after the card (follow none, or ``own``: one that poses a problem of its own) is its own
-    picture; an answer to the card or a question about it never is, its numbers being the
-    card's ("i got 3.28 s, 13.16 m and 62.7 m" reads as an exercise)."""
-    if decision is None or decision.follow in (None, "none"):
-        return False
-    if own and decision.follow not in _ABOUT_THE_CARD:
-        return False
-    last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
-    content = getattr(last, "content", None)
+def _after_a_practice_card(ctx: StreamContext) -> bool:
+    """The message follows a reply that set a practice card. A regenerate's window ends on
+    the reply it redoes, which is no reply of the chat's: the one before it is read
+    (``practice_offer.practising``; review of #2791)."""
+    backup = getattr(ctx, "regenerate_backup", None)
+    redoing = getattr(backup, "message_id", None)
+    replies = (
+        message
+        for message in reversed(list(ctx.recent_messages or []))
+        if getattr(message, "role", None) == "assistant"
+        and (redoing is None or getattr(message, "id", None) != redoing)
+    )
+    content = getattr(next(replies, None), "content", None)
     return isinstance(content, str) and any(
         fence.closed and fence.lang == QUIZ_LANG for fence in iter_fences(content)
     )
+
+
+def _about_the_card(decision: TurnDecision | None, *, own: bool = False) -> bool:
+    """A message after a practice card is about it (an answer to it, a pick of its options, a
+    question about it): the problem is the card's, which the figure never reads, so the
+    user's own earlier problem was drawn beside it ("i got 3.28 s, 13.16 m and 62.7 m" under
+    a 40° kick got the 35° launch of three turns before; STEM round, 2026-12-03). A new
+    problem after the card is its own picture: follow none, or one that poses a problem of
+    its own (``own``) the read took for the next practice problem or the card's, changed.
+    Its numbers make an answer to the card read as an exercise too ("i got 3.28 s, …"), so
+    ``own`` gives way to no other follow."""
+    if decision is None or decision.follow in (None, "none"):
+        return False
+    return not (own and decision.follow in _NEW_PROBLEM_FOLLOWS)
 
 
 def _asks_for_graphs(decision: TurnDecision | None, line: str) -> bool:

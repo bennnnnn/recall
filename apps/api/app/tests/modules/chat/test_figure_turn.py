@@ -912,6 +912,11 @@ _LAUNCH = "A ball is launched at 20 m/s at 35° above level ground. Find its ran
         ("i got 3.28 s, 13.16 m and 62.7 m for the range. none of the options match?", "answer"),
         ("for the exercise i get 5.18 m/s², 9.81 x 0.5279. thats not one of the options", "answer"),
         ("why is the range 62.7 m and not 61.3?", "explain"),
+        # Review of #2791: a pick of the card's options poses the card's numbers, not a
+        # problem of its own; so does any follow but a new practice problem or a change.
+        ("the first one? 3.28 s, 13.2 m, 62.7 m", "pick"),
+        ("so 3.28 s and 62.7 m? what about the height", "more"),
+        ("solve it for 3.28 s and 62.7 m?", "solve"),
     ],
 )
 async def test_a_message_about_a_practice_card_gets_no_earlier_problem_s_picture(
@@ -962,6 +967,57 @@ async def test_a_new_problem_after_a_practice_card_gets_its_picture(
         question,
         live_read=_read(subject="physics", picture=picture, follow=follow),
         recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]
+
+
+_REDONE = uuid4()
+
+
+async def test_a_regenerated_answer_to_a_card_reads_the_reply_before_the_redone_one(
+    figure: _Figure,
+) -> None:
+    """Review of #2791: a regenerate's window ends on the reply it redoes, which sets no
+    card; the card the message answers is the reply before it."""
+    line = "i got 3.28 s, 13.16 m and 62.7 m for the range. none of the options match?"
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+        SimpleNamespace(role="assistant", content="Close! The range is right.", id=_REDONE),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="none", follow="answer"),
+        recent_messages=recent,
+        regenerate_backup=SimpleNamespace(message_id=_REDONE),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+
+
+async def test_a_redone_reply_s_card_takes_no_picture_from_the_next_question(
+    figure: _Figure,
+) -> None:
+    """Review of #2791: the reply a regenerate redoes set a card, the one before it none; the
+    message is no answer to a card and keeps its picture."""
+    question = "why does a ball thrown straight up slow down?"
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m."),
+        SimpleNamespace(role="user", content=question),
+        SimpleNamespace(role="assistant", content=_KICK_CARD, id=_REDONE),
+    ]
+    ctx = _ctx(
+        question,
+        live_read=_read(subject="physics", picture="none", follow="explain"),
+        recent_messages=recent,
+        regenerate_backup=SimpleNamespace(message_id=_REDONE),
     )
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
