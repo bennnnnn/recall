@@ -266,6 +266,11 @@ def _rewrite_latex_braced_scripts(s: str) -> str:
     return s
 
 
+def _starts_bare_argument(char: str) -> bool:
+    """``char`` opens an argument written without brackets: a number or a letter."""
+    return char.isascii() and char.isalnum()
+
+
 def _rewrite_log_bases_once(s: str) -> str:
     """``log_2(x)`` -> ``ln(x)/ln(2)`` without dropping the logarithm.
 
@@ -293,6 +298,13 @@ def _rewrite_log_bases_once(s: str) -> str:
         paren = base_end
         while paren < n and s[paren].isspace():
             paren += 1
+        if paren < n and _starts_bare_argument(s[paren]):
+            # "log_2 x" takes its argument as "ln x" does: the same bare application reads
+            # it ("log_2 x^2" is log(x^2)/log(2)). "y = log₂ x" was no curve, and a plot of
+            # it and 2^x drew only 2^x (stem-math-a#92, 2026-12-03).
+            out.append(f"(1/ln({s[base_start:base_end]}))*ln ")
+            i = paren
+            continue
         if paren >= n or s[paren] != "(":
             out.append(s[i])
             i += 1
