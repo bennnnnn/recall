@@ -187,15 +187,33 @@ function inWord(span: string, neighbour: string): boolean {
   return ALPHABET_LETTER.test(neighbour) && IN_WORD.test(span);
 }
 
-function emit(out: string[], span: string, next: string): void {
+// A word's head in bold or italics, a mnemonic's syllable: "**He**ard **Li**ttle" stays as
+// written (the server's _word_head, maya#106). One capital and one small letter at a word's
+// start, the rest of the word in small letters after it, on a line with two such heads or more.
+const WORD_HEAD = /^(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1$/;
+const SMALL_LETTER = /^[a-z\u00df-\u00ff]$/;
+const HEADS_IN_LINE = /(\*{1,3})[A-Z\u00c0-\u00de][a-z\u00df-\u00ff]\1(?=[a-z\u00df-\u00ff])/g;
+
+function isMnemonic(line: string): boolean {
+  return (line.match(HEADS_IN_LINE) ?? []).length >= 2;
+}
+
+function wordHead(span: string, previous: string, next: string, mnemonic: boolean): boolean {
+  return (
+    mnemonic && WORD_HEAD.test(span) && !ALPHABET_LETTER.test(previous) && SMALL_LETTER.test(next)
+  );
+}
+
+function emit(out: string[], span: string, next: string, mnemonic = false): void {
   const previous = out.length > 0 ? lastChar(out[out.length - 1]) : "";
   if (out.length > 0 && glueBefore(previous) && !inWord(span, previous)) out.push(" ");
   out.push(span);
   const after = charAt(next, 0);
-  if (glueAfter(after) && !inWord(span, after)) out.push(" ");
+  if (glueAfter(after) && !inWord(span, after) && !wordHead(span, previous, after, mnemonic)) out.push(" ");
 }
 
 function repairLine(line: string): string {
+  const mnemonic = isMnemonic(line);
   const out: string[] = [];
   let index = 0;
   while (index < line.length) {
@@ -217,7 +235,7 @@ function repairLine(line: string): string {
     for (const reader of readers) {
       const end = reader(line, index);
       if (end == null) continue;
-      emit(out, line.slice(index, end), line.slice(end, end + 2));
+      emit(out, line.slice(index, end), line.slice(end, end + 2), mnemonic);
       index = end;
       matched = true;
       break;
