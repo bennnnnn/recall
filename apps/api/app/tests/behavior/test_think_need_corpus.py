@@ -18,8 +18,11 @@ def test_the_set_is_whole() -> None:
     hard = sum(turn.think for turn in TURNS)
     assert 0.35 <= hard / len(TURNS) <= 0.5
     assert any(turn.holdout for turn in TURNS)
-    # The case that started it (2026-11-09): four runners, their speeds, a chart.
-    assert any("Four runners" in turn.prompt and turn.think for turn in TURNS)
+    # The case that started it (2026-11-09): four runners, their speeds, a chart. An easy
+    # textbook problem thinks no more, however many parts it has (owner, 2026-12-03).
+    assert any("Four runners" in turn.prompt and not turn.think for turn in TURNS)
+    # A problem whose laws feed each other still does: Kirchhoff round two loops.
+    assert any("Kirchhoff" in turn.prompt and turn.think for turn in TURNS)
 
 
 def test_the_word_rules_miss_the_runners_problem() -> None:
