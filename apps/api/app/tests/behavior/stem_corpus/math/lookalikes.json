@@ -86,5 +86,7 @@
   {"id": "L85", "area": "lookalike", "prompt": "find x if the twelfth root of x = 2", "expect": "decline", "note": "x = 2^12 = 4096. Any ordinal before \"root of\" is a radical: Newton ran on x - 2 and carded a checked x = 2 (review of #2779, fifth pass)"},
   {"id": "L86", "area": "lookalike", "prompt": "find x if the hundredth root of x = 2", "expect": "decline", "note": "x = 2^100, a radical, never Newton on x = 2"},
   {"id": "L87", "area": "lookalike", "prompt": "find x if the squre root of x = 5", "expect": "decline", "note": "x = 25: a misspelt square root is still a radical, never Newton on x = 5"},
-  {"id": "L88", "area": "lookalike", "prompt": "Use Newton's method to find the root of x^2 - 5x + 6 = 0", "expect": "decline", "note": "two real roots, x = 2 and x = 3, and no start: a default start reaches one of them, so no card (review of #2779, fifth pass)"}
+  {"id": "L88", "area": "lookalike", "prompt": "Use Newton's method to find the root of x^2 - 5x + 6 = 0", "expect": "decline", "note": "two real roots, x = 2 and x = 3, and no start: a default start reaches one of them, so no card (review of #2779, fifth pass)"},
+  {"id": "L89", "area": "lookalike", "prompt": "find the root of x^3 - 2x - 5 = 0 and square it", "expect": "decline", "note": "the root is about 2.09455 and its square about 4.387: the root's card would answer the wrong ask (follow-up to #2817)"},
+  {"id": "L90", "area": "lookalike", "prompt": "find the root of x^3 = 0 starting at 1", "expect": "decline", "note": "the root is 0, triple: Newton from 1 only nears it (0.0077), so no card; the model writes x = 0"}
 ]

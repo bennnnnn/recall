@@ -409,7 +409,6 @@ async def test_a_root_picked_by_sign_or_ordinal_gets_no_card(text: str) -> None:
     [
         # Review of #2817, round 2: an exact root keeps the server-written reply.
         ("Use Newton method to solve x^2-0.25=0 starting at 1", r"x = \frac{1}{2}"),
-        ("Use Newton method to solve 2x^3-3x^2+1=0 starting at -1", r"x = - \frac{1}{2}"),
         ("Use Newton method to solve x^2-2=0 starting at 1", r"x \approx 1.41421"),
     ],
 )
@@ -424,3 +423,39 @@ async def test_a_direct_newton_reply_writes_the_root_as_its_card_does(
     verified = await _verified(text)
     assert verified is not None and can_direct_verified_math_reply(verified, text)
     assert f"${answer}$" in format_direct_math_reply(verified, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # The card is the root only when the whole ask is the root (follow-up to #2817).
+        "find the root of x^3 - 2x - 5 = 0 and square it",
+        "find the root of x^3 - 2x - 5 = 0. What is x squared?",
+        "find the root of x^3 - 2x - 5 = 0 then add 3 to it",
+        "use newton's method on x^3 + x - 1 = 0 starting at 1, then double the answer",
+        # A repeated root, even from a written start: Newton only nears it.
+        "find the root of x^3 = 0 starting at 1",
+        "Use Newton method to solve x^2-4x+4=0 starting at 1",
+        # (x - 1)^2 (2x + 1): any repeated root declines the run, even one whose start
+        # reaches the simple root -1/2 (the rule, not the start, decides).
+        "Use Newton method to solve 2x^3-3x^2+1=0 starting at -1",
+    ],
+)
+async def test_newton_answers_only_the_root_and_never_nears_a_repeated_one(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (
+        verified.display_answer or verified.canonical_answer or verified.newton_input
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Find the root of x^3 - 2x - 5 = 0 between 2 and 3", r"x \approx 2.09455"),
+        ("use Newton's method to solve x^2 - 5 = 0 starting at 3", r"x \approx 2.23607"),
+        ("Use Newton method to solve x^2-0.25=0 starting at 1", r"x = \frac{1}{2}"),
+    ],
+)
+async def test_a_simple_root_asked_alone_keeps_its_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None and verified.display_answer == answer

@@ -116,12 +116,16 @@ def _clauses(runs: list[_Run]) -> list[list[_Run]]:
     return clauses
 
 
-def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, ...] = ()) -> bool:
+def asks_more_than_the_unknowns(
+    text: str, unknowns: set[str], own: tuple[str, ...] = (), *, picks: bool = True
+) -> bool:
     """``text`` asks something of its equation's solution other than the solution: a value
     made from the unknowns in a clause that asks for one ("Solve 2x+1=7 and find x^2"), one
     solution picked by a comparison word beside it ("the larger root of", "for the larger
     x"), or, in a clause after the equation, an operation or property said of it ("Square
-    the answer.", "Is x even?"). ``own``: the reading's sides, as the text writes them."""
+    the answer.", "Is x even?"). ``own``: the reading's sides, as the text writes them.
+    ``picks=False`` leaves a pick out: whether anything is asked of the solution beyond
+    which one it is."""
     names = {unknown.lower() for unknown in unknowns}
     runs = _runs(_ASIDE.sub(" ", text), names)
     # The reading's own sides too: "roots of x^2 - 4" writes no equation.
@@ -135,7 +139,7 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
         said = _said(clause, names, sides)
         if orders_the_answer(" ".join(run.text for run in clause)):
             continue
-        if said.made or (said.named and said.picked):
+        if said.made or (picks and said.named and said.picked):
             return True
         if index > asked_at and (
             said.asked_side or ((said.named or said.pronoun) and said.property)
