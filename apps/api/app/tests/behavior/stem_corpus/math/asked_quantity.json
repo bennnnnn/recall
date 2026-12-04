@@ -80,6 +80,42 @@
     "note": "three rounds: (1 - cos x)/3x^2, sin x / 6x, cos x / 6"
   },
   {
+    "id": "ask-pick-01",
+    "area": "pick",
+    "prompt": "What is the larger root of x²−5x+6=0?",
+    "expect": "answer",
+    "check": [
+      "num",
+      "3"
+    ],
+    "gap": "no reader picks one root of several; the model answers, unchecked",
+    "note": "(x - 2)(x - 3) = 0, roots 2 and 3, the larger 3. Read as Newton from x = 1 it was a checked x ≈ 2 (stem-math-a#27, 2026-12-03)"
+  },
+  {
+    "id": "ask-pick-02",
+    "area": "pick",
+    "prompt": "new one: what's the larger root of x² − 9x + 14 = 0?",
+    "expect": "answer",
+    "check": [
+      "num",
+      "7"
+    ],
+    "gap": "no reader picks one root of several; the model answers, unchecked",
+    "note": "(x - 2)(x - 7) = 0, the larger 7 (stem-math-a#94)"
+  },
+  {
+    "id": "ask-pick-03",
+    "area": "pick",
+    "prompt": "what is the smaller root of x^2 - 9x + 14 = 0",
+    "expect": "answer",
+    "check": [
+      "num",
+      "2"
+    ],
+    "gap": "no reader picks one root of several; the model answers, unchecked",
+    "note": "(x - 2)(x - 7) = 0, the smaller 2"
+  },
+  {
     "id": "ask-value-01",
     "area": "value",
     "prompt": "Solve 2x+1=7. What is x squared?",
@@ -90,5 +126,16 @@
     ],
     "gap": "no reader carries a value of the solved unknown; the model answers, unchecked",
     "note": "2x = 6, x = 3, x² = 9. Cut into a solve and a question, x = 3 replaced the model's x² = 9 card (stem-math-a#16)"
+  },
+  {
+    "id": "ask-value-02",
+    "area": "value",
+    "prompt": "find the root of 2x-4=0",
+    "expect": "answer",
+    "check": [
+      "num",
+      "2"
+    ],
+    "note": "2x = 4, x = 2 exactly: a bare 'root of' is the equation's root, not Newton's x ≈ 2"
   }
 ]
