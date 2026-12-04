@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.extractors.geometry_request import FIGURE_KINDS
 from app.modules.turn_reading.see_request import see_request_object
-from app.services.text.glyphs import fold_operator_glyphs
 
 if TYPE_CHECKING:
     from app.modules.math.schemas import MathIntent
@@ -79,6 +78,8 @@ _CLAUSE_SPLIT = re.compile(r"\s+(?:and|or|vs\.?|versus)\s+|[,;?]", re.IGNORECASE
 _NAMED_FUNCTION = re.compile(r"\b(?:y|f\(x\))\s*=\s*(.+)$")
 # ``x + y = 5`` is not ``y = 5``: a term before ``y`` makes it one side of an equation.
 _TERM_END = frozenset("+-*/^=).0123456789")
+# A minus however it is typed (U+2212, an en dash); an em dash is prose ("this line — y = 3x").
+_MINUSES = str.maketrans({"\u2212": "-", "\u2013": "-"})
 
 
 def _function_of_x(expr: str) -> bool:
@@ -100,7 +101,7 @@ def _named_functions(text: str) -> list[str]:
             continue
         # "x \u2212 y = 1" with a typographic minus is one side of an equation too: it was read
         # as y = 1 and "graph it" after the system drew a flat line (stem-math-a#21).
-        before = fold_operator_glyphs(clause[: match.start()]).rstrip()
+        before = clause[: match.start()].translate(_MINUSES).rstrip()
         if before and before[-1] in _TERM_END:
             continue
         expr = match.group(1).strip().rstrip(".")

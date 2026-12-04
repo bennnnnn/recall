@@ -33,3 +33,16 @@ def test_named_lines_are_still_drawn() -> None:
         "graph it", ["what is the slope of y = 3x + 2 and y = 2x + 3"]
     )
     assert content == "graph 3x + 2 and 2x + 3"
+
+
+def test_an_em_dash_before_a_named_line_is_prose() -> None:
+    content, skip = resolve_graph_followup(
+        "graph it", ["what is the slope of this line \u2014 y = 3x + 2"]
+    )
+    assert not skip and content == "graph 3x + 2"
+
+
+def test_a_systems_lines_come_before_the_named_ones() -> None:
+    content, _ = resolve_graph_followup("graph it", ["find where y = x^2 and y = 2x + 3 meet"])
+    lines = content.removeprefix("graph ").split(" and ")
+    assert len(lines) == 2
