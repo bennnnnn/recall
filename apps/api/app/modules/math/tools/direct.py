@@ -111,11 +111,10 @@ def can_direct_verified_math_reply(
     if nonmeasurement_geometry_reply(verified, user_text) is not None:
         return True
     from app.modules.math.tools.direct_arithmetic import (
-        arithmetic_work_spec,
         can_direct_fraction,
         can_direct_written_arithmetic,
-        fraction_work_spec,
     )
+    from app.modules.math.tools.work_specs import arithmetic_work_spec, fraction_work_spec
 
     written_arithmetic = arithmetic_work_spec(verified)
     if written_arithmetic is not None:
@@ -255,11 +254,10 @@ def _carried_by_a_direct_reply(verified: VerifiedMathBlock, fence: dict[str, obj
 def format_direct_math_reply(verified: VerifiedMathBlock, user_text: str = "") -> str:
     """Display a verified value, diagram, or the missing scale for an AAA request."""
     from app.modules.math.tools.direct_arithmetic import (
-        arithmetic_work_spec,
         format_direct_fraction,
         format_direct_written_arithmetic,
-        fraction_work_spec,
     )
+    from app.modules.math.tools.work_specs import arithmetic_work_spec, fraction_work_spec
 
     written_arithmetic = arithmetic_work_spec(verified)
     if written_arithmetic is not None:

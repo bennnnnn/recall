@@ -13,6 +13,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.math import match as mtm
+from app.modules.math.tools.needs import needs_symbolic
 
 
 class TestNeedsSymbolic:
@@ -66,7 +67,7 @@ class TestNeedsSymbolic:
         ],
     )
     def test_needs_symbolic_math_triggers(self, text):
-        assert mtm.needs_symbolic(text)
+        assert needs_symbolic(text)
 
     @pytest.mark.parametrize(
         "text",
@@ -115,12 +116,12 @@ class TestNeedsSymbolic:
         ],
     )
     def test_needs_symbolic_math_does_not_trigger(self, text):
-        assert not mtm.needs_symbolic(text)
+        assert not needs_symbolic(text)
 
     def test_camera_prompt_triggers_only_with_image(self):
         prompt = "Solve the math problem in this image step by step."
-        assert mtm.needs_symbolic(prompt, has_image_attachment=True)
-        assert not mtm.needs_symbolic(prompt, has_image_attachment=False)
+        assert needs_symbolic(prompt, has_image_attachment=True)
+        assert not needs_symbolic(prompt, has_image_attachment=False)
 
 
 class TestPrepareSuperscripts:
@@ -532,8 +533,8 @@ class TestTriangleSidesSignal:
         assert mtm.triangle_angles_signal("triangle base 8 height 5") is None
 
     def test_needs_symbolic_angle_only_triangle(self):
-        assert mtm.needs_symbolic("A triangle with angles 120, 40, 20")
-        assert not mtm.needs_symbolic("A triangle with 120, 40, 20")
+        assert needs_symbolic("A triangle with angles 120, 40, 20")
+        assert not needs_symbolic("A triangle with 120, 40, 20")
 
 
 class TestStatsSignal:

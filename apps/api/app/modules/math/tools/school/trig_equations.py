@@ -8,13 +8,14 @@ from __future__ import annotations
 from typing import Any
 
 from app.modules.math.schemas import EquationInput, MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school.trig_equation_steps import (
     SolveRange,
     ValuesText,
     identity_factor_steps,
     solutions_in,
 )
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout, text_line
 
 

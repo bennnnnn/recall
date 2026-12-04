@@ -11,8 +11,9 @@ from dataclasses import replace
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school.teaching import _attach_picture
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 
 

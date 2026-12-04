@@ -15,8 +15,9 @@ from math import isqrt
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import has_terminating_decimal
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school._parse import request_body
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 
 NUMBER_FACT_OPS = frozenset(

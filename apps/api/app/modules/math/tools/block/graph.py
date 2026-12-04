@@ -14,7 +14,7 @@ from app.modules.math.solve.graph_frame import (
     polynomial_graph,
 )
 from app.modules.math.solve.inequality_graph import affine_inequality_graph_spec
-from app.modules.math.tools.block.canonical import _diagram_block
+from app.modules.math.tools.canonical import _diagram_block
 from app.services.solving import VerifiedMathBlock
 
 

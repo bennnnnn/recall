@@ -17,7 +17,6 @@ from app.modules.math.tools.block.calculus_applications import (
     _CALCULUS_APPLICATION_OPS,
     _verified_calculus_application,
 )
-from app.modules.math.tools.block.canonical import finish_with_answer
 from app.modules.math.tools.block.derivatives import (
     _derivative_at_point,
     _higher_derivative_at_point,
@@ -29,6 +28,7 @@ from app.modules.math.tools.block.integrals import (
     _is_log_over_x_integral,
     _log_over_x_reply,
 )
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import REQUIRED, Workout, math_line, render_workout, text_line
 

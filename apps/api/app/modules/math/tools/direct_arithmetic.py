@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import json
 
-from pydantic import BaseModel, ValidationError
-
 from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
 from app.modules.math.schemas import ArithmeticWorkSpec, FractionWorkSpec
+from app.modules.math.tools.direct_counting import counting_picture
 from app.modules.math.tools.lesson import lesson_math_text
+from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 
@@ -22,29 +22,6 @@ def equation_line_hides_for_answer_only(verified: VerifiedMathBlock) -> bool:
         return True
     shown = (verified.display_answer or "").strip()
     return shown.endswith(f"= {value}")
-
-
-def _only_spec[Spec: BaseModel](
-    verified: VerifiedMathBlock, kind: str, model: type[Spec]
-) -> Spec | None:
-    """The block's one result fence of type ``kind``, read as ``model``; none for none,
-    several, or one that does not read."""
-    specs = [verified.canonical_fence, *verified.canonical_fences]
-    candidates = [spec for spec in specs if isinstance(spec, dict) and spec.get("type") == kind]
-    if len(candidates) != 1:
-        return None
-    try:
-        return model.model_validate(candidates[0])
-    except ValidationError:
-        return None
-
-
-def arithmetic_work_spec(verified: VerifiedMathBlock) -> ArithmeticWorkSpec | None:
-    return _only_spec(verified, "arithmetic", ArithmeticWorkSpec)
-
-
-def fraction_work_spec(verified: VerifiedMathBlock) -> FractionWorkSpec | None:
-    return _only_spec(verified, "fraction", FractionWorkSpec)
 
 
 def final_answer(spec: ArithmeticWorkSpec) -> str:
@@ -188,7 +165,6 @@ def format_direct_written_arithmetic(spec: ArithmeticWorkSpec, user_text: str) -
     # 3-3", "show the steps for 3-3"): "what's 2+2" from an adult got "2 fish and 2 more
     # make 4 fish" (2026-10-29).
     from app.modules.math.match.written import requests_written_method
-    from app.modules.math.tools.direct_counting import counting_picture
 
     # A named written method ("8 + 7 using carrying") keeps its column trace.
     picture = (

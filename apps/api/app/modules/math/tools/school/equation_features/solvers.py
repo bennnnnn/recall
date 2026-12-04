@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school.equation_features.counts import solution_count
 from app.modules.math.tools.school.equation_features.lines import (
     _line_through,
@@ -24,6 +24,7 @@ from app.modules.math.tools.school.equation_features.quadratics import (
     _vertex,
 )
 from app.modules.math.tools.school.equation_features.sinusoids import _amplitude, _period
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import render_workout
 
 

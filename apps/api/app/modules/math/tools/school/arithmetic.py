@@ -9,7 +9,7 @@ from typing import NamedTuple
 from app.core.config import Settings
 from app.modules.math import match as mtm
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.extractors.readings import read
 from app.modules.math.tools.function_def import substituted_eval_expr
 from app.modules.math.tools.school.arithmetic_expression import expression_block
@@ -36,6 +36,7 @@ from app.modules.math.tools.school.sequences import (
 from app.modules.math.tools.school.sets import _block_sets, _extract_set_intent
 from app.modules.math.tools.school.statistics import _block_z_score
 from app.modules.math.tools.school.teaching import _block_teaching
+from app.services.solving import VerifiedMathBlock
 
 
 def _extract_percent_or_ratio(cleaned: str) -> MathIntent | None:

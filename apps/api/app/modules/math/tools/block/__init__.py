@@ -14,28 +14,19 @@ from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent, is_declined
 from app.modules.math.solve.restated import REWRITES, card_restates
+from app.modules.math.tools.answer_text import (
+    _format_equation_answer as _format_equation_answer,
+)
+from app.modules.math.tools.answer_text import (
+    _format_system_answer as _format_system_answer,
+)
 from app.modules.math.tools.block.algebra import (
     _verified_block_equation,
     _verified_block_inequality,
     _verified_block_numerical_method,
     _verified_block_system,
 )
-from app.modules.math.tools.block.answer_text import (
-    _format_equation_answer as _format_equation_answer,
-)
-from app.modules.math.tools.block.answer_text import (
-    _format_system_answer as _format_system_answer,
-)
 from app.modules.math.tools.block.calculus import _verified_block_calculus
-from app.modules.math.tools.block.canonical import (
-    _answer_canonical as _answer_canonical,
-)
-from app.modules.math.tools.block.canonical import (
-    _diagram_block as _diagram_block,
-)
-from app.modules.math.tools.block.canonical import (
-    finish_with_answer as finish_with_answer,
-)
 from app.modules.math.tools.block.discrete import (
     _verified_block_combinatorics,
     _verified_block_number_theory,
@@ -65,6 +56,15 @@ from app.modules.math.tools.block.solid import _verified_block_solid
 from app.modules.math.tools.block.statistics import _verified_block_statistics
 from app.modules.math.tools.block.word import _verified_block_word_problem
 from app.modules.math.tools.block.work import _verified_block_work_check
+from app.modules.math.tools.canonical import (
+    _answer_canonical as _answer_canonical,
+)
+from app.modules.math.tools.canonical import (
+    _diagram_block as _diagram_block,
+)
+from app.modules.math.tools.canonical import (
+    finish_with_answer as finish_with_answer,
+)
 from app.services.solving import (
     VerifiedMathBlock as VerifiedMathBlock,
 )

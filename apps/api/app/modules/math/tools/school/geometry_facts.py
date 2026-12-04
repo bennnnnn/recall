@@ -13,7 +13,8 @@ from dataclasses import replace
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.geometry import format_geometry_decimal
 from app.modules.math.tex_numbers import short_number as _number
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL
 

@@ -5,12 +5,12 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 from app.modules.math import function_analysis
-from app.modules.math import match as math_match
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MatrixInput
 from app.modules.math.solve import SolveServiceError
 from app.modules.math.tools import _build_verified_block, extract_math_intent
 from app.modules.math.tools.direct import maybe_direct_math_reply
+from app.modules.math.tools.needs import needs_symbolic
 
 
 def test_function_domain_and_range_are_verified() -> None:
@@ -37,11 +37,11 @@ def test_function_analysis_routes_through_symbolic_gate() -> None:
         "inverse of 2*x+3",
         "find f(g(x)) where f(x)=x^2 and g(x)=x+1",
     ):
-        assert math_match.needs_symbolic(prompt) is True, prompt
+        assert needs_symbolic(prompt) is True, prompt
 
     # Ordinary English uses of these words must not become math turns.
-    assert math_match.needs_symbolic("what is the domain name for this website?") is False
-    assert math_match.needs_symbolic("what is the range of this electric car?") is False
+    assert needs_symbolic("what is the domain name for this website?") is False
+    assert needs_symbolic("what is the range of this electric car?") is False
 
 
 def test_function_analysis_intents_do_not_steal_other_math_families() -> None:
@@ -90,7 +90,7 @@ def test_bivariate_statistics_are_verified() -> None:
         ("linear regression for [1,2,3] and [2,4,6]", "linear_regression", "y = 2x"),
     )
     for prompt, operation, expected in cases:
-        assert math_match.needs_symbolic(prompt) is True, prompt
+        assert needs_symbolic(prompt) is True, prompt
         intent = extract_math_intent(prompt)
         assert intent is not None, prompt
         assert intent.kind == "statistics", prompt
@@ -101,7 +101,7 @@ def test_bivariate_statistics_are_verified() -> None:
 
 
 def test_bivariate_statistics_require_two_explicit_equal_lists() -> None:
-    assert math_match.needs_symbolic("correlation between sales and weather") is False
+    assert needs_symbolic("correlation between sales and weather") is False
     query = "correlation between [1,2,3] and [2,4]"
     intent = extract_math_intent(query)
     assert intent is not None
@@ -159,7 +159,7 @@ def test_matrix_extraction_recognizes_new_operations() -> None:
         assert intent is not None, prompt
         assert intent.kind == "matrix", prompt
         assert intent.matrix_op == operation, prompt
-        assert math_match.needs_symbolic(prompt) is True, prompt
+        assert needs_symbolic(prompt) is True, prompt
 
 
 def test_square_matrix_rules_remain_strict() -> None:
