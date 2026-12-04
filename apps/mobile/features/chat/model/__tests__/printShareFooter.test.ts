@@ -1,5 +1,5 @@
 /**
- * A PDF ends as a text share does, and its link is one a reader can tap: the footer is a
+ * A PDF ends with where it came from and a link a reader can tap: the footer is a
  * markdown link through the real print renderer. A user's code fence left open no longer
  * holds the rest of the PDF, its footer included, as code.
  */

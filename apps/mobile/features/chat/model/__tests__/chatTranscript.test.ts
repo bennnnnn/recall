@@ -1,4 +1,4 @@
-import { conversationMarkdownBody, conversationTranscript } from "@/features/chat/model/transcript";
+import { conversationMarkdownBody } from "@/features/chat/model/transcript";
 import type { Message } from "@/lib/api";
 
 jest.mock("@/lib/i18n", () => ({
@@ -13,19 +13,17 @@ describe("conversationMarkdownBody", () => {
       { id: "u1", role: "user", content: "hello" },
       { id: "a1", role: "assistant", content: "hi there" },
     ] as Message[]);
-    expect(body).toContain("share.role_user:\nhello");
-    expect(body).toContain("app.name:\nhi there");
+    expect(body).toContain("**share.role_user:**\nhello");
+    expect(body).toContain("**app.name:**\nhi there");
     expect(body).not.toContain("hidden");
   });
 
-  it("shares plain text under a plain title, and marks the turns up for the PDF", () => {
+  it("marks the turns up for the PDF, keeping the reply's markdown", () => {
     const messages = [
       { id: "u1", role: "user", content: "what is ohm's law" },
       { id: "a1", role: "assistant", content: "## Ohm's law\n\n**V = IR**" },
     ] as Message[];
-    const shared = conversationTranscript("Physics", messages);
-    expect(shared).toBe("Physics\n\nshare.role_user:\nwhat is ohm's law\n\napp.name:\nOhm's law\n\nV = IR");
-    const printed = conversationMarkdownBody(messages, "print");
+    const printed = conversationMarkdownBody(messages);
     expect(printed).toContain("**app.name:**\n## Ohm's law\n\n**V = IR**");
   });
 
@@ -66,11 +64,10 @@ describe("conversationMarkdownBody", () => {
     expect(body).not.toContain("curves");
   });
 
-  it("shares a card's lines as plain lines, with no trailing spaces", () => {
+  it("prints a card's lines a hard break apart, so the printer keeps them on their own lines", () => {
     const quiz = '```quiz\n{"question":"Pick","options":["a","b"],"answer":1}\n```';
     const body = conversationMarkdownBody([{ id: "a1", role: "assistant", content: quiz }] as Message[]);
-    expect(body).toContain("Pick\nA) a\nB) b");
-    expect(body).not.toMatch(/ +\n/);
+    expect(body).toContain("Pick  \nA) a  \nB) b");
   });
 });
 

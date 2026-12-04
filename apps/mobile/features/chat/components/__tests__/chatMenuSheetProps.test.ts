@@ -6,7 +6,6 @@ describe("the chat menu sheets' props", () => {
     menuVisible: true,
     setMenuVisible: jest.fn(),
     onShareFromMenu: jest.fn(),
-    onExportTextFromMenu: jest.fn(),
     onExportPdfFromMenu: jest.fn(),
     onRenameFromMenu: jest.fn(),
     onTogglePinFromMenu: jest.fn(),
@@ -24,7 +23,7 @@ describe("the chat menu sheets' props", () => {
     expect(props).toMatchObject({
       chatTitle: "Chat", pinned: true, archived: false, menuVisible: true, renameVisible: false,
       renameText: "Old title", onShare: actions.onShareFromMenu,
-      onExportText: actions.onExportTextFromMenu, onExportPdf: actions.onExportPdfFromMenu,
+      onExportPdf: actions.onExportPdfFromMenu,
       onRename: actions.onRenameFromMenu,
       onTogglePin: actions.onTogglePinFromMenu, onToggleArchive: actions.onToggleArchiveFromMenu,
       onDelete: actions.onDeleteFromMenu, onRenameTextChange: actions.setRenameText,

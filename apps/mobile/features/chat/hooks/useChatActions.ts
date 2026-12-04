@@ -109,7 +109,7 @@ export function useChatActions({
     [token, chatId, editThread, feedback, t, messagesRef],
   );
 
-  const { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportTextFromMenu, onExportPdfFromMenu } =
+  const { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportPdfFromMenu } =
     useChatShareMenu({ token, chatId, chatTitle, messages, closeMenu, showActionBanner, dismissActionBanner, t });
 
   const {
@@ -162,7 +162,6 @@ export function useChatActions({
     toggleArchive,
     confirmDelete,
     onShareFromMenu,
-    onExportTextFromMenu,
     onExportPdfFromMenu,
     onRenameFromMenu,
     onTogglePinFromMenu,

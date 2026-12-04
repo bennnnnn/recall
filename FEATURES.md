@@ -68,10 +68,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the read-only `app/s/[id].tsx`). **Settings → Data controls → Shared links** lists them
   (title, date) with Share again, Delete, and Delete all shared links. Deleting the chat or
   the account deletes its links; the data export lists them. `share_links_enabled` turns it
-  off (every route answers 404). **Export as text** is the old transcript through the share
-  sheet; it and the PDF end with "Shared from Recall, the app that helps you learn
-  anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`;
-  without it, no link).
+  off (every route answers 404). **Export as PDF** ends with "Shared from Recall, the app
+  that helps you learn anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked
+  `?ref=share`; without it, no link).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
   (generated images, uploaded images, and files — not web lookup / reference photos,
