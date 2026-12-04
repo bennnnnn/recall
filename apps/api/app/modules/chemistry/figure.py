@@ -26,13 +26,13 @@ from app.models.routing_lanes import ROUTING
 from app.modules.chemistry.compound_lookup import structure_by_name as pubchem_structure
 from app.modules.chemistry.condensed import condensed_smiles, may_be_condensed
 from app.services.solving import VerifiedSolveBlock
+from app.services.stem.figure_read_message import figure_read_message
 from app.services.text.text_normalize import collapse_ws
 
 logger = logging.getLogger(__name__)
 
 _MAX_TOKENS = 60
 _MAX_CHARS = 1200
-_EARLIER_CHARS = 600
 # A molecule with fewer atoms other than hydrogen is one letter on the screen ("C", "O").
 _MIN_HEAVY_ATOMS = 2
 
@@ -91,14 +91,6 @@ class CompoundRead(BaseModel):
     name: str = Field(default="", max_length=80)
 
 
-def _message(question: str, earlier: Sequence[str]) -> str:
-    before = [text[:_EARLIER_CHARS] for text in earlier if text.strip()]
-    if not before:
-        return question[:_MAX_CHARS]
-    joined = "\n".join(f"- {text}" for text in before)
-    return f"Earlier user messages:\n{joined}\n\nLast message: {question[:_MAX_CHARS]}"
-
-
 def written_by_user(name: str, texts: Sequence[str]) -> bool:
     """The name is in the user's own words, as a whole word or phrase."""
     wanted = collapse_ws(name).casefold()
@@ -127,7 +119,10 @@ async def read_compound(
             model_alias=ROUTING.compound_read,
             messages=[
                 {"role": "system", "content": _ASKED_PROMPT if asked else _PROMPT},
-                {"role": "user", "content": _message(question, earlier)},
+                {
+                    "role": "user",
+                    "content": figure_read_message(question, earlier, question_chars=_MAX_CHARS),
+                },
             ],
             schema=CompoundRead,
             max_tokens=_MAX_TOKENS,

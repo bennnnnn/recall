@@ -29,7 +29,7 @@ line: "how much co2 does a car emit" asks something new.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any
@@ -38,7 +38,7 @@ from app.modules.chemistry.equations import balance_equation, format_balanced
 from app.modules.chemistry.extract import extract_chemistry_intent
 from app.modules.chemistry.extractors.reaction_ask import MADE_VERB, USED_VERB
 from app.modules.chemistry.species_words import substance_mentions, with_formulas
-from app.services.stem.problem_followup import message_role_content
+from app.services.stem.problem_followup import latest_user_lines
 from app.services.text.number_text import NUMBER_WORDS, TEXT_NUMBER
 
 _MAX_LINE = 120
@@ -142,19 +142,6 @@ def _reaction(problem: str) -> _Reaction | None:
     )
 
 
-def _user_lines(recent: Sequence[Any]) -> Iterator[str]:
-    """The user's earlier lines, latest first."""
-    seen = 0
-    for message in reversed(recent):
-        role, content = message_role_content(message)
-        if role != "user" or not content or not content.strip():
-            continue
-        yield content
-        seen += 1
-        if seen == _MAX_PROBLEMS:
-            return
-
-
 def _passable(line: str) -> bool:
     """A line the walk back may pass: no number in it and nothing chemistry reads."""
     return _HOLDS_A_NUMBER.search(line) is None and extract_chemistry_intent(line) is None
@@ -165,7 +152,7 @@ def _reaction_holding(formula: str, recent: Sequence[Any], back: bool) -> _React
     number in them. Asked "back to the first one", it must be the only such reaction."""
     matches: list[tuple[_Reaction, bool]] = []
     passed_a_problem = False
-    for line in _user_lines(recent):
+    for line in latest_user_lines(recent, _MAX_PROBLEMS):
         reaction = _reaction(line)
         if reaction is not None and formula in reaction.substances:
             matches.append((reaction, passed_a_problem))
