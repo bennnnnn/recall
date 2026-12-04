@@ -1,5 +1,6 @@
-"""Newton requests: the guess and lead-in extraction reads, and closed requests that show
-the recorded iteration without solving again.
+"""Closed Newton requests: show the recorded iteration without solving again.
+
+The guess and lead-in reads are ``newton_request``.
 """
 
 from __future__ import annotations

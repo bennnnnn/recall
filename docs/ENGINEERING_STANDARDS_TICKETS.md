@@ -1310,9 +1310,10 @@ Not exceptions:
   `revenuecat_gateway.py` and `email_gateway.py` 15 s), each with a client per call. They now use
   `gateways/http_client.get_pooled_client` with a named timeout constant, like the other gateways;
   `image_gateway.py` and `safe_fetch` downloads keep their own client on purpose.
-- 19 function-local imports close a load-order cycle between files (12 in `modules/math`, 3 in
-  the completion gateways, one each in `core/request_id.py`, chat's model routing, chemistry's
-  request and web search's subject). They hide dependencies; ES-22 should make them module
-  imports or remove the need. Between modules every import that runs counts:
+- 19 function-local imports closed a load-order cycle between files. Done (2026-12-04, #2823):
+  ten of the eleven cycles are broken by moving the shared code below both sides
+  (`gateways/provider_call.py`, `core/log_context.py`, `chemistry/formula_patterns.py`, ...).
+  Open: the math match/school cycle (46 modules), real recursion through the school extractor
+  registry, which needs that registry redesigned. Between modules every import that runs counts:
   `architecture/test_module_direction.py` names each upward one (audit ARCH-11).
 - CLAUDE.md's size table (API ~44k, phone ~50k) is about 3.8× and 2× low.
