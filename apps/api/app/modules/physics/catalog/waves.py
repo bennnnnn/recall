@@ -21,10 +21,12 @@ STANDING_ENDS: tuple[tuple[str, str, float], ...] = (
     # A quarter-wave resonator: odd harmonics only.
     (r"\bclosed at one end\b|\bopen at one end\b", _PIPE, 4.0),
     (r"\bclosed[-\u2013]open\b|\bopen[-\u2013]closed\b|\bstopped (?:pipe|tube)s?\b", _PIPE, 4.0),
+    # A textbook's bare "closed pipe" is closed at one end.
+    (r"(?<![-\u2013])\bclosed (?:organ )?(?:pipe|tube)s?\b", _PIPE, 4.0),
     # A half-wave one.
     (
         r"\b(?:open|closed) at both ends\b|\bopen[-\u2013]open\b|\bclosed[-\u2013]closed\b"
-        r"|(?<![-\u2013])\bopen (?:pipe|tube)s?\b",
+        r"|(?<![-\u2013])\bopen (?:organ )?(?:pipe|tube)s?\b",
         _PIPE,
         2.0,
     ),
