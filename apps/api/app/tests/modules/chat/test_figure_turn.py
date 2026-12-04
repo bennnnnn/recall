@@ -942,21 +942,22 @@ async def test_a_message_about_a_practice_card_gets_no_earlier_problem_s_picture
     assert figure.asked == []
 
 
+_RECTANGLE_PROBLEM = "A rectangle is 4 cm by 6 cm. Find its diagonal and draw it."
+
+
 @pytest.mark.parametrize(
-    ("question", "picture", "follow"),
+    ("question", "subject", "picture", "follow", "solved"),
     [
         ("A 2 kg box is pulled along a floor by a 10 N rope. Find its acceleration.",
-         "none", "none"),
-        # Review of #2791: a new problem the read took for practice, or for a change of the
-        # card's, asking to see its picture: it poses a problem of its own.
-        ("A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
-         "acceleration and draw it.", "diagram", "practice"),
-        ("A ball is launched at 15 m/s at 50° above level ground. Find its range and draw "
-         "its path.", "diagram", "change"),
+         "physics", "none", "none", False),
+        # Review of #2791: a new problem the server solved, which the read took for practice
+        # or for a change of the card's: it poses a problem of its own.
+        (_RECTANGLE_PROBLEM, "maths", "diagram", "practice", True),
+        (_RECTANGLE_PROBLEM, "maths", "diagram", "change", True),
     ],
 )  # fmt: skip
 async def test_a_new_problem_after_a_practice_card_gets_its_picture(
-    figure: _Figure, question: str, picture: str, follow: str
+    figure: _Figure, question: str, subject: str, picture: str, follow: str, solved: bool
 ) -> None:
     recent = [
         SimpleNamespace(role="user", content="yes"),
@@ -965,12 +966,43 @@ async def test_a_new_problem_after_a_practice_card_gets_its_picture(
     ]
     ctx = _ctx(
         question,
-        live_read=_read(subject="physics", picture=picture, follow=follow),
+        live_read=_read(subject=subject, picture=picture, follow=follow),
         recent_messages=recent,
+        verified_subject=VerifiedMathBlock(text="d = 7.21 cm") if solved else None,
     )
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
     assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # Review of #2791, round 3: the card's answer and a request for the next one.
+        "got 3.28 s and 62.7 m, next one?",
+        # A problem no solve answered, after a card, the read took for the next practice
+        # problem: the earlier problem's picture would be the card's old values.
+        "A ball is launched at 15 m/s at 50° above level ground. Find its range and draw its path.",
+    ],
+)
+async def test_an_unsolved_line_the_read_takes_for_practice_after_a_card_draws_nothing(
+    figure: _Figure, line: str
+) -> None:
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="diagram", follow="practice"),
+        recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
 
 
 _REDONE = uuid4()

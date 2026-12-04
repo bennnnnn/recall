@@ -174,9 +174,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         return None
     line = ctx.user_message_content or ""
     recent = list(ctx.recent_messages or [])
-    # A message that poses a problem of its own is no answer to the last reply's card, even
-    # when the read takes it for practice (review of #2791): its picture is its own.
-    own = poses_its_own_problem(ctx, answering=True)
+    own = _own_problem(ctx)
     task = _draw(
         settings,
         ctx.live_read,
@@ -302,6 +300,17 @@ async def _draw(
         len(topic),
     )
     return fence
+
+
+def _own_problem(ctx: StreamContext) -> bool:
+    """The message poses a problem of its own, no answer to the last reply's card even when
+    the read takes it for practice: its picture is its own (review of #2791). After a card,
+    an answer to it that asks for the next one reads as an exercise too ("got 3.28 s and
+    62.7 m, next one?"), so there the message is its own problem only when the server
+    solved it."""
+    if not poses_its_own_problem(ctx, answering=True):
+        return False
+    return ctx.verified_subject is not None or not _after_a_practice_card(ctx)
 
 
 def _after_a_practice_card(ctx: StreamContext) -> bool:
@@ -524,7 +533,7 @@ async def attach_figure(state: FinalizeState) -> str:
     if task is None:
         return state.text
     read, teaching = ctx.live_read, state.settings.teaching_figures_enabled
-    own = poses_its_own_problem(ctx, answering=True)
+    own = _own_problem(ctx)
     wanted = _figure_wanted(read, teaching=teaching, own=own) if read is not None else None
     # No read, or one that has not said the message is a maths or chemistry question (or
     # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
