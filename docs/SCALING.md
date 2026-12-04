@@ -75,9 +75,9 @@ Everything a turn or a request must agree on across machines lives in Redis or P
   (`app/tests/loop_guard.py`). Documents parse and PDF pages render in their own
   killable processes (`core/document_executor.py`, 2 per machine). Blocking calls run on
   a small thread pool per kind, never the shared default executor (`core/blocking.py`:
-  R2 8, images 2, sign-in 2, DuckDuckGo 2, which refuses rather than queues); the
-  saturation report logs each pool's fill. Prompt building and the finalize passes' text
-  work still run on the loop.
+  R2 8, images 2, Listen's MP3 rewrite 2, sign-in 2, reaping a killed worker 2,
+  DuckDuckGo 2, which refuses rather than queues); the saturation report logs each pool's
+  fill. Prompt building and the finalize passes' text work still run on the loop.
 - **Memory.** About 270–400 MB for the API plus 90–150 MB per SymPy worker and about
   70 MB per document worker once one starts (PRODUCTION.md), about 990 MB at peak on
   Python 3.12; Python 3.14 takes 11–14% more, about 1.1 GB, so each `app` machine has
