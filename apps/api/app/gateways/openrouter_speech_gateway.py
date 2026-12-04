@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import logging
 
+from app.core.blocking import run_blocking
 from app.core.config import Settings
 from app.core.log_text import log_safe
 from app.gateways.http_client import get_pooled_client
@@ -71,9 +72,10 @@ async def synthesize_via_openrouter(
                 log_safe(content_type),
             )
             return None
-        # One MP3 per sentence, joined: one header counts them all (mp3_stream.py).
+        # One MP3 per sentence, joined: one header counts them all (mp3_stream.py). Its
+        # checksums read every byte, off the event loop (a long clip takes tens of ms).
         audio = (
-            with_one_header_frame(response.content)
+            await run_blocking("audio", with_one_header_frame, response.content)
             if content_type == "audio/mpeg"
             else response.content
         )

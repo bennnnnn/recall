@@ -60,7 +60,7 @@ export function useChatMenuActions({
   }, [currentView, view]);
   const closeRename = useCallback(() => setRename(null), []);
 
-  const { shareChat, exportChatText, exportChatPdf } = useChatExportActions({
+  const { shareChat, exportChatPdf } = useChatExportActions({
     token, chat: menuChat, currentView, closeMenu, showActionBanner, dismissActionBanner,
   });
 
@@ -116,7 +116,7 @@ export function useChatMenuActions({
     renameVisible: renameTarget !== null,
     renameText, setRenameText, actionBanner, dismissActionBanner, showActionBanner,
     closeMenu, showRowMenu, openRenameFromMenu: onMenuChat("rename"), confirmRename,
-    openShareChat: onMenuChat("share"), exportChatText, exportChatPdf, rowAction,
+    openShareChat: onMenuChat("share"), exportChatPdf, rowAction,
     togglePinChat: onMenuChat("pin"), toggleArchiveChat: onMenuChat("archive"), confirmDeleteChat: onMenuChat("delete"), closeRename,
   };
 }

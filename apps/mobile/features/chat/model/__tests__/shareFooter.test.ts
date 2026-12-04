@@ -1,4 +1,4 @@
-import { shareFooterLines, shareLink, withShareFooter } from "@/features/chat/model/shareFooter";
+import { shareFooterLines, shareLink } from "@/features/chat/model/shareFooter";
 
 jest.mock("@/lib/config", () => ({ config: { shareUrl: null } }));
 
@@ -28,13 +28,6 @@ describe("share footer", () => {
   it("writes the link for its medium", () => {
     expect(shareFooterLines("https://example.com/get", (link) => `[${link}](${link})`)[1]).toBe(
       "Get the app: [https://example.com/get?ref=share](https://example.com/get?ref=share)",
-    );
-  });
-
-  it("ends a transcript after a rule", () => {
-    expect(withShareFooter("# Chat\n\nYou: hi\n\n", "https://example.com/get")).toBe(
-      "# Chat\n\nYou: hi\n\n—\nShared from Recall, the app that helps you learn anything.\n" +
-        "Get the app: https://example.com/get?ref=share",
     );
   });
 });

@@ -3,8 +3,8 @@
  * is now, handed to the OS share sheet with the chat's title. The first time on this phone it
  * says what a link shows (anyone holding it reads the chat; memory, files and other chats
  * stay private), and the answer is kept. A link that could not be made says so with Retry; a
- * closed share sheet is not a failure. The chat as text and as a PDF are Export as text and
- * Export as PDF (features/chat/model/chatExport.ts).
+ * closed share sheet is not a failure. The chat as a PDF is Export as PDF
+ * (features/chat/model/chatExport.ts).
  */
 import i18n from "@/lib/i18n";
 import { api } from "@/lib/api";

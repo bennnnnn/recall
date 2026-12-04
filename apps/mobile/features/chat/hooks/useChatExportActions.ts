@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { api, type Chat } from "@/lib/api";
 import { getCachedChat } from "@/features/chat/model/chatListCache";
-import { exportChatAsPdf, shareChatAsText } from "@/features/chat/model/chatExport";
+import { exportChatAsPdf } from "@/features/chat/model/chatExport";
 import type { IconName } from "@/ui/icons/names";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { useShareChatLink } from "@/features/sharing/hooks/useShareChatLink";
@@ -21,10 +21,9 @@ type Params = {
 };
 
 /**
- * A drawer row menu's Share (a public link to the chat, in the OS share menu), Export as text
- * (the chat as text, in the share menu) and Export as PDF. The chat's private history is read
- * only while the drawer and account are unchanged, and a failure after either changed stays
- * quiet.
+ * A drawer row menu's Share (a public link to the chat, in the OS share menu) and Export as
+ * PDF. The chat's private history is read only while the drawer and account are unchanged,
+ * and a failure after either changed stays quiet.
  */
 export function useChatExportActions({ token, chat: menuChat, currentView, closeMenu, showActionBanner, dismissActionBanner }: Params) {
   const { t } = useTranslation();
@@ -60,11 +59,6 @@ export function useChatExportActions({ token, chat: menuChat, currentView, close
     shareLink({ id: chat.id, title: chat.title ?? null });
   }, [token, currentView, closeMenu, shareLink]);
 
-  const exportChatText = useCallback(() => {
-    const chat = target(menuChat);
-    if (chat) void shareChatAsText(chat.title, chat.load, chat.fail);
-  }, [target, menuChat]);
-
   const exportChatPdf = useCallback(() => {
     const chat = target(menuChat);
     if (!chat) return;
@@ -75,5 +69,5 @@ export function useChatExportActions({ token, chat: menuChat, currentView, close
     });
   }, [target, menuChat, showActionBanner, dismissActionBanner, t]);
 
-  return { shareChat, exportChatText, exportChatPdf };
+  return { shareChat, exportChatPdf };
 }

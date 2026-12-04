@@ -22,7 +22,6 @@ describe("markdownPlain", () => {
         "mapFenceRegions",
         "markdownToCopyText",
         "markdownToSpeechText",
-        "proseToCopyText",
         "spokenText",
       ].sort(),
     );

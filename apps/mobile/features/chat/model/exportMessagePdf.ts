@@ -18,9 +18,9 @@ export async function exportConversationAsPdf(
   onSharing: () => void = () => {},
 ): Promise<void> {
   const heading = title?.trim() || i18n.t("chat.export_pdf_default_title");
-  const body = conversationMarkdownBody(messages, "print");
+  const body = conversationMarkdownBody(messages);
   if (!body.trim()) throw new NothingToExportError();
-  // The PDF ends as a text share does: where it came from, and where to get the app.
+  // The PDF ends with where it came from, and where to get the app.
   const footer = shareFooterLines(undefined, (link) => `[${link}](${link})`)
     .map((line) => `*${line}*`)
     .join("\n\n");

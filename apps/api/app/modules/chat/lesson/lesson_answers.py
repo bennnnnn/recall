@@ -25,7 +25,9 @@ from app.modules.chat.quiz_cards import PracticeCard
 def _graded(card: PracticeCard, pick: str, cards: Sequence[PracticeCard]) -> str | None:
     """ "wrong", "other" or "right" for one answer to the lesson's own card; None for any
     other card or one with no right option named."""
-    if card.right is None or card.answer is None or not cards or card != cards[-1]:
+    # The lesson's own card by its words: a card keyed again to the server's option is still
+    # that card (review of #2783).
+    if card.right is None or card.answer is None or not cards or card.text != cards[-1].text:
         return None
     if pick == OTHER_ANSWER:
         return "other"
@@ -41,10 +43,15 @@ def answer_contract(
     cards: Sequence[PracticeCard],
     *,
     words: bool = False,
+    checked: bool = True,
 ) -> tuple[str, str]:
     """The prompt rule and the contract for a message that answers Lesson ``number``'s cards
-    (``answered``, out of the last reply's ``cards``)."""
+    (``answered``, out of the last reply's ``cards``). ``checked``: the server confirms the
+    key; one it cannot confirm is no grade to retry on, and the reply judges the answer on
+    its merits (a retry beside a note saying so contradicted it, review of #2783)."""
     graded = _graded(*answered[0], cards) if len(answered) == 1 else None
+    if graded is not None and not checked:
+        return "read.lesson_judge", lesson_judge_contract(number, words=words, unchecked=True)
     if graded == "wrong":
         return "read.lesson_retry", lesson_retry_contract(number)
     if graded == "other":
