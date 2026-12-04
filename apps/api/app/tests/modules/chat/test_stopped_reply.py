@@ -17,6 +17,7 @@ from uuid import uuid4
 import pytest
 
 from app.core.config import Settings
+from app.gateways import provider_call
 from app.gateways.web_search_gateway import WebSearchHit
 from app.modules import web_search as web_search_service
 from app.modules.chat.finalize.finalize_contracts import STOPPED_REPLY_PASSES
@@ -385,7 +386,6 @@ async def test_any_count_after_the_whole_reply_charges_the_whole_reply_once(
     stopped stream's bill, settled as it closed, landed after the charge read ``usage``
     and was counted again on top of a sent-text estimate (review of #2596). Every count
     charges the sent text once."""
-    from app.gateways import litellm_gateway
     from app.modules.chat.transport import stream_pipeline
     from app.modules.chat.transport.stream_pipeline import stream_and_finalize
 
@@ -396,7 +396,7 @@ async def test_any_count_after_the_whole_reply_charges_the_whole_reply_once(
         openrouter_api_key="sk-or-test",
     )
     monkeypatch.setattr(
-        litellm_gateway, "acompletion", AsyncMock(return_value=_ProviderStream(_WHOLE_ANSWER))
+        provider_call, "acompletion", AsyncMock(return_value=_ProviderStream(_WHOLE_ANSWER))
     )
     charged: list[dict[str, int]] = []
 

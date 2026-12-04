@@ -29,10 +29,10 @@ from functools import lru_cache, partial
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.formula import LEADING_GROUP
 from app.modules.chemistry.formula_laws import FORMULA_LAWS
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.given_units import CHEMISTRY_UNITS
 from app.modules.chemistry.input_text import HYDRATE_DOT, read_chemistry_text
 from app.modules.chemistry.laws import LAWS, ChemistryLaw
-from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.constants import STANDARD_REDUCTION, STANDARD_TEMPERATURE_K
 from app.modules.chemistry.species_facts import (

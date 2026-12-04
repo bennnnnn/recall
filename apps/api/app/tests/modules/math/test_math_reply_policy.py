@@ -59,7 +59,7 @@ async def test_detected_but_unextractable_problem_has_final_local_clarification_
     assert needs_symbolic_math(query) and extract_math_intent(query) is None
     initial = _messages(query)
     with (
-        patch("app.modules.math.tools._build_verified_block_async", AsyncMock()) as solve,
+        patch("app.modules.math.tools.prompt._build_verified_block_async", AsyncMock()) as solve,
         patch(
             "app.modules.math.tools.prompt.llm_extract_math_intent",
             AsyncMock(return_value=None),
@@ -104,7 +104,9 @@ async def test_verified_result_keeps_request_aware_policy_after_the_solver_work(
 @pytest.mark.asyncio
 async def test_failed_solver_ends_with_concise_guidance_and_preserves_honesty() -> None:
     query = "Solve x^2 < 4"
-    with patch("app.modules.math.tools._build_verified_block_async", AsyncMock(return_value=None)):
+    with patch(
+        "app.modules.math.tools.prompt._build_verified_block_async", AsyncMock(return_value=None)
+    ):
         prepared, verified = await augment_prompt_messages(
             _messages(query), query, Settings(math_tools_enabled=True)
         )

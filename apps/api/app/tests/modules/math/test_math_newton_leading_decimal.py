@@ -7,8 +7,8 @@ from app.modules.math.fence import validate_math_fences
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.direct import maybe_direct_math_reply
-from app.modules.math.tools.direct_newton import _parse_newton_guess
 from app.modules.math.tools.extract import extract_math_intent
+from app.modules.math.tools.newton_request import parse_newton_guess
 
 
 @pytest.mark.parametrize(
@@ -16,7 +16,7 @@ from app.modules.math.tools.extract import extract_math_intent
 )
 def test_signed_leading_decimal_is_one_complete_newton_guess(literal: str, expected: float) -> None:
     query = f"Use Newton method to solve x^2-2=0 starting at {literal}"
-    guess, equation = _parse_newton_guess(query)
+    guess, equation = parse_newton_guess(query)
     assert guess == expected
     assert equation == "Use Newton method to solve x^2-2=0"
     intent = extract_math_intent(query)

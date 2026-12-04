@@ -23,7 +23,7 @@ import pytest
 from app.gateways import text_tool_calls
 from app.modules.chat import reply_labels, reply_meta
 from app.modules.chat.related import repeats as follow_up_repeats
-from app.modules.chemistry import request as chemistry_request
+from app.modules.chemistry import formula_patterns as chemistry_formula_patterns
 from app.modules.chemistry import temperature as chemistry_temperature
 from app.modules.chemistry.extractors import (
     amounts,
@@ -129,7 +129,10 @@ _CASES: list[tuple[str, Callable[[], object]]] = [
             + "\0"
         ),
     ),
-    ("equation", lambda: chemistry_request.EQUATION_RE.search("H2 + O2 -> H2O(g)" + "1" * _N)),
+    (
+        "equation",
+        lambda: chemistry_formula_patterns.EQUATION_RE.search("H2 + O2 -> H2O(g)" + "1" * _N),
+    ),
     ("reaction", lambda: thermochemistry._REACTION.search("H2 + O2 -> H2O(g)" + "1" * _N)),
     (
         "temperature span",
@@ -310,7 +313,9 @@ _READINGS: list[tuple[Callable[[], object], object]] = [
         "Next.",
     ),
     (
-        lambda: [m[1] for m in chemistry_request.EQUATION_RE.finditer("Fe3+ + e- -> Fe2+")],
+        lambda: [
+            m[1] for m in chemistry_formula_patterns.EQUATION_RE.finditer("Fe3+ + e- -> Fe2+")
+        ],
         ["Fe3+ + e- -> Fe2+"],
     ),
     # A bound left blank ("between $ and …" once its dollar signs are spaces) is no condition:

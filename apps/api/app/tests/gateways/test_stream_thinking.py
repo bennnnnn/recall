@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.reasoning import reasoning_body
 from app.gateways.stream_signals import THOUGHT_OUT, StreamAttempt
 from app.gateways.stream_thinking import AttemptThinking, ThinkingPlan
@@ -92,7 +92,7 @@ async def _reply(
     thinking: bool | str = "hard",
     attempts: list[StreamAttempt] | None = None,
 ) -> str:
-    with patch.object(litellm_gateway, "acompletion", provider):
+    with patch.object(provider_call, "acompletion", provider):
         return "".join(
             [
                 token

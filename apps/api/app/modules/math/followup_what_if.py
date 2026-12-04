@@ -15,8 +15,6 @@ units instead: "what if I convert 10 miles instead?".
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Sequence
-from typing import Any
 
 from sympy import Rational, sstr
 
@@ -81,25 +79,6 @@ def changed_part_equation(query: str, lhs: str, rhs: str, variable: str) -> str 
     return typed.replace("**", "^")
 
 
-def changed_part_problem(
-    line: str, recent: Sequence[Any], blocked: Callable[[str], bool] | None
-) -> str | None:
-    """``what if the coefficient was 2`` after ``3x + 5 = 0`` is ``2x + 5 = 0``."""
-    from app.modules.math.followup import _last_user_text, _message_field
-    from app.modules.math.tools.extract import extract_math_intent
-    from app.modules.math.tools.prompt import needs_symbolic_math
-
-    prior = _last_user_text(recent[:-1])
-    if _message_field(recent[-1], "role") != "assistant" or prior is None:
-        return None
-    if (blocked is not None and blocked(prior)) or not needs_symbolic_math(prior):
-        return None
-    intent = extract_math_intent(prior)
-    if intent is None or not intent.lhs or not intent.rhs:
-        return changed_amount_problem(line, prior)
-    return changed_part_equation(line, intent.lhs, intent.rhs, intent.variable or "x")
-
-
 # "What if I convert 10 miles instead?" after "convert 5 miles to km": the follow-up
 # chip went to the model and came back as a bare "Answer: 16.09344 km" (2026-10-29).
 # The line is one amount and nothing else: "another 3 apples", "not 10 miles" or
@@ -120,11 +99,10 @@ _QUANTITY = re.compile(
 _PLAIN_NUMBER = re.compile(r"[-+]?\d+(?:\.\d+)?")
 
 
-def changed_amount_problem(line: str, prior: str) -> str | None:
+def changed_amount(line: str, prior: str) -> str | None:
     """The last problem with its one amount of the named unit changed: "10 miles" in
     "convert 5 miles to km" is "convert 10 miles to km". None when the unit is not
-    there once as a plain number, or the result is no maths problem."""
-    from app.modules.math.tools.prompt import needs_symbolic_math
+    there once as a plain number, or nothing changed."""
     from app.modules.math.unit_conversion import unit_key
     from app.services.stem.problem_followup import followup_line
 
@@ -139,4 +117,4 @@ def changed_amount_problem(line: str, prior: str) -> str | None:
     found = amounts[0]
     new = f"{match.group('value')} {match.group('unit')}"
     rewritten = f"{prior[: found.start()]}{new}{prior[found.end() :]}"
-    return rewritten if rewritten != prior and needs_symbolic_math(rewritten) else None
+    return rewritten if rewritten != prior else None

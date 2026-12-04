@@ -21,13 +21,13 @@ from uuid import UUID
 from app.core.db import SessionLocal
 from app.modules.conversation import history as chat_history
 from app.modules.images.gen_intent import (
+    asks_separately,
     clean_prompt,
     is_image_gen_generate_now,
     join_subject,
     stem_subject,
     strip_polite,
 )
-from app.modules.images.gen_intent_second import asks_separately
 from app.modules.images.gen_intent_thread import (
     extract_image_gen_prompt_from_thread,
     image_gen_revision_context,

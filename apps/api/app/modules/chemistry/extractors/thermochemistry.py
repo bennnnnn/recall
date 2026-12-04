@@ -10,7 +10,7 @@ from app.modules.chemistry.extractors.parsing import (
     _labeled,
     _search,
 )
-from app.modules.chemistry.request import CHEMICAL_FORMULA
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.schemas.intent import MAX_STEPS
 from app.modules.chemistry.species import ARROWS

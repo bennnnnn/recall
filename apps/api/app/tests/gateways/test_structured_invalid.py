@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.structured_completion import invalid_output_key
 from app.modules.memory.schemas import MemoryFactUpdateResult
 
@@ -53,7 +53,7 @@ async def _ask(
             raise reply
         return _completion(str(reply))
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=_SETTINGS,
             model_alias="memory-model",

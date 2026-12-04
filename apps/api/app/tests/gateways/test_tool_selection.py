@@ -8,7 +8,7 @@ import pytest
 
 from app.core.config import Settings
 from app.gateways import litellm_gateway as gateway
-from app.gateways import tool_completion
+from app.gateways import provider_call, tool_completion
 from app.gateways.tool_completion import NO_TOOL_NAME
 
 TOOLS = [{"type": "function", "function": {"name": "calendar", "parameters": {}}}]
@@ -60,7 +60,7 @@ async def test_selector_requires_explicit_no_tool_decision_and_retains_usage():
     complete = AsyncMock(return_value=_response([_call(NO_TOOL_NAME, "{}")]))
     timeout = MagicMock(wraps=asyncio.timeout)
     with (
-        patch.object(gateway, "acompletion", complete),
+        patch.object(provider_call, "acompletion", complete),
         patch.object(tool_completion, "asyncio", _asyncio_with(timeout)),
     ):
         result = await _complete(usage=usage)
@@ -87,7 +87,7 @@ async def test_selector_requires_explicit_no_tool_decision_and_retains_usage():
 async def test_selector_preserves_calls_after_prose_and_discards_all_reasoning():
     calls = [_call(), _call(arguments='{"action":"list"}', call_id="call_2")]
     response = _response(calls, content="<think>secret</think>I'll check the calendar.")
-    with patch.object(gateway, "acompletion", AsyncMock(return_value=response)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=response)):
         result = await _complete()
     assert result["content"] is None
     assert result["tool_calls"] == calls
@@ -114,7 +114,7 @@ async def test_selector_preserves_calls_after_prose_and_discards_all_reasoning()
 async def test_selector_rejects_incomplete_or_ambiguous_decision(calls, finish_reason):
     usage = {}
     complete = AsyncMock(return_value=_response(calls, finish_reason=finish_reason, content="Hi"))
-    with patch.object(gateway, "acompletion", complete):
+    with patch.object(provider_call, "acompletion", complete):
         with pytest.raises(gateway.ModelUnavailableError) as error:
             await _complete(usage=usage)
     assert error.value.code == "tool_selection_incomplete"
@@ -127,11 +127,11 @@ async def test_selector_handles_litellm_objects_without_defaulting_missing_argum
     call = SimpleNamespace(
         id="object_call", type="function", function=SimpleNamespace(name="calendar", arguments="{}")
     )
-    with patch.object(gateway, "acompletion", AsyncMock(return_value=_response([call]))):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=_response([call]))):
         result = await _complete()
     assert result["tool_calls"] == [_call(arguments="{}", call_id="object_call")]
     call.function.arguments = None
-    with patch.object(gateway, "acompletion", AsyncMock(return_value=_response([call]))):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=_response([call]))):
         with pytest.raises(gateway.ModelUnavailableError):
             await _complete()
 
@@ -151,7 +151,7 @@ async def test_selector_retries_only_explicit_unsupported_choice_with_same_contr
     usage = {}
     timeout = MagicMock(wraps=asyncio.timeout)
     with (
-        patch.object(gateway, "acompletion", complete),
+        patch.object(provider_call, "acompletion", complete),
         patch.object(tool_completion, "asyncio", _asyncio_with(timeout)),
     ):
         result = await _complete(usage=usage)
@@ -177,7 +177,7 @@ async def test_selector_retries_auto_when_openrouter_finds_no_endpoint_for_choic
             _response([_call()]),
         ]
     )
-    with patch.object(gateway, "acompletion", complete):
+    with patch.object(provider_call, "acompletion", complete):
         result = await _complete()
     assert [call.kwargs["tool_choice"] for call in complete.await_args_list] == [
         "required",
@@ -194,7 +194,7 @@ async def test_auto_compatibility_response_still_requires_explicit_decision():
             _response([], finish_reason="stop", content="I did it."),
         ]
     )
-    with patch.object(gateway, "acompletion", complete):
+    with patch.object(provider_call, "acompletion", complete):
         with pytest.raises(gateway.ModelUnavailableError):
             await _complete()
     assert complete.await_count == 2
@@ -213,7 +213,7 @@ async def test_auto_compatibility_response_still_requires_explicit_decision():
 )
 async def test_selector_does_not_retry_provider_errors(error):
     complete = AsyncMock(side_effect=error)
-    with patch.object(gateway, "acompletion", complete):
+    with patch.object(provider_call, "acompletion", complete):
         with pytest.raises(gateway.ModelUnavailableError):
             await _complete()
     complete.assert_awaited_once()
@@ -230,7 +230,7 @@ async def test_selector_timeout_cancels_pending_provider_request():
             cancelled.set()
 
     complete = AsyncMock(side_effect=blocked)
-    with patch.object(gateway, "acompletion", complete):
+    with patch.object(provider_call, "acompletion", complete):
         with pytest.raises(gateway.ModelUnavailableError):
             await _complete(timeout_seconds=0.01, should_cancel=lambda: False)
     assert cancelled.is_set()
@@ -249,7 +249,7 @@ async def test_selector_cancellation_stops_provider_and_propagates(soft):
         finally:
             cancelled.set()
 
-    with patch.object(gateway, "acompletion", AsyncMock(side_effect=blocked)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=blocked)):
         task = asyncio.create_task(_complete(should_cancel=stop.is_set))
         await started.wait()
         if soft:

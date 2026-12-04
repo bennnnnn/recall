@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.modules.math.ode import solve_ode
+from app.modules.math.solve import discrete
 from app.modules.math.solve import school_ops as math_school
 
 
@@ -85,8 +86,8 @@ def test_formula_helpers():
     assert math_formulas.complex_modulus("3+4i") == "5"
     assert math_formulas.geometric_pmf(2, 0.5) == "0.25"
     assert math_formulas.complement_probability(0.3) == "0.7"
-    assert math_formulas.modular_inverse(3, 11) == "4"
-    assert math_formulas.euler_totient(10) == "4"
+    assert discrete.modular_inverse(3, 11) == "4"
+    assert discrete.euler_totient(10) == "4"
     assert math_formulas.chinese_remainder(2, 3, 3, 5) == "8"
     assert math_formulas.sas_triangle_area(5, 6, 90) == "15"
     assert math_school.analyze_identity("sin(x)**2+cos(x)**2", "1")[0] is True

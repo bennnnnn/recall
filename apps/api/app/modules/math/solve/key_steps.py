@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import Any
 
 from sympy import (
@@ -25,26 +26,19 @@ from app.modules.math.solve.display import without_unit_factors
 
 # Re-exported: the traces and blocks import KeyStep and equation_tex from here.
 from app.modules.math.solve.key_step import KeyStep as KeyStep
-from app.modules.math.solve.key_step import canonical_root_formula
+from app.modules.math.solve.key_step import canonical_root_formula, label_tex
 from app.modules.math.solve.key_step import equation_tex as equation_tex
+from app.modules.math.solve.key_steps_special import (
+    absolute_value_key_steps,
+    exponential_key_steps,
+    fractional_power_key_steps,
+    radical_equation_key_steps,
+    rational_equation_key_steps,
+)
+from app.modules.math.solve.log_key_steps import logarithm_trace
 from app.modules.math.solve.root_latex import expr_equal
 
-_PLAIN_LABEL_TEX = re.compile(r"^[\w .,-]*$")
 _ROOT_LABEL = "Take the square root of both sides"
-
-
-def label_tex(value: Any) -> str:
-    """A value inside a step label: ``3`` stays plain, ``\\frac{3}{2}`` gets ``$``.
-
-    Labels render as bold text, so LaTeX markup needs math delimiters to show
-    as math; plain numbers and terms read the same either way.
-    """
-    tex = str(latex(value))
-    # A number stays plain ("by 2"); a term is math ("$2 x$"), so it is set in
-    # the same italic as the line it acts on.
-    if _PLAIN_LABEL_TEX.match(tex) and not re.search(r"[A-Za-z]", tex):
-        return tex
-    return f"${tex}$"
 
 
 _UNIT_FACTOR = re.compile(r"(?<![\d.}])1 \\cdot ")
@@ -96,32 +90,22 @@ def equation_key_steps(
     """Structured working from the original sides. Empty when the shape is unsupported."""
     symbols = getattr(lhs, "free_symbols", set()) | getattr(rhs, "free_symbols", set())
     var = next((symbol for symbol in symbols if str(symbol) == variable), Symbol(variable))
-    from app.modules.math.solve.key_steps_special import (
-        absolute_value_key_steps,
-        exponential_key_steps,
-        fractional_power_key_steps,
-        radical_equation_key_steps,
-        rational_equation_key_steps,
-        worked_steps,
-    )
-    from app.modules.math.solve.log_key_steps import logarithm_trace
-
     logarithm_steps = logarithm_trace(lhs, rhs, var, worked_steps)
     if logarithm_steps is not None:
         return logarithm_steps
     exponential_steps = exponential_key_steps(lhs, rhs, var)
     if exponential_steps is not None:
         return exponential_steps
-    absolute_steps = absolute_value_key_steps(lhs, rhs, var)
+    absolute_steps = absolute_value_key_steps(lhs, rhs, var, worked_steps)
     if absolute_steps is not None:
         return absolute_steps
-    radical_steps = radical_equation_key_steps(lhs, rhs, var)
+    radical_steps = radical_equation_key_steps(lhs, rhs, var, worked_steps)
     if radical_steps is not None:
         return radical_steps
-    fractional_power_steps = fractional_power_key_steps(lhs, rhs, var)
+    fractional_power_steps = fractional_power_key_steps(lhs, rhs, var, worked_steps)
     if fractional_power_steps is not None:
         return fractional_power_steps
-    rational_steps = rational_equation_key_steps(lhs, rhs, var)
+    rational_steps = rational_equation_key_steps(lhs, rhs, var, worked_steps)
     if rational_steps is not None:
         return rational_steps
     with sympy_decline() as declined:
@@ -650,3 +634,31 @@ def _substituted_eq(lhs: Any, rhs: Any, var: Any, val: Any) -> str:
 
 def used_factor_trace(steps: list[KeyStep]) -> bool:
     return any(step.label.startswith("Factor") for step in steps)
+
+
+def worked_steps(
+    lhs: Any,
+    rhs: Any,
+    var: Any,
+    label: str,
+    formula: str,
+    *,
+    which: str | None = None,
+) -> list[KeyStep]:
+    """Every inverse move on the equation a special trace reaches, ending at its roots.
+
+    ``log(2x) = 1`` becomes ``2x = 10``; that is "Divide both sides by 2", not a
+    jump to ``x = 5``. With no supported trace it stays one ``label`` step.
+    """
+    steps = equation_key_steps(lhs, rhs, str(var))
+    if not steps:
+        return [KeyStep(label=label, formula=formula)]
+    if which is not None:
+        steps = [
+            step
+            if step.label == "Simplify"
+            else replace(step, label=f"{step.label} ({which} equation)")
+            for step in steps
+        ]
+    # The roots close the move, so the rejection step that follows starts from them.
+    return [*steps, KeyStep(label="Simplify", formula=formula)]

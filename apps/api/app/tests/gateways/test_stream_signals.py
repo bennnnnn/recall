@@ -12,7 +12,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.stream_signals import (
     PromptShape,
     StreamAttempt,
@@ -67,7 +67,7 @@ class FakeStream:
 
 def stream_once(alias: str, provider: FakeStream, **kwargs: Any) -> AsyncIterator[str]:
     async def run() -> AsyncIterator[str]:
-        with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=provider)):
+        with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
             async for token in litellm_gateway._stream_chat_once(
                 settings=kwargs.pop("settings", _SETTINGS),
                 model_alias=alias,
@@ -126,7 +126,7 @@ def test_without_a_hold_nothing_is_a_held_thought() -> None:
 
 async def _glm_reply(*chunks: SimpleNamespace) -> str:
     provider = _ready(*chunks)
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=provider)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -277,7 +277,7 @@ async def _reply(
     may_try: Any = None,
 ) -> str:
     meta: dict[str, str] = {}
-    with patch.object(litellm_gateway, "acompletion", fake):
+    with patch.object(provider_call, "acompletion", fake):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -589,7 +589,7 @@ async def test_the_last_model_is_tried_whatever_the_probe_says() -> None:
 async def test_each_model_tried_is_recorded_with_its_outcome() -> None:
     attempts: list[StreamAttempt] = []
     fake = _chain(FakeStream([]), _ready(chunk(content="Hello there, friend.")))
-    with patch.object(litellm_gateway, "acompletion", fake):
+    with patch.object(provider_call, "acompletion", fake):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -616,7 +616,7 @@ async def test_each_model_tried_is_recorded_with_its_outcome() -> None:
 async def test_a_reply_that_fails_partway_is_recorded_as_failed() -> None:
     attempts: list[StreamAttempt] = []
     broken = FakeStream([chunk(content="The first half of it")], error=RuntimeError("reset"))
-    with patch.object(litellm_gateway, "acompletion", _chain(broken)):
+    with patch.object(provider_call, "acompletion", _chain(broken)):
         with pytest.raises(litellm_gateway.ModelUnavailableError):
             async for _ in litellm_gateway.stream_chat_completion(
                 settings=_fast_caps(),
@@ -712,7 +712,7 @@ async def _signals(alias: str, *chunks: SimpleNamespace) -> list[str]:
         seen.append("THINKING")
 
     provider = _ready(*chunks)
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=provider)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
         async for token in litellm_gateway.stream_chat_completion(
             settings=_SETTINGS,
             model_alias=alias,
@@ -770,7 +770,7 @@ async def test_a_thinking_status_that_fails_is_not_the_models_failure() -> None:
 
     provider = _ready(chunk(reasoning="Try x = 4."), chunk(content="So x = 4, since 4 + 4 = 8."))
     attempts: list[Any] = []
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=provider)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=provider)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(

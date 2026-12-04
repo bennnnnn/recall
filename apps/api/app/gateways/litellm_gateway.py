@@ -2,17 +2,13 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import suppress
-from typing import Any, NamedTuple, Self
-
-# Re-exported: the completion gateways call the provider through this module.
-from litellm import acompletion as acompletion
+from typing import Any, NamedTuple
 
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
-from app.gateways import llm_spend, mock_llm
-from app.gateways.openrouter_privacy import provider_preferences
+from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.prompt_cache import with_cache_breakpoint
-from app.gateways.reasoning import reasoning_body
+from app.gateways.provider_call import ModelUnavailableError as ModelUnavailableError
 from app.gateways.stream_signals import (
     REQUEST_FAULT,
     THOUGHT_OUT,
@@ -32,98 +28,16 @@ from app.gateways.stream_thinking import (
 from app.gateways.stream_tool_calls import StreamedToolCalls, ToolOffer
 from app.gateways.stream_usage import apply_usage
 
-# The completion kinds split out of this module are its public surface too. They call
-# the provider through this module (``acompletion``, ``resolve_route``, ``_litellm_kwargs``),
-# imported at call time (at load, a cycle), so a test patches each seam once, here.
+# The completion kinds split out of this module are its public surface too.
 from app.gateways.structured_completion import complete_structured as complete_structured
 from app.gateways.text_completion import complete_text as complete_text
 from app.gateways.text_tool_calls import TextToolCalls
 from app.gateways.think_stripper import STRAY_THINK_LEAD_HOLD, ThinkStripper
 from app.gateways.tool_completion import complete_with_tools as complete_with_tools
 from app.gateways.vision_completion import vision_completion as vision_completion
-from app.models import model_catalog
 from app.models.model_catalog import ChatModel
 
 logger = logging.getLogger(__name__)
-
-
-class ModelUnavailableError(Exception):
-    """Primary (and optional fallback) chat models could not stream."""
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        code: str = "model_unavailable",
-        failed_alias: str | None = None,
-        cause: str | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.message = message
-        self.code = code
-        self.failed_alias = failed_alias
-        # Why the model call failed (``stream_signals.StreamAttempt.cause``).
-        self.cause = cause
-
-    @classmethod
-    def for_alias(
-        cls, alias: str, *, code: str = "model_unavailable", cause: str | None = None
-    ) -> Self:
-        """The user-facing "model isn't responding" error for one failed alias."""
-        return cls(_CHAT_MODEL_UNAVAILABLE_MSG, code=code, failed_alias=alias, cause=cause)
-
-
-# There is no model picker in the composer: another model is chosen in Settings (MODEL-13).
-_CHAT_MODEL_UNAVAILABLE_MSG = (
-    "That model isn't responding right now. Try again, or choose another model in "
-    "Settings > Models."
-)
-
-
-def resolve_route(alias: str) -> ChatModel:
-    return model_catalog.get(alias)
-
-
-def _litellm_kwargs(
-    settings: Settings,
-    route: ChatModel,
-    *,
-    latency_sensitive: bool = False,
-    thinking: bool | str | None = None,
-    reasoning_budget: int = 0,
-) -> dict[str, Any]:
-    # No retries inside LiteLLM or the provider SDK: the fallback policy here is the only one.
-    kwargs: dict[str, Any] = {"num_retries": 0, "max_retries": 0}
-    api_key = getattr(settings, route.api_key_field, "")
-    if not api_key:
-        raise ModelUnavailableError.for_alias(route.id, cause=REQUEST_FAULT)
-    kwargs["api_key"] = api_key
-    if route.api_base:
-        kwargs["api_base"] = route.api_base
-    if route.model.startswith("openrouter/"):
-        kwargs.setdefault(
-            "extra_headers",
-            {
-                "HTTP-Referer": "https://github.com/bennnnnn/recall",
-                "X-Title": "Recall",
-            },
-        )
-        # OpenRouter's default route is price-weighted. The user-visible token
-        # stream values TTFT more than small provider-price differences, so ask
-        # OpenRouter to prefer the endpoint with the lowest observed latency.
-        # Background jobs keep the default routing; tool selection is also
-        # on the critical path before the user-visible stream. Every call asks
-        # for providers that keep no data (``openrouter_privacy``).
-        routing: dict[str, object] = {"sort": "latency"} if latency_sensitive else {}
-        kwargs["extra_body"] = {"provider": provider_preferences(**routing)}
-    # Ordinary questions must not wait on a thinking pass; a hard one gets the
-    # cheapest level that thinks, and a disputed answer one level more. Each
-    # value is one the model lists, so an unsupported level is never sent.
-    reasoning = reasoning_body(route, thinking, budget=reasoning_budget)
-    if reasoning is not None:
-        kwargs.setdefault("extra_body", {})
-        kwargs["extra_body"]["reasoning"] = reasoning
-    return kwargs
 
 
 async def stream_chat_completion(
@@ -177,7 +91,7 @@ async def stream_chat_completion(
         # Only a kept attempt merges into `usage`; a discarded one counts as global spend.
         attempt_usage: dict[str, int] = {}
         attempt_calls: list[dict[str, Any]] = []
-        think = plan.attempt(route := resolve_route(alias), has_next=has_next)
+        think = plan.attempt(route := provider_call.resolve_route(alias), has_next=has_next)
         cap = first_reply_cap(settings, alias, think.level, has_next=has_next, prompt=shape)
         attempt = StreamAttempt(alias)
         if attempts is not None:
@@ -323,7 +237,7 @@ def _call_kwargs(
     the model was offered none (one that takes no tools gets none). A bare level sends
     no thinking budget."""
     thinking = as_attempt(thinking)
-    kwargs = _litellm_kwargs(
+    kwargs = provider_call.litellm_kwargs(
         settings,
         route,
         latency_sensitive=True,
@@ -431,7 +345,7 @@ async def _stream_chat_once(
     A ``thinking`` attempt's budget adds to ``max_tokens``, and its ceiling bounds the
     wait for its first text (``stream_thinking``)."""
     open_seconds = open_timeout_seconds or settings.chat_stream_connect_timeout_seconds
-    route = resolve_route(model_alias)
+    route = provider_call.resolve_route(model_alias)
     think = as_attempt(thinking)
     answer_by = think.answer_by()
     kwargs, calls = _call_kwargs(settings, route, think, tools)
@@ -444,7 +358,7 @@ async def _stream_chat_once(
     try:
         # A first-reply cap also bounds the wait for the stream to open.
         async with asyncio.timeout(watch.bound(open_seconds)):
-            response = await acompletion(
+            response = await provider_call.acompletion(
                 model=route.model,
                 messages=with_cache_breakpoint(
                     messages,

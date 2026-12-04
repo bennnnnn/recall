@@ -16,6 +16,10 @@ from uuid import uuid4
 
 _log_ids: ContextVar[tuple[tuple[str, str], ...]] = ContextVar("log_ids", default=())
 
+#: The current HTTP request's id, set by ``RequestIdMiddleware`` and read by the log
+#: formatters and Sentry, so every line of one request carries it.
+request_id_context: ContextVar[str | None] = ContextVar("request_id_context", default=None)
+
 
 def current_log_ids() -> dict[str, str]:
     """The ids bound in this context, outermost first."""

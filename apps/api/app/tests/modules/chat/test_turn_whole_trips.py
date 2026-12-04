@@ -48,7 +48,7 @@ from app.gateways import (
     embedding_gateway,
     image_gateway,
     image_search_gateway,
-    litellm_gateway,
+    provider_call,
     storage_gateway,
     web_search_gateway,
 )
@@ -415,7 +415,7 @@ def _count_redis(ledger: Ledger, fake: Any, monkeypatch: pytest.MonkeyPatch) -> 
 
 def _fake_providers(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> None:
     """The model, the embedder, the picture model and the searches: counted fakes."""
-    monkeypatch.setattr(litellm_gateway, "acompletion", fake_acompletion(ledger))
+    monkeypatch.setattr(provider_call, "acompletion", fake_acompletion(ledger))
     monkeypatch.setattr(embedding_gateway, "aembedding", fake_aembedding(ledger))
 
     async def web(_settings: Any, query: str, max_results: int, **_kwargs: Any) -> list[Any]:

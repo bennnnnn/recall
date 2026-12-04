@@ -1,7 +1,6 @@
 """Non-streaming image-input completion, with one fallback vision model.
 
-Provider calls go through ``litellm_gateway``, which re-exports this module, so
-it is imported at call time.
+Provider calls go through ``provider_call``.
 """
 
 from __future__ import annotations
@@ -11,7 +10,8 @@ import logging
 from typing import Any
 
 from app.core.config import Settings
-from app.gateways import llm_spend, mock_llm
+from app.gateways import llm_spend, mock_llm, provider_call
+from app.gateways.provider_call import ModelUnavailableError
 from app.models.model_catalog import vision_backup_alias
 
 logger = logging.getLogger(__name__)
@@ -47,7 +47,6 @@ async def vision_completion(
     """
     if mock_llm.should_mock_llm(settings):
         return None
-    from app.gateways import litellm_gateway as gateway
 
     aliases = [model_alias]
     if FALLBACK_VISION_ALIAS != model_alias:
@@ -58,8 +57,8 @@ async def vision_completion(
     try:
         async with asyncio.timeout(max(0.0, timeout)):
             for index, alias in enumerate(aliases):
-                route = gateway.resolve_route(alias)
-                kwargs = gateway._litellm_kwargs(
+                route = provider_call.resolve_route(alias)
+                kwargs = provider_call.litellm_kwargs(
                     settings, route, thinking=False
                 )  # no key: ModelUnavailable
                 params: dict[str, Any] = dict(
@@ -72,8 +71,8 @@ async def vision_completion(
                 if response_format is not None:
                     params["response_format"] = response_format
                 try:
-                    response = await gateway.acompletion(**params)
-                except (TimeoutError, gateway.ModelUnavailableError):
+                    response = await provider_call.acompletion(**params)
+                except (TimeoutError, ModelUnavailableError):
                     raise
                 except Exception:
                     if index < len(aliases) - 1:
