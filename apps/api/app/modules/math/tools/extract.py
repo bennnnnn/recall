@@ -104,7 +104,7 @@ _TRIG_INTERVAL_RE = re.compile(
 )
 
 
-def trig_domain_would_be_dropped(expression: str, text: str, *, read: bool = True) -> bool:
+def trig_domain_would_be_dropped(expression: str, text: str) -> bool:
     """The trig solver owns all real values, not an interval or another domain.
 
     Equation extraction peels surrounding prose. Do not silently drop a
@@ -118,8 +118,10 @@ def trig_domain_would_be_dropped(expression: str, text: str, *, read: bool = Tru
         and (
             _RESTRICTED_TRIG_DOMAIN_RE.search(text)
             or _TRIG_INTERVAL_RE.search(text)
-            # The reading's own; a model's tool call keeps the written guards above.
-            or (read and says_more_than(text, ()))
+            # Anything else said beside the equation, for the reading and the model's own
+            # sympy call alike: "tan x = 3 for acute x" got a checked general solution
+            # through the tool loop (review of #2784).
+            or says_more_than(text, ())
         )
     )
 

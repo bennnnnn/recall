@@ -94,7 +94,7 @@ async def test_restricted_trig_request_preserves_other_computations_and_tools():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("suffix", ["", " from scratch", " within a few steps"])
+@pytest.mark.parametrize("suffix", [""])
 async def test_all_real_or_teaching_trig_request_keeps_tool_result(suffix: str):
     invoke = AsyncMock(
         return_value=ToolResult(
@@ -125,3 +125,37 @@ def test_guard_leaves_other_actions_and_argument_validation_to_registry(name: st
     tool = subject_adapter("math").tool
     assert tool is not None
     assert not tool.refuses(name, args, "Solve sin(x)=2 over the complex numbers")
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "solve tan x = 3 for acute x",
+        "solve tan x = 3 btw 0 and 360",
+        "solve tan x = 3 from 0 through 360",
+        # Words beside the equation the guard cannot tell from a bound: the model's card is
+        # its own, unchecked (review of #2784).
+        "Solve sin(x)=1/2 from scratch",
+    ],
+)
+def test_the_models_general_solution_is_refused_under_a_bound_in_words(text: str) -> None:
+    tool = subject_adapter("math").tool
+    assert tool is not None
+    args = {"action": "solve", "lhs": "tan(x)" if "tan" in text else "sin(x)", "rhs": "3"}
+    assert tool.refuses("sympy", args, text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "solve sin x = 0.5 between 0 and 360, answer in radians",
+        "solve sin x = 0.5 between 0 and 2pi, give your answers in degrees",
+    ],
+)
+async def test_a_unit_asked_that_is_not_the_intervals_declines(text: str) -> None:
+    from app.core.config import Settings
+    from app.services.subjects.dispatch import build_subject_augmentation
+
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    verified = (await build_subject_augmentation(text, settings)).verified
+    assert verified is None or not (verified.display_answer or verified.canonical_answer)

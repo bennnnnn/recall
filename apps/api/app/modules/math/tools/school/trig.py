@@ -106,6 +106,12 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
         return None
     lower, upper = bounds
     unit = _loose_unit(domain.group(0), lower, upper)
+    rest = _without(cleaned, domain)
+    if (unit == "degree" and _RADIANS_SAID.search(rest)) or (
+        unit == "radian" and _DEGREES_SAID.search(rest)
+    ):
+        # "between 0 and 360, answer in radians": the unit asked is not the interval's.
+        return None
     if unit is None or says_more_than(cleaned, (domain.group(0),)):
         return None
     return MathIntent(

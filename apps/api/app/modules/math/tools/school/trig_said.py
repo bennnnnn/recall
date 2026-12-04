@@ -25,6 +25,8 @@ _TOKEN = re.compile(r"\d+(?:\.\d+)?|[^\W\d_]+|\S")
 # Where one clause ends: punctuation, never a decimal point.
 _CLAUSE = re.compile(r"((?<!\d)[,.;!?\n]|[,.;!?\n](?!\d))")
 _RELATIONS = frozenset("=<>≤≥")
+# The most words an order about the answer is read in.
+_ORDER_WORDS = 12
 # A form to answer in: "in degrees", "as a fraction", "in radians".
 _FORM_ONLY = re.compile(r"(?:in|as)\s+(?:an?\s+)?\w+(?:\s+form)?\s*[.!?]*", re.IGNORECASE)
 # A trig function by name, never inside a word ("cost", "total_cost", "using", "sinh").
@@ -111,8 +113,9 @@ def _beyond_the_order(clause: str) -> str:
         return clause
     words = clause.split()
     # The longest order that ends on its precision or form: "to 1 decimal place", not "to 1
-    # decimal".
-    for end in range(len(words), 0, -1):
+    # decimal". An order is short: only its first words are tried, so a long clause costs
+    # no more than a short one.
+    for end in range(min(len(words), _ORDER_WORDS), 0, -1):
         if orders_the_answer(" ".join(words[:end])) and _precise(words[:end]):
             return " ".join(words[end:])
     return ""
@@ -120,7 +123,7 @@ def _beyond_the_order(clause: str) -> str:
 
 def _precise(words: list[str]) -> bool:
     """The words end on a precision or a form ("to 1 decimal place", "in degrees")."""
-    for start in range(len(words)):
+    for start in range(max(0, len(words) - _ORDER_WORDS), len(words)):
         tail = " ".join(words[start:])
         if precision_only(tail) is not None or _FORM_ONLY.fullmatch(tail):
             return True
