@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.physics.catalog.waves import standing_mode_factor
 from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
@@ -58,19 +59,6 @@ _WAVE_CUE_RES: tuple[re.Pattern[str], ...] = (
 )
 
 
-# The words that make a standing wave this extractor's.
-_STANDING_CUES = ("standing wave", "open pipe", "closed pipe")
-
-
-def standing_mode_factor(lower: str) -> float | None:
-    """The k of f_n = n v / (k L) this extractor reads in lowered words: 4 for a closed pipe,
-    else 2; None for words it reads as no standing wave. The scene of a standing wave asked
-    to be seen asks it too (``scene_drawing.standing``), so the two read the ends alike."""
-    if not any(cue in lower for cue in _STANDING_CUES):
-        return None
-    return 4.0 if "closed pipe" in lower else 2.0
-
-
 def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _WAVE_CUES, _WAVE_CUE_RES):
@@ -102,8 +90,7 @@ def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
         )
 
     # --- Open/closed pipes and strings: f_n = n v / (k L) --------------
-    mode_factor = standing_mode_factor(lower)
-    if mode_factor is not None:
+    if any(cue in lower for cue in ("standing wave", "open pipe", "closed pipe")):
         length = find_value_with_specific_unit(
             cleaned, LENGTH_UNIT_PATTERN, ("length", "long", "pipe", "string")
         )
@@ -134,6 +121,12 @@ def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
             harmonic = 1.0
         else:
             # An unnamed harmonic is not automatically the fundamental.
+            return None
+        # The ends as the resonance law reads them: one reading (review of #2782: "a pipe
+        # 0.6 m long closed at one end" was 2 here, 283 Hz for 141.7 Hz). Ends the words
+        # do not say are no answer.
+        mode_factor = standing_mode_factor(lower)
+        if mode_factor is None:
             return None
         # Only the scene reads it: a pipe draws as a tube, a string with clamped ends.
         pipe = {"pipe": 1.0} if "pipe" in lower else {}

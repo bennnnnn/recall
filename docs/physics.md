@@ -207,7 +207,11 @@ flowchart LR
      law and must give the stated result. Only a question no law answers as its own
      result is read so. A law solved by hand is not: resonance (n·v/2L) keeps its
      whole-number and odd-harmonic checks in its solver, so "third harmonic at 150 Hz:
-     the wave speed?" is still the model's. A law the question's own words rule out (its
+     the wave speed?" is still the model's. Its ends are read once, for the law and the
+     waves extractor alike (`catalog/waves.STANDING_ENDS`): closed or open at one end,
+     half-open, or a string free at one end is n·v/4L with odd harmonics only; both ends
+     alike n·v/2L; ends the words do not say, no answer (a pipe "closed at one end" was
+     283 Hz for 141.7 Hz when only "closed pipe" counted). A law the question's own words rule out (its
      cues unsaid, a word it excludes said) owns no direction: capacitors in series say
      nothing about two in parallel. Inputs that play the same part (two lenses in contact)
      are one unknown, solved for once.
