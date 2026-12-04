@@ -7,7 +7,8 @@ off, maths still asks its word-problem reader). A solve answering only a step of
 judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``) and the card held
 to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
 card whose solve is not in by then is held to its own working alone. A lesson card on
-Python, history or a word is read by no solver and costs only that reading.
+Python, history or a word is read by no solver and costs only that reading. A card on a turn
+that asked for none goes first (``practice_asked_for``).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.core.readings import read_aside, reads_aside
+from app.modules.chat.practice_asked_for import unasked_cards, without_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language
@@ -119,6 +121,9 @@ async def hold_quiz_cards(state: FinalizeState) -> str:
     text = state.text
     if "```quiz" not in text or state.was_cancelled:
         return text
+    if unasked_cards(state.ctx, text):
+        # A worked answer nobody asked practice on ends on the offer, never a card.
+        return without_cards(text)
     cards = closed_cards(text)
     if state.settings.quiz_check_enabled:
         verdicts = await server_verdicts(cards, state.settings)
