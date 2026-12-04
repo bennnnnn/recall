@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.extractors.geometry_request import FIGURE_KINDS
 from app.modules.turn_reading.see_request import see_request_object
+from app.services.text.glyphs import fold_operator_glyphs
 
 if TYPE_CHECKING:
     from app.modules.math.schemas import MathIntent
@@ -97,7 +98,9 @@ def _named_functions(text: str) -> list[str]:
         match = _NAMED_FUNCTION.search(clause)
         if match is None:
             continue
-        before = clause[: match.start()].rstrip()
+        # "x \u2212 y = 1" with a typographic minus is one side of an equation too: it was read
+        # as y = 1 and "graph it" after the system drew a flat line (stem-math-a#21).
+        before = fold_operator_glyphs(clause[: match.start()]).rstrip()
         if before and before[-1] in _TERM_END:
             continue
         expr = match.group(1).strip().rstrip(".")
@@ -156,10 +159,8 @@ def _plottable_graph_source(text: str, intent: MathIntent | None) -> str | None:
             return f"{intent.lhs}={intent.rhs}"
     if intent.kind not in {"calculus", "system"}:
         return None
-    # A derivative or a slope question about named lines: graph those lines.
-    named = _named_functions(text)
-    if 1 <= len(named) <= 2:
-        return " and ".join(named)
+    # A system's two lines first: each equation solved for y, never a "y = …" read off one
+    # side of it.
     equations = intent.system_equations or []
     if intent.kind == "system" and len(equations) == 2:
         from app.modules.math.tools.extractors.graph import _solve_for_y_as_function_of_x
@@ -167,6 +168,10 @@ def _plottable_graph_source(text: str, intent: MathIntent | None) -> str | None:
         lines = [_solve_for_y_as_function_of_x(f"{lhs}={rhs}") for lhs, rhs in equations]
         if all(lines):
             return " and ".join(line for line in lines if line)
+    # A derivative or a slope question about named lines: graph those lines.
+    named = _named_functions(text)
+    if 1 <= len(named) <= 2:
+        return " and ".join(named)
     if intent.kind == "calculus" and intent.expr and _function_of_x(intent.expr):
         return intent.expr
     return None

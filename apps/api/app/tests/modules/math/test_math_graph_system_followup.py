@@ -1,0 +1,35 @@
+""" "Graph it" after a solved system draws both of its lines (stem-math-a#21, #22, 2026-12-03).
+
+"Solve the system 2x + 3y = 12 and x \u2212 y = 1", then "can you graph it?", drew the flat line
+y = 1: the typographic minus in "x \u2212 y = 1" hid that "y = 1" was one side of an equation, and
+that reading came before the system's own lines.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.math.tools.graph_followup import resolve_graph_followup
+
+
+@pytest.mark.parametrize(
+    "prior",
+    [
+        "Solve the system 2x + 3y = 12 and x \u2212 y = 1",
+        "Solve the system 2x + 3y = 12 and x - y = 1",
+    ],
+)
+def test_graph_it_after_a_system_draws_both_lines(prior: str) -> None:
+    content, skip = resolve_graph_followup("can you graph it?", [prior])
+    assert not skip
+    assert content.startswith("graph ")
+    lines = content.removeprefix("graph ").split(" and ")
+    assert len(lines) == 2
+    assert "1" not in [line.replace(" ", "") for line in lines]
+
+
+def test_named_lines_are_still_drawn() -> None:
+    content, _ = resolve_graph_followup(
+        "graph it", ["what is the slope of y = 3x + 2 and y = 2x + 3"]
+    )
+    assert content == "graph 3x + 2 and 2x + 3"
