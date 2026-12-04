@@ -1,0 +1,139 @@
+# ruff: noqa: RUF001 -- the practice headings are read in the app's languages.
+"""A practice card taken out of a reply with what belongs to it, and nothing else.
+
+``practice_asked_for`` decides that a worked answer's card was not asked for; this takes the
+card out. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
+"**Your turn**") whose section holds only the card, up to two short lead-in lines above it
+("Here's one to try with a 2 kg block:") and up to two short lines after it ("Let me know what
+you get!"). Any other heading goes only when nothing but the card is under it (an emptied "##
+Part (a)"), so a "### Conclusion" keeps its sentence. With no heading, only a lead-in ending on
+a colon right above the card goes. Nothing at or above the last answer card before the card
+goes, nor the practice offer; only the blank lines where something went close up.
+"""
+
+from __future__ import annotations
+
+import re
+
+from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES
+from app.modules.chat.practice_offer import ends_on_practice_offer
+from app.modules.chat.quiz_cards import QUIZ_LANG
+from app.services.text.md_fence_scan import block_end, iter_fences, map_fence_blocks
+
+# A heading, or a bold line standing as one ("**Your turn**").
+_HEADING = re.compile(
+    r"^\s{0,3}(?:#{1,6}\s+(?P<title>\S.*?)\s*#*|\*\*(?P<bold>[^*\n]{1,60})\*\*:?)\s*$"
+)
+# A practice heading's words in the app's languages, beyond each one's "Your turn": the
+# model's own titles for the section ("Practice Problem", "Ejercicio de práctica").
+_PRACTICE_WORDS = re.compile(
+    r"\b(?:practice|try|exercise|pr[aá]ctica|ejercicio|intenta|pratique|exercice|essaie|"
+    r"pr[aá]tica|exerc[ií]cio|tente|практика|упражнение|попробуй|alıştırma|pratik|dene)\b|"
+    r"अभ्यास|ልምምድ",
+    re.IGNORECASE,
+)
+_NOT_LETTERS = re.compile(r"[^\w\s]+")
+_GONE = "\x00card-gone\x00"
+# The most short lines a card's own section holds on each side of it.
+_SIDE_LINES = 2
+# A short line of a card's section: a lead-in or a closing line, never maths.
+_SHORT_CHARS = 160
+_NOT_SHORT = re.compile(r"[$=]|```")
+
+
+def without_cards(text: str) -> str:
+    """``text`` with every closed practice card gone (the module docstring)."""
+    marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
+    if marked == text:
+        return text
+    lines = marked.split("\n")
+    dropped: set[int] = set()
+    for at, line in enumerate(lines):
+        if _GONE in line:
+            dropped.add(at)
+            dropped |= _section_of(lines, at, _last_answer_card_end(marked, at))
+    return _closed_up(lines, dropped) + ("\n" if text.endswith("\n") else "")
+
+
+def _section_of(lines: list[str], card: int, floor: int) -> set[int]:
+    """The lines around ``card`` that are its own (the module docstring)."""
+    above = _short_run(lines, range(card - 1, floor, -1), lead_in=True)
+    heading_at = _next_text(lines, range((above[-1] if above else card) - 1, floor, -1))
+    below_end = _next_heading(lines, card)
+    below = _short_run(lines, range(card + 1, below_end), lead_in=False)
+    rest = [at for at in range(card + 1, below_end) if lines[at].strip() and at not in below]
+    heading = _HEADING.match(lines[heading_at]) if heading_at is not None else None
+    if heading_at is not None and heading is not None and not rest:
+        if _practice(heading):
+            return {heading_at, *above, *below}
+        if not above and not below:
+            return {heading_at}  # a heading with nothing but the card under it
+    # No heading of its own: only a lead-in ending on a colon right above it ("Try this:").
+    return {at for at in above[:1] if lines[at].rstrip().endswith(":")}
+
+
+def _short_run(lines: list[str], span: range, *, lead_in: bool) -> list[int]:
+    """The short lines next to the card along ``span``, up to ``_SIDE_LINES``, stopping at a
+    heading, a long line or maths. A lead-in is never a question; nor is any line the offer."""
+    run: list[int] = []
+    for at in span:
+        line = lines[at].strip()
+        if not line:
+            continue
+        short = len(line) <= _SHORT_CHARS and not _NOT_SHORT.search(line) and _GONE not in line
+        offer = ends_on_practice_offer(line) or (lead_in and line.endswith("?"))
+        if _HEADING.match(line) or not short or offer or len(run) == _SIDE_LINES:
+            break
+        run.append(at)
+    return run
+
+
+def _next_text(lines: list[str], span: range) -> int | None:
+    return next((at for at in span if lines[at].strip()), None)
+
+
+def _next_heading(lines: list[str], card: int) -> int:
+    """Where the card's section ends: the next heading, or the end."""
+    return next((at for at in range(card + 1, len(lines)) if _HEADING.match(lines[at])), len(lines))
+
+
+def _practice(heading: re.Match[str]) -> bool:
+    """The heading names a practice section, in the app's languages."""
+    title = heading["title"] or heading["bold"] or ""
+    words = " ".join(_NOT_LETTERS.sub(" ", title).casefold().split())
+    return words in PRACTICE_NAMES or bool(_PRACTICE_WORDS.search(words))
+
+
+def _closed_up(lines: list[str], dropped: set[int]) -> str:
+    """``lines`` without ``dropped``; only the blank lines around what went close up (a code
+    block's blank lines elsewhere stay as written)."""
+    kept: list[str] = []
+    at = 0
+    while at < len(lines):
+        if at not in dropped and lines[at].strip():
+            kept.append(lines[at])
+            at += 1
+            continue
+        end = at
+        while end < len(lines) and (end in dropped or not lines[end].strip()):
+            end += 1
+        if any(index in dropped for index in range(at, end)):
+            if kept and end < len(lines):
+                kept.append("")
+        else:
+            kept.extend(lines[at:end])
+        at = end
+    return "\n".join(kept).strip("\n")
+
+
+def _last_answer_card_end(marked: str, card: int) -> int:
+    """The line closing the last answer card above line ``card``, -1 for none: nothing up to
+    it is the card's."""
+    end = -1
+    for fence in iter_fences(marked):
+        if fence.lang != "answer" or not fence.closed:
+            continue
+        line = marked[: block_end(marked, fence)].rstrip("\n").count("\n")
+        if line < card:
+            end = max(end, line)
+    return end

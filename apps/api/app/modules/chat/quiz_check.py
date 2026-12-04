@@ -19,7 +19,8 @@ from typing import TYPE_CHECKING, Any
 
 from app.core.config import Settings
 from app.core.readings import read_aside, reads_aside
-from app.modules.chat.practice_asked_for import unasked_cards, without_cards
+from app.modules.chat.practice_asked_for import unasked_cards
+from app.modules.chat.practice_sections import without_cards
 from app.modules.chat.quiz_hold import closed_cards, held_cards
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.reply_language import line_language

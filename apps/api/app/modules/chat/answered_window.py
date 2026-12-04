@@ -1,0 +1,20 @@
+"""The chat's rows a message answers: on a regenerate, without the reply being redone.
+
+One rule, read by the turn's read (``decision.decided_turn``) and by the finalize passes that
+ask what the message answered (``practice_asked_for``): Lesson 1's card, "b", then a
+regenerate of Lesson 2 was graded against Lesson 2's options (review of #2456).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+
+def answered_window(ctx: Any) -> list[Any]:
+    """``ctx``'s recent rows, the reply a regenerate redoes left out."""
+    recent = list(getattr(ctx, "recent_messages", None) or [])
+    backup = getattr(ctx, "regenerate_backup", None)
+    redoing = getattr(backup, "message_id", None)
+    if redoing is None:
+        return recent
+    return [message for message in recent if getattr(message, "id", None) != redoing]

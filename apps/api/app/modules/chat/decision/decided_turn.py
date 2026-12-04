@@ -53,6 +53,7 @@ from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
@@ -312,14 +313,8 @@ def _photo_at_stake(ctx: StreamContext) -> bool:
 
 
 def _answered_window(ctx: StreamContext) -> list[Any]:
-    """The window the message answers, as the read saw it: on a regenerate, without the reply
-    being redone (``RegenerateTurn.before_line``). Lesson 1's card, "b", then a regenerate of
-    Lesson 2: graded against Lesson 2's options, with Lesson 3 asked for (review of #2456)."""
-    recent = list(ctx.recent_messages or [])
-    backup = ctx.regenerate_backup
-    if backup is None:
-        return recent
-    return [message for message in recent if getattr(message, "id", None) != backup.message_id]
+    """The window the message answers, as the read saw it (``answered_window``)."""
+    return answered_window(ctx)
 
 
 def _reads_the_cards(ctx: StreamContext) -> bool:
