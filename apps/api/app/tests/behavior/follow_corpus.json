@@ -1668,5 +1668,197 @@
     "E_k = ½ × 2 × 3² = 9 J.\n\nWant to try a similar problem?"
    ]
   ]
+ },
+ {
+  "id": "new-question-01",
+  "follow": "none",
+  "prompt": "Divide 2x³ + 3x² − 5x + 6 by x + 3",
+  "history": [
+   [
+    "user",
+    "Find the remainder when x³ − 2x² + 4x − 5 is divided by x − 2"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$P(x) = x^{3} - 2 x^{2} + 4 x - 5$  \n$D(x) = x - 2$\n\n**Required**  \n$\\text{the remainder}$\n\n**Solution**\n\n**Steps**  \n$P(2) = 2^{3} - 2 \\times 2^{2} + 4 \\times 2 - 5$ — remainder theorem: put x = 2 into the dividend  \n$P(2) = 3$  \n$x^{3} - 2 x^{2} + 4 x - 5 = \\left(x^{2} + 4\\right)\\left(x - 2\\right) + 3$ — dividend = quotient times divisor + remainder\n\n**Answer**\n\n```answer\nverified: true\n3\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-math-a#41, 2026-12-03"
+ },
+ {
+  "id": "new-question-02",
+  "follow": "none",
+  "prompt": "Evaluate log₃ 81 − log₅(1/25)",
+  "history": [
+   [
+    "user",
+    "What if log base was e?"
+   ],
+   [
+    "assistant",
+    "**Given**\n$\\ln\\left(x + 3\\right) + \\ln\\left(x\\right) = 1$\n\n**Required**\n$x = ?$\n\n**Solution**\n\n**1. Domain restriction** — Domain: exclude values that make an expression undefined\n$x > 0 \\text{ and } x + 3 > 0$\n\n**2. Combine logarithms** — Product rule for logs: $\\ln a + \\ln b = \\ln(ab)$\n$\\ln\\left(x \\left(x + 3\\right)\\right) = 1$\n\n**3. Convert to exponential form** — Definition of a logarithm: $\\ln y = x \\Leftrightarrow e^x = y$\n$x \\left(x + 3\\right) = e$\n\n**4. Rearrange**\n$x^2 + 3x - e = 0$\n\n**5. Apply the quadratic formula** — Quadratic formula: $x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}$ with $a = 1$, $b = 3$, $c = -e$\n$x = \\frac{-3 \\pm \\sqrt{9 + 4e}}{2}$\n\n**6. Evaluate the root** — Substitution\n$\\sqrt{9 + 4e} \\approx \\sqrt{9 + 10.873}$  \n$\\sqrt{9 + 4e} \\approx 4.4579$\n\n**7. Compute both roots**\n$x \\approx \\frac{-3 + 4.4579}{2}$\n$x \\approx 0.7290$\n\n$x \\approx \\frac{-3 - 4.4579}{2}$\n$x \\approx -3.7290$\n\n**8. Reject values outside the domain** — A logarithm needs a positive number\n$x \\approx -3.7290 < 0$\n\n**Answer**\n\n```answer\nverified: false\nx ≈ 0.73\n```\n\nThe base change turns the neat integer $x = 2$ into an irrational root; only the positive one survives the domain check, just as before.\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-math-a#53, 2026-12-03"
+ },
+ {
+  "id": "new-question-03",
+  "follow": "none",
+  "prompt": "f(x) = 2x + 1 and g(x) = x² − 3. (a) Find (f∘g)(2) (b) Find (g∘f)(x)",
+  "history": [
+   [
+    "user",
+    "What is the domain of g(x) = (x + 1)/(x² − 4)?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$g(x) = \\frac{x + 1}{x^2 - 4}$\n\n**Required**  \nDomain of $g$\n\n**Solution**\n\n**1. Denominator cannot be zero** — Division by zero is undefined  \n$x^2 - 4 \\ne 0$\n\n**2. Factor the denominator** — Difference of squares  \n$\\left(x - 2\\right) \\left(x + 2\\right) \\ne 0$\n\n**3. Set each factor not equal to zero** — Zero product property: $ab \\ne 0 \\Rightarrow a \\ne 0$ and $b \\ne 0$  \n$x - 2 \\ne 0$ and $x + 2 \\ne 0$\n\n**4. Solve the first inequality** — Addition property of inequality  \n$x \\ne 2$\n\n**5. Solve the second inequality** — Subtraction property of inequality  \n$x \\ne -2$\n\n**Answer**\n\n```answer\nverified: true\n\\left(-\\infty, -2\\right) \\cup \\left(-2, 2\\right) \\cup \\left(2, \\infty\\right)\n```\n\nThe numerator is defined everywhere, so the only exclusions are $x = -2$ and $x = 2$.\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-math-a#60, 2026-12-03"
+ },
+ {
+  "id": "new-question-04",
+  "follow": "none",
+  "prompt": "Which term of 5, 8, 11, … is 98?",
+  "history": [
+   [
+    "user",
+    "why that formula? and does it work for 2 + 4 + 8 + … too?"
+   ],
+   [
+    "assistant",
+    "The sum formula works because each term is the one before it shrunk by the same fraction $r$, so the running total closes in on a fixed value instead of growing without limit.\n\n**For the three terms** $12 + 4 + \\tfrac{4}{3}$  \nEach term is one third of the previous one, so the total is $12 \\times \\left(1 + \\tfrac13 + \\tfrac19 + \\dots\\right)$  \nThe bracket is the geometric series $\\frac{1}{1 - \\frac13}$  \n$12 \\times \\frac{1}{1 - \\frac13} = 12 \\times \\frac{3}{2}$  \n$12 \\times \\frac{3}{2} = 18$\n\nThe formula needs $|r| < 1$ (each term smaller than the last), otherwise the total runs off to infinity.\n\n**For** $2 + 4 + 8 + \\dots$  \n$r = \\frac{4}{2}$  \n$r = 2$\n\nSince $2 > 1 $, the terms double and the total grows forever — there is no sum to infinity. The fraction $\\frac{2}{1-2} = -2$ is not a sum.\n\nSo no: it only applies when the ratio is between $-1$ and $1$."
+   ]
+  ],
+  "note": "stem-math-a#72, 2026-12-03"
+ },
+ {
+  "id": "new-question-05",
+  "follow": "none",
+  "prompt": "Find the positive solution of x² − 2x − 15 = 0",
+  "history": [
+   [
+    "user",
+    "If 3x − 5 = 10, what is x² + 1?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$3x - 5 = 10\\,\\mathrm{equation}$\n\n**Required**  \n$x^2 + 1$ (value)\n\n**Solution**\n\n**Steps**  \n$3x = 15$ — add 5 to both sides  \n$x = 5$ — divide both sides by 3  \n$x^2 + 1$ — Substitute x  \n$5^2 + 1$  \n$26$\n\n**Answer**\n\n```answer\nverified: false\nx^2 + 1 = 26\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-math-a#96, 2026-12-03"
+ },
+ {
+  "id": "new-question-06",
+  "follow": "none",
+  "prompt": "Graph y = 2x − 1 and y = −x + 5 and find where they meet",
+  "history": [
+   [
+    "user",
+    "ok whatever. A school play sold 40 tickets for $380. Adult tickets are $12 and child tickets are $7. How many of each were sold?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$n = 40\\,\\mathrm{tickets}$  \n$T = \\$380$  \n$p_a = \\$12$  \n$p_c = \\$7$  \nwhere $n$ = total tickets sold, $T$ = total money collected, $p_a$ = price of an adult ticket, $p_c$ = price of a child ticket\n\n**Required**  \n(a) $a$ (number of adult tickets)  \n(b) $c$ (number of child tickets)\n\n**Solution**\n\n**(a) Number of adult tickets**\n\n**Steps**  \n$12a + 7(40 - a) = 380$ — substitute for c in the second equation  \n$12a + 280 - 7a = 380$ — expand  \n$5a + 280 = 380$ — collect like terms  \n$5a + 280 - 280 = 380 - 280$ — subtract 280 from both sides  \n$5a = 100$ — simplify  \n$\\frac{5a}{5} = \\frac{100}{5}$ — divide both sides by 5  \n$a = 20$ — simplify\n\n**Answer (a)**\n\n```answer\nverified: false\na = 20\\,\\mathrm{tickets}\n```\n\n---\n\n**(b) Number of child tickets**\n\n**Steps**  \n$a + c = 40$ — number of tickets  \n$12a + 7c = 380$ — money collected  \n$c = 40 - a$ — solve the first equation for c  \n$c = 40 - 20$ — substitute a back into c = 40 - a  \n$c = 20$ — simplify\n\n**Answer (b)**\n\n```answer\nverified: false\nc = 20\\,\\mathrm{tickets}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-math-a#24, 2026-12-03"
+ },
+ {
+  "id": "new-question-07",
+  "follow": "none",
+  "prompt": "A 0.5 m wire carries 3 A in a 0.2 T magnetic field. (a) What force acts on it when it is perpendicular to the field? (b) What force acts when the wire is at 30° to the field?",
+  "history": [
+   [
+    "user",
+    "A sample has 80 g of an isotope with a half-life of 5 days. How much is left after 20 days?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$m = 80\\,\\mathrm{g}$  \n$T_{1/2} = 5\\,\\mathrm{days}$  \n$t = 20\\,\\mathrm{days}$  \nwhere $m$ = mass, $T_{1/2}$ = half-life, $t$ = time elapsed\n\n**Required**  \n$N$ (mass remaining)\n\n**Solution**\n\n**Radioactive-decay law**  \n$N = \\frac{N_0}{2^n}$  \nwhere $N_0 = m$, the starting amount, and $n = \\frac{t}{T_{1/2}}$, the number of half-lives\n\n**Substitution**  \n$n = \\frac{20\\,\\mathrm{days}}{5\\,\\mathrm{days}}$  \n$n = 4$  \n$N = \\frac{80}{2^{4}}$  \n$N = \\frac{80}{16}$  \n$N = 5\\,\\mathrm{g}$\n\n**Answer**\n\n```answer\nverified: true\n5\\,\\mathrm{g}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-phys-b#10, 2026-12-03"
+ },
+ {
+  "id": "new-question-08",
+  "follow": "none",
+  "prompt": "A 1200 kg car moving at 15 m/s crashes into a stationary 800 kg car and they lock together. Find their common speed and the kinetic energy lost.",
+  "history": [
+   [
+    "user",
+    "A 0.15 kg cricket ball arrives at 40 m/s and is hit straight back at 50 m/s. The bat is in contact for 2.0 ms. Find (a) the impulse and (b) the average force on the ball."
+   ],
+   [
+    "assistant",
+    "**Given**  \n$m = 0.15\\,\\mathrm{kg}$  \n$v_i = 40\\,\\mathrm{m/s}$  \n$v_f = -50\\,\\mathrm{m/s}$  \n$\\Delta t = 2.0\\,\\mathrm{ms} = 2.0 \\times 10^{-3}\\,\\mathrm{s}$  \nwhere $m$ = mass of the ball, $v_i$ = initial velocity, taken as positive, $v_f$ = final velocity, reversed, so negative, $\\Delta t$ = contact time\n\n**Required**  \n(a) $\\vec{I}$ (impulse on the ball)  \n(b) $\\vec{F}$ (average force on the ball)\n\n**Solution**\n\n**(a) The impulse**\n\n**Momentum formula**  \n$\\vec{p} = m\\vec{v}$\n\n**Substitution**  \n$\\vec{p}_i = 0.15 \\times 40$  \n$\\vec{p}_i = 6.0\\,\\mathrm{kg\\,m/s}$  \n$\\vec{p}_f = 0.15 \\times (-50)$  \n$\\vec{p}_f = -7.5\\,\\mathrm{kg\\,m/s}$  \n$\\vec{I} = \\Delta\\vec{p}$ — Impulse–momentum theorem  \n$\\vec{I} = \\vec{p}_f - \\vec{p}_i$  \n$\\vec{I} = -7.5 - 6.0$  \n$\\vec{I} = -13.5\\,\\mathrm{N\\,s}$\n\n**Answer (a)**\n\n```answer\nverified: false\n-13.50\\,\\text{N s}\n```\n\nOpposite to the ball's initial motion.\n\n---\n\n**(b) The average force on the ball**\n\n**Average force formula**  \n$\\vec{F} = \\frac{\\vec{I}}{\\Delta t}$\n\n**Substitution**  \n$\\vec{F} = \\frac{-13.5}{2.0 \\times 10^{-3}}$  \n$\\vec{F} = -6750\\,\\mathrm{N}$\n\n**Answer (b)**\n\n```answer\nverified: false\n-6750\\,\\mathrm{N}\n```\n\nOpposite to the ball's initial motion.\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-phys-a#65, 2026-12-03"
+ },
+ {
+  "id": "new-question-09",
+  "follow": "none",
+  "prompt": "A uniform 4.0 m plank of mass 20 kg rests on supports at each end. A 50 kg person stands 1.0 m from the left end. Find the force from each support.",
+  "history": [
+   [
+    "user",
+    "A 60 kg skater at rest pushes off a 40 kg skater (also at rest), who moves away at 3 m/s. My answer: 60v = 40 × 3, so v = 2 m/s in the opposite direction. Correct?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$m_1 = 60\\,\\mathrm{kg}$  \n$m_2 = 40\\,\\mathrm{kg}$  \n$v_{1i} = 0\\,\\mathrm{m/s}$  \n$v_{2i} = 0\\,\\mathrm{m/s}$  \n$v_{2f} = 3\\,\\mathrm{m/s}$  \nwhere $m_1$ = mass of the first skater, $m_2$ = mass of the second skater, $v_{1i}$ = initial velocity of the first skater, $v_{2i}$ = initial velocity of the second skater, $v_{2f}$ = final velocity of the second skater\n\n**Required**  \n$v_{1f}$ (final velocity of the first skater)\n\n**Solution**\n\n**Conservation of momentum formula**  \n$m_1v_{1i} + m_2v_{2i} = m_1v_{1f} + m_2v_{2f}$\n\n**Substitution**  \n$60 \\times 0 + 40 \\times 0 = 60v_{1f} + 40 \\times 3$  \n$0 = 60v_{1f} + 120$  \nSolve for $v_{1f}$  \n$v_{1f} = \\frac{0 - 120}{60}$  \n$v_{1f} = \\frac{-120}{60}$  \n$v_{1f} = -2\\,\\mathrm{m/s}$\n\nTotal momentum stays zero because both skaters started at rest, so the second skater's $+120$ kg m/s must be cancelled by the first skater's $-120$ kg m/s.\n\n**Answer**\n\n```answer\nverified: false\n-2\\,\\mathrm{m/s}\n```\n\nYour method and answers are correct. The sign matters only because momentum is a vector: $v = -2\\ \\text{m/s}$ means the 60 kg skater moves backward, away from the 40 kg skater, at $2\\ \\text{m/s}$.\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-phys-a#70, 2026-12-03"
+ },
+ {
+  "id": "new-question-10",
+  "follow": "none",
+  "prompt": "Show me the path of a ball launched at 25 m/s at 60° above level ground — draw it and give the range and max height.",
+  "history": [
+   [
+    "user",
+    "A stone is thrown horizontally at 12 m/s from the top of a 30 m cliff. How long is it in the air, how far from the base does it land, and how fast is it moving when it hits?"
+   ],
+   [
+    "assistant",
+    "**Given**\n$v_0 = 12\\ \\text{m/s}$ (horizontal launch speed)\n$h_0 = 30\\ \\text{m}$ (height of the cliff)\n$g = 9.81\\ \\text{m/s}^2$\n\n**Required**\n(a) $t$ (time in the air)\n(b) $R$ (horizontal distance from the base)\n(c) $v_{\\text{impact}}$ (speed on impact)\n\n**Solution**\n\n**(a) Time in the air**\n\n**Projectile motion formula**\n$t = \\sqrt{\\frac{2h_0}{g}}$\n\n**Substitution**\n$t = \\sqrt{\\frac{2 \\times 30\\ \\text{m}}{9.81\\ \\text{m/s}^2}}$\n$t = \\sqrt{\\frac{60\\ \\text{m}}{9.81\\ \\text{m/s}^2}}$\n$t = \\sqrt{6.116\\ \\text{s}^2}$\n$t = 2.4731\\ \\text{s} \\approx 2.47\\ \\text{s}$\n\n**Answer (a)**\n\n```answer\nverified: true\n2.47\\,\\mathrm{s}\n```\n\n---\n\n**(b) Horizontal distance from the base**\n\n**Projectile motion formula**\n$R = v_0 \\cos(\\theta)\\, t$\n\n**Substitution**\n$R = 12\\cos(0^\\circ) \\times 2.4731$\n$R = 12 \\times 1 \\times 2.4731$\n$R = 29.6772\\ \\text{m} \\approx 29.68\\ \\text{m}$\n\n**Answer (b)**\n\n```answer\nverified: true\n29.68\\,\\mathrm{m}\n```\n\n---\n\n**(c) Speed on impact**\n\n**Projectile motion formula**\n$v = \\sqrt{v_x^2 + v_y^2}$\n\n**Substitution**\n$v_{\\text{impact}} = \\sqrt{12^2 + (-24.26)^2}$\n$v_{\\text{impact}} = \\sqrt{144 + 588.5}$\n$v_{\\text{impact}} = \\sqrt{732.5}$\n$v_{\\text{impact}} = 27.0656\\ \\text{m/s} \\approx 27.07\\ \\text{m/s}$\n\n**Answer (c)**\n\n```answer\nverified: true\n27.07\\,\\mathrm{m/s}\n```"
+   ]
+  ],
+  "note": "stem-phys-a#12, 2026-12-03"
+ },
+ {
+  "id": "new-question-11",
+  "follow": "none",
+  "prompt": "new one: what's the larger root of x² − 9x + 14 = 0?",
+  "history": [
+   [
+    "user",
+    "where is the log one? i only see 2^x"
+   ],
+   [
+    "assistant",
+    "The graph didn't come through. Here are both curves on the same axes:\n\n\n\nThe logarithm curve is only defined for $x>0$ and is the reflection of $y=2^x$ across the line $y=x$."
+   ]
+  ],
+  "note": "stem-math-a#94, 2026-12-03"
+ },
+ {
+  "id": "practice-06",
+  "follow": "practice",
+  "prompt": "yes",
+  "history": [
+   [
+    "user",
+    "A wooden cube 0.20 m on each side with density 600 kg/m³ floats in water. How deep is its bottom face below the water surface?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$L = 0.20\\,\\mathrm{m}$  \n$\\rho_{cube} = 600\\,\\mathrm{kg/m³}$  \n$\\rho_{water} = 1000\\,\\mathrm{kg/m³}$  \n$g = 9.81\\,\\mathrm{m/s²}$  \nwhere $L$ = side length of the cube, $\\rho_{cube}$ = density of the wood, $\\rho_{water}$ = density of water, $g$ = acceleration due to gravity\n\n**Required**  \n$h$ (depth of submersion)\n\n**Solution**\n\n**Archimedes' principle**  \n$\\rho_{water} V_{submerged} g = \\rho_{cube} V_{total} g$  \nSolve for $h$  \n$h = (\\rho_{cube} / \\rho_{water}) L$\n\n**Substitution**  \n$h = (600 / 1000) \\times 0.20$  \n$h = 0.6 \\times 0.20$  \n$h = 0.12\\,\\mathrm{m}$\n\n**Answer**\n\n```answer\nverified: false\n0.12\\,\\mathrm{m}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "stem-phys-a#84, 2026-12-03"
  }
 ]

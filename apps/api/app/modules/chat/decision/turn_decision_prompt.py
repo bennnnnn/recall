@@ -90,8 +90,9 @@ READ_INSTRUCTIONS = (
     "- change: the earlier problem or work with something changed or something else asked "
     'of it ("what if it was 30 m/s?", "now the second derivative", "and the slowest?", '
     '"make it shorter", "in a table")\n'
-    "- practice: a new problem like the one just worked, for the user to try themselves "
-    '("give me a similar one", "another one to practise", "a question like that to try")\n'
+    "- practice: asks for a new problem like the one just worked, for the user to try "
+    'themselves ("give me a similar one", "another one to practise", "a question like that '
+    'to try"); never a problem the message states itself\n'
     '- draw: show what the conversation is about ("draw it", "graph it", "show me it '
     'moving")\n'
     '- accept: yes to something the last reply offered or proposed to do ("yes", "yap", '

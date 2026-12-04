@@ -163,8 +163,9 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "what else, pls when nothing was offered)",
             "change": "the earlier problem or work changed or asked something else (what if, "
             "the second derivative, make it shorter, in a table)",
-            "practice": "a new problem like the one just worked, for the user to try "
-            "themselves (a similar one, another one to practise, one like that to try)",
+            "practice": "asks for a new problem like the one just worked, for the user to try "
+            "themselves (a similar one, another one to practise, one like that to try); never "
+            "a problem the message states itself",
             "draw": "show what the conversation is about (draw it, graph it)",
             "accept": "yes to something the last reply offered or proposed to do (yes, yap, "
             "sure, go, pls, do it)",
