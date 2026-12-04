@@ -164,7 +164,8 @@ QUESTIONS: dict[str, dict[str, Any]] = {
         ),
         "criteria": {
             "none": "it stands alone: a new question or request, or there are no earlier turns; "
-            "a message that writes its own expression or numbers is none, even after an offer",
+            "a new problem the message states with its own values (not a changed value, nor an "
+            "answer to the reply's question) is none, even after an offer",
             "solve": "work out a problem an earlier message stated or the assistant posed "
             "(do it, solve it, what's the answer)",
             "explain": "asks what the last answer meant or why (why?, how?, wdym, huh, "

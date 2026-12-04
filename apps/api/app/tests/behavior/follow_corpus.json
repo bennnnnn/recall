@@ -1927,5 +1927,37 @@
   "also": [
    "change"
   ]
+ },
+ {
+  "id": "change-num-01",
+  "follow": "change",
+  "prompt": "what if it was 30 m/s?",
+  "history": [
+   [
+    "user",
+    "A car moving at 20 m/s stops in 5 s. What is its acceleration?"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$u = 20\\,\\mathrm{m/s}$  \n$t = 5\\,\\mathrm{s}$  \n$v = 0$\n\n**Required**  \n$a$\n\n**Formula**  \n$a = \\frac{v - u}{t}$\n\n**Substitution**  \n$a = \\frac{0 - 20}{5}$  \n$a = -4\\,\\mathrm{m/s^2}$\n\n**Answer**\n\n```answer\nverified: true\na = -4\\,\\mathrm{m/s^2}\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "review of #2798: a changed value writes numbers and is no new problem"
+ },
+ {
+  "id": "answer-num-01",
+  "follow": "answer",
+  "prompt": "x = 5",
+  "history": [
+   [
+    "user",
+    "Solve 2x + 3 = 11"
+   ],
+   [
+    "assistant",
+    "**Solution**\n\n$2x = 8$\n\n$x = 4$\n\n**Answer**\n\n```answer\nx = 4\n```\n\n**Your turn:** Solve $3x - 5 = 7$. What is $x$?"
+   ]
+  ],
+  "note": "review of #2798: a quiz answer writes numbers and must stay an answer, or grading breaks"
  }
 ]
