@@ -334,7 +334,7 @@ def test_a_reply_set_out_by_request_gets_each_part_s_card_under_its_own_section(
     assert block is not None and len(block.physics_parts) == 2
     out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
     image, magnification = out.split("### Magnification")
-    assert "verified answer is" not in out
+    assert "correct answer is" not in out
     assert "30\\,\\mathrm{cm}\n```" in image and "-2\n```" in magnification
 
 
@@ -346,7 +346,7 @@ def test_a_card_s_picture_follows_its_section_not_its_card() -> None:
     _outcome, block = solve_physics_request(question, _SETTINGS, None)
     assert block is not None and len(block.physics_parts) < 2
     out = validate_physics_fences(_BY_REQUEST, verified=block, user_text=question)
-    assert "verified answer is" not in out and "$m = -2$" in out
+    assert "correct answer is" not in out and "$m = -2$" in out
     card, said = out.index("```answer"), out.index("The image is formed")
     picture, rule = out.index("```simulation"), out.index("\n---\n")
     assert card < said < picture < rule < out.index("### Magnification")
@@ -421,6 +421,4 @@ def test_a_flight_s_card_is_held_to_the_reply_s_value_of_t() -> None:
     reply = (
         "**Solution**\n\n$t = \\frac{10 + 19.86}{9.81}$\n\n**Answer**\n\n$t = 2.5\\,\\mathrm{s}$"
     )
-    assert "verified answer is" in validate_physics_fences(
-        reply, verified=block, user_text=question
-    )
+    assert "correct answer is" in validate_physics_fences(reply, verified=block, user_text=question)

@@ -301,9 +301,9 @@ def test_land_takes_a_display_block_as_one_value() -> None:
 
 def test_land_replaces_the_model_value_with_the_verified_card() -> None:
     reply = "Steps.\n\n**Answer**\n$x^2 = 9$\n$x = \\pm 3$\n$x = 3$\n\nWant another?"
-    out = land_answer_card(reply, "x = 3", above="The verified answer is $x = 3$.")
+    out = land_answer_card(reply, "x = 3", above="The correct answer is $x = 3$.")
     assert out == (
-        "Steps.\n\n$x^2 = 9$\n\nThe verified answer is $x = 3$.\n\n**Answer**\n\n"
+        "Steps.\n\n$x^2 = 9$\n\nThe correct answer is $x = 3$.\n\n**Answer**\n\n"
         f"{_CARD}\n\nWant another?"
     )
 
