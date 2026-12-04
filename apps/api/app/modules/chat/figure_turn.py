@@ -27,9 +27,12 @@ from app.core.config import Settings
 # The turn's read is kept for the turn under the one key ``core.readings`` owns (the stream
 # keeps it, every module asks it there).
 from app.core.readings import LIVE_READ
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.practice_asked_for import poses_its_own_problem
+from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.registry import SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
@@ -61,6 +64,10 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
+# The follows the read gives a new problem posed after a card, taking it for the next
+# practice problem or for the card's own, changed. Every other follow after a card is about
+# the card (an answer, a pick, a why: review of #2791).
+_NEW_PROBLEM_FOLLOWS = frozenset({"practice", "change"})
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -168,7 +175,17 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         return None
     line = ctx.user_message_content or ""
     recent = list(ctx.recent_messages or [])
-    task = _draw(settings, ctx.live_read, line, recent, solved_by, graphs_only=graphs_only)
+    own = _own_problem(ctx)
+    task = _draw(
+        settings,
+        ctx.live_read,
+        line,
+        recent,
+        solved_by,
+        graphs_only=graphs_only,
+        own=own,
+        after_card=_after_a_practice_card(ctx),
+    )
     return asyncio.create_task(task)
 
 
@@ -194,21 +211,26 @@ def solve_graphed(verified: VerifiedSolveBlock | None) -> bool:
 
 
 def _figure_wanted(
-    read: asyncio.Task[TurnDecision | None], *, teaching: bool = True
+    read: asyncio.Task[TurnDecision | None], *, teaching: bool = True, own: bool = False
 ) -> _Wanted | None:
     """The subject whose figure the turn gets, and how: "asked", a maths question asking
     to see a graph or a diagram, or a chemistry one asking to see a molecule; "teach", a
     maths or chemistry question asking to see nothing, which gets a figure only if one
     helps teach it, and only with ``teaching`` (``teaching_figures_enabled``): off, a
-    maths shape left to the figure was drawn by no one (review)."""
+    maths shape left to the figure was drawn by no one (review). ``own``: the message poses
+    a problem of its own (``practice_asked_for.poses_its_own_problem``)."""
     decision = settled_result(read)
     subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
     # A practice problem is the student's to picture: the earlier problem's figure, drawn
-    # under it, showed the old values (``practice_offer``). A student's own answer to a
-    # practice card is theirs to check, never to draw: "x > -4", answering "x < -4", got a
-    # number line of the wrong answer under a reply that marked it wrong (stem-math-a#18,
-    # 2026-12-03). A value the last reply asked for ("5 kg") keeps its problem's figure.
-    if decision is None or subject is None or decision.follow == "practice" or decision.answers:
+    # under it, showed the old values (``practice_offer``). A message that poses a problem of
+    # its own the read took for practice is that problem, and gets its picture (review of
+    # #2791: "A block slides 5.0 m down a 30° slope ... draw it" read as practice). A
+    # student's own answer to a practice card is theirs to check, never to draw: "x > -4",
+    # answering "x < -4", got a number line of the wrong answer under a reply that marked it
+    # wrong (stem-math-a#18, 2026-12-03). A value the last reply asked for ("5 kg") keeps its
+    # problem's figure.
+    practice = decision is not None and decision.follow == "practice" and not own
+    if decision is None or subject is None or practice or decision.answers:
         return None
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
@@ -249,10 +271,12 @@ async def _draw(
     solved_by: SubjectName | None = None,
     *,
     graphs_only: bool = False,
+    own: bool = False,
+    after_card: bool = False,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
-    wanted = _figure_wanted(read, teaching=settings.teaching_figures_enabled)
+    wanted = _figure_wanted(read, teaching=settings.teaching_figures_enabled, own=own)
     figure = _figure(wanted[0]) if wanted is not None else None
     # A solved turn gets only its own subject's figure, never another's over its solve; one
     # whose solve drew its picture, only a picture asked for (``attach_figure`` adds the kinds
@@ -260,6 +284,8 @@ async def _draw(
     if wanted is None or figure is None or solved_by not in (None, wanted[0]):
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
+        return None
+    if after_card and _about_the_card(read.result(), own=own):
         return None
     topic = await _topic(settings, read, line, recent)
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
@@ -279,6 +305,46 @@ async def _draw(
         len(topic),
     )
     return fence
+
+
+def _own_problem(ctx: StreamContext) -> bool:
+    """The message poses a problem of its own, no answer to the last reply's card even when
+    the read takes it for practice: its picture is its own (review of #2791). After a card,
+    an answer to it that asks for the next one reads as an exercise too ("got 3.28 s and
+    62.7 m, next one?"), so there the message is its own problem only when the server
+    solved it."""
+    if not poses_its_own_problem(ctx, answering=True):
+        return False
+    return ctx.verified_subject is not None or not _after_a_practice_card(ctx)
+
+
+def _after_a_practice_card(ctx: StreamContext) -> bool:
+    """The message follows a reply that set a practice card. A regenerate's window ends on
+    the reply it redoes, which is no reply of the chat's: the one before it is read
+    (``answered_window``; review of #2791)."""
+    replies = (
+        message
+        for message in reversed(answered_window(ctx))
+        if getattr(message, "role", None) == "assistant"
+    )
+    content = getattr(next(replies, None), "content", None)
+    return isinstance(content, str) and any(
+        fence.closed and fence.lang == QUIZ_LANG for fence in iter_fences(content)
+    )
+
+
+def _about_the_card(decision: TurnDecision | None, *, own: bool = False) -> bool:
+    """A message after a practice card is about it (an answer to it, a pick of its options, a
+    question about it): the problem is the card's, which the figure never reads, so the
+    user's own earlier problem was drawn beside it ("i got 3.28 s, 13.16 m and 62.7 m" under
+    a 40° kick got the 35° launch of three turns before; STEM round, 2026-12-03). A new
+    problem after the card is its own picture: follow none, or one that poses a problem of
+    its own (``own``) the read took for the next practice problem or the card's, changed.
+    Its numbers make an answer to the card read as an exercise too ("i got 3.28 s, …"), so
+    ``own`` gives way to no other follow."""
+    if decision is None or decision.follow in (None, "none"):
+        return False
+    return not (own and decision.follow in _NEW_PROBLEM_FOLLOWS)
 
 
 def _asks_for_graphs(decision: TurnDecision | None, line: str) -> bool:
@@ -469,7 +535,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if task is None:
         return state.text
     read, teaching = ctx.live_read, state.settings.teaching_figures_enabled
-    wanted = _figure_wanted(read, teaching=teaching) if read is not None else None
+    own = _own_problem(ctx)
+    wanted = _figure_wanted(read, teaching=teaching, own=own) if read is not None else None
     # No read, or one that has not said the message is a maths or chemistry question (or
     # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
     figure = _figure(wanted[0]) if wanted is not None else None

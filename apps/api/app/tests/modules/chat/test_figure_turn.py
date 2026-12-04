@@ -894,3 +894,163 @@ async def test_no_teaching_figure_is_wanted_with_teaching_figures_off() -> None:
     readings.keep_for_turn(readings.LIVE_READ, read)
     assert await figure_turn.will_draw(_settings())
     assert not await figure_turn.will_draw(_settings(teaching_figures_enabled=False))
+
+
+_KICK_CARD = (
+    "Here's one to try with the same skills.\n\n### Your turn\n\n```quiz\n"
+    '{"label": "Exercise 2", "question": "A ball is kicked at 25 m/s at 40° above the '
+    'horizontal on level ground. Find the time of flight, the maximum height and the range.", '
+    '"options": ["3.28 s, 13.2 m, 62.7 m", "3.28 s, 6.6 m, 30.7 m"], "answer": 0, '
+    '"explanation": "..."}\n```'
+)
+_LAUNCH = "A ball is launched at 20 m/s at 35° above level ground. Find its range."
+
+
+@pytest.mark.parametrize(
+    ("line", "follow"),
+    [
+        ("i got 3.28 s, 13.16 m and 62.7 m for the range. none of the options match?", "answer"),
+        ("for the exercise i get 5.18 m/s², 9.81 x 0.5279. thats not one of the options", "answer"),
+        ("why is the range 62.7 m and not 61.3?", "explain"),
+        # Review of #2791: a pick of the card's options poses the card's numbers, not a
+        # problem of its own; so does any follow but a new practice problem or a change.
+        ("the first one? 3.28 s, 13.2 m, 62.7 m", "pick"),
+        ("so 3.28 s and 62.7 m? what about the height", "more"),
+        ("solve it for 3.28 s and 62.7 m?", "solve"),
+    ],
+)
+async def test_a_message_about_a_practice_card_gets_no_earlier_problem_s_picture(
+    figure: _Figure, line: str, follow: str
+) -> None:
+    """STEM round, 2026-12-03 (p-a#10, #33): a student's answer to a practice card got the
+    picture of their own earlier problem (a 35° launch under a 40° kick, a 25° slope under a
+    40° one); the card's problem is the reply's, which the figure never reads."""
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="none", follow=follow),
+        recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+
+
+_RECTANGLE_PROBLEM = "A rectangle is 4 cm by 6 cm. Find its diagonal and draw it."
+
+
+@pytest.mark.parametrize(
+    ("question", "subject", "picture", "follow", "solved"),
+    [
+        ("A 2 kg box is pulled along a floor by a 10 N rope. Find its acceleration.",
+         "physics", "none", "none", False),
+        # Review of #2791: a new problem the server solved, which the read took for practice
+        # or for a change of the card's: it poses a problem of its own.
+        (_RECTANGLE_PROBLEM, "maths", "diagram", "practice", True),
+        (_RECTANGLE_PROBLEM, "maths", "diagram", "change", True),
+    ],
+)  # fmt: skip
+async def test_a_new_problem_after_a_practice_card_gets_its_picture(
+    figure: _Figure, question: str, subject: str, picture: str, follow: str, solved: bool
+) -> None:
+    recent = [
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=question),
+    ]
+    ctx = _ctx(
+        question,
+        live_read=_read(subject=subject, picture=picture, follow=follow),
+        recent_messages=recent,
+        verified_subject=VerifiedMathBlock(text="d = 7.21 cm") if solved else None,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        # Review of #2791, round 3: the card's answer and a request for the next one.
+        "got 3.28 s and 62.7 m, next one?",
+        # A problem no solve answered, after a card, the read took for the next practice
+        # problem: the earlier problem's picture would be the card's old values.
+        "A ball is launched at 15 m/s at 50° above level ground. Find its range and draw its path.",
+    ],
+)
+async def test_an_unsolved_line_the_read_takes_for_practice_after_a_card_draws_nothing(
+    figure: _Figure, line: str
+) -> None:
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="diagram", follow="practice"),
+        recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+
+
+_REDONE = uuid4()
+
+
+async def test_a_regenerated_answer_to_a_card_reads_the_reply_before_the_redone_one(
+    figure: _Figure,
+) -> None:
+    """Review of #2791: a regenerate's window ends on the reply it redoes, which sets no
+    card; the card the message answers is the reply before it."""
+    line = "i got 3.28 s, 13.16 m and 62.7 m for the range. none of the options match?"
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+        SimpleNamespace(role="assistant", content="Close! The range is right.", id=_REDONE),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="none", follow="answer"),
+        recent_messages=recent,
+        regenerate_backup=SimpleNamespace(message_id=_REDONE),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+
+
+async def test_a_redone_reply_s_card_takes_no_picture_from_the_next_question(
+    figure: _Figure,
+) -> None:
+    """Review of #2791: the reply a regenerate redoes set a card, the one before it none; the
+    message is no answer to a card and keeps its picture."""
+    question = "why does a ball thrown straight up slow down?"
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m."),
+        SimpleNamespace(role="user", content=question),
+        SimpleNamespace(role="assistant", content=_KICK_CARD, id=_REDONE),
+    ]
+    ctx = _ctx(
+        question,
+        live_read=_read(subject="physics", picture="none", follow="explain"),
+        recent_messages=recent,
+        regenerate_backup=SimpleNamespace(message_id=_REDONE),
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]

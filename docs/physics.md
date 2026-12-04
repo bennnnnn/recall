@@ -692,7 +692,11 @@ question exactly as it holds a reply's block (`scene_drawing/build.py`), and `ch
 adds it under the reply once the reply is done, waiting at most `figure_wait_seconds`, so a
 picture never delays the first word. A solve that drew its own picture keeps it, and a reply
 gets no second picture of a kind it already holds (a solve's scene still gets the motion
-graphs asked for). With teaching figures on, a physics
+graphs asked for). A message about the last reply's practice card (an answer to it, a pick of
+its options, a question about it), in every subject, gets no picture: the card's problem is the
+reply's, which the read never sees, and the student's own earlier problem was drawn beside it
+(STEM round, 2026-12-03). A new problem posed after the card keeps its picture only when the read calls it a new question, or the server solved it. With teaching
+figures on, a physics
 question that asks to see nothing gets no setup contract in the reply's prompt: the read draws
 its setup. Three blocks are the read's own:
 - `forces` (`scene_drawing/forces.py`): the body and the forces on it, one word each. The server
