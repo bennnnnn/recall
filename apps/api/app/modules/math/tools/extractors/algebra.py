@@ -247,12 +247,12 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
     return var if var in letters else None
 
 
-# "The root of" an equation; a radical ("the square root of x = 5", "the sq root of",
-# "the 3rd root of", "the cubic root of") asks x = 25, never Newton on x = 5.
+# "The root of" an equation; a radical asks x = 25 of "the square root of x = 5", never
+# Newton on x = 5. Any ordinal ("the twelfth root of", "the 3rd root of", "the nth root
+# of") and any spelling of square or cube ("sq", "squre", "cubic") is a radical's.
 _EQUATION_ROOT = re.compile(r"\broot\s+of\b")
 _RADICAL = re.compile(
-    r"\b(?:sq|square|cube|cubic|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|nth"
-    r"|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
+    r"\b(?!with\b)(?:sq\w*|cub\w*|third|\w+th|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
 )
 # Past this degree the real roots are not counted on a turn's time.
 _MAX_COUNTED_DEGREE = 20
@@ -289,7 +289,10 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
 
     guess, text_for_eq = _parse_newton_guess(cleaned)
-    named = "newton" in lower or "numerically" in lower or text_for_eq != cleaned
+    # A start the message writes ("starting at 3"), read before the lead-in is stripped:
+    # stripping "use Newton's method on" is no start (review of #2779, fifth pass).
+    started = text_for_eq != cleaned
+    named = "newton" in lower or "numerically" in lower or started
     text_for_eq = _strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:
@@ -303,19 +306,18 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
         # "One root of x^2 - 7x + c = 0 is 3. Find c": a parameter is no root to find, and
         # the exact reader solved for c as x(7 - x) (review of #2779).
         return declined_reading("root_of_several")
-    started = text_for_eq != cleaned
-    picks = named and asks_more_than_the_unknowns(cleaned, {var})
-    decides = not named or picks or not started
-    one_root = _one_real_root(expr, var) if decides else True
-    if not named and one_root is None:
-        # No polynomial: the exact reader solves it ("the root of e^x = 3" is ln 3).
-        return None
-    if decides and not one_root:
-        # "The root of" with no method and no start, run from a default start, finds the
-        # root nearest it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2"
-        # (live, 2026-12-03). Only an equation with one real root has "the root"; a root
-        # picked from several is no Newton run's either, named or not.
-        return declined_reading("root_of_several")
+    # A run from the message's own start reaches the root that start asks for. Any other
+    # run, and any root picked from several, is checked only when the equation has exactly
+    # one real root: from a default start Newton finds whichever root is nearest it, and
+    # "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03). A
+    # count not known (no polynomial: "cos(x) = x") declines too; with no method named
+    # the exact reader may still solve it ("the root of e^x = 3" is ln 3).
+    if not started or (named and asks_more_than_the_unknowns(cleaned, {var})):
+        one_root = _one_real_root(expr, var)
+        if one_root is None and not named:
+            return None
+        if one_root is not True:
+            return declined_reading("root_of_several")
     return MathIntent(
         kind="numerical_method",
         expr=expr,

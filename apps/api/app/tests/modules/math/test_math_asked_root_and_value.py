@@ -269,3 +269,58 @@ async def test_a_lone_ask_braces_or_a_method_keep_the_card(text: str, answer: st
 
 def test_a_lone_equals_sign_is_no_crash() -> None:
     assert not asks_more_than_the_unknowns("Solve x^2-5x+6=0. Roots = ?", {"x"})
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2779 (Claude, fifth pass): a named method with no start, on several
+        # roots, finds one of them; any ordinal or spelling of a radical is no Newton's.
+        "Use Newton's method to find the root of x^2 - 5x + 6 = 0",
+        "Find the root of x^2 - 5x + 6 = 0 numerically",
+        "use newton's method for x^2 - 9 = 0",
+        "solve x^2 - 5x + 6 = 0 numerically",
+        "use newton's method to solve x^2 - 9 = 0",
+        "find x if the twelfth root of x = 2",
+        "find x if the eleventh root of x = 2",
+        "find x if the hundredth root of x = 2",
+        "find x if the nth root of x = 2",
+        "find x if the squre root of x = 5",
+        # A count not known with a method named: no check (the coordinator's rule).
+        "solve cos(x) = x numerically",
+        # Past the degree cap, one real root: the cap alone declines it.
+        "find the root of x^21 - 2 = 0",
+    ],
+)
+async def test_newton_checks_only_one_real_root(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (
+        verified.display_answer or verified.canonical_answer or verified.newton_input
+    )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "use Newton's method to solve x^2 - 5 = 0 starting at 3",
+        "find the root of x^3 - 2x - 5 = 0",
+        "use newton's method on x^3 + x - 1 = 0",
+    ],
+)
+async def test_a_written_start_or_one_real_root_still_runs_newton(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None and verified.newton_input is not None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Solve 3x+4=10. Why do I divide 3x by 3?", "x = 2"),
+        ("Solve 7x - 3 = 4x + 9. Move 4x to the left.", "x = 4"),
+        ("Solve 5x + 3 = 2x + 12 by first subtracting 3 then dividing 3x by 3", "x = 3"),
+    ],
+)
+async def test_the_students_own_working_keeps_the_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)

@@ -196,6 +196,10 @@ def _statement(run: _Run) -> bool:
 def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
     said = _Said()
     restated = method = False
+    # A value made from the unknowns counts only in a clause that asks for one ("Find 2x +
+    # 1", "What is -x?"): "Why do I divide 3x by 3?" and "Move 4x to the left" are the
+    # student's own working (review of #2779, fifth pass).
+    asking = bool({run.text.lower() for run in clause} & _ASKS_A_VALUE)
     for run in clause:
         word = run.text.lower()
         # "by subtracting 2x", "by factorising into (x-2)(x-3)": a method's terms, no ask.
@@ -216,11 +220,13 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
             elif _compact(run.text) in sides:
                 restated = True
             elif letters & names and _NEGATED.match(run.text):
-                said.named = said.made = True  # "-x": a value made from it
+                said.named = True  # "-x": a value made from it
+                said.made = said.made or asking
             elif letters <= names and not re.search(r"[\d^²³√+*/=-]", run.text):
                 said.named = True  # "( x , y )": the unknowns themselves
             elif letters & names and len(_PIECES.findall(run.text)) > 1 and not method:
-                said.named = said.made = True  # "x^2", "2x + 1": a value made from them
+                said.named = True  # "x^2", "2x + 1": a value made from them
+                said.made = said.made or asking
             elif letters & names:
                 said.named = True  # "x -" of "x-ray": a letter, no value made
             else:
