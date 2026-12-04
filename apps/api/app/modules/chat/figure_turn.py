@@ -30,6 +30,7 @@ from app.core.readings import LIVE_READ
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.registry import SubjectFigure, subject_adapter
 from app.services.text.md_fence_scan import iter_fences
@@ -61,8 +62,6 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
-# The fence a practice card is written in (``quiz_cards``): its problem is the card's own.
-_PRACTICE_CARD = "quiz"
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -293,7 +292,7 @@ def _about_a_practice_card(decision: TurnDecision | None, recent: Sequence[Any])
     last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
     content = getattr(last, "content", None)
     return isinstance(content, str) and any(
-        fence.closed and fence.lang == _PRACTICE_CARD for fence in iter_fences(content)
+        fence.closed and fence.lang == QUIZ_LANG for fence in iter_fences(content)
     )
 
 
