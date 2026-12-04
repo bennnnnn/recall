@@ -73,6 +73,20 @@ def rules_think(turn: ThinkTurn) -> bool:
     return thinking_level(turn.prompt, prior_user=prior_user, settings=Settings()) == "hard"
 
 
+def _thinks(read: Any) -> bool:
+    """Whether the turn thinks, as live decides it (``model_routing.decided.decided_level``):
+    a maths, physics or chemistry turn only at effort high, whichever read answered (the text
+    read's own ``think`` reads several parts as thinking; review of #2792); any other by
+    ``think``."""
+    from app.modules.chat.decision.decider_read import READ_SUBJECTS
+
+    if read is None:
+        return False
+    if read.subject in READ_SUBJECTS:
+        return getattr(read, "effort", None) == "high"
+    return bool(read.think)
+
+
 @dataclass
 class Outcome:
     turn: ThinkTurn
@@ -104,7 +118,7 @@ async def measure_read(turns: list[ThinkTurn], runs: int) -> tuple[list[Outcome]
             outcome.seconds.append(time.monotonic() - started)
             outcome.unread += read is None
             outcome.answered.append(read is not None)
-            outcome.thought.append(bool(read is not None and read.think))
+            outcome.thought.append(_thinks(read))
 
     def meter(alias: str, response: object) -> None:
         # A measurement is not the product's spend: priced here, never counted.
