@@ -77,6 +77,8 @@ def asked_for_practice(ctx: Any) -> bool:
         # says the card was unasked ("Solve 2x + 3 = 11, then give me one like it").
         return True
     offered = _after_the_offer(replies)
+    # A set goes on (the last reply set a card): a quantity is an answer to it, no problem.
+    answering = bool(last_reply_cards(recent))
     if read.follow == "practice":
         # The read's practice, but a yes to the offer it was rewritten from (``taken_offer``)
         # is never a problem of the message's own (review of #2800).
@@ -84,8 +86,8 @@ def asked_for_practice(ctx: Any) -> bool:
     if read.follow == "accept" or (offered and read.follow in _TAKES_THE_OFFER):
         # A yes to the offer, "ok let me try" read as a change included: never a problem of
         # the message's own read as one.
-        return not poses_its_own_problem(ctx)
-    if last_reply_cards(recent):
+        return not poses_its_own_problem(ctx, answering=answering)
+    if answering:
         # A set goes on: its next card stands beside an answer, never beside a new problem.
         return not poses_its_own_problem(ctx, answering=True)
     return False

@@ -273,11 +273,14 @@ def test_blank_lines_away_from_the_card_stay() -> None:
     assert without_cards(text) == f"{code}\n\n{_WORKED}\n"
 
 
-def test_a_closing_line_after_the_card_goes_with_its_section() -> None:
-    # Review of #2785: "Let me know what you get!" after the card left the section standing.
+def test_nothing_after_the_card_goes() -> None:
+    # Owner's call on #2800: a line after the card (a closing word, a summary) stays, and
+    # keeps its section's heading; only the card goes.
     section = "### Your turn\n\nHere's one to try on your own."
-    text = f"{_WORKED}\n\n{section}\n\n{_CARD}\n\nLet me know what you get!\n"
-    assert without_cards(text) == f"{_WORKED}\n"
+    summary = "In summary, friction always reduces the acceleration down the slope."
+    for closing in ("Let me know what you get!", summary):
+        text = f"{_WORKED}\n\n{section}\n\n{_CARD}\n\n{closing}\n"
+        assert without_cards(text) == f"{_WORKED}\n\n{section}\n\n{closing}\n"
 
 
 _LESSON = "### Lesson 2: Friction\n\nFriction opposes sliding.\n\n### Your turn\n\n" + _CARD
@@ -374,7 +377,7 @@ async def test_new_practice_writes_no_fresh_card_for_cards_that_go(
 )
 def test_ok_let_me_try_after_the_offer_takes_it(follow: str, asked: bool) -> None:
     # The read takes "ok let me try" for a change (#2798 could not move it): after the offer,
-    # on no problem of its own, any read but none, an answer or an explanation takes it.
+    # on no problem of its own, a change takes it, as a yes does; none or a question does not.
     assert asked_for_practice(_ctx("ok let me try", follow, _OFFERED)) is asked
 
 
@@ -414,4 +417,17 @@ def test_a_no_a_thanks_or_a_picture_takes_no_offer(content: str, follow: str) ->
 )
 def test_a_practice_word_at_a_titles_head_or_tail_names_it(heading: str) -> None:
     text = f"{_WORKED}\n\n{heading}\n\nHere's one for you:\n\n{_CARD}\n"
+    assert without_cards(text) == f"{_WORKED}\n"
+
+
+# Review of #2800, confirming run.
+
+
+def test_a_yes_with_an_answer_in_a_set_keeps_the_next_card() -> None:
+    assert asked_for_practice(_ctx("yes, I got 5.18 m/s²", "accept", _SET))
+
+
+def test_a_section_over_labelled_cards_goes_whole() -> None:
+    cards = f"**Problem 1**\n\n{_CARD}\n\n**Problem 2**\n\n{_CARD}"
+    text = f"{_WORKED}\n\n### Your turn\n\nTry these:\n\n{cards}\n"
     assert without_cards(text) == f"{_WORKED}\n"

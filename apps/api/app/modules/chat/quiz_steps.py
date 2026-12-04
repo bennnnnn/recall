@@ -6,7 +6,9 @@ right line of arithmetic, from the question's numbers or the working's earlier r
 to its key (``quiz_hold.judged``): "T = 2π × 0.1 = 0.628 s" works from a 0.1 nothing gave (the
 period of 0.2 kg on 80 N/m is 0.314 s). A side of the same line from known numbers grounds
 the side after it when its own value rounds to the line's stated result, the later side's
-intermediate written rounded ("2π√(2.0/9.8) = 2π(0.4518) = 2.838 s": 2π√(2.0/9.8) is 2.83845).
+intermediate written rounded ("2π√(2.0/9.8) = 2π(0.45175) = 2.838 s": 2π√(2.0/9.8) is
+2.83845), and its value is the option's at the option's own places (a key of "3 s" is no
+rounding of 2.838).
 """
 
 from __future__ import annotations
@@ -45,7 +47,8 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
     for side in _RELATION.split(line[: max(line.rfind(left), 0)]):
         plain = plain_arithmetic(side.strip()) if side.strip() else None
         worked = evaluate(plain) if plain is not None else None
-        if worked is not None and _grounded(side, known) and rounds_to(worked, stated):
+        rounded = worked is not None and rounds_to(worked, stated) and writes(worked, option)
+        if rounded and _grounded(side, known):
             known |= set(numbers_in(left))
     return _grounded(left, known)
 

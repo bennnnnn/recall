@@ -3,10 +3,11 @@
 
 ``practice_asked_for`` decides that a worked answer's card was not asked for; this takes the
 card out. Its own section goes with it: a practice heading ("### Your turn", "### Práctica",
-"**Your turn**") whose section holds only the card, up to two short lead-in lines above it
-("Here's one to try with a 2 kg block:") and up to two short lines after it ("Let me know what
-you get!"). Any other heading goes only when nothing but the card is under it (an emptied "##
-Part (a)"), so a "### Conclusion" keeps its sentence. With no heading, only a lead-in ending on
+"**Your turn**") whose section holds only the card and up to two short lead-in lines above it
+("Here's one to try with a 2 kg block:"). Nothing after the card goes: a line there keeps its
+section. Any other heading goes only when nothing but the card is under it (an emptied "## Part
+(a)"), so a "### Conclusion" keeps its sentence; a heading over only what went goes too, judged
+again once it has (``### Your turn`` over "**Problem 1**" and its card). With no heading, only a lead-in ending on
 a colon right above the card goes. Nothing at or above the last answer card before the card
 goes, nor the practice offer; only the blank lines where something went close up.
 """
@@ -42,7 +43,8 @@ _SIDE_LINES = 2
 # A short line of a card's section: a lead-in or a closing line, never maths.
 _SHORT_CHARS = 160
 _NOT_SHORT = re.compile(r"[$=]")
-_DIGIT = re.compile(r"\d")
+# The most passes a reply's practice sections take to come out whole.
+_ROUNDS = 4
 
 
 def without_cards(text: str) -> str:
@@ -53,36 +55,43 @@ def without_cards(text: str) -> str:
     lines = marked.split("\n")
     fenced = _fenced_lines(marked)
     dropped: set[int] = set()
-    for at, line in enumerate(lines):
-        if _GONE in line:
-            dropped.add(at)
-            dropped |= _section_of(lines, at, _last_answer_card_end(marked, at), fenced)
+    # Again until nothing more goes: a heading over only what went ("### Your turn" over
+    # "**Problem 1**" and its card) is judged with it gone.
+    for _round in range(_ROUNDS):
+        seen = [_GONE if at in dropped else line for at, line in enumerate(lines)]
+        found = set(dropped)
+        for at, line in enumerate(seen):
+            if _GONE in line:
+                found.add(at)
+                found |= _section_of(seen, at, _last_answer_card_end(marked, at), fenced)
+        if found == dropped:
+            break
+        dropped = found
     return _closed_up(lines, dropped) + ("\n" if text.endswith("\n") else "")
 
 
 def _section_of(lines: list[str], card: int, floor: int, fenced: set[int]) -> set[int]:
     """The lines around ``card`` that are its own (the module docstring); ``fenced``: the
     lines of other fences, never a lead-in or closing line."""
-    above = _short_run(lines, range(card - 1, floor, -1), fenced, lead_in=True)
+    above = _short_run(lines, range(card - 1, floor, -1), fenced)
     heading_at = _next_text(lines, range((above[-1] if above else card) - 1, floor, -1))
-    below_end = _next_heading(lines, card)
-    below = _short_run(lines, range(card + 1, below_end), fenced, lead_in=False)
+    # Nothing after the card goes: a line there keeps its section's heading.
     rest = [
         at
-        for at in range(card + 1, below_end)
-        if lines[at].strip() and at not in below and _GONE not in lines[at]
+        for at in range(card + 1, _next_heading(lines, card))
+        if lines[at].strip() and _GONE not in lines[at]
     ]
     heading = _HEADING.match(lines[heading_at]) if heading_at is not None else None
     if heading_at is not None and heading is not None and not rest:
         if _practice(heading):
-            return {heading_at, *above, *below}
-        if not above and not below:
+            return {heading_at, *above}
+        if not above:
             return {heading_at}  # a heading with nothing but the card under it
     # No heading of its own: only a lead-in ending on a colon right above it ("Try this:").
     return {at for at in above[:1] if lines[at].rstrip().endswith(":")}
 
 
-def _short_run(lines: list[str], span: range, fenced: set[int], *, lead_in: bool) -> list[int]:
+def _short_run(lines: list[str], span: range, fenced: set[int]) -> list[int]:
     """The short lines next to the card along ``span``, up to ``_SIDE_LINES``, stopping at a
     heading, a long line or maths. A lead-in is never a question; nor is any line the offer."""
     run: list[int] = []
@@ -91,9 +100,7 @@ def _short_run(lines: list[str], span: range, fenced: set[int], *, lead_in: bool
         if not line or _GONE in line:
             continue  # another card of the section goes too: step over it
         short = len(line) <= _SHORT_CHARS and not _NOT_SHORT.search(line) and at not in fenced
-        # A closing line with a number may be the answer said again: it stays.
-        short = short and (lead_in or not _DIGIT.search(line))
-        offer = ends_on_practice_offer(line) or (lead_in and line.endswith("?"))
+        offer = ends_on_practice_offer(line) or line.endswith("?")
         if _HEADING.match(line) or not short or offer or len(run) == _SIDE_LINES:
             break
         run.append(at)

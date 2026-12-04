@@ -453,3 +453,15 @@ def test_a_bracket_product_is_read_as_arithmetic(
     held = held_arithmetic(card)
     assert (held or card)["answer"] == (key if moved is None else moved)
     assert not working_misses(card)
+
+
+def test_a_whole_number_key_is_no_rounding_of_a_finer_value() -> None:
+    # Review of #2800: "2π(0.5) = 3 s" rounds 2.838 to a whole second; against the server's
+    # 2.8 s the key "3 s" is no check.
+    card = {
+        "question": "A 2.0 m pendulum where g = 9.8 m/s². Find the period.",
+        "options": ["2.8 s", "3 s", "1.4 s", "5.7 s"],
+        "answer": 1,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.5) = 3$ s",
+    }
+    assert judged(card, Verdict(0)) is None
