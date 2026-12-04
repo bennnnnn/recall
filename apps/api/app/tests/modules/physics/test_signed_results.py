@@ -107,7 +107,7 @@ def test_the_size_of_heat_given_off_is_a_right_claim() -> None:
     assert block is not None
     assert _claim_line(block, text) == "Your 7700 J is right."
     wrong = text.replace("7700 J", "7000 J")
-    assert _claim_line(block, wrong) == "Your 7000 J is not right; the verified answer is below."
+    assert _claim_line(block, wrong) == "Your 7000 J is not right; the correct answer is below."
 
 
 @pytest.mark.parametrize(

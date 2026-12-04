@@ -812,7 +812,7 @@ def test_a_different_x_equals_in_prose_keeps_the_pill_and_is_flagged() -> None:
     )
     assert "x = 2" in out
     assert (
-        "The verified answer is $x = 0$.\n\n**Answer**\n\n```answer\nverified: true\nx = 0\n```"
+        "The correct answer is $x = 0$.\n\n**Answer**\n\n```answer\nverified: true\nx = 0\n```"
         in out
     )
 

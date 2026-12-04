@@ -51,7 +51,7 @@ _WRONG = [
 def test_a_wrong_final_value_gets_the_card_and_one_correction_line(answer: str, prose: str) -> None:
     out = validate_math_fences(prose, verified=_verified(answer))
     assert out.count(_card(answer)) == 1, out
-    correction = f"The verified answer is ${answer}$."
+    correction = f"The correct answer is ${answer}$."
     assert out.count(correction) == 1
     # The correction sits directly above the card, after the model's own text.
     assert out.index(correction) < out.index(_card(answer))
@@ -72,13 +72,13 @@ def test_the_same_full_answer_in_prose_still_gets_the_card_once(answer: str, pro
     out = validate_math_fences(prose, verified=_verified(answer))
     assert out.count(_card(answer)) == 1
     assert out.rstrip().endswith("**Answer**\n\n" + _card(answer))
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 def test_a_coarser_rounding_gets_the_card_without_a_correction() -> None:
     out = validate_math_fences("15% of 85 is about $12.8$.", verified=_verified("12.75"))
     assert _card("12.75") in out
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 def test_a_model_answer_fence_is_replaced_in_place_and_flagged_when_prose_disagrees() -> None:
@@ -86,7 +86,7 @@ def test_a_model_answer_fence_is_replaced_in_place_and_flagged_when_prose_disagr
     out = validate_math_fences(prose, verified=_verified("x = 6"))
     assert out.count("```answer") == 1
     assert _card("x = 6") in out
-    assert out.index("The verified answer is $x = 6$.") < out.index(_card("x = 6"))
+    assert out.index("The correct answer is $x = 6$.") < out.index(_card("x = 6"))
     assert "That's it." in out
 
 
@@ -106,7 +106,7 @@ def test_a_wrong_value_in_an_untagged_fence_is_corrected_too() -> None:
     out = validate_math_fences(
         "Subtract 5 and divide by 2.\n\n```\nx = 7\n```", verified=_verified("x = 6")
     )
-    assert out.index("The verified answer is $x = 6$.") < out.index(_card("x = 6"))
+    assert out.index("The correct answer is $x = 6$.") < out.index(_card("x = 6"))
 
 
 def test_a_demoted_tex_answer_reads_as_math_not_backslashes() -> None:
@@ -150,7 +150,7 @@ def test_a_follow_up_that_states_the_answer_lands_the_card_in_its_answer_section
     # Working under the heading stays, above it.
     assert out.index("$x = \\pm \\sqrt{-\\frac{1}{3}}$") < out.index("**Answer**")
     assert out.index(_card(answer)) < out.index("The roots are imaginary")
-    assert "The verified answer is" not in out
+    assert "The correct answer is" not in out
 
 
 def test_a_clarifying_question_still_gets_no_card() -> None:
