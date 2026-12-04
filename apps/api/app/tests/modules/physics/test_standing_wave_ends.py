@@ -129,6 +129,7 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         # A textbook's bare "closed pipe" is closed at one end.
         ("a closed pipe", 4.0),
         ("a closed organ pipe", 4.0),
+        ("a 0.5 m closed pipe", 4.0),
         ("a string fixed at both ends", 2.0),
         ("a wire clamped at both ends", 2.0),
         ("a string 0.6 m long", 2.0),
@@ -142,6 +143,9 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         ("a string fixed at one end", None),
         ("a string tied at both ends to two posts", None),
         ("a pipe", None),
+        # A word before a bare "closed pipe" says more than the textbook's one closed end.
+        ("a fully closed pipe", None),
+        ("a completely closed tube", None),
     ],
 )
 def test_the_ends_are_read_once(words: str, factor: float | None) -> None:

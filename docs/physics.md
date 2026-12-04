@@ -209,9 +209,10 @@ flowchart LR
      whole-number and odd-harmonic checks in its solver, so "third harmonic at 150 Hz:
      the wave speed?" is still the model's. Its ends are read once, for the law and the
      waves extractor alike (`catalog/waves.STANDING_ENDS`), and checked only when they are
-     unmistakable: a pipe or tube closed or open at one end, closed-open or a stopped pipe
-     is n·v/4L with odd harmonics only; a pipe open or closed at both ends, open-open,
-     closed-closed or "an open pipe", a string or wire fixed or clamped at both ends or
+     unmistakable: a pipe or tube closed or open at one end, closed-open, a stopped pipe or a
+     bare "closed pipe" (right after an article or a length, "a closed organ pipe" too) is
+     n·v/4L with odd harmonics only; a pipe open or closed at both ends, open-open,
+     closed-closed, "an open pipe" or "an open organ pipe", a string or wire fixed or clamped at both ends or
      said no more of, and a rod free at both ends or with free ends, n·v/2L. Any other
      wording of an end ("one of its ends", "the other end being free", "stopped at a fret",
      a pulley at one end) gets no checked answer, and the model's own answer stands: every
