@@ -20,11 +20,11 @@ me both" after a crocodile and an alligator is not chemistry's.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from typing import Any
 
 from app.modules.chemistry.extractors.shapes import shape_question
-from app.services.stem.problem_followup import message_role_content
+from app.services.stem.problem_followup import latest_user_lines
 
 # A show line is short; anything longer asks something else.
 _MAX_LINE = 200
@@ -168,21 +168,9 @@ def is_show_line(text: str | None) -> bool:
     )
 
 
-def _user_lines(recent: Sequence[Any]) -> Iterator[str]:
-    seen = 0
-    for message in reversed(recent):
-        role, content = message_role_content(message)
-        if role != "user" or not content or not content.strip():
-            continue
-        yield content
-        seen += 1
-        if seen == _MAX_LINES:
-            return
-
-
 def last_question_line(recent: Sequence[Any]) -> str | None:
     """The latest earlier user line that is not itself a show line."""
-    for earlier in _user_lines(recent):
+    for earlier in latest_user_lines(recent, _MAX_LINES):
         if not is_show_line(earlier):
             return earlier
     return None

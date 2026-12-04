@@ -5,15 +5,14 @@ and motional emf.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 
 from app.modules.physics.constants import COULOMB_K, MU_0
 from app.modules.physics.display import latex_given
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
 from app.modules.physics.solvers.arithmetic import latex_num
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.field_scenes import charges_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
@@ -26,12 +25,7 @@ def _angle_label(intent: PhysicsIntent) -> str:
 
 
 def solve_magnetism(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or ""
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported magnetism op: {op}")
-    return solver(intent, p)
+    return solve_by_operation(intent, _OPERATIONS, "magnetism")
 
 
 def _electric_field(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -268,7 +262,7 @@ def _magnetic_flux(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "electric_field": _electric_field,
     "electric_potential": _electric_potential,
     "electric_potential_energy": _electric_potential_energy,

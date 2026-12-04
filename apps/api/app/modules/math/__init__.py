@@ -21,8 +21,9 @@ symbolic solver stack. Other modules import only the names in ``_EXPORTS``.
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import TYPE_CHECKING, Any
+
+from app.core.lazy_exports import load_export
 
 if TYPE_CHECKING:
     from app.modules.math.response_intent import MathResponseIntent as MathResponseIntent
@@ -42,13 +43,7 @@ __all__ = list(_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
-    target = _EXPORTS.get(name)
-    if target is None:
-        raise AttributeError(name)
-    module_name, attribute = target
-    value = getattr(import_module(f"app.modules.math.{module_name}"), attribute)
-    globals()[name] = value
-    return value
+    return load_export(__name__, name, _EXPORTS, globals())
 
 
 # What other modules may import besides the package: chat and the subject order reach maths

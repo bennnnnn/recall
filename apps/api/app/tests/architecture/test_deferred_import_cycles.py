@@ -166,25 +166,15 @@ def test_the_recorded_cycles_are_current() -> None:
     )
 
 
-# Lazy packages' ``__getattr__`` (each imports only the names its own table lists) and the
-# prompt-rule reader's walk over its rule homes.
+# Lazy packages' ``__getattr__`` (each imports only the names its own table lists, most
+# through ``core.lazy_exports``) and the prompt-rule reader's walk over its rule homes.
 _COMPUTED_DYNAMIC_IMPORTS = frozenset(
     {
-        "modules/billing/__init__.py: f'app.modules.billing.{module_name}'",
-        "modules/billing/__init__.py: f'app.modules.billing.{name}'",
-        "modules/chat/__init__.py: f'app.modules.chat.{module_name}'",
-        "modules/chat/__init__.py: f'app.modules.chat.{name}'",
+        "core/lazy_exports.py: f'{package}.{module_name}'",
+        "core/lazy_exports.py: f'{package}.{name}'",
         "modules/chat/prompt/prompt_rule_text.py: f'{home.__name__}.{name}'",
-        "modules/chat/turn_prep/__init__.py: f'app.modules.chat.turn_prep.{module}'",
-        "modules/chemistry/__init__.py: f'app.modules.chemistry.{module_name}'",
-        "modules/math/__init__.py: f'app.modules.math.{module_name}'",
         "modules/memory/__init__.py: f'app.modules.memory.{module}'",
         "modules/memory/__init__.py: f'app.modules.memory.{name}'",
-        "modules/notifications/__init__.py: f'app.modules.notifications.{module_name}'",
-        "modules/physics/__init__.py: f'app.modules.physics.{module_name}'",
-        "modules/todos/__init__.py: f'app.modules.todos.{module_name}'",
-        "modules/web_search/__init__.py: f'app.modules.web_search.{module}'",
-        "modules/web_search/__init__.py: f'app.modules.web_search.{name}'",
     }
 )
 

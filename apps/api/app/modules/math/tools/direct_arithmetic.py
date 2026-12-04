@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from app.modules.math.response_intent import MathResponseMode, classify_math_response_intent
 from app.modules.math.schemas import ArithmeticWorkSpec, FractionWorkSpec
@@ -24,30 +24,27 @@ def equation_line_hides_for_answer_only(verified: VerifiedMathBlock) -> bool:
     return shown.endswith(f"= {value}")
 
 
-def arithmetic_work_spec(verified: VerifiedMathBlock) -> ArithmeticWorkSpec | None:
+def _only_spec[Spec: BaseModel](
+    verified: VerifiedMathBlock, kind: str, model: type[Spec]
+) -> Spec | None:
+    """The block's one result fence of type ``kind``, read as ``model``; none for none,
+    several, or one that does not read."""
     specs = [verified.canonical_fence, *verified.canonical_fences]
-    candidates = [
-        spec for spec in specs if isinstance(spec, dict) and spec.get("type") == "arithmetic"
-    ]
+    candidates = [spec for spec in specs if isinstance(spec, dict) and spec.get("type") == kind]
     if len(candidates) != 1:
         return None
     try:
-        return ArithmeticWorkSpec.model_validate(candidates[0])
+        return model.model_validate(candidates[0])
     except ValidationError:
         return None
+
+
+def arithmetic_work_spec(verified: VerifiedMathBlock) -> ArithmeticWorkSpec | None:
+    return _only_spec(verified, "arithmetic", ArithmeticWorkSpec)
 
 
 def fraction_work_spec(verified: VerifiedMathBlock) -> FractionWorkSpec | None:
-    specs = [verified.canonical_fence, *verified.canonical_fences]
-    candidates = [
-        spec for spec in specs if isinstance(spec, dict) and spec.get("type") == "fraction"
-    ]
-    if len(candidates) != 1:
-        return None
-    try:
-        return FractionWorkSpec.model_validate(candidates[0])
-    except ValidationError:
-        return None
+    return _only_spec(verified, "fraction", FractionWorkSpec)
 
 
 def final_answer(spec: ArithmeticWorkSpec) -> str:

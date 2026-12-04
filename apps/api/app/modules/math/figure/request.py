@@ -204,6 +204,19 @@ def _transforms(value: Any) -> list[Transform]:
         return []
 
 
+def _readable_items(value: Any, model: type[BaseModel]) -> list[Any]:
+    """The items of a list that read as ``model``; an item that does not is left out."""
+    if not isinstance(value, list):
+        return []
+    kept: list[Any] = []
+    for item in value:
+        try:
+            kept.append(model.model_validate(item))
+        except ValueError:
+            continue
+    return kept
+
+
 class FigureRequest(BaseModel):
     kind: FigureKind = "none"
     # The shape by its plain name ("parallelogram", "right_triangle", "cylinder",
@@ -341,15 +354,7 @@ class FigureRequest(BaseModel):
     @classmethod
     def _measures(cls, value: Any) -> list[Any]:
         """A measure the reader named oddly is left out, never the whole reading."""
-        if not isinstance(value, list):
-            return []
-        kept: list[Any] = []
-        for item in value:
-            try:
-                kept.append(Measure.model_validate(item))
-            except ValueError:
-                continue
-        return kept
+        return _readable_items(value, Measure)
 
     @field_validator("sides", mode="before")
     @classmethod
@@ -362,15 +367,7 @@ class FigureRequest(BaseModel):
     @classmethod
     def _terms(cls, value: Any) -> list[Any]:
         """A term the reader wrote oddly is left out, never the whole reading."""
-        if not isinstance(value, list):
-            return []
-        kept: list[Any] = []
-        for item in value:
-            try:
-                kept.append(AngleTerm.model_validate(item))
-            except ValueError:
-                continue
-        return kept
+        return _readable_items(value, AngleTerm)
 
     @model_validator(mode="after")
     def _circle_with_shape(self) -> FigureRequest:

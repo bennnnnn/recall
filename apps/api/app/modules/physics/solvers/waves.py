@@ -3,28 +3,16 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
-from dataclasses import replace
 
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import params_in_si
 from app.modules.physics.solvers.wave_scenes import wave_scene
 from app.services.solving import SolveServiceError
 
 
 def solve_waves(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or ""
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported waves op: {op}")
-    result = solver(intent, p)
-    if result.quantities and not result.simulation_specs:
-        scene = wave_scene(op, p, result.quantities[0].value)
-        if scene:
-            result = replace(result, simulation_specs=scene)
-    return result
+    return solve_by_operation(intent, _OPERATIONS, "waves", scene=wave_scene)
 
 
 def _string_wave_speed(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -231,7 +219,7 @@ def _wave_frequency(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "string_wave_speed": _string_wave_speed,
     "resonance_frequency": _resonance_frequency,
     "sound_intensity": _sound_intensity,

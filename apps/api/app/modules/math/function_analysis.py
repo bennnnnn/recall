@@ -12,22 +12,18 @@ from typing import Any
 from sympy import Complement, Eq, FiniteSet, Intersection, S, Symbol, latex, simplify, solveset
 from sympy.calculus.util import continuous_domain, function_range
 
-from app.modules.math.solve import SolveServiceError, parse_expression
+from app.modules.math.solve import SolveServiceError
+from app.modules.math.solve.parse import parse_one_variable
 
 
 def _real_expression(expr: str, variable: str):
-    if not (expr or "").strip():
-        raise SolveServiceError("function expression is required")
-    try:
-        parsed = parse_expression(expr, [variable], real=True)
-    except SolveServiceError:
-        raise
-    except Exception as exc:
-        raise SolveServiceError("could not parse function expression") from exc
-    extra = {str(symbol) for symbol in parsed.free_symbols if str(symbol) != variable}
-    if extra:
-        raise SolveServiceError("function analysis supports one variable at a time")
-    return parsed
+    return parse_one_variable(
+        expr,
+        variable,
+        missing="function expression is required",
+        unreadable="could not parse function expression",
+        other_letters="function analysis supports one variable at a time",
+    )
 
 
 def real_domain(expr: str, variable: str = "x") -> str:

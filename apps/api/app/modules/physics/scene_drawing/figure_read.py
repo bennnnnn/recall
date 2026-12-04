@@ -39,13 +39,13 @@ from app.modules.physics.scene_drawing.contract import (
     VECTORS_DRAW_CONTRACT,
     WAVE_VOCABULARY,
 )
+from app.services.stem.figure_read_message import figure_read_message
 
 logger = logging.getLogger(__name__)
 
 _MAX_TOKENS = 700
 # A question in many parts states its last pictures late ("8. Graphs: ..."): read it whole.
 _MAX_CHARS = 4000
-_EARLIER_CHARS = 600
 # The most pictures one question gets: its setup and its motion's graphs.
 _MOST_BLOCKS = 3
 
@@ -116,14 +116,6 @@ def _prompt(asked: bool) -> str:
     return (_ASKED if asked else _TEACH) + _RULES + "\n\n".join(blocks)
 
 
-def _message(question: str, earlier: Sequence[str]) -> str:
-    before = [text[:_EARLIER_CHARS] for text in earlier if text.strip()]
-    if not before:
-        return question[:_MAX_CHARS]
-    joined = "\n".join(f"- {text}" for text in before)
-    return f"Earlier user messages:\n{joined}\n\nLast message: {question[:_MAX_CHARS]}"
-
-
 async def read_physics_picture(
     settings: Settings, question: str, earlier: Sequence[str], *, asked: bool
 ) -> list[dict[str, Any]]:
@@ -142,7 +134,10 @@ async def read_physics_picture(
             model_alias=ROUTING.physics_setup,
             messages=[
                 {"role": "system", "content": _prompt(asked)},
-                {"role": "user", "content": _message(question, earlier)},
+                {
+                    "role": "user",
+                    "content": figure_read_message(question, earlier, question_chars=_MAX_CHARS),
+                },
             ],
             schema=PhysicsPictureRead,
             max_tokens=_MAX_TOKENS,

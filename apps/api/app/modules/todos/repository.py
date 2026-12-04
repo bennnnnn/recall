@@ -14,24 +14,24 @@ OPEN_CONTENT_DUE_UNIQUE = "uq_todo_open_content_due"
 CLIENT_ID_UNIQUE = "uq_todo_user_client_id"
 
 
-def is_open_content_due_conflict(exc: BaseException) -> bool:
-    """True when INSERT/UPDATE hit the open dated (user, title, due) unique."""
+def _hit_unique(exc: BaseException, constraint_name: str) -> bool:
+    """True when the INSERT/UPDATE's error names the unique ``constraint_name``."""
     orig = getattr(exc, "orig", None)
     constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
-    if constraint == OPEN_CONTENT_DUE_UNIQUE:
+    if constraint == constraint_name:
         return True
     blob = f"{exc} {orig if orig is not None else ''}".lower()
-    return OPEN_CONTENT_DUE_UNIQUE in blob
+    return constraint_name in blob
+
+
+def is_open_content_due_conflict(exc: BaseException) -> bool:
+    """True when INSERT/UPDATE hit the open dated (user, title, due) unique."""
+    return _hit_unique(exc, OPEN_CONTENT_DUE_UNIQUE)
 
 
 def is_client_id_conflict(exc: BaseException) -> bool:
     """True when INSERT hit the (user, client id) unique: the create was made already."""
-    orig = getattr(exc, "orig", None)
-    constraint = getattr(getattr(orig, "diag", None), "constraint_name", None)
-    if constraint == CLIENT_ID_UNIQUE:
-        return True
-    blob = f"{exc} {orig if orig is not None else ''}".lower()
-    return CLIENT_ID_UNIQUE in blob
+    return _hit_unique(exc, CLIENT_ID_UNIQUE)
 
 
 async def get_by_client_id(

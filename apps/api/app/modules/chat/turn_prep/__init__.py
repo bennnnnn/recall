@@ -8,8 +8,9 @@ not load the prompt, attachment and database stack behind ``context``.
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import TYPE_CHECKING, Any
+
+from app.core.lazy_exports import load_export
 
 if TYPE_CHECKING:
     from app.modules.chat.turn_prep.attachments import (
@@ -66,9 +67,4 @@ __all__ = [
 
 
 def __getattr__(name: str) -> Any:
-    module = _EXPORTS.get(name)
-    if module is None:
-        raise AttributeError(name)
-    value = getattr(import_module(f"app.modules.chat.turn_prep.{module}"), name)
-    globals()[name] = value
-    return value
+    return load_export(__name__, name, _EXPORTS, globals())
