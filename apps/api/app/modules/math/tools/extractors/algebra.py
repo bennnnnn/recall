@@ -251,7 +251,8 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
 # "the 3rd root of", "the cubic root of") asks x = 25, never Newton on x = 5.
 _EQUATION_ROOT = re.compile(r"\broot\s+of\b")
 _RADICAL = re.compile(
-    r"\b(?:sq|square|cube|cubic|third|fourth|fifth|nth|\d+(?:st|nd|rd|th)|[a-z]+th)[\s-]*root\s+of\b"
+    r"\b(?:sq|square|cube|cubic|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|nth"
+    r"|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
 )
 # Past this degree the real roots are not counted on a turn's time.
 _MAX_COUNTED_DEGREE = 20

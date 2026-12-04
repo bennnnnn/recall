@@ -153,7 +153,7 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
 # Where the planner cuts a message into requests, and a clause ends here too.
 _JOINS = frozenset({"and", "then"})
 # A bracket holding a word ("(3 marks)", "(show working)") is an aside, never maths.
-_ASIDE = re.compile(r"\([^()]*[A-Za-z]{2,}[^()]*\)")
+_ASIDE = re.compile(r"\((?=[^()]*?[A-Za-z]{2})[^()]*+\)")
 # The words that keep a word from being said of the solution: "using inverse operations",
 # "with the sign of x" name a method, not a property.
 _METHOD = frozenset({"using", "with", "by", "via"})
