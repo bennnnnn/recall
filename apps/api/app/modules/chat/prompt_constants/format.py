@@ -73,9 +73,12 @@ STEPS_FORMAT_HINT = (
 # the reader note beside every message asks for a numbered list, and the note nearest the
 # message won: with this rule only in the system prompt, "how do I balance a chemical
 # equation" came as a list 9 of 9 (review, 2026-11-14). The read's card is said there whole.
+# "How to smooth signal with numpy?" put a ```python fence in each step of the card, and the
+# first inner fence closed the card (aisha#56, live test 2026-12-03): a card holds words.
 STEPS_CONTRACT = (
     "Give the steps in one ```steps card, never a plain numbered list: one numbered line per "
-    "step with its action in bold and a plain line or two under it."
+    "step with its action in bold and a plain line or two under it, never a code fence "
+    "inside; code goes after the card."
 )
 
 
