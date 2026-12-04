@@ -86,6 +86,30 @@ _STYLE_RULE = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re.IGNORECASE)
+# The model reasoning about its own instructions, sent as the reply: "Let me re-read the
+# prompt's instruction: ...", "The prompt *states* as a fact for this exercise ...", "I must
+# follow this instruction" (a student's right answer marked wrong on a card's say-so, STEM
+# round, 2026-12-03): the prompt, the developer or its instructions as what told it.
+_OWN_INSTRUCTIONS = re.compile(
+    r"\b(?:the|my|these|this)\s+(?:prompt|developer|system)(?:'s)?\s+"
+    r"(?:instructions?|rules?|says|states|stated|wants)\b"
+    r"|\b(?:the\s+)?(?:prompt|developer)\s+(?:[a-z]+\s+)?"
+    r"[*_]*(?:says|states|stated|specifically|wants|claims|instructs)\b"
+    r"|\b(?:re-?read|follow|obey)\s+(?:the|my|this|these)\s+(?:prompt(?:'s)?\s+)?"
+    r"instructions?\b"
+    r"|\b(?:the|my|these)\s+instructions\s+(?:say|state|stated|explicitly|tell|told|claim)\b",
+    re.IGNORECASE,
+)
+# An answer card redone where the student never saw the first: "Looking at that card again,
+# I slipped: ..." (STEM round, 2026-12-03). "Card" is the app's word, not the user's.
+_REDONE_CARD = re.compile(
+    r"\bcard\b[^.!?\n]{0,40}\bI\s+(?:slipped|made\s+an?\s+(?:slip|mistake|error))\b",
+    re.IGNORECASE,
+)
+# The user's own words about prompts, instructions or cards: a reply may speak of them then.
+_ASKED_ABOUT_INSTRUCTIONS = re.compile(
+    r"\bprompts?\b|\binstructions?\b|\bdeveloper\b|\bcards?\b", re.IGNORECASE
+)
 # Or the message labelled as the reason for it: "This is a school-style problem, so no emoji."
 # (live, 2026-12-01, a photographed equation).
 _LABELS_MESSAGE = re.compile(
@@ -287,8 +311,9 @@ def drop_prompt_leaks(
     )
     text = _without_self_label(text, asked)
     quoted = quotes_the_prompt(text)
+    own = _talks_of_its_instructions(text, asked)
     if not text or not (
-        _PROMPT_LABEL.search(text) or _PROMPT_PART.search(text) or prompt or style or quoted
+        _PROMPT_LABEL.search(text) or _PROMPT_PART.search(text) or prompt or style or quoted or own
     ):
         return text
     if _asked_about(asked):
@@ -298,7 +323,7 @@ def drop_prompt_leaks(
     out: list[str] = []
     dropped_line = False
     for index, line in enumerate(lines):
-        kept = line if owners[index] is not None else _without_leaks(line, prompt)
+        kept = line if owners[index] is not None else _without_leaks(line, prompt, own=own)
         if kept is None:
             dropped_line = True
             continue
@@ -359,8 +384,19 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
-def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | None:
-    """The line without its leaking sentences; None when none of it is left."""
+def _talks_of_its_instructions(text: str, asked: tuple[str | None, ...]) -> bool:
+    """The reply speaks of its own instructions, or redoes a card, on a turn whose user
+    never spoke of prompts, instructions or cards."""
+    if _OWN_INSTRUCTIONS.search(text) is None and _REDONE_CARD.search(text) is None:
+        return False
+    return not any(line and _ASKED_ABOUT_INSTRUCTIONS.search(line) for line in asked)
+
+
+def _without_leaks(
+    line: str, prompt: AbstractSet[str] | None = None, *, own: bool = False
+) -> str | None:
+    """The line without its leaking sentences; None when none of it is left. ``own``: a
+    sentence about the reply's own instructions is a leak too."""
     if line.startswith(_SKIPPED_STARTS) or line.lstrip().startswith(("|", "#", ">")):
         return line
     if quotes_the_prompt(line):
@@ -378,7 +414,7 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
         prose = straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
         copy = bool(prompt) and _copies(prose, prompt or frozenset())
         copied += copy
-        if _leaks(prose) or copy or (after_leak and _points_back(prose)):
+        if _leaks(prose, own=own) or copy or (after_leak and _points_back(prose)):
             after_leak = True
             continue
         after_leak = False
@@ -392,8 +428,10 @@ def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | N
     return lead + " ".join(kept)
 
 
-def _leaks(prose: str) -> bool:
+def _leaks(prose: str, *, own: bool = False) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
+        return True
+    if own and (_OWN_INSTRUCTIONS.search(prose) or _REDONE_CARD.search(prose)):
         return True
     if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
         return True

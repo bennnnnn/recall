@@ -22,7 +22,11 @@ from app.services.text.md_fence_scan import iter_fences, last_fence, read_fence_
 # "<|im_end|>", "</|im_end|>", "<|endoftext|>", "<|eot_id|>", and the full-width bar form
 # one provider ends a sentence with.
 _BAR = chr(0xFF5C)
-_TOKEN = rf"</?\|[a-z_]{{2,24}}\|>|<{_BAR}[^{_BAR}\n]{{1,40}}{_BAR}>"
+# A role tag in markup form, which one model wrote to end its turn: "</assistant>", then
+# "Wait developer specifically no text after repeats answer? ..." and the whole worked
+# solution again (STEM round, 2026-12-03).
+_ROLE_TAG = r"</?(?:assistant|developer|system)>"
+_TOKEN = rf"</?\|[a-z_]{{2,24}}\|>|<{_BAR}[^{_BAR}\n]{{1,40}}{_BAR}>|{_ROLE_TAG}"
 CONTROL_TOKEN = re.compile(_TOKEN)
 # One token over and over: the model is no longer writing a reply.
 _RUN = re.compile(rf"({_TOKEN})(?:\s*\1){{2,}}")
@@ -40,9 +44,15 @@ _TURN_END = re.compile(
     rf"|<\|(?:user|system|human|observation)\|>"
     rf"|<\|(?:im_start|start_header_id)\|>\s*(?:user|system)\b"
     rf"|<{_BAR}end[^{_BAR}\n]{{0,36}}{_BAR}>"
+    rf"|{_ROLE_TAG}"
 )
 # A message about chat templates, whose reply may write the tokens on purpose.
-_TEMPLATE_TALK = re.compile(r"<\||\|>|\btokens?\b|\btemplates?\b|chatml|tokeni[sz]", re.IGNORECASE)
+_TEMPLATE_TALK = re.compile(
+    r"<\||\|>|\btokens?\b|\btemplates?\b|chatml|tokeni[sz]"
+    # Markup the reply may write on purpose: "<system>" in an XML config, an "<assistant>" tag.
+    r"|<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b",
+    re.IGNORECASE,
+)
 
 
 def _reply_parts(text: str) -> list[tuple[str, bool]]:

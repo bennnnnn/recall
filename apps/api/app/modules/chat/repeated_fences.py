@@ -1,10 +1,16 @@
-"""A picture the reply repeats word for word is shown once.
+"""A picture the reply repeats word for word is shown once, and a worked answer once.
 
 The textbook run (2026-11-13) got its pie chart twice, with "%timeout" between the copies: a
 stray control token from the model, not words of the reply. The second copy goes, and a
 model control token alone on its line between the two goes with it. Every other line stays,
 whatever its script (a Chinese or a Russian line, a working line): a picture shown twice is
 a smaller fault than a line of the reply lost.
+
+A worked answer written out twice, its Given block and its givens the same, the second after
+the first's answer, is the model starting again (STEM round, 2026-12-03: a braking train's
+solution twice, the first card a = -0.78, the second 0.78): the last copy stays, the one the
+model settled on, with whatever came before the first. Two parts or two problems, each with
+its own Given block, differ in their givens and stay.
 """
 
 from __future__ import annotations
@@ -12,7 +18,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.services.text.md_fence_scan import Fence, iter_fences
+from app.services.text.md_fence_scan import Fence, iter_fences, line_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -72,9 +78,39 @@ def drop_repeated_fences(text: str) -> str:
     return text.rstrip() + "\n" if text.endswith("\n") else text.rstrip()
 
 
+# A worked answer's opening heading.
+_GIVEN = re.compile(r"^\*\*Given\*\*[ \t:]*$", re.MULTILINE)
+# The lines after the heading that must be the same for two copies to be one answer twice.
+_SAME_LINES = 2
+
+
+def last_worked_copy(text: str) -> str:
+    """``text`` with a worked answer written twice kept once: what came before the first
+    copy, then the last copy. Unchanged unless two Given headings outside code open with
+    the same lines."""
+    owners = line_fences(text)
+    starts = [
+        heading.start()
+        for heading in _GIVEN.finditer(text)
+        if owners[text.count("\n", 0, heading.start())] is None
+    ]
+    if len(starts) < 2:
+        return text
+    first, last = starts[0], starts[-1]
+    opening = _opening(text, first)
+    if not opening or opening != _opening(text, last):
+        return text
+    return text[:first] + text[last:]
+
+
+def _opening(text: str, at: int) -> list[str]:
+    lines = [line.strip() for line in text[at:].split("\n")[1:] if line.strip()]
+    return lines[:_SAME_LINES]
+
+
 def drop_repeated_pictures(state: FinalizeState) -> str:
-    """The finalize pass: the model's repeated pictures go; a server reply's pictures (one
-    scene under each part) are its own."""
+    """The finalize pass: the model's repeated pictures and its worked answer written twice
+    go; a server reply's pictures (one scene under each part) are its own."""
     if state.server_text:
         return state.text
-    return drop_repeated_fences(state.text)
+    return drop_repeated_fences(last_worked_copy(state.text))
