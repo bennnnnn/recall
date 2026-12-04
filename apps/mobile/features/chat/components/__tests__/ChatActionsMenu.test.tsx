@@ -95,17 +95,6 @@ describe("ChatActionsMenu", () => {
     expect(onExportPdf).toHaveBeenCalledTimes(1);
   });
 
-  it("shows Export as text beside Export as PDF", async () => {
-    const onExportText = jest.fn();
-    const { getByText } = await render(
-      <ChatActionsMenu {...baseProps} onExportText={onExportText} onExportPdf={jest.fn()} />,
-    );
-
-    expect(getByText("chat.export_pdf")).toBeTruthy();
-    await fireEvent.press(getByText("chat.export_text"));
-    expect(onExportText).toHaveBeenCalledTimes(1);
-  });
-
   it("hides Export PDF when onExportPdf is omitted", async () => {
     const { queryByText } = await render(<ChatActionsMenu {...baseProps} />);
     expect(queryByText("chat.export_pdf")).toBeNull();

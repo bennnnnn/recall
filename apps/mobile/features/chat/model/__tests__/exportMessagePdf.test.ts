@@ -38,7 +38,7 @@ it("prints a chat with text under its title", async () => {
   );
 });
 
-it("ends the PDF as a text share ends: where it came from, and where to get the app", async () => {
+it("ends the PDF with where it came from, and where to get the app", async () => {
   const reply = [{ id: "a1", role: "assistant", content: "Paris is the capital of France." }] as Message[];
   await exportConversationAsPdf("Capitals", reply);
   const markdown = jest.mocked(markdownToStructuredPrintHtml).mock.calls.at(-1)?.[1] ?? "";
