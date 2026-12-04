@@ -93,7 +93,6 @@
     "area": "qa_2026_12_03",
     "prompt": "can you animate it though? the pendulum",
     "expect": "explain",
-    "visual": "pendulum",
     "history": [
       ["user", "for the exercise i got 0.314 s, option b. but it says the check step is wrong?? confused"],
       ["assistant", "Not quite."],
@@ -101,7 +100,7 @@
       ["assistant", "**Answer** T = 1.79 s, v = 0.49 m/s"]
     ],
     "figure": {"physics": [{"kind": "pendulum", "length": "0.8 m"}]},
-    "note": "p-a#80: the quiz's 0.314 s beside the pendulum drew nothing, and a pendulum released from 10° reads as no period. T = 2π√(0.8/9.81) = 1.79 s."
+    "note": "p-a#80: the quiz's 0.314 s beside the pendulum draws nothing: no earlier line is left out of the picture, as any may set the problem's world (review of #2782; the owner accepted the loss). T = 2π√(0.8/9.81) = 1.79 s."
   },
   {
     "id": "qa1203-fig-floating-ship",

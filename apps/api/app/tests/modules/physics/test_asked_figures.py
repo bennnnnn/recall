@@ -508,9 +508,7 @@ def test_ends_the_solver_reads_otherwise_draw_nothing(question: str, holder: str
          ["fixed", "fixed"]),
     ],
 )  # fmt: skip
-def test_ends_the_solver_reads_alike_are_drawn(
-    question: str, holder: str, ends: list[str]
-) -> None:
+def test_ends_the_solver_reads_alike_are_drawn(question: str, holder: str, ends: list[str]) -> None:
     block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
     (spec,) = _drawn(question, [], block)
     assert spec["wave"]["ends"] == ends
