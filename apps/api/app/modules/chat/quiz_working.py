@@ -25,6 +25,7 @@ from typing import Any
 
 from app.modules.chat.quiz_arithmetic import last_arithmetic
 from app.modules.chat.quiz_values import Value, reached_option, read_value
+from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -71,6 +72,33 @@ _CONSTANT = 12
 _OWN_LETTER = re.compile(r"^\s*\(?([A-H])[).:]\s+")
 
 
+def _roots(maths: str) -> str:
+    """A root sign as TeX's: "√392" is \\sqrt{392}, "√(2.0/50)" is \\sqrt{2.0/50}."""
+    out, at = [], 0
+    while (sign := maths.find("√", at)) >= 0:
+        out.append(maths[at:sign])
+        rest = maths[sign + 1 :]
+        if rest.startswith("("):
+            depth, end = 0, None
+            for index, char in enumerate(rest):
+                depth += {"(": 1, ")": -1}.get(char, 0)
+                if depth == 0:
+                    end = index
+                    break
+            if end is None:
+                out.append("√")
+                at = sign + 1
+                continue
+            out.append(f"\\sqrt{{{rest[1:end]}}}")
+            at = sign + 2 + end
+        else:
+            number = re.match(r"\d+(?:\.\d+)?", rest)
+            out.append(f"\\sqrt{{{number[0]}}}" if number else "√")
+            at = sign + 1 + (number.end() if number else 0)
+    out.append(maths[at:])
+    return "".join(out)
+
+
 def checkable(explanation: str) -> str:
     """The explanation as the step checker reads working: its fractions as numbers and each
     plain equation with numbers set as maths."""
@@ -91,6 +119,7 @@ def checkable(explanation: str) -> str:
                 maths = body[: unit.start()] if unit else body
                 for glyph, power in _POWERS.items():
                     maths = maths.replace(glyph, power)
+                maths = _roots(maths)
                 out.append(f"{lead}${maths}${unit[1] if unit else ''}{trail}")
             else:
                 out.append(piece)
@@ -231,7 +260,26 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
         return False
     given = _numbers(question if isinstance(question, str) else "")
     known = set(given) | set(_numbers(text[:start]))  # the lines before it
-    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(left))
+    # The sides before it on its own line: one from known numbers grounds the side after it
+    # that has its value ("2π√(2/50) = 2π(0.2) = 1.257 s": 0.2 is √(2/50) worked out).
+    line = text.replace("$", " ")[start:]
+    sides = re.split(r"=|≈|\\approx", line[: max(line.rfind(left), 0)])
+    for side in sides:
+        plain = plain_arithmetic(side.strip()) if side.strip() else None
+        worked = evaluate(plain) if plain is not None else None
+        grounded = _grounded(side, known)
+        if worked is not None and grounded:
+            known |= set(_numbers(left)) if _same(worked, value) else set()
+    return _grounded(left, known)
+
+
+def _grounded(text: str, known: set[float]) -> bool:
+    """Each number ``text`` writes is known, or a formula's own small whole number."""
+    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(text))
+
+
+def _same(one: float, two: float) -> bool:
+    return abs(one - two) <= 1e-9 * max(1.0, abs(one), abs(two))
 
 
 def worked_to(card: dict[str, Any], index: int, working: str) -> bool:

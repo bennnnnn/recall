@@ -29,9 +29,12 @@ _TAG_SPAN = 48
 # byte count, a 100-entry seek table and a quality figure.
 _FLAG_FRAMES, _FLAG_BYTES, _FLAG_TOC, _FLAG_QUALITY = 0x1, 0x2, 0x4, 0x8
 _TOC_ENTRIES = 100
-# The LAME tag after the Xing fields: the music length (bytes from the header frame to the
-# audio's end) at 28, the audio's CRC at 32 and the tag's own CRC at 34 (over the frame up to it).
-_LAME_MUSIC_LENGTH, _LAME_MUSIC_CRC, _LAME_TAG_CRC, _LAME_TAG_END = 28, 32, 34, 36
+_FIELD_SIZES = ((_FLAG_FRAMES, 4), (_FLAG_BYTES, 4), (_FLAG_TOC, _TOC_ENTRIES), (_FLAG_QUALITY, 4))
+# The LAME tag after the Xing fields: the encoder delay and end padding (12 bits each) at 21,
+# the music length (bytes from the header frame to the audio's end) at 28, the audio's CRC at
+# 32 and the tag's own CRC at 34 (over the frame up to it).
+_LAME_DELAY_PADDING, _LAME_MUSIC_LENGTH = 21, 28
+_LAME_MUSIC_CRC, _LAME_TAG_CRC, _LAME_TAG_END = 32, 34, 36
 
 
 def _id3_length(data: bytes, at: int) -> int:
@@ -86,13 +89,25 @@ def _split_frames(data: bytes) -> tuple[list[bytes], list[bytes]] | None:
     return headers, audio
 
 
-def _crc16(data: bytes | bytearray) -> int:
-    """CRC-16/ARC, the checksum the LAME tag keeps of the audio and of itself."""
-    crc = 0
-    for byte in data:
-        crc ^= byte
+def _crc16_table() -> tuple[int, ...]:
+    table: list[int] = []
+    for byte in range(256):
+        crc = byte
         for _ in range(8):
             crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+        table.append(crc)
+    return tuple(table)
+
+
+_CRC16_TABLE = _crc16_table()
+
+
+def _crc16(data: bytes | bytearray) -> int:
+    """CRC-16/ARC, the checksum the LAME tag keeps of the audio and of itself (a byte a step)."""
+    crc = 0
+    table = _CRC16_TABLE
+    for byte in data:
+        crc = (crc >> 8) ^ table[(crc ^ byte) & 0xFF]
     return crc
 
 
@@ -108,16 +123,35 @@ def _seek_table(header_length: int, audio: list[bytes], total: int) -> bytes:
     )
 
 
-def _has_lame_tag(frame: bytes, lame: int) -> bool:
-    """Whether a LAME tag starts at ``lame``: one whose own checksum holds."""
-    if lame + _LAME_TAG_END > len(frame):
-        return False
-    stored = int.from_bytes(frame[lame + _LAME_TAG_CRC : lame + _LAME_TAG_END], "big")
-    return _crc16(frame[: lame + _LAME_TAG_CRC]) == stored
+def _lame_at(header: bytes) -> int | None:
+    """Where a header frame's LAME tag starts, one whose own checksum holds; None if it has none."""
+    tag = _header_tag_at(header)
+    flags = int.from_bytes(header[tag + 4 : tag + 8], "big")
+    lame = tag + 8 + sum(size for flag, size in _FIELD_SIZES if flags & flag)
+    if lame + _LAME_TAG_END > len(header):
+        return None
+    stored = int.from_bytes(header[lame + _LAME_TAG_CRC : lame + _LAME_TAG_END], "big")
+    return lame if _crc16(header[: lame + _LAME_TAG_CRC]) == stored else None
 
 
-def _rewrite_lame_tag(frame: bytearray, lame: int, audio: bytes, total: int) -> None:
-    """The LAME tag's music length and both its checksums, for the whole stream."""
+def _end_padding(header: bytes) -> int | None:
+    """The samples a header frame's LAME tag says its stream's end is padded with."""
+    lame = _lame_at(header)
+    if lame is None:
+        return None
+    at = lame + _LAME_DELAY_PADDING
+    return int.from_bytes(header[at : at + 3], "big") & 0xFFF
+
+
+def _rewrite_lame_tag(
+    frame: bytearray, lame: int, audio: bytes, total: int, padding: int | None
+) -> None:
+    """The LAME tag for the whole stream: its music length, both checksums and, from the last
+    sentence's header, the padding at its end (the first sentence's delay stays at its start)."""
+    if padding is not None:
+        at = lame + _LAME_DELAY_PADDING
+        delay = int.from_bytes(frame[at : at + 3], "big") >> 12
+        frame[at : at + 3] = ((delay << 12) | padding).to_bytes(3, "big")
     frame[lame + _LAME_MUSIC_LENGTH : lame + _LAME_MUSIC_CRC] = total.to_bytes(4, "big")
     frame[lame + _LAME_MUSIC_CRC : lame + _LAME_TAG_CRC] = _crc16(audio).to_bytes(2, "big")
     frame[lame + _LAME_TAG_CRC : lame + _LAME_TAG_END] = _crc16(
@@ -125,8 +159,10 @@ def _rewrite_lame_tag(frame: bytearray, lame: int, audio: bytes, total: int) -> 
     ).to_bytes(2, "big")
 
 
-def _whole_stream_header(header: bytes, audio: list[bytes]) -> bytes | None:
-    """``header`` rewritten to count every frame of ``audio``; None if it lacks a field to."""
+def _whole_stream_header(header: bytes, audio: list[bytes], last: bytes) -> bytes | None:
+    """``header`` rewritten to count every frame of ``audio``; None if it lacks a field to.
+
+    ``last`` is the stream's last header frame (``header`` itself for one sentence)."""
     tag = _header_tag_at(header)
     fields = tag + 8
     flags = int.from_bytes(header[tag + 4 : fields], "big")
@@ -134,16 +170,15 @@ def _whole_stream_header(header: bytes, audio: list[bytes]) -> bytes | None:
     toc_end = fields + 8 + _TOC_ENTRIES
     if flags & needed != needed or toc_end > len(header):
         return None
-    lame = toc_end + (4 if flags & _FLAG_QUALITY else 0)
-    lame_tag = _has_lame_tag(header, lame)  # read before the fields it checks change
+    lame = _lame_at(header)  # read before the fields its checksum covers change
     joined = b"".join(audio)
     total = len(header) + len(joined)
     frame = bytearray(header)
     frame[fields : fields + 4] = len(audio).to_bytes(4, "big")
     frame[fields + 4 : fields + 8] = total.to_bytes(4, "big")
     frame[fields + 8 : toc_end] = _seek_table(len(header), audio, total)
-    if lame_tag:
-        _rewrite_lame_tag(frame, lame, joined, total)
+    if lame is not None:
+        _rewrite_lame_tag(frame, lame, joined, total, _end_padding(last))
     return bytes(frame) + joined
 
 
@@ -185,7 +220,9 @@ def with_one_header_frame(data: bytes) -> bytes:
         return data
     headers, audio = split
     for header in (*headers[:1], _fresh_header(audio[0])):
-        whole = _whole_stream_header(header, audio) if header is not None else None
+        if header is None:
+            continue
+        whole = _whole_stream_header(header, audio, headers[-1] if headers else header)
         if whole is not None:
             return whole
     return data
