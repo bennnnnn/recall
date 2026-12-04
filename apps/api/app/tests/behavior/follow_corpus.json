@@ -1860,5 +1860,72 @@
    ]
   ],
   "note": "stem-phys-a#84, 2026-12-03"
+ },
+ {
+  "id": "practice-07",
+  "follow": "practice",
+  "prompt": "ok let me try",
+  "history": [
+   [
+    "user",
+    "Find the remainder when x³ − 2x² + 4x − 5 is divided by x − 2"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$P(x) = x^{3} - 2 x^{2} + 4 x - 5$  \n$D(x) = x - 2$\n\n**Required**  \n$\\text{the remainder}$\n\n**Solution**\n\n**Steps**  \n$P(2) = 2^{3} - 2 \\times 2^{2} + 4 \\times 2 - 5$ — remainder theorem: put x = 2 into the dividend  \n$P(2) = 3$  \n$x^{3} - 2 x^{2} + 4 x - 5 = \\left(x^{2} + 4\\right)\\left(x - 2\\right) + 3$ — dividend = quotient times divisor + remainder\n\n**Answer**\n\n```answer\nverified: true\n3\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "review of #2798: a held-out variant after the offer"
+ },
+ {
+  "id": "new-question-12",
+  "follow": "none",
+  "prompt": "Divide x³ − 1 by x − 1",
+  "history": [
+   [
+    "user",
+    "Find the remainder when x³ − 2x² + 4x − 5 is divided by x − 2"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$P(x) = x^{3} - 2 x^{2} + 4 x - 5$  \n$D(x) = x - 2$\n\n**Required**  \n$\\text{the remainder}$\n\n**Solution**\n\n**Steps**  \n$P(2) = 2^{3} - 2 \\times 2^{2} + 4 \\times 2 - 5$ — remainder theorem: put x = 2 into the dividend  \n$P(2) = 3$  \n$x^{3} - 2 x^{2} + 4 x - 5 = \\left(x^{2} + 4\\right)\\left(x - 2\\right) + 3$ — dividend = quotient times divisor + remainder\n\n**Answer**\n\n```answer\nverified: true\n3\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "review of #2798: a held-out variant after the offer"
+ },
+ {
+  "id": "new-question-13",
+  "follow": "none",
+  "prompt": "Find the remainder when 2x³ + x − 7 is divided by x + 1",
+  "history": [
+   [
+    "user",
+    "Find the remainder when x³ − 2x² + 4x − 5 is divided by x − 2"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$P(x) = x^{3} - 2 x^{2} + 4 x - 5$  \n$D(x) = x - 2$\n\n**Required**  \n$\\text{the remainder}$\n\n**Solution**\n\n**Steps**  \n$P(2) = 2^{3} - 2 \\times 2^{2} + 4 \\times 2 - 5$ — remainder theorem: put x = 2 into the dividend  \n$P(2) = 3$  \n$x^{3} - 2 x^{2} + 4 x - 5 = \\left(x^{2} + 4\\right)\\left(x - 2\\right) + 3$ — dividend = quotient times divisor + remainder\n\n**Answer**\n\n```answer\nverified: true\n3\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "review of #2798: a held-out variant after the offer"
+ },
+ {
+  "id": "new-question-14",
+  "follow": "none",
+  "prompt": "what about x^3+1 divided by x+1?",
+  "history": [
+   [
+    "user",
+    "Find the remainder when x³ − 2x² + 4x − 5 is divided by x − 2"
+   ],
+   [
+    "assistant",
+    "**Given**  \n$P(x) = x^{3} - 2 x^{2} + 4 x - 5$  \n$D(x) = x - 2$\n\n**Required**  \n$\\text{the remainder}$\n\n**Solution**\n\n**Steps**  \n$P(2) = 2^{3} - 2 \\times 2^{2} + 4 \\times 2 - 5$ — remainder theorem: put x = 2 into the dividend  \n$P(2) = 3$  \n$x^{3} - 2 x^{2} + 4 x - 5 = \\left(x^{2} + 4\\right)\\left(x - 2\\right) + 3$ — dividend = quotient times divisor + remainder\n\n**Answer**\n\n```answer\nverified: true\n3\n```\n\nWant to try a similar problem?"
+   ]
+  ],
+  "note": "review of #2798: a held-out variant after the offer",
+  "also": [
+   "change"
+  ]
  }
 ]

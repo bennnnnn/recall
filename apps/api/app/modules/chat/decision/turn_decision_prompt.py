@@ -88,7 +88,8 @@ READ_INSTRUCTIONS = (
     "follow is what the message does with the assistant's last reply; people text short "
     '("yap", "nah", "the 2nd", "wdym"), so read it against that reply\'s end, where '
     "its question or offer is; with no earlier turns it is none:\n"
-    "- none: it stands alone, a new question or request\n"
+    "- none: it stands alone, a new question or request; a message that writes its own "
+    "expression or numbers is none, even after an offer\n"
     "- solve: work out a problem an earlier message stated, also one the assistant posed "
     '("do it", "solve it", "what\'s the answer")\n'
     '- explain: asks what the last answer meant or why ("why?", "how?", "wdym", "huh", '

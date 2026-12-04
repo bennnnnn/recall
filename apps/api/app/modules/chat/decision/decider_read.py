@@ -163,7 +163,8 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             "short, so read it against that reply's end, where its question or offer is."
         ),
         "criteria": {
-            "none": "it stands alone: a new question or request, or there are no earlier turns",
+            "none": "it stands alone: a new question or request, or there are no earlier turns; "
+            "a message that writes its own expression or numbers is none, even after an offer",
             "solve": "work out a problem an earlier message stated or the assistant posed "
             "(do it, solve it, what's the answer)",
             "explain": "asks what the last answer meant or why (why?, how?, wdym, huh, "
