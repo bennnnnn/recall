@@ -226,6 +226,15 @@ def local_today(user_timezone: str | None) -> str:
     return f"{now:%A}, {now:%b} {now.day}, {now.year}"
 
 
+def local_week(user_timezone: str | None) -> str:
+    """The user's coming days, each with its weekday ("The next 14 days: Saturday October 24
+    (tomorrow), ..."): "next thursday" is read off them, never counted."""
+    from app.services.time import time_context as time_context_service
+    from app.services.time.calendar_facts import calendar_lines
+
+    return calendar_lines(datetime.now(time_context_service.resolve_timezone(user_timezone)))
+
+
 def _history_rule(from_history: bool) -> str:
     if not from_history:
         return ""
@@ -236,14 +245,16 @@ def _history_rule(from_history: bool) -> str:
     )
 
 
-def _dates_rule(today: str | None) -> str:
-    """A fact is read days later: "has an anatomy exam next Friday" was saved as said."""
+def _dates_rule(today: str | None, week: str | None = None) -> str:
+    """A fact is read days later: "has an anatomy exam next Friday" was saved as said. The
+    coming week, when given, names each day's weekday, so no weekday is counted."""
     rule = (
         "- A fact with a date keeps it as a date ('has an anatomy exam on Friday, Oct 30, "
         "2026'), never a relative one ('next Friday', 'this weekend', 'in two weeks'). "
     )
     if today:
-        return f"{rule}Today is {today} for the user.\n"
+        days = f" {week}" if week else ""
+        return f"{rule}Today is {today} for the user.{days}\n"
     return f"{rule}Leave out a relative date you cannot place.\n"
 
 
@@ -280,13 +291,13 @@ async def revise_memory_facts(
     from_history: bool = False,
     earlier: str = "",
     today: str | None = None,
+    week: str | None = None,
 ) -> MemoryFactUpdateResult | None:
     if mock_llm.should_mock_llm(settings):
         return await offline_memory_facts(transcript, existing_facts or [])
 
-    existing = existing_facts or []
     history_rule = _history_rule(from_history)
-    existing_block = _compact_json(existing)
+    existing_block = _compact_json(existing_facts or [])
 
     messages = [
         {
@@ -353,7 +364,7 @@ async def revise_memory_facts(
                 "the Learning projects feature.\n"
                 "- Skip small talk. Return empty ops when the user stated nothing durable "
                 "about themselves.\n"
-                f"{_dates_rule(today)}"
+                f"{_dates_rule(today, week)}"
                 "- A clock hour keeps its part of day. Morning is AM. Afternoon, evening, "
                 "and night are not the morning: 4 in the evening is 16:00, never 04:00. "
                 "Keep evening, afternoon, or night in the fact; do not rewrite them as AM.\n"

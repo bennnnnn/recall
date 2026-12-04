@@ -1,8 +1,8 @@
 /**
  * Assistant Markdown presentation, the contract the API applies before a
  * reply is saved (apps/api/app/modules/chat/presentation.py).
- * REPL transcripts become code, then boundaries, then one reasoning state per
- * calculation row. docs/fixtures/presentation_cases.json holds both sides to
+ * A list item's stray members are nested, REPL transcripts become code, then
+ * boundaries, then one reasoning state per calculation row. docs/fixtures/presentation_cases.json holds both sides to
  * the same output.
  *
  * The phone presents only what the server has not: the text still streaming.
@@ -15,6 +15,7 @@ import { displayDollarPairEnd, displayDollarsMayOpen } from "@/lib/markdown/disp
 import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { readInlineMathSpan, startsPriceRange } from "@/lib/markdown/inlineMath";
 import { breaksBefore, separateLeadLines } from "@/lib/markdown/leadLines";
+import { nestMemberLines } from "@/lib/markdown/memberLines";
 import { isRuleUnderText } from "@/lib/markdown/ruleLines";
 import { codeNotation } from "@/lib/markdown/notationSpans";
 import { fenceReplTranscripts } from "@/lib/markdown/replTranscript";
@@ -28,7 +29,7 @@ export function presentAssistantMarkdown(text: string, workedAbove = false): str
   if (!text) return text;
   return layoutCalculations(
     repairInlineTokenBoundaries(
-      separateLeadLines(codeNotation(fenceReplTranscripts(text)), workedAbove),
+      separateLeadLines(codeNotation(fenceReplTranscripts(nestMemberLines(text))), workedAbove),
     ),
   );
 }

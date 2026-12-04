@@ -16,16 +16,12 @@ A yes reads every saved fact (the "self" scope). Measured on ``self_need_corpus.
 from __future__ import annotations
 
 import asyncio
-import logging
 from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Any
 
 from app.core.config import Settings
-from app.core.readings import keep_for_turn, kept_for_turn
-from app.models.routing_lanes import ROUTING
-
-logger = logging.getLogger(__name__)
+from app.modules.chat.decision.memory_odds import kept_yes, start_odds
 
 # What the turn keeps the call as (``core.readings.keep_for_turn``).
 SELF_READ = "self_read"
@@ -60,54 +56,11 @@ def start_self_read(
     (``turn_decision.earlier_turns``)."""
     if not (settings.live_read_enabled and memory_on and text.strip()):
         return None
-    task = asyncio.create_task(_odds(settings, text, earlier))
-    keep_for_turn(SELF_READ, task)
-    return task
+    return start_odds(settings, text, earlier=earlier, questions=SELF_QUESTION, kept_as=SELF_READ)
 
 
 async def asks_about_self(settings: Settings) -> bool:
     """Whether this turn's line asks what Recall knows about the user: the self read, waited
     for as long as the reply waits for the turn's read. No read, a late one or a failed
     one: no, and the word rules' scope stands."""
-    task = kept_for_turn(SELF_READ)
-    if not isinstance(task, asyncio.Task):
-        return False
-    done, _ = await asyncio.wait([task], timeout=settings.live_read_wait_seconds)
-    if not done or task.cancelled() or task.exception() is not None:
-        return False
-    odds = task.result()
-    return odds is not None and odds >= SELF_AT
-
-
-async def _odds(settings: Settings, text: str, earlier: list[tuple[str, str]]) -> float | None:
-    from app.core.redis import get_redis_client
-    from app.gateways.decider_gateway import decide
-    from app.gateways.llm_spend import meter_reported_cost
-    from app.models import model_catalog
-    from app.modules.chat.decision.turn_decision import decision_messages
-    from app.services import model_health
-    from app.services import quota as quota_service
-
-    alias = ROUTING.decider
-    try:
-        redis = get_redis_client()
-        # Past the day's spend cap nothing is read; a Decider whose breaker is open is not
-        # waited on (the turn's read passes it over too).
-        if await quota_service.global_spend_exceeded(redis, settings):
-            return None
-        if alias in (await model_health.read_breakers(redis, settings, [alias])).cooling:
-            return None
-        model = model_catalog.get(alias).model.removeprefix("openrouter/")
-        reply = await decide(
-            settings,
-            model=model,
-            state=decision_messages(text, earlier)[-1]["content"],
-            questions=dict(SELF_QUESTION),
-            seconds=settings.live_read_timeout_seconds,
-        )
-    except Exception as exc:  # A read is a hint: the word rules' scope stands.
-        logger.info("self read failed (%s)", type(exc).__name__)
-        return None
-    meter_reported_cost(alias, reply.usage.cost)
-    answer = reply.answers.get("about_me")
-    return None if answer is None or answer.noul is None else float(answer.noul)
+    return await kept_yes(settings, SELF_READ, SELF_AT)

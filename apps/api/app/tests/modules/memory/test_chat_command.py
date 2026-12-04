@@ -261,3 +261,43 @@ async def test_a_mute_that_finds_nothing_cuts_off_nothing():
         done = await _run("stop mentioning my car", said_at=_SAID_AT)
     assert done is not None and done.outcome == "nothing"
     applied.stamped.assert_not_awaited()
+
+
+# daniel#129 (live chat, 2026-12-03): "ok. also forget the thing about my niece doing physics"
+# missed the forget rule; the turn's forget read names it a forget (``forget_read``).
+_NIECE = "ok. also forget the thing about my niece doing physics, not important"
+
+
+@pytest.mark.parametrize(
+    ("line", "model", "command", "noted"),
+    [
+        ("forget that my laptop wifi keeps dropping", _ops(), None, True),
+        ("Forget that I use React", _ops(("delete", _REACT)), None, True),
+        (_NIECE, _ops(), "forget", True),
+        ("stop mentioning my job", _ops(("mute", _JOB)), None, False),
+    ],
+)
+async def test_a_forget_records_its_time_for_the_recall_index(line, model, command, noted):
+    """A turn said before the forget, its index job pending, is not indexed afterwards: the
+    forget's own time is recorded, not the memory edit stamp a Memory-page edit moves."""
+    with (
+        _memory([_row(_REACT), _row(_JOB)], model=model),
+        patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+    ):
+        done = await _run(line, command=command, said_at=_SAID_AT)
+    assert done is not None
+    if noted:
+        assert done.command == "forget"
+        assert note.await_args.args[1] == _CUTOFF
+    else:
+        note.assert_not_awaited()
+
+
+async def test_an_unavailable_forget_records_nothing():
+    with (
+        _memory([_row(_REACT)], lock="down"),
+        patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+    ):
+        done = await _run("forget that I use React")
+    assert done is not None and done.outcome == "unavailable"
+    note.assert_not_awaited()

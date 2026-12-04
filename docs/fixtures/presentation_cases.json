@@ -1416,6 +1416,90 @@
       "area": "calculation",
       "input": "$F = ma = 2 (3) = 6$",
       "expected": "$F = ma$  \n$F = 2 (3)$  \n$F = 6$"
+    },
+    {
+      "id": "mnemonic-word-heads",
+      "area": "boundaries",
+      "input": "1. **H He Li Be B** — \"**H**e **He**ard **Li**ttle **Be**es **B**uzz\"",
+      "expected": "1. **H He Li Be B** — \"**H**e **He**ard **Li**ttle **Be**es **B**uzz\""
+    },
+    {
+      "id": "glued-acronym-still-spaced",
+      "area": "boundaries",
+      "input": "Prices rose in the**US**economy.",
+      "expected": "Prices rose in the **US** economy."
+    },
+    {
+      "id": "members-at-the-margin",
+      "area": "lists",
+      "input": "1. **Strong grades** - Admissions look at science.\n- Chemistry matters a lot.\n- Aim for consistent effort.\n2. **Experience** - Volunteer.\n- Even a few hours helps.",
+      "expected": "1. **Strong grades** - Admissions look at science.\n    - Chemistry matters a lot.\n    - Aim for consistent effort.\n2. **Experience** - Volunteer.\n    - Even a few hours helps."
+    },
+    {
+      "id": "members-without-marks",
+      "area": "lists",
+      "input": "1. **Scalar vs vector** — size only vs size and direction.\n    distance, speed, mass → scalars\n    displacement, velocity, force → vectors\n2. **Components** — split by the angle.\n    $v_x = v\\cos\\theta$\n    $v_y = v\\sin\\theta$",
+      "expected": "1. **Scalar vs vector** — size only vs size and direction.\n    - distance, speed, mass → scalars\n    - displacement, velocity, force → vectors\n2. **Components** — split by the angle.\n    - $v_x = v\\cos\\theta$\n    - $v_y = v\\sin\\theta$"
+    },
+    {
+      "id": "indented-formulas-under-a-paragraph",
+      "area": "lists",
+      "input": "On a slope, gravity splits into two parts:\n\n    along the slope: $mg\\sin\\theta$ (pulls it downhill)\n    into the surface: $mg\\cos\\theta$\n\nSteeper slopes pull harder.",
+      "expected": "On a slope, gravity splits into two parts:\n\n- along the slope: $mg\\sin\\theta$ (pulls it downhill)\n- into the surface: $mg\\cos\\theta$\n\nSteeper slopes pull harder."
+    },
+    {
+      "id": "indented-code-stays-code",
+      "area": "lists",
+      "input": "Run this:\n\n    total = price * qty\n    print(total)\n\nThat prints the total.",
+      "expected": "Run this:\n\n    total = price * qty\n    print(total)\n\nThat prints the total."
+    },
+    {
+      "id": "indented-continuation-after-a-blank-stays",
+      "area": "lists",
+      "input": "1. **Split the force**\n\n    $F_x = F\\cos\\theta$ and $F_y = F\\sin\\theta$",
+      "expected": "1. **Split the force**\n\n    $F_x = F\\cos\\theta$ and $F_y = F\\sin\\theta$"
+    },
+    {
+      "id": "fence-under-a-list-item-stays",
+      "area": "lists",
+      "input": "1. Install it:\n    ```bash\n    pip install numpy\n    ```\n2. Import it.",
+      "expected": "1. Install it:\n    ```bash\n    pip install numpy\n    ```\n2. Import it."
+    },
+    {
+      "id": "wrapped-item-sentence-stays",
+      "area": "lists",
+      "input": "1. It's a\n   **linear equation**\n   in slope-intercept form.",
+      "expected": "1. It's a\n   **linear equation**\n   in slope-intercept form."
+    },
+    {
+      "id": "indented-php-stays-code",
+      "area": "lists",
+      "input": "Set it:\n\n    $user_id = $_GET['id'];\n\nDone.",
+      "expected": "Set it:\n\n    $user_id = $_GET['id'];\n\nDone."
+    },
+    {
+      "id": "one-glued-bold-word-still-spaced",
+      "area": "boundaries",
+      "input": "**No**problem, see you then.",
+      "expected": "**No** problem, see you then."
+    },
+    {
+      "id": "code-indented-under-an-item-stays",
+      "area": "lists",
+      "input": "1. Run this:\n        npm install\n2. Then start it.",
+      "expected": "1. Run this:\n        npm install\n2. Then start it."
+    },
+    {
+      "id": "code-seven-spaces-under-an-item-stays",
+      "area": "lists",
+      "input": "1. Run this:\n       npm install\n2. Then start it.",
+      "expected": "1. Run this:\n       npm install\n2. Then start it."
+    },
+    {
+      "id": "a-line-after-a-comma-goes-on-with-its-sentence",
+      "area": "lists",
+      "input": "2. **Series**:\n   $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734.",
+      "expected": "2. **Series**:\n    - $\\sum_{n=1}^{\\infty} \\frac{1}{n^2} = \\frac{\\pi^2}{6}$,\n   known as the **Basel problem**, famously solved by Euler in 1734."
     }
   ]
 }
