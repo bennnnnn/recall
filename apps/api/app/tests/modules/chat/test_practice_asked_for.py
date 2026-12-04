@@ -7,7 +7,6 @@ a card nobody asked for.
 
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -28,17 +27,33 @@ _CARD = (
     '"answer": 1, "explanation": "2 + 2 = 4"}\n```'
 )
 _SET = [SimpleNamespace(role="assistant", content=f"Here's one.\n\n{_CARD}")]
-_LOOP = asyncio.new_event_loop()
 
 
-def _read(follow: str) -> asyncio.Future[TurnDecision]:
-    future: asyncio.Future[TurnDecision] = asyncio.Future(loop=_LOOP)
-    future.set_result(
+class _Done:
+    """The turn's read, settled: what ``settled_result`` reads, with no event loop."""
+
+    def __init__(self, decision: TurnDecision) -> None:
+        self._decision = decision
+
+    def done(self) -> bool:
+        return True
+
+    def cancelled(self) -> bool:
+        return False
+
+    def exception(self) -> None:
+        return None
+
+    def result(self) -> TurnDecision:
+        return self._decision
+
+
+def _read(follow: str) -> _Done:
+    return _Done(
         TurnDecision.model_validate(
             {"live": False, "subject": "physics", "think": False, "follow": follow, "work": True}
         )
     )
-    return future
 
 
 def _ctx(content: str, follow: str | None, recent: list[Any], **fields: Any) -> Any:
