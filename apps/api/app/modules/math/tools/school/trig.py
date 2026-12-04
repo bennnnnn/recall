@@ -10,12 +10,14 @@ from app.modules.math import match as mtm
 from app.modules.math.function_names import TRIG
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
+from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
+from app.modules.math.tools.school.trig_said import TRIG_NAME, says_more_than
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 
@@ -69,6 +71,108 @@ _BOUNDED_RADIAN_DOMAIN = re.compile(
 )
 
 
+# The interval in words: "between 0 and 360", "from 0° to 360 degrees", "between 0 and 2pi".
+# Each run of space is read once (possessive), as in ``_BOUNDED_RADIAN_DOMAIN``.
+_DEGREE_MARK = r"(?:\s*+(?:degrees?|deg|°|radians?|rad))?"
+_RADIANS_SAID = re.compile(r"\brad(?:ians?)?\b", re.IGNORECASE)
+_DEGREES_SAID = re.compile(r"°|\bdeg(?:rees?)?\b", re.IGNORECASE)
+# Unmarked bounds: degrees from a quarter turn up, radians up to a full turn (2π ≈ 6.28).
+_FULL_TURN_RADIANS = 6.3
+_LOOSE_DOMAIN = re.compile(
+    rf"\b(?:between|from)\s++({_RADIAN_BOUND}){_DEGREE_MARK}\s++(?:and|to)\s++"
+    rf"({_RADIAN_BOUND}){_DEGREE_MARK}(?=\s|[.,;?!]|$)",
+    re.IGNORECASE,
+)
+
+
+def _loose_domain_intent(cleaned: str) -> MathIntent | None:
+    """A trig equation and its interval in words: "tan x = 3 solve it between 0 and 360 pls".
+    Read as a closed interval; a solution at an end declines (``loose_bounds``)."""
+    domain = _LOOSE_DOMAIN.search(cleaned)
+    if domain is None:
+        return None
+    from app.modules.math import solve as math_solve
+
+    pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
+    if len(pairs) != 1:
+        return None
+    lhs, rhs = pairs[0]
+    variables = math_solve.guess_variables(f"{lhs} {rhs}")
+    # The equation itself is trig: "using subtraction, between 0 and 200" holds a "sin".
+    if len(variables) != 1 or _TRIG_CALL.search(f"{lhs} {rhs}") is None:
+        return None
+    bounds = _ordered(domain.group(0), _bound(domain.group(1)), _bound(domain.group(2)))
+    if bounds is None:
+        return None
+    lower, upper = bounds
+    unit = _loose_unit(domain.group(0), lower, upper)
+    rest = _without(cleaned, domain)
+    if (unit == "degree" and _RADIANS_SAID.search(rest)) or (
+        unit == "radian" and _DEGREES_SAID.search(rest)
+    ):
+        # "between 0 and 360, answer in radians": the unit asked is not the interval's.
+        return None
+    if unit is None or says_more_than(cleaned, (domain.group(0),)):
+        return None
+    return MathIntent(
+        kind="trig",
+        school_op=f"bounded_{unit}_equation",
+        lhs=lhs,
+        rhs=rhs,
+        variable=variables[0],
+        comparator="<=",
+        comparator_upper="<=",
+        loose_bounds=True,
+        integral_lower=lower,
+        integral_upper=upper,
+        operation="solve",
+    )
+
+
+# A trig function applied in an equation: "2sin(x)", "tan x"; never "using" or "sinh".
+_TRIG_CALL = re.compile(TRIG_NAME, re.IGNORECASE)
+
+
+def _bound(text: str) -> str:
+    """A bound as SymPy reads it: "2pi" and "2π" are 2*pi."""
+    return re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", text.replace("π", "pi"))
+
+
+def _ordered(said: str, lower: str, upper: str) -> tuple[str, str] | None:
+    """The bounds low to high: "between 360 and 0" is either order in English; "from 360
+    to 0" runs backwards and declines (review of #2784)."""
+    from app.modules.math import solve as math_solve
+
+    with sympy_decline() as declined:
+        low, high = (float(math_solve.parse_expression(bound, [])) for bound in (lower, upper))
+    if declined:
+        return None
+    if low <= high:
+        return lower, upper
+    return (upper, lower) if said.lower().startswith("between") else None
+
+
+def _loose_unit(said: str, lower: str, upper: str) -> str | None:
+    """The unit of bounds in words: as the words say it, else degrees from 90 up and
+    radians up to a full turn; None between ("between 0 and 45" is either), and None when
+    the marks disagree ("between 0° and 2pi", "0° to 360 radians")."""
+    pi_bound = any("pi" in bound.lower() for bound in (lower, upper))
+    radians, degrees = _RADIANS_SAID.search(said), _DEGREES_SAID.search(said)
+    if (radians or pi_bound) and degrees:
+        return None
+    if radians:
+        return "radian"
+    if degrees or _unmarked_degree_bounds(lower, upper):
+        return "degree"
+    if pi_bound:
+        return "radian"
+    try:
+        top = max(abs(float(lower)), abs(float(upper)))
+    except ValueError:
+        return None
+    return "radian" if top <= _FULL_TURN_RADIANS else None
+
+
 def _unmarked_degree_bounds(lower: str, upper: str) -> bool:
     """``0 <= x <= 360`` with no degree sign: a bound of 90 or more without pi is degrees.
 
@@ -82,6 +186,12 @@ def _unmarked_degree_bounds(lower: str, upper: str) -> bool:
         return False
 
 
+def _without(text: str, domain: re.Match[str]) -> str:
+    """``text`` without its interval clause, whatever word opens it: "tan x = 3 on 0 <= x <
+    2pi" read its right side as "3 on 0" and stamped x = 0, π (review of #2784)."""
+    return f"{text[: domain.start()]} {text[domain.end() :]}".strip()
+
+
 def _extract_trig_intent(cleaned: str) -> MathIntent | None:
     sas = extract_sas_area(cleaned)
     if sas is not None:
@@ -90,7 +200,7 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
     if domain is not None and any(name in cleaned.lower() for name in TRIG):
         from app.modules.math import solve as math_solve
 
-        pairs = math_solve.try_extract_equations_from_text(cleaned)
+        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
         if len(pairs) == 1:
             lhs, rhs = pairs[0]
             return MathIntent(
@@ -112,7 +222,7 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
         from app.modules.math import solve as math_solve
 
         variable = radian_domain.group(3)
-        pairs = math_solve.try_extract_equations_from_text(cleaned)
+        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, radian_domain))
         if len(pairs) == 1:
             lhs, rhs = pairs[0]
         elif "sec" in cleaned.lower() and "undefined" in cleaned.lower():
@@ -120,10 +230,6 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
         else:
             lhs = rhs = ""
         if lhs and rhs:
-
-            def normalize_bound(value: str) -> str:
-                return re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", value.replace("π", "pi"))
-
             bounds = (radian_domain.group(1), radian_domain.group(5))
             return MathIntent(
                 kind="trig",
@@ -137,12 +243,12 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
                 variable=variable,
                 comparator="<=" if radian_domain.group(2) in {"<=", "≤"} else "<",
                 comparator_upper=("<=" if radian_domain.group(4) in {"<=", "≤"} else "<"),
-                integral_lower=normalize_bound(radian_domain.group(1)),
-                integral_upper=normalize_bound(radian_domain.group(5)),
+                integral_lower=_bound(radian_domain.group(1)),
+                integral_upper=_bound(radian_domain.group(5)),
                 operation="solve",
             )
     if mtm.has_equation(cleaned):
-        return None
+        return _loose_domain_intent(cleaned)
     if mtm.calc_op(cleaned) is not None:
         return None
     expression = cleaned.strip().rstrip(".?!")

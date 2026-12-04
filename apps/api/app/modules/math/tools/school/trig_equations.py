@@ -56,6 +56,32 @@ def _values_text(*, degrees: bool, approximate: bool) -> ValuesText:
     return text
 
 
+def _shifted_argument(expr: Any, variable: Any) -> bool:
+    """A trig argument with a constant term ("cos(x - 30)", "sin(2x + 60)"): in degrees the
+    solver reads the constant as radians, and "cos(x - 30) = 0.5 between 0 and 360" was a
+    checked 218.87°, 338.87° for 90°, 330° (review of #2784)."""
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
+
+    return any(call.args[0].subs(variable, 0) != 0 for call in expr.atoms(TrigonometricFunction))
+
+
+def _unsure(
+    intent: MathIntent, solved: Any, ends: tuple[Any, Any], expr: Any, variable: Any
+) -> bool:
+    """A solution set the reading cannot vouch for: an end guessed, or a degree argument
+    the solver reads in radians."""
+    degrees = intent.school_op == "bounded_degree_equation"
+    return _guessed_end(intent, solved, ends) or (degrees and _shifted_argument(expr, variable))
+
+
+def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool:
+    """ "Between 0 and 360" leaves open whether 0 and 360 are in: a solution at an end of an
+    interval said in words is the student's to say, not the server's to guess."""
+    return intent.loose_bounds and any(
+        abs(float(value - end)) < 1e-9 for value in solved for end in ends
+    )
+
+
 def bounded_equation_block(
     intent: MathIntent,
     lines: list[str],
@@ -106,7 +132,7 @@ def bounded_equation_block(
         right_open=intent.comparator_upper == "<",
     )
     solved = solutions_in(lhs - rhs, variable, domain)
-    if solved is None:
+    if solved is None or _unsure(intent, solved, (low, high), lhs - rhs, variable):
         return None
     radian_values = sorted(solved, key=lambda value: float(value))
     display_values = (
