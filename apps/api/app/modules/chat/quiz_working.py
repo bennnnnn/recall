@@ -55,11 +55,13 @@ _GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\}| )(?=\d{3}(?!\d))")
 # An option named by its letter as the pick: "so option C", "the answer is (B)", "Answer: D",
 # "the correct option is C".
 _PICKED = re.compile(
-    r"(?:\b(?i:so|hence|thus|therefore),?\s+(?i:option|choice)\s*"
-    r"|\b(?i:answer|correct option|right option|correct choice)\s*(?i:is)?\s*:?\s*"
-    r"(?i:option\s*)?)\(?([A-H])\)?(?![\w'])"
+    r"(?:\b(?i:so|hence|thus|therefore),?\s++(?i:option|choice)\s*+"
+    r"|\b(?i:answer|correct option|right option|correct choice)\s*+(?:(?i:is)\s*+)?"
+    r"(?::\s*+)?(?:(?i:option)\s*+)?)\(?([A-H])\)?(?![\w'])"
 )
 _WHOLE = re.compile(r"[-+]?\d+")
+# A unit's power, no value of the working's: "\\text{cm}^3", "m^{2}".
+_UNIT_POWER = re.compile(r"(?<=[A-Za-z}])\^\{?-?\d+\}?")
 _NUMBER_WHOLE = re.compile(r"-?\d+(?:\.\d+)?")
 # A working's last value names an option that rounds to it when it shows this many figures.
 _COARSE_FIGURES = 3
@@ -118,8 +120,20 @@ def asks_a_value(card: dict[str, Any]) -> bool:
 
 def _numbers(working: str) -> list[float]:
     """The numbers the working writes, in order, its thousands run together."""
-    plain = _GROUPED.sub("", working).replace("−", "-")
+    plain = _UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-")
     return [float(found[0]) for found in _NUMBER.finditer(plain)]
+
+
+def _ends_on(working: str, option: Value) -> bool:
+    """The working's last equation ends on the option's exact value ("= \\frac{3}{4}" for
+    "3/4", "= 2\\pi" for "2π"), read whole as a value."""
+    tail = re.split(r"=|\\approx|≈", working.replace("$", " "))[-1]
+    value = read_value(re.split(r"(?<!\d)\.(?!\d)|[;,]", tail)[0])
+    return (
+        value is not None
+        and len(value.numbers) == len(option.numbers) == 1
+        and abs(value.numbers[0] - option.numbers[0]) <= 1e-9 * max(1.0, abs(option.numbers[0]))
+    )
 
 
 def _writes(number: float, option: Value) -> bool:
@@ -158,7 +172,7 @@ def named_options(working: str, options: list[str]) -> set[int]:
         for index, value in enumerate(values)
         if value is not None and _writes(number, value)
     }
-    written = _NUMBER.findall(_GROUPED.sub("", working).replace("−", "-"))
+    written = _NUMBER.findall(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
     if written:
         coarse = [i for i, value in enumerate(values) if value and _rounds_it(value, written[-1])]
         if len(coarse) == 1:
@@ -175,7 +189,8 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
     values = [read_value(option) for option in options]
     chosen = values[index]
     if chosen is None or len(chosen.numbers) == 1:
-        return index in named_options(working, options)
+        named = index in named_options(working, options)
+        return named or (chosen is not None and "=" in working and _ends_on(working, chosen))
     numbers = _numbers(working)
     whole = {
         i

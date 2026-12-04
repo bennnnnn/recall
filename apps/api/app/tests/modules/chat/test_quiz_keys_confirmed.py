@@ -375,3 +375,26 @@ def test_arithmetic_from_the_givens_to_its_key_stands_against_the_server() -> No
         "explanation": "$v = f\\lambda = 425 \\times 0.80 = 340$ m/s",
     }
     assert judged(card, Verdict(0)) == card
+
+
+@pytest.mark.parametrize(
+    ("options", "explanation"),
+    [
+        (["3/4", "2/3", "9/12", "4/3"], "Divide both by 6: $\\frac{18}{24} = \\frac{3}{4}$."),
+        (["$2\\pi$", "$\\pi$", "$4\\pi$", "$3\\pi$"], "$C = 2\\pi r = 2\\pi(1) = 2\\pi$"),
+    ],
+)
+def test_an_exact_key_its_working_ends_on_stands(options: list[str], explanation: str) -> None:
+    card = {"question": "Work it out from 18, 24 and r = 1.", "options": options, "answer": 0}
+    card["explanation"] = explanation
+    assert judged(card, None) == card
+
+
+def test_a_units_power_is_no_value() -> None:
+    card = {
+        "question": "A cone has radius 4 cm and height 9 cm. Its volume?",
+        "options": ["150.80 cm³", "452.39 cm³", "113.10 cm³", "226.19 cm³"],
+        "answer": 0,
+        "explanation": "$V = \\frac{1}{3}\\pi (4^2)(9) = 48\\pi \\approx 151\\,\\text{cm}^3$",
+    }
+    assert judged(card, None) == card
