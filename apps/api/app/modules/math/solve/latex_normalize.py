@@ -276,11 +276,13 @@ def _starts_bare_argument(char: str) -> bool:
 _ENDS_BARE_ARGUMENT = frozenset("+-=<>,;/")
 
 
-def _bare_argument_end(s: str, start: int) -> int:
-    """Where the bare argument from ``start`` ends, as SymPy ends ``ln``'s: on through
-    products and powers (``2x^2``, ``x y``), never past another operator, a closing bracket
-    it did not open, or the next function name (``log_2 x log_2 4`` is two logarithms)."""
-    depth, index = 0, start
+def _bare_argument_end(s: str, start: int) -> int | None:
+    """Where the bare argument from ``start`` ends, as SymPy ends ``ln``'s: on through a
+    product written without a sign (``2x^2``, ``x y``), never past an operator (one ``*``
+    included: "log_2 8 * 3" is 3 log_2 8), a closing bracket it did not open, or the next
+    function name (``log_2 x log_2 4`` is two logarithms). None where ``ln`` reads nothing:
+    a power on a later factor ("log_2 x e^x"), which SymPy declines for ``ln x e^x``."""
+    depth, index, spaced = 0, start, False
     while index < len(s):
         char = s[index]
         if char == "(":
@@ -289,12 +291,17 @@ def _bare_argument_end(s: str, start: int) -> int:
             if depth == 0:
                 break
             depth -= 1
+        elif depth == 0 and char == "*" and "*" not in (s[index - 1], s[index + 1 : index + 2]):
+            break
         elif depth == 0 and char in _ENDS_BARE_ARGUMENT and s[:index].rstrip()[-1:] != "^":
             break
+        elif depth == 0 and char == "^" and spaced:
+            return None
         elif char.isalpha() and index > start and not s[index - 1].isalpha():
             word = re.match(r"[A-Za-z]+", s[index:])
-            if word and (word[0] in MATH_FUNCTION_NAMES or s.startswith("log_", index)):
+            if word and word[0] in MATH_FUNCTION_NAMES:
                 break
+        spaced = spaced or (depth == 0 and char.isspace())
         index += 1
     return len(s[:index].rstrip())
 
@@ -326,13 +333,15 @@ def _rewrite_log_bases_once(s: str) -> str:
         paren = base_end
         while paren < n and s[paren].isspace():
             paren += 1
-        if paren < n and _starts_bare_argument(s[paren]):
+        bare = (
+            _bare_argument_end(s, paren) if paren < n and _starts_bare_argument(s[paren]) else None
+        )
+        if bare is not None:
             # "log_2 x" takes its argument as "ln x" does ("log_2 x^2" is log(x^2)/log(2)),
             # closed here into one quotient, so "1/log_2 x" divides by all of it. "y = log₂ x"
             # was no curve, and a plot of it and 2^x drew only 2^x (stem-math-a#92).
-            end = _bare_argument_end(s, paren)
-            out.append(f"(ln({s[paren:end]})/ln({s[base_start:base_end]}))")
-            i = end
+            out.append(f"(ln({s[paren:bare]})/ln({s[base_start:base_end]}))")
+            i = bare
             continue
         if paren >= n or s[paren] != "(":
             out.append(s[i])

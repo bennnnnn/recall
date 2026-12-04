@@ -42,13 +42,27 @@ x, y = Symbol("x"), Symbol("y")
         ("log_2 x log_2 4", log(x) * log(4) / log(2) ** 2),
         ("log_2 x/2", log(x) / (2 * log(2))),
         ("(log_2 x)^2", (log(x) / log(2)) ** 2),
+        # One "*" ends it, as any operator does; "**" is a power (review of #2805, round 2).
+        ("log_2 8 * 3", 3 * log(8) / log(2)),
+        ("log_2 x * log_2 y", log(x) * log(y) / log(2) ** 2),
+        ("log_2 x**2", log(x**2) / log(2)),
     ],
 )
 def test_a_written_base_takes_a_bare_argument(written: str, expected: object) -> None:
     assert parse_expression(written) == expected
 
 
-@pytest.mark.parametrize("written", ["log_2", "log_2 "])
+@pytest.mark.parametrize(
+    "written",
+    [
+        "log_2",
+        "log_2 ",
+        # A power on a later factor: read by SymPy as nothing for "ln x e^x" too, never
+        # as log_2(x e^x) (review of #2805, round 2).
+        "log_2 x e^x",
+        "log_2 x x^2",
+    ],
+)
 def test_a_base_with_no_argument_is_still_nothing(written: str) -> None:
     with pytest.raises(SolveServiceError):
         parse_expression(written)
@@ -91,3 +105,11 @@ def test_an_equation_reads_the_whole_logarithm(text: str, answer: str) -> None:
 def test_a_sum_of_reciprocal_logarithms_is_its_value() -> None:
     """1/log_2 8 + 1/log_8 8 = 1/3 + 1 (review of #2805: it read 12 ln² 2)."""
     assert parse_expression("1/log_2 8 + 1/log_8 8").equals(Rational(4, 3))
+
+
+def test_a_times_ends_the_logarithm() -> None:
+    """ "log_2 8 times 3" is 3·3 = 9, never log_2 24 (review of #2805, round 2)."""
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    verified = asyncio.run(build_subject_augmentation("what is log_2 8 times 3", settings)).verified
+    shown = verified and (verified.display_answer or verified.canonical_answer)
+    assert not shown or "9" in shown
