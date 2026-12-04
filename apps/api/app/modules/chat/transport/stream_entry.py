@@ -28,6 +28,7 @@ from app.modules.billing import plan as plan_service
 from app.modules.chat import shown_pictures
 from app.modules.chat.chart_turn import start_chart, stop_chart
 from app.modules.chat.decision import turn_decision
+from app.modules.chat.decision.forget_read import start_forget_read
 from app.modules.chat.decision.posed_read import start_posed_read, stop_posed_read
 from app.modules.chat.decision.self_read import start_self_read
 from app.modules.chat.decision.turn_decision import TurnDecision, drop_read, stop_query_read
@@ -295,13 +296,11 @@ def _turn_settings(
     )
     # The prep asks it whether this turn's figure will be drawn (``figure_turn.will_draw``).
     keep_for_turn(LIVE_READ, read)
-    # Whether the line asks what Recall knows about them: the memory read takes every fact.
-    start_self_read(
-        settings,
-        content,
-        earlier=turn_decision.earlier_turns(recent),
-        memory_on=memory_switch_on(user),
-    )
+    # Whether the line asks what Recall knows about them (the memory read takes every fact),
+    # and, naming a removal, whether it asks to forget something (done before the reply).
+    earlier, memory_on = turn_decision.earlier_turns(recent), memory_switch_on(user)
+    start_self_read(settings, content, earlier=earlier, memory_on=memory_on)
+    start_forget_read(settings, content, earlier=earlier, memory_on=memory_on)
     return settings, read
 
 

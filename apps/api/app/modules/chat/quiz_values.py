@@ -30,8 +30,8 @@ _SEVERAL = re.compile(r"\s+(?:and|or)\s+|\s*;\s*|,\s+(?=[^\W\d][\w']*\s*=)", re.
 # A unit run on to its number ("54.1g"): spaced, so the number reads alone.
 _RUN_ON = re.compile(r"(?<=\d)(?=[A-Za-zµμΩ°%])")
 # A word that may be a unit: letters, with powers, a slash or a dot between them ("m/s^2",
-# "kJ/mol", "°C"); never an operator ("3 ± i√3" is no 3 in units of ±).
-_UNIT_WORD = re.compile(r"[A-Za-zµΩ°%][A-Za-z0-9µΩ°%/·^²³⁻¹*-]*")
+# "kJ/mol", "°C", "J/(kg°C)"); never an operator ("3 ± i√3" is no 3 in units of ±).
+_UNIT_WORD = re.compile(r"[A-Za-zµΩ°%][A-Za-z0-9µΩ°%/·^²³⁻¹*()-]*")
 # The units one letter long a card may write; any other lone letter is a variable ("6x + 2").
 _ONE_LETTER_UNITS = frozenset("msgKAVNJWCFHLTh%°Ω")
 # What follows a unit's word may name the substance ("13.2 g FeS"), never go on as algebra.
@@ -44,8 +44,9 @@ _NUMBER = re.compile(r"(?<![\w.])[-−]?\d+(?:\.\d+)?(?!\w)")
 _DECIMAL = re.compile(r"[-+]?\d+\.\d+")
 _WHOLE = re.compile(r"[-+]?\d+")
 # A measured value this close to an option, held by none, may be that option written to fewer
-# figures: no verdict, never a dropped card.
-_NEAR = 0.02
+# figures, or worked with g as 9.8 for 9.81: no verdict, never a dropped card. Wider, it held
+# "19.6 m/s" (the speed after a 20 m drop is 19.80) as the server's 19.81 (p-a#58, 2026-12-03).
+_NEAR = 0.005
 # Two values this close are one, whatever either is written to.
 _SAME = 1e-9
 

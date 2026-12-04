@@ -225,7 +225,15 @@ async def index_turn_messages(
             else await messages_repo.get_last_user(session, chat_id)
         )
 
-    turn = [row for row in (user_msg, assistant) if row is not None]
+    # A line said before the user's last forget is not indexed now: the forget dropped the
+    # snippets of what it removed (``memory.erase``), and an index job retried after it must
+    # not put one back.
+    forgot_at = await last_forget(user_id)
+    turn = [
+        row
+        for row in (user_msg, assistant)
+        if row is not None and _said_after(getattr(row, "created_at", None), forgot_at)
+    ]
     total = await _embed_and_store(settings, user_id, turn)
     if not has_chunks:
         total += await _backfill_recent(
@@ -237,14 +245,49 @@ async def index_turn_messages(
     return total
 
 
-def _said_after(created_at: datetime | None, edited_at: datetime | None) -> bool:
-    if edited_at is None or created_at is None:
+def _said_after(created_at: object, edited_at: object) -> bool:
+    """True unless both times are known and the line was said at or before ``edited_at``."""
+    if not isinstance(edited_at, datetime) or not isinstance(created_at, datetime):
         return True
     if created_at.tzinfo is None:
         created_at = created_at.replace(tzinfo=UTC)
     if edited_at.tzinfo is None:
         edited_at = edited_at.replace(tzinfo=UTC)
     return created_at > edited_at
+
+
+# When the user last asked to forget something in chat, kept as long as an index job may
+# still be retried (``background_job`` retries within hours).
+_FORGET_KEY = "recall:forgot_at:{}"
+_FORGET_TTL_SECONDS = 7 * 24 * 3600
+
+
+async def note_forget(user_id: UUID, at: datetime) -> None:
+    """Record a chat forget's time: a turn said before it is not indexed afterwards. Keyed
+    on the forget alone, not the memory edit stamp, which a Memory-page edit also moves and
+    would leave a pending turn unindexed (review of #2777). Best effort."""
+    from app.core.redis import get_redis_client
+
+    try:
+        await get_redis_client().set(
+            _FORGET_KEY.format(user_id), at.isoformat(), ex=_FORGET_TTL_SECONDS
+        )
+    except Exception:
+        logger.info("forget time not recorded user_id=%s", user_id, exc_info=True)
+
+
+async def last_forget(user_id: UUID) -> datetime | None:
+    """The time ``note_forget`` recorded, or None (none, expired, or Redis down)."""
+    from app.core.redis import get_redis_client
+
+    try:
+        raw = await get_redis_client().get(_FORGET_KEY.format(user_id))
+        if raw is None:
+            return None
+        return datetime.fromisoformat(raw.decode() if isinstance(raw, bytes) else str(raw))
+    except Exception:
+        logger.info("forget time not read user_id=%s", user_id, exc_info=True)
+        return None
 
 
 async def _user_has_chunks(user_id: UUID) -> bool:
