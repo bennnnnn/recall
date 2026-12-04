@@ -7,6 +7,8 @@ dispatcher that calls it.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -33,3 +35,25 @@ def canonical_root_formula(var: Any, solutions: list[Any]) -> str:
 
 def equation_tex(left: Any, right: Any) -> str:
     return f"{latex(left)} = {latex(right)}"
+
+
+_PLAIN_LABEL_TEX = re.compile(r"^[\w .,-]*$")
+
+
+def label_tex(value: Any) -> str:
+    """A value inside a step label: ``3`` stays plain, ``\\frac{3}{2}`` gets ``$``.
+
+    Labels render as bold text, so LaTeX markup needs math delimiters to show
+    as math; plain numbers and terms read the same either way.
+    """
+    tex = str(latex(value))
+    # A number stays plain ("by 2"); a term is math ("$2 x$"), so it is set in
+    # the same italic as the line it acts on.
+    if _PLAIN_LABEL_TEX.match(tex) and not re.search(r"[A-Za-z]", tex):
+        return tex
+    return f"${tex}$"
+
+
+# The dispatcher's own working of the equation a special trace reaches (``key_steps
+# .worked_steps``), passed in so the traces stay below the dispatcher that calls them.
+Worked = Callable[..., list[KeyStep]]

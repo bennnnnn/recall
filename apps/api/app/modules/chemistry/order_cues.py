@@ -57,7 +57,7 @@ def chemistry_marked(text: str) -> bool:
 
 def _chemical_equation(text: str) -> bool:
     """A reaction of real species ("2H2 + O2 -> 2H2O"), never a mapping such as "A -> B"."""
-    from app.modules.chemistry.request import EQUATION_RE
+    from app.modules.chemistry.formula_patterns import EQUATION_RE
     from app.modules.chemistry.species import parse_reaction
 
     return any(parse_reaction(match.group(1)) is not None for match in EQUATION_RE.finditer(text))

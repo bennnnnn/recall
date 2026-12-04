@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from urllib.parse import urlsplit
 
 from app.core.config import Settings
-from app.core.log_context import current_log_ids
-from app.core.request_id import request_id_context
+from app.core.log_context import current_log_ids, request_id_context
 
 if TYPE_CHECKING:
     from sentry_sdk.types import DataCollectionUserOptions, Event, Hint, SpanJSON

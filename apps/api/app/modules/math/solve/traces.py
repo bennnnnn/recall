@@ -15,7 +15,8 @@ from sympy import Eq, Expr, Poly, S, Symbol, expand, factor, ilcm, latex, simpli
 from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.modules.math.solve.declines import declines, sympy_decline
-from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex, label_tex
+from app.modules.math.solve.key_step import label_tex
+from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex
 
 _RELATIONS = {"<": Lt, ">": Gt, "<=": Le, ">=": Ge}
 _COMPARATOR_TEX = {"<": "<", ">": ">", "<=": r"\le", ">=": r"\ge"}

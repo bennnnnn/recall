@@ -35,12 +35,6 @@ from app.modules.math.tools.function_def import (
     has_assignment_evaluation_request,
     peel_function_definition,
 )
-
-# "graph it" after an equation lives in its own module; callers keep this public path.
-from app.modules.math.tools.graph_followup import is_graph_followup as is_graph_followup
-from app.modules.math.tools.graph_followup import (
-    resolve_graph_followup as resolve_graph_followup,
-)
 from app.modules.math.tools.keyboard_notation import (
     keyboard_bounds_read_first,
     keyboard_math_to_plain,

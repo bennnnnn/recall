@@ -6,7 +6,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 
 _SETTINGS = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
 
@@ -19,7 +19,7 @@ async def _decode(raw: str) -> list[str] | None:
     choice = MagicMock()
     choice.message.content = raw
     response = MagicMock(choices=[choice], usage=None)
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=response)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=response)):
         result = await litellm_gateway.complete_structured(
             settings=_SETTINGS,
             model_alias="memory-model",

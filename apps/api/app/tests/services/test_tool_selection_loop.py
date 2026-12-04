@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.litellm_gateway import ModelUnavailableError
 from app.gateways.mcp import registry as mcp_registry
 from app.modules.chat.tool_loop import rounds
@@ -51,7 +51,7 @@ async def test_truncated_complete_json_never_invokes_a_tool():
     messages = [{"role": "user", "content": "Create an event"}]
     invoke = AsyncMock()
     with (
-        patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=response)),
+        patch.object(provider_call, "acompletion", AsyncMock(return_value=response)),
         patch.object(mcp_registry, "invoke_validated", invoke),
     ):
         out, verified, terminal, hits = await rounds._run_rounds(

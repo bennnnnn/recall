@@ -6,7 +6,6 @@ Each tracer returns None when the equation is not its family, so
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Any
 
 from sympy import (
@@ -27,10 +26,10 @@ from sympy import (
 )
 
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.solve.key_steps import (
+from app.modules.math.solve.key_step import (
     KeyStep,
-    _canonical_root_formula,
-    equation_key_steps,
+    Worked,
+    canonical_root_formula,
     equation_tex,
     label_tex,
 )
@@ -60,7 +59,9 @@ def _in_domain(lhs: Any, rhs: Any, var: Any, roots: list[Any]) -> tuple[list[Any
     return kept, rejected_root_steps(rejected)
 
 
-def radical_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
+def radical_equation_key_steps(
+    lhs: Any, rhs: Any, var: Any, worked: Worked
+) -> list[KeyStep] | None:
     """Trace one or two square roots, including the extraneous-root check."""
     two_radicals = _two_radical_equation_key_steps(lhs, rhs, var)
     if two_radicals is not None:
@@ -92,12 +93,12 @@ def radical_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | 
     steps = [
         KeyStep(label="Domain restrictions", formula=domain),
         KeyStep(label="Square both sides", formula=equation_tex(radicand, expand(other**2))),
-        *worked_steps(
+        *worked(
             radicand,
             expand(other**2),
             var,
             "Solve the squared equation",
-            _canonical_root_formula(var, candidates),
+            canonical_root_formula(var, candidates),
         ),
         *checks,
     ]
@@ -105,7 +106,7 @@ def radical_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | 
         steps.append(
             KeyStep(
                 label="Check and reject extraneous roots",
-                formula=_canonical_root_formula(var, valid),
+                formula=canonical_root_formula(var, valid),
             )
         )
     return steps
@@ -156,12 +157,14 @@ def _two_radical_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeySte
         ),
         KeyStep(
             label="Check in the original equation",
-            formula=_canonical_root_formula(var, valid),
+            formula=canonical_root_formula(var, valid),
         ),
     ]
 
 
-def fractional_power_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
+def fractional_power_key_steps(
+    lhs: Any, rhs: Any, var: Any, worked: Worked
+) -> list[KeyStep] | None:
     """An odd-index root set to a number, solved over the reals: ``(x - 1)^(1/3) = -2``."""
     from app.modules.math.solve.odd_roots import odd_root_equation, real_odd_root_solutions
 
@@ -193,10 +196,10 @@ def fractional_power_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | 
     if base == var:
         return [
             *steps,
-            KeyStep(label="Solve over the reals", formula=_canonical_root_formula(var, solutions)),
+            KeyStep(label="Solve over the reals", formula=canonical_root_formula(var, solutions)),
         ]
-    formula = _canonical_root_formula(var, solutions)
-    return [*steps, *worked_steps(raised.lhs, raised.rhs, var, "Solve over the reals", formula)]
+    formula = canonical_root_formula(var, solutions)
+    return [*steps, *worked(raised.lhs, raised.rhs, var, "Solve over the reals", formula)]
 
 
 def exponential_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
@@ -251,7 +254,9 @@ def exponential_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
     return steps
 
 
-def rational_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
+def rational_equation_key_steps(
+    lhs: Any, rhs: Any, var: Any, worked: Worked
+) -> list[KeyStep] | None:
     left_num, left_den = getattr(lhs, "as_numer_denom", lambda: (lhs, 1))()
     right_num, right_den = getattr(rhs, "as_numer_denom", lambda: (rhs, 1))()
     left_has_variable_denominator = var in getattr(left_den, "free_symbols", set())
@@ -311,16 +316,16 @@ def rational_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] |
     ]
     if candidates:
         steps.extend(
-            worked_steps(
+            worked(
                 cleared_lhs,
                 cleared_rhs,
                 var,
                 "Solve the resulting equation",
-                _canonical_root_formula(var, candidates),
+                canonical_root_formula(var, candidates),
             )
         )
     if solutions:
-        final = _canonical_root_formula(var, solutions)
+        final = canonical_root_formula(var, solutions)
         if len(solutions) != len(candidates):
             steps.append(KeyStep(label="Reject excluded values", formula=final))
     else:
@@ -333,7 +338,7 @@ def rational_equation_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] |
     return steps
 
 
-def absolute_value_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | None:
+def absolute_value_key_steps(lhs: Any, rhs: Any, var: Any, worked: Worked) -> list[KeyStep] | None:
     if getattr(rhs, "func", None) is Abs and getattr(lhs, "func", None) is not Abs:
         lhs, rhs = rhs, lhs
     if getattr(lhs, "func", None) is not Abs:
@@ -362,9 +367,9 @@ def absolute_value_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | No
     lines = compact_root_answer_lines(str(var), solutions)
     final = lines[0] if len(lines) == 1 else r" \text{ or } ".join(lines)
     # Each branch ends at its own root; the combined roots only close the whole trace.
-    first = worked_steps(inside, rhs, var, "Solve both linear equations", final, which="first")
+    first = worked(inside, rhs, var, "Solve both linear equations", final, which="first")
     second = (
-        worked_steps(inside, -rhs, var, "Solve both linear equations", final, which="second")
+        worked(inside, -rhs, var, "Solve both linear equations", final, which="second")
         if rhs != 0
         else []
     )
@@ -372,7 +377,7 @@ def absolute_value_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | No
         with sympy_decline() as declined:
             roots = solve(Eq(inside, target), var)
         if branch and len(branch) > 1 and not declined and roots:
-            branch[-1] = KeyStep(label="Simplify", formula=_canonical_root_formula(var, roots))
+            branch[-1] = KeyStep(label="Simplify", formula=canonical_root_formula(var, roots))
     if len(first) == 1 or (rhs != 0 and len(second) == 1):
         return [
             KeyStep(label="Split the absolute-value equation", formula=split),
@@ -387,31 +392,3 @@ def absolute_value_key_steps(lhs: Any, rhs: Any, var: Any) -> list[KeyStep] | No
         *second,
         *closing,
     ]
-
-
-def worked_steps(
-    lhs: Any,
-    rhs: Any,
-    var: Any,
-    label: str,
-    formula: str,
-    *,
-    which: str | None = None,
-) -> list[KeyStep]:
-    """Every inverse move on the equation a special trace reaches, ending at its roots.
-
-    ``log(2x) = 1`` becomes ``2x = 10``; that is "Divide both sides by 2", not a
-    jump to ``x = 5``. With no supported trace it stays one ``label`` step.
-    """
-    steps = equation_key_steps(lhs, rhs, str(var))
-    if not steps:
-        return [KeyStep(label=label, formula=formula)]
-    if which is not None:
-        steps = [
-            step
-            if step.label == "Simplify"
-            else replace(step, label=f"{step.label} ({which} equation)")
-            for step in steps
-        ]
-    # The roots close the move, so the rejection step that follows starts from them.
-    return [*steps, KeyStep(label="Simplify", formula=formula)]

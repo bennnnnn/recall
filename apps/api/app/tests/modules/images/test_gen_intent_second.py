@@ -22,8 +22,8 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat.turn_prep.clauses import Cut, is_request
 from app.modules.chat.turn_prep.intents import plan_turn
-from app.modules.images.gen_intent import extract_image_gen_prompt
-from app.modules.images.gen_intent_second import SECOND_ASKS, asks_separately
+from app.modules.images.gen_intent import asks_separately, extract_image_gen_prompt
+from app.modules.images.gen_intent_words import SECOND_ASKS
 from app.modules.images.intent import composer_intent_for_chat
 from app.tests.behavior.cases import CASES
 

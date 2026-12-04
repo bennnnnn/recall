@@ -18,7 +18,7 @@ from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.core.redis import get_redis_client
 from app.core.redis_counters import hincr_with_ttl
-from app.gateways import llm_spend, mock_llm
+from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.model_output import parse_model_json
 from app.gateways.stream_signals import provider_fault
 from app.gateways.stream_usage import apply_usage
@@ -102,17 +102,16 @@ async def _complete_structured_once[T: BaseModel](
     usage: dict[str, int] | None = None,
 ) -> T | None:
     """One structured attempt. Raises on provider outage; returns None on bad output."""
-    # Imported at call time: litellm_gateway re-exports this module.
-    from app.gateways import litellm_gateway as gateway
-
-    route = gateway.resolve_route(model_alias)
+    route = provider_call.resolve_route(model_alias)
     # No thinking pass: a reasoning model can spend the whole max_tokens on it.
-    kwargs = gateway._litellm_kwargs(settings, route, thinking=False)  # no key: ModelUnavailable
+    kwargs = provider_call.litellm_kwargs(
+        settings, route, thinking=False
+    )  # no key: ModelUnavailable
     timeout = (
         settings.background_llm_timeout_seconds if timeout_seconds is None else timeout_seconds
     )
     async with asyncio.timeout(timeout):
-        response = await gateway.acompletion(  # provider/network errors propagate for retry
+        response = await provider_call.acompletion(  # provider/network errors propagate for retry
             model=route.model,
             messages=messages,
             max_tokens=max_tokens,

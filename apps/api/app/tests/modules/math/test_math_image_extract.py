@@ -102,7 +102,7 @@ async def test_extract_equation_uses_dedicated_ocr_timeout_not_solve_timeout():
         response.choices = [MagicMock(message=message)]
         return response
 
-    with patch("app.gateways.litellm_gateway.acompletion", AsyncMock(side_effect=_slow_completion)):
+    with patch("app.gateways.provider_call.acompletion", AsyncMock(side_effect=_slow_completion)):
         result = await _extract(settings, content_type="image/jpeg", data=b"fake")
 
     assert result is not None
@@ -144,7 +144,7 @@ def _real_path_settings() -> Settings:
 )
 async def test_extract_equation_parses_well_formed_json(raw_content: str):
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_fake_response(raw_content)),
     ):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
@@ -158,7 +158,7 @@ async def test_extract_equation_parses_well_formed_json(raw_content: str):
 async def test_extract_equation_found_false_returns_none():
     raw = '{"lhs":"0","rhs":"0","variables":["x"],"found":false}'
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_fake_response(raw)),
     ):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
@@ -176,7 +176,7 @@ async def test_extract_equation_found_false_returns_none():
 )
 async def test_extract_equation_malformed_json_returns_none(raw_content: str):
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_fake_response(raw_content)),
     ):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
@@ -188,7 +188,7 @@ async def test_extract_equation_bad_json_is_read_again_by_the_backup_photo_model
     """V10.2: a malformed reply is asked once more of the other photo model."""
     good = '{"lhs":"2*x+3","rhs":"7","variables":["x"],"found":true,"source_text":"2*x+3=7"}'
     completion = AsyncMock(side_effect=[_fake_response("not json {{"), _fake_response(good)])
-    with patch("app.gateways.litellm_gateway.acompletion", completion):
+    with patch("app.gateways.provider_call.acompletion", completion):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
     assert result is not None and result.lhs == "2*x+3"
     models = [call.kwargs["model"] for call in completion.await_args_list]
@@ -199,7 +199,7 @@ async def test_extract_equation_bad_json_is_read_again_by_the_backup_photo_model
 async def test_extract_equation_no_problem_on_the_photo_is_not_retried():
     raw = '{"lhs":"0","rhs":"0","variables":["x"],"found":false}'
     completion = AsyncMock(return_value=_fake_response(raw))
-    with patch("app.gateways.litellm_gateway.acompletion", completion):
+    with patch("app.gateways.provider_call.acompletion", completion):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
     assert result is None
     completion.assert_awaited_once()
@@ -211,7 +211,7 @@ async def test_extract_equation_pydantic_validation_failure_returns_none():
     # as not found — same outcome as the old required-field validation failure.
     raw = '{"variables":["x"],"found":true}'
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_fake_response(raw)),
     ):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
@@ -223,7 +223,7 @@ async def test_extract_equation_unwraps_single_element_list():
     """Models sometimes return [{...}] instead of {...}; accept that shape."""
     raw = '[{"lhs":"x^2","rhs":"5","variables":["x"],"found":true,"source_text":"x^2=5"}]'
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_fake_response(raw)),
     ):
         result = await _extract(_real_path_settings(), content_type="image/jpeg", data=b"fake")
@@ -249,7 +249,7 @@ async def test_extract_equation_real_timeout_returns_none():
         await asyncio.sleep(5)
         raise AssertionError("should have been cancelled by the timeout")
 
-    with patch("app.gateways.litellm_gateway.acompletion", side_effect=_hangs):
+    with patch("app.gateways.provider_call.acompletion", side_effect=_hangs):
         result = await _extract(settings, content_type="image/jpeg", data=b"fake")
     assert result is None
 
@@ -305,7 +305,7 @@ async def test_augment_prompt_messages_image_math_extract_survives_ocr_chars(
 
     monkeypatch.setattr(math_prompt, "image_intent_on_the_page", lambda *_args: True)
     with patch(
-        "app.modules.math.tools._build_verified_block_async",
+        "app.modules.math.tools.prompt._build_verified_block_async",
         AsyncMock(side_effect=_fake_build),
     ):
         _, verified = await augment_prompt_messages(
@@ -349,7 +349,7 @@ async def test_augment_prompt_messages_without_image_math_extract_mangles_ocr_te
         return VerifiedMathBlock(text="stub")
 
     with patch(
-        "app.modules.math.tools._build_verified_block_async",
+        "app.modules.math.tools.prompt._build_verified_block_async",
         AsyncMock(side_effect=_fake_build),
     ):
         await augment_prompt_messages(
@@ -376,7 +376,7 @@ async def test_extract_equation_failure_logs_at_warning_not_debug(caplog):
 
     with (
         patch(
-            "app.gateways.litellm_gateway.acompletion",
+            "app.gateways.provider_call.acompletion",
             AsyncMock(side_effect=RuntimeError("boom")),
         ),
         caplog.at_level(logging.WARNING, logger="app.gateways.litellm_gateway"),

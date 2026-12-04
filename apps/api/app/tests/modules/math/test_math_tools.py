@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from app.core.config import Settings
 from app.modules.math import tools as math_tools
 from app.modules.math.schemas import MathImageExtract, MathIntent
+from app.modules.math.tools import prompt as math_prompt
 from app.modules.math.tools.prompt import NOTHING_TO_GRAPH
 from app.modules.physics import build_verified_physics_block, extract_physics_intent
 from app.modules.physics.prompt import build_physics_augmentation
@@ -674,9 +675,9 @@ def test_extract_numerical_method_intent(
     ],
 )
 def test_newton_guess_labels_are_whole_words(text: str, guess: float, equation: str) -> None:
-    from app.modules.math.tools.direct_newton import _parse_newton_guess
+    from app.modules.math.tools.newton_request import parse_newton_guess
 
-    assert _parse_newton_guess(text) == (guess, equation)
+    assert parse_newton_guess(text) == (guess, equation)
 
 
 def test_extract_numerical_method_intent_defaults_guess_when_absent() -> None:
@@ -2456,7 +2457,7 @@ async def test_sympy_solve_runs_off_event_loop(
         seen_thread["thread"] = threading.current_thread()
         return original(intent, settings)
 
-    monkeypatch.setattr(math_tools, "_build_verified_block", spy)
+    monkeypatch.setattr(math_prompt, "_build_verified_block", spy)
 
     out, _verified = await augment_prompt_messages(
         [{"role": "user", "content": "Solve x^2 + 2 = 6"}],
@@ -2488,7 +2489,7 @@ async def test_augment_prompt_times_out_gracefully(
         time.sleep(0.5)
         return "should never be returned"
 
-    monkeypatch.setattr(math_tools, "_build_verified_block", slow_build)
+    monkeypatch.setattr(math_prompt, "_build_verified_block", slow_build)
 
     messages = [{"role": "user", "content": "Solve x^2 + 2 = 6"}]
     out, verified = await augment_prompt_messages(
@@ -2516,7 +2517,7 @@ async def test_augment_prompt_math_service_error_injects_unverified_note(
     def boom(intent, settings):
         raise math_tools.math_solve.SolveServiceError("unsafe expr")
 
-    monkeypatch.setattr(math_tools, "_build_verified_block", boom)
+    monkeypatch.setattr(math_prompt, "_build_verified_block", boom)
 
     messages = [{"role": "user", "content": "Solve x^2 + 2 = 6"}]
     out, verified = await augment_prompt_messages(

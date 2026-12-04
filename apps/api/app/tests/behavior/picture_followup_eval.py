@@ -107,10 +107,10 @@ async def _made_painting(*_args: Any, **_kwargs: Any) -> bool:
 
 
 async def _context_blocks(*_args: Any, **_kwargs: Any) -> Any:
-    from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+    from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 
     turn = _TURN.get()
-    return _PromptContextBlocks(
+    return PromptContextBlocks(
         memory_block="",
         todos_section=None,
         recent_all=list(turn.saved),

@@ -20,8 +20,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from app.core.client_version import app_version_context
-from app.core.log_context import current_log_ids
-from app.core.request_id import request_id_context
+from app.core.log_context import current_log_ids, request_id_context
 
 # Matches RFC-5321-ish emails (loose: user@host.tld) and common bearer/JWT
 # tokens. Redaction is best-effort -- the goal is to keep PII out of the

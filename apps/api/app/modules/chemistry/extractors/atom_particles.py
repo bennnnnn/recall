@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.chemistry.binding import bind_chemistry_intent
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species_facts import ELEMENT_NAMES
@@ -150,8 +151,6 @@ _SIGN = {"+": 1, "-": -1, "−": -1, "–": -1}
 
 
 def _one_law_reads(text: str) -> bool:
-    from app.modules.chemistry.binding import bind_chemistry_intent
-
     bound = bind_chemistry_intent(text)
     return bound is not None and bound.chemistry_op in _ONE_LAWS
 

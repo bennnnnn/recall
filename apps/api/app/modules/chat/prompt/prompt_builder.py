@@ -15,7 +15,7 @@ from app.models.orm import Chat, User
 from app.modules.attachments import service as attachments_service
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt
 from app.modules.chat.practice_asked import practice_questions
-from app.modules.chat.prompt.prompt_context import _load_context_blocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks, _load_context_blocks
 from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
 from app.modules.chat.prompt.prompt_memory import (
     apply_memory_command,
@@ -411,6 +411,49 @@ async def _memory_asks(
     return bool(paused), done
 
 
+async def _turn_context(
+    user: User,
+    chat_id: UUID,
+    settings: Settings,
+    plan: _ContextPlan,
+    *,
+    chat: Chat | None,
+    query_text: str | None,
+    client_timezone: str | None,
+    recent_messages: list[Any] | None,
+    omit_message_ids: set[UUID] | None,
+    current_user_message_id: UUID | None,
+    prior_count: int | None,
+) -> tuple[PromptContextBlocks, PromptWindow, tuple[str, ...]]:
+    """What the turn's prompt reads, as its plan says: the context blocks (memory, files,
+    to-dos and the recent rows), then the history window and the chat's practice cards."""
+    blocks = await _load_context_blocks(
+        user,
+        chat_id,
+        settings,
+        chat=chat,
+        query_text=query_text,
+        recent_limit=settings.recent_message_window,
+        slim_context=plan.slim,
+        load_memory=plan.load_memory,
+        memory_scope=plan.memory_scope,
+        client_timezone=client_timezone,
+        history_rag=plan.history_rag,
+        recent_messages=recent_messages,
+    )
+    window, asked_practice = await _window_and_practice(
+        chat_id,
+        blocks.chat,
+        blocks.recent_all,
+        settings,
+        query_text=query_text,
+        omit_message_ids=omit_message_ids,
+        current_user_message_id=current_user_message_id,
+        prior_count=prior_count if recent_messages is not None else None,
+    )
+    return blocks, window, asked_practice
+
+
 async def build_prompt_messages(
     user: User,
     chat_id: UUID,
@@ -454,29 +497,18 @@ async def build_prompt_messages(
         probe_attachment_rag=probe_attachment_rag,
     )
     paused, memory_done = await _memory_asks(user, chat_id, settings, query_text, recent_messages)
-    blocks = await _load_context_blocks(
+    blocks, window, asked_practice = await _turn_context(
         user,
         chat_id,
         settings,
+        plan,
         chat=chat,
         query_text=query_text,
-        recent_limit=settings.recent_message_window,
-        slim_context=plan.slim,
-        load_memory=plan.load_memory,
-        memory_scope=plan.memory_scope,
         client_timezone=client_timezone,
-        history_rag=plan.history_rag,
         recent_messages=recent_messages,
-    )
-    window, asked_practice = await _window_and_practice(
-        chat_id,
-        blocks.chat,
-        blocks.recent_all,
-        settings,
-        query_text=query_text,
         omit_message_ids=omit_message_ids,
         current_user_message_id=current_user_message_id,
-        prior_count=prior_count if recent_messages is not None else None,
+        prior_count=prior_count,
     )
     followup = await _read_prompt_inputs(settings, query_text, window, turn_plan)
     turn = PromptTurn(
