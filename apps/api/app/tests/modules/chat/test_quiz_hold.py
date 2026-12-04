@@ -348,7 +348,14 @@ def test_working_that_reaches_its_own_key_stands_against_another_reading() -> No
         "answer": 1,
         "explanation": "(x - 2)(x - 3) = 0, so the roots are 2 and 3; the larger is 3.",
     }
-    assert judged(card, Verdict(0)) == card
+    # No arithmetic works the key out, and a key against the server's reading stands only on
+    # arithmetic that does: the card goes, the server's value stamped nowhere (review of
+    # #2780). Arithmetic from the question's numbers keeps it.
+    assert judged(card, Verdict(0)) is None
+    worked = {**card, "explanation": f"{card['explanation']} Check: 3 × 3 - 5 × 3 + 6 = 0."}
+    assert judged(worked, Verdict(0)) is None  # works out 0, no option: not the key
+    summed = {**card, "options": ["2", "3", "5", "6"], "explanation": "The roots sum to 5 = 2 + 3."}
+    assert judged(summed, Verdict(0)) is None
 
 
 def test_a_stated_answer_that_rules_out_a_distractor_keeps_its_key() -> None:
@@ -452,7 +459,8 @@ def test_working_that_names_each_root_moves_no_key() -> None:
         "answer": 0,
         "explanation": "(x - 4)(x - 3) = 0, so the roots are x = 4 and x = 3.",
     }
-    assert judged(card, Verdict(1)) == card
+    # Not moved to the server's option, and with no arithmetic to its key, not kept either.
+    assert judged(card, Verdict(1)) is None
 
 
 def test_options_with_no_decimal_are_held_by_value() -> None:
