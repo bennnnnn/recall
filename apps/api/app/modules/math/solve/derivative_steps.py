@@ -10,6 +10,7 @@ not confirm.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from sympy import Add, Mul, Symbol, cos, diff, exp, latex, log, sin, tan
@@ -83,133 +84,186 @@ def _equals_chain(lhs: str, shown: str, value: str) -> str:
     return f"{lhs} = {shown} = {value}"
 
 
+@dataclass(frozen=True)
+class _Term:
+    """One term being differentiated: SymPy's derivative, its spelling, and the ``d/dx``."""
+
+    term: Any
+    var: Any
+    derivative: Any
+    value: str
+    lhs: str
+
+
+def _constant_multiple_step(t: _Term, coefficient: Any, rest: Any) -> KeyStep | None:
+    """Keep the constant and differentiate the rest by its own rule."""
+    inner = _term_step(rest, t.var)
+    inner_value = diff(rest, t.var)
+    if inner is None or not expr_equal(coefficient * inner_value, t.derivative):
+        return None
+    return KeyStep(
+        label=f"Keep ${latex(coefficient)}$ and differentiate ${latex(rest)}$",
+        formula=_equals_chain(
+            t.lhs, f"{latex(coefficient)} \\cdot {_factor(inner_value)}", t.value
+        ),
+        reason=inner.reason,
+    )
+
+
+def _power_step(t: _Term) -> KeyStep | None:
+    """``x^n``: the power rule."""
+    var, power = t.var, t.term.exp
+    if not expr_equal(power * var ** (power - 1), t.derivative):
+        return None
+    shown = f"{latex(power)} {latex(var)}^{{{latex(power - 1)}}}"
+    return KeyStep(
+        label=f"Power rule on ${latex(t.term)}$",
+        formula=_equals_chain(t.lhs, shown, t.value),
+        reason=_POWER_REASON,
+    )
+
+
+def _base_log_step(t: _Term, inside: Any, base: Any) -> KeyStep | None:
+    """``log_b(u)``: the base-``b`` logarithm rule, through the chain rule when ``u`` is not x."""
+    d_inside = diff(inside, t.var)
+    if not expr_equal(d_inside / (inside * log(base)), t.derivative):
+        return None
+    if inside == t.var:
+        return KeyStep(
+            label=f"Derivative of ${latex(t.term)}$",
+            formula=f"{t.lhs} = {t.value}",
+            reason=_BASE_LOG_REASON,
+        )
+    outer = rf"\frac{{1}}{{{_factor(inside)} \ln {latex(base)}}}"
+    return KeyStep(
+        label=f"Chain rule with inside ${latex(inside)}$",
+        formula=_equals_chain(t.lhs, f"{outer} \\cdot {_factor(d_inside)}", t.value),
+        reason=_BASE_LOG_REASON,
+    )
+
+
+def _quotient_step(t: _Term, numerator: Any, denominator: Any) -> KeyStep | None:
+    """``u / v``: the quotient rule."""
+    du, dv = diff(numerator, t.var), diff(denominator, t.var)
+    if not expr_equal((du * denominator - numerator * dv) / denominator**2, t.derivative):
+        return None
+    shown = (
+        rf"\frac{{{_product(du, denominator)} - {_product(numerator, dv)}}}"
+        rf"{{{_factor(denominator)}^{{2}}}}"
+    )
+    return KeyStep(
+        label=(f"Quotient rule with $u = {latex(numerator)}$ and $v = {latex(denominator)}$"),
+        formula=_equals_chain(t.lhs, shown, t.value),
+        reason=_QUOTIENT_REASON,
+    )
+
+
+def _product_step(t: _Term, u: Any) -> KeyStep | None:
+    """``u v``: the product rule, ``u`` the first factor in the variable."""
+    v = Mul(*[factor for factor in t.term.args if factor is not u])
+    du, dv = diff(u, t.var), diff(v, t.var)
+    if not expr_equal(du * v + u * dv, t.derivative):
+        return None
+    shown = f"{_product(du, v)} + {_product(u, dv)}"
+    return KeyStep(
+        label=f"Product rule with $u = {latex(u)}$ and $v = {latex(v)}$",
+        formula=_equals_chain(t.lhs, shown, t.value),
+        reason=_PRODUCT_REASON,
+    )
+
+
+def _power_chain_step(t: _Term) -> KeyStep | None:
+    """``u^n``: the power of the inside times the inside's derivative."""
+    inside, power = t.term.base, t.term.exp
+    d_inside = diff(inside, t.var)
+    if not expr_equal(power * inside ** (power - 1) * d_inside, t.derivative):
+        return None
+    outer = _factor(inside) if power - 1 == 1 else f"{_factor(inside)}^{{{latex(power - 1)}}}"
+    shown = f"{latex(power)} {outer} \\cdot {_factor(d_inside)}"
+    return KeyStep(
+        label=f"Chain rule with inside ${latex(inside)}$",
+        formula=_equals_chain(t.lhs, shown, t.value),
+        reason=_CHAIN_REASON,
+    )
+
+
+def _exponential_step(t: _Term) -> KeyStep | None:
+    """``a^u``: the exponential rule, through the chain rule when ``u`` is not x."""
+    term = t.term
+    inside = term.exp
+    d_inside = diff(inside, t.var)
+    if not expr_equal(term * log(term.base) * d_inside, t.derivative):
+        return None
+    chain = "" if inside == t.var else f" \\cdot {_factor(d_inside)}"
+    shown = f"{latex(term)} \\ln {_factor(term.base)}{chain}"
+    if inside == t.var:
+        return KeyStep(
+            label=f"Exponential rule on ${latex(term)}$",
+            formula=_equals_chain(t.lhs, shown, t.value),
+            reason=r"$\frac{d}{dx} a^x = a^x \ln a$",
+        )
+    return KeyStep(
+        label=f"Chain rule with inside ${latex(inside)}$",
+        formula=_equals_chain(t.lhs, shown, t.value),
+        reason=_CHAIN_REASON,
+    )
+
+
+def _elementary_step(t: _Term, func: Any) -> KeyStep | None:
+    """A standard function of the inside: its derivative, through the chain rule when the
+    inside is not x."""
+    inside = t.term.args[0]
+    placeholder = Symbol("QUQ")
+    outer = diff(func(placeholder), placeholder).subs(placeholder, inside)
+    d_inside = diff(inside, t.var)
+    if not expr_equal(outer * d_inside, t.derivative):
+        return None
+    if inside == t.var:
+        return KeyStep(
+            label=f"Derivative of ${latex(t.term)}$",
+            formula=f"{t.lhs} = {t.value}",
+            reason=_ELEMENTARY[func],
+        )
+    return KeyStep(
+        label=f"Chain rule with inside ${latex(inside)}$",
+        formula=_equals_chain(t.lhs, f"{_factor(outer)} \\cdot {_factor(d_inside)}", t.value),
+        reason=f"{_CHAIN_REASON}; {_ELEMENTARY[func]}",
+    )
+
+
 def _term_step(term: Any, var: Any) -> KeyStep | None:
     """One rule application for one term. None when the rule is not recognized."""
     derivative = diff(term, var)
     value = derivative_latex(derivative)
     lhs = _d(var, term)
+    t = _Term(term=term, var=var, derivative=derivative, value=value, lhs=lhs)
     coefficient, rest = term.as_coeff_Mul() if term.is_Mul else (1, term)
     if coefficient != 1 and not _is_const(rest, var):
-        inner = _term_step(rest, var)
-        inner_value = diff(rest, var)
-        if inner is None or not expr_equal(coefficient * inner_value, derivative):
-            return None
-        return KeyStep(
-            label=f"Keep ${latex(coefficient)}$ and differentiate ${latex(rest)}$",
-            formula=_equals_chain(
-                lhs, f"{latex(coefficient)} \\cdot {_factor(inner_value)}", value
-            ),
-            reason=inner.reason,
-        )
+        return _constant_multiple_step(t, coefficient, rest)
     if term == var:
         return KeyStep(
             label=f"Power rule on ${latex(var)}$", formula=f"{lhs} = 1", reason=_POWER_REASON
         )
     if term.is_Pow and term.base == var and _is_const(term.exp, var):
-        power = term.exp
-        if not expr_equal(power * var ** (power - 1), derivative):
-            return None
-        shown = f"{latex(power)} {latex(var)}^{{{latex(power - 1)}}}"
-        return KeyStep(
-            label=f"Power rule on ${latex(term)}$",
-            formula=_equals_chain(lhs, shown, value),
-            reason=_POWER_REASON,
-        )
+        return _power_step(t)
     base_log = _base_log(term)
     if base_log is not None:
         inside, base = base_log
-        d_inside = diff(inside, var)
-        if not expr_equal(d_inside / (inside * log(base)), derivative):
-            return None
-        if inside == var:
-            return KeyStep(
-                label=f"Derivative of ${latex(term)}$",
-                formula=f"{lhs} = {value}",
-                reason=_BASE_LOG_REASON,
-            )
-        outer = rf"\frac{{1}}{{{_factor(inside)} \ln {latex(base)}}}"
-        return KeyStep(
-            label=f"Chain rule with inside ${latex(inside)}$",
-            formula=_equals_chain(lhs, f"{outer} \\cdot {_factor(d_inside)}", value),
-            reason=_BASE_LOG_REASON,
-        )
+        return _base_log_step(t, inside, base)
     numerator, denominator = term.as_numer_denom()
     if denominator != 1 and not _is_const(denominator, var):
-        du, dv = diff(numerator, var), diff(denominator, var)
-        if not expr_equal((du * denominator - numerator * dv) / denominator**2, derivative):
-            return None
-        shown = (
-            rf"\frac{{{_product(du, denominator)} - {_product(numerator, dv)}}}"
-            rf"{{{_factor(denominator)}^{{2}}}}"
-        )
-        return KeyStep(
-            label=(f"Quotient rule with $u = {latex(numerator)}$ and $v = {latex(denominator)}$"),
-            formula=_equals_chain(lhs, shown, value),
-            reason=_QUOTIENT_REASON,
-        )
+        return _quotient_step(t, numerator, denominator)
     if term.is_Mul:
         factors = [factor for factor in term.args if not _is_const(factor, var)]
         if len(factors) >= 2:
-            u = factors[0]
-            v = Mul(*[factor for factor in term.args if factor is not u])
-            du, dv = diff(u, var), diff(v, var)
-            if not expr_equal(du * v + u * dv, derivative):
-                return None
-            shown = f"{_product(du, v)} + {_product(u, dv)}"
-            return KeyStep(
-                label=f"Product rule with $u = {latex(u)}$ and $v = {latex(v)}$",
-                formula=_equals_chain(lhs, shown, value),
-                reason=_PRODUCT_REASON,
-            )
+            return _product_step(t, factors[0])
     if term.is_Pow and _is_const(term.exp, var):
-        inside, power = term.base, term.exp
-        d_inside = diff(inside, var)
-        if not expr_equal(power * inside ** (power - 1) * d_inside, derivative):
-            return None
-        outer = _factor(inside) if power - 1 == 1 else f"{_factor(inside)}^{{{latex(power - 1)}}}"
-        shown = f"{latex(power)} {outer} \\cdot {_factor(d_inside)}"
-        return KeyStep(
-            label=f"Chain rule with inside ${latex(inside)}$",
-            formula=_equals_chain(lhs, shown, value),
-            reason=_CHAIN_REASON,
-        )
+        return _power_chain_step(t)
     if term.is_Pow and _is_const(term.base, var):
-        inside = term.exp
-        d_inside = diff(inside, var)
-        if not expr_equal(term * log(term.base) * d_inside, derivative):
-            return None
-        chain = "" if inside == var else f" \\cdot {_factor(d_inside)}"
-        shown = f"{latex(term)} \\ln {_factor(term.base)}{chain}"
-        if inside == var:
-            return KeyStep(
-                label=f"Exponential rule on ${latex(term)}$",
-                formula=_equals_chain(lhs, shown, value),
-                reason=r"$\frac{d}{dx} a^x = a^x \ln a$",
-            )
-        return KeyStep(
-            label=f"Chain rule with inside ${latex(inside)}$",
-            formula=_equals_chain(lhs, shown, value),
-            reason=_CHAIN_REASON,
-        )
+        return _exponential_step(t)
     func: Any = getattr(term, "func", None)
     if func is not None and func in _ELEMENTARY and len(term.args) == 1:
-        inside = term.args[0]
-        placeholder = Symbol("QUQ")
-        outer = diff(func(placeholder), placeholder).subs(placeholder, inside)
-        d_inside = diff(inside, var)
-        if not expr_equal(outer * d_inside, derivative):
-            return None
-        if inside == var:
-            return KeyStep(
-                label=f"Derivative of ${latex(term)}$",
-                formula=f"{lhs} = {value}",
-                reason=_ELEMENTARY[func],
-            )
-        return KeyStep(
-            label=f"Chain rule with inside ${latex(inside)}$",
-            formula=_equals_chain(lhs, f"{_factor(outer)} \\cdot {_factor(d_inside)}", value),
-            reason=f"{_CHAIN_REASON}; {_ELEMENTARY[func]}",
-        )
+        return _elementary_step(t, func)
     return None
 
 

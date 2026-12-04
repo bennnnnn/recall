@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -92,6 +93,19 @@ async def enqueue_push_receipts(redis: Redis, tickets: list[tuple[str, str]]) ->
         await pipe.execute()
 
 
+async def prune_invalid_tokens(session: AsyncSession, tokens: list[str]) -> None:
+    """Delete the tokens Expo answered as no longer registered. A failed delete leaves its
+    token for the next send to find again, and rolls the session back so the deletes after
+    it, and the caller's own writes on this session, still run (each delete commits)."""
+    for token in tokens:
+        try:
+            await push_repo.delete_by_token(session, token)
+            logger.info("Pruned invalid push token=%s", token[:20])
+        except (SQLAlchemyError, OSError):
+            logger.warning("Failed to prune push token", exc_info=True)
+            await session.rollback()
+
+
 async def poll_deferred_push_receipts(
     session: AsyncSession,
     redis: Redis,
@@ -160,8 +174,9 @@ async def _poll_receipt_batch(session: AsyncSession, redis: Redis, ticket_ids: l
                 await push_repo.delete_by_token(session, token)
                 pruned = True
                 logger.info("Pruned invalid push token from receipt ticket=%s", ticket_id[:12])
-            except Exception:
+            except (SQLAlchemyError, OSError):
                 logger.debug("Failed to prune push token from receipt", exc_info=True)
+                await session.rollback()
 
     if pruned:
         await session.commit()

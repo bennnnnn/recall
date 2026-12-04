@@ -215,6 +215,101 @@ def _trials_intent(cleaned: str) -> MathIntent | None:
     )
 
 
+def _dice_conditional_sum_intent(cleaned: str) -> MathIntent | None:
+    """Two dice: the chance the sum is one value given it is at least, at most, ... another."""
+    dice = _DICE_CONDITIONAL_SUM.fullmatch(cleaned)
+    if dice is None:
+        return None
+    relation, threshold_text, event_text = dice.groups()
+    threshold, event = int(threshold_text), int(event_text)
+    if not (2 <= threshold <= 12 and 2 <= event <= 12):
+        return None
+    comparator = {
+        "at least": ">=",
+        "at most": "<=",
+        "greater than": ">",
+        "less than": "<",
+        "exactly": "=",
+        "equal to": "=",
+    }[" ".join(relation.lower().split())]
+    return MathIntent(
+        kind="probability",
+        school_op="dice_conditional_sum",
+        comparator=comparator,
+        combo_n=threshold,
+        combo_k=event,
+        operation="solve",
+    )
+
+
+def _binomial_intent(cleaned: str) -> MathIntent | None:
+    """A binomial probability with ``n``, ``k`` and ``p`` each given once; an empty
+    binomial intent when they are not."""
+    lower = cleaned.lower()
+    if not (
+        "binomial" in lower or ("n=" in lower.replace(" ", "") and "p=" in lower.replace(" ", ""))
+    ):
+        return None
+    empty = MathIntent(kind="probability", school_op="binomial", operation="solve")
+    matches = list(_BINOMIAL_PARAM.finditer(cleaned))
+    if len(matches) != 3 or {match.group(1).lower() for match in matches} != {"n", "k", "p"}:
+        return empty
+    try:
+        params = {
+            match.group(1).lower(): float(Fraction(match.group(2).replace(" ", "")))
+            for match in matches
+        }
+    except (ValueError, ZeroDivisionError, OverflowError):
+        return empty
+    n, k, p = params["n"], params["k"], params["p"]
+    if not n.is_integer() or not k.is_integer():
+        return empty
+    return MathIntent(
+        kind="probability",
+        school_op="binomial",
+        combo_n=int(n),
+        combo_k=int(k),
+        percent_base=p,
+        operation="solve",
+    )
+
+
+def _expected_value_intent(cleaned: str) -> MathIntent | None:
+    """An expected value: outcomes with their probabilities, or a plain list to average."""
+    lower = cleaned.lower()
+    if not ("expected value" in lower or "expected value of" in lower):
+        return None
+    if any(cue in lower for cue in ("probabilit", "weight", "p(", "p=")):
+        from app.modules.math.match.discrete import numeric_data_values
+
+        lists = list(_PROBABILITY_LIST.finditer(cleaned))
+        if len(lists) == 2:
+            values = numeric_data_values(lists[0].group(1))
+            probabilities = numeric_data_values(lists[1].group(1))
+            if values is not None and probabilities is not None:
+                return MathIntent(
+                    kind="probability",
+                    school_op="expected",
+                    stats_numbers=values,
+                    stats_numbers_b=probabilities,
+                    operation="solve",
+                )
+        # Retain the probability intent so the model can ask for a valid
+        # distribution instead of averaging every number in the sentence.
+        return MathIntent(kind="probability", school_op="expected", operation="solve")
+    from app.modules.math.match.discrete import numeric_data_values
+
+    nums = numeric_data_values(cleaned[lower.index("expected value") + len("expected value") :])
+    if nums is not None:
+        return MathIntent(
+            kind="probability",
+            school_op="expected",
+            stats_numbers=nums,
+            operation="solve",
+        )
+    return None
+
+
 def _extract_probability_intent(cleaned: str) -> MathIntent | None:
     extra = extract_probability_formulas(cleaned)
     if extra is not None:
@@ -242,81 +337,10 @@ def _extract_probability_intent(cleaned: str) -> MathIntent | None:
     bag = read(extract_bag_draws_intent, cleaned)
     if bag is not None:
         return bag
-    dice = _DICE_CONDITIONAL_SUM.fullmatch(cleaned)
-    if dice is not None:
-        relation, threshold_text, event_text = dice.groups()
-        threshold, event = int(threshold_text), int(event_text)
-        if 2 <= threshold <= 12 and 2 <= event <= 12:
-            comparator = {
-                "at least": ">=",
-                "at most": "<=",
-                "greater than": ">",
-                "less than": "<",
-                "exactly": "=",
-                "equal to": "=",
-            }[" ".join(relation.lower().split())]
-            return MathIntent(
-                kind="probability",
-                school_op="dice_conditional_sum",
-                comparator=comparator,
-                combo_n=threshold,
-                combo_k=event,
-                operation="solve",
-            )
-    lower = cleaned.lower()
-    if "binomial" in lower or ("n=" in lower.replace(" ", "") and "p=" in lower.replace(" ", "")):
-        empty = MathIntent(kind="probability", school_op="binomial", operation="solve")
-        matches = list(_BINOMIAL_PARAM.finditer(cleaned))
-        if len(matches) != 3 or {match.group(1).lower() for match in matches} != {"n", "k", "p"}:
-            return empty
-        try:
-            params = {
-                match.group(1).lower(): float(Fraction(match.group(2).replace(" ", "")))
-                for match in matches
-            }
-        except (ValueError, ZeroDivisionError, OverflowError):
-            return empty
-        n, k, p = params["n"], params["k"], params["p"]
-        if n is not None and k is not None and p is not None:
-            if not n.is_integer() or not k.is_integer():
-                return empty
-            return MathIntent(
-                kind="probability",
-                school_op="binomial",
-                combo_n=int(n),
-                combo_k=int(k),
-                percent_base=p,
-                operation="solve",
-            )
-    if "expected value" in lower or "expected value of" in lower:
-        if any(cue in lower for cue in ("probabilit", "weight", "p(", "p=")):
-            from app.modules.math.match.discrete import numeric_data_values
-
-            lists = list(_PROBABILITY_LIST.finditer(cleaned))
-            if len(lists) == 2:
-                values = numeric_data_values(lists[0].group(1))
-                probabilities = numeric_data_values(lists[1].group(1))
-                if values is not None and probabilities is not None:
-                    return MathIntent(
-                        kind="probability",
-                        school_op="expected",
-                        stats_numbers=values,
-                        stats_numbers_b=probabilities,
-                        operation="solve",
-                    )
-            # Retain the probability intent so the model can ask for a valid
-            # distribution instead of averaging every number in the sentence.
-            return MathIntent(kind="probability", school_op="expected", operation="solve")
-        from app.modules.math.match.discrete import numeric_data_values
-
-        nums = numeric_data_values(cleaned[lower.index("expected value") + len("expected value") :])
-        if nums is not None:
-            return MathIntent(
-                kind="probability",
-                school_op="expected",
-                stats_numbers=nums,
-                operation="solve",
-            )
+    for reader in (_dice_conditional_sum_intent, _binomial_intent, _expected_value_intent):
+        intent = reader(cleaned)
+        if intent is not None:
+            return intent
     return None
 
 
@@ -359,6 +383,102 @@ def _binomial_trials_block(intent: MathIntent, lines: list[str]) -> VerifiedMath
     return replace(finish_with_answer(lines, answer), worked_reply=direct)
 
 
+def _dice_conditional_sum_block(
+    comparator: str, threshold: int, event_sum: int, lines: list[str]
+) -> VerifiedMathBlock | None:
+    """Two dice: the outcomes meeting the condition, those with the asked sum, and their
+    ratio; None when no outcome meets the condition."""
+    compare = {
+        "<": lambda total: total < threshold,
+        "<=": lambda total: total <= threshold,
+        "=": lambda total: total == threshold,
+        ">=": lambda total: total >= threshold,
+        ">": lambda total: total > threshold,
+    }[comparator]
+    sample = [
+        (first, second)
+        for first in range(1, 7)
+        for second in range(1, 7)
+        if compare(first + second)
+    ]
+    favorable = [pair for pair in sample if sum(pair) == event_sum]
+    if not sample:
+        return None
+    probability = Fraction(len(favorable), len(sample))
+    comparator_latex = {"<": "<", "<=": r"\le", "=": "=", ">=": r"\ge", ">": ">"}[comparator]
+    answer = (
+        str(probability.numerator)
+        if probability.denominator == 1
+        else rf"\frac{{{probability.numerator}}}{{{probability.denominator}}}"
+    )
+    observed_ratio = rf"\frac{{{len(favorable)}}}{{{len(sample)}}}"
+    probability_working = (
+        observed_ratio if observed_ratio == answer else f"{observed_ratio}={answer}"
+    )
+    sample_text = "{" + ", ".join(f"({a}, {b})" for a, b in sample) + "}"
+    favorable_text = (
+        "{" + ", ".join(f"({a}, {b})" for a, b in favorable) + "}" if favorable else "∅"
+    )
+    lines.extend(
+        (
+            f"Conditional sample space: {sample_text}",
+            f"Favorable outcomes: {favorable_text}",
+            f"Probability: {len(favorable)}/{len(sample)} = {probability}",
+        )
+    )
+    event = rf"P(S={event_sum}\mid S {comparator_latex} {threshold})"
+    direct = render_workout(
+        Workout(
+            given=(math_line(f"S {comparator_latex} {threshold}", "two fair dice"),),
+            find=(math_line(event),),
+            formula=(
+                math_line(r"P(A \mid B) = \frac{n(A \cap B)}{n(B)}", "Equally likely outcomes"),
+            ),
+            substitution=(
+                math_line(
+                    sample_text,
+                    f"{len(sample)} outcomes with ${{S {comparator_latex} {threshold}}}$",
+                ),
+                math_line(favorable_text, f"those with $S = {event_sum}$"),
+                math_line(f"{event} = {probability_working}"),
+            ),
+        ),
+        answer,
+    )
+    return replace(finish_with_answer(lines, answer), direct_reply=direct)
+
+
+def _expected_value_block(
+    outcomes: list[float], probabilities: list[float] | None, lines: list[str]
+) -> VerifiedMathBlock:
+    """``E[X]``, after the probabilities are checked to be one per outcome, each in
+    ``[0, 1]``, summing to 1."""
+    if probabilities is not None:
+        if len(probabilities) != len(outcomes):
+            message = (
+                "Expected value needs one probability for each outcome "
+                f"({len(outcomes)} outcomes versus {len(probabilities)} "
+                "probabilities)."
+            )
+            lines.append(message)
+            return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
+        if any(probability < 0 or probability > 1 for probability in probabilities):
+            message = "Every probability must be between 0 and 1."
+            lines.append(message)
+            return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
+        total = sum(probabilities)
+        if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=1e-9):
+            message = (
+                f"These probabilities sum to {total:g}, not 1, so they do not form "
+                "a valid probability distribution."
+            )
+            lines.append(message)
+            return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
+    answer = math_school.expected_value(outcomes, probabilities)
+    lines.append(f"E[X] = {answer}")
+    return finish_with_answer(lines, answer)
+
+
 def _verified_block_probability(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -376,66 +496,7 @@ def _verified_block_probability(
         and intent.combo_n is not None
         and intent.combo_k is not None
     ):
-        compare = {
-            "<": lambda total: total < intent.combo_n,
-            "<=": lambda total: total <= intent.combo_n,
-            "=": lambda total: total == intent.combo_n,
-            ">=": lambda total: total >= intent.combo_n,
-            ">": lambda total: total > intent.combo_n,
-        }[intent.comparator]
-        sample = [
-            (first, second)
-            for first in range(1, 7)
-            for second in range(1, 7)
-            if compare(first + second)
-        ]
-        favorable = [pair for pair in sample if sum(pair) == intent.combo_k]
-        if not sample:
-            return None
-        probability = Fraction(len(favorable), len(sample))
-        comparator_latex = {"<": "<", "<=": r"\le", "=": "=", ">=": r"\ge", ">": ">"}[
-            intent.comparator
-        ]
-        answer = (
-            str(probability.numerator)
-            if probability.denominator == 1
-            else rf"\frac{{{probability.numerator}}}{{{probability.denominator}}}"
-        )
-        observed_ratio = rf"\frac{{{len(favorable)}}}{{{len(sample)}}}"
-        probability_working = (
-            observed_ratio if observed_ratio == answer else f"{observed_ratio}={answer}"
-        )
-        sample_text = "{" + ", ".join(f"({a}, {b})" for a, b in sample) + "}"
-        favorable_text = (
-            "{" + ", ".join(f"({a}, {b})" for a, b in favorable) + "}" if favorable else "∅"
-        )
-        lines.extend(
-            (
-                f"Conditional sample space: {sample_text}",
-                f"Favorable outcomes: {favorable_text}",
-                f"Probability: {len(favorable)}/{len(sample)} = {probability}",
-            )
-        )
-        event = rf"P(S={intent.combo_k}\mid S {comparator_latex} {intent.combo_n})"
-        direct = render_workout(
-            Workout(
-                given=(math_line(f"S {comparator_latex} {intent.combo_n}", "two fair dice"),),
-                find=(math_line(event),),
-                formula=(
-                    math_line(r"P(A \mid B) = \frac{n(A \cap B)}{n(B)}", "Equally likely outcomes"),
-                ),
-                substitution=(
-                    math_line(
-                        sample_text,
-                        f"{len(sample)} outcomes with ${{S {comparator_latex} {intent.combo_n}}}$",
-                    ),
-                    math_line(favorable_text, f"those with $S = {intent.combo_k}$"),
-                    math_line(f"{event} = {probability_working}"),
-                ),
-            ),
-            answer,
-        )
-        return replace(finish_with_answer(lines, answer), direct_reply=direct)
+        return _dice_conditional_sum_block(intent.comparator, intent.combo_n, intent.combo_k, lines)
     if (
         intent.school_op == "binomial_trials"
         and intent.combo_n is not None
@@ -459,29 +520,5 @@ def _verified_block_probability(
         lines.append(f"P(X={intent.combo_k}) = {answer}")
         return finish_with_answer(lines, answer)
     if intent.school_op == "expected" and intent.stats_numbers:
-        probabilities = intent.stats_numbers_b
-        if probabilities is not None:
-            if len(probabilities) != len(intent.stats_numbers):
-                message = (
-                    "Expected value needs one probability for each outcome "
-                    f"({len(intent.stats_numbers)} outcomes versus {len(probabilities)} "
-                    "probabilities)."
-                )
-                lines.append(message)
-                return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
-            if any(probability < 0 or probability > 1 for probability in probabilities):
-                message = "Every probability must be between 0 and 1."
-                lines.append(message)
-                return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
-            total = sum(probabilities)
-            if not math.isclose(total, 1.0, rel_tol=0.0, abs_tol=1e-9):
-                message = (
-                    f"These probabilities sum to {total:g}, not 1, so they do not form "
-                    "a valid probability distribution."
-                )
-                lines.append(message)
-                return VerifiedMathBlock(text="\n".join(lines), direct_reply=message)
-        answer = math_school.expected_value(intent.stats_numbers, probabilities)
-        lines.append(f"E[X] = {answer}")
-        return finish_with_answer(lines, answer)
+        return _expected_value_block(intent.stats_numbers, intent.stats_numbers_b, lines)
     return probability_formula_block(intent, lines)

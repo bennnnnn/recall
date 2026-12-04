@@ -61,6 +61,20 @@ def test_salvage_counts_every_op_it_could_not_keep() -> None:
     assert "dropped" not in MemoryFactUpdateResult.model_json_schema()["properties"]
 
 
+def test_salvage_drops_an_op_whose_date_runs_past_the_calendar() -> None:
+    # "Monday, December 31, 9999" pushes a weekday past year 9999: OverflowError in a validator.
+    late = {"op": "add", "text": "Back on Monday, December 31, 9999", "quote": "back monday"}
+    result = MemoryFactUpdateResult.salvage_partial(
+        {
+            "ops": [
+                {"op": "add", "text": "User likes tea", "confidence": 0.9},
+                late | {"confidence": 0.9},
+            ]
+        }
+    )
+    assert result is not None and len(result.ops) == 1 and result.dropped == 1
+
+
 @pytest.mark.asyncio
 async def test_an_edit_whose_ops_were_all_dropped_says_nothing_changed() -> None:
     # The model said it added the goal, but its op did not validate.

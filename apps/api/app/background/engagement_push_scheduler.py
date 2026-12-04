@@ -105,12 +105,7 @@ async def _prune_and_queue(redis: Redis, result: push_notifications.PushSendResu
     if not result.invalid_tokens:
         return
     async with SessionLocal() as session:
-        for expo_token in result.invalid_tokens:
-            try:
-                await push_repo.delete_by_token(session, expo_token)
-                logger.info("Pruned invalid push token=%s", expo_token[:20])
-            except Exception:
-                logger.warning("Failed to prune push token", exc_info=True)
+        await push_notifications.prune_invalid_tokens(session, result.invalid_tokens)
 
 
 async def _record(reached: dict[UUID, engagement.EngagementPush]) -> int:

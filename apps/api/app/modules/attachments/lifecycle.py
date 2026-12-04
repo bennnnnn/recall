@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import SessionLocal
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, get_redis_client
 from app.gateways.storage_gateway import get_storage_gateway
 from app.modules.attachments import repository as attachments_repo
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
@@ -110,7 +110,7 @@ async def retry_pending_storage_deletes(settings: Settings) -> int:
                 PENDING_STORAGE_DELETE_KEY, "-inf", now, start=0, num=_PENDING_PAGE
             ),
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Pending storage-delete retry skipped", exc_info=True)
         return 0
     if not keys:
@@ -123,7 +123,7 @@ async def retry_pending_storage_deletes(settings: Settings) -> int:
             await redis.hdel(_PENDING_ATTEMPTS_KEY, *succeeded)
         for key in still_failed:
             await _back_off_pending(redis, key, now)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Could not update pending storage deletes", exc_info=True)
     return len(succeeded)
 

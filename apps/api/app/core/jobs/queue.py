@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from app.core import sentry
 from app.core.config import Settings, get_settings
+from app.core.redis import redis_failure_level
 from app.core.spend_counter import Spender, current_spender, spending_for
 
 logger = logging.getLogger("app.core.jobs")
@@ -253,8 +254,8 @@ async def trim_jobs_stream(redis: Redis) -> None:
         floor = await trim_floor(redis)
         if floor:
             await redis.xtrim(JOBS_STREAM, minid=floor, approximate=True)
-    except Exception:
-        logger.debug("jobs stream trim skipped", exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "jobs stream trim skipped", exc_info=True)
 
 
 async def _dispatch(settings: Settings, fields: dict[str, Any]) -> None:
