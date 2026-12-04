@@ -54,4 +54,19 @@ def test_a_system_read_with_a_word_in_a_side_falls_back_to_the_named_lines() -> 
         "graph it", ["where do y = 2x + 1 and y = -x + 4 intersect"]
     )
     assert not skip
-    assert content == "graph 2x + 1 and -x + 4"
+    # The second line runs into "intersect" and is no curve, as on main: one line, never
+    # the (2x + 1)/(d·o) the system reader made.
+    assert content == "graph 2x + 1"
+
+
+@pytest.mark.parametrize(
+    ("prior", "drawn"),
+    [
+        ("integrate y = x squared plus one", "graph x^2 + 1"),
+        ("what is the derivative of f(x) = x squared", "graph x^2"),
+    ],
+)
+def test_maths_words_stay_in_the_named_line(prior: str, drawn: str) -> None:
+    """Spoken maths is the line itself, never cut as prose (review of #2802)."""
+    content, _ = resolve_graph_followup("graph it", [prior])
+    assert content == drawn

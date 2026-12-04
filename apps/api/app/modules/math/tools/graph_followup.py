@@ -92,16 +92,6 @@ def _function_of_x(expr: str) -> bool:
     return not declined and {str(symbol) for symbol in parsed.free_symbols} <= {"x"}
 
 
-def _without_trailing_words(expr: str) -> str:
-    """``expr`` less the prose after it: "-x + 4 intersect" is -x + 4."""
-    from app.modules.math.match.letter_runs import has_unknown_english_run
-
-    words = expr.split()
-    while words and words[-1].isalpha() and has_unknown_english_run(words[-1]):
-        words.pop()
-    return " ".join(words)
-
-
 def _named_functions(text: str) -> list[str]:
     """The curves a sentence names: ``slope of y = 3x + 2 and y = 2x + 3``."""
     found: list[str] = []
@@ -114,7 +104,7 @@ def _named_functions(text: str) -> list[str]:
         before = clause[: match.start()].translate(_MINUSES).rstrip()
         if before and before[-1] in _TERM_END:
             continue
-        expr = _without_trailing_words(match.group(1).strip().rstrip("."))
+        expr = match.group(1).strip().rstrip(".")
         if expr and _function_of_x(expr) and expr not in found:
             found.append(expr)
     return found
