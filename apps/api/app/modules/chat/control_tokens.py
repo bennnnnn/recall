@@ -173,7 +173,9 @@ async def until_control_run(
     text, sent = "", 0
     async for token in tokens:
         text += token
-        start = max(0, len(text) - len(token) - 200)
+        # From the text still held: a turn end waiting for its line stays in reach however
+        # long the line runs (review of #2789).
+        start = max(0, min(sent, len(text) - len(token)) - 200)
         stop, wait = _stops(text, start, unasked=unasked, roles=roles)
         if stop is not None:
             # The reply's words before a turn end in this piece are the reply's (review of

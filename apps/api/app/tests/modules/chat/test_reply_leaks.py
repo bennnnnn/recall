@@ -214,6 +214,9 @@ def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
         # The line ends with the backtick unclosed, or the stream ends there.
         ["Press Ctrl+` to open it.", "<|im_end|>", " Wait notes\nmore"],
         ["Press Ctrl+` to open it.", "<|im_end|>", " Wait notes"],
+        # A line that runs on long past the turn end still ends at it.
+        ["Press Ctrl+` to open it.", "<|im_end|>", *[" Wait notes about it"] * 15],
+        ["Press Ctrl+` to open it.", "<|im_end|>", *[" Wait notes about it"] * 15, "\nmore"],
     ],
 )
 async def test_a_stray_backtick_is_no_code_to_the_stream(parts: list[str]) -> None:
