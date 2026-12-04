@@ -358,6 +358,28 @@ export async function subscriptionManagementUrl(): Promise<string | null> {
 }
 
 /**
+ * Opens RevenueCat's Customer Center over the app: the subscription's own page (cancel,
+ * change period, restore, ask for a refund), set up in the RevenueCat dashboard. Resolves
+ * false when it cannot open (no store in this build, as in Expo Go, RevenueCat UI missing,
+ * or it failed): the caller opens the store's page instead (`subscriptionManagementUrl`).
+ */
+export async function presentCustomerCenter(): Promise<boolean> {
+  const mod = await loadPurchases();
+  if (!mod) return false;
+  try {
+    // RevenueCat UI does not check that the store is set up: before `configurePurchases` has
+    // run (a launch offline), the native Customer Center would crash the app. The store page then.
+    if (!(await mod.default.isConfigured())) return false;
+    const { default: RevenueCatUI } = await import("react-native-purchases-ui");
+    await RevenueCatUI.presentCustomerCenter();
+    return true;
+  } catch (error) {
+    reportFailure("store", error);
+    return false;
+  }
+}
+
+/**
  * Restore store purchases; resolves with the plan they grant. A restore also lets go of a
  * held purchase: it is the user's way to check again after a payment that never came.
  */

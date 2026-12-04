@@ -441,15 +441,21 @@ the app shows the store's localized price from the RevenueCat offering.
    RevenueCat's name for it.
 5. **RevenueCat → Offerings** — the current offering holds the standard
    **`$rc_monthly`** and **`$rc_annual`** packages, each with its store products.
-6. **RevenueCat → Project settings** — keep restore behavior **Transfer to new
+   The app draws its own plans page from them; it shows no RevenueCat Paywall.
+6. **RevenueCat → Customer Center** — set it up (its screens, the cancel survey, the
+   refund and change-plan options). Settings → Manage subscription opens it for a Pro
+   user (`purchases.presentCustomerCenter`, `react-native-purchases-ui`); where it
+   cannot open (Expo Go, a build with no store key, or it fails) the store's own
+   subscriptions page opens instead.
+7. **RevenueCat → Project settings** — keep restore behavior **Transfer to new
    App User ID** (the default). Two accounts on one Apple ID: the account that
    restores gets the plan and the other drops to Free on the TRANSFER webhook.
-7. **Webhook** — the URL and auth from §4. The server re-reads the subscriber on
+8. **Webhook** — the URL and auth from §4. The server re-reads the subscriber on
    every event that can change access; BILLING_ISSUE (grace period),
    SUBSCRIPTION_PAUSED and auto-renew-off CANCELLATION keep access until
    EXPIRATION. The worker re-checks every paid row hourly
    (`BILLING_RECONCILE_INTERVAL_SECONDS`).
-8. **Deploy order** — migrate (`0135_one_paid_plan` moves any `plus` row to
+9. **Deploy order** — migrate (`0135_one_paid_plan` moves any `plus` row to
    `pro` and narrows `ck_users_plan` to `free` and `pro`), deploy the API, then
    ship the app build with the new offering.
 

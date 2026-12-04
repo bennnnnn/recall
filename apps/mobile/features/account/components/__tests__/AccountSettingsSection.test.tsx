@@ -31,13 +31,17 @@ jest.mock("@/features/billing/components/UpgradeSheet", () => ({
 }));
 
 const mockManagementUrl = jest.fn(async (): Promise<string | null> => null);
+// Customer Center cannot open by default (Expo Go, no store): the store's page opens instead.
+const mockPresentCustomerCenter = jest.fn(async (): Promise<boolean> => false);
 jest.mock("@/features/billing/model/purchases", () => ({
+  presentCustomerCenter: () => mockPresentCustomerCenter(),
   subscriptionManagementUrl: () => mockManagementUrl(),
 }));
 
 const PAID = ["all_models", "image_generation", "speech_transcription", "speech_tts"];
 
 beforeEach(() => {
+  mockPresentCustomerCenter.mockClear();
   mockUpgradeVisible = false;
   mockStorage = null;
 });
@@ -78,6 +82,18 @@ it.each([
   await fireEvent.press(screen.getByText("settings.manage_subscription"));
   await act(async () => {});
   expect(openURL).toHaveBeenCalledWith(opened);
+  openURL.mockRestore();
+});
+
+it("Manage subscription opens RevenueCat's Customer Center, and no store page beside it", async () => {
+  const openURL = jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+  mockPresentCustomerCenter.mockResolvedValueOnce(true);
+  mockUser = { email: "a@b.c", plan: "pro", features: [...PAID] };
+  const screen = await render(<AccountSettingsSection />);
+  await fireEvent.press(screen.getByText("settings.manage_subscription"));
+  await act(async () => {});
+  expect(mockPresentCustomerCenter).toHaveBeenCalledTimes(1);
+  expect(openURL).not.toHaveBeenCalled();
   openURL.mockRestore();
 });
 

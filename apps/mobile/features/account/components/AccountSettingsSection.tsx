@@ -21,10 +21,14 @@ function platformSubscriptionsUrl(): string {
     : "https://play.google.com/store/account/subscriptions";
 }
 
-/** Opens the page of the store that billed the subscription (RevenueCat's `managementURL`: a
+/** Opens RevenueCat's Customer Center. Where it cannot open (Expo Go, no store set up, or it
+ * failed), the page of the store that billed the subscription (RevenueCat's `managementURL`: a
  * plan bought on Android is managed in Google Play, even from an iPhone), else this platform's. */
 async function openSubscriptionManagement(): Promise<void> {
-  const { subscriptionManagementUrl } = await import("@/features/billing/model/purchases");
+  const { presentCustomerCenter, subscriptionManagementUrl } = await import(
+    "@/features/billing/model/purchases"
+  );
+  if (await presentCustomerCenter()) return;
   await Linking.openURL((await subscriptionManagementUrl()) ?? platformSubscriptionsUrl());
 }
 
@@ -32,7 +36,7 @@ async function openSubscriptionManagement(): Promise<void> {
  * Email, plan, the Usage page, and Storage: what the Library keeps of the plan's total,
  * opening Library, where files are deleted. Free opens the plans page (which also restores a
  * purchase); the paid plan shows its name and has its own row to manage the subscription
- * in the store.
+ * (RevenueCat's Customer Center, else the store's page).
  */
 export function AccountSettingsSection() {
   const { user } = useAuth();
