@@ -30,6 +30,7 @@ from app.core.readings import LIVE_READ
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
+from app.modules.chat.practice_asked_for import poses_its_own_problem
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.solving import SubjectName, VerifiedPhysicsBlock, VerifiedSolveBlock
 from app.services.subjects.registry import SubjectFigure, subject_adapter
@@ -62,6 +63,8 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
+# What the read calls a message about the last reply's card: an answer to it, a why.
+_ABOUT_THE_CARD = frozenset({"answer", "explain"})
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -169,7 +172,10 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         return None
     line = ctx.user_message_content or ""
     recent = list(ctx.recent_messages or [])
-    task = _draw(settings, ctx.live_read, line, recent, solved_by, graphs_only=graphs_only)
+    # A message that poses a problem of its own is no answer to the last reply's card, even
+    # when the read takes it for practice (review of #2791): its picture is its own.
+    own = poses_its_own_problem(ctx, answering=True)
+    task = _draw(settings, ctx.live_read, line, recent, solved_by, graphs_only=graphs_only, own=own)
     return asyncio.create_task(task)
 
 
@@ -195,18 +201,22 @@ def solve_graphed(verified: VerifiedSolveBlock | None) -> bool:
 
 
 def _figure_wanted(
-    read: asyncio.Task[TurnDecision | None], *, teaching: bool = True
+    read: asyncio.Task[TurnDecision | None], *, teaching: bool = True, own: bool = False
 ) -> _Wanted | None:
     """The subject whose figure the turn gets, and how: "asked", a maths question asking
     to see a graph or a diagram, or a chemistry one asking to see a molecule; "teach", a
     maths or chemistry question asking to see nothing, which gets a figure only if one
     helps teach it, and only with ``teaching`` (``teaching_figures_enabled``): off, a
-    maths shape left to the figure was drawn by no one (review)."""
+    maths shape left to the figure was drawn by no one (review). ``own``: the message poses
+    a problem of its own (``practice_asked_for.poses_its_own_problem``)."""
     decision = settled_result(read)
     subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
     # A practice problem is the student's to picture: the earlier problem's figure, drawn
-    # under it, showed the old values (``practice_offer``).
-    if decision is None or subject is None or decision.follow == "practice":
+    # under it, showed the old values (``practice_offer``). A message that poses a problem of
+    # its own the read took for practice is that problem, and gets its picture (review of
+    # #2791: "A block slides 5.0 m down a 30° slope ... draw it" read as practice).
+    practice = decision is not None and decision.follow == "practice" and not own
+    if decision is None or subject is None or practice:
         return None
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
@@ -247,10 +257,11 @@ async def _draw(
     solved_by: SubjectName | None = None,
     *,
     graphs_only: bool = False,
+    own: bool = False,
 ) -> str | None:
     # Waited on, never awaited: the reply may cancel the read when it stops waiting for it.
     await asyncio.wait([read])
-    wanted = _figure_wanted(read, teaching=settings.teaching_figures_enabled)
+    wanted = _figure_wanted(read, teaching=settings.teaching_figures_enabled, own=own)
     figure = _figure(wanted[0]) if wanted is not None else None
     # A solved turn gets only its own subject's figure, never another's over its solve; one
     # whose solve drew its picture, only a picture asked for (``attach_figure`` adds the kinds
@@ -259,7 +270,7 @@ async def _draw(
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
         return None
-    if _about_a_practice_card(read.result(), recent):
+    if _about_a_practice_card(read.result(), recent, own=own):
         return None
     topic = await _topic(settings, read, line, recent)
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
@@ -281,13 +292,19 @@ async def _draw(
     return fence
 
 
-def _about_a_practice_card(decision: TurnDecision | None, recent: Sequence[Any]) -> bool:
+def _about_a_practice_card(
+    decision: TurnDecision | None, recent: Sequence[Any], *, own: bool = False
+) -> bool:
     """The message follows a reply that set a practice card (an answer to it, a question
     about it): the problem is the card's, which the figure never reads, so the user's own
     earlier problem was drawn beside it ("i got 3.28 s, 13.16 m and 62.7 m" under a 40°
     kick got the 35° launch of three turns before; STEM round, 2026-12-03). A new problem
-    after the card (follow none) is its own picture."""
+    after the card (follow none, or ``own``: one that poses a problem of its own) is its own
+    picture; an answer to the card or a question about it never is, its numbers being the
+    card's ("i got 3.28 s, 13.16 m and 62.7 m" reads as an exercise)."""
     if decision is None or decision.follow in (None, "none"):
+        return False
+    if own and decision.follow not in _ABOUT_THE_CARD:
         return False
     last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
     content = getattr(last, "content", None)
@@ -484,7 +501,8 @@ async def attach_figure(state: FinalizeState) -> str:
     if task is None:
         return state.text
     read, teaching = ctx.live_read, state.settings.teaching_figures_enabled
-    wanted = _figure_wanted(read, teaching=teaching) if read is not None else None
+    own = poses_its_own_problem(ctx, answering=True)
+    wanted = _figure_wanted(read, teaching=teaching, own=own) if read is not None else None
     # No read, or one that has not said the message is a maths or chemistry question (or
     # said it is not): an everyday reply waits for nothing (it waited 1.75 s).
     figure = _figure(wanted[0]) if wanted is not None else None

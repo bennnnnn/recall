@@ -937,8 +937,22 @@ async def test_a_message_about_a_practice_card_gets_no_earlier_problem_s_picture
     assert figure.asked == []
 
 
-async def test_a_new_problem_after_a_practice_card_gets_its_picture(figure: _Figure) -> None:
-    question = "A 2 kg box is pulled along a floor by a 10 N rope. Find its acceleration."
+@pytest.mark.parametrize(
+    ("question", "picture", "follow"),
+    [
+        ("A 2 kg box is pulled along a floor by a 10 N rope. Find its acceleration.",
+         "none", "none"),
+        # Review of #2791: a new problem the read took for practice, or for a change of the
+        # card's, asking to see its picture: it poses a problem of its own.
+        ("A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
+         "acceleration and draw it.", "diagram", "practice"),
+        ("A ball is launched at 15 m/s at 50° above level ground. Find its range and draw "
+         "its path.", "diagram", "change"),
+    ],
+)  # fmt: skip
+async def test_a_new_problem_after_a_practice_card_gets_its_picture(
+    figure: _Figure, question: str, picture: str, follow: str
+) -> None:
     recent = [
         SimpleNamespace(role="user", content="yes"),
         SimpleNamespace(role="assistant", content=_KICK_CARD),
@@ -946,9 +960,9 @@ async def test_a_new_problem_after_a_practice_card_gets_its_picture(figure: _Fig
     ]
     ctx = _ctx(
         question,
-        live_read=_read(subject="physics", picture="none", follow="none"),
+        live_read=_read(subject="physics", picture=picture, follow=follow),
         recent_messages=recent,
     )
     ctx.figure = figure_turn.start_figure(_settings(), ctx)
     text = await figure_turn.attach_figure(_state(ctx, "Reply."))
-    assert text.endswith(_FENCE + "\n") and figure.asked == [(question, [])]
+    assert text.endswith(_FENCE + "\n") and [asked for asked, _ in figure.asked] == [question]
