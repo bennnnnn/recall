@@ -30,12 +30,21 @@ _HELD = re.compile(
 _IN_AIR = re.compile(r"\b(?:air|balloons?|helium|airships?|blimps?)\b", re.IGNORECASE)
 # "No, it sinks." after the body's own question.
 _IT_SINKS = re.compile(r"\bit\s+(?:sinks|sank)\b", re.IGNORECASE)
-# One clause: what a sink or float word in it is said of.
-_CLAUSE = re.compile(r"[.?!;,]|\b(?:but|when|while|whereas|and|so|though|although)\b", re.I)
+# A sentence, and in it one clause: what a sink or float word is said of. A line break ends
+# one too: the earlier turns of a follow-up are joined by it.
+_SENTENCE = re.compile(r"[^.?!\n]+[.?!]?")
+_CLAUSE = re.compile(r"[;,:]|\b(?:but|when|while|whereas|and|so|though|although)\b", re.I)
+# A yes/no question only asks whether it floats: "Will the block float in water?"
+_YES_NO = re.compile(
+    r"^\W*(?:will|would|does|do|did|can|could|is|are|was|were|should|might|may)\b", re.I
+)
 _SINK_WORD = re.compile(r"\b(?:sinks?|sank|sinking|sunk)\b", re.IGNORECASE)
 _FLOAT_WORD = re.compile(rf"\b{_FLOAT}\b", re.IGNORECASE)
-# A word said not to happen: "doesn't sink", "without sinking", "can't a steel block float".
-_NEGATED = re.compile(r"(?:\bnot|n't|\bnever|\bwithout|\bcannot)\W+(?:\w+\W+){0,4}$", re.IGNORECASE)
+# A word said not to happen: "doesn't sink", "without sinking", "can't a steel block float",
+# a curly apostrophe too.
+_NEGATED = re.compile(
+    r"(?:\bnot|n['\u2019]t|\bnever|\bwithout|\bcannot)\W+(?:\w+\W+){0,4}$", re.IGNORECASE
+)
 FLOATING_FORCES = frozenset({"weight", "upthrust"})
 
 
@@ -49,22 +58,26 @@ def _said(pattern: re.Pattern[str], clause: str) -> bool | None:
 
 
 def _floats(question: str, body: str) -> bool:
-    """The words say this body floats: "the floating ship", "a steel ship floats", never that
-    it sinks or cannot float, each read in the clause that names it: a bolt that sinks beside
-    it is another body, and "float and not sink", "float without sinking" or "why doesn't the
-    ship sink?" say it floats (review of #2782)."""
-    name = rf"{re.escape(body.strip().lower())}(?:e?s)?"
+    """The words say this body floats, in a clause that names it: "the floating ship", "a
+    steel ship floats", "why doesn't the ship sink?", never that it sinks or cannot float. A
+    body another clause says floats or sinks is another body ("The cork floats. Draw the
+    forces on the ship."), and a yes/no question only asks ("Will the block float in water?"
+    is the block that sinks; review of #2820)."""
+    name = rf"\b{re.escape(body.strip().lower())}(?:e?s)?\b"
     if _IT_SINKS.search(question):
         return False  # "Does the steel bolt float? No, it sinks."
-    for clause in _CLAUSE.split(question):
-        if re.search(rf"\b{name}\b", clause, re.IGNORECASE) is None:
+    floats = False
+    for sentence in _SENTENCE.findall(question):
+        if _YES_NO.match(sentence):
             continue
-        if _said(_SINK_WORD, clause) is True or _said(_FLOAT_WORD, clause) is False:
-            return False
-    # "the floating ship", or the body then its own verb ("a wooden block of mass 2 kg
-    # floats"); never "a cork floats but a stone".
-    near = rf"\bfloating\s+(?:\w+\s+)?{name}\b|\b{name}\b(?:\W+\w+){{0,6}}?\W+{_FLOAT}\b"
-    return re.search(near, question, re.IGNORECASE) is not None
+        for clause in _CLAUSE.split(sentence):
+            if re.search(name, clause, re.IGNORECASE) is None:
+                continue
+            sinks, afloat = _said(_SINK_WORD, clause), _said(_FLOAT_WORD, clause)
+            if sinks is True or afloat is False:
+                return False
+            floats = floats or afloat is True or sinks is False
+    return floats
 
 
 def floating_picture(question: str, body: str) -> SimulationBlockSpec | None:

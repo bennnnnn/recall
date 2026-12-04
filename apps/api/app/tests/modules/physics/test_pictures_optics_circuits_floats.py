@@ -303,3 +303,62 @@ def test_a_resistor_in_series_with_a_parallel_pair_is_drawn_so() -> None:
     assert spec["type"] == "circuit"
     # Never three in series.
     assert _drawn(question, [], {**block, "arrangement": "series"}) == []
+
+
+def test_a_circuit_drops_a_value_it_would_leave_out() -> None:
+    """Review of #2820: the guard alone refuses the 8 Ω the network leaves out."""
+    statement = (
+        "A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Find the current."
+    )
+    (spec,) = _drawn(f"{statement} Draw the circuit.", [], _SERIES)
+    assert spec["type"] == "circuit"
+    swapped = f"{statement} What if the 4 Ω were replaced by an 8 Ω resistor? Draw the circuit."
+    assert _drawn(swapped, [], _SERIES) == []
+
+
+def test_a_total_resistance_reading_draws_the_stated_supply_s_circuit() -> None:
+    """Review of #2820: the readers read only the total resistance, which carries no V."""
+    question = (
+        "Resistors of 2 Ω and 4 Ω are in parallel across a 12 V battery. (a) Find the total "
+        "resistance. (b) Find the current in each resistor. Draw the circuit."
+    )
+    block = {"kind": "circuit", "arrangement": "parallel", "supply": "12 V",
+             "resistors": ["2 Ω", "4 Ω"]}  # fmt: skip
+    (spec,) = _drawn(question, [], block)
+    assert spec["type"] == "circuit"
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier", "body"),
+    [
+        # Review of #2820: a yes/no question only asks whether it floats.
+        ("A block of mass 5 kg has a volume of 0.002 m³. Will the block float in water? Draw "
+         "the forces on the block.", [], "block"),
+        ("Does a steel block float in water? Draw the forces on the block.", [], "block"),
+        # Another body floats.
+        ("The ship weighs 5000 N. The cork floats. Draw the forces on the ship.", [], "ship"),
+        ("The stone and the cork: which one floats? Draw the forces on the stone.", [], "stone"),
+        # A curly apostrophe, as a phone sends it.
+        ("Why doesn’t a steel block float? Draw the forces on the block.", [], "block"),
+    ],
+)  # fmt: skip
+def test_a_body_not_said_to_float_draws_nothing(
+    question: str, earlier: list[str], body: str
+) -> None:
+    block = {"kind": "forces", "body": body, "forces": ["weight", "upthrust"]}
+    assert _drawn(question, earlier, block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier"),
+    [
+        ("Why doesn't the ship sink? Draw the forces on the ship.", []),
+        # An earlier turn typed without punctuation ends at its line.
+        ("can you draw the forces on the floating ship",
+         ["why does a steel ship float when a steel bolt sinks"]),
+    ],
+)  # fmt: skip
+def test_a_ship_said_not_to_sink_floats(question: str, earlier: list[str]) -> None:
+    block = {"kind": "forces", "body": "ship", "forces": ["weight", "upthrust"]}
+    (spec,) = _drawn(question, earlier, block)
+    assert sorted(vector["label"] for vector in spec["vectors"]) == ["U", "mg"]

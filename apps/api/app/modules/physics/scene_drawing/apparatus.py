@@ -35,7 +35,7 @@ from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
 from app.modules.physics.scene_drawing.setup import setup_readings
-from app.modules.physics.scene_drawing.values import Stated
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import (
     OpticsArrow,
     OpticsRay,
@@ -111,13 +111,8 @@ def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlock
     return []
 
 
-def _kind(sample: str) -> str | None:
-    read = read_givens(f"1 {sample}", PHYSICS_UNITS)
-    return read[0].dimension if read else None
-
-
 # The kinds of value a circuit's network carries: its resistances and its supply's voltage.
-_CIRCUIT_KINDS = frozenset(kind for kind in (_kind("Ω"), _kind("V")) if kind is not None)
+_CIRCUIT_KINDS = frozenset(kind for kind in (dimension_of("Ω"), dimension_of("V")) if kind)
 
 
 def _quantity(written: str, sample: str) -> Given | None:
@@ -166,14 +161,13 @@ def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
 
 def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
     """Each resistance and voltage ``stated`` holds is one of ``named``."""
-    kinds = {given.dimension for given in named} | _CIRCUIT_KINDS
     return all(
         any(
             one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
             for given in named
         )
         for one in stated.left
-        if one.dimension in kinds
+        if one.dimension in _CIRCUIT_KINDS
     )
 
 
@@ -197,9 +191,13 @@ def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | Non
         math.isclose(a, b, rel_tol=1e-9) for a, b in zip(read, ohms, strict=True)
     ):
         return False
-    if supply is None:
-        return reading.physics_op is not None and reading.physics_op.endswith("_resistance")
-    return "V" in params and math.isclose(params["V"], _si(supply), rel_tol=1e-9)
+    resistance = reading.physics_op is not None and reading.physics_op.endswith("_resistance")
+    if supply is None or "V" not in params:
+        # A total resistance's reading carries no supply: the block's, stated in the words
+        # (``_circuit``), labels the battery ("(a) Find the total resistance. (b) Find the
+        # current in each resistor."; review of #2820).
+        return resistance
+    return math.isclose(params["V"], _si(supply), rel_tol=1e-9)
 
 
 def _drawn(reading: PhysicsIntent) -> list[SimulationBlockSpec]:

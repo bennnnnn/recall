@@ -868,7 +868,8 @@ every resistance and voltage the words state is in its network ("what if the bat
 other circuits). A floating body's forces, asked for or not (`{"kind":"forces","body":"ship",
 "forces":["weight","upthrust"]}`, `scene_drawing/floating.py`), are drawn only when the words
 say that body floats, read in the clause that names it ("float and not sink", "without
-sinking" and "why doesn't the ship sink?" float; a bolt that sinks beside it is another body),
+sinking" and "why doesn't the ship sink?" float; a bolt that sinks, or a cork that floats,
+beside it is another body; "Will the block float in water?" only asks),
 in water, not air, with nothing holding it: no string, no push, no load on it, no third force.
 Its weight mg down and the upthrust U up, the water's surface through it (STEM round,
 2026-12-03).
