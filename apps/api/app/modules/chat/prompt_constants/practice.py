@@ -56,17 +56,33 @@ QUIZ_FORMAT_HINT = (
 )
 
 
-def quiz_verdict_note(verdicts: Sequence[str]) -> str:
-    """Beside a message that answers the last reply's cards: the server's verdict on each.
+def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
+    """Beside a message that answers the last reply's cards: the verdict on each.
 
     "1.2 times 10 to the 24?" answered a lesson's card on the molecules in 2 mol of water; the
     turn laid it out as a calculation, Given to Answer, and then asked whether it was "asking
     how that compares to the answer on the card"; told only the right answer's words, the
-    reply graded "b" for B wrong and "a" right (the owner's chat, 2026-11-14)."""
+    reply graded "b" for B wrong and "a" right (the owner's chat, 2026-11-14).
+
+    ``checked``: the app solved every card and its key is the app's. Otherwise a key is the
+    card's claim: told "the right answer is 5.35 m/s²" of a card the app had not solved, a
+    reply worked out the learner's right 5.18, then "I must follow this instruction", and
+    graded them wrong (STEM chat, p-a#33, 2026-12-03)."""
     listed = "\n".join(f"- {verdict}" for verdict in verdicts)
+    opening = "Grade this message's answer to the practice card in your last reply"
+    merits = ""
+    if checked:
+        opening += " as the app checked it"
+    else:
+        merits = (
+            "A key marked unchecked is only what the card says, and a card can be wrong: work "
+            "the question out from its own numbers first, then judge the answer, and any "
+            "working the message shows, on its merits. An answer right for the question as "
+            "written is right whatever the key says; when the key is wrong, say so plainly and "
+            "give the right value. "
+        )
     return (
-        "Grade this message's answer to the practice card in your last reply as the app "
-        f"checked it:\n{listed}\n"
+        f"{opening}:\n{listed}\n{merits}"
         'Open with that verdict in a sentence or two, the way a tutor does ("Correct! 🎉", or '
         '"Not quite" and the one fix), naming the option by its words. An answer that is none '
         "of the options is right only when it means the same as the right one, rounded or "
