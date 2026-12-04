@@ -14,8 +14,11 @@ So each card the message answers is solved by the checked solvers, as it was whe
 - the server's option is another: the answer is graded against the server's option, and the
   card's key named wrong (a lesson's retry follows the server's option too);
 - the server finds no option right: the reply is told so and works the question out;
-- the server has no word: the key is said as the card's claim, never as the truth, and the
-  reply works the question out and judges the answer, and any working, on its merits.
+- the server has no word, or the card stands against it on its own working (the finalize
+  pass keeps such a card: two readings, ``quiz_hold.judged``): the key is given as what the
+  card was keyed to, never as the truth, and the reply works the question out and judges the
+  answer, and any working, on its merits; a lesson's card is judged so too, never retried on
+  that key.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ from typing import TYPE_CHECKING, Any
 from app.modules.chat.decision.decider_read import OTHER_ANSWER
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.quiz_check import server_verdicts
+from app.modules.chat.quiz_hold import judged
 from app.modules.chat.quiz_values import Verdict
 
 if TYPE_CHECKING:
@@ -70,7 +74,17 @@ def _as_card(card: PracticeCard) -> dict[str, Any]:
         "options": list(card.options),
         "answer": card.answer,
         "code": card.code,
+        "explanation": card.explanation,
     }
+
+
+def _standing(card: PracticeCard, found: Verdict | None) -> Verdict | None:
+    """The server's word as grading takes it: none where the card stands on its own working
+    against it (the server's value is never stamped over working it contradicts)."""
+    if found is None or found.right == card.answer:
+        return found
+    kept = judged(_as_card(card), found)
+    return None if kept is not None and kept.get("answer") == card.answer else found
 
 
 async def answered_cards(
@@ -87,7 +101,7 @@ async def answered_cards(
         logger.info("card grading: not solved (%s)", type(exc).__name__)
         verdicts = [None] * len(answered)
     return [
-        AnsweredCard(card, pick, found)
+        AnsweredCard(card, pick, _standing(card, found))
         for (card, pick), found in zip(answered, verdicts, strict=True)
     ]
 
@@ -106,8 +120,9 @@ def verdict_line(item: AnsweredCard) -> str | None:
         chosen = card.options[index][:OPTION_CHARS]
     key = card.right[:OPTION_CHARS]
     if server is None:
-        given = "none of the options" if chosen is None else chosen
-        return f"{name}: the answer given is {given}; the card's key says {key}, unchecked."
+        given = "is none of the options" if chosen is None else f"picks {chosen}"
+        written = f"keyed to {key} when it was written; not worked out by the app"
+        return f"{name} ({written}): the answer {given}."
     if server.right is None:
         return (
             f"{name}: the app worked this question out and none of the card's options is "
@@ -116,7 +131,8 @@ def verdict_line(item: AnsweredCard) -> str | None:
     right = card.options[server.right][:OPTION_CHARS]
     wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
     if chosen is None:
-        return f"{name}: the answer given is none of the options; the right answer is {right}.{wrong_key}"
+        none = "the answer given is none of the options"
+        return f"{name}: {none}; the right answer is {right}.{wrong_key}"
     if index == server.right:
         return f"{name}: the answer given, {chosen}, is right.{wrong_key}"
     return f"{name}: the answer given, {chosen}, is wrong; the right answer is {right}.{wrong_key}"

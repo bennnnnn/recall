@@ -196,8 +196,7 @@ async def _apply_the_read(
     answered = await answered_cards(_answered(ctx, read), settings)
     # One answer the read places on several cards ("B" after three): which is it for?
     unplaced = len(answered) > 1 and read.unplaced is True
-    keyed = [(item.keyed, item.pick) for item in answered]
-    _goes_on_with_the_lesson(ctx, read, keyed, unplaced=unplaced)
+    _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
     if _grades_the_card(ctx, answered, unplaced=unplaced):
         return
     # An answer to the question the last reply ended on, as text: its server key beside it.
@@ -496,7 +495,7 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
 def _goes_on_with_the_lesson(
     ctx: StreamContext,
     read: TurnDecision,
-    answered: list[tuple[PracticeCard, str]],
+    answered: list[AnsweredCard],
     *,
     unplaced: bool,
 ) -> None:
@@ -518,7 +517,11 @@ def _goes_on_with_the_lesson(
     words = lesson_teaches_words(recent)
     if answered:
         # Wrong tries the idea again; a value none of the options is, the reply judges.
-        rule, note = answer_contract(number, answered, last_reply_cards(recent), words=words)
+        # A key the server has no word on is no grade: the reply judges on the merits.
+        keyed = [(item.keyed, item.pick) for item in answered]
+        checked = all(item.server is not None for item in answered)
+        cards = last_reply_cards(recent)
+        rule, note = answer_contract(number, keyed, cards, words=words, checked=checked)
         note_prompt_rule(rule)
     elif read.goes_on and not named:
         note_prompt_rule("read.lesson_next")
