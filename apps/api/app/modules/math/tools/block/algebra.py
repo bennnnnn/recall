@@ -401,17 +401,16 @@ def _verified_block_system(
     )
 
 
+@declines(False)
 def _exact_root(newton_input: NewtonMethodInput, shown: str) -> bool:
-    """The value shown is a root exactly: f(2) is 0 for x^2 - 5x + 6, so its card is x = 2."""
+    """The value shown is a root exactly: f(2) is 0 for x^2 - 5x + 6, so its card is x = 2.
+    An unreadable value keeps the approximation's sign."""
     from sympy import Rational, Symbol
 
     from app.modules.math.solve.parse import parse_expression
 
-    try:
-        expr = parse_expression(newton_input.expr, [newton_input.variable])
-        return bool(expr.subs(Symbol(newton_input.variable), Rational(shown)) == 0)
-    except Exception:  # an unreadable value keeps the approximation's sign
-        return False
+    expr = parse_expression(newton_input.expr, [newton_input.variable])
+    return bool(expr.subs(Symbol(newton_input.variable), Rational(shown)) == 0)
 
 
 def _verified_block_numerical_method(
