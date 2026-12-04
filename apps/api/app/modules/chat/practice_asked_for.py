@@ -66,6 +66,8 @@ def asked_for_practice(ctx: Any) -> bool:
         return True
     if teaching_of(text) or is_walkthrough_request(text) or is_practice_request(text):
         return True
+    if _PROBLEM_TO_PRACTISE.search(text):
+        return True  # "Solve 2x + 3 = 11, then give me a practice problem like it"
     live = getattr(ctx, "live_read", None)
     read = settled_result(live) if live is not None else None
     # A set under way (the last reply set a card) or no read to say: any message but a new
@@ -84,7 +86,20 @@ def _answered_window(ctx: Any) -> list[Any]:
     return [row for row in rows if redoing is None or getattr(row, "id", None) != redoing]
 
 
-_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<title>\S.*?)\s*#*\s*$")
+# A problem asked for to practise on, beside a problem of the message's own: "a practice
+# problem like it", "a similar question to try", "one to practice" (review of #2785).
+_PROBLEM_TO_PRACTISE = re.compile(
+    r"\b(?:practice|similar)\s+(?:problems?|questions?|exercises?|ones?)\b|"
+    r"\b(?:one|some|another)\s+(?:more\s+)?(?:to|for\s+me\s+to)\s+practi[cs]e\b",
+    re.IGNORECASE,
+)
+# A heading, or a bold line standing as one ("**Your turn**").
+_HEADING = re.compile(
+    r"^\s{0,3}(?:#{1,6}\s+(?P<title>\S.*?)\s*#*|\*\*(?P<bold>[^*\n]{1,60})\*\*:?)\s*$"
+)
+# A practice heading's words beyond the app's own "Your turn": "Practice Problem", "Try it".
+_PRACTICE_WORDS = re.compile(r"\b(?:practice|try|exercise)\b", re.IGNORECASE)
+_NOT_LETTERS = re.compile(r"[^\w\s]+")
 _GONE = "\x00card-gone\x00"
 # The most lead-in lines a card's own section holds.
 _LEAD_INS = 2
@@ -100,8 +115,9 @@ def without_cards(text: str) -> str:
     """``text`` with every closed practice card gone, and with it only what belongs to the
     card: a practice heading ("### Your turn", "### Tu turno") whose section holds only the
     card and up to two short lead-in lines ("Here's one to try."), and those lines; any other
-    heading with nothing but the card under it; or a lead-in ending on a colon right above it. Nothing at or above the last answer card before
-    the card goes, nor any question (the offer)."""
+    heading with nothing but the card under it; or a lead-in ending on a colon right above it.
+    Nothing at or above the last answer card before the card goes, nor any question (the
+    offer)."""
     marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
     if marked == text:
         return text
@@ -111,9 +127,29 @@ def without_cards(text: str) -> str:
         if _GONE in line:
             dropped.add(at)
             dropped |= _belongs_to_card(lines, at, _last_answer_card_end(lines[:at]))
-    kept = [line for at, line in enumerate(lines) if at not in dropped]
-    tidy = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n")
-    return tidy + ("\n" if text.endswith("\n") else "")
+    return _closed_up(lines, dropped) + ("\n" if text.endswith("\n") else "")
+
+
+def _closed_up(lines: list[str], dropped: set[int]) -> str:
+    """``lines`` without ``dropped``; only the blank lines around what went close up (a code
+    block's blank lines elsewhere stay as written)."""
+    kept: list[str] = []
+    at = 0
+    while at < len(lines):
+        if at not in dropped and lines[at].strip():
+            kept.append(lines[at])
+            at += 1
+            continue
+        end = at
+        while end < len(lines) and (end in dropped or not lines[end].strip()):
+            end += 1
+        if any(index in dropped for index in range(at, end)):
+            if kept and end < len(lines):
+                kept.append("")
+        else:
+            kept.extend(lines[at:end])
+        at = end
+    return "\n".join(kept).strip("\n")
 
 
 def _last_answer_card_end(lines: list[str]) -> int:
@@ -141,8 +177,7 @@ def _belongs_to_card(lines: list[str], card: int, floor: int) -> set[int]:
             # A practice heading ("Your turn" in the app's languages) goes with its lead-ins;
             # any other ("### Conclusion" over its sentence) only when nothing but the card is
             # under it (review of #2785).
-            practice = " ".join(heading["title"].strip("*_ ").casefold().split()) in PRACTICE_NAMES
-            if practice or not leads:
+            if _practice(heading) or not leads:
                 return {at, *leads} if _section_ends(lines, card) else set()
             break
         if len(leads) == _LEAD_INS or not _lead_in(line):
@@ -151,6 +186,14 @@ def _belongs_to_card(lines: list[str], card: int, floor: int) -> set[int]:
         at -= 1
     # No heading over the card: a lead-in goes only when it ends on a colon ("Try this:").
     return {lead for lead in leads if lines[lead].rstrip().endswith(":")}
+
+
+def _practice(heading: re.Match[str]) -> bool:
+    """The heading names a practice section: "Your turn" in the app's languages, or a practice
+    or try ("### Practice Problem", "### Your Turn!", "**Your turn**")."""
+    title = heading["title"] or heading["bold"] or ""
+    words = " ".join(_NOT_LETTERS.sub(" ", title).casefold().split())
+    return words in PRACTICE_NAMES or bool(_PRACTICE_WORDS.search(words))
 
 
 def _lead_in(line: str) -> bool:

@@ -222,3 +222,37 @@ def test_a_regenerate_reads_the_window_the_message_answered() -> None:
     ctx = _ctx("b", "answer", [*_SET, SimpleNamespace(role="user", content="b"), redone])
     ctx.regenerate_backup = SimpleNamespace(message_id="r1")
     assert asked_for_practice(ctx)
+
+
+# Review of #2785, round 2.
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "Solve 2x + 3 = 11, then give me a practice problem like it",
+        "Solve 2x + 3 = 11 and give me one to practice",
+        "Solve 2x + 3 = 11, then a similar question to try",
+    ],
+)
+def test_practice_asked_in_words_beside_a_problem_keeps_its_card(content: str) -> None:
+    assert asked_for_practice(_ctx(content, "none", []))
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "### Practice Problem\n\nHere's one for you to try.",
+        "### Your Turn!\n\nHere's one for you to try.",
+        "**Your turn**\n\nHere's one for you to try.",
+        "### Practice\n\nTry this one:",
+    ],
+)
+def test_a_practice_section_however_titled_goes_with_its_card(section: str) -> None:
+    assert without_cards(f"{_WORKED}\n\n{section}\n\n{_CARD}\n") == f"{_WORKED}\n"
+
+
+def test_blank_lines_away_from_the_card_stay() -> None:
+    code = "```python\ndef a():\n    pass\n\n\ndef b():\n    pass\n```"
+    text = f"{code}\n\n{_WORKED}\n\n### Your turn\n\n{_CARD}\n"
+    assert without_cards(text) == f"{code}\n\n{_WORKED}\n"
