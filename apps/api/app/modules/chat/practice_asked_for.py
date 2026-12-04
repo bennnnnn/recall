@@ -72,38 +72,81 @@ def asked_for_practice(ctx: Any) -> bool:
     return not poses_its_own_problem(ctx)
 
 
-_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+\S")
+_HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<title>\S.*?)\s*#*\s*$")
 _GONE = "\x00card-gone\x00"
-# A section's lead-in to its card: one short line of words ("Here's one to try on your own.").
+# The practice section's heading the app's contracts ask for ("### Your turn").
+_YOUR_TURN = "your turn"
+# A lead-in to a card: one short line of words ("Here's one to try on your own."), never a
+# question (the offer ends on one) nor a line with numbers or maths.
 _LEAD_IN_CHARS = 120
-_NO_LEAD_IN = re.compile(r"[\d$=]")
+_NO_LEAD_IN = re.compile(r"[\d$=?]")
+_ANSWER_CARD = re.compile(r"^\s*```answer\b")
+_FENCE_CLOSE = re.compile(r"^\s*```\s*$")
 
 
 def without_cards(text: str) -> str:
-    """``text`` with every closed practice card gone, and with it its section's heading and
-    lead-in when the section holds nothing else ("### Your turn", "Here's one to try.")."""
+    """``text`` with every closed practice card gone, and with it only what belongs to the
+    card: a "Your turn" heading over it, a heading with nothing but the card under it, and a
+    lead-in line between that heading and the card, or one ending on a colon right above
+    it. Nothing at or above the last answer card goes, nor any question (the offer)."""
     marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
     if marked == text:
         return text
-    sections: list[list[str]] = [[]]
-    for line in marked.split("\n"):
-        if _HEADING.match(line):
-            sections.append([])
-        sections[-1].append(line)
-    kept: list[str] = []
-    for section in sections:
-        if any(_GONE in line for line in section):
-            rest = [line for line in section if _GONE not in line]
-            body = [line for line in rest if line.strip() and not _HEADING.match(line)]
-            headed = bool(rest) and _HEADING.match(rest[0]) is not None
-            if all(_lead_in(line) for line in body):
-                rest = [] if headed else [line for line in rest if not line.strip()]
-            section = rest
-        kept.extend(section)
+    lines = marked.split("\n")
+    floor = _last_answer_card_end(lines)
+    dropped: set[int] = set()
+    for at, line in enumerate(lines):
+        if _GONE in line:
+            dropped.add(at)
+            dropped |= _belongs_to_card(lines, at, floor)
+    kept = [line for at, line in enumerate(lines) if at not in dropped]
     tidy = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n")
     return tidy + ("\n" if text.endswith("\n") else "")
+
+
+def _last_answer_card_end(lines: list[str]) -> int:
+    """The line closing the last answer card, -1 for none: nothing up to it is the card's."""
+    end, inside = -1, False
+    for at, line in enumerate(lines):
+        if _ANSWER_CARD.match(line):
+            inside = True
+        elif inside and _FENCE_CLOSE.match(line):
+            end, inside = at, False
+    return end
+
+
+def _belongs_to_card(lines: list[str], card: int, floor: int) -> set[int]:
+    """The lines above ``card`` that are its own (``without_cards``)."""
+    leads: list[int] = []
+    at = card - 1
+    while at > floor:
+        line = lines[at]
+        if not line.strip():
+            at -= 1
+            continue
+        heading = _HEADING.match(line)
+        if heading is not None:
+            if heading["title"].strip("*_ ").casefold() == _YOUR_TURN:
+                return {at, *leads}
+            return {at} if not leads and _section_ends(lines, card) else set()
+        if len(leads) == 1 or not _lead_in(line):
+            break
+        leads.append(at)
+        at -= 1
+    # No heading over the card: a lead-in goes only when it ends on a colon ("Try this:").
+    return {lead for lead in leads if lines[lead].rstrip().endswith(":")}
 
 
 def _lead_in(line: str) -> bool:
     words = line.strip()
     return len(words) <= _LEAD_IN_CHARS and not _NO_LEAD_IN.search(words)
+
+
+def _section_ends(lines: list[str], card: int) -> bool:
+    """Nothing but blank lines follows the card before the next heading or the end."""
+    for line in lines[card + 1 :]:
+        if _HEADING.match(line):
+            return True
+        if line.strip() and _GONE not in line:
+            return False
+    return True

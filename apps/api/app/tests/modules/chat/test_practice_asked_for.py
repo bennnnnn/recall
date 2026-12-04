@@ -117,6 +117,32 @@ def test_a_section_with_more_than_the_card_keeps_it() -> None:
     assert without_cards(text) == "### Why\n\nFriction is 0.2 × 9.81 × cos 30° per kg.\n"
 
 
+# Review of #2785: a section's words above the card are its answer, and the offer stays.
+_OFFER = "Want to try a similar problem?"
+
+
+def test_a_conclusion_over_a_card_stays() -> None:
+    conclusion = "### Conclusion\n\nThe image is real, inverted and smaller than the object."
+    text = f"{conclusion}\n\n{_OFFER}\n\n{_CARD}\n"
+    assert without_cards(text) == f"{conclusion}\n\n{_OFFER}\n"
+    bare = f"{conclusion}\n\n{_CARD}\n"
+    assert without_cards(bare) == f"{conclusion}\n"
+
+
+def test_an_answer_in_words_never_empties_the_reply() -> None:
+    answer = (
+        "Oxygen runs out first, so it limits the reaction.\n\n**Answer**\n\n```answer\n"
+        "Oxygen is the limiting reagent\n```"
+    )
+    text = f"{answer}\n\n{_OFFER}\n\n{_CARD}\n"
+    assert without_cards(text) == f"{answer}\n\n{_OFFER}\n"
+
+
+def test_a_lead_in_on_a_colon_goes_with_its_card() -> None:
+    text = f"{_WORKED}\n\nTry this one yourself:\n\n{_CARD}\n"
+    assert without_cards(text) == f"{_WORKED}\n"
+
+
 def _state(text: str, ctx: Any) -> Any:
     ctx.instant_reply = None
     ctx.user = SimpleNamespace(locale="en", custom_instructions=None)
