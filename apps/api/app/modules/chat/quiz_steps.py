@@ -4,9 +4,10 @@
 Against a solver that reaches another option, a card stands on its own working only when a
 right line of arithmetic, from the question's numbers or the working's earlier results, comes
 to its key (``quiz_hold.judged``): "T = 2π × 0.1 = 0.628 s" works from a 0.1 nothing gave (the
-period of 0.2 kg on 80 N/m is 0.314 s). A side of the same line from known numbers grounds the
-side after it when the two have one value, to the places the later one writes its numbers
-("2π√(2.0/9.8) = 2π(0.4518) = 2.839 s": 0.4518 is √(2.0/9.8) rounded).
+period of 0.2 kg on 80 N/m is 0.314 s). A constant is known only when the question gives it
+(a weight worked with g = 9.8 is no check of a card set on the Moon). A side of the same line
+from known numbers grounds the side after it when the two agree within 0.05%, the later one's
+intermediate written rounded ("2π√(2.0/9.8) = 2π(0.4518) = 2.839 s": 0.4518 is √(2.0/9.8)).
 """
 
 from __future__ import annotations
@@ -22,8 +23,6 @@ from app.modules.chat.worked.working_numbers import rounds_to
 
 # A whole number this small in a line of arithmetic is a formula's own (2 in 2π, ½'s 2).
 _CONSTANT = 12
-# Standard constants a card may use unstated: g as 9.8 or 9.81 m/s².
-_STANDARD = frozenset({9.8, 9.81})
 # A side and the side after it are one value when they agree this closely: the later one's
 # intermediate written rounded (0.4518 for 0.45175…).
 _ROUNDED = 5e-4
@@ -45,7 +44,7 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
     if not rounds_to(value, stated, noise=1e-12) or not writes(float(stated), option):
         return False
     given = numbers_in(question if isinstance(question, str) else "")
-    known = set(given) | set(numbers_in(text[:start])) | _STANDARD  # and the lines before it
+    known = set(given) | set(numbers_in(text[:start]))  # the lines before it
     line = text.replace("$", " ")[start:]
     for side in _RELATION.split(line[: max(line.rfind(left), 0)]):
         plain = plain_arithmetic(side.strip()) if side.strip() else None

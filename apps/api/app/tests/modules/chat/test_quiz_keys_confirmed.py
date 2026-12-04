@@ -419,7 +419,7 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
     # An intermediate written rounded (review of #2795): √(2.0/9.8) is 0.45175…
     rounded = {
         **card,
-        "question": "A 2.0 m pendulum on Earth. Find the period.",
+        "question": "A 2.0 m pendulum where g = 9.8 m/s². Find the period.",
         "options": ["1.419 s", "2.839 s", "5.678 s", "0.710 s"],
         "answer": 1,
         "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.4518) = 2.839$ s",
@@ -445,3 +445,14 @@ def test_a_bracket_product_is_read_as_arithmetic(
     held = held_arithmetic(card)
     assert (held or card)["answer"] == (key if moved is None else moved)
     assert not working_misses(card)
+
+
+def test_an_unstated_earth_g_is_no_check_of_another_body() -> None:
+    # Review of #2800: "70 kg on the Moon" worked with g = 9.8 is no check against the server.
+    card = {
+        "question": "What does a 70 kg astronaut weigh on the Moon, where g = 1.6 m/s²?",
+        "options": ["112 N", "686 N", "43.75 N", "71.6 N"],
+        "answer": 1,
+        "explanation": "W = 70 × 9.8 = 686 N",
+    }
+    assert judged(card, Verdict(0)) is None

@@ -1,8 +1,9 @@
 """The chat's rows a message answers: on a regenerate, without the reply being redone.
 
 One rule, read by the turn's read (``decision.decided_turn``) and by the finalize passes that
-ask what the message answered (``practice_asked_for``): Lesson 1's card, "b", then a
-regenerate of Lesson 2 was graded against Lesson 2's options (review of #2456).
+ask what the message answered (``practice_asked_for``, ``practice_offer.practising``,
+``quiz_check``; ``practice_asked`` reads the chat's stored replies by id): Lesson 1's card,
+"b", then a regenerate of Lesson 2 was graded against Lesson 2's options (review of #2456).
 """
 
 from __future__ import annotations

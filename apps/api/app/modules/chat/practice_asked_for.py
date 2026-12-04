@@ -10,9 +10,10 @@ asks for practice.
 
 The turn's read says that (``decision.decider_read``: practice is a problem asked for to try,
 never one the message states, #2798). So a card beside a worked answer stands when a lesson
-runs or starts, a quiz is asked in the message's words, the read says practice or a yes to
-the offer (in any wording, a problem of the message's own beside it included), a set goes on
-and the message is no new problem of its own, or there is no read to say: dropping a card is
+runs or starts, a quiz is asked in the message's words, the read says practice (in any
+wording, a problem of the message's own beside it included) or a yes to the offer on a message
+that poses no problem of its own, a set goes on and the message is no new problem of its own,
+or there is no read to say: dropping a card is
 the confident case only. On any other turn the reply's cards go (``quiz_check``, taken out by
 ``practice_sections``), with no line saying so, and the offer follows where its own rules
 allow.
@@ -33,9 +34,6 @@ from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
-
-# The read's kinds that take practice: a request for a problem to try, a yes to an offer.
-_TAKES_PRACTICE = frozenset({"practice", "accept"})
 
 
 def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
@@ -67,8 +65,12 @@ def asked_for_practice(ctx: Any) -> bool:
         return True
     live = getattr(ctx, "live_read", None)
     read = settled_result(live) if live is not None else None
-    if read is None or read.follow in _TAKES_PRACTICE:
+    if read is None or read.follow == "practice":
         return True
+    if read.follow == "accept":
+        # A yes to the offer: never a problem of the message's own read as one (#2798 reads
+        # only practice anew; review of #2800).
+        return not poses_its_own_problem(ctx)
     if last_reply_cards(recent):
         # A set goes on: its next card stands beside an answer, never beside a new problem.
         return not poses_its_own_problem(ctx, answering=True)

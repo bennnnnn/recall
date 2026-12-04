@@ -296,3 +296,66 @@ async def test_a_lesson_keeps_its_card_beside_a_worked_answer(
     reply = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n"
     state = _state(reply, _ctx(content, "none", recent))
     assert "```quiz" in await hold_quiz_cards(state)
+
+
+# Review of #2800.
+
+
+def test_a_yes_beside_a_problem_of_its_own_is_no_practice() -> None:
+    content = (
+        "A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
+        "acceleration and its speed at the bottom."
+    )
+    assert not asked_for_practice(_ctx(content, "accept", _OFFERED))
+    assert asked_for_practice(_ctx("yes", "accept", _OFFERED))
+
+
+def test_a_new_problem_in_a_set_gets_no_card_and_an_answer_does() -> None:
+    problem = "Find the volume of a cone with base radius 6 cm and height 10 cm."
+    assert not asked_for_practice(_ctx(problem, "solve", _SET))
+    assert asked_for_practice(_ctx("4", "answer", _SET))
+
+
+def test_two_cards_in_one_section_take_it_with_them() -> None:
+    text = f"{_WORKED}\n\n### Your turn\n\nTry these:\n\n{_CARD}\n\n{_CARD}\n"
+    assert without_cards(text) == f"{_WORKED}\n"
+
+
+@pytest.mark.parametrize(
+    ("section", "kept"),
+    [
+        # "pratique" is practical: no practice title.
+        ("### Application pratique\n\nVoici un cas concret avec 2 kg.", True),
+        ("### Ejercicio de práctica\n\nAquí tienes uno.", False),
+    ],
+)
+def test_only_a_whole_practice_title_goes(section: str, kept: bool) -> None:
+    held = without_cards(f"{_WORKED}\n\n{section}\n\n{_CARD}\n")
+    assert (section.split("\n")[0] in held) is kept
+
+
+def test_a_closing_line_with_the_answer_stays() -> None:
+    closing = "The answer to the original problem was 5.66 m/s."
+    text = f"{_WORKED}\n\n### Your turn\n\n{_CARD}\n\n{closing}\n"
+    assert closing in without_cards(text)
+
+
+@pytest.mark.asyncio
+async def test_new_practice_writes_no_fresh_card_for_cards_that_go(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.modules.chat import practice_asked
+    from app.modules.chat.lesson import lesson_calls
+
+    calls: list[Any] = []
+
+    async def fake(**kwargs: Any) -> None:
+        calls.append(kwargs)
+
+    monkeypatch.setattr(lesson_calls, "complete_structured", fake)
+    problem = "Find the volume of a cone with base radius 6 cm and height 10 cm."
+    state = _state(_P_A_32, _ctx(problem, "solve", _OFFERED))
+    state.server_text = False
+    state.ctx.prompt_messages = []
+    assert await practice_asked.hold_new_practice(state) == _P_A_32
+    assert calls == []

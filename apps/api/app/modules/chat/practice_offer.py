@@ -140,16 +140,14 @@ _PRACTISED_REPLIES = 3
 
 def practising(ctx: Any) -> bool:
     """The chat is practising already: one of its last few replies set a practice card."""
+    from app.modules.chat.answered_window import answered_window
     from app.modules.chat.quiz_cards import practice_cards
 
-    backup = getattr(ctx, "regenerate_backup", None)
-    redoing = getattr(backup, "message_id", None)
+    # A regenerate's window ends on the reply being redone: no reply of the chat's.
     replies = [
         content
-        for message in reversed(list(getattr(ctx, "recent_messages", None) or []))
+        for message in reversed(answered_window(ctx))
         if getattr(message, "role", None) == "assistant"
-        # A regenerate's window ends on the reply being redone: no reply of the chat's.
-        and (redoing is None or getattr(message, "id", None) != redoing)
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
     return any(practice_cards(reply) for reply in replies)

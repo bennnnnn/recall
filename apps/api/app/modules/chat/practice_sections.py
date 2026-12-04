@@ -26,11 +26,12 @@ _HEADING = re.compile(
 )
 # A practice heading's words in the app's languages, beyond each one's "Your turn": the
 # model's own titles for the section ("Practice Problem", "Ejercicio de práctica").
-_PRACTICE_WORDS = re.compile(
-    r"\b(?:practice|try|exercise|pr[aá]ctica|ejercicio|intenta|pratique|exercice|essaie|"
-    r"pr[aá]tica|exerc[ií]cio|tente|практика|упражнение|попробуй|alıştırma|pratik|dene)\b|"
-    r"अभ्यास|ልምምድ",
-    re.IGNORECASE,
+_PRACTICE_TITLES = re.compile(
+    r"(?:(?:practice|exercise)(?: (?:problems?|questions?|exercises?|time))?|"
+    r"try (?:it|this|this one|these)(?: yourself| on your own)?|"
+    r"(?:ejercicios?|preguntas?)(?: de pr[aá]ctica)?|pr[aá]ctica|"
+    r"exerc[ií]cios?(?: de pr[aá]tica)?|exercices?(?: d'entra[iî]nement)?|entra[iî]nement|"
+    r"упражнени[ея]|практика|alıştırma|अभ्यास|ልምምድ)\s*\d*"
 )
 _NOT_LETTERS = re.compile(r"[^\w\s]+")
 _GONE = "\x00card-gone\x00"
@@ -39,6 +40,7 @@ _SIDE_LINES = 2
 # A short line of a card's section: a lead-in or a closing line, never maths.
 _SHORT_CHARS = 160
 _NOT_SHORT = re.compile(r"[$=]")
+_DIGIT = re.compile(r"\d")
 
 
 def without_cards(text: str) -> str:
@@ -63,7 +65,11 @@ def _section_of(lines: list[str], card: int, floor: int, fenced: set[int]) -> se
     heading_at = _next_text(lines, range((above[-1] if above else card) - 1, floor, -1))
     below_end = _next_heading(lines, card)
     below = _short_run(lines, range(card + 1, below_end), fenced, lead_in=False)
-    rest = [at for at in range(card + 1, below_end) if lines[at].strip() and at not in below]
+    rest = [
+        at
+        for at in range(card + 1, below_end)
+        if lines[at].strip() and at not in below and _GONE not in lines[at]
+    ]
     heading = _HEADING.match(lines[heading_at]) if heading_at is not None else None
     if heading_at is not None and heading is not None and not rest:
         if _practice(heading):
@@ -80,10 +86,11 @@ def _short_run(lines: list[str], span: range, fenced: set[int], *, lead_in: bool
     run: list[int] = []
     for at in span:
         line = lines[at].strip()
-        if not line:
-            continue
-        short = len(line) <= _SHORT_CHARS and not _NOT_SHORT.search(line) and _GONE not in line
-        short = short and at not in fenced
+        if not line or _GONE in line:
+            continue  # another card of the section goes too: step over it
+        short = len(line) <= _SHORT_CHARS and not _NOT_SHORT.search(line) and at not in fenced
+        # A closing line with a number may be the answer said again: it stays.
+        short = short and (lead_in or not _DIGIT.search(line))
         offer = ends_on_practice_offer(line) or (lead_in and line.endswith("?"))
         if _HEADING.match(line) or not short or offer or len(run) == _SIDE_LINES:
             break
@@ -104,7 +111,7 @@ def _practice(heading: re.Match[str]) -> bool:
     """The heading names a practice section, in the app's languages."""
     title = heading["title"] or heading["bold"] or ""
     words = " ".join(_NOT_LETTERS.sub(" ", title).casefold().split())
-    return words in PRACTICE_NAMES or bool(_PRACTICE_WORDS.search(words))
+    return words in PRACTICE_NAMES or _PRACTICE_TITLES.fullmatch(words) is not None
 
 
 def _closed_up(lines: list[str], dropped: set[int]) -> str:
