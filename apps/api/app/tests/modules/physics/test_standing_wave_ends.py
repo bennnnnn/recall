@@ -48,6 +48,16 @@ _SETTINGS = Settings(math_tools_enabled=True)
          "in the rod is 5000 m/s. Find the fundamental frequency.", 2083.33),
         ("A standing wave forms in a 1.2 m long metal rod free at each end. The speed of "
          "sound in the rod is 5000 m/s. Find the fundamental frequency.", 2083.33),
+        # A string with a pulley at its other end is still a node there (review of #2819).
+        ("A standing wave forms on a string 1.2 m long fixed at one end that passes over a "
+         "pulley at the other. The wave speed is 60 m/s. Find the fundamental frequency.",
+         25.0),
+        ("A standing wave forms in a closed-open pipe 0.6 m long. The speed of sound is "
+         "340 m/s. Find the fundamental frequency.", 141.67),
+        ("A standing wave forms in an open organ pipe 0.6 m long. The speed of sound is "
+         "340 m/s. Find the fundamental frequency.", 283.33),
+        ("A standing wave is set up on a 1.2 m wire. The wave speed is 240 m/s. Find the "
+         "fundamental frequency.", 100.0),
     ],
 )  # fmt: skip
 def test_a_standing_wave_is_solved_with_its_own_ends(question: str, hertz: float) -> None:
@@ -101,7 +111,19 @@ def test_ends_the_words_do_not_settle_are_no_answer(question: str) -> None:
         ("a string with one free end", 4.0),
         ("a string with the other end free", 4.0),
         ("a string fixed at one end and free at the other", 4.0),
-        ("a rod clamped at one end", 4.0),
+        # A fixed, tied or clamped end alone is a node: a string over a pulley or on a
+        # vibrator at its other end (review of #2819).
+        ("a string fixed at one end that passes over a pulley at the other", 2.0),
+        ("a string attached to a vibrator at one end and fixed at the other", 2.0),
+        ("a string tied at one end", 2.0),
+        ("a rod clamped at one end", None),
+        ("a closed-open pipe", 4.0),
+        ("a closed\u2013open tube", 4.0),
+        ("a closed-closed pipe", 2.0),
+        ("an open organ pipe", 2.0),
+        ("an open-ended pipe", 2.0),
+        ("a wire 0.6 m long", 2.0),
+        ("a rope tied at both ends", 2.0),
         ("a rod free at both ends", 2.0),
         ("a rod with free ends", 2.0),
         ("a rod free at each end", 2.0),

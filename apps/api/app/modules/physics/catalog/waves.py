@@ -16,18 +16,28 @@ from app.services.units import CELSIUS_OFFSET_K
 # harmonics, a table this law does not hold), are no answer. Whole words only: "free end"
 # said "free ends" once gave a rod with free ends 1041.67 Hz for 2083.33 Hz (review of #2819);
 # only the literal "closed pipe" once gave the quarter wave, 283 Hz for 141.7 Hz (#2782).
-_END_STATE = r"(?:closed|open|fixed|free|clamped|stopped|tied)"
+# An end named apart from the other: closed, open, free or loose. A fixed, tied or clamped
+# end is a node, as a string's other end over a pulley or on a vibrator still is: "fixed at
+# one end" alone is no quarter wave (review of #2819).
+_END_STATE = r"(?:closed|open|free|loose|stopped)"
 _ONE_END_APART = (
     rf"\b{_END_STATE}\s+(?:at|on)\s+(?:only\s+)?one\s+end\b"
     rf"|\bone\s+(?:of\s+its\s+)?end\s+(?:is\s+)?{_END_STATE}\b"
     rf"|\bone\s+{_END_STATE}\s+end\b"
     rf"|\bother\s+end\s+(?:is\s+)?{_END_STATE}\b|\b{_END_STATE}\s+at\s+the\s+other\b"
-    r"|\bhalf[-\s]?open\b|\bstopped\b|\bclosed\s+(?:pipe|tube)s?\b"
+    r"|\bhalf[-\s]?open\b|\bstopped\b|(?<![-\u2013])\bclosed\s+(?:pipe|tube)s?\b"
+    r"|\bclosed[-\u2013]open\b|\bopen[-\u2013]closed\b"
     r"|\b(?:closed|open)\s+at\s+(?:the|its)\s+(?:top|bottom)\b"
 )
+# Ends named together: "ends", "each end", "both ends", "closed-closed", an open pipe ("an
+# open organ pipe", "an open-ended tube"; never "half-open" or "closed-open").
 _ENDS_ALIKE = (
-    r"\bends\b|\b(?:each|either)\s+end\b|\bboth\s+ends?\b|(?<!half[-\s])\bopen\s+(?:pipe|tube)s?\b"
+    r"\bends\b|\b(?:each|either)\s+end\b|\bboth\s+ends?\b"
+    r"|\bclosed[-\u2013]closed\b|\bopen[-\u2013]open\b"
+    r"|(?<!half[-\s])(?<![-\u2013])\bopen(?:[-\s]ended)?\s+(?:\w+\s+)?(?:pipe|tube)s?\b"
 )
+# A string, wire, cord or rope the words say no more of is fixed at both ends.
+_STRUNG = r"\b(?:strings?|wires?|cords?|ropes?)\b"
 _CLAMPED_MIDDLE = (
     r"\b(?:clamped|held|fixed|supported|gripped)\s+(?:at|in|by)\s+(?:its|the)\s+"
     r"(?:middle|centre|center|midpoint)\b"
@@ -42,7 +52,7 @@ def _only(found: str, unless: str) -> str:
 STANDING_ENDS: tuple[tuple[str, float], ...] = (
     (_only(_ONE_END_APART, _ENDS_ALIKE), 4.0),
     (_only(_ENDS_ALIKE, _ONE_END_APART), 2.0),
-    (_only(r"\bstrings?\b", f"{_ONE_END_APART}|{_ENDS_ALIKE}"), 2.0),
+    (_only(_STRUNG, f"{_ONE_END_APART}|{_ENDS_ALIKE}"), 2.0),
 )
 # A mode factor 2 with odd harmonics only, which the law does not hold: no answer.
 STANDING_ENDS_UNLESS: tuple[str, ...] = (f"re:{_CLAMPED_MIDDLE}",)

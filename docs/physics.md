@@ -211,8 +211,10 @@ flowchart LR
      waves extractor alike (`catalog/waves.STANDING_ENDS`), as a class on whole words:
      ends named together ("free ends", "each end", "both ends", an open pipe) are alike,
      n·v/2L; a wording that names one end apart from the other ("closed at one end", "one
-     end fixed and the other free", half-open, stopped, a closed pipe) is n·v/4L with odd
-     harmonics only; a string the words say no more of is fixed at both ends; both kinds of
+     end fixed and the other free", half-open, closed-open, stopped, a closed pipe) is
+     n·v/4L with odd harmonics only, a fixed, tied or clamped end alone being a node (a
+     string over a pulley at its other end); a string, wire, cord or rope the words say no
+     more of is fixed at both ends; both kinds of
      wording at once, a rod clamped at its middle, or ends the words do not say, no answer
      (a pipe "closed at one end" was 283 Hz for 141.7 Hz when only "closed pipe" counted).
      A law the question's own words rule out (its
