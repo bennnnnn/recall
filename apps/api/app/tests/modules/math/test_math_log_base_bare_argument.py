@@ -124,5 +124,6 @@ def test_no_wrong_card_from_a_wider_reading(text: str) -> None:
     verified = asyncio.run(build_subject_augmentation(text, _SETTINGS)).verified
     shown = (verified and (verified.display_answer or verified.canonical_answer)) or ""
     assert "d x" not in shown and "ln(d" not in shown
+    expected = right.get(text)
     if shown and text in right:
-        assert right[text] is not None and right[text] in shown
+        assert expected is not None and expected in shown
