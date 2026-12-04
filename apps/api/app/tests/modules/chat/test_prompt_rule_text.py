@@ -194,9 +194,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a dose only from the label, no offensive mnemonic (CAREFUL_CONTENT_RULE) and no made-up specific or insisting without a source (FACT_GROUNDING_HINT; daniel#34, aisha#128, aisha#25, 2026-12-03).
 # then a picture's caption holding no other problem's values (DESCRIBED_PICTURE_SPEECH), and
 # the scene contract's concave mirror and series-parallel circuit (STEM round, 2026-12-03).
+# then anything written for the user holding to the facts they gave, a corrected fact fixed everywhere and no exact word count, in the stable rules (WRITING_FACTS_RULE), a text without a letter greeting, and a speech or note to forward in a copy fence (writing.py; maya#102, #103, aisha#19, daniel#110, 2026-12-03).
+# then one card rule for a piece written for the user to use, the same in every drafting hint (DRAFT_CARD_RULE; the owner's 2026-11-09 decision; daniel#110, 2026-12-03).
+# then the dose, everyday-sum, writing-facts and clean-content rules said as one first-message rule (CAREFUL_CONTENT_RULE; prompt size, 2026-12-03).
 _RULES = 256
-_RULE_GRAMS = 20617
-_RULE_GRAMS_SHA = "015debc0a321deeb"
+_RULE_GRAMS = 20666
+_RULE_GRAMS_SHA = "c18e38cf1f714108"
 
 
 def _rules() -> list[str]:
