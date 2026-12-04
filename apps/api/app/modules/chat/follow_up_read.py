@@ -30,14 +30,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from app.core.aio import settled, settled_result
-from app.core.readings import keep_for_turn, kept_for_turn, read_aside
-from app.modules.chat.decision.posed_read import (
-    PosedPick,
-    picked,
-    posed_started,
-    stated_problem,
-    states_new_values,
-)
+from app.core.readings import keep_for_turn, kept_for_turn
+from app.modules.chat.decision.posed_read import PosedPick, picked, posed_started, stated_problem
 from app.modules.chat.follow_up_thread import Followed
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
 from app.modules.chat.prompt_constants.follow_up import follow_up_note
@@ -53,8 +47,6 @@ if TYPE_CHECKING:
 # The kinds that name the message the line follows.
 _FOLLOWS = frozenset({"solve", "change", "explain"})
 _KEPT = "follow_up"
-# How long the pool may take to compare a line's values with its problem's.
-_NEW_VALUES_SECONDS = 2.0
 
 
 @dataclass(frozen=True)
@@ -115,9 +107,7 @@ def follow_up_from(pick: PosedPick | None, exchanges: Sequence[tuple[str, str]])
     )
 
 
-async def follow_up_for_turn(
-    line: str, *, seconds: float, pool_seconds: float = _NEW_VALUES_SECONDS
-) -> FollowUp | None:
+async def follow_up_for_turn(line: str, *, seconds: float) -> FollowUp | None:
     """The begun read's answer for ``line``, waited for at most ``seconds``, and kept
     for the turn's follow-up questions; None with no read."""
     begun = posed_started(line)
@@ -125,22 +115,8 @@ async def follow_up_for_turn(
         return None
     exchanges, task = begun
     follow = follow_up_from(await picked(task, max(0.0, seconds)), exchanges)
-    if follow is not None and await _states_its_own_problem(line, follow, pool_seconds):
-        follow = None
     keep_for_turn(_KEPT, follow)
     return follow
-
-
-async def _states_its_own_problem(line: str, follow: FollowUp, pool_seconds: float) -> bool:
-    """A line read as solving an earlier problem "exactly as it stands" that states values
-    the problem does not is a problem of its own: "Graph y = 2x - 1 and y = -x + 5 and find
-    where they meet" was told it followed the ticket problem before it, and the reply
-    worked the tickets again (stem-math-a#24, 2026-12-03). The solve's own read holds the
-    same rule (``posed_read.read_posed``); a read the pool gives up on counts as new."""
-    problem = follow.problem
-    if follow.kind != "solve" or problem is None:
-        return False
-    return await read_aside(states_new_values, line, problem, timeout=pool_seconds) is not False
 
 
 async def note_the_follow_up(ctx: StreamContext, settings: Settings, deadline: float) -> None:
@@ -153,12 +129,11 @@ async def note_the_follow_up(ctx: StreamContext, settings: Settings, deadline: f
     # Small talk, or a line the turn's read says stands alone, waits for nothing: a read that
     # is in by now still counts.
     seconds = 0.0 if ctx.lightweight_turn or _stands_alone(ctx) else left
-    follow = await follow_up_for_turn(
-        ctx.user_message_content or "",
-        seconds=seconds,
-        pool_seconds=settings.subject_read_timeout_seconds,
-    )
-    if follow is None:
+    follow = await follow_up_for_turn(ctx.user_message_content or "", seconds=seconds)
+    # A line the turn's read says stands alone solves no earlier problem: "Graph y = 2x - 1
+    # and y = -x + 5 and find where they meet" was told it followed the ticket problem
+    # before it, and the reply worked the tickets again (stem-math-a#24, 2026-12-03).
+    if follow is None or (follow.kind == "solve" and _stands_alone(ctx)):
         return
     note_prompt_rule(f"follow_up.{follow.kind}")
     note = follow_up_note(

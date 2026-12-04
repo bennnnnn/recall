@@ -315,24 +315,43 @@ _TICKETS = (
     "ok whatever. A school play sold 40 tickets for $380. Adult tickets are $12 and child "
     "tickets are $7. How many of each were sold?"
 )
+_TICKETS_REPLY = "**Answer** a = 20, c = 20"
+
+
+def _ticket_turn(content: str, follow: str) -> StreamContext:
+    ctx = _turn(content, TurnDecision(live=False, think=False, subject="maths", follow=follow))
+    ctx.prompt_messages[1:3] = [
+        {"role": "user", "content": _TICKETS},
+        {"role": "assistant", "content": _TICKETS_REPLY},
+    ]
+    return ctx
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("line", "kept"),
+    ("line", "follow", "noted"),
     [
-        # stem-math-a#24 (2026-12-03): a new problem was told it followed the tickets, and
-        # the reply worked the tickets again.
-        ("Graph y = 2x - 1 and y = -x + 5 and find where they meet", False),
-        # A line that only points back keeps the problem it follows.
-        ("ok solve it step by step", True),
+        # stem-math-a#24 (2026-12-03): the read said the line stands alone; the posed read's
+        # "solve" of the tickets was noted anyway, and the reply worked the tickets again.
+        ("Graph y = 2x - 1 and y = -x + 5 and find where they meet", "none", False),
+        # A line that follows the problem keeps its note, numbers and all (review of #2799).
+        ("solve it to 2 decimal places", "solve", True),
+        ("round to 1 dp", "change", True),
+        ("using 2 equations", "solve", True),
+        ("in 3 steps", "solve", True),
+        ("with g = 9.8", "change", True),
     ],
 )
-async def test_a_line_with_its_own_problem_follows_no_earlier_one(line: str, kept: bool) -> None:
+async def test_a_solve_pick_is_noted_unless_the_line_stands_alone(
+    line: str, follow: str, noted: bool
+) -> None:
     readings.begin_turn()
-    pairs = [("user", _TICKETS), ("assistant", "**Answer** a = 20, c = 20")]
-    pick = PosedPick(kind="solve", message=1)
-    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
-        start_posed_read(Settings(), line, _rows(pairs))
-        follow = await follow_up_for_turn(line, seconds=1.0)
-    assert (follow is not None) is kept
+    pairs = [("user", _TICKETS), ("assistant", _TICKETS_REPLY)]
+    with patch.object(
+        posed_read, "pick_posed", AsyncMock(return_value=PosedPick(kind="solve", message=1))
+    ):
+        start_posed_read(isolated_settings(), line, _rows(pairs))
+        ctx = _ticket_turn(line, follow)
+        before = list(ctx.prompt_messages)
+        await note_the_follow_up(ctx, isolated_settings(), asyncio.get_running_loop().time() + 1.0)
+    assert (ctx.prompt_messages != before) is noted
