@@ -9,7 +9,7 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat.prompt.prompt_builder import build_prompt_messages
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.math.followup import (
     MATH_FOLLOWUP_HINT,
@@ -239,7 +239,7 @@ async def _prompt(
         locale="en",
         timezone="UTC",
     )
-    blocks = _PromptContextBlocks(
+    blocks = PromptContextBlocks(
         memory_block="",
         todos_section=None,
         recent_all=recent,
