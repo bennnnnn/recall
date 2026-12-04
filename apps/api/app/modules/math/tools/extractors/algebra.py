@@ -249,10 +249,11 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
 
 # "The root of" an equation; a radical asks x = 25 of "the square root of x = 5", never
 # Newton on x = 5. Any ordinal ("the twelfth root of", "the 3rd root of", "the nth root
-# of") and any spelling of square or cube ("sq", "squre", "cubic") is a radical's.
+# of") and any spelling of square or cube ("sq", "squre", "cubic") is a radical's; "the 1st
+# root of" and "the 2nd root of" pick a root of an equation (review of #2817).
 _EQUATION_ROOT = re.compile(r"\broot\s+of\b")
 _RADICAL = re.compile(
-    r"\b(?!with\b)(?:sq\w*|cub\w*|third|\w+th|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
+    r"\b(?!with\b|1st\b|2nd\b)(?:sq\w*|cub\w*|third|\w+th|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
 )
 # Past this degree the real roots are not counted on a turn's time.
 _MAX_COUNTED_DEGREE = 20

@@ -385,3 +385,42 @@ async def test_an_operation_on_the_answer_gets_no_card(text: str) -> None:
 
 def test_a_letter_written_as_a_term_is_an_unknown_for_the_plan() -> None:
     assert not plan_turn("Solve 2a + 3 = 9. What is a squared?").multi
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2817, round 2: a root picked by sign or by a digit ordinal is a pick.
+        "find the negative root of x^2 - 4 = 0 starting at 1",
+        "find the positive root of x^2 + x - 6 = 0 starting at -5",
+        "find the 1st root of x^2-5x+6=0",
+        "find the 2nd root of x^2-5x+6=0",
+    ],
+)
+async def test_a_root_picked_by_sign_or_ordinal_gets_no_card(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (
+        verified.display_answer or verified.canonical_answer or verified.newton_input
+    )
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # Review of #2817, round 2: an exact root keeps the server-written reply.
+        ("Use Newton method to solve x^2-0.25=0 starting at 1", r"x = \frac{1}{2}"),
+        ("Use Newton method to solve 2x^3-3x^2+1=0 starting at -1", r"x = - \frac{1}{2}"),
+        ("Use Newton method to solve x^2-2=0 starting at 1", r"x \approx 1.41421"),
+    ],
+)
+async def test_a_direct_newton_reply_writes_the_root_as_its_card_does(
+    text: str, answer: str
+) -> None:
+    from app.modules.math.tools.direct import (
+        can_direct_verified_math_reply,
+        format_direct_math_reply,
+    )
+
+    verified = await _verified(text)
+    assert verified is not None and can_direct_verified_math_reply(verified, text)
+    assert f"${answer}$" in format_direct_math_reply(verified, text)

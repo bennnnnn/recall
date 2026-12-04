@@ -168,6 +168,7 @@ _PICKING = frozenset(
     """
     larger largest bigger biggest greater greatest smaller smallest lesser least lower lowest
     higher highest maximum minimum max min first second third last other closest nearest
+    1st 2nd positive negative
     """.split()
 )
 

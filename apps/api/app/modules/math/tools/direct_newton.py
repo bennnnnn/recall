@@ -172,13 +172,27 @@ def can_direct_newton(verified: VerifiedMathBlock, text: str, fences: list[dict[
         )
     ):
         return False
-    answer = f"{result.root:g}"
+    # The block's own answer: Newton's rounded root, or the exact root it stopped short of
+    # ("1/2" for x^2 - 0.25 from 1), held to the root by value (review of #2817).
+    answer = verified.canonical_answer
     return (
-        verified.canonical_answer == answer
+        answer is not None
+        and (answer == f"{result.root:g}" or _is_the_root(answer, result.root, data.tolerance))
         and len(fences) == 1
         and fences[0].get("type") == "answer"
         and fences[0].get("content") == answer
     )
+
+
+def _is_the_root(answer: str, root: float, tolerance: float) -> bool:
+    """``answer``, an exact value ("1/2"), is ``root`` to within Newton's own tolerance."""
+    from fractions import Fraction
+
+    try:
+        value = float(Fraction(answer))
+    except (ValueError, ZeroDivisionError):
+        return False
+    return abs(value - root) <= max(tolerance, 1e-6 * abs(root))
 
 
 def _iterate_text(value: float) -> str:
@@ -210,7 +224,7 @@ def format_newton_reply(verified: VerifiedMathBlock) -> str:
         ),
         steps=tuple(iterates),
     )
-    # The root is an approximation, written as the Answer line; the fence pass
-    # puts the verified root in the card in its place.
-    root = math_line(rf"{variable} \approx {verified.canonical_answer}")
+    # The root, written as the Answer line (= when it is exact, ≈ when an approximation);
+    # the fence pass puts the verified root in the card in its place.
+    root = math_line(verified.display_answer or rf"{variable} \approx {verified.canonical_answer}")
     return f"{render_workout(workout)}  \n{root}\n"
