@@ -45,12 +45,7 @@ from app.modules.chat.turn_intercepts import (
     regenerate_may_paint,
     start_reply_picture,
 )
-from app.modules.chat.turn_load import (
-    NewTurn,
-    RegenerateTurn,
-    load_new_turn,
-    load_regenerate_turn,
-)
+from app.modules.chat.turn_load import NewTurn, RegenerateTurn, load_new_turn, load_regenerate_turn
 from app.modules.chat.turn_outcome import TurnOutcome
 from app.modules.chat.turn_prep import (
     StreamContext,
@@ -76,7 +71,7 @@ from app.modules.chat.turn_trace import traced_turn
 from app.modules.images.reply_picture import ReplyPicture
 from app.modules.memory.switch import memory_switch_on
 from app.services.quota import quota_exceeded_message
-from app.services.subject_scan import confirmed_scan_reading, is_scanner_camera_prompt
+from app.services.subject_scan import scan_problem_unseen
 from app.services.time import time_context as time_context_service
 
 logger = logging.getLogger(__name__)
@@ -251,12 +246,6 @@ def _regenerate_images(
     )
 
 
-def scan_problem_unseen(content: str) -> bool:
-    """A scan whose problem the read cannot see: the scanner's caption over its photo, with
-    no confirmed reading. A draft typed beside it ("help") is no problem either."""
-    return is_scanner_camera_prompt(content) and confirmed_scan_reading(content) is None
-
-
 def _turn_settings(
     settings: Settings,
     turn: NewTurn | RegenerateTurn,
@@ -377,68 +366,94 @@ async def stream_chat_response(
                 deps, res, settings, turn, content=content, attachment_ids=attachment_ids
             )
             budget = res.search_budget(settings, turn.user)
-            ctx = await prepare_chat_turn(
+            ctx = await _new_turn_context(
+                redis,
+                settings,
+                res,
+                turn,
+                timing,
                 user_id=user_id,
                 chat_id=chat_id,
                 content=content,
-                model_alias=plan_service.pick_for_plan(turn.user, model_alias, settings),
-                settings=settings,
-                redis=redis,
-                reserved_tokens=res.reserved_tokens,
-                attachment_ids=attachment_ids or [],
+                model_alias=model_alias,
+                attachment_ids=attachment_ids,
                 attachment_rows=rows,
+                search_budget=budget,
+                on_status=status,
+                outcome=outcome,
                 client_timezone=client_timezone,
                 client_location=client_location,
                 client_latitude=client_latitude,
                 client_longitude=client_longitude,
-                on_status=status,
-                user=turn.user,
-                timing=timing,
-                chat=turn.chat,
-                turn_mode=turn.turn_mode,
-                prior_count=turn.prior_count,
-                recent_messages=turn.recent,
-                resolved_model=turn.model,
-                on_user_saved=outcome.mark_user_message_saved if outcome is not None else None,
-                unhealthy=turn.unhealthy,
-                half_open=turn.half_open,
-                search_budget=budget,
             )
         try:
             _attach_reads(ctx, settings, live_read, misses, budget)
             ctx.reply_picture = _start_picture(deps, settings, ctx, turn.user, content, live_read)
             await _top_up(res, settings, ctx, turn.daily_limit, live_read)
-            async for token in _reply_tokens(
-                deps, redis, settings, ctx, res, should_cancel, outcome, status, on_reasoning
+            async for token in stream_and_finalize(
+                deps,
+                redis,
+                settings,
+                ctx,
+                should_cancel=should_cancel,
+                outcome=outcome,
+                on_status=status,
+                on_reasoning=on_reasoning,
+                resources=res,
             ):
                 yield token
         finally:
             await _end_new_turn(ctx, chat_id)
 
 
-def _reply_tokens(
-    deps: ChatTurnDeps,
+async def _new_turn_context(
     redis: Redis,
     settings: Settings,
-    ctx: StreamContext,
     res: TurnResources,
-    should_cancel: Callable[[], bool] | None,
-    outcome: TurnOutcome | None,
+    turn: NewTurn,
+    timing: TurnTimingTracker,
+    *,
+    user_id: UUID,
+    chat_id: UUID,
+    content: str,
+    model_alias: str | None,
+    attachment_ids: list[UUID] | None,
+    attachment_rows: list[Attachment] | None,
+    search_budget: TavilyBudget,
     on_status: StreamStatusFn | None,
-    on_reasoning: StreamReasoningFn | None,
-) -> AsyncIterator[str]:
-    """The reply of a turn no intercept answered, new or answered again: streamed, then
-    finalized and saved under the turn's resources (``stream_pipeline``)."""
-    return stream_and_finalize(
-        deps,
-        redis,
-        settings,
-        ctx,
-        should_cancel=should_cancel,
-        outcome=outcome,
+    outcome: TurnOutcome | None,
+    client_timezone: str | None,
+    client_location: str | None,
+    client_latitude: float | None,
+    client_longitude: float | None,
+) -> StreamContext:
+    """A new turn's prompt context, built under its reservation (``prepare_chat_turn``)."""
+    return await prepare_chat_turn(
+        user_id=user_id,
+        chat_id=chat_id,
+        content=content,
+        model_alias=plan_service.pick_for_plan(turn.user, model_alias, settings),
+        settings=settings,
+        redis=redis,
+        reserved_tokens=res.reserved_tokens,
+        attachment_ids=attachment_ids or [],
+        attachment_rows=attachment_rows,
+        client_timezone=client_timezone,
+        client_location=client_location,
+        client_latitude=client_latitude,
+        client_longitude=client_longitude,
         on_status=on_status,
-        on_reasoning=on_reasoning,
-        resources=res,
+        user=turn.user,
+        timing=timing,
+        chat=turn.chat,
+        turn_mode=turn.turn_mode,
+        prior_count=turn.prior_count,
+        recent_messages=turn.recent,
+        resolved_model=turn.model,
+        on_user_saved=outcome.mark_user_message_saved if outcome is not None else None,
+        unhealthy=turn.unhealthy,
+        half_open=turn.half_open,
+        search_budget=search_budget,
     )
 
 
@@ -668,8 +683,16 @@ async def stream_regenerate_response(
             ctx.reply_picture = _start_picture(
                 deps, settings, ctx, turn.user, turn.content, live_read
             )
-            async for token in _reply_tokens(
-                deps, redis, settings, ctx, res, should_cancel, outcome, status, on_reasoning
+            async for token in stream_and_finalize(
+                deps,
+                redis,
+                settings,
+                ctx,
+                should_cancel=should_cancel,
+                outcome=outcome,
+                on_status=status,
+                on_reasoning=on_reasoning,
+                resources=res,
             ):
                 yield token
         finally:
