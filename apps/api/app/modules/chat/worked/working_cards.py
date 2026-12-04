@@ -29,6 +29,7 @@ import re
 from dataclasses import dataclass
 
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.statement_sides import statement_parts, top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     INLINE_MATH,
     UNIT_GROUP,
@@ -40,10 +41,7 @@ from app.modules.chat.worked.tex_arithmetic import (
 from app.modules.chat.worked.working_check import (
     NAME,
     OPERATOR,
-    RELATION,
     slip,
-    statement_parts,
-    top_relations,
     wrong_steps,
 )
 from app.modules.chat.worked.working_numbers import rounds_to, shown_like
@@ -110,7 +108,7 @@ def _held(statements: list[str], expression: str, value: float, earlier: str, na
     same value ("D = 2^2 - 4(3)(1)" then "D = 4 - 12"), or each of its numbers is written
     earlier in the reply ("part = 20" before "5 + 20")."""
     if len(statements) >= 2 and name:
-        before = RELATION.split(statements[-2])
+        before = statement_parts(statements[-2], 0)[0]
         last = plain_arithmetic(before[-1].strip())
         same = evaluate(last) if last is not None else None
         if (
@@ -155,7 +153,7 @@ def card_slips(text: str, question: str = "") -> list[CardSlip]:
         statements = list(math_statements(without_closing_headings(above)))
         if not statements:
             continue
-        parts = RELATION.split(statements[-1])
+        parts = statement_parts(statements[-1], 0)[0]
         expression_tex = parts[-1].strip()
         expression = plain_arithmetic(expression_tex)
         if expression is None or OPERATOR.search(expression.lstrip("-+")) is None:
@@ -292,7 +290,7 @@ def _unit_at(value: str, at: int) -> str | None:
 def _last_vector(above: str) -> list[float] | None:
     """The components the working's last line of vector maths reaches, unrounded."""
     for line in reversed(INLINE_MATH.findall(above)):
-        side = RELATION.split(line)[-1]
+        side = statement_parts(line, 0)[0][-1]
         found = [
             float(match["number"]) * (-1 if match["sign"] in ("-", "−") else 1)
             for match in _COMPONENT.finditer(side)

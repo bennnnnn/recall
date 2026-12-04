@@ -24,6 +24,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from app.modules.chat.prose_arithmetic import statement_spans
+from app.modules.chat.worked.statement_sides import statement_parts, top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
@@ -46,7 +47,6 @@ _PREFIXED_UNIT = re.compile(r"\\(?:text|mathrm)\s*\{\s*([kMGmµμnpc][A-Za-z]+)"
 # never a step to millis.
 _NOT_PREFIXED = frozenset({"mol", "min", "mph", "mmHg", "cal", "cd", "mi", "mile", "miles"})
 OPERATOR = re.compile(r"[-+*/]|sqrt|abs|pi|sind|cosd|tand|rsin|rcos|rtan|ln|lg|lbin|exp|euler")
-RELATION = re.compile(r"\\approx|≈|=")
 # Models round as they go: a step within 1% of its value is not called a slip.
 _RELATIVE_SLACK = 0.01
 
@@ -264,34 +264,6 @@ def _note_rounded(left_tex: str, left: str | None, right: str | None, memory: _M
     off = abs(exact - shown[0])
     if 0 < off <= shown[1] * (1 + 1e-9) and not math.isclose(exact, shown[0], rel_tol=1e-12):
         rounded[key] = exact
-
-
-def top_relations(segment: str) -> list[re.Match[str]]:
-    """The relation signs a statement relates its sides by: none inside a bracket. In
-    "P(X=3) = 0.254" the "=" of X=3 names the probability; split there, "3)" was a side and
-    a correct product got "Check this step: ... = 0), not 3)" (live, 2026-12-03, m-b#90)."""
-    found: list[re.Match[str]] = []
-    depth, done = 0, 0
-    for match in RELATION.finditer(segment):
-        for char in segment[done : match.start()]:
-            if char in "([{":
-                depth += 1
-            elif char in ")]}":
-                depth = max(0, depth - 1)
-        done = match.start()
-        if depth == 0:
-            found.append(match)
-    return found
-
-
-def statement_parts(segment: str, at: int) -> tuple[list[str], list[int]]:
-    """A statement's sides around its relations, and where each starts (spaces off) in the
-    reply."""
-    bounds = [0, *(edge for match in top_relations(segment) for edge in match.span())]
-    bounds.append(len(segment))
-    parts = [segment[bounds[i] : bounds[i + 1]] for i in range(0, len(bounds), 2)]
-    starts = [at + bounds[2 * i] + len(part) - len(part.lstrip()) for i, part in enumerate(parts)]
-    return parts, starts
 
 
 def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:

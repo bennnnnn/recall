@@ -25,8 +25,9 @@ from typing import Any
 
 from pint.errors import PintError
 
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.tex_arithmetic import math_statement_spans, plain_arithmetic
-from app.modules.chat.worked.working_check import NAME, statement_parts
+from app.modules.chat.worked.working_check import NAME
 from app.modules.chat.worked.working_numbers import shown_number
 from app.modules.chat.worked.working_units import (
     coherent_si,

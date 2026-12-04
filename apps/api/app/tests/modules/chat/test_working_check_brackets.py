@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import pytest
 
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
-from app.modules.chat.worked.working_cards import card_value
-from app.modules.chat.worked.working_check import statement_parts, working_note
+from app.modules.chat.worked.working_cards import card_slips, card_value
+from app.modules.chat.worked.working_check import working_note
 
 # The reply as the model wrote it (stem-math-b#90), without the server's note.
 _BINOMIAL = (
@@ -61,3 +62,16 @@ def test_a_side_with_unclosed_brackets_is_not_read(side: str) -> None:
 
 def test_a_card_of_a_bracketed_name_is_read() -> None:
     assert card_value("P(X=3) = 0.25") == ("P(X=3)", "0.25", False)
+
+
+def test_a_card_of_a_bracketed_name_is_held_to_its_working() -> None:
+    """Review of #2790: the card check split at every "=" too, so a wrong card under a
+    bracketed name was never held to the working's last expression."""
+    reply = (
+        "**Substitution**  \n$P(X=3) = 56 \\times 0.027 \\times 0.16807$\n\n"
+        "**Answer**\n\n```answer\nP(X=3) = 0.35\n```\n"
+    )
+    slips = card_slips(reply)
+    assert len(slips) == 1
+    right = card_slips(reply.replace("0.35", "0.25"))
+    assert right == []

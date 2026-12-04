@@ -32,13 +32,13 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.prose_arithmetic import prose_sum_spans, statement_spans
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.tex_arithmetic import masked, plain_arithmetic, prose_only
 from app.modules.chat.worked.working_check import (
     NAME,
     OPERATOR,
     Fix,
     WrongStep,
-    statement_parts,
     step_note,
     wrong_steps,
 )

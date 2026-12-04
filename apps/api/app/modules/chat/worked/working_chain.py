@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 
 from app.modules.chat.formula_inputs import aligned_names
 from app.modules.chat.worked.card_walk import answer_cards
+from app.modules.chat.worked.statement_sides import statement_parts
 from app.modules.chat.worked.tex_arithmetic import (
     evaluate,
     is_unit_word,
@@ -43,7 +44,7 @@ from app.modules.chat.worked.tex_arithmetic import (
 )
 from app.modules.chat.worked.tex_spread import half_place, spread
 from app.modules.chat.worked.working_cards import card_value
-from app.modules.chat.worked.working_check import NAME, OPERATOR, statement_parts
+from app.modules.chat.worked.working_check import NAME, OPERATOR
 from app.modules.chat.worked.working_claims import (
     Claim,
     claims_in,
