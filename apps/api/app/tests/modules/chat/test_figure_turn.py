@@ -894,3 +894,61 @@ async def test_no_teaching_figure_is_wanted_with_teaching_figures_off() -> None:
     readings.keep_for_turn(readings.LIVE_READ, read)
     assert await figure_turn.will_draw(_settings())
     assert not await figure_turn.will_draw(_settings(teaching_figures_enabled=False))
+
+
+_KICK_CARD = (
+    "Here's one to try with the same skills.\n\n### Your turn\n\n```quiz\n"
+    '{"label": "Exercise 2", "question": "A ball is kicked at 25 m/s at 40° above the '
+    'horizontal on level ground. Find the time of flight, the maximum height and the range.", '
+    '"options": ["3.28 s, 13.2 m, 62.7 m", "3.28 s, 6.6 m, 30.7 m"], "answer": 0, '
+    '"explanation": "..."}\n```'
+)
+_LAUNCH = "A ball is launched at 20 m/s at 35° above level ground. Find its range."
+
+
+@pytest.mark.parametrize(
+    ("line", "follow"),
+    [
+        ("i got 3.28 s, 13.16 m and 62.7 m for the range. none of the options match?", "answer"),
+        ("for the exercise i get 5.18 m/s², 9.81 x 0.5279. thats not one of the options", "answer"),
+        ("why is the range 62.7 m and not 61.3?", "explain"),
+    ],
+)
+async def test_a_message_about_a_practice_card_gets_no_earlier_problem_s_picture(
+    figure: _Figure, line: str, follow: str
+) -> None:
+    """STEM round, 2026-12-03 (p-a#10, #33): a student's answer to a practice card got the
+    picture of their own earlier problem (a 35° launch under a 40° kick, a 25° slope under a
+    40° one); the card's problem is the reply's, which the figure never reads."""
+    recent = [
+        SimpleNamespace(role="user", content=_LAUNCH),
+        SimpleNamespace(role="assistant", content="R = 38.32 m. Want to try a similar problem?"),
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=line),
+    ]
+    ctx = _ctx(
+        line,
+        live_read=_read(subject="physics", picture="none", follow=follow),
+        recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    assert await figure_turn.attach_figure(_state(ctx, "Reply.")) == "Reply."
+    assert figure.asked == []
+
+
+async def test_a_new_problem_after_a_practice_card_gets_its_picture(figure: _Figure) -> None:
+    question = "A 2 kg box is pulled along a floor by a 10 N rope. Find its acceleration."
+    recent = [
+        SimpleNamespace(role="user", content="yes"),
+        SimpleNamespace(role="assistant", content=_KICK_CARD),
+        SimpleNamespace(role="user", content=question),
+    ]
+    ctx = _ctx(
+        question,
+        live_read=_read(subject="physics", picture="none", follow="none"),
+        recent_messages=recent,
+    )
+    ctx.figure = figure_turn.start_figure(_settings(), ctx)
+    text = await figure_turn.attach_figure(_state(ctx, "Reply."))
+    assert text.endswith(_FENCE + "\n") and figure.asked == [(question, [])]

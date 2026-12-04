@@ -61,6 +61,8 @@ _TOPIC = 6
 # its setup, a bar's moments), asked for or not, when no solve drew one (owner, 2026-11-25:
 # "Diagrams must be drawn"; 66 of 77 textbook questions that needed one drew nothing).
 
+# The fence a practice card is written in (``quiz_cards``): its problem is the card's own.
+_PRACTICE_CARD = "quiz"
 # The pictures a physics question may ask to see that its figure draws.
 _PHYSICS_ASKED = frozenset({"diagram", "graph"})
 _Wanted = tuple[SubjectName, Literal["asked", "teach"]]
@@ -258,6 +260,8 @@ async def _draw(
         return None
     if graphs_only and not _asks_for_graphs(read.result(), line):
         return None
+    if _about_a_practice_card(read.result(), recent):
+        return None
     topic = await _topic(settings, read, line, recent)
     fence = await figure.draw(line, topic, settings, asked=wanted[1] == "asked")
     # A picture no one asked for teaches only what it names: "What is the formula for the
@@ -276,6 +280,21 @@ async def _draw(
         len(topic),
     )
     return fence
+
+
+def _about_a_practice_card(decision: TurnDecision | None, recent: Sequence[Any]) -> bool:
+    """The message follows a reply that set a practice card (an answer to it, a question
+    about it): the problem is the card's, which the figure never reads, so the user's own
+    earlier problem was drawn beside it ("i got 3.28 s, 13.16 m and 62.7 m" under a 40°
+    kick got the 35° launch of three turns before; STEM round, 2026-12-03). A new problem
+    after the card (follow none) is its own picture."""
+    if decision is None or decision.follow in (None, "none"):
+        return False
+    last = next((m for m in reversed(recent) if getattr(m, "role", None) == "assistant"), None)
+    content = getattr(last, "content", None)
+    return isinstance(content, str) and any(
+        fence.closed and fence.lang == _PRACTICE_CARD for fence in iter_fences(content)
+    )
 
 
 def _asks_for_graphs(decision: TurnDecision | None, line: str) -> bool:
