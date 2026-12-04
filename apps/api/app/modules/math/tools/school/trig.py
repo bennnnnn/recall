@@ -70,9 +70,10 @@ _BOUNDED_RADIAN_DOMAIN = re.compile(
 
 
 # The interval in words: "between 0 and 360", "from 0° to 360 degrees", "between 0 and 2pi".
-_DEGREE_MARK = r"\s*(?:degrees?|deg|°)?"
+# Each run of space is read once (possessive), as in ``_BOUNDED_RADIAN_DOMAIN``.
+_DEGREE_MARK = r"(?:\s*+(?:degrees?|deg|°))?"
 _LOOSE_DOMAIN = re.compile(
-    rf"\b(?:between|from)\s+({_RADIAN_BOUND}){_DEGREE_MARK}\s+(?:and|to)\s+"
+    rf"\b(?:between|from)\s++({_RADIAN_BOUND}){_DEGREE_MARK}\s++(?:and|to)\s++"
     rf"({_RADIAN_BOUND}){_DEGREE_MARK}(?=\s|[.,;?!]|$)",
     re.IGNORECASE,
 )
