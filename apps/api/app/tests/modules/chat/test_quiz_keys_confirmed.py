@@ -416,6 +416,15 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
     # The same working in plain text, its root a glyph (review of #2795).
     plain = {**card, "explanation": "T = 2π√(2.0/50) = 2π(0.2) = 1.257 s"}
     assert judged(plain, Verdict(1)) == plain
+    # An intermediate written rounded (review of #2795): √(2.0/9.8) is 0.45175…
+    rounded = {
+        **card,
+        "question": "A 2.0 m pendulum on Earth. Find the period.",
+        "options": ["1.419 s", "2.839 s", "5.678 s", "0.710 s"],
+        "answer": 1,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.4518) = 2.839$ s",
+    }
+    assert judged(rounded, Verdict(0)) == rounded
 
 
 @pytest.mark.parametrize(
@@ -424,7 +433,8 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
         # A product written by brackets is arithmetic (review of #2795): its slip is mended
         # to the option it works out to.
         ("d = (2)(5) = 12 m", ["10 m", "12 m", "7 m", "25 m"], 1, 0),
-        ("C = 2\\pi(5) = 31.42 cm", ["31.42 cm", "15.71 cm", "78.54 cm", "10 cm"], 0, None),
+        # Keyed to another option: only a bracket product read as arithmetic moves it.
+        ("C = 2\\pi(5) = 31.42 cm", ["31.42 cm", "15.71 cm", "78.54 cm", "10 cm"], 1, 0),
     ],
 )
 def test_a_bracket_product_is_read_as_arithmetic(
