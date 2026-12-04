@@ -88,7 +88,9 @@ READ_INSTRUCTIONS = (
     "follow is what the message does with the assistant's last reply; people text short "
     '("yap", "nah", "the 2nd", "wdym"), so read it against that reply\'s end, where '
     "its question or offer is; with no earlier turns it is none:\n"
-    "- none: it stands alone, a new question or request\n"
+    "- none: it stands alone, a new question or request; a new problem the message states "
+    "with its own values (not a changed value, nor an answer to the reply's question) is "
+    "none, even after an offer\n"
     "- solve: work out a problem an earlier message stated, also one the assistant posed "
     '("do it", "solve it", "what\'s the answer")\n'
     '- explain: asks what the last answer meant or why ("why?", "how?", "wdym", "huh", '
@@ -98,8 +100,9 @@ READ_INSTRUCTIONS = (
     "- change: the earlier problem or work with something changed or something else asked "
     'of it ("what if it was 30 m/s?", "now the second derivative", "and the slowest?", '
     '"make it shorter", "in a table")\n'
-    "- practice: a new problem like the one just worked, for the user to try themselves "
-    '("give me a similar one", "another one to practise", "a question like that to try")\n'
+    "- practice: asks for a new problem like the one just worked, for the user to try "
+    'themselves ("give me a similar one", "another one to practise", "a question like that '
+    'to try"); never a problem the message states itself\n'
     '- draw: show what the conversation is about ("draw it", "graph it", "show me it '
     'moving")\n'
     '- accept: yes to something the last reply offered or proposed to do ("yes", "yap", '
