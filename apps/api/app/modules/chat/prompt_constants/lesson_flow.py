@@ -138,9 +138,9 @@ def lesson_judge_contract(number: int, *, words: bool = False, unchecked: bool =
     nxt = number + 1
     sections = _NEXT_WORDS if words else _NEXT_SECTIONS
     judged = (
-        f"{LESSON_RETRY_OPENING}{number} is judged on its merits: the app has not worked the "
-        "card's question out, so work it out from its own numbers first. If the answer is "
-        "right for the question as written, whatever the card was keyed to"
+        f"{LESSON_RETRY_OPENING}{number} is judged on its merits: work the card's question "
+        "out from its own numbers first. If the answer is right for the question as written, "
+        "whatever the card was keyed to"
         if unchecked
         else f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right "
         "one (the same value, rounded or reworded)"

@@ -31,9 +31,10 @@ _STEM = frozenset(READ_SUBJECTS)
 
 
 def decided_level(subject: str | None, effort: Effort) -> ThinkingLevel:
-    """The thinking level the read's subject and effort ask for. A hard STEM problem (the
-    four runners' speeds, 2026-11-09) thinks at the model's level that thinks, not its
-    most: the answer is the solver's kind of work, laid out step by step."""
+    """The thinking level the read's subject and effort ask for. A hard STEM problem
+    (Kirchhoff's laws round two loops) thinks at the model's level that thinks, not its
+    most: the answer is the solver's kind of work, laid out step by step. An easy textbook
+    problem does not, however many parts it has (owner, 2026-12-03)."""
     if subject in _STEM:
         return "hard" if effort == "high" else "off"
     return _LEVELS[effort]

@@ -1162,7 +1162,6 @@
   "notifications.trial_ends_title": "आपका मुफ़्त ट्रायल 2 दिन में खत्म हो रहा है",
   "notifications.trial_ends_body": "अगर आपने रद्द नहीं किया है, तो इसके बाद Recall Pro {{price}} पर रिन्यू होगा। रद्द करने के लिए App Store या Google Play की सदस्यताएँ खोलें।",
   "upgrade.see_all_benefits": "{{plan}} के सभी फ़ायदे देखें",
-  "chat.export_text": "टेक्स्ट के रूप में एक्सपोर्ट करें",
   "share.link_creating": "लिंक बनाया जा रहा है…",
   "share.link_failed": "इस चैट का लिंक नहीं बन सका।",
   "share.link_confirm_title": "इस चैट का लिंक शेयर करें?",

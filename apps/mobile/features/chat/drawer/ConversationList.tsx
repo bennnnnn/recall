@@ -106,7 +106,7 @@ export function ConversationList() {
   const {
     menuChat, renameVisible, renameText, setRenameText,
     actionBanner, dismissActionBanner, showActionBanner, closeMenu, showRowMenu,
-    openShareChat, exportChatText, exportChatPdf,
+    openShareChat, exportChatPdf,
     openRenameFromMenu, confirmRename, togglePinChat, toggleArchiveChat, confirmDeleteChat,
     closeRename, rowAction,
   } = useChatMenuActions({
@@ -271,7 +271,6 @@ export function ConversationList() {
         archived={menuChat?.archived ?? false}
         onClose={closeMenu}
         onShare={openShareChat}
-        onExportText={exportChatText}
         onExportPdf={exportChatPdf}
         onRename={openRenameFromMenu}
         onTogglePin={() => void togglePinChat()}

@@ -1185,7 +1185,6 @@
   "notifications.trial_ends_title": "Tu prueba gratis termina en 2 días",
   "notifications.trial_ends_body": "Si no la has cancelado, Recall Pro se renueva después por {{price}}. Para cancelar, abre tus suscripciones de App Store o Google Play.",
   "upgrade.see_all_benefits": "Ver todas las ventajas de {{plan}}",
-  "chat.export_text": "Exportar como texto",
   "share.link_creating": "Creando enlace…",
   "share.link_failed": "No se pudo crear un enlace a este chat.",
   "share.link_confirm_title": "¿Compartir un enlace a este chat?",
