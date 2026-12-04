@@ -400,9 +400,6 @@ def test_each_writing_kind_gets_only_its_relevant_format_hint():
         assert specialized.intersection(parts) == {expected}
 
 
-_COPY_FENCE_INSTRUCTION = "put ONLY the final send-ready wording inside a fenced code block"
-
-
 def _writing_style_parts(query: str, *, compact: bool = False) -> list[str]:
     return _style_format_hints(
         query_text=query,
@@ -415,6 +412,8 @@ def _writing_style_parts(query: str, *, compact: bool = False) -> list[str]:
 def test_writing_kinds_displace_competing_format_contracts():
     from app.modules.chat.prompt_constants import SHORT_RESPONSE_FORMAT_HINT
     from app.modules.chat.prompt_constants.writing import (
+        COPY_DELIVERABLE_HINT,
+        DRAFT_CARD_RULE,
         EMAIL_DRAFT_HINT,
         PROSE_WRITING_HINT,
         SOCIAL_DRAFT_HINT,
@@ -438,11 +437,10 @@ def test_writing_kinds_displace_competing_format_contracts():
             parts = _writing_style_parts(query, compact=compact)
             assert expected in parts
             assert not competing.intersection(parts)
-            joined = "\n".join(parts)
-            if skip_copy_fence:
-                assert _COPY_FENCE_INSTRUCTION not in joined
-            else:
-                assert _COPY_FENCE_INSTRUCTION in joined
+            # Drafts carry the copy contract; prose says the same card rule in its own hint
+            # (DRAFT_CARD_RULE, the owner's 2026-11-09 decision); a translation neither.
+            assert (COPY_DELIVERABLE_HINT in parts) is not skip_copy_fence
+            assert (DRAFT_CARD_RULE in "\n".join(parts)) is (expected is PROSE_WRITING_HINT)
 
 
 def test_writing_deliverable_wins_over_incidental_comparison_layout():

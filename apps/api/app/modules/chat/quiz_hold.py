@@ -7,16 +7,24 @@ explanation thought aloud ("Wait—the correct option is 13.2 g, so the answer i
 0"), the right option first on nearly every card, and "Exercise 1" on every card of a lesson.
 Each card is held here, after the reply's own repair (``quiz_cards``):
 
+A key the server cannot confirm is not shown unless the card's own working, every step of
+its arithmetic right, works it out (``quiz_working``): the STEM chat (2026-12-03/04) still
+showed 61.3 m for 62.74, 5.35 for 5.18 and a remainder of 7 for 3, each keyed by working with
+a wrong step, and marked the learners who worked them out right wrong. A wrong card is worse
+than none.
+
 - The server's answer to its question (``quiz_check``), when it has one of the options' kind:
   the card keeps its key when that is the server's option; a key on another option moves to
-  it when the card's working, its second thoughts cut, reaches that option, stays when that
-  working reaches its own key (two readings: the server's value never overrides working),
+  it when the card's working, its second thoughts cut, writes that option, stays when right
+  working writes its own key (two readings: the server's value never overrides working),
   and otherwise the card goes, as it does when no option, or more than one, is the server's.
-- With no such answer, a card that still thinks aloud, or whose working ends on a value that
-  is none of its options (``quiz_arithmetic.working_misses``), goes.
+- With no such answer, a card goes that still thinks aloud, whose working ends on a value
+  that is none of its options (``quiz_arithmetic.working_misses``), writes a wrong step or
+  names another option by letter, or, asking for a value, never works its key out.
 - The options of a card that stands are shuffled, the key following its option: the same
   card always the same way, so a regenerate or a re-read moves nothing. A card whose options
-  name each other ("all of the above") or whose words name one by letter keeps its order.
+  name each other ("all of the above") or whose words name one by letter keeps its order; a
+  symbol in its maths ("$F = ma$"), a unit ("2.0 A") or a part's "(a)" names none.
 - A label ending in a number ("Exercise 1") counts on from the same label's highest number on
   the chat's earlier cards.
 
@@ -36,6 +44,15 @@ from typing import Any
 from app.modules.chat.quiz_arithmetic import working_misses
 from app.modules.chat.quiz_cards import DOUBT, QUIZ_LANG, card_json, practice_cards
 from app.modules.chat.quiz_values import Verdict, reached_option
+from app.modules.chat.quiz_working import (
+    asks_a_value,
+    checked_to,
+    named_options,
+    names_another,
+    unlettered,
+    worked_to,
+    wrong_working,
+)
 from app.services.text.md_fence_scan import Fence, block_end, map_fence_blocks
 
 # A card's explanation talking about the card rather than the question: what it builds,
@@ -50,19 +67,59 @@ _ABOUT_THE_CARD = re.compile(
 )
 # An option that names others: it has its place among them. Said in the app's languages.
 _NAMES_OTHERS = re.compile(
-    r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|\babove\b|"
+    r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|"
+    r"\b(?:the|all|options?|answers?|choices?) above\b|\babove (?:options?|answers?|choices?)\b|"
     r"\b[A-H] (?:and|or|y|o|et|ou|e|и|или|ve|veya) [A-H]\b|anteriores|ci-dessus|précédent|acima|"
     r"выше|перечисленн|yukarıdaki|hepsi|hiçbiri|उपरोक्त|ከላይ",
     re.IGNORECASE,
 )
-# Its options named by letter: "option B", "The correct answer is B.", "Answer: C", "(c)".
+# Its options named by letter: "option B", "so option a", "The correct answer is B.",
+# "Answer: C", "(c)", "C)". Read in the words around the maths, a letter after "answer" or
+# before ")" a capital: "$H = 13.2$ m" and "J/(kg°C)" name no option, nor does a part's "(a)"
+# on a card whose question has parts (the key stayed first on 11 of 42 STEM cards,
+# 2026-12-03).
 _BY_LETTER = re.compile(
-    r"\b(?:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|\([A-H]\)|\b[A-H]\)",
-    re.IGNORECASE,
+    r"\b(?i:option|choice)\s*:?\s*\(?[A-Ha-h]\)?(?![\w'])|"
+    r"\b(?i:answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|"
+    r"(?<![\w°/])\([A-Ha-h]\)|(?<![\w°/(])[A-H]\)"
 )
-# A capital A to H standing alone, in any language ("la A", "вариант B"): an
-# article "A" before a word is none ("A gas has…").
+# A question's parts: "(a) Find the 30th term. (b) …".
+_PART = re.compile(r"\([a-h]\)")
+# A capital A to H standing alone in the words, in any language ("la A", "вариант B"): an
+# article "A" before a word is none ("A gas has…"), nor is a quantity's symbol or a unit, a
+# letter with an operator or a number beside it ("F = ma", "2 A", "+ C"), or a bracket
+# touching it ("F(x)"); "la B (24 m/s)" names B.
 _LONE_LETTER = re.compile(r"(?<![\w'’])(?:[B-H]|A(?!\s+\w))(?![\w'’])")
+_BESIDE_A_SYMBOL = re.compile(r"[\d+\-−*/=×·^_]")
+# Maths in the words: a symbol in it is no option's letter. Kept as a number, so a unit after
+# it ("$I = 2.0$ A") still reads as one.
+_MATHS = re.compile(r"\$[^$]*\$|\\\(.*?\\\)")
+
+
+def _words(text: str) -> str:
+    """``text`` with its maths as a stand-in number; maths that is one capital alone ("so
+    option $A$") is that letter."""
+    return _MATHS.sub(lambda found: _maths_letter(found[0]) or " 0 ", text)
+
+
+def _maths_letter(maths: str) -> str:
+    inner = maths.strip("$").removeprefix("\\(").removesuffix("\\)").strip()
+    return inner if re.fullmatch(r"[A-H]", inner) else ""
+
+
+def _names_a_letter(explanation: str) -> bool:
+    """The explanation names an option by a letter standing alone in its words."""
+    words = _words(explanation)
+    for found in _LONE_LETTER.finditer(words):
+        before = words[: found.start()].rstrip()[-1:]
+        after = words[found.end() :].lstrip()[:1]
+        touching = words[found.end() : found.end() + 1]
+        beside = _BESIDE_A_SYMBOL.match(before or " ") or _BESIDE_A_SYMBOL.match(after or " ")
+        if not beside and touching != "(":
+            return True
+    return False
+
+
 # A label that counts: "Exercise 2", "Question 10", "Ejercicio 3"; not "Question 1 of 3",
 # "Question 1/3", "Exercise 1.2" or "Q1".
 _COUNTED = re.compile(r"^(?P<stem>[^\d\s]+(?: [^\d\s]+)*)(?P<space>\s)(?P<number>\d{1,3})$")
@@ -111,13 +168,6 @@ def _settled_working(explanation: str) -> str:
     return _ABOUT_THE_CARD.split(before, maxsplit=1)[0].strip().rstrip(",;:(")
 
 
-def _names(working: str, options: list[str]) -> set[int]:
-    """The options whose values the working writes."""
-    return {
-        index for index in range(len(options)) if reached_option(working, [options[index]]) == 0
-    }
-
-
 def _second_thought_moves(explanation: str, options: list[str], key: int) -> bool:
     """The explanation thinks aloud and its thought changes the answer: the working before it
     reaches no key, or what follows it reaches another option. "Let's double-check: 2(3) + 1
@@ -144,8 +194,7 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
     key = card["answer"]
     doubts = thinks_aloud(explanation)
     if verdict is None:
-        moved = _second_thought_moves(explanation, options, key)
-        return None if moved or working_misses(card) else card
+        return _unconfirmed(card, options, key)
     right = verdict.right
     if right is None:
         return None
@@ -154,19 +203,39 @@ def judged(card: dict[str, Any], verdict: Verdict | None) -> dict[str, Any] | No
     # Working (an equation, its second thoughts cut) that writes the server's option and no
     # other moves the key there; a sentence the repair wrote ("The answer is 17.6 g.") is no
     # working, nor one naming each root of the question ("the roots are 4 and 3": the
-    # larger?), nor one naming its pick by letter, which a move would contradict.
+    # larger?), nor one naming its pick by letter, which a move would contradict, nor
+    # working with a wrong step.
     before = _settled_working(explanation)
-    named = _names(before, options) if "=" in before else set()
-    if named == {right} and not _BY_LETTER.search(before):
+    named = named_options(before, options) if "=" in before else set()
+    ends = named == {right} or (not named and worked_to(card, right, before))
+    if (
+        ends
+        and not _BY_LETTER.search(before)
+        and not wrong_working({**card, "explanation": before})
+    ):
         return {**card, "answer": right, "explanation": before}
-    if named == {key} and not doubts:
-        # Working that reaches its own key, against a solver's reading of the question that
-        # reaches another option: two readings, and the server's value is never stamped
-        # over working it contradicts. The card stands as written.
+    if not doubts and not wrong_working(card) and checked_to(card, key, before):
+        # Arithmetic, every step right and from the question's numbers, that comes to its
+        # own key, against a solver's reading that reaches another option: two readings, and
+        # the server's value is never stamped over working it contradicts. The card stands;
+        # a key only restated goes, which stamps nothing either.
         return card
-    if len(named) > 1 and not doubts:
-        return card  # working that names several options settles nothing: as written
-    return None
+    return None  # a key the server answers otherwise and no right working reaches
+
+
+def _unconfirmed(card: dict[str, Any], options: list[str], key: int) -> dict[str, Any] | None:
+    """A card the server has no word on stands only on its own working: never thinking aloud
+    to another answer, never ending on a value that is no option, with no wrong step and no
+    other option named by letter, and, when the card asks for a value, working its key out
+    (``quiz_working``)."""
+    explanation = str(card["explanation"])
+    if _second_thought_moves(explanation, options, key) or working_misses(card):
+        return None
+    if wrong_working(card) or names_another(card):
+        return None
+    if asks_a_value(card) and not worked_to(card, key, _settled_working(explanation)):
+        return None
+    return card
 
 
 def shuffled(card: dict[str, Any]) -> dict[str, Any]:
@@ -174,8 +243,11 @@ def shuffled(card: dict[str, Any]) -> dict[str, Any]:
     options = _options(card)
     if options is None or len(options) < 3:
         return card
-    words = " ".join([str(card.get("question", "")), str(card.get("explanation", ""))])
-    named = _BY_LETTER.search(words) or _LONE_LETTER.search(str(card.get("explanation", "")))
+    question = str(card.get("question", ""))
+    words = _words(" ".join([question, str(card.get("explanation", ""))]))
+    if _PART.search(question):
+        words = _PART.sub(" ", words)
+    named = _BY_LETTER.search(words) or _names_a_letter(str(card.get("explanation", "")))
     if any(_NAMES_OTHERS.search(option) for option in options) or named:
         return card
     seed = hashlib.sha256(json.dumps([card.get("question"), options]).encode()).digest()
@@ -253,7 +325,7 @@ def held_cards(
         card, _mended = card_json(body)
         if card is None:
             return original
-        kept = judged(card, verdict)
+        kept = judged(unlettered(card), verdict)
         if kept is None:
             gone += 1
             return _GONE
@@ -275,11 +347,13 @@ def held_cards(
 
 
 def closed_cards(text: str) -> list[dict[str, Any] | None]:
-    """Each closed quiz card's JSON in order, None for one that does not read."""
+    """Each closed quiz card's JSON in order, its options unlettered, None for one that does
+    not read."""
     found: list[dict[str, Any] | None] = []
 
     def note(fence: Fence, body: str) -> str:
-        found.append(card_json(body)[0])
+        card = card_json(body)[0]
+        found.append(None if card is None else unlettered(card))
         return text[fence.start : block_end(text, fence)]
 
     map_fence_blocks(text, note, lang=QUIZ_LANG)

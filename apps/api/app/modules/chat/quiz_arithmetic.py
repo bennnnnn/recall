@@ -83,6 +83,19 @@ def _last_line(explanation: str) -> tuple[float, re.Match[str], int, bool] | Non
     return found
 
 
+def last_arithmetic(explanation: str) -> tuple[float, str, str, int] | None:
+    """The explanation's last line of arithmetic as (the value its numbers come to, the number
+    it says that is, the side it works out, where its line begins), or None when it has none."""
+    line = _last_line(explanation)
+    if line is None:
+        return None
+    value, result, start, _bare = line
+    text = explanation.replace("$", " ")
+    side = text[start : start + result.start()].rsplit("=", 1)[0]
+    left = _EQUALS.split(side)[-1]
+    return value, result["number"].replace("−", "-"), left, start
+
+
 def _whole_result(text: str, end: int) -> bool:
     """The stated result's number is the whole of it: a unit or a stop after it, no more."""
     after = _AFTER_RESULT.match(text, end)

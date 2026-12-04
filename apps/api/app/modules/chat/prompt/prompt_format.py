@@ -489,9 +489,9 @@ HINT_RULES: tuple[PromptRule[StyleTurn], ...] = (
         lambda t: not t.multi and t.length == "brief", _hints(BREVITY_REQUEST_HINT), name="brevity"
     ),
     PromptRule(lambda t: t.length == "mixed", _hints(MIXED_LENGTH_HINT), name="mixed_length"),
-    # Specialized translation/prose hints already own the shape; the copy-fence
-    # contract would tell the model to wrap an article in ```copy. A translated
-    # draft is still a draft.
+    # Specialized translation/prose hints already own the shape, and the prose hint says the
+    # same card rule (DRAFT_CARD_RULE) for the piece itself. A translated draft is still a
+    # draft.
     # Only on a turn that may hold a draft: a message the writing reader names, a draft's
     # revision, several requests, or any message after a reply that holds a draft ("Hindi"
     # after an ```email, which names no draft itself: review of #2610). Any other turn's
