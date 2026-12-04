@@ -9,6 +9,7 @@ a test patches the module that defines a name (``selection.format_memory_block``
 reaches this code too.
 """
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -20,7 +21,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import background_tasks
 from app.core.config import Settings
-from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
+from app.core.redis import (
+    REDIS_FAILURES,
+    REDIS_OR_DECODE_FAILURES,
+    get_redis_client,
+    redis_failure_level,
+)
 from app.models.orm import Memory, User
 from app.modules.memory import cache, selection
 from app.modules.memory.facts import without_unasked_private
@@ -403,6 +409,13 @@ async def _whole_store_block(
     return None if whole is None else _log_inject(user.id, block)
 
 
+def _log_warm_failure(task: asyncio.Task[None]) -> None:
+    """A failed cache warm: at DEBUG for a Redis outage, at WARNING for anything else."""
+    if task.cancelled() or (exc := task.exception()) is None:
+        return
+    logger.log(redis_failure_level(exc), "Semantic memory warm failed", exc_info=exc)
+
+
 async def _query_block(
     session: AsyncSession,
     user: User,
@@ -490,13 +503,7 @@ async def _query_block(
         ),
         name="warm_semantic_memory_cache",
     )
-    warm_task.add_done_callback(
-        lambda task: (
-            logger.debug("Semantic memory warm failed", exc_info=task.exception())
-            if not task.cancelled() and task.exception()
-            else None
-        )
-    )
+    warm_task.add_done_callback(_log_warm_failure)
     return _log_inject(user.id, block)
 
 

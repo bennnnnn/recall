@@ -260,14 +260,7 @@ async def memory_saving_paused(settings: Settings, query_text: str | None) -> bo
     said = without_photo_reading(query_text or "")
     if not said or not memory_service.is_explicit_memory_command(said):
         return False
-    from app.core.redis import get_redis_client
-    from app.services import quota as quota_service
-
-    try:
-        return bool(await quota_service.global_spend_exceeded(get_redis_client(), settings))
-    except REDIS_FAILURES:
-        logger.debug("spend-cap read for the memory note failed", exc_info=True)
-        return False
+    return await _spend_capped(settings)
 
 
 async def apply_memory_command(
@@ -308,13 +301,14 @@ async def apply_memory_command(
 
 
 async def _spend_capped(settings: Settings) -> bool:
+    """Whether memory saving is paused by the spend cap; an unreadable cap pauses nothing."""
     from app.core.redis import get_redis_client
     from app.services import quota as quota_service
 
     try:
         return bool(await quota_service.global_spend_exceeded(get_redis_client(), settings))
-    except Exception:
-        logger.info("spend-cap read for a memory command failed", exc_info=True)
+    except REDIS_FAILURES:
+        logger.info("spend-cap read for memory failed", exc_info=True)
         return False
 
 

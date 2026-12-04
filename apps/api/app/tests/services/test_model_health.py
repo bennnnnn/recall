@@ -269,6 +269,14 @@ async def test_a_claim_that_cannot_be_made_counts_as_lost() -> None:
 
 
 @pytest.mark.asyncio
+async def test_a_bug_in_a_claim_raises_instead_of_reading_as_an_outage() -> None:
+    redis = MagicMock()
+    redis.set = AsyncMock(side_effect=TypeError("bad argument"))
+    with pytest.raises(TypeError):
+        await model_health.claim_probe(redis, _SETTINGS, "smart-chat")
+
+
+@pytest.mark.asyncio
 async def test_the_probes_sample_decides_the_breaker() -> None:
     redis = _redis()
     await _store(redis, "smart-chat", (False, 50, time.time() - 31))

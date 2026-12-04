@@ -95,7 +95,7 @@ def probe_ttl_seconds(settings: Settings) -> int:
 async def record_samples(redis: Redis, samples: Sequence[HealthSample]) -> None:
     """Append a turn's samples in one round trip, and release their models' probes.
 
-    Failures are logged and swallowed.
+    A Redis failure is logged and swallowed; a bug raises.
     """
     if not samples:
         return
@@ -180,9 +180,9 @@ async def enrich_models_health(
 
 
 async def read_breakers(redis: Redis, settings: Settings, aliases: list[str]) -> Breakers:
-    """The open models among ``aliases``, cooling or half-open; none when health
-    can't be read. Reading claims nothing: routing must never fail a turn over a
-    health read, nor use up a probe for a model the turn does not try.
+    """The open models among ``aliases``, cooling or half-open; none when Redis is down
+    or holds an unreadable record. Reading claims nothing: routing never fails a turn over
+    a health outage, nor uses up a probe for a model the turn does not try.
     """
     try:
         snaps = await enrich_models_health(redis, settings, aliases)

@@ -93,6 +93,17 @@ async def enqueue_push_receipts(redis: Redis, tickets: list[tuple[str, str]]) ->
         await pipe.execute()
 
 
+async def prune_invalid_tokens(session: AsyncSession, tokens: list[str]) -> None:
+    """Delete the tokens Expo answered as no longer registered. A failed delete leaves its
+    token for the next send to find again."""
+    for token in tokens:
+        try:
+            await push_repo.delete_by_token(session, token)
+            logger.info("Pruned invalid push token=%s", token[:20])
+        except (SQLAlchemyError, OSError):
+            logger.warning("Failed to prune push token", exc_info=True)
+
+
 async def poll_deferred_push_receipts(
     session: AsyncSession,
     redis: Redis,
