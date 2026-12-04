@@ -26,6 +26,7 @@ from redis.asyncio import Redis
 from redis.typing import StreamIdT
 
 from app.core.jobs.queue import JOBS_GROUP, JOBS_STREAM, running_limit
+from app.core.redis import redis_failure_level
 
 logger = logging.getLogger("app.core.jobs")
 
@@ -108,8 +109,13 @@ class InFlight:
             await self._redis.xclaim(
                 JOBS_STREAM, JOBS_GROUP, self._consumer, 0, entry_ids, justid=True
             )
-        except Exception:
-            logger.debug("job lease renewal failed count=%s", len(entry_ids), exc_info=True)
+        except Exception as exc:
+            logger.log(
+                redis_failure_level(exc),
+                "job lease renewal failed count=%s",
+                len(entry_ids),
+                exc_info=True,
+            )
 
     async def _run(self, job_type: str | None, run: Callable[[], Awaitable[None]]) -> None:
         gate = self._type_gate(job_type)

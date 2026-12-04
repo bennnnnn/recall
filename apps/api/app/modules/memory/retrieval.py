@@ -9,17 +9,23 @@ a test patches the module that defines a name (``selection.format_memory_block``
 reaches this code too.
 """
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal, cast
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import background_tasks
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import (
+    REDIS_FAILURES,
+    REDIS_OR_DECODE_FAILURES,
+    get_redis_client,
+)
 from app.models.orm import Memory, User
 from app.modules.memory import cache, selection
 from app.modules.memory.facts import without_unasked_private
@@ -32,6 +38,9 @@ from app.modules.memory.text import (
 )
 
 logger = logging.getLogger(__name__)
+
+# A background warm that could not finish: Redis or Postgres down.
+_WARM_FAILURES: tuple[type[Exception], ...] = (*REDIS_FAILURES, SQLAlchemyError)
 
 MemoryLoadStatus = Literal["ok", "partial", "unavailable"]
 # "query": facts near this question (the default). "profile": those plus the profile
@@ -244,7 +253,7 @@ async def warm_semantic_memory_cache(
                 with_profile=with_profile,
             )
             await cache.write_query_block_cache(query_key, block, settings)
-    except Exception:
+    except _WARM_FAILURES:
         logger.debug("Background semantic memory warm failed", exc_info=True)
 
 
@@ -399,6 +408,13 @@ async def _whole_store_block(
     return None if whole is None else _log_inject(user.id, block)
 
 
+def _log_warm_failure(task: asyncio.Task[None]) -> None:
+    """A failed cache warm is a bug: the warm itself swallows an outage (``_WARM_FAILURES``)."""
+    if task.cancelled() or (exc := task.exception()) is None:
+        return
+    logger.warning("Semantic memory warm failed", exc_info=exc)
+
+
 async def _query_block(
     session: AsyncSession,
     user: User,
@@ -412,7 +428,7 @@ async def _query_block(
     redis = get_redis_client()
     try:
         generation = await redis.get(cache.memory_generation_key(user.id))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Memory generation read failed", exc_info=True)
         generation = None
     query_key = cache.memory_query_scoped_key(
@@ -426,7 +442,7 @@ async def _query_block(
         cached = await redis.get(query_key)
         if cached is not None:
             return cast(str, cached)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Memory query cache read failed", exc_info=True)
 
     from app.gateways import embedding_gateway
@@ -486,13 +502,7 @@ async def _query_block(
         ),
         name="warm_semantic_memory_cache",
     )
-    warm_task.add_done_callback(
-        lambda task: (
-            logger.debug("Semantic memory warm failed", exc_info=task.exception())
-            if not task.cancelled() and task.exception()
-            else None
-        )
-    )
+    warm_task.add_done_callback(_log_warm_failure)
     return _log_inject(user.id, block)
 
 
@@ -519,7 +529,7 @@ async def _cached_block(
         cached, generation = await cache.read_block_cache(redis, user.id, cache_key)
         if cached is not None:
             return cached
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("Memory block cache read failed", exc_info=True)
 
     if select is None:
@@ -547,6 +557,6 @@ async def _cached_block(
             await cache.write_block_cache(
                 redis, cache_key, generation, block, settings.memory_cache_ttl
             )
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("Memory block cache write failed", exc_info=True)
     return _log_inject(user.id, block)

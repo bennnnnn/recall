@@ -8,7 +8,6 @@ every page at once. Steps are read from the modules at call time, so ``patch.obj
 
 from __future__ import annotations
 
-import logging
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -18,8 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import Settings
 from app.modules.notifications import push as push_service
 from app.modules.todos import advance_recurring_without_device
-
-logger = logging.getLogger(push_service.__name__)
 
 
 async def process_todo_reminders(
@@ -59,12 +56,7 @@ async def run_push_cycle(session: AsyncSession, redis: Redis, settings: Settings
     if not outbound:
         return 0
     result = await push_service.dispatch_expo(outbound, settings)
-    for token in result.invalid_tokens:
-        try:
-            await push_service.push_repo.delete_by_token(session, token)
-            logger.info("Pruned invalid push token=%s", token[:20])
-        except Exception:
-            logger.debug("Failed to prune push token", exc_info=True)
+    await push_service.prune_invalid_tokens(session, result.invalid_tokens)
     if result.receipt_tickets:
         await push_service.enqueue_push_receipts(redis, result.receipt_tickets)
     await push_service.finalize_push_deliveries(session, outbound, result.delivered)

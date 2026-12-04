@@ -84,84 +84,71 @@ def _captioned(
     return replace(_diagram_block(lines, spec), graph_caption=caption)
 
 
-def _verified_block_graph(
-    intent: MathIntent, settings: Settings, lines: list[str]
-) -> VerifiedMathBlock | None:
-    if not intent.expr:
-        return None
-    max_points = settings.math_graph_max_points
-    if intent.school_op == "polar":
-        sample = math_solve.sample_polar_curve(
-            intent.expr,
-            intent.variable if intent.variable else "theta",
-            max_points,
-        )
-        ys = [point[1] for point in sample.points]
-        y_min, y_max = _padded_y_bounds(ys)
-        spec = GraphBlockSpec(
-            expr=sample.expr,
-            variable=sample.variable,
-            x_min=sample.x_min,
-            x_max=sample.x_max,
-            y_min=y_min,
-            y_max=y_max,
-            points=sample.points,
-            title=sample.expr,
-        )
-        lines.append(f"Polar samples for {sample.expr}: {len(sample.points)} points.")
-        return _diagram_block(lines, spec)
-    if intent.school_op == "parametric" and intent.expr2:
-        sample = math_solve.sample_parametric_curve(
-            intent.expr,
-            intent.expr2,
-            intent.variable if intent.variable else "t",
-            max_points,
-        )
-        ys = [point[1] for point in sample.points]
-        y_min, y_max = _padded_y_bounds(ys)
-        has_discontinuity = len(sample.segments) > 1
-        spec = GraphBlockSpec(
-            expr=sample.expr,
-            variable=sample.variable,
-            x_min=sample.x_min,
-            x_max=sample.x_max,
-            y_min=y_min,
-            y_max=y_max,
-            points=sample.points,
-            segments=sample.segments if has_discontinuity else [],
-            title=sample.expr,
-        )
-        lines.append(f"Parametric samples for {sample.expr}: {len(sample.points)} points.")
-        return _diagram_block(lines, spec)
-    # Axis-aligned circle/ellipse relations (x^2+y^2=1, x^2/9+y^2/4=1) are
-    # not y=f(x) — sample parametrically into the same ```graph fence.
-    ellipse_spec = math_solve.build_ellipse_graph_spec(intent.expr, settings.math_graph_max_points)
-    if ellipse_spec is not None:
-        lines.append(
-            f"Relation samples for {ellipse_spec.expr}: "
-            f"{len(ellipse_spec.points)} parametric points "
-            "(closed curve)."
-        )
-        return _diagram_block(lines, ellipse_spec)
+def _polar_block(
+    intent: MathIntent, expr: str, max_points: int, lines: list[str]
+) -> VerifiedMathBlock:
+    """A polar curve ``r = f(theta)``, sampled into the graph fence."""
+    sample = math_solve.sample_polar_curve(
+        expr,
+        intent.variable if intent.variable else "theta",
+        max_points,
+    )
+    ys = [point[1] for point in sample.points]
+    y_min, y_max = _padded_y_bounds(ys)
+    spec = GraphBlockSpec(
+        expr=sample.expr,
+        variable=sample.variable,
+        x_min=sample.x_min,
+        x_max=sample.x_max,
+        y_min=y_min,
+        y_max=y_max,
+        points=sample.points,
+        title=sample.expr,
+    )
+    lines.append(f"Polar samples for {sample.expr}: {len(sample.points)} points.")
+    return _diagram_block(lines, spec)
 
-    line_spec = math_solve.number_line_spec_from_expr(intent.expr, intent.variable)
-    if line_spec is not None:
-        lines.append(
-            f"Shaded region for {line_spec.expr} on the number line: "
-            "open circle = endpoint not included, filled circle = included. "
-            "The app draws the one-variable inequality on a number line "
-            '(type "number_line"), the solution '
-            "interval shaded, never as a y=f(x) curve."
-        )
-        return _diagram_block(lines, line_spec)
 
+def _parametric_block(
+    intent: MathIntent, exprs: tuple[str, str], max_points: int, lines: list[str]
+) -> VerifiedMathBlock:
+    """A parametric curve ``(x(t), y(t))``, split where it jumps."""
+    x_expr, y_expr = exprs
+    sample = math_solve.sample_parametric_curve(
+        x_expr,
+        y_expr,
+        intent.variable if intent.variable else "t",
+        max_points,
+    )
+    ys = [point[1] for point in sample.points]
+    y_min, y_max = _padded_y_bounds(ys)
+    has_discontinuity = len(sample.segments) > 1
+    spec = GraphBlockSpec(
+        expr=sample.expr,
+        variable=sample.variable,
+        x_min=sample.x_min,
+        x_max=sample.x_max,
+        y_min=y_min,
+        y_max=y_max,
+        points=sample.points,
+        segments=sample.segments if has_discontinuity else [],
+        title=sample.expr,
+    )
+    lines.append(f"Parametric samples for {sample.expr}: {len(sample.points)} points.")
+    return _diagram_block(lines, spec)
+
+
+def _function_block(
+    intent: MathIntent, expr: str, settings: Settings, lines: list[str]
+) -> VerifiedMathBlock:
+    """A shaded half-plane, or ``y = f(x)`` sampled on the user's domain or a framed window."""
     # Use the user-named domain ("from 0 to 100") when present, else the
     # [-10, 10] default. Without this the verified block always sampled the
     # default window even when the user asked for a specific range, so the
     # model emitted its own (often wrong) spec.
     x_min, x_max, polynomial = _framed(intent)
     domain_explicit = intent.graph_x_min is not None and intent.graph_x_max is not None
-    region = affine_inequality_graph_spec(intent.expr, x_min=x_min, x_max=x_max)
+    region = affine_inequality_graph_spec(expr, x_min=x_min, x_max=x_max)
     if region is not None:
         boundary = (
             "dashed (not included)" if region.comparator in {"<", ">"} else "solid (included)"
@@ -174,7 +161,7 @@ def _verified_block_graph(
         return _diagram_block(lines, region)
     sample = math_solve.sample_function(
         GraphSampleInput(
-            expr=intent.expr,
+            expr=expr,
             variable=intent.variable,
             x_min=x_min,
             x_max=x_max,
@@ -205,6 +192,40 @@ def _verified_block_graph(
             "continuous curve."
         )
     return _captioned(lines, graph_spec, polynomial)
+
+
+def _verified_block_graph(
+    intent: MathIntent, settings: Settings, lines: list[str]
+) -> VerifiedMathBlock | None:
+    if not intent.expr:
+        return None
+    max_points = settings.math_graph_max_points
+    if intent.school_op == "polar":
+        return _polar_block(intent, intent.expr, max_points, lines)
+    if intent.school_op == "parametric" and intent.expr2:
+        return _parametric_block(intent, (intent.expr, intent.expr2), max_points, lines)
+    # Axis-aligned circle/ellipse relations (x^2+y^2=1, x^2/9+y^2/4=1) are
+    # not y=f(x) — sample parametrically into the same ```graph fence.
+    ellipse_spec = math_solve.build_ellipse_graph_spec(intent.expr, settings.math_graph_max_points)
+    if ellipse_spec is not None:
+        lines.append(
+            f"Relation samples for {ellipse_spec.expr}: "
+            f"{len(ellipse_spec.points)} parametric points "
+            "(closed curve)."
+        )
+        return _diagram_block(lines, ellipse_spec)
+
+    line_spec = math_solve.number_line_spec_from_expr(intent.expr, intent.variable)
+    if line_spec is not None:
+        lines.append(
+            f"Shaded region for {line_spec.expr} on the number line: "
+            "open circle = endpoint not included, filled circle = included. "
+            "The app draws the one-variable inequality on a number line "
+            '(type "number_line"), the solution '
+            "interval shaded, never as a y=f(x) curve."
+        )
+        return _diagram_block(lines, line_spec)
+    return _function_block(intent, intent.expr, settings, lines)
 
 
 def _verified_block_graph_pair(

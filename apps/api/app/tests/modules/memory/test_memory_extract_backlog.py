@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from app.modules.memory.extract_backlog import (
     FAILED_PASS_LIMIT,
@@ -148,7 +149,7 @@ async def test_a_failed_window_read_keeps_the_lines():
         ),
         patch(
             "app.modules.memory.extract_backlog.chat_history.messages_before",
-            AsyncMock(side_effect=RuntimeError("db down")),
+            AsyncMock(side_effect=OperationalError("SELECT", {}, ConnectionError("db down"))),
         ),
     ):
         read = await history_chat_transcript(AsyncMock(), uuid4(), newer_than=None)

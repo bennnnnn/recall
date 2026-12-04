@@ -25,7 +25,7 @@ from litellm import (
 
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
 from app.core.vectors import EMBEDDING_DIM
 from app.gateways import llm_spend, mock_llm
 from app.gateways.openrouter_privacy import provider_preferences
@@ -291,12 +291,14 @@ async def _cached_or_embedded(settings: Settings, key: str, query: str) -> list[
             parsed = parse_embedding(raw)
             if parsed:
                 return parsed
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("Embed cache read failed; falling back to live embed", exc_info=True)
     try:
         vec = await embed_text(settings, query)
     except Exception:
-        logger.debug("Embed call failed", exc_info=True)
+        # The provider's own failures are logged and answered inside ``_embed_request``:
+        # what reaches here is unexpected.
+        logger.warning("Embed call failed", exc_info=True)
         return None
     if vec:
         try:
@@ -305,6 +307,6 @@ async def _cached_or_embedded(settings: Settings, key: str, query: str) -> list[
                 serialize_embedding(vec),
                 ex=max(60, settings.memory_query_embed_cache_ttl),
             )
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("Embed cache write failed", exc_info=True)
     return vec

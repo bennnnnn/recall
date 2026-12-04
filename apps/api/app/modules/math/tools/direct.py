@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from app.modules.math.followup_what_if import is_part_change
 from app.modules.math.match.leftover_words import leftover_non_math_request
@@ -87,6 +88,130 @@ def _closed_school_request(user_text: str, calculus_text: str) -> bool:
     )
 
 
+def _shaped_direct_reply(verified: VerifiedMathBlock, user_text: str, lesson: bool) -> bool | None:
+    """Newton's method, a triangle, a plane shape, a point, a graph or a number line read
+    whole; None when the request is none of them."""
+    from app.modules.math.tools.direct_newton import can_direct_newton, has_newton_request
+
+    if verified.newton_input is not None or has_newton_request(user_text):
+        return can_direct_newton(verified, user_text, solver_fences(verified))
+    if underdetermined_triangle_measurement(verified, user_text) is not None:
+        return True
+    from app.modules.math.tools.direct_geometry import (
+        can_direct_curved_or_slanted_geometry,
+        can_direct_rectangle,
+        can_direct_square_or_triangle,
+        can_direct_triangle_angles,
+    )
+
+    geometry_fences = solver_fences(verified)
+    if can_direct_curved_or_slanted_geometry(verified, user_text, geometry_fences):
+        return True
+    if can_direct_triangle_angles(user_text, geometry_fences):
+        return True
+    if can_direct_rectangle(verified, user_text, geometry_fences) or can_direct_square_or_triangle(
+        verified, user_text, geometry_fences
+    ):
+        return True
+    if can_direct_point_or_vertical(verified, user_text):
+        return True
+    if can_direct_graph(verified, user_text):
+        return True
+    if can_direct_number_line(verified, user_text):
+        return True
+    presentation_free = lesson_math_text(user_text)
+    if presentation_free != user_text and can_direct_number_line(
+        verified, presentation_free, require_solve=False
+    ):
+        return True
+    if lesson and can_direct_number_line(
+        verified, lesson_math_text(user_text), require_solve=False
+    ):
+        return True
+    return None
+
+
+@dataclass(frozen=True)
+class _GrammarReads:
+    """What the closed school grammars made of the whole request.
+
+    Each subject grammar answers True (read whole), False (read only part) or None
+    (another family).
+    """
+
+    trials: bool
+    closed: bool
+    statistics: bool | None
+    unit: bool | None
+    solid: bool | None
+    calculus: bool | None
+
+    def any_partial(self) -> bool:
+        """Whether a subject grammar read only part of the request."""
+        return (
+            self.statistics is False
+            or self.unit is False
+            or self.solid is False
+            or self.calculus is False
+        )
+
+    def any_subject(self) -> bool:
+        """Whether a statistics, unit, solid or calculus grammar read the whole request."""
+        return bool(self.statistics or self.unit or self.solid or self.calculus)
+
+    def any_whole(self) -> bool:
+        """Whether any closed grammar read the whole request."""
+        return bool(self.trials or self.closed or self.any_subject())
+
+
+def _read_grammars(verified: VerifiedMathBlock, user_text: str, lesson: bool) -> _GrammarReads:
+    """Ask each closed grammar about the whole request; a closed school grammar's read
+    stands for the other subjects'."""
+    from app.modules.math.tools.direct_calculus import calculus_direct_request
+    from app.modules.math.tools.direct_solids import solid_direct_request
+    from app.modules.math.tools.direct_statistics import statistics_direct_request
+    from app.modules.math.tools.direct_units import unit_direct_request
+    from app.modules.math.tools.school.probability import binomial_trials_direct_request
+
+    trials_request = binomial_trials_direct_request(user_text)
+    # A lesson wraps calculus in teaching words ("show steps:"); the grammar reads under them.
+    calculus_text = lesson_math_text(user_text) if lesson else user_text
+    closed_request = _closed_school_request(user_text, calculus_text)
+    # A closed grammar has read the whole request, so the other subjects'
+    # grammars do not get a veto: "the sum of two dice" is not a series and
+    # "convert 3/8 to a percentage" is not a unit conversion.
+    statistics_request = None if closed_request else statistics_direct_request(user_text)
+    unit_request = None if closed_request else unit_direct_request(user_text)
+    solid_request = None if closed_request else solid_direct_request(user_text)
+    calculus_request = (
+        None
+        if closed_request
+        else calculus_direct_request(calculus_text, answer=verified.canonical_answer)
+    )
+    return _GrammarReads(
+        trials=trials_request,
+        closed=closed_request,
+        statistics=statistics_request,
+        unit=unit_request,
+        solid=solid_request,
+        calculus=calculus_request,
+    )
+
+
+def _one_answer_card(verified: VerifiedMathBlock) -> bool:
+    """One answer card holding the canonical answer, and nothing beside it but pictures."""
+    from app.modules.math.schemas.teaching import TEACHING_TYPES
+
+    fences = solver_fences(verified)
+    answers = [fence for fence in fences if fence.get("type") == "answer"]
+    pictures = [fence for fence in fences if fence.get("type") in TEACHING_TYPES]
+    return not (
+        len(answers) != 1
+        or answers[0].get("content") != verified.canonical_answer
+        or len(fences) != len(answers) + len(pictures)
+    )
+
+
 def can_direct_verified_math_reply(
     verified: VerifiedMathBlock,
     user_text: str,
@@ -129,89 +254,21 @@ def can_direct_verified_math_reply(
         return False
     if not verified.allow_direct:
         return False
-    from app.modules.math.tools.direct_newton import can_direct_newton, has_newton_request
-
-    if verified.newton_input is not None or has_newton_request(user_text):
-        return can_direct_newton(verified, user_text, solver_fences(verified))
-    if underdetermined_triangle_measurement(verified, user_text) is not None:
-        return True
-    from app.modules.math.tools.direct_geometry import (
-        can_direct_curved_or_slanted_geometry,
-        can_direct_rectangle,
-        can_direct_square_or_triangle,
-        can_direct_triangle_angles,
-    )
-
-    geometry_fences = solver_fences(verified)
-    if can_direct_curved_or_slanted_geometry(verified, user_text, geometry_fences):
-        return True
-    if can_direct_triangle_angles(user_text, geometry_fences):
-        return True
-    if can_direct_rectangle(verified, user_text, geometry_fences) or can_direct_square_or_triangle(
-        verified, user_text, geometry_fences
-    ):
-        return True
-    if can_direct_point_or_vertical(verified, user_text):
-        return True
-    if can_direct_graph(verified, user_text):
-        return True
-    if can_direct_number_line(verified, user_text):
-        return True
-    presentation_free = lesson_math_text(user_text)
-    if presentation_free != user_text and can_direct_number_line(
-        verified, presentation_free, require_solve=False
-    ):
-        return True
-    if lesson and can_direct_number_line(
-        verified, lesson_math_text(user_text), require_solve=False
-    ):
-        return True
+    shaped = _shaped_direct_reply(verified, user_text, lesson)
+    if shaped is not None:
+        return shaped
+    reads = _read_grammars(verified, user_text, lesson)
+    if reads.any_partial():
+        return False
+    if reads.any_subject() and not _one_answer_card(verified):
+        return False
     # Prime factorization has two operation words the prose counter rejects: match the
     # whole request ("factorize 60 and 2+2" keeps the model). A rebuilt "what if" passes.
     from app.modules.math.match.coordinate_vector import (
         has_coordinate_vector_request,
         is_closed_coordinate_vector_request,
     )
-    from app.modules.math.tools.direct_calculus import calculus_direct_request
-    from app.modules.math.tools.direct_solids import solid_direct_request
-    from app.modules.math.tools.direct_statistics import statistics_direct_request
-    from app.modules.math.tools.direct_units import unit_direct_request
-    from app.modules.math.tools.school.probability import binomial_trials_direct_request
 
-    trials_request = binomial_trials_direct_request(user_text)
-    # A lesson wraps calculus in teaching words ("show steps:"); the grammar reads under them.
-    calculus_text = lesson_math_text(user_text) if lesson else user_text
-    closed_request = _closed_school_request(user_text, calculus_text)
-    # A closed grammar has read the whole request, so the other subjects'
-    # grammars do not get a veto: "the sum of two dice" is not a series and
-    # "convert 3/8 to a percentage" is not a unit conversion.
-    statistics_request = None if closed_request else statistics_direct_request(user_text)
-    unit_request = None if closed_request else unit_direct_request(user_text)
-    solid_request = None if closed_request else solid_direct_request(user_text)
-    calculus_request = (
-        None
-        if closed_request
-        else calculus_direct_request(calculus_text, answer=verified.canonical_answer)
-    )
-    if (
-        statistics_request is False
-        or unit_request is False
-        or solid_request is False
-        or calculus_request is False
-    ):
-        return False
-    if statistics_request or unit_request or solid_request or calculus_request:
-        from app.modules.math.schemas.teaching import TEACHING_TYPES
-
-        fences = solver_fences(verified)
-        answers = [fence for fence in fences if fence.get("type") == "answer"]
-        pictures = [fence for fence in fences if fence.get("type") in TEACHING_TYPES]
-        if (
-            len(answers) != 1
-            or answers[0].get("content") != verified.canonical_answer
-            or len(fences) != len(answers) + len(pictures)
-        ):
-            return False
     lower = user_text.lower()
     coordinate_vector_request = has_coordinate_vector_request(user_text)
     if coordinate_vector_request and not is_closed_coordinate_vector_request(user_text):
@@ -220,19 +277,12 @@ def can_direct_verified_math_reply(
     if factorization_request and not _plain_prime_factorization_request(user_text):
         return False
     if not (
-        factorization_request
-        or coordinate_vector_request
-        or trials_request
-        or closed_request
-        or statistics_request
-        or unit_request
-        or solid_request
-        or calculus_request
+        factorization_request or coordinate_vector_request or reads.any_whole()
     ) and leftover_non_math_request(strip_teaching_signals(without_form_clause(user_text))):
         if not (verified_request_text and is_part_change(user_text)):
             return False
     answer = (verified.canonical_answer or "").strip()
-    if calculus_request and any(
+    if reads.calculus and any(
         token in answer
         for token in (r"\lim", r"\int", r"\sum", r"\frac{d}{d", r"\langle", "Derivative", "NaN")
     ):

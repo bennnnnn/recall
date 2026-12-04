@@ -202,6 +202,83 @@ def _from_extract(
     )
 
 
+@dataclass(frozen=True)
+class _MathpixRead:
+    """Mathpix's reading of a photo: its LaTeX for the parser, its plain text, its confidence."""
+
+    text: str = ""
+    source_text: str = ""
+    confidence: float | None = None
+
+
+async def _mathpix_ocr(
+    settings: Settings, *, content_type: str, data: bytes
+) -> mathpix_gateway.MathpixOcrResult | None:
+    """Mathpix's OCR of the photo on its own timeout; None when it times out or has none."""
+    mathpix: mathpix_gateway.MathpixOcrResult | None = None
+    try:
+        async with asyncio.timeout(settings.mathpix_timeout_seconds):
+            mathpix = await mathpix_gateway.ocr_image(
+                settings, content_type=content_type, data=data
+            )
+    except TimeoutError:
+        logger.warning("mathpix ocr timed out")
+    return mathpix
+
+
+async def _certified_mathpix(read: _MathpixRead, settings: Settings) -> MathOcrResult | None:
+    """Mathpix's reading when it parses with confidence enough to skip vision; None leaves
+    the photo to vision."""
+    parsed = await _read_mathpix_off_loop(read.source_text, read.text, settings)
+    high_conf = read.confidence is None or read.confidence >= settings.mathpix_confidence_min
+    if parsed is None or not parsed.found or not high_conf:
+        return None
+    if len(read.source_text) > 2000:
+        return _empty(uncertain=True)
+    parsed = parsed.model_copy(update={"source_text": read.source_text})
+    return _from_extract(
+        parsed,
+        source="mathpix",
+        display_text=student_reading(read.source_text)
+        or mie.camera_math_display_text(parsed)
+        or read.text,
+        confidence=read.confidence,
+    )
+
+
+def _from_vision(vision: MathImageExtract, read: _MathpixRead, settings: Settings) -> MathOcrResult:
+    """The vision reading, holding its visible source and Mathpix's when they differ."""
+    source_text = (vision.source_text or read.source_text or read.text).strip()
+    if not source_text:
+        # A structured extract without the visible source cannot prove it
+        # retained every printed condition. Decline rather than certify a
+        # potentially partial reading.
+        return _empty(uncertain=True)
+    alternate_source_text = vision.alternate_source_text
+    if read.source_text and read.source_text.strip() != source_text:
+        if len(read.source_text) > 2000:
+            return _empty(uncertain=True)
+        alternate_source_text = read.source_text.strip()
+    if vision.source_text != source_text or vision.alternate_source_text != alternate_source_text:
+        vision = vision.model_copy(
+            update={
+                "source_text": source_text,
+                "alternate_source_text": alternate_source_text,
+            }
+        )
+    uncertain = bool(
+        read.text
+        and read.confidence is not None
+        and read.confidence < settings.mathpix_confidence_min
+    )
+    return _from_extract(
+        vision,
+        source="vision",
+        confidence=read.confidence,
+        uncertain=uncertain,
+    )
+
+
 async def extract_math_from_image(
     settings: Settings,
     *,
@@ -222,84 +299,37 @@ async def extract_math_from_image(
         )
         return _from_extract(extract, source="vision")
 
-    mathpix: mathpix_gateway.MathpixOcrResult | None = None
-    try:
-        async with asyncio.timeout(settings.mathpix_timeout_seconds):
-            mathpix = await mathpix_gateway.ocr_image(
-                settings, content_type=content_type, data=data
-            )
-    except TimeoutError:
-        logger.warning("mathpix ocr timed out")
-    mathpix_text = ""
-    mathpix_source_text = ""
-    confidence: float | None = None
+    mathpix = await _mathpix_ocr(settings, content_type=content_type, data=data)
+    read = _MathpixRead()
     if mathpix is not None:
-        mathpix_text = (mathpix.latex or mathpix.text).strip()
-        # Mathpix's styled LaTeX is best for the equation parser, while its
-        # plain text is the complete OCR reading and can contain prose or a
-        # domain that the equation-only LaTeX omits. Preserve both roles.
-        mathpix_source_text = (mathpix.text or mathpix.latex).strip()
-        confidence = mathpix.confidence
-        parsed = await _read_mathpix_off_loop(mathpix_source_text, mathpix_text, settings)
-        high_conf = confidence is None or confidence >= settings.mathpix_confidence_min
-        if parsed is not None and parsed.found and high_conf:
-            if len(mathpix_source_text) > 2000:
-                return _empty(uncertain=True)
-            parsed = parsed.model_copy(update={"source_text": mathpix_source_text})
-            return _from_extract(
-                parsed,
-                source="mathpix",
-                display_text=student_reading(mathpix_source_text)
-                or mie.camera_math_display_text(parsed)
-                or mathpix_text,
-                confidence=confidence,
-            )
+        read = _MathpixRead(
+            text=(mathpix.latex or mathpix.text).strip(),
+            # Mathpix's styled LaTeX is best for the equation parser, while its
+            # plain text is the complete OCR reading and can contain prose or a
+            # domain that the equation-only LaTeX omits. Preserve both roles.
+            source_text=(mathpix.text or mathpix.latex).strip(),
+            confidence=mathpix.confidence,
+        )
+        certified = await _certified_mathpix(read, settings)
+        if certified is not None:
+            return certified
 
     vision = await mie.vision_extract_equation(
         settings,
         content_type=content_type,
         data=data,
-        ocr_hint=mathpix_source_text or mathpix_text or None,
+        ocr_hint=read.source_text or read.text or None,
         timeout_seconds=settings.math_image_extract_timeout_seconds,
     )
     if vision is not None and vision.found:
-        source_text = (vision.source_text or mathpix_source_text or mathpix_text).strip()
-        if not source_text:
-            # A structured extract without the visible source cannot prove it
-            # retained every printed condition. Decline rather than certify a
-            # potentially partial reading.
-            return _empty(uncertain=True)
-        alternate_source_text = vision.alternate_source_text
-        if mathpix_source_text and mathpix_source_text.strip() != source_text:
-            if len(mathpix_source_text) > 2000:
-                return _empty(uncertain=True)
-            alternate_source_text = mathpix_source_text.strip()
-        if (
-            vision.source_text != source_text
-            or vision.alternate_source_text != alternate_source_text
-        ):
-            vision = vision.model_copy(
-                update={
-                    "source_text": source_text,
-                    "alternate_source_text": alternate_source_text,
-                }
-            )
-        uncertain = bool(
-            mathpix_text and confidence is not None and confidence < settings.mathpix_confidence_min
-        )
-        return _from_extract(
-            vision,
-            source="vision",
-            confidence=confidence,
-            uncertain=uncertain,
-        )
-    if mathpix_text:
-        uncertain = confidence is None or confidence < settings.mathpix_confidence_min
+        return _from_vision(vision, read, settings)
+    if read.text:
+        uncertain = read.confidence is None or read.confidence < settings.mathpix_confidence_min
         return MathOcrResult(
             extract=None,
-            display_text=student_reading(mathpix_source_text or mathpix_text) or mathpix_text,
+            display_text=student_reading(read.source_text or read.text) or read.text,
             source="mathpix",
-            confidence=confidence,
+            confidence=read.confidence,
             uncertain=uncertain,
         )
     return _empty(uncertain=True)

@@ -13,7 +13,7 @@ import logging
 from collections.abc import Awaitable
 from uuid import UUID
 
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, get_redis_client
 from app.core.redis_lock import acquire_lock, refresh_lock, release_lock
 from app.exceptions import DomainError, RedisUnavailableError
 
@@ -119,7 +119,7 @@ async def release_memory_write_lock(user_id: UUID, token: str | None) -> None:
         return
     try:
         await release_lock(get_redis_client(), memory_write_lock_key(user_id), token)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Memory write lock release failed", exc_info=True)
 
 

@@ -21,7 +21,6 @@ from app.core.redis import get_redis_client
 from app.gateways.expo_push_gateway import MAX_MESSAGES_PER_REQUEST
 from app.modules.notifications import push as push_notifications
 from app.modules.todos import AccountShare, advance_recurring_without_device
-from app.repositories import push_tokens as push_repo
 
 logger = logging.getLogger(__name__)
 
@@ -99,12 +98,7 @@ async def _send_and_mark(
     """
     result = await push_notifications.dispatch_expo(chunk, settings)
     async with SessionLocal() as session:
-        for expo_token in result.invalid_tokens:
-            try:
-                await push_repo.delete_by_token(session, expo_token)
-                logger.info("Pruned invalid push token=%s", expo_token[:20])
-            except Exception:
-                logger.debug("Failed to prune push token", exc_info=True)
+        await push_notifications.prune_invalid_tokens(session, result.invalid_tokens)
         if result.receipt_tickets:
             await push_notifications.enqueue_push_receipts(redis, result.receipt_tickets)
         await push_notifications.finalize_push_deliveries(session, chunk, result.delivered)

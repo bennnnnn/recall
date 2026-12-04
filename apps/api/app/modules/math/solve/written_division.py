@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from decimal import ROUND_DOWN, ROUND_HALF_UP
 from math import gcd
 from typing import Literal, cast
@@ -112,40 +113,26 @@ def _division_steps(
     return steps, remainder
 
 
-def build_long_division(
-    left_token: str,
-    right_token: str,
-    expression: str,
-    *,
-    answer_mode: str | None = None,
-) -> ArithmeticWorkSpec | None:
-    left_parts = scaled_number_parts(left_token, max_digits=MAX_DIVISION_DIGITS)
-    right_parts = scaled_number_parts(right_token, max_digits=MAX_DIVISION_DIGITS)
-    if left_parts is None or right_parts is None:
-        return None
-    left, left_scale = left_parts
-    right, right_scale = right_parts
-    if right == 0:
-        return None
-    shift = right_scale
-    working_scale = max(0, left_scale - shift)
-    working_left = left * (10 ** max(0, shift - left_scale))
-    divisor = right
-    if divisor <= 0:
-        return None
-    working_text = _plain_decimal(format_scaled(working_left, working_scale))
-    digits = working_text.replace(".", "")
-    integer_digits = len(working_text.partition(".")[0])
-    numerator = int(digits or "0")
-    denominator = divisor * (10 ** max(0, len(digits) - integer_digits))
-    # The solver's neutral default is the numerical quotient.  Callers that
-    # need Euclidean quotient/remainder semantics must request them explicitly;
-    # integer operands alone do not change what division means.
-    requested_mode = answer_mode or "decimal"
-    if requested_mode not in {"remainder", "fraction", "decimal", "round_up", "discard"}:
-        return None
+@dataclass(frozen=True)
+class _Quotient:
+    """How one division is answered: the quotient written, its mode, and the zeros it needs."""
+
+    quotient: str
+    target_extra: int
+    answer: str
+    answer_places: int
+    resolved_mode: str
+    integer_quotient: int
+    integer_remainder: int
+    repeating: bool
+
+
+def _resolve_quotient(
+    numerator: int, denominator: int, requested_mode: str, existing_fraction_places: int
+) -> _Quotient:
+    """The answer in the mode asked: exact, remainder, fraction, rounded up or down, or a
+    decimal that ends or is rounded after a guard digit."""
     places = _terminating_places(numerator, denominator)
-    existing_fraction_places = max(0, len(digits) - integer_digits)
     integer_quotient, integer_remainder = divmod(numerator, denominator)
     repeating = places is None and requested_mode == "decimal"
     if integer_remainder == 0:
@@ -210,11 +197,22 @@ def build_long_division(
         answer_places = _APPROX_DECIMAL_PLACES
         target_extra = max(0, working_places - existing_fraction_places)
         resolved_mode = "decimal"
-    steps, remainder = _division_steps(digits, divisor, target_extra)
-    division_display = working_text
-    if target_extra:
-        separator = "" if "." in division_display else "."
-        division_display += separator + ("0" * target_extra)
+    return _Quotient(
+        quotient=quotient,
+        target_extra=target_extra,
+        answer=answer,
+        answer_places=answer_places,
+        resolved_mode=resolved_mode,
+        integer_quotient=integer_quotient,
+        integer_remainder=integer_remainder,
+        repeating=repeating,
+    )
+
+
+def _step_explanations(
+    steps: list[LongDivisionStep], divisor: int, shift: int, working_text: str, target_extra: int
+) -> list[str]:
+    """The decimal-point move, the placeholder zeros, then one line per division step."""
     explanations: list[str] = []
     if shift:
         plural = "" if shift == 1 else "s"
@@ -235,31 +233,82 @@ def build_long_division(
         if step.bring_down is not None:
             text += f" Bring down {step.bring_down} → {step.next_partial}."
         explanations.append(text)
-    remainder_text = str(remainder)
+    return explanations
+
+
+def _closing_explanation(result: _Quotient, divisor: int, numerator: int) -> str:
+    """The last line: the quotient in the mode the answer is written in."""
+    integer_quotient, integer_remainder = result.integer_quotient, result.integer_remainder
+    resolved_mode = result.resolved_mode
     if resolved_mode == "remainder":
-        explanations.append(
+        return (
             f"Quotient: {integer_quotient}; remainder: {integer_remainder}. "
             f"Check: {divisor} x {integer_quotient} + {integer_remainder} = {numerator}."
         )
-    elif resolved_mode == "fraction":
-        explanations.append(f"Write the exact quotient as the simplified fraction {answer}.")
-    elif resolved_mode == "round_up":
-        explanations.append(
+    if resolved_mode == "fraction":
+        return f"Write the exact quotient as the simplified fraction {result.answer}."
+    if resolved_mode == "round_up":
+        return (
             f"There are {integer_quotient} full groups and {integer_remainder} left over, "
-            f"so one more group is required: {answer}."
+            f"so one more group is required: {result.answer}."
         )
-    elif resolved_mode == "discard":
-        explanations.append(
+    if resolved_mode == "discard":
+        return (
             f"There are {integer_quotient} complete groups; discard the remainder "
             f"{integer_remainder}."
         )
-    elif repeating:
-        explanations.append(
+    if result.repeating:
+        return (
             "The decimal continues. Keep one guard digit, then round to "
             f"{_APPROX_DECIMAL_PLACES} decimal places."
         )
-    else:
-        explanations.append(f"Quotient: {quotient}.")
+    return f"Quotient: {result.quotient}."
+
+
+def build_long_division(
+    left_token: str,
+    right_token: str,
+    expression: str,
+    *,
+    answer_mode: str | None = None,
+) -> ArithmeticWorkSpec | None:
+    left_parts = scaled_number_parts(left_token, max_digits=MAX_DIVISION_DIGITS)
+    right_parts = scaled_number_parts(right_token, max_digits=MAX_DIVISION_DIGITS)
+    if left_parts is None or right_parts is None:
+        return None
+    left, left_scale = left_parts
+    right, right_scale = right_parts
+    if right == 0:
+        return None
+    shift = right_scale
+    working_scale = max(0, left_scale - shift)
+    working_left = left * (10 ** max(0, shift - left_scale))
+    divisor = right
+    if divisor <= 0:
+        return None
+    working_text = _plain_decimal(format_scaled(working_left, working_scale))
+    digits = working_text.replace(".", "")
+    integer_digits = len(working_text.partition(".")[0])
+    numerator = int(digits or "0")
+    denominator = divisor * (10 ** max(0, len(digits) - integer_digits))
+    # The solver's neutral default is the numerical quotient.  Callers that
+    # need Euclidean quotient/remainder semantics must request them explicitly;
+    # integer operands alone do not change what division means.
+    requested_mode = answer_mode or "decimal"
+    if requested_mode not in {"remainder", "fraction", "decimal", "round_up", "discard"}:
+        return None
+    existing_fraction_places = max(0, len(digits) - integer_digits)
+    result = _resolve_quotient(numerator, denominator, requested_mode, existing_fraction_places)
+    target_extra = result.target_extra
+    steps, remainder = _division_steps(digits, divisor, target_extra)
+    division_display = working_text
+    if target_extra:
+        separator = "" if "." in division_display else "."
+        division_display += separator + ("0" * target_extra)
+    explanations = _step_explanations(steps, divisor, shift, working_text, target_extra)
+    explanations.append(_closing_explanation(result, divisor, numerator))
+    remainder_text = str(remainder)
+    resolved_mode = result.resolved_mode
     return ArithmeticWorkSpec(
         operation="division",
         operator="÷",
@@ -269,10 +318,10 @@ def build_long_division(
             format_scaled(right, right_scale),
         ],
         working_operands=[division_display, str(divisor)],
-        answer=answer,
-        decimal_places=answer_places or 0,
-        quotient=quotient,
-        remainder=(str(integer_remainder) if resolved_mode != "decimal" else remainder_text),
+        answer=result.answer,
+        decimal_places=result.answer_places or 0,
+        quotient=result.quotient,
+        remainder=(str(result.integer_remainder) if resolved_mode != "decimal" else remainder_text),
         answer_mode=cast(
             Literal["exact", "remainder", "fraction", "decimal", "round_up", "discard"],
             resolved_mode,

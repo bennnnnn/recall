@@ -188,14 +188,9 @@ def _resonance_forms(terminals: list[str], bond_orders: list[int]) -> int:
     return ways
 
 
-def lewis_structure(formula: str) -> LewisStructure | None:
-    """Build one central-atom structure, or None when the recipe does not apply."""
-    species = parse_species(formula, coefficient_already_removed=True)
-    if species is None or species.electron:
-        return None
-    central = _central_atom(species)
-    if central is None:
-        return None
+def _terminal_atoms(species: ChemicalSpecies, central: str) -> list[str] | None:
+    """Every atom but the center, one entry per atom; None when there are none or one has
+    no valence count."""
     terminals: list[str] = []
     for element, count in species.composition.items():
         copies = count - (1 if element == central else 0)
@@ -204,12 +199,78 @@ def lewis_structure(formula: str) -> LewisStructure | None:
         terminals.extend([element] * copies)
     if not terminals:
         return None
-    electrons = sum(
-        (valence_electrons(element) or 0) * count for element, count in species.composition.items()
-    )
-    electrons -= species.charge
-    if electrons < 0 or electrons % 2:
-        return None
+    return terminals
+
+
+@dataclass
+class _Skeleton:
+    """Bonds from the center to each terminal and each atom's unshared electrons, as
+    terminal lone pairs move into bonds."""
+
+    central: str
+    terminals: list[str]
+    bond_orders: list[int]
+    lone_terminals: list[int]
+    central_lone: int
+
+    def central_electrons(self) -> int:
+        """Electrons around the center: its lone electrons and two per bond order."""
+        return self.central_lone + sum(2 * order for order in self.bond_orders)
+
+    def central_charge(self) -> int:
+        """The center's formal charge."""
+        return _formal_charge(
+            self.central, self.central_lone, sum(2 * order for order in self.bond_orders)
+        )
+
+    def _terminal_charges(self) -> list[int]:
+        """Each terminal's formal charge, in order."""
+        return [
+            _formal_charge(element, self.lone_terminals[index], 2 * self.bond_orders[index])
+            for index, element in enumerate(self.terminals)
+        ]
+
+    def charge_total(self) -> int:
+        """The sum of every atom's formal charge, each counted without its sign."""
+        total = abs(self.central_charge())
+        for charge in self._terminal_charges():
+            total += abs(charge)
+        return total
+
+    def signed_charge(self) -> int:
+        """The sum of every atom's formal charge: the species' own charge when it is right."""
+        signed = self.central_charge()
+        for charge in self._terminal_charges():
+            signed += charge
+        return signed
+
+    def best_donor(self) -> int | None:
+        """The terminal with the most lone electrons to give a bond, lowest bond order first."""
+        candidates = [
+            index
+            for index, element in enumerate(self.terminals)
+            if element != "H" and self.lone_terminals[index] >= 2
+        ]
+        if not candidates:
+            return None
+        return max(
+            candidates, key=lambda index: (self.lone_terminals[index], -self.bond_orders[index])
+        )
+
+    def share(self, donor: int) -> None:
+        """Move one of the donor's lone pairs into its bond."""
+        self.lone_terminals[donor] -= 2
+        self.bond_orders[donor] += 1
+
+    def unshare(self, donor: int) -> None:
+        """Take the pair back out of the bond."""
+        self.lone_terminals[donor] += 2
+        self.bond_orders[donor] -= 1
+
+
+def _single_bonds(central: str, terminals: list[str], electrons: int) -> _Skeleton | None:
+    """One bond to each terminal, terminals filled to their duet or octet, the rest on the
+    center; None when the electrons do not reach."""
     bond_orders = [1] * len(terminals)
     used = 2 * len(terminals)
     if used > electrons:
@@ -223,60 +284,52 @@ def lewis_structure(formula: str) -> LewisStructure | None:
             return None
         lone_terminals[index] = need
         remaining -= need
-    central_lone = remaining
-    period = BY_SYMBOL[central].period
+    return _Skeleton(central, terminals, bond_orders, lone_terminals, remaining)
 
-    def central_electrons() -> int:
-        return central_lone + sum(2 * order for order in bond_orders)
 
-    def charge_total() -> int:
-        total = abs(_formal_charge(central, central_lone, sum(2 * order for order in bond_orders)))
-        for index, element in enumerate(terminals):
-            total += abs(_formal_charge(element, lone_terminals[index], 2 * bond_orders[index]))
-        return total
-
-    def best_donor() -> int | None:
-        candidates = [
-            index
-            for index, element in enumerate(terminals)
-            if element != "H" and lone_terminals[index] >= 2
-        ]
-        if not candidates:
-            return None
-        return max(candidates, key=lambda index: (lone_terminals[index], -bond_orders[index]))
-
-    if central not in {"B", "Be"}:
-        guard = 0
-        while central_electrons() < 8 and guard < 8:
-            guard += 1
-            donor = best_donor()
-            if donor is None:
-                if period >= 3:
-                    break
-                return None
-            before = charge_total()
-            lone_terminals[donor] -= 2
-            bond_orders[donor] += 1
-            if period >= 3 and charge_total() >= before:
-                # AlCl3, SnCl2: a sextet or a lone pair beats a double bond that
-                # only moves charge around. Period-2 atoms still need their octet.
-                lone_terminals[donor] += 2
-                bond_orders[donor] -= 1
+def _complete_octet(skeleton: _Skeleton, period: int) -> bool:
+    """Move terminal lone pairs into bonds until the center has its octet; False when a
+    period-2 center cannot have one."""
+    guard = 0
+    while skeleton.central_electrons() < 8 and guard < 8:
+        guard += 1
+        donor = skeleton.best_donor()
+        if donor is None:
+            if period >= 3:
                 break
-    if period >= 3 and central not in {"B", "Be"}:
-        guard = 0
-        while guard < 8:
-            guard += 1
-            donor = best_donor()
-            if donor is None:
-                break
-            before = charge_total()
-            lone_terminals[donor] -= 2
-            bond_orders[donor] += 1
-            if charge_total() >= before:
-                lone_terminals[donor] += 2
-                bond_orders[donor] -= 1
-                break
+            return False
+        before = skeleton.charge_total()
+        skeleton.share(donor)
+        if period >= 3 and skeleton.charge_total() >= before:
+            # AlCl3, SnCl2: a sextet or a lone pair beats a double bond that
+            # only moves charge around. Period-2 atoms still need their octet.
+            skeleton.unshare(donor)
+            break
+    return True
+
+
+def _lower_formal_charges(skeleton: _Skeleton) -> None:
+    """Expand a period-3 center's octet while each new bond lowers the formal-charge total."""
+    guard = 0
+    while guard < 8:
+        guard += 1
+        donor = skeleton.best_donor()
+        if donor is None:
+            break
+        before = skeleton.charge_total()
+        skeleton.share(donor)
+        if skeleton.charge_total() >= before:
+            skeleton.unshare(donor)
+            break
+
+
+def _shaped_structure(
+    species: ChemicalSpecies, skeleton: _Skeleton, period: int, electrons: int
+) -> LewisStructure | None:
+    """The VSEPR shape, angles, hybridization and polarity of the finished skeleton; None
+    when the shape is not one of the table's or the charges do not add up."""
+    central, terminals, bond_orders = skeleton.central, skeleton.terminals, skeleton.bond_orders
+    central_lone = skeleton.central_lone
     lone_pairs = central_lone // 2
     steric = len(terminals) + lone_pairs
     molecular = _MOLECULAR_GEOMETRY.get((steric, lone_pairs))
@@ -292,10 +345,7 @@ def lewis_structure(formula: str) -> LewisStructure | None:
     hybrid = _HYBRID.get(steric)
     if molecular is None or electron is None or hybrid is None or central_lone % 2:
         return None
-    signed_charge = _formal_charge(central, central_lone, sum(2 * order for order in bond_orders))
-    for index, element in enumerate(terminals):
-        signed_charge += _formal_charge(element, lone_terminals[index], 2 * bond_orders[index])
-    if signed_charge != species.charge:
+    if skeleton.signed_charge() != species.charge:
         return None
     symmetric = _dipoles_cancel(terminals, lone_pairs, molecular[0])
     if symmetric is None or (central in _NO_PI_BONDS and max(bond_orders) > 1):
@@ -312,9 +362,35 @@ def lewis_structure(formula: str) -> LewisStructure | None:
         ideal_angle=electron[1],
         polar=not symmetric,
         hybridization=hybrid,
-        central_formal_charge=_formal_charge(
-            central, central_lone, sum(2 * order for order in bond_orders)
-        ),
+        central_formal_charge=skeleton.central_charge(),
         resonance_forms=_resonance_forms(terminals, bond_orders),
         electrons=electrons,
     )
+
+
+def lewis_structure(formula: str) -> LewisStructure | None:
+    """Build one central-atom structure, or None when the recipe does not apply."""
+    species = parse_species(formula, coefficient_already_removed=True)
+    if species is None or species.electron:
+        return None
+    central = _central_atom(species)
+    if central is None:
+        return None
+    terminals = _terminal_atoms(species, central)
+    if terminals is None:
+        return None
+    electrons = sum(
+        (valence_electrons(element) or 0) * count for element, count in species.composition.items()
+    )
+    electrons -= species.charge
+    if electrons < 0 or electrons % 2:
+        return None
+    skeleton = _single_bonds(central, terminals, electrons)
+    if skeleton is None:
+        return None
+    period = BY_SYMBOL[central].period
+    if central not in {"B", "Be"} and not _complete_octet(skeleton, period):
+        return None
+    if period >= 3 and central not in {"B", "Be"}:
+        _lower_formal_charges(skeleton)
+    return _shaped_structure(species, skeleton, period, electrons)
