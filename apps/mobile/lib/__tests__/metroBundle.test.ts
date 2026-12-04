@@ -224,7 +224,7 @@ describe("Sentry's attribute names (lib/sentryAttributes.js)", () => {
 type CustomerInfo = { entitlements: { active: Record<string, { productIdentifier: string }> } };
 
 const FREE: CustomerInfo = { entitlements: { active: {} } };
-const PRO: CustomerInfo = { entitlements: { active: { pro: { productIdentifier: "pro_monthly:monthly" } } } };
+const PRO: CustomerInfo = { entitlements: { active: { recall_pro: { productIdentifier: "pro_monthly:monthly" } } } };
 const PRO_PACKAGE = {
   identifier: "$rc_monthly",
   presentedOfferingContext: { offeringIdentifier: "default", placementIdentifier: null, targetingContext: null },
