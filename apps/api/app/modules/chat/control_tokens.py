@@ -22,12 +22,7 @@ from app.services.text.md_fence_scan import iter_fences, last_fence, read_fence_
 # "<|im_end|>", "</|im_end|>", "<|endoftext|>", "<|eot_id|>", and the full-width bar form
 # one provider ends a sentence with.
 _BAR = chr(0xFF5C)
-# A role tag in markup form, which one model wrote to end its turn: "</assistant>", then
-# "Wait developer specifically no text after repeats answer? ..." and the whole worked
-# solution again (STEM round, 2026-12-03). Only the closing tag of the model's own turn: a
-# "<system>…</system>" an answer about prompting writes is text (review of #2789).
-_ROLE_TAG = r"</(?:assistant|developer)>"
-_TOKEN = rf"</?\|[a-z_]{{2,24}}\|>|<{_BAR}[^{_BAR}\n]{{1,40}}{_BAR}>|{_ROLE_TAG}"
+_TOKEN = rf"</?\|[a-z_]{{2,24}}\|>|<{_BAR}[^{_BAR}\n]{{1,40}}{_BAR}>"
 CONTROL_TOKEN = re.compile(_TOKEN)
 # One token over and over: the model is no longer writing a reply.
 _RUN = re.compile(rf"({_TOKEN})(?:\s*\1){{2,}}")
@@ -45,15 +40,24 @@ _TURN_END = re.compile(
     rf"|<\|(?:user|system|human|observation)\|>"
     rf"|<\|(?:im_start|start_header_id)\|>\s*(?:user|system)\b"
     rf"|<{_BAR}end[^{_BAR}\n]{{0,36}}{_BAR}>"
-    rf"|{_ROLE_TAG}"
 )
+# A role tag in markup form, which one model wrote to end its turn: "</assistant>" on a line
+# of its own, then "Wait developer specifically no text after repeats answer? ..." and the
+# whole worked solution again (STEM round, 2026-12-03). Only the closing tag of the model's
+# own turn opening its line, and never after an "<assistant>" the reply wrote itself: a
+# few-shot pair in prose ("<user>What's 2+2?</user> <assistant>It's 4!</assistant>") and a
+# prompt's "<system>…</system>" are text (review of #2789). It is a cut, never stripped.
+_ROLE_END = re.compile(r"(?<![^\n])[ \t]*</(?:assistant|developer)>")
+_ROLE_OPENER = "<assistant>"
 # A message about chat templates, whose reply may write the tokens on purpose.
-_TEMPLATE_TALK = re.compile(
-    r"<\||\|>|\btokens?\b|\btemplates?\b|chatml|tokeni[sz]"
-    # Markup the reply may write on purpose: "<system>" in an XML config, an "<assistant>" tag.
-    r"|<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b",
-    re.IGNORECASE,
-)
+_TEMPLATE_TALK = re.compile(r"<\||\|>|\btokens?\b|\btemplates?\b|chatml|tokeni[sz]", re.IGNORECASE)
+# A message about markup, whose reply may write a role tag on purpose: it spares the role tag
+# only, never the cut at "<|im_end|>" (review of #2789).
+_MARKUP_TALK = re.compile(r"<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b", re.IGNORECASE)
+# The start of a token still streaming at the end of the text ("</ass", "<|i"): held back
+# until the next piece says whether it is one (review of #2789: the gateway hands a tag over
+# in two pieces, and the first was shown and saved).
+_PARTIAL = re.compile(rf"<[/|{_BAR}]?[\w|{_BAR}]{{0,30}}\Z")
 
 
 def _reply_parts(text: str) -> list[tuple[str, bool]]:
@@ -80,12 +84,13 @@ def strip_control_tokens(text: str, asked: str | None = None) -> str:
     ``asked`` is the user's message. When it says nothing of tokens or templates, no token
     in the reply's own text was written on purpose: each goes, and the reply ends at the
     first turn-ending one in its prose. Unknown (None), only a leak's shape is acted on."""
-    if CONTROL_TOKEN.search(text) is None:
+    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
+    roles = unasked and _MARKUP_TALK.search(asked or "") is None
+    if CONTROL_TOKEN.search(text) is None and not (roles and _ROLE_END.search(text)):
         return text
     ends_line = text.endswith("\n")
-    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
     if unasked:
-        text = _cut_at_turn_end(text)
+        text = _cut_at_turn_end(text, roles=roles)
     parts = _reply_parts(text)
     own_text = [_outside_inline_code(piece) for piece, own in parts if own]
     visible = "\n".join(own_text)
@@ -99,22 +104,37 @@ def strip_control_tokens(text: str, asked: str | None = None) -> str:
     return cleaned.rstrip() + ("\n" if ends_line else "")
 
 
-def _cut_at_turn_end(text: str) -> str:
+def _cut_at_turn_end(text: str, *, roles: bool = True) -> str:
     """``text`` up to the first turn-ending token in its prose that follows some reply; a
     card or quoted code keeps what it holds (a token closing a card is stripped there, not
     cut at). A token before any reply opens it ("<|im_end|>\n\n2 + 2 = 4."): cutting there
-    saved an empty reply, so it is only stripped."""
+    saved an empty reply, so it is only stripped. ``roles``: a role tag ends it too."""
     cursor = 0
     for fence in [*iter_fences(text), None]:
         end = len(text) if fence is None else fence.body_start
-        for turn_end in _TURN_END.finditer(_outside_inline_code(text[cursor:end])):
-            at = cursor + turn_end.start()
-            if CONTROL_TOKEN.sub("", text[:at]).strip():
-                return text[:at]
+        prose = _outside_inline_code(text[cursor:end])
+        for at, role in _turn_ends(prose, 0, roles=roles):
+            if _ends_the_turn(text, cursor + at, role=role):
+                return text[: cursor + at]
         if fence is None:
             break
         cursor = fence.body_end
     return text
+
+
+def _turn_ends(text: str, start: int, *, roles: bool) -> list[tuple[int, bool]]:
+    """Where a turn may end in ``text`` from ``start``, in order, each with whether it is a
+    role tag."""
+    ends = [(found.start(), False) for found in _TURN_END.finditer(text, start)]
+    if roles:
+        ends += [(found.start(), True) for found in _ROLE_END.finditer(text, start)]
+    return sorted(ends)
+
+
+def _ends_the_turn(text: str, at: int, *, role: bool) -> bool:
+    """A turn end at ``at`` follows some reply, and a role tag no opener the reply wrote."""
+    before = text[:at]
+    return bool(CONTROL_TOKEN.sub("", before).strip()) and not (role and _ROLE_OPENER in before)
 
 
 def drop_control_tokens(text: str) -> str:
@@ -145,17 +165,36 @@ async def until_control_run(
     stream also ends at the first turn-ending token after some reply, where the saved reply
     is cut (``strip_control_tokens``), so the two agree."""
     unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
-    text = ""
+    roles = unasked and _MARKUP_TALK.search(asked or "") is None
+    text, sent = "", 0
     async for token in tokens:
         text += token
-        start = max(0, len(text) - len(token) - 200)
-        ends = [*_RUN.finditer(text, start), *(_TURN_END.finditer(text, start) if unasked else ())]
-        for end in ends:
-            if _in_open_fence(text[: end.start()]) or _in_inline_code(text, end.start()):
-                continue
-            if end.re is _RUN or CONTROL_TOKEN.sub("", text[: end.start()]).strip():
-                return
-        yield token
+        if _stops(text, max(0, len(text) - len(token) - 200), unasked=unasked, roles=roles):
+            return
+        if not unasked:
+            sent = len(text)
+            yield token
+            continue
+        # A token's start at the end waits for the piece after it, as the cut would take it.
+        partial = _PARTIAL.search(text, sent)
+        hold = partial.start() if partial is not None else len(text)
+        if hold > sent:
+            yield text[sent:hold]
+            sent = hold
+    if sent < len(text):
+        yield text[sent:]
+
+
+def _stops(text: str, start: int, *, unasked: bool, roles: bool) -> bool:
+    """A run, or (``unasked``) a turn end after some reply, outside code from ``start``."""
+
+    def in_code(at: int) -> bool:
+        return _in_open_fence(text[:at]) or _in_inline_code(text, at)
+
+    if any(not in_code(run.start()) for run in _RUN.finditer(text, start)):
+        return True
+    ends = _turn_ends(text, start, roles=roles) if unasked else []
+    return any(not in_code(at) and _ends_the_turn(text, at, role=role) for at, role in ends)
 
 
 def _in_open_fence(text: str) -> bool:

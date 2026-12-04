@@ -1,18 +1,10 @@
-"""A picture the reply repeats word for word is shown once, and a worked answer once.
+"""A picture the reply repeats word for word is shown once.
 
 The textbook run (2026-11-13) got its pie chart twice, with "%timeout" between the copies: a
 stray control token from the model, not words of the reply. The second copy goes, and a
 model control token alone on its line between the two goes with it. Every other line stays,
 whatever its script (a Chinese or a Russian line, a working line): a picture shown twice is
 a smaller fault than a line of the reply lost.
-
-A worked answer written out twice is the model starting again (STEM round, 2026-12-03: a
-braking train's solution twice, the first card a = -0.78, the second 0.78): the last copy
-stays, the one the model settled on, with whatever came before the first. It is written twice
-only when its Given and Required blocks are the same word for word, or when the second Given
-follows the first copy's answer card with no heading between. Two scenarios that share their
-first givens under headings of their own ("## Scenario 2: Yearly Compounding") are two
-answers, and stay (review of #2789: one was cut).
 """
 
 from __future__ import annotations
@@ -20,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING
 
-from app.services.text.md_fence_scan import Fence, iter_fences, line_fences
+from app.services.text.md_fence_scan import Fence, iter_fences
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -80,62 +72,9 @@ def drop_repeated_fences(text: str) -> str:
     return text.rstrip() + "\n" if text.endswith("\n") else text.rstrip()
 
 
-# A worked answer's opening heading.
-_GIVEN = re.compile(r"^\*\*Given\*\*[ \t:]*$", re.MULTILINE)
-# A heading line: Markdown's, or a bold line of its own ("**Required**", "**(b) Time**").
-_HEADING = re.compile(r"^[ \t]*(?:#{1,6}[ \t]|\*\*[^*\n].*\*\*[ \t:]*$)", re.MULTILINE)
-_SOLUTION = re.compile(r"^\*\*Solution\*\*", re.MULTILINE)
-_ANSWER_LANG = "answer"
-
-
-def last_worked_copy(text: str) -> str:
-    """``text`` with a worked answer written twice kept once: what came before the first
-    copy, then the last copy (the module docstring)."""
-    owners = line_fences(text)
-    starts = [
-        heading.start()
-        for heading in _GIVEN.finditer(text)
-        if owners[text.count("\n", 0, heading.start())] is None
-    ]
-    if len(starts) < 2:
-        return text
-    first, last = starts[0], starts[-1]
-    same = _setup(text, first) == _setup(text, last)
-    restarted = _given(text, first) == _given(text, last) and _straight_after_its_answer(
-        text, first, last
-    )
-    return text[:first] + text[last:] if same or restarted else text
-
-
-def _setup(text: str, at: int) -> list[str]:
-    """A copy's Given and Required lines, as written, up to its Solution heading."""
-    found = _SOLUTION.search(text, at)
-    return _lines(text[at : found.start() if found else len(text)])
-
-
-def _given(text: str, at: int) -> list[str]:
-    """A copy's Given lines, as written, up to the next heading."""
-    found = _HEADING.search(text, text.find("\n", at) + 1)
-    return _lines(text[at : found.start() if found else len(text)])
-
-
-def _lines(block: str) -> list[str]:
-    return [line.strip() for line in block.split("\n") if line.strip()]
-
-
-def _straight_after_its_answer(text: str, first: int, last: int) -> bool:
-    """The second Given follows the first copy's last answer card with no heading between."""
-    cards = [
-        fence
-        for fence in iter_fences(text)
-        if fence.closed and fence.lang == _ANSWER_LANG and first < fence.start < last
-    ]
-    return bool(cards) and _HEADING.search(text, cards[-1].end, last) is None
-
-
 def drop_repeated_pictures(state: FinalizeState) -> str:
-    """The finalize pass: the model's repeated pictures and its worked answer written twice
-    go; a server reply's pictures (one scene under each part) are its own."""
+    """The finalize pass: the model's repeated pictures go; a server reply's pictures (one
+    scene under each part) are its own."""
     if state.server_text:
         return state.text
-    return drop_repeated_fences(last_worked_copy(state.text))
+    return drop_repeated_fences(state.text)
