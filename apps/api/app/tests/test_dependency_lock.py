@@ -14,20 +14,19 @@ from packaging.version import Version
 _LOCK = Path(__file__).resolve().parents[2] / "uv.lock"
 
 
-def _locked_versions() -> dict[str, str]:
+def _locked_packages() -> list[tuple[str, str]]:
+    """Every locked (name, version): a name the resolver forked by platform appears once per fork."""
     packages = tomllib.loads(_LOCK.read_text(encoding="utf-8"))["package"]
-    return {package["name"]: package["version"] for package in packages if "version" in package}
+    return [(package["name"], package["version"]) for package in packages if "version" in package]
 
 
 def test_lock_holds_no_pre_release() -> None:
-    pre_releases = {
-        name: version
-        for name, version in _locked_versions().items()
-        if Version(version).is_prerelease
-    }
-    assert pre_releases == {}
+    pre_releases = [
+        (name, version) for name, version in _locked_packages() if Version(version).is_prerelease
+    ]
+    assert pre_releases == []
 
 
 def test_lock_is_read() -> None:
     """A lock this test cannot find or parse would pass the check above with nothing in it."""
-    assert "sympy" in _locked_versions()
+    assert "sympy" in {name for name, _ in _locked_packages()}
