@@ -56,14 +56,31 @@ QUIZ_FORMAT_HINT = (
 )
 
 
-def quiz_verdict_note(verdicts: Sequence[str]) -> str:
-    """Beside a message that answers the last reply's cards: the server's verdict on each.
+def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
+    """Beside a message that answers the last reply's cards: the verdict on each.
 
     "1.2 times 10 to the 24?" answered a lesson's card on the molecules in 2 mol of water; the
     turn laid it out as a calculation, Given to Answer, and then asked whether it was "asking
     how that compares to the answer on the card"; told only the right answer's words, the
-    reply graded "b" for B wrong and "a" right (the owner's chat, 2026-11-14)."""
+    reply graded "b" for B wrong and "a" right (the owner's chat, 2026-11-14).
+
+    ``checked``: the app solved every card and its key is the app's. Otherwise a key is the
+    card's claim: told "the right answer is 5.35 m/s²" of a card the app had not solved, a
+    reply worked out the learner's right 5.18, then "I must follow this instruction", and
+    graded them wrong (STEM chat, p-a#33, 2026-12-03)."""
     listed = "\n".join(f"- {verdict}" for verdict in verdicts)
+    if not checked:
+        return (
+            "This message answers the practice card in your last reply:\n"
+            f"{listed}\n"
+            "A card can be keyed wrong. Work the question out from its own numbers, then judge "
+            "the answer, and any working the message shows, on its merits: an answer right for "
+            "the question as written is right, whatever the card was keyed to, and a wrong key "
+            "is said plainly, with the right value. Open with your verdict in a sentence or "
+            'two, the way a tutor does ("Correct! 🎉", or "Not quite" and what to fix), naming '
+            "an option by its words. No Given, Required or worked layout and no answer card. "
+            "Then go on as the conversation does."
+        )
     return (
         "Grade this message's answer to the practice card in your last reply as the app "
         f"checked it:\n{listed}\n"

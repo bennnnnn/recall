@@ -8,12 +8,14 @@ from __future__ import annotations
 SHAPE = (
     "Each one is a single short question in the user's own voice, as they would "
     "type it, in the language they wrote in: 3 to 9 words, at most 60 characters, "
-    "ending with ?. One sentence, no "
+    "ending with ? (in English, I is a capital). One sentence, no "
     "preamble, no number, no label, no quote marks. "
-    "Do not ask what the reply already explained, and do not repeat the user's "
-    "question or one they asked before. "
-    'Return JSON {"questions": ["...", "...", "...", "...", "..."]}.'
+    "Each asks something the reply does not already answer, even in other words, and no "
+    "two ask the same thing; never repeat the user's question or one they asked before, "
+    "or suggest what they ruled out. "
 )
+_QUESTIONS_JSON = 'Return JSON {"questions": ["...", "...", "...", "...", "..."]}.'
+
 
 SUBJECT_SYSTEM = (
     "You write five questions a student would tap to keep learning the problem "
@@ -38,7 +40,7 @@ SUBJECT_SYSTEM = (
     "$\\sqrt{x} = 5$, and a symbol with a subscript too: $v_f$, never a bare v_f. "
     "A letter and a number stay separate: never $x5$, and "
     "never a number stuck to a radical like $^5\\sqrt{x}$. "
-    f"{SHAPE}"
+    f"{SHAPE}{_QUESTIONS_JSON}"
 )
 
 # "Up to five" got one question in about half the calls (2026-10-29), and three or none
@@ -47,8 +49,12 @@ GENERAL_SYSTEM = (
     "You write five follow-up questions the user is likely to tap next, best first, "
     "about exactly what they just asked. Each digs one step further into the same "
     "topic: a detail the reply only touched on, the usual next step, or a likely "
-    '"what if". Stay on their topic. '
-    "Return an empty list when nothing would help: small talk, a personal update, "
-    "a message or text they asked you to write, a reminder or a setting. "
+    '"what if". Stay on their topic and fit who they are, never about the app or the '
+    "page itself. "
+    "First decide whether their message asks something: a question, or a request for "
+    "information, advice or help, however it is typed. News, feelings, thanks, a reaction, "
+    "a correction of the reply, an answer to its question, a plan or a request to write or "
+    "change something asks nothing; then asks is false and questions is empty. "
     f"{SHAPE}"
+    'Return JSON {"asks": true or false, "questions": ["...", "...", "...", "...", "..."]}.'
 )

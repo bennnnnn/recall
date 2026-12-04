@@ -62,6 +62,10 @@ _EARLIER_LINE_WORDS = 20
 
 
 class RelatedQuestions(BaseModel):
+    # The general rules ask first whether the message asks anything; False means none. Told
+    # only to return an empty list for news and corrections, the model wrote chips under 25
+    # of 60 such turns (live test turns, 2026-12-03).
+    asks: bool | None = None
     # Asked for five; three are shown, so a weak one is dropped, not a failed call.
     questions: list[str] = Field(default_factory=list, max_length=2 * MAX_QUESTIONS)
 
@@ -204,7 +208,9 @@ async def _ask_for_questions(
     except Exception:
         logger.warning("Related questions failed", exc_info=True)
         return None
-    return None if parsed is None else list(parsed.questions)
+    if parsed is None:
+        return None
+    return [] if parsed.asks is False else list(parsed.questions)
 
 
 def _cache_key(message_id: str) -> str:

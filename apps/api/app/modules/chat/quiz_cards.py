@@ -22,7 +22,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from app.modules.chat.quiz_arithmetic import held_arithmetic
@@ -50,6 +50,9 @@ class PracticeCard:
     options: tuple[str, ...]
     answer: int | None
     code: str = ""
+    # Its explanation: what grading holds its key to (``card_grading``); no part of the card
+    # a learner answers, so no part of its equality.
+    explanation: str = field(default="", compare=False)
 
     @property
     def right(self) -> str | None:
@@ -103,12 +106,14 @@ def _practice_card(body: str) -> PracticeCard | None:
     answer = card.get("answer")
     label = card.get("label")
     code = card.get("code")
+    explanation = card.get("explanation")
     return PracticeCard(
         label=label.strip() if isinstance(label, str) else "",
         question=question.strip(),
         options=options,
         answer=answer if isinstance(answer, int) and not isinstance(answer, bool) else None,
         code=code.strip() if isinstance(code, str) else "",
+        explanation=explanation if isinstance(explanation, str) else "",
     )
 
 
