@@ -5,9 +5,10 @@ value made from them ("Solve 2x+1=7. What is x squared?" had x = 3 as its checke
 working that ended at x² = 9), one solution picked from several ("the larger root of
 x^2 - 5x + 6 = 0", "Which root is larger?"), or a property ("Is x even?"). The asks are not
 listed: the message's words about the solution (its unknown letters, an expression of them,
-or "the root", "the answer", "the value") are read clause by clause, and a clause that says
-anything about them beyond asking for them makes the reading decline. The model's own card
-then stands (live STEM test, 2026-12-03; review of #2779).
+or "the root", "the answer", "the value") are read clause by clause, by what stands next to
+them: a value made of them in a clause that asks for a value, a comparison word that picks
+one, or an operation or property said of them after the equation makes the reading decline.
+The model's own card then stands (live STEM test, 2026-12-03; review of #2779).
 
 Only clauses that name the solution count, so a greeting, "step by step" or "thanks" asks
 nothing of it; an order about the answer's form ("Give your answer to 3 decimal places") is
@@ -49,16 +50,6 @@ _OF_THE_SOLUTION = frozenset(
     """
     square squared cube cubed double twice triple half times plus minus divided power base
     even odd prime integer whole reciprocal inverse sum product difference sign
-    """.split()
-)
-# The words of an ask for the solution: "find all real x such that", "what are the roots of",
-# "solve for x", "where x is a real number".
-_ASKING = frozenset(
-    """
-    solve find what s is are calculate compute determine work out give state evaluate get
-    what's whats
-    tell me the a an of for and if when where given that then also now please pls in to
-    its their all both this these real such number numbers final or
     """.split()
 )
 
@@ -127,10 +118,10 @@ def _clauses(runs: list[_Run]) -> list[list[_Run]]:
 
 def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, ...] = ()) -> bool:
     """``text`` asks something of its equation's solution other than the solution: a value
-    made from the unknowns anywhere ("Solve 2x+1=7 and find x^2"), one solution picked by
-    order where the equation is asked ("the larger root of", "for the larger x"), or, in a
-    clause after the equation, anything said of the solution but asking for it ("Square the
-    answer.", "Is x even?"). ``own``: the reading's sides, written as the text writes them."""
+    made from the unknowns in a clause that asks for one ("Solve 2x+1=7 and find x^2"), one
+    solution picked by a comparison word beside it ("the larger root of", "for the larger
+    x"), or, in a clause after the equation, an operation or property said of it ("Square
+    the answer.", "Is x even?"). ``own``: the reading's sides, as the text writes them."""
     names = {unknown.lower() for unknown in unknowns}
     runs = _runs(_ASIDE.sub(" ", text), names)
     # The reading's own sides too: "roots of x^2 - 4" writes no equation.
@@ -181,7 +172,6 @@ class _Said:
     """What one clause says of the solution."""
 
     named: bool = False  # it names the solution: an unknown, "the root", "the answer"
-    more: bool = False  # it says a word or a number beyond an ask
     made: bool = False  # it asks a value made from the unknowns: "x^2", "x^2 = ?"
     picked: bool = False  # it picks one solution by order: "the larger root"
     property: bool = False  # it names an operation or property: "the square of", "even"
@@ -212,7 +202,7 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
                 asked = next((part for part in parts if part not in {"", "?"}), None)
                 said.made = said.made or (asked is not None and asked not in names)
         elif run.maths and word.isalpha() and len(word) == 1 and word not in names:
-            said.more = said.more or word not in _ASKING  # "a root": an article
+            continue  # "a root": an article, no unknown
         elif run.maths:
             letters = {token.lower() for token in _TOKEN.findall(run.text) if token.isalpha()}
             if word in names:
@@ -229,13 +219,10 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
                 said.made = said.made or asking
             elif letters & names:
                 said.named = True  # "x -" of "x-ray": a letter, no value made
-            else:
-                said.more = True  # a number: "in base 2", "greater than 2.5"
         elif word in _SOLUTION_WORDS:
             said.named = True
         else:
             said.pronoun = said.pronoun or word == "it"
-            said.more = said.more or word not in _ASKING
     words = {run.text.lower() for run in clause}
     said.asked_side = restated and bool(words & _ASKS_A_VALUE)
     said.picked, said.property = _said_of_the_solution(clause, names)
