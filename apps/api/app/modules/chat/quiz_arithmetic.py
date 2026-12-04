@@ -44,8 +44,11 @@ _TEX_ARITHMETIC = re.compile(
 _AFTER_RESULT = re.compile(
     r"\s*(?:\\[,;]\s*)?(?P<unit>\\(?:text|mathrm)\{[^{}]*\}|[A-Za-zµΩ°²³/]{1,6})?\s*(?:[.;,)](?!\d)\s*|\$|$)"
 )
-# An operation between numbers: a side with none is a number, never working.
-_OPERATION = re.compile(r"[-+*/^×÷]|\\(?:times|cdot|frac|div|sqrt)(?![A-Za-z])|\d\s*\(")
+# An operation between numbers: a side with none is a number, never working. A product
+# written by brackets counts: "2(3)", "2\\pi(0.2)", "(2)(5)".
+_OPERATION = re.compile(
+    r"[-+*/^×÷]|\\(?:times|cdot|frac|div|sqrt)(?![A-Za-z])|(?:\d|\\pi|\))\s*+\("
+)
 _OPTION_NUMBER = re.compile(r"[-−]?\d+(?:\.\d+)?")
 
 

@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
-import { exportChatAsPdf, shareChatAsText } from "@/features/chat/model/chatExport";
+import { exportChatAsPdf } from "@/features/chat/model/chatExport";
 import { useShareChatLink } from "@/features/sharing/hooks/useShareChatLink";
 import { api, type Message } from "@/lib/api";
 import type { Translate } from "@/lib/i18n/translate";
@@ -21,7 +21,7 @@ type Options = {
   t: Translate;
 };
 
-/** The chat ⋮ menu's Share (a public link), Export as text and Export as PDF. */
+/** The chat ⋮ menu's Share (a public link) and Export as PDF. */
 export function useChatShareMenu({
   token, chatId, chatTitle, messages, closeMenu, showActionBanner, dismissActionBanner, t,
 }: Options) {
@@ -64,16 +64,10 @@ export function useChatShareMenu({
     else failWith("share.link_failed");
   }, [closeMenu, chatId, chatTitle, shareLink, failWith]);
 
-  /** ⋮ Export as text opens the OS share menu with the chat as text. */
-  const onExportTextFromMenu = useCallback(() => {
-    closeMenu();
-    void shareChatAsText(chatTitle, loadTranscriptMessages, failWith);
-  }, [closeMenu, chatTitle, loadTranscriptMessages, failWith]);
-
   const onExportPdfFromMenu = useCallback(() => {
     closeMenu();
     void handleExportPdf();
   }, [closeMenu, handleExportPdf]);
 
-  return { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportTextFromMenu, onExportPdfFromMenu };
+  return { loadTranscriptMessages, handleExportPdf, onShareFromMenu, onExportPdfFromMenu };
 }

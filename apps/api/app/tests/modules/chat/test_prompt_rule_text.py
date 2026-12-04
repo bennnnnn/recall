@@ -195,9 +195,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then anything written for the user holding to the facts they gave, a corrected fact fixed everywhere and no exact word count, in the stable rules (WRITING_FACTS_RULE), a text without a letter greeting, and a speech or note to forward in a copy fence (writing.py; maya#102, #103, aisha#19, daniel#110, 2026-12-03).
 # then one card rule for a piece written for the user to use, the same in every drafting hint (DRAFT_CARD_RULE; the owner's 2026-11-09 decision; daniel#110, 2026-12-03).
 # then the dose, everyday-sum, writing-facts and clean-content rules said as one first-message rule (CAREFUL_CONTENT_RULE; prompt size, 2026-12-03).
+# then a steps card holding no code fence (STEPS_CONTRACT; aisha#56, 2026-12-03).
+# then the card rule in ordinary chat's guide too, for a writing request its words do not name (ORDINARY_FORMAT_GUIDE; live check after #2775, 2026-12-03).
 _RULES = 256
-_RULE_GRAMS = 20621
-_RULE_GRAMS_SHA = "1f7caf829f2319ce"
+_RULE_GRAMS = 20637
+_RULE_GRAMS_SHA = "179ec38e1dc0c144"
 
 
 def _rules() -> list[str]:

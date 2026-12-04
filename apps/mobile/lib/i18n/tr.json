@@ -1162,7 +1162,6 @@
   "notifications.trial_ends_title": "Ücretsiz denemen 2 gün sonra bitiyor",
   "notifications.trial_ends_body": "İptal etmediysen Recall Pro sonra {{price}} ile yenilenir. İptal için App Store veya Google Play aboneliklerini aç.",
   "upgrade.see_all_benefits": "Tüm {{plan}} avantajlarını gör",
-  "chat.export_text": "Metin olarak dışa aktar",
   "share.link_creating": "Bağlantı oluşturuluyor…",
   "share.link_failed": "Bu sohbet için bağlantı oluşturulamadı.",
   "share.link_confirm_title": "Bu sohbetin bağlantısı paylaşılsın mı?",

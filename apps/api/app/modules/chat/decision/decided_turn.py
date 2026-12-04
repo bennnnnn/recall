@@ -53,9 +53,9 @@ from app.core.config import Settings
 from app.modules.billing import plan as plan_service
 from app.modules.billing.entitlements import has_strong_everyday_model
 from app.modules.chat.answer_photo_offer import offers_photo_in, without_answer_photo_hints
+from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decider_read import (
     NO_ANSWER,
-    OTHER_ANSWER,
     READ_SUBJECTS,
     stem_effort,
 )
@@ -150,9 +150,6 @@ def _asked_question(reply: str) -> str | None:
 # Each registered subject's name as the read says it ("math" is the read's "maths").
 _READ_NAMES: dict[str, str] = {name: said for said, name in READ_SUBJECTS.items()}
 
-# The most of an option's words a verdict quotes (a card is the model's text).
-_OPTION_CHARS = 120
-
 
 async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     """The read's answer, applied to the turn; the word rules' choices when it has none."""
@@ -195,7 +192,8 @@ async def _apply_the_read(
     subject, effort = _routed_by(ctx, settings, read)
     ctx.thinking = _level(ctx, read, subject, effort)
     _follow_the_lane(ctx, settings, subject, effort, by_parts=subject != read.subject)
-    answered = _answered(ctx, read)
+    # Each answered card with the server's word on it, keyed to the server's option.
+    answered = await answered_cards(_answered(ctx, read), settings)
     # One answer the read places on several cards ("B" after three): which is it for?
     unplaced = len(answered) > 1 and read.unplaced is True
     _goes_on_with_the_lesson(ctx, read, answered, unplaced=unplaced)
@@ -497,7 +495,7 @@ def _worked_layout(ctx: StreamContext, settings: Settings, read: TurnDecision) -
 def _goes_on_with_the_lesson(
     ctx: StreamContext,
     read: TurnDecision,
-    answered: list[tuple[PracticeCard, str]],
+    answered: list[AnsweredCard],
     *,
     unplaced: bool,
 ) -> None:
@@ -519,7 +517,13 @@ def _goes_on_with_the_lesson(
     words = lesson_teaches_words(recent)
     if answered:
         # Wrong tries the idea again; a value none of the options is, the reply judges.
-        rule, note = answer_contract(number, answered, last_reply_cards(recent), words=words)
+        # A key the server has no word on is no grade: the reply judges on the merits.
+        keyed = [(item.keyed, item.pick) for item in answered]
+        checked = all(
+            item.server is not None and item.server.right is not None for item in answered
+        )
+        cards = last_reply_cards(recent)
+        rule, note = answer_contract(number, keyed, cards, words=words, checked=checked)
         note_prompt_rule(rule)
     elif read.goes_on and not named:
         note_prompt_rule("read.lesson_next")
@@ -560,31 +564,12 @@ def _replies_to_the_card(ctx: StreamContext, read: TurnDecision) -> bool:
     )
 
 
-def _verdict(card: PracticeCard, pick: str) -> str | None:
-    """The server's grade of one answer, in words the reply may repeat as they stand ("Their
-    answer '35' isn't one of the options" was, review 2026-11-14), or None for a card with no
-    right option named. An option goes by its words: the phone shows no letters. Each line
-    says whose answer it grades: "Question 1: 6, right." was read as Question 1 wrong."""
-    if card.right is None or card.answer is None:
-        return None
-    name = card.label or card.question[:60]
-    right = card.right[:_OPTION_CHARS]
-    index = ord(pick[:1] or "?") - ord("a")
-    if pick == OTHER_ANSWER or not 0 <= index < len(card.options):
-        return f"{name}: the answer given is none of the options; the right answer is {right}."
-    chosen = card.options[index][:_OPTION_CHARS]
-    if index == card.answer:
-        return f"{name}: the answer given, {chosen}, is right."
-    return f"{name}: the answer given, {chosen}, is wrong; the right answer is {right}."
-
-
-def _grades_the_card(
-    ctx: StreamContext, answered: list[tuple[PracticeCard, str]], *, unplaced: bool
-) -> bool:
-    """A message that answers the last reply's practice cards, in the read's words: the server
-    grades each against its card, and the reply opens with that verdict, never a calculation
-    laid out of its own; one answer that may be any card's is asked about first. A new
-    question asked after a card answers none, and is worked as any question is."""
+def _grades_the_card(ctx: StreamContext, answered: list[AnsweredCard], *, unplaced: bool) -> bool:
+    """A message that answers the last reply's practice cards, in the read's words: each is
+    graded against the server's solve of its card, or against its key as the card's claim
+    (``card_grading``), and the reply opens with that verdict, never a calculation laid out
+    of its own; one answer that may be any card's is asked about first. A new question asked
+    after a card answers none, and is worked as any question is."""
     if not answered or _worked(ctx) or ctx.instant_reply:
         return False
     _without_worked_layout(ctx)
@@ -592,10 +577,10 @@ def _grades_the_card(
         note_prompt_rule("read.quiz_which")
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, QUIZ_WHICH_NOTE)
         return True
-    verdicts = [found for card, pick in answered if (found := _verdict(card, pick))]
+    verdicts = [found for item in answered if (found := verdict_line(item))]
     if verdicts:
         note_prompt_rule("read.quiz_answer")
-        note = quiz_verdict_note(verdicts)
+        note = quiz_verdict_note(verdicts, checked=all(item.checked for item in answered))
         ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, note)
     return True
 

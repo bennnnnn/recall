@@ -342,6 +342,34 @@ _ASKS_TO_KNOW = re.compile(
     r"pros and cons|make me|plan (?:a|an|my|our|the|me)|create)\b",
     re.IGNORECASE,
 )
+# Where a texted question may start after an opener: "ok cool. random but whats a cheap
+# dinner…", "visiting asu campus saturday, wheres a cheap good taco spot near there". Read
+# only at the line's start, 30 of one student's 90 everyday turns got no follow-ups (leo,
+# live test, 2026-12-03). A light gate: the chip model decides the rest (``asks``).
+_CLAUSE_START = re.compile(r"(?:[.!;:,]\s+|\s(?:but|and|so|anyway|also|ok|okay|then)\s+)")
+# What opens a question after an opener: a question word or a plain ask, never a word news
+# opens with too ("…, did a double shift", "…, best night ever", "no, was 400").
+_CLAUSE_ASK = re.compile(
+    r"(?:how|hows|what|what's|whats|why|whys|when|where|wheres|which|who|whos|whose|"
+    r"isnt|arent|doesnt|(?:can|could|would|should|will) (?:u|you|i|we)|"
+    r"tell me|teach me|show me|give me|explain|recommend|suggest|help me|make me)\b",
+    re.IGNORECASE,
+)
+
+
+# A question mark as Latin, Spanish, CJK (full-width) and Arabic text write it.
+_QUESTION_MARKS = ("?", "\u00bf", "\uff1f", "\u061f")
+
+
+def _may_ask(text: str) -> bool:
+    """A light gate before the chip model: a "?", a line that opens like a question or an
+    ask, or a clause after an opener that opens with a question word or a plain ask."""
+    if any(mark in text for mark in _QUESTION_MARKS) or _ASKS_TO_KNOW.match(text):
+        return True
+    starts = [0, *(match.end() for match in _CLAUSE_START.finditer(text))]
+    return any(_CLAUSE_ASK.match(text, start) for start in starts)
+
+
 # A reminder, a saved fact or a setting is done once it is done. "How do I
 # remember vocabulary?" and "best to-do list app?" are questions, not commands.
 _ADMIN_REQUEST = re.compile(
@@ -370,17 +398,20 @@ _READS_OWN_LIST = re.compile(
 
 
 def general_question(question: str, answer: str) -> bool:
-    """A real question with a full answer, outside the subjects.
+    """A message with a full answer, outside the subjects, that may ask something.
 
-    Small talk, a personal update, a draft the user asked for, a reminder, a read
-    of the To-do list or a setting, and a short reply get no follow-ups.
-    Small talk that reads like a question ("how's your day?") gets a short reply,
-    which the length check catches.
+    A draft the user asked for, a reminder, a read of the To-do list or a setting, small
+    talk the readers know, a short reply and a line the light gate reads no ask in
+    (``_may_ask``) make no call. The chip model then says whether the message asks anything
+    (``RelatedQuestions.asks``) and writes none when it does not. Read only from a "?" or a
+    question word at the start, texted questions ("hows the suns doing this season",
+    "visiting asu campus saturday, wheres a cheap good taco spot near there") got none: 64
+    of one student's 90 everyday turns (leo, live test, 2026-12-03). With the gate and the
+    field, 2 of 60 news, update and correction turns got chips and 29 of 40 questions did
+    (the real chip model, 2026-12-03).
     """
     cleaned = collapse_ws(question)
-    if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS:
-        return False
-    if not (cleaned.endswith("?") or _ASKS_TO_KNOW.match(cleaned)):
+    if len(cleaned.split()) < _GENERAL_MIN_QUESTION_WORDS or not _may_ask(cleaned):
         return False
     if is_lightweight_chat_turn(cleaned) or is_personal_disclosure_turn(cleaned):
         return False
