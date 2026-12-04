@@ -35,6 +35,10 @@ def _changes_speed(cleaned: str) -> bool:
     return not constant_speed_laws_hold(cleaned)
 
 
+# A stated quantity: its kind, value, length or time unit, a speed's time unit, and its end.
+_Measure = tuple[str, float, str, str | None, int]
+
+
 def extract_rate_intent(cleaned: str) -> PhysicsIntent | None:
     """Extract exactly two compatible givens and one requested rate quantity."""
     if _changes_speed(cleaned):
@@ -52,25 +56,39 @@ def extract_rate_intent(cleaned: str) -> PhysicsIntent | None:
     if not any(word in lower for word in ("speed", "velocity", "distance", "how far", "how long")):
         return None
 
-    def speed_unit_after(number_end: int) -> tuple[str, str, int] | None:
-        match = re.match(
-            r"\s*([A-Za-z]+)\s*(?:/|\bper\b)\s*([A-Za-z]+)\b",
-            cleaned[number_end:],
-            re.IGNORECASE,
-        )
-        if match is None:
-            return None
-        length_name, time_name = (group.lower() for group in match.groups())
-        if length_name not in LENGTH_UNITS or time_name not in TIME_UNITS:
-            return None
-        return LENGTH_UNITS[length_name], TIME_UNITS[time_name], number_end + match.end()
-
     numbers = list(QUANTITY_NUMBER.finditer(cleaned))
     if len(numbers) != 2:
         return None
-    measures: list[tuple[str, float, str, str | None, int]] = []
+    measures = _rate_measures(cleaned, numbers)
+    if measures is None:
+        return None
+    requested = _requested_rate(cleaned, measures[-1][4], numbers[0].start())
+    if requested is None:
+        return None
+    return _rate_law_intent(requested, measures, lower)
+
+
+def _speed_unit_after(cleaned: str, number_end: int) -> tuple[str, str, int] | None:
+    """The length and time units of a speed written after a number ("km/h", "m per s"),
+    with where it ends."""
+    match = re.match(
+        r"\s*([A-Za-z]+)\s*(?:/|\bper\b)\s*([A-Za-z]+)\b",
+        cleaned[number_end:],
+        re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    length_name, time_name = (group.lower() for group in match.groups())
+    if length_name not in LENGTH_UNITS or time_name not in TIME_UNITS:
+        return None
+    return LENGTH_UNITS[length_name], TIME_UNITS[time_name], number_end + match.end()
+
+
+def _rate_measures(cleaned: str, numbers: list[re.Match[str]]) -> list[_Measure] | None:
+    """Each number as a speed, a distance or a time; None when one carries no such unit."""
+    measures: list[_Measure] = []
     for number in numbers:
-        speed_unit = speed_unit_after(number.end())
+        speed_unit = _speed_unit_after(cleaned, number.end())
         if speed_unit is not None:
             length_unit, time_unit, end = speed_unit
             measures.append(("speed", float(number.group(0)), length_unit, time_unit, end))
@@ -87,8 +105,13 @@ def extract_rate_intent(cleaned: str) -> PhysicsIntent | None:
             measures.append(("time", float(number.group(0)), TIME_UNITS[unit], None, unit_hit[1]))
         else:
             return None
+    return measures
 
-    tail = cleaned[measures[-1][4] :].strip()
+
+def _requested_rate(cleaned: str, tail_start: int, first_number: int) -> str | None:
+    """Which of speed, distance or time the question asks, from the words after its last
+    value or before its first; None when it asks none of them plainly."""
+    tail = cleaned[tail_start:].strip()
     plain_tail = tail.strip(" .?!").lower()
     speed_question = re.fullmatch(
         r"[.?!]*\s*(?:what\s+is|what's|find|calculate|compute|determine)\s+"
@@ -111,7 +134,7 @@ def extract_rate_intent(cleaned: str) -> PhysicsIntent | None:
         tail,
         re.IGNORECASE,
     )
-    prefix = cleaned[: numbers[0].start()].strip(" .?!").lower()
+    prefix = cleaned[:first_number].strip(" .?!").lower()
     requested: str | None = None
     if speed_question is not None or (
         plain_tail in {"", "please"}
@@ -128,9 +151,11 @@ def extract_rate_intent(cleaned: str) -> PhysicsIntent | None:
         and re.search(r"(?:find|calculate|compute|determine)\s+(?:the\s+)?time\b", prefix)
     ):
         requested = "time"
-    if requested is None:
-        return None
+    return requested
 
+
+def _rate_law_intent(requested: str, measures: list[_Measure], lower: str) -> PhysicsIntent | None:
+    """d = v t solved for the requested quantity, from the other two in matching units."""
     distance = next((measure for measure in measures if measure[0] == "distance"), None)
     duration = next((measure for measure in measures if measure[0] == "time"), None)
     speed = next((measure for measure in measures if measure[0] == "speed"), None)

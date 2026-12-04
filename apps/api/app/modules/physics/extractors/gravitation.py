@@ -59,16 +59,7 @@ def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
 
     body = central_body(lower)
     masses = ordered_values(cleaned, MASS_UNITS)
-    radius = find_value_with_specific_unit(
-        cleaned, LENGTH_UNIT_PATTERN, ("radius", "radii"), require_keyword=True
-    )
-    if radius is None:
-        radius_assignment = re.search(
-            rf"\bR\s*=\s*({NUMBER})\s*({LENGTH_UNIT_PATTERN})(?![A-Za-z0-9/^])",
-            cleaned,
-        )
-        if radius_assignment is not None:
-            radius = (float(radius_assignment.group(1)), radius_assignment.group(2))
+    radius = _stated_radius(cleaned)
     altitude = find_value_with_specific_unit(
         cleaned, LENGTH_UNIT_PATTERN, ("above", "altitude", "height"), require_keyword=True
     )
@@ -136,8 +127,30 @@ def _extract_gravitation_intent(cleaned: str) -> PhysicsIntent | None:
             operation="solve",
         )
 
-    # F = G M m / r^2 between two stated masses. "two 1000 kg masses" gives one
-    # number for both bodies, which is the commonest wording of this question.
+    return _gravitational_force_intent(cleaned, masses, separation)
+
+
+def _stated_radius(cleaned: str) -> tuple[float, str] | None:
+    """The body's radius, by its keyword or written "R = 6.4e6 m"."""
+    radius = find_value_with_specific_unit(
+        cleaned, LENGTH_UNIT_PATTERN, ("radius", "radii"), require_keyword=True
+    )
+    if radius is None:
+        radius_assignment = re.search(
+            rf"\bR\s*=\s*({NUMBER})\s*({LENGTH_UNIT_PATTERN})(?![A-Za-z0-9/^])",
+            cleaned,
+        )
+        if radius_assignment is not None:
+            radius = (float(radius_assignment.group(1)), radius_assignment.group(2))
+    return radius
+
+
+def _gravitational_force_intent(
+    cleaned: str, masses: list[tuple[float, str]], separation: tuple[float, str] | None
+) -> PhysicsIntent | None:
+    """F = G M m / r^2 between two stated masses a stated distance apart."""
+    # "two 1000 kg masses" gives one number for both bodies, which is the
+    # commonest wording of this question.
     if len(masses) == 1 and separation is not None and _IDENTICAL_PAIR_RE.search(cleaned):
         masses = [masses[0], masses[0]]
     if len(masses) >= 2 and separation is not None:
