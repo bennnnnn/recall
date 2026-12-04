@@ -14,6 +14,7 @@ from .boundary_support import APP_ROOT
 _TESTS = APP_ROOT / "tests"
 # Top-level test file -> the top-level code it tests.
 _TOP_LEVEL = {
+    "test_dependency_lock.py": "uv.lock: the packages the deploy installs",
     "test_deploy_config.py": "fly.toml and the Dockerfile",
     "test_domain_errors.py": "app/exceptions.py: one body for every refusal",
     "test_error_codes_contract.py": "the error codes clients switch on, from every layer",
