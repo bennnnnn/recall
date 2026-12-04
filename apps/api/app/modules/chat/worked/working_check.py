@@ -266,10 +266,28 @@ def _note_rounded(left_tex: str, left: str | None, right: str | None, memory: _M
         rounded[key] = exact
 
 
+def top_relations(segment: str) -> list[re.Match[str]]:
+    """The relation signs a statement relates its sides by: none inside a bracket. In
+    "P(X=3) = 0.254" the "=" of X=3 names the probability; split there, "3)" was a side and
+    a correct product got "Check this step: ... = 0), not 3)" (live, 2026-12-03, m-b#90)."""
+    found: list[re.Match[str]] = []
+    depth, done = 0, 0
+    for match in RELATION.finditer(segment):
+        for char in segment[done : match.start()]:
+            if char in "([{":
+                depth += 1
+            elif char in ")]}":
+                depth = max(0, depth - 1)
+        done = match.start()
+        if depth == 0:
+            found.append(match)
+    return found
+
+
 def statement_parts(segment: str, at: int) -> tuple[list[str], list[int]]:
     """A statement's sides around its relations, and where each starts (spaces off) in the
     reply."""
-    bounds = [0, *(edge for match in RELATION.finditer(segment) for edge in match.span())]
+    bounds = [0, *(edge for match in top_relations(segment) for edge in match.span())]
     bounds.append(len(segment))
     parts = [segment[bounds[i] : bounds[i + 1]] for i in range(0, len(bounds), 2)]
     starts = [at + bounds[2 * i] + len(part) - len(part.lstrip()) for i, part in enumerate(parts)]
@@ -292,7 +310,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
             # case: a name reused there is another value (review, #2520).
             before = None
         parts, starts = statement_parts(segment, at)
-        relations = RELATION.findall(segment)
+        relations = [match.group() for match in top_relations(segment)]
         if len(parts) > 1 and not parts[0].strip():
             # "$= 0.36$" goes on from the line before.
             parts[0] = last

@@ -1,0 +1,63 @@
+"""A relation inside a bracket names a quantity; the step check never splits a line there.
+
+stem-math-b#90 (2026-12-03): the binomial working "P(X=3) = 56 * 0.027 * 0.16807" was split
+at the "=" of X=3, "3)" was read as a side, and a correct product got "Check this step:
+56 * 0.027 * 0.16807 = 0), not 3)". A side the check cannot read whole is never checked.
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from app.modules.chat.worked.tex_arithmetic import plain_arithmetic
+from app.modules.chat.worked.working_cards import card_value
+from app.modules.chat.worked.working_check import statement_parts, working_note
+
+# The reply as the model wrote it (stem-math-b#90), without the server's note.
+_BINOMIAL = (
+    "**Given**  \n$n = 8$  \n$p = 0.3$  \n$k = 3$\n\n**Required**  \n$P$ (probability of exactly "
+    "3 heads)\n\n**Solution**\n\n**Binomial probability formula**  \n"
+    "$P(X=k) = \\binom{n}{k}p^{k}(1-p)^{n-k}$\n\n**Substitution**  \n"
+    "$P(X=3) = \\binom{8}{3}(0.3)^{3}(0.7)^{5}$  \n"
+    "$P(X=3) = 56 \\times 0.027 \\times 0.16807$  \n$P(X=3) = 0.254122$\n\n**Answer**\n\n"
+    "```answer\nP = 0.25\n```\n"
+)
+_QUESTION = (
+    "A biased coin lands heads with probability 0.3. It is flipped 8 times. Find the "
+    "probability of exactly 3 heads."
+)
+
+
+def test_a_correct_binomial_working_gets_no_note() -> None:
+    assert working_note(_BINOMIAL, _QUESTION) is None
+
+
+def test_a_slip_after_a_bracketed_name_is_still_found() -> None:
+    slipped = _BINOMIAL.replace("56 \\times 0.027", "56 \\times 0.27")
+    note = working_note(slipped, _QUESTION)
+    assert note is not None
+    assert "0)" not in note and "3)" not in note
+    assert "2.541218" in note
+
+
+@pytest.mark.parametrize(
+    ("line", "sides"),
+    [
+        ("P(X=3) = 0.25", ["P(X=3)", "0.25"]),
+        ("f(x=2) = 7 = 7", ["f(x=2)", "7", "7"]),
+        ("P[X \\le 2] = 0.5", ["P[X \\le 2]", "0.5"]),
+        ("y = 3 = 3", ["y", "3", "3"]),
+    ],
+)
+def test_a_statement_splits_only_at_its_own_relations(line: str, sides: list[str]) -> None:
+    parts, _starts = statement_parts(line, 0)
+    assert [part.strip() for part in parts] == sides
+
+
+@pytest.mark.parametrize("side", ["3)", "(2 + 3", "2) + (3"])
+def test_a_side_with_unclosed_brackets_is_not_read(side: str) -> None:
+    assert plain_arithmetic(side) is None
+
+
+def test_a_card_of_a_bracketed_name_is_read() -> None:
+    assert card_value("P(X=3) = 0.25") == ("P(X=3)", "0.25", False)

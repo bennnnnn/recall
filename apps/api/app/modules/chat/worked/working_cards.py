@@ -42,6 +42,8 @@ from app.modules.chat.worked.working_check import (
     OPERATOR,
     RELATION,
     slip,
+    statement_parts,
+    top_relations,
     wrong_steps,
 )
 from app.modules.chat.worked.working_numbers import rounds_to, shown_like
@@ -79,7 +81,9 @@ def card_value(body: str) -> tuple[str, str, bool] | None:
     if not value or "\n" in value or VERIFIED_ANSWER_MARKER in headers:
         return None
     value = value.strip("*$ ")
-    parts, relations = RELATION.split(value), RELATION.findall(value)
+    # "P(X=3) = 0.25" relates P(X=3) and 0.25 (``top_relations``).
+    parts = statement_parts(value, 0)[0]
+    relations = [match.group() for match in top_relations(value)]
     if len(parts) > 2:
         return None
     symbol, number = (parts[0].strip(" *$"), parts[1].strip(" *$")) if relations else ("", value)
