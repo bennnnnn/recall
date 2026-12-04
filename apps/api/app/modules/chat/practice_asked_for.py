@@ -32,7 +32,7 @@ from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
-from app.services.text.md_fence_scan import map_fence_blocks
+from app.services.text.md_fence_scan import block_end, iter_fences, map_fence_blocks
 
 # The read's kinds that take practice: a request for a similar problem, a yes to an offer.
 _TAKES_PRACTICE = frozenset({"practice", "accept"})
@@ -107,8 +107,6 @@ _LEAD_INS = 2
 # question (the offer ends on one) nor a line with numbers or maths.
 _LEAD_IN_CHARS = 120
 _NO_LEAD_IN = re.compile(r"[\d$=?]")
-_ANSWER_CARD = re.compile(r"^\s*```answer\b")
-_FENCE_CLOSE = re.compile(r"^\s*```\s*$")
 
 
 def without_cards(text: str) -> str:
@@ -126,7 +124,7 @@ def without_cards(text: str) -> str:
     for at, line in enumerate(lines):
         if _GONE in line:
             dropped.add(at)
-            dropped |= _belongs_to_card(lines, at, _last_answer_card_end(lines[:at]))
+            dropped |= _belongs_to_card(lines, at, _last_answer_card_end(marked, at))
     return _closed_up(lines, dropped) + ("\n" if text.endswith("\n") else "")
 
 
@@ -152,14 +150,16 @@ def _closed_up(lines: list[str], dropped: set[int]) -> str:
     return "\n".join(kept).strip("\n")
 
 
-def _last_answer_card_end(lines: list[str]) -> int:
-    """The line closing the last answer card, -1 for none: nothing up to it is the card's."""
-    end, inside = -1, False
-    for at, line in enumerate(lines):
-        if _ANSWER_CARD.match(line):
-            inside = True
-        elif inside and _FENCE_CLOSE.match(line):
-            end, inside = at, False
+def _last_answer_card_end(marked: str, card: int) -> int:
+    """The line closing the last answer card above line ``card``, -1 for none: nothing up to
+    it is the card's."""
+    end = -1
+    for fence in iter_fences(marked):
+        if fence.lang != "answer" or not fence.closed:
+            continue
+        line = marked[: block_end(marked, fence)].rstrip("\n").count("\n")
+        if line < card:
+            end = max(end, line)
     return end
 
 
