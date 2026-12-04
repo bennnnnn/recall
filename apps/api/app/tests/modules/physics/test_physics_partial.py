@@ -93,7 +93,7 @@ def test_a_partial_card_never_replaces_the_replys_one_answer() -> None:
         "short of that.\n\n**Answer**\nThe ball lands $35.3\\,\\mathrm{m}$ away; drag makes it less."
     )
     out = validate_physics_fences(reply, verified=block, user_text=_KICK)
-    assert "35.3" in out and "The verified answer is" not in out
+    assert "35.3" in out and "The correct answer is" not in out
     assert VERIFIED_ANSWER_MARKER not in out
     # The same block taken as whole lands its card, as before.
     whole = validate_physics_fences(reply, verified=replace(block, partial=False), user_text=_KICK)

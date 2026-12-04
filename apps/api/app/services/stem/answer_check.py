@@ -678,10 +678,12 @@ def asks_without_answering(prose: str, answer_body: str | None) -> bool | None:
 
 
 def correction_line(answer_body: str) -> str:
-    """One short line before the card when the prose states a different value."""
+    """One short line before the card when the prose states a different value. It names the
+    answer, not the server's check: "The verified answer is" was an internal word on the
+    student's screen (live, 2026-12-03)."""
     headers, value = answer_header_and_value(answer_body)
     if CHEMISTRY_NOTATION_LINE in headers:
         shown = value
     else:
         shown = f"${value}$"
-    return f"The verified answer is {shown}."
+    return f"The correct answer is {shown}."

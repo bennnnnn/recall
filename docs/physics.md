@@ -402,7 +402,7 @@ flowchart LR
    agrees with 19.8) means the two read the question differently, and which reading stands
    depends on where the card's came from (`fence.read_from_their_words`):
    - a typed reader (an extractor, the binder, a chain of catalog laws) read the student's
-     own words: the card and its scene stand, under one line, "The verified answer is …".
+     own words: the card and its scene stand, under one line, "The correct answer is …".
      A model writing F = 3800 N for a 1200 kg car brought from rest to 20 m/s in 8 s no
      longer drops the server's 3000 N (owner, 2026-11-13, with the audit's wrong typed
      readings fixed: a typed reading that is wrong must not exist);

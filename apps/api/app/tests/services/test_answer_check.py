@@ -148,9 +148,9 @@ def test_an_approximate_verified_answer_is_read_as_its_value() -> None:
 
 
 def test_correction_lines() -> None:
-    assert correction_line("x = 6") == "The verified answer is $x = 6$."
-    assert correction_line("notation: chemistry\npH = 2.00") == "The verified answer is pH = 2.00."
-    assert correction_line("verified: true\nx = 6") == "The verified answer is $x = 6$."
+    assert correction_line("x = 6") == "The correct answer is $x = 6$."
+    assert correction_line("notation: chemistry\npH = 2.00") == "The correct answer is pH = 2.00."
+    assert correction_line("verified: true\nx = 6") == "The correct answer is $x = 6$."
 
 
 @pytest.mark.parametrize(
