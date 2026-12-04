@@ -118,10 +118,11 @@ def _subscriber(*active: str) -> dict:
     [
         ((), "free"),
         # The monthly and the yearly product both grant this one entitlement.
-        (("pro",), "pro"),
-        # An entitlement the server does not know grants nothing.
+        (("recall_pro",), "pro"),
+        # An entitlement the server does not know grants nothing: the old id `pro` neither.
         (("plus",), "free"),
-        (("plus", "pro"), "pro"),
+        (("pro",), "free"),
+        (("plus", "recall_pro"), "pro"),
     ],
 )
 def test_revenuecat_entitlements_map_to_a_plan(active, expected):
@@ -132,7 +133,7 @@ def test_expired_entitlements_do_not_count():
     payload = {
         "subscriber": {
             "entitlements": {
-                "pro": {"expires_date": "2001-01-01T00:00:00Z"},
+                "recall_pro": {"expires_date": "2001-01-01T00:00:00Z"},
             }
         }
     }
@@ -156,7 +157,7 @@ def test_revenuecat_record_gives_the_paid_period(period_type, purchased, started
         entitlement["purchase_date"] = purchased
     payload = {
         "subscriber": {
-            "entitlements": {"pro": entitlement},
+            "entitlements": {"recall_pro": entitlement},
             "subscriptions": {"pro_monthly": {"period_type": period_type}},
         }
     }

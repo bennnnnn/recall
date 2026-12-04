@@ -17,7 +17,7 @@ import type { PaidPlanId, PlanId } from "@/lib/plan";
 import { reportFailure } from "@/lib/sentry";
 
 /** The one paid plan's RevenueCat entitlement; the server maps the same id. */
-const PRO_ENTITLEMENT_ID = "pro";
+const PRO_ENTITLEMENT_ID = "recall_pro";
 
 /** How often the plan is paid for: the offering's standard monthly and annual packages. */
 export type BillingPeriod = "monthly" | "yearly";

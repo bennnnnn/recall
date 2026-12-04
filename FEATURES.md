@@ -1299,7 +1299,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (`users.plan_period_started_at`, `plan_trial`, from RevenueCat), for live talk's months. Prices live in the stores; the app shows the offering's
   localized price. One place decides: `modules/billing/entitlements.py`.
 - ✅ **Subscriptions (RevenueCat)** — mobile purchase flow via lazy-loaded `react-native-purchases`
-  (dev/production builds only; skipped in Expo Go). One entitlement (`pro`) that the monthly
+  (dev/production builds only; skipped in Expo Go). One entitlement (`recall_pro`) that the monthly
   and the yearly product both grant; the offering's standard `$rc_monthly` / `$rc_annual`
   packages. Restore purchases supported.
   RevenueCat is configured once per signed-in user (an account switch is a `logIn`).

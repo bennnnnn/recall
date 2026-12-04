@@ -75,6 +75,9 @@ class MathIntent(BaseModel):
     # low bound and ``lhs``/``rhs`` are mid/high.
     comparator: str | None = None
     comparator_upper: str | None = None
+    # Bounds said in words ("between 0 and 360"), which leave open whether an end is in:
+    # a solution at an end declines rather than guess (``trig_equations``).
+    loose_bounds: bool = False
     lower: str | None = None
     width: float | None = None
     height: float | None = None
