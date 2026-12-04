@@ -13,8 +13,8 @@ never one the message states, #2798). So a card beside a worked answer stands wh
 runs or starts, a quiz is asked in the message's words, the read says practice (in any
 wording, a problem of the message's own beside it included) or a yes to the offer on a message
 that poses no problem of its own, a set goes on and the message is no new problem of its own,
-any read but none, an answer or an explanation of a message after the offer that poses no
-problem of its own ("ok let me try" reads as a change), or there is no read to say: dropping a card is
+a message after the offer that poses no problem of its own and reads as a change ("ok let me
+try"), or there is no read to say (none, or a chat's first message, read against nothing): dropping a card is
 the confident case only. On any other turn the reply's cards go (``quiz_check``, taken out by
 ``practice_sections``), with no line saying so, and the offer follows where its own rules
 allow.
@@ -26,7 +26,7 @@ from typing import Any
 
 from app.core.aio import settled_result
 from app.modules.chat.answered_window import answered_window
-from app.modules.chat.practice_offer import ends_on_practice_offer
+from app.modules.chat.practice_offer_line import ends_on_practice_offer
 from app.modules.chat.quiz_cards import last_reply_cards
 from app.modules.chat.worked.card_walk import answer_cards
 from app.modules.chat.worked.worked_turn import states_a_quantity
@@ -37,8 +37,9 @@ from app.modules.turn_reading.school_question import is_school_exercise
 from app.modules.turn_reading.turn import teaching_of
 from app.modules.turn_reading.walkthrough import is_walkthrough_request
 
-# The read's kinds that take no offer: a message about nothing before, an answer, a question.
-_NOT_TAKING = frozenset({"none", "answer", "explain"})
+# The read's kinds, beside a yes, that take the offer: "ok let me try" reads as a change. A
+# no, a thanks, a picture asked for, an answer or a question takes none.
+_TAKES_THE_OFFER = frozenset({"change"})
 
 
 def poses_its_own_problem(ctx: Any, *, answering: bool = False) -> bool:
@@ -70,24 +71,27 @@ def asked_for_practice(ctx: Any) -> bool:
         return True
     live = getattr(ctx, "live_read", None)
     read = settled_result(live) if live is not None else None
-    if read is None or read.follow == "practice":
+    replies = [row for row in recent if getattr(row, "role", None) == "assistant"]
+    if read is None or not replies:
+        # No read, or a chat's first message, whose read reads nothing before it: nothing
+        # says the card was unasked ("Solve 2x + 3 = 11, then give me one like it").
         return True
-    if read.follow == "accept":
-        # A yes to the offer: never a problem of the message's own read as one (#2798 reads
-        # only practice anew; review of #2800).
+    offered = _after_the_offer(replies)
+    if read.follow == "practice":
+        # The read's practice, but a yes to the offer it was rewritten from (``taken_offer``)
+        # is never a problem of the message's own (review of #2800).
+        return not (offered and poses_its_own_problem(ctx))
+    if read.follow == "accept" or (offered and read.follow in _TAKES_THE_OFFER):
+        # A yes to the offer, "ok let me try" read as a change included: never a problem of
+        # the message's own read as one.
         return not poses_its_own_problem(ctx)
     if last_reply_cards(recent):
         # A set goes on: its next card stands beside an answer, never beside a new problem.
         return not poses_its_own_problem(ctx, answering=True)
-    if _after_the_offer(recent) and read.follow not in _NOT_TAKING:
-        # "ok let me try" after "Want to try a similar problem?" reads as a change: any read
-        # but none, an answer or an explanation, on no problem of its own, takes the offer.
-        return not poses_its_own_problem(ctx)
     return False
 
 
-def _after_the_offer(recent: list[Any]) -> bool:
+def _after_the_offer(replies: list[Any]) -> bool:
     """The last reply ended on the practice offer."""
-    replies = [row for row in recent if getattr(row, "role", None) == "assistant"]
     last = getattr(replies[-1], "content", None) if replies else None
     return isinstance(last, str) and ends_on_practice_offer(last)

@@ -148,7 +148,7 @@ async def note_the_posed_key(
     ctx: StreamContext, settings: Settings, read: TurnDecision, window: Sequence[Any]
 ) -> None:
     """The server's answer to the question the last reply in ``window`` (the chat the message
-    answers, ``decided_turn._answered_window``) ended on, beside a message the read says
+    answers, ``answered_window``) ended on, beside a message the read says
     answers it (the module docstring)."""
     if read.follow not in _ANSWERS or read.subject not in READ_SUBJECTS or ctx.instant_reply:
         return

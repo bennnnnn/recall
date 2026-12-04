@@ -14,8 +14,11 @@ import pytest
 
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.practice_asked_for import asked_for_practice
-from app.modules.chat.practice_offer import OFFERS, offer_practice
+from app.modules.chat.practice_offer import offer_practice
+from app.modules.chat.practice_offer_line import OFFERS
 from app.modules.chat.practice_sections import without_cards
+from app.modules.chat.prompt_constants.practice import practice_asked_notes
+from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.quiz_check import hold_quiz_cards
 
 _OFFERED = [
@@ -242,8 +245,10 @@ def test_a_regenerate_reads_the_window_the_message_answered() -> None:
 )
 def test_practice_asked_beside_a_problem_keeps_its_card(content: str) -> None:
     # The read says practice for a problem asked for to try, in any words or language, a
-    # problem of the message's own beside it included (review of #2785).
-    assert asked_for_practice(_ctx(content, "practice", []))
+    # problem of the message's own beside it included (review of #2785) ...
+    assert asked_for_practice(_ctx(content, "practice", _SET))
+    # ... and a chat's first message, read against nothing, says "none": its card stays.
+    assert asked_for_practice(_ctx(content, "none", []))
 
 
 @pytest.mark.parametrize(
@@ -356,7 +361,10 @@ async def test_new_practice_writes_no_fresh_card_for_cards_that_go(
     problem = "Find the volume of a cone with base radius 6 cm and height 10 cm."
     state = _state(_P_A_32, _ctx(problem, "solve", _OFFERED))
     state.server_text = False
-    state.ctx.prompt_messages = []
+    # The card is listed as asked before: without the skip, a fresh card would be written.
+    [card] = practice_cards(_CARD)
+    notes = practice_asked_notes([card.line])
+    state.ctx.prompt_messages = [{"role": "system", "content": note} for note in notes]
     assert await practice_asked.hold_new_practice(state) == _P_A_32
     assert calls == []
 
@@ -368,3 +376,42 @@ def test_ok_let_me_try_after_the_offer_takes_it(follow: str, asked: bool) -> Non
     # The read takes "ok let me try" for a change (#2798 could not move it): after the offer,
     # on no problem of its own, any read but none, an answer or an explanation takes it.
     assert asked_for_practice(_ctx("ok let me try", follow, _OFFERED)) is asked
+
+
+# Review of #2800, round 2.
+
+
+def test_a_problem_after_the_offer_read_as_practice_gets_no_card() -> None:
+    # ``taken_offer`` rewrites the read's yes to the offer as practice: p-a#32's own problem.
+    content = (
+        "A block starts from rest and slides 5.0 m down a 30° slope with μk = 0.2. Find its "
+        "acceleration and its speed at the bottom."
+    )
+    assert not asked_for_practice(_ctx(content, "practice", _OFFERED))
+    assert asked_for_practice(_ctx("yes", "practice", _OFFERED))
+
+
+@pytest.mark.parametrize(
+    ("content", "follow"),
+    [
+        ("nah im good. how long is it in the air tho", "decline"),
+        ("thanks", "react"),
+        ("draw it", "draw"),
+    ],
+)
+def test_a_no_a_thanks_or_a_picture_takes_no_offer(content: str, follow: str) -> None:
+    assert not asked_for_practice(_ctx(content, follow, _OFFERED))
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "### Now you try",
+        "### Try one yourself",
+        "### Practice: Kinematics",
+        "### Your turn (practice)",
+    ],
+)
+def test_a_practice_word_at_a_titles_head_or_tail_names_it(heading: str) -> None:
+    text = f"{_WORKED}\n\n{heading}\n\nHere's one for you:\n\n{_CARD}\n"
+    assert without_cards(text) == f"{_WORKED}\n"

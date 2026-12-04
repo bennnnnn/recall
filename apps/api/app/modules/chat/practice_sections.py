@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.lesson.lesson_copy import PRACTICE_NAMES
-from app.modules.chat.practice_offer import ends_on_practice_offer
+from app.modules.chat.practice_offer_line import ends_on_practice_offer
 from app.modules.chat.quiz_cards import QUIZ_LANG
 from app.services.text.md_fence_scan import block_end, iter_fences, map_fence_blocks
 
@@ -33,6 +33,8 @@ _PRACTICE_TITLES = re.compile(
     r"exerc[ií]cios?(?: de pr[aá]tica)?|exercices?(?: d'entra[iî]nement)?|entra[iî]nement|"
     r"упражнени[ея]|практика|alıştırma|अभ्यास|ልምምድ)\s*\d*"
 )
+_PRACTICE_HEAD = re.compile(r"(?:practice|exercise|try|your turn)\b")
+_PRACTICE_TAIL = re.compile(r"\b(?:practice|try|try (?:it|one|this)(?: yourself)?|yourself)$")
 _NOT_LETTERS = re.compile(r"[^\w\s]+")
 _GONE = "\x00card-gone\x00"
 # The most short lines a card's own section holds on each side of it.
@@ -111,7 +113,11 @@ def _practice(heading: re.Match[str]) -> bool:
     """The heading names a practice section, in the app's languages."""
     title = heading["title"] or heading["bold"] or ""
     words = " ".join(_NOT_LETTERS.sub(" ", title).casefold().split())
-    return words in PRACTICE_NAMES or _PRACTICE_TITLES.fullmatch(words) is not None
+    if words in PRACTICE_NAMES or _PRACTICE_TITLES.fullmatch(words) is not None:
+        return True
+    # A practice word heads or ends the title: "Practice: Kinematics", "Now you try", "Your
+    # turn (practice)"; never "Application pratique" (practical).
+    return bool(_PRACTICE_HEAD.match(words) or _PRACTICE_TAIL.search(words))
 
 
 def _closed_up(lines: list[str], dropped: set[int]) -> str:

@@ -4,10 +4,9 @@
 Against a solver that reaches another option, a card stands on its own working only when a
 right line of arithmetic, from the question's numbers or the working's earlier results, comes
 to its key (``quiz_hold.judged``): "T = 2π × 0.1 = 0.628 s" works from a 0.1 nothing gave (the
-period of 0.2 kg on 80 N/m is 0.314 s). A constant is known only when the question gives it
-(a weight worked with g = 9.8 is no check of a card set on the Moon). A side of the same line
-from known numbers grounds the side after it when the two agree within 0.05%, the later one's
-intermediate written rounded ("2π√(2.0/9.8) = 2π(0.4518) = 2.839 s": 0.4518 is √(2.0/9.8)).
+period of 0.2 kg on 80 N/m is 0.314 s). A side of the same line from known numbers grounds
+the side after it when its own value rounds to the line's stated result, the later side's
+intermediate written rounded ("2π√(2.0/9.8) = 2π(0.4518) = 2.838 s": 2π√(2.0/9.8) is 2.83845).
 """
 
 from __future__ import annotations
@@ -23,9 +22,6 @@ from app.modules.chat.worked.working_numbers import rounds_to
 
 # A whole number this small in a line of arithmetic is a formula's own (2 in 2π, ½'s 2).
 _CONSTANT = 12
-# A side and the side after it are one value when they agree this closely: the later one's
-# intermediate written rounded (0.4518 for 0.45175…).
-_ROUNDED = 5e-4
 _RELATION = re.compile(r"=|≈|\\approx")
 
 
@@ -49,7 +45,7 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
     for side in _RELATION.split(line[: max(line.rfind(left), 0)]):
         plain = plain_arithmetic(side.strip()) if side.strip() else None
         worked = evaluate(plain) if plain is not None else None
-        if worked is not None and _grounded(side, known) and _one_value(worked, value):
+        if worked is not None and _grounded(side, known) and rounds_to(worked, stated):
             known |= set(numbers_in(left))
     return _grounded(left, known)
 
@@ -57,7 +53,3 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
 def _grounded(text: str, known: set[float]) -> bool:
     """Each number ``text`` writes is known, or a formula's own small whole number."""
     return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in numbers_in(text))
-
-
-def _one_value(one: float, two: float) -> bool:
-    return abs(one - two) <= _ROUNDED * max(abs(one), abs(two), 1e-12)
