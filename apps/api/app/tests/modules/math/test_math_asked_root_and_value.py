@@ -107,13 +107,34 @@ async def test_a_named_newton_start_still_iterates() -> None:
 
 
 @pytest.mark.parametrize(
-    ("expr", "shown", "exact"),
-    [("x**2 - 5*x + 6", "2", True), ("x**2 - 2", "1.41421", False)],
+    ("expr", "root", "exact"),
+    [
+        ("x**2 - 5*x + 6", 2.0, "2"),
+        ("x**2 - 2", 1.41421356, None),
+        # Newton stops just short of an exact root (review of #2817).
+        ("x**3 + x", 3.317e-07, "0"),
+        ("7*x - 1", 0.142857142857, "1/7"),
+    ],
 )
-def test_newton_writes_approx_only_on_an_approximation(expr: str, shown: str, exact: bool) -> None:
-    assert (
-        _exact_root(NewtonMethodInput(expr=expr, variable="x", initial_guess=1.0), shown) is exact
-    )
+def test_newton_writes_approx_only_on_an_approximation(
+    expr: str, root: float, exact: str | None
+) -> None:
+    found = _exact_root(NewtonMethodInput(expr=expr, variable="x", initial_guess=1.0), root)
+    assert (None if found is None else str(found)) == exact
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("find the root of x^3 + x = 0", "x = 0"),
+        ("find the root of 7x - 1 = 0", r"x = \frac{1}{7}"),
+    ],
+)
+async def test_an_exact_root_newton_stops_short_of_is_written_exactly(
+    text: str, answer: str
+) -> None:
+    verified = await _verified(text)
+    assert verified is not None and verified.display_answer == answer
 
 
 @pytest.mark.parametrize(

@@ -401,16 +401,22 @@ def _verified_block_system(
     )
 
 
-@declines(False)
-def _exact_root(newton_input: NewtonMethodInput, shown: str) -> bool:
-    """The value shown is a root exactly: f(2) is 0 for x^2 - 5x + 6, so its card is x = 2.
-    An unreadable value keeps the approximation's sign."""
-    from sympy import Rational, Symbol
+@declines(None)
+def _exact_root(newton_input: NewtonMethodInput, root: float) -> Any | None:
+    """The root itself, when Newton's value is one exactly or stops just short of a simple
+    one: f(2) is 0 for x^2 - 5x + 6, so its card is x = 2, and x^3 + x stopped at
+    3.3e-07, short of 0 (review of #2817). Only a value the equation holds at exactly is
+    returned; None keeps the approximation."""
+    from sympy import Rational, Symbol, nsimplify
 
     from app.modules.math.solve.parse import parse_expression
 
     expr = parse_expression(newton_input.expr, [newton_input.variable])
-    return bool(expr.subs(Symbol(newton_input.variable), Rational(shown)) == 0)
+    symbol = Symbol(newton_input.variable)
+    for candidate in (Rational(f"{root:g}"), nsimplify(root, tolerance=1e-6, rational=True)):
+        if expr.subs(symbol, candidate) == 0:
+            return candidate
+    return None
 
 
 def _verified_block_numerical_method(
@@ -447,13 +453,17 @@ def _verified_block_numerical_method(
     lines.append(
         f"Converged after {newton_result.iterations_used} iterations: root ≈ {newton_result.root}"
     )
-    answer = f"{newton_result.root:g}"
-    relation = "=" if _exact_root(newton_input, answer) else r"\approx"
+    from sympy import latex
+
+    exact = _exact_root(newton_input, newton_result.root)
+    answer = str(exact) if exact is not None else f"{newton_result.root:g}"
+    shown = latex(exact) if exact is not None else answer
+    relation = "=" if exact is not None else r"\approx"
     return replace(
         finish_with_answer(lines, answer),
         # A numerical root is an approximation of the variable; its card says so, unless
-        # the value shown is the root itself (x ≈ 2 on an exact 2, live 2026-12-03).
-        display_answer=rf"{newton_input.variable} {relation} {answer}",
+        # the value is the root itself (x ≈ 2 on an exact 2, live 2026-12-03).
+        display_answer=rf"{newton_input.variable} {relation} {shown}",
         newton_input=newton_input.model_copy(deep=True),
         newton_result=newton_result.model_copy(deep=True),
     )

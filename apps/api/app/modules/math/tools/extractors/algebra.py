@@ -312,7 +312,7 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     # "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03). A
     # count not known (no polynomial: "cos(x) = x") declines too; with no method named
     # the exact reader may still solve it ("the root of e^x = 3" is ln 3).
-    if not started or (named and asks_more_than_the_unknowns(cleaned, {var})):
+    if not started or asks_more_than_the_unknowns(cleaned, {var}):
         one_root = _one_real_root(expr, var)
         if one_root is None and not named:
             return None
