@@ -335,6 +335,44 @@ async def _paged_json(
         on_cut(bool(await read(session, after, 1)))
 
 
+async def _attachment_rows(
+    user_id: UUID, session_factory: SessionFactory, truncated: list[str]
+) -> list[SimpleNamespace]:
+    """The user's attachments up to the cap, each copied out of its session (ORM instances
+    expire with it), ready to be presigned one by one."""
+    async with session_factory() as session:
+        attachments = await attachments_service.list_for_user(
+            session,
+            user_id,
+            limit=EXPORT_MAX_ATTACHMENTS + 1,
+        )
+        _note_cut(truncated, "attachments", len(attachments) > EXPORT_MAX_ATTACHMENTS)
+        attachments = attachments[:EXPORT_MAX_ATTACHMENTS]
+        # Copy scalars before close — ORM instances expire with the session.
+        return [
+            SimpleNamespace(
+                id=attachment.id,
+                message_id=attachment.message_id,
+                storage_key=attachment.storage_key,
+                content_type=attachment.content_type,
+                size_bytes=attachment.size_bytes,
+                source=attachment.source,
+                original_filename=attachment.original_filename,
+                created_at=attachment.created_at,
+            )
+            for attachment in attachments
+        ]
+
+
+async def _usage_chunks(user_id: UUID, session_factory: SessionFactory) -> list[str]:
+    """The user's daily usage rows, as JSON objects."""
+    async with session_factory() as session:
+        return [
+            json.dumps(_usage_payload(row))
+            for row in await usage_repo.list_for_user(session, user_id, limit=EXPORT_MAX_USAGE_DAYS)
+        ]
+
+
 async def _push_device_chunks(user_id: UUID, session_factory: SessionFactory) -> list[str]:
     """The user's push devices (no token), as JSON objects."""
     async with session_factory() as session:
@@ -439,28 +477,7 @@ async def _iter_export_json(
     yield ",".join(await _shared_link_chunks(user.id, settings, session_factory))
 
     yield '],"attachments":['
-    async with session_factory() as session:
-        attachments = await attachments_service.list_for_user(
-            session,
-            user.id,
-            limit=EXPORT_MAX_ATTACHMENTS + 1,
-        )
-        _note_cut(truncated, "attachments", len(attachments) > EXPORT_MAX_ATTACHMENTS)
-        attachments = attachments[:EXPORT_MAX_ATTACHMENTS]
-        # Copy scalars before close — ORM instances expire with the session.
-        attachment_rows = [
-            SimpleNamespace(
-                id=attachment.id,
-                message_id=attachment.message_id,
-                storage_key=attachment.storage_key,
-                content_type=attachment.content_type,
-                size_bytes=attachment.size_bytes,
-                source=attachment.source,
-                original_filename=attachment.original_filename,
-                created_at=attachment.created_at,
-            )
-            for attachment in attachments
-        ]
+    attachment_rows = await _attachment_rows(user.id, session_factory, truncated)
     gateway = get_storage_gateway(settings)
     for attachment_index, attachment in enumerate(attachment_rows):
         if attachment_index:
@@ -468,12 +485,7 @@ async def _iter_export_json(
         yield json.dumps(await _attachment_payload(attachment, settings=settings, gateway=gateway))
 
     yield '],"usage":['
-    async with session_factory() as session:
-        usage_chunks = [
-            json.dumps(_usage_payload(row))
-            for row in await usage_repo.list_for_user(session, user.id, limit=EXPORT_MAX_USAGE_DAYS)
-        ]
-    yield ",".join(usage_chunks)
+    yield ",".join(await _usage_chunks(user.id, session_factory))
 
     yield '],"push_devices":['
     yield ",".join(await _push_device_chunks(user.id, session_factory))

@@ -34,7 +34,7 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat.prompt.prompt_builder import PromptStats, build_prompt_messages
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.tests.behavior.cases import CASES, CATEGORIES
 from app.tests.behavior.sweep import frozen_clock
@@ -103,7 +103,7 @@ async def render(case: Case) -> tuple[list[dict[str, str]], dict[str, object]]:
     history = _rows(case["history"], first_id=1)
     older = _rows(case["older"], first_id=_OLDER_FIRST_ID)
     chat = Chat(id=CHAT_ID, user_id=USER_ID, **case["chat"]) if case["chat"] is not None else None
-    blocks = _PromptContextBlocks(
+    blocks = PromptContextBlocks(
         memory_block=case["memory_block"],
         todos_section=case["todos_section"],
         recent_all=history,
