@@ -284,7 +284,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `CORS_ORIGINS` | yes | Explicit origins, never `*` |
 | `REVENUECAT_WEBHOOK_AUTH` | yes | Shared secret for the webhook |
 | `REVENUECAT_SECRET_KEY` | yes | REST API; every access change, TRANSFER, plan sync, hourly reconcile |
-| `REVENUECAT_ENTITLEMENT_ID` | no (default `pro`) | Pro's entitlement; the monthly and the yearly product both grant it |
+| `REVENUECAT_ENTITLEMENT_ID` | no (default `recall_pro`) | Pro's entitlement; the monthly and the yearly product both grant it. The app holds the same id (`PRO_ENTITLEMENT_ID`, `features/billing/model/purchases.ts`) |
 | `TAVILY_API_KEY` | if web search | |
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
 | `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice; not live talk, whose only limit is its minutes); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
@@ -434,8 +434,11 @@ the app shows the store's localized price from the RevenueCat offering.
    subscription; in Play Console, an offer with a free-trial phase (3 days) on
    each base plan, for new subscribers. The store handles eligibility; the trial
    grants the entitlement like a purchase, so the server needs nothing for it.
-4. **RevenueCat → Entitlements** — one entitlement, `pro`. Attach both store
-   products (monthly and yearly, both stores) to it.
+4. **RevenueCat → Entitlements** — one entitlement, `recall_pro` (owner,
+   2026-12-04; the app and the server read this id). Attach both products,
+   `monthly` and `yearly` (both stores, and the Test Store's), to it.
+   The plan the server keeps is still `pro`: the entitlement id is only
+   RevenueCat's name for it.
 5. **RevenueCat → Offerings** — the current offering holds the standard
    **`$rc_monthly`** and **`$rc_annual`** packages, each with its store products.
    The app draws its own plans page from them; it shows no RevenueCat Paywall.

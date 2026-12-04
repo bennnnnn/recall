@@ -44,16 +44,9 @@ updates:
       - dependency-name: "@shopify/flash-list"
       - dependency-name: "@shopify/react-native-skia"
       - dependency-name: "@sentry/react-native"
-      # RevenueCat 12 installs on iOS through Swift Package Manager only (its
-      # PurchasesHybridCommon 21 is not on CocoaPods); Expo SDK 58 builds iOS with
-      # CocoaPods and expo-router has no SPM support yet, so 12 breaks the iOS build.
-      # Stay on 11.x until Expo builds iOS with SPM.
-      - dependency-name: "react-native-purchases"
-        versions: [">= 12"]
-      - dependency-name: "react-native-purchases-ui"
-        versions: [">= 12"]
     groups:
       # The UI package's peer is the core package at the same version: they move together.
+      # (Their iOS pods come from RevenueCat's release tags: plugins/purchasesHybridCommonPod.js.)
       revenuecat:
         patterns:
           - "react-native-purchases"
