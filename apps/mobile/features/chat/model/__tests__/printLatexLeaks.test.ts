@@ -76,7 +76,7 @@ function printedText(html: string): string {
 
 async function leaksOf(entry: Entry): Promise<string[]> {
   const message = { id: "a", role: "assistant", content: entry.text } as Message;
-  const html = await markdownToStructuredPrintHtml("T", conversationMarkdownBody([message], "print"));
+  const html = await markdownToStructuredPrintHtml("T", conversationMarkdownBody([message]));
   const text = printedText(html);
   const found: string[] = findLatexLeaks(text).map((leak) => `${leak.kind} ${leak.text}`);
   if (PLACEHOLDER.test(text) || PLACEHOLDER.test(html)) found.push("placeholder");
@@ -112,7 +112,7 @@ describe("an exported PDF shows no LaTeX source", () => {
     const reply = "**Given**  \n$R_1 = 2\\,\\Omega$  \n$V = 12\\,\\mathrm{V}$\n\n```answer\nverified: true\n2\\,\\mathrm{A}\n```";
     const html = await markdownToStructuredPrintHtml(
       "T",
-      conversationMarkdownBody([{ id: "a", role: "assistant", content: reply } as Message], "print"),
+      conversationMarkdownBody([{ id: "a", role: "assistant", content: reply } as Message]),
     );
     expect(html.match(/<svg/g)?.length).toBe(3);
     expect(html).not.toContain("katex-error");

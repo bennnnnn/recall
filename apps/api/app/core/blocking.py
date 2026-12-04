@@ -17,13 +17,15 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Literal
 
-Kind = Literal["storage", "images", "sign_in", "web_search", "processes"]
+Kind = Literal["storage", "images", "audio", "sign_in", "web_search", "processes"]
 
 # Threads per kind. R2 calls are the most frequent and mostly wait on the network;
 # ``processes`` reaps a killed pool worker (a join of up to a second).
 _SIZES: dict[Kind, int] = {
     "storage": 8,
     "images": 2,
+    # Listen's clips: a Kokoro MP3's header rewritten and checksummed (gateways/mp3_stream.py).
+    "audio": 2,
     "sign_in": 2,
     "web_search": 2,
     "processes": 2,

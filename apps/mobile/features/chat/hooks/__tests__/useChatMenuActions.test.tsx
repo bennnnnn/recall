@@ -16,8 +16,6 @@ jest.mock("@/lib/api", () => ({ api: { renameChat: jest.fn(), setPin: jest.fn(),
 jest.mock("@/features/chat/model/messageCache", () => ({ clearCachedChatMessages: jest.fn() }));
 jest.mock("@/features/chat/model/chatListCache", () => ({ getCachedChat: () => undefined, peekCreatedChat: () => undefined }));
 jest.mock("@/features/chat/model/exportPdf", () => ({ printHtmlToSharedPdf: jest.fn() }));
-const mockShare = jest.fn(async (_options: { message: string; title?: string | null }) => {});
-jest.mock("@/lib/share/text", () => ({ presentShareSheet: (options: { message: string; title?: string | null }) => mockShare(options) }));
 const mockPdf = jest.fn(async (_title: string | null, _messages: unknown[], _onSharing?: () => void) => {});
 jest.mock("@/features/chat/model/exportMessagePdf", () => ({
   exportConversationAsPdf: (title: string | null, messages: unknown[], onSharing?: () => void) => mockPdf(title, messages, onSharing),
@@ -93,20 +91,6 @@ it("shares a link to the long-pressed chat", async () => {
     { id: "one", title: "Original" },
     expect.objectContaining({ current: expect.any(Function) }),
   );
-  expect(mockShare).not.toHaveBeenCalled();
-});
-
-it("exports the long-pressed chat as text straight through the OS share menu", async () => {
-  // The user wants the share sheet with contacts and apps, not one of Recall's first (2026-11-07).
-  (api.listAllMessages as jest.Mock).mockResolvedValueOnce([]);
-  await render(<Probe />);
-  await act(async () => { current.showRowMenu(chat); });
-  await act(async () => { current.exportChatText(); });
-  expect(current.menuChat).toBeNull();
-  expect(api.listAllMessages).toHaveBeenCalledWith("token", "one");
-  expect(mockShare).toHaveBeenCalledTimes(1);
-  expect(mockShare.mock.calls[0][0]).toMatchObject({ title: "Original" });
-  expect(mockShare.mock.calls[0][0].message).toMatch(/^Original\n\n/);
 });
 
 it("exports the long-pressed chat as a PDF", async () => {
@@ -144,10 +128,10 @@ it.each([
   (api.listAllMessages as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
   const view = await render(<Probe />);
   await act(async () => { current.showRowMenu(chat); });
-  await act(async () => { current.exportChatText(); });
+  await act(async () => { current.exportChatPdf(); });
   await change(view);
   await act(async () => { finish([{ content: "private" }]); });
-  expect(mockShare).not.toHaveBeenCalled();
+  expect(mockPdf).not.toHaveBeenCalled();
   expect(mockError).not.toHaveBeenCalled();
 });
 
