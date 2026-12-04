@@ -105,9 +105,6 @@ def _continues_solve(
     A physics solve reads its asked quantity from the whole question; a maths command
     ("graph y = x^2") is its own request."""
     body = request_body(clause.text)
-    joined = ". " if clause.cut >= Cut.AND else " "
-    if last_kind == "solve" and kind == "ask" and _asks_of_its_unknowns(body, last.text, joined):
-        return True
     return (
         last_kind == "solve"
         and kind == "ask"
@@ -123,8 +120,17 @@ _LONE_LETTER = re.compile(r"(?<![A-Za-z'\u2019])[A-Za-z](?![A-Za-z'\u2019])")
 # An expression of a letter with no "=" ("the roots of x^2 - 5x + 6"): a power of it or a
 # number before it.
 _EXPRESSION = re.compile(r"(?<![A-Za-z])[A-Za-z]\s*(?:\^|²|³)|\d\s*[A-Za-z](?![A-Za-z])")
+
+
 # The article and the pronoun, which are words.
 _WORD_LETTERS = frozenset({"a", "A", "I"})
+# One of them written as a term: after a number or an operator, or before one ("2a + 3").
+_AS_A_TERM = {
+    letter: re.compile(
+        rf"(?:[\d^+\-*/=(]\s*{letter}(?![A-Za-z]))|(?:(?<![A-Za-z]){letter}\s*[\^+\-*/=)])"
+    )
+    for letter in _WORD_LETTERS
+}
 _RELATION = re.compile(r"[=<>≤≥]")
 
 
@@ -136,7 +142,12 @@ def _asks_of_its_unknowns(body: str, last: str, joined: str) -> bool:
     2026-12-03)."""
     if not (_RELATION.search(last) or _EXPRESSION.search(last)) or _RELATION.search(body):
         return False
-    unknowns = set(_LONE_LETTER.findall(last)) - _WORD_LETTERS
+    # "a" and "I" are words, unless the equation writes one as a term ("2a + 3 = 9").
+    unknowns = {
+        letter
+        for letter in _LONE_LETTER.findall(last)
+        if letter not in _WORD_LETTERS or _AS_A_TERM[letter].search(last)
+    }
     return bool(unknowns) and asks_more_than_the_unknowns(f"{last}{joined}{body}", unknowns)
 
 
