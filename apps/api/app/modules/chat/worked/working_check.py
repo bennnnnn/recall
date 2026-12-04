@@ -24,7 +24,10 @@ import re
 from dataclasses import dataclass, field, replace
 
 from app.modules.chat.prose_arithmetic import statement_spans
-from app.modules.chat.worked.statement_sides import statement_parts, top_relations
+
+# statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
+from app.modules.chat.worked.statement_sides import statement_parts as statement_parts
+from app.modules.chat.worked.statement_sides import top_relations
 from app.modules.chat.worked.tex_arithmetic import (
     UNIT_GROUP,
     evaluate,
