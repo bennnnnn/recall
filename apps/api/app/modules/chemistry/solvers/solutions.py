@@ -104,125 +104,143 @@ def _stock_volume(intent: ChemistryIntent) -> ChemistryResult:
     )
 
 
+def _molarity(intent: ChemistryIntent) -> ChemistryResult:
+    """``c = n / V``."""
+    moles = require(intent, "moles", non_negative=True)
+    volume = require(intent, "volume_l", positive=True)
+    molarity = moles / volume
+    value = f"{num(molarity)} mol/L"
+    return verified(
+        "Verified molarity",
+        (f"n = {inp(moles)} mol", given_row("V", volume, "L", typed_unit(volume, _LITRES))),
+        "Molarity, c",
+        *stated("molarity"),
+        (f"c = {qty(moles, 'mol')} / {qty(volume, 'L')}",),
+        f"c = {value}",
+        value,
+    )
+
+
+def _dilution(intent: ChemistryIntent) -> ChemistryResult:
+    """``c1V1 = c2V2`` for the final volume or the final concentration, whichever is unknown."""
+    m1 = require(intent, "m1", positive=True)
+    v1 = require(intent, "v1", positive=True)
+    m2 = intent.params.get("m2")
+    v2 = intent.params.get("v2")
+    v1_unit = intent.units.get("v1", "L")
+    if (m2 is None) == (v2 is None):
+        raise SolveServiceError("exactly one of M2 or V2 must be unknown")
+    if v2 is None:
+        if m2 is None or m2 <= 0:
+            raise SolveServiceError("M2 must be positive")
+        result = m1 * v1 / m2
+        value = f"{num(result)} {v1_unit}"
+        find = "Final volume, V2"
+        substitution: tuple[str, ...] = (
+            f"V2 = ({qty(m1, 'mol/L')})({qty(v1, v1_unit)}) / {qty(m2, 'mol/L')}",
+        )
+        answer = f"V2 = {value}"
+        given = (
+            f"c1 = {inp(m1)} mol/L",
+            f"V1 = {inp(v1)} {v1_unit}",
+            f"c2 = {inp(m2)} mol/L",
+        )
+    else:
+        if v2 <= 0:
+            raise SolveServiceError("V2 must be positive")
+        v2_unit = intent.units.get("v2", v1_unit)
+        v1_l = _volume_in_l(v1, v1_unit)
+        v2_l = _volume_in_l(v2, v2_unit)
+        result = m1 * v1_l / v2_l
+        value = f"{num(result)} mol/L"
+        find = "Final concentration, c2"
+        # c1V1 = c2V2 holds in any one volume unit; two different ones meet in litres.
+        if v1_unit == v2_unit:
+            substitution = (f"c2 = ({qty(m1, 'mol/L')})({qty(v1, v1_unit)}) / {qty(v2, v2_unit)}",)
+        else:
+            litres = {"V1": converted_from(v1_l, v1), "V2": converted_from(v2_l, v2)}
+            in_litres = tuple(
+                f"{name} = {qty(volume, unit)} = {litres[name]} L"
+                for name, volume, unit in (("V1", v1, v1_unit), ("V2", v2, v2_unit))
+                if unit != "L"
+            )
+            substitution = (
+                *in_litres,
+                f"c2 = ({qty(m1, 'mol/L')})({litres['V1']} L) / {litres['V2']} L",
+            )
+        answer = f"c2 = {value}"
+        given = (
+            f"c1 = {inp(m1)} mol/L",
+            f"V1 = {inp(v1)} {v1_unit}",
+            f"V2 = {inp(v2)} {v2_unit}",
+        )
+    return verified(
+        "Verified dilution",
+        given,
+        find,
+        *stated("dilution"),
+        substitution,
+        answer,
+        value,
+    )
+
+
+def _molality_result(intent: ChemistryIntent) -> ChemistryResult:
+    """``b = n / m(solvent)``."""
+    moles = require(intent, "moles", non_negative=True)
+    solvent_kg = require(intent, "solvent_kg", positive=True)
+    result = moles / solvent_kg
+    value = f"{num(result)} mol/kg"
+    return verified(
+        "Verified molality",
+        (
+            f"solute = {inp(moles)} mol",
+            f"solvent mass = {inp(solvent_kg)} kg",
+        ),
+        "Molality, b",
+        *stated("molality"),
+        (f"b = {qty(moles, 'mol')} / {qty(solvent_kg, 'kg')}",),
+        f"b = {value}",
+        value,
+    )
+
+
+def _mass_percent(intent: ChemistryIntent) -> ChemistryResult:
+    """The solute's share of the solution's mass, in percent."""
+    solute = require(intent, "solute_mass")
+    solution = require(intent, "solution_mass", positive=True)
+    if solute < 0 or solute > solution:
+        raise SolveServiceError("solute mass must be between zero and solution mass")
+    result = solute / solution * 100
+    value = f"{num(result)}%"
+    return verified(
+        "Verified mass percent",
+        (
+            f"solute mass = {inp(solute)} g",
+            f"solution mass = {inp(solution)} g",
+        ),
+        "Mass percent",
+        *stated("mass_percent"),
+        (f"mass % = ({qty(solute, 'g')} / {qty(solution, 'g')}) × 100",),
+        f"Mass percent = {value}",
+        value,
+    )
+
+
 def solve_solution(intent: ChemistryIntent) -> ChemistryResult:
     op = intent.chemistry_op
     if op == "molarity":
-        moles = require(intent, "moles", non_negative=True)
-        volume = require(intent, "volume_l", positive=True)
-        molarity = moles / volume
-        value = f"{num(molarity)} mol/L"
-        return verified(
-            "Verified molarity",
-            (f"n = {inp(moles)} mol", given_row("V", volume, "L", typed_unit(volume, _LITRES))),
-            "Molarity, c",
-            *stated("molarity"),
-            (f"c = {qty(moles, 'mol')} / {qty(volume, 'L')}",),
-            f"c = {value}",
-            value,
-        )
+        return _molarity(intent)
     if op == "dilution" and "m1" not in intent.params:
         return _stock_concentration(intent)
     if op == "dilution" and "v1" not in intent.params:
         return _stock_volume(intent)
     if op == "dilution":
-        m1 = require(intent, "m1", positive=True)
-        v1 = require(intent, "v1", positive=True)
-        m2 = intent.params.get("m2")
-        v2 = intent.params.get("v2")
-        v1_unit = intent.units.get("v1", "L")
-        if (m2 is None) == (v2 is None):
-            raise SolveServiceError("exactly one of M2 or V2 must be unknown")
-        if v2 is None:
-            if m2 is None or m2 <= 0:
-                raise SolveServiceError("M2 must be positive")
-            result = m1 * v1 / m2
-            value = f"{num(result)} {v1_unit}"
-            find = "Final volume, V2"
-            substitution: tuple[str, ...] = (
-                f"V2 = ({qty(m1, 'mol/L')})({qty(v1, v1_unit)}) / {qty(m2, 'mol/L')}",
-            )
-            answer = f"V2 = {value}"
-            given = (
-                f"c1 = {inp(m1)} mol/L",
-                f"V1 = {inp(v1)} {v1_unit}",
-                f"c2 = {inp(m2)} mol/L",
-            )
-        else:
-            if v2 <= 0:
-                raise SolveServiceError("V2 must be positive")
-            v2_unit = intent.units.get("v2", v1_unit)
-            v1_l = _volume_in_l(v1, v1_unit)
-            v2_l = _volume_in_l(v2, v2_unit)
-            result = m1 * v1_l / v2_l
-            value = f"{num(result)} mol/L"
-            find = "Final concentration, c2"
-            # c1V1 = c2V2 holds in any one volume unit; two different ones meet in litres.
-            if v1_unit == v2_unit:
-                substitution = (
-                    f"c2 = ({qty(m1, 'mol/L')})({qty(v1, v1_unit)}) / {qty(v2, v2_unit)}",
-                )
-            else:
-                litres = {"V1": converted_from(v1_l, v1), "V2": converted_from(v2_l, v2)}
-                in_litres = tuple(
-                    f"{name} = {qty(volume, unit)} = {litres[name]} L"
-                    for name, volume, unit in (("V1", v1, v1_unit), ("V2", v2, v2_unit))
-                    if unit != "L"
-                )
-                substitution = (
-                    *in_litres,
-                    f"c2 = ({qty(m1, 'mol/L')})({litres['V1']} L) / {litres['V2']} L",
-                )
-            answer = f"c2 = {value}"
-            given = (
-                f"c1 = {inp(m1)} mol/L",
-                f"V1 = {inp(v1)} {v1_unit}",
-                f"V2 = {inp(v2)} {v2_unit}",
-            )
-        return verified(
-            "Verified dilution",
-            given,
-            find,
-            *stated("dilution"),
-            substitution,
-            answer,
-            value,
-        )
+        return _dilution(intent)
     if op == "molality":
-        moles = require(intent, "moles", non_negative=True)
-        solvent_kg = require(intent, "solvent_kg", positive=True)
-        result = moles / solvent_kg
-        value = f"{num(result)} mol/kg"
-        return verified(
-            "Verified molality",
-            (
-                f"solute = {inp(moles)} mol",
-                f"solvent mass = {inp(solvent_kg)} kg",
-            ),
-            "Molality, b",
-            *stated("molality"),
-            (f"b = {qty(moles, 'mol')} / {qty(solvent_kg, 'kg')}",),
-            f"b = {value}",
-            value,
-        )
+        return _molality_result(intent)
     if op == "mass_percent":
-        solute = require(intent, "solute_mass")
-        solution = require(intent, "solution_mass", positive=True)
-        if solute < 0 or solute > solution:
-            raise SolveServiceError("solute mass must be between zero and solution mass")
-        result = solute / solution * 100
-        value = f"{num(result)}%"
-        return verified(
-            "Verified mass percent",
-            (
-                f"solute mass = {inp(solute)} g",
-                f"solution mass = {inp(solution)} g",
-            ),
-            "Mass percent",
-            *stated("mass_percent"),
-            (f"mass % = ({qty(solute, 'g')} / {qty(solution, 'g')}) × 100",),
-            f"Mass percent = {value}",
-            value,
-        )
+        return _mass_percent(intent)
     raise SolveServiceError(f"unsupported solution operation: {op}")
 
 

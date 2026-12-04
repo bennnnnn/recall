@@ -48,16 +48,8 @@ def _one_named_value(text: str, name: str) -> float | None:
     return float(matches[0])
 
 
-def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
-    """Parse a whole natural rectangle request, including one inverse area case.
-
-    Supported examples include ``length is 4, width is 3; find area`` and
-    ``area is 12, width is 3; find length``. The parser deliberately declines
-    mixed shapes, extra numbers, transformed requests, and explanation asks.
-    """
-    if len(text) > 1000:
-        return None
-    lower = " ".join(text.lower().split()).strip().rstrip(".?")
+def _only_a_rectangle(lower: str) -> bool:
+    """A rectangle and no other shape, no explanation ask, and no arithmetic or negatives."""
     if (
         "rectangle" not in lower
         or re.search(r"\bsquare\b(?!\s+units?\b)", lower)
@@ -78,12 +70,14 @@ def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
             )
         )
     ):
-        return None
+        return False
     if any(token in lower for token in (" explain", " why", " proof", " hint", " step")):
-        return None
-    if any(char in lower for char in "+*^!;") or re.search(r"(?<!\w)-\d", lower):
-        return None
+        return False
+    return not (any(char in lower for char in "+*^!;") or re.search(r"(?<!\w)-\d", lower))
 
+
+def _named_sides(lower: str) -> tuple[float | None, float | None] | None:
+    """The width and the length (or height), each named once; None when one is named twice."""
     width = _one_named_value(lower, "width")
     length = _one_named_value(lower, "length")
     height = _one_named_value(lower, "height")
@@ -101,12 +95,11 @@ def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
         if length is not None:
             return None
         length = height
+    return width, length
 
-    area_matches = _AREA_VALUE.findall(lower)
-    area = float(area_matches[0]) if len(area_matches) == 1 else None
-    if len(area_matches) > 1:
-        return None
 
+def _asked_quantity(lower: str) -> str | None:
+    """The one quantity asked for, or ``area_and_perimeter``; None for none or several."""
     requested = [
         quantity
         for quantity, patterns in {
@@ -152,10 +145,36 @@ def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
             requested.append(quantity)
     requested = list(dict.fromkeys(requested))
     if set(requested) == {"area", "perimeter"}:
-        quantity = "area_and_perimeter"
-    elif len(requested) == 1:
-        quantity = requested[0]
-    else:
+        return "area_and_perimeter"
+    if len(requested) == 1:
+        return requested[0]
+    return None
+
+
+def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
+    """Parse a whole natural rectangle request, including one inverse area case.
+
+    Supported examples include ``length is 4, width is 3; find area`` and
+    ``area is 12, width is 3; find length``. The parser deliberately declines
+    mixed shapes, extra numbers, transformed requests, and explanation asks.
+    """
+    if len(text) > 1000:
+        return None
+    lower = " ".join(text.lower().split()).strip().rstrip(".?")
+    if not _only_a_rectangle(lower):
+        return None
+    sides = _named_sides(lower)
+    if sides is None:
+        return None
+    width, length = sides
+
+    area_matches = _AREA_VALUE.findall(lower)
+    area = float(area_matches[0]) if len(area_matches) == 1 else None
+    if len(area_matches) > 1:
+        return None
+
+    quantity = _asked_quantity(lower)
+    if quantity is None:
         return None
 
     numeric_count = len(re.findall(GEOMETRY_DECIMAL, lower))

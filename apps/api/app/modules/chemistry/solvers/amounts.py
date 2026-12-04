@@ -91,118 +91,145 @@ def _per_unit(formula: str, per_formula: int) -> tuple[str, ...]:
     return () if per_formula == 1 else (f"atoms per {formula} = {per_formula}",)
 
 
+def _mass_to_moles(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
+    """``n = m / M``."""
+    mass = require(intent, "mass", non_negative=True)
+    moles = mass / molar
+    value = f"{num(moles)} mol"
+    return verified(
+        "Verified amount of substance",
+        (f"m = {inp(mass)} g", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
+        "Amount, n",
+        *stated("mass_to_moles"),
+        (f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol",),
+        f"n({formula}) = {value}",
+        value,
+    )
+
+
+def _moles_to_mass(intent: ChemistryIntent, formula: str, molar: float) -> ChemistryResult:
+    """``m = n M``, then in the unit asked when that is not grams."""
+    moles = require(intent, "moles", non_negative=True)
+    mass = moles * molar
+    value = f"{num(mass)} g"
+    rows = [f"m = ({qty(moles, 'mol')})({molar_mass_working(molar)} g/mol)"]
+    asked = intent.units.get("answer")
+    if asked in _GRAMS_IN:
+        # "How many mg is 0.0150 mol of NaOH?": the grams, then the unit asked.
+        rows.append(f"m = {value} = {num(mass * _GRAMS_IN[asked])} {asked}")
+        value = f"{num(mass * _GRAMS_IN[asked])} {asked}"
+    return verified(
+        "Verified mass",
+        (f"n = {inp(moles)} mol", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
+        "Mass, m",
+        *stated("moles_to_mass"),
+        rows,
+        f"m({formula}) = {value}",
+        value,
+    )
+
+
+def _moles_to_particles(
+    intent: ChemistryIntent, formula: str, per_formula: int, noun: str
+) -> ChemistryResult:
+    """``N = n Nₐ``, times the atoms per formula unit when atoms are counted."""
+    moles = require(intent, "moles", non_negative=True)
+    particles = moles * AVOGADRO * per_formula
+    value = f"{num(particles)} {noun}"
+    law_name, base_formula = stated("moles_to_particles")
+    particle_formula = base_formula if per_formula == 1 else "N = n Nₐ × (atoms per formula unit)"
+    return verified(
+        "Verified particle count",
+        (
+            f"n = {inp(moles)} mol",
+            f"Nₐ = {const(AVOGADRO)} mol⁻¹",
+            *_per_unit(formula, per_formula),
+        ),
+        f"Number of {noun}, N",
+        law_name,
+        particle_formula,
+        (
+            f"N = ({qty(moles, 'mol')})({const(AVOGADRO)} mol⁻¹)"
+            + ("" if per_formula == 1 else f" × ({per_formula} atoms per {formula})"),
+        ),
+        f"N({formula}) = {value}",
+        value,
+    )
+
+
+def _mass_to_particles(
+    intent: ChemistryIntent, formula: str, molar: float, per_formula: int, noun: str
+) -> ChemistryResult:
+    """``N = (m / M) Nₐ``, times the atoms per formula unit when atoms are counted."""
+    mass = require(intent, "mass", non_negative=True)
+    moles = mass / molar
+    particles = moles * AVOGADRO * per_formula
+    law_name, base_formula = stated("mass_to_particles")
+    value = f"{num(particles)} {noun}"
+    return verified(
+        "Verified particle count",
+        (
+            f"m = {inp(mass)} g",
+            f"M({formula}) = {molar_mass_working(molar)} g/mol",
+            f"Nₐ = {const(AVOGADRO)} mol⁻¹",
+            *_per_unit(formula, per_formula),
+        ),
+        f"Number of {noun}, N",
+        law_name,
+        base_formula if per_formula == 1 else "N = (m / M)Nₐ × (atoms per formula unit)",
+        (
+            f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol = {carried(moles)} mol",
+            f"N = ({carried(moles)} mol)({const(AVOGADRO)} mol⁻¹)"
+            + ("" if per_formula == 1 else f" × ({per_formula} atoms per {formula})"),
+        ),
+        f"N({formula}) = {value}",
+        value,
+    )
+
+
+def _particles_to_moles(
+    intent: ChemistryIntent, formula: str, per_formula: int, noun: str
+) -> ChemistryResult:
+    """``n = N / Nₐ``, divided by the atoms per formula unit when atoms are counted."""
+    particles = require(intent, "particles", non_negative=True)
+    moles = particles / AVOGADRO / per_formula
+    value = f"{num(moles)} mol"
+    law_name, base_formula = stated("particles_to_moles")
+    amount_formula = base_formula if per_formula == 1 else "n = N / (Nₐ × atoms per formula unit)"
+    return verified(
+        "Verified amount of substance",
+        (
+            f"N = {inp(particles)} {noun}",
+            f"Nₐ = {const(AVOGADRO)} mol⁻¹",
+            *_per_unit(formula, per_formula),
+        ),
+        "Amount, n",
+        law_name,
+        amount_formula,
+        (
+            f"n = {inp(particles)} / {const(AVOGADRO)} mol⁻¹"
+            + ("" if per_formula == 1 else f" / ({per_formula} atoms per {formula})"),
+        ),
+        f"n({formula}) = {value}",
+        value,
+    )
+
+
 def solve_amount(intent: ChemistryIntent) -> ChemistryResult:
     op = intent.chemistry_op
     formula = _formula(intent)
     molar = _molar_mass(formula)
     if op == "mass_to_moles":
-        mass = require(intent, "mass", non_negative=True)
-        moles = mass / molar
-        value = f"{num(moles)} mol"
-        return verified(
-            "Verified amount of substance",
-            (f"m = {inp(mass)} g", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-            "Amount, n",
-            *stated("mass_to_moles"),
-            (f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol",),
-            f"n({formula}) = {value}",
-            value,
-        )
+        return _mass_to_moles(intent, formula, molar)
     if op == "moles_to_mass":
-        moles = require(intent, "moles", non_negative=True)
-        mass = moles * molar
-        value = f"{num(mass)} g"
-        rows = [f"m = ({qty(moles, 'mol')})({molar_mass_working(molar)} g/mol)"]
-        asked = intent.units.get("answer")
-        if asked in _GRAMS_IN:
-            # "How many mg is 0.0150 mol of NaOH?": the grams, then the unit asked.
-            rows.append(f"m = {value} = {num(mass * _GRAMS_IN[asked])} {asked}")
-            value = f"{num(mass * _GRAMS_IN[asked])} {asked}"
-        return verified(
-            "Verified mass",
-            (f"n = {inp(moles)} mol", f"M({formula}) = {molar_mass_working(molar)} g/mol"),
-            "Mass, m",
-            *stated("moles_to_mass"),
-            rows,
-            f"m({formula}) = {value}",
-            value,
-        )
+        return _moles_to_mass(intent, formula, molar)
     per_formula, noun = _particles_per_formula(intent, formula)
     if op == "moles_to_particles":
-        moles = require(intent, "moles", non_negative=True)
-        particles = moles * AVOGADRO * per_formula
-        value = f"{num(particles)} {noun}"
-        law_name, base_formula = stated("moles_to_particles")
-        particle_formula = (
-            base_formula if per_formula == 1 else "N = n Nₐ × (atoms per formula unit)"
-        )
-        return verified(
-            "Verified particle count",
-            (
-                f"n = {inp(moles)} mol",
-                f"Nₐ = {const(AVOGADRO)} mol⁻¹",
-                *_per_unit(formula, per_formula),
-            ),
-            f"Number of {noun}, N",
-            law_name,
-            particle_formula,
-            (
-                f"N = ({qty(moles, 'mol')})({const(AVOGADRO)} mol⁻¹)"
-                + ("" if per_formula == 1 else f" × ({per_formula} atoms per {formula})"),
-            ),
-            f"N({formula}) = {value}",
-            value,
-        )
+        return _moles_to_particles(intent, formula, per_formula, noun)
     if op == "mass_to_particles":
-        mass = require(intent, "mass", non_negative=True)
-        moles = mass / molar
-        particles = moles * AVOGADRO * per_formula
-        law_name, base_formula = stated("mass_to_particles")
-        value = f"{num(particles)} {noun}"
-        return verified(
-            "Verified particle count",
-            (
-                f"m = {inp(mass)} g",
-                f"M({formula}) = {molar_mass_working(molar)} g/mol",
-                f"Nₐ = {const(AVOGADRO)} mol⁻¹",
-                *_per_unit(formula, per_formula),
-            ),
-            f"Number of {noun}, N",
-            law_name,
-            base_formula if per_formula == 1 else "N = (m / M)Nₐ × (atoms per formula unit)",
-            (
-                f"n = {qty(mass, 'g')} / {molar_mass_working(molar)} g/mol = {carried(moles)} mol",
-                f"N = ({carried(moles)} mol)({const(AVOGADRO)} mol⁻¹)"
-                + ("" if per_formula == 1 else f" × ({per_formula} atoms per {formula})"),
-            ),
-            f"N({formula}) = {value}",
-            value,
-        )
+        return _mass_to_particles(intent, formula, molar, per_formula, noun)
     if op == "particles_to_moles":
-        particles = require(intent, "particles", non_negative=True)
-        moles = particles / AVOGADRO / per_formula
-        value = f"{num(moles)} mol"
-        law_name, base_formula = stated("particles_to_moles")
-        amount_formula = (
-            base_formula if per_formula == 1 else "n = N / (Nₐ × atoms per formula unit)"
-        )
-        return verified(
-            "Verified amount of substance",
-            (
-                f"N = {inp(particles)} {noun}",
-                f"Nₐ = {const(AVOGADRO)} mol⁻¹",
-                *_per_unit(formula, per_formula),
-            ),
-            "Amount, n",
-            law_name,
-            amount_formula,
-            (
-                f"n = {inp(particles)} / {const(AVOGADRO)} mol⁻¹"
-                + ("" if per_formula == 1 else f" / ({per_formula} atoms per {formula})"),
-            ),
-            f"n({formula}) = {value}",
-            value,
-        )
+        return _particles_to_moles(intent, formula, per_formula, noun)
     raise SolveServiceError(f"unsupported amount operation: {op}")
 
 

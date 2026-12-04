@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
+from typing import NamedTuple
 
 from app.modules.chemistry.catalog import stated
 from app.modules.chemistry.schemas import ChemistryIntent
@@ -127,6 +129,159 @@ def _ratio_row(name: str, moles: float, volume: float, value: float) -> str:
     return f"[{name}] = {carried(moles)} / {carried(volume)} = {carried(value)} mol/L"
 
 
+@dataclass(frozen=True)
+class _WeakSide:
+    """A weak analyte against its strong titrant, named for the acid or the base case."""
+
+    acid: bool
+    constant: float
+    symbol: str
+    weak: str
+    conj: str
+    titrant: str
+    analyte_moles: float
+    titrant_moles: float
+    analyte_conc: float
+    total: float
+    p_constant: float
+
+    @property
+    def p_name(self) -> str:
+        """``pKa`` or ``pKb``."""
+        return "pKa" if self.acid else "pKb"
+
+
+class _Region(NamedTuple):
+    """The pH at one point of the curve, the region's name, its note and its formula."""
+
+    ph: str
+    region: str
+    detail: str
+    formula: str
+
+
+def _half_equivalence(side: _WeakSide, lines: list[str]) -> _Region:
+    """Half the analyte neutralized: pH = pKa (pOH = pKb), or the charge balance when that
+    approximation does not hold."""
+    acid, constant, p_constant = side.acid, side.constant, side.p_constant
+    weak, conj, titrant = side.weak, side.conj, side.titrant
+    ph_of_p = (lambda p: p) if acid else (lambda p: PKW - p)  # pH from pKa, or from pKb via pOH
+    buffer = (side.analyte_moles / 2) / side.total
+    amount, approximate = half_equivalence_ion(constant, buffer)
+    ion = "H+" if acid else "OH-"
+    k_name = "Ka" if acid else "Kb"
+    region = "half-equivalence"
+    lines.append(f"{side.p_name} = −log10({inp(constant)}) = {p_value(p_constant)}")
+    if approximate:
+        ph = p_value(ph_of_p(p_constant))
+        detail = f"half-equivalence: {'pH = pKa' if acid else 'pOH = pKb'}"
+        formula = "pH = pKa" if acid else "pOH = pKb"
+        pkb = p_value(p_constant)
+        lines.append(
+            f"n({titrant}) = n({weak}) / 2, so {conj} = {weak} and "
+            + (f"pH = pKa = {ph}" if acid else f"pOH = pKb = {pkb}, pH = {PKW} − {pkb} = {ph}")
+        )
+    else:
+        ph = p_value(ph_of_p(-math.log10(amount)))
+        detail = f"half-equivalence: [{ion}] from charge balance"
+        partner = "OH−" if acid else "H+"
+        formula = f"[{ion}] = {k_name} (c − [{ion}] + [{partner}]) / (c + [{ion}] − [{partner}])"
+        lines.append(f"n({titrant}) = n({weak}) / 2, so {conj} = {weak} = {num(buffer)} mol/L")
+        lines.append(f"{formula} = {carried(amount)} mol/L")
+        if acid:
+            lines.append(f"pH = −log10({carried(amount)}) = {ph}")
+        else:
+            poh = p_value(-math.log10(amount))
+            lines.append(f"pOH = −log10({carried(amount)}) = {poh}")
+            lines.append(f"pH = {PKW} − {poh} = {ph}")
+    return _Region(ph, region, detail, formula)
+
+
+def _before_titrant(side: _WeakSide, lines: list[str]) -> _Region:
+    """No titrant yet: the weak analyte's own dissociation."""
+    acid, symbol = side.acid, side.symbol
+    amount = weak_dissociation(side.constant, side.analyte_conc)
+    governing = "H+" if acid else "OH-"
+    lines.append(f"{symbol} = x^2 / (c − x), c = {inp(side.analyte_conc)} mol/L")
+    lines.append(f"[{governing}] = x = {carried(amount)} mol/L")
+    ph = p_value(-math.log10(amount) if acid else PKW + math.log10(amount))
+    region = "start"
+    detail = f"before titrant is added: [{governing}] = {carried(amount)}"
+    formula = f"{symbol} = x^2 / (c − x)"
+    return _Region(ph, region, detail, formula)
+
+
+def _buffer_region(side: _WeakSide, lines: list[str]) -> _Region:
+    """Some analyte neutralized: Henderson-Hasselbalch on the conjugate and what is left."""
+    acid, p_constant = side.acid, side.p_constant
+    weak, conj, titrant = side.weak, side.conj, side.titrant
+    analyte_moles, titrant_moles = side.analyte_moles, side.titrant_moles
+    remaining = analyte_moles - titrant_moles
+    offset = math.log10(titrant_moles / remaining)
+    ph_value = p_constant + offset
+    ph = p_value(ph_value if acid else PKW - ph_value)
+    region = "buffer region"
+    detail = f"buffer: [{conj}]/[{weak}] = {carried(titrant_moles)} / {carried(remaining)}"
+    formula = (
+        f"pH = pKa + log10([{conj}]/[{weak}])"
+        if acid
+        else (f"pOH = pKb + log10([{conj}]/[{weak}])")
+    )
+    lines.append(f"{side.p_name} = −log10({inp(side.constant)}) = {p_value(p_constant)}")
+    lines.append(f"n({conj}) = n({titrant}) = {carried(titrant_moles)} mol")
+    lines.append(_left_row(weak, analyte_moles, titrant_moles, remaining))
+    ratio = f"{carried(titrant_moles)} / {carried(remaining)}"
+    if acid:
+        lines.append(f"pH = {p_value(p_constant)} + log10({ratio}) = {ph}")
+    else:
+        lines.append(f"pOH = {p_value(p_constant)} + log10({ratio}) = {p_value(ph_value)}")
+        lines.append(f"pH = {PKW} − {p_value(ph_value)} = {ph}")
+    return _Region(ph, region, detail, formula)
+
+
+def _equivalence(side: _WeakSide, lines: list[str]) -> _Region:
+    """All analyte neutralized: the conjugate's own reaction with water."""
+    acid, constant, symbol, conj = side.acid, side.constant, side.symbol, side.conj
+    salt = side.analyte_moles / side.total
+    conj_constant = KW / constant
+    amount = weak_dissociation(conj_constant, salt)
+    produced = "OH-" if acid else "H+"
+    lines.append(_ratio_row(conj, side.analyte_moles, side.total, salt))
+    conj_symbol = "Kb" if acid else "Ka"
+    k_conj = num(conj_constant)
+    lines.append(f"{conj_symbol} = Kw / {symbol} = ({num(KW)}) / ({inp(constant)}) = {k_conj}")
+    lines.append(f"x^2 + ({k_conj})x − ({k_conj})({carried(salt)}) = 0")
+    lines.append(f"[{produced}] = x = {carried(amount)} mol/L")
+    ph = p_value(PKW + math.log10(amount) if acid else -math.log10(amount))
+    region = "equivalence"
+    detail = f"equivalence: [{conj}] = {carried(salt)}, {conj_symbol} = Kw/{symbol}"
+    formula = f"{conj_symbol} = Kw / {symbol}"
+    return _Region(ph, region, detail, formula)
+
+
+def _after_equivalence(side: _WeakSide, lines: list[str]) -> _Region:
+    """Past equivalence: the excess strong titrant sets the pH, with water's own ions."""
+    acid = side.acid
+    analyte_moles, titrant_moles, total = side.analyte_moles, side.titrant_moles, side.total
+    excess = (titrant_moles - analyte_moles) / total
+    # Excess strong titrant is the net strong ion. The water quadratic
+    # keeps a 1e-8 M excess near pH 7.
+    net = -excess if acid else excess
+    hydrogen = (net + math.sqrt(net * net + 4 * KW)) / 2
+    ph = ph_text(hydrogen)
+    region = "after equivalence"
+    ion = "OH-" if acid else "H+"
+    detail = f"after equivalence: [{ion}] = {num(excess)}"
+    formula = _WITH_WATER
+    lines.append(
+        f"[{ion}] = ({carried(titrant_moles)} − {carried(analyte_moles)}) / {carried(total)} = "
+        f"{num(excess)} mol/L"
+    )
+    lines.append(_with_water_line(net, hydrogen))
+    lines.append(f"pH = −log10({carried(hydrogen)}) = {ph}")
+    return _Region(ph, region, detail, formula)
+
+
 def _weak_titration(intent: ChemistryIntent, *, acid: bool) -> ChemistryResult:
     """A weak acid titrated by strong base, or (``acid=False``) a weak base by strong acid.
 
@@ -152,8 +307,19 @@ def _weak_titration(intent: ChemistryIntent, *, acid: bool) -> ChemistryResult:
         titrant_name = f"n(H+) = c_a V_a = ({inp(ma)})({inp(va)})"
         analyte_conc = mb
     total = va + vb
-    p_constant = -math.log10(constant)
-    p_name = "pKa" if acid else "pKb"
+    side = _WeakSide(
+        acid=acid,
+        constant=constant,
+        symbol=symbol,
+        weak=weak,
+        conj=conj,
+        titrant=titrant,
+        analyte_moles=analyte_moles,
+        titrant_moles=titrant_moles,
+        analyte_conc=analyte_conc,
+        total=total,
+        p_constant=-math.log10(constant),
+    )
     scale = max(analyte_moles, titrant_moles)
 
     lines = [
@@ -161,100 +327,16 @@ def _weak_titration(intent: ChemistryIntent, *, acid: bool) -> ChemistryResult:
         f"{titrant_name} = {carried(titrant_moles)} mol",
         f"V = {inp(va)} + {inp(vb)} = {carried(total)} L",
     ]
-    ph_of_p = (lambda p: p) if acid else (lambda p: PKW - p)  # pH from pKa, or from pKb via pOH
     if abs(titrant_moles - analyte_moles / 2) <= _TOLERANCE * scale:
-        buffer = (analyte_moles / 2) / total
-        amount, approximate = half_equivalence_ion(constant, buffer)
-        ion = "H+" if acid else "OH-"
-        k_name = "Ka" if acid else "Kb"
-        region = "half-equivalence"
-        lines.append(f"{p_name} = −log10({inp(constant)}) = {p_value(p_constant)}")
-        if approximate:
-            ph = p_value(ph_of_p(p_constant))
-            detail = f"half-equivalence: {'pH = pKa' if acid else 'pOH = pKb'}"
-            formula = "pH = pKa" if acid else "pOH = pKb"
-            pkb = p_value(p_constant)
-            lines.append(
-                f"n({titrant}) = n({weak}) / 2, so {conj} = {weak} and "
-                + (f"pH = pKa = {ph}" if acid else f"pOH = pKb = {pkb}, pH = {PKW} − {pkb} = {ph}")
-            )
-        else:
-            ph = p_value(ph_of_p(-math.log10(amount)))
-            detail = f"half-equivalence: [{ion}] from charge balance"
-            partner = "OH−" if acid else "H+"
-            formula = (
-                f"[{ion}] = {k_name} (c − [{ion}] + [{partner}]) / (c + [{ion}] − [{partner}])"
-            )
-            lines.append(f"n({titrant}) = n({weak}) / 2, so {conj} = {weak} = {num(buffer)} mol/L")
-            lines.append(f"{formula} = {carried(amount)} mol/L")
-            if acid:
-                lines.append(f"pH = −log10({carried(amount)}) = {ph}")
-            else:
-                poh = p_value(-math.log10(amount))
-                lines.append(f"pOH = −log10({carried(amount)}) = {poh}")
-                lines.append(f"pH = {PKW} − {poh} = {ph}")
+        point = _half_equivalence(side, lines)
     elif titrant_moles == 0:
-        amount = weak_dissociation(constant, analyte_conc)
-        governing = "H+" if acid else "OH-"
-        lines.append(f"{symbol} = x^2 / (c − x), c = {inp(analyte_conc)} mol/L")
-        lines.append(f"[{governing}] = x = {carried(amount)} mol/L")
-        ph = p_value(-math.log10(amount) if acid else PKW + math.log10(amount))
-        region = "start"
-        detail = f"before titrant is added: [{governing}] = {carried(amount)}"
-        formula = f"{symbol} = x^2 / (c − x)"
+        point = _before_titrant(side, lines)
     elif titrant_moles < analyte_moles - _TOLERANCE * scale:
-        remaining = analyte_moles - titrant_moles
-        offset = math.log10(titrant_moles / remaining)
-        ph_value = p_constant + offset
-        ph = p_value(ph_value if acid else PKW - ph_value)
-        region = "buffer region"
-        detail = f"buffer: [{conj}]/[{weak}] = {carried(titrant_moles)} / {carried(remaining)}"
-        formula = (
-            f"pH = pKa + log10([{conj}]/[{weak}])"
-            if acid
-            else (f"pOH = pKb + log10([{conj}]/[{weak}])")
-        )
-        lines.append(f"{p_name} = −log10({inp(constant)}) = {p_value(p_constant)}")
-        lines.append(f"n({conj}) = n({titrant}) = {carried(titrant_moles)} mol")
-        lines.append(_left_row(weak, analyte_moles, titrant_moles, remaining))
-        ratio = f"{carried(titrant_moles)} / {carried(remaining)}"
-        if acid:
-            lines.append(f"pH = {p_value(p_constant)} + log10({ratio}) = {ph}")
-        else:
-            lines.append(f"pOH = {p_value(p_constant)} + log10({ratio}) = {p_value(ph_value)}")
-            lines.append(f"pH = {PKW} − {p_value(ph_value)} = {ph}")
+        point = _buffer_region(side, lines)
     elif abs(titrant_moles - analyte_moles) <= _TOLERANCE * scale:
-        salt = analyte_moles / total
-        conj_constant = KW / constant
-        amount = weak_dissociation(conj_constant, salt)
-        produced = "OH-" if acid else "H+"
-        lines.append(_ratio_row(conj, analyte_moles, total, salt))
-        conj_symbol = "Kb" if acid else "Ka"
-        k_conj = num(conj_constant)
-        lines.append(f"{conj_symbol} = Kw / {symbol} = ({num(KW)}) / ({inp(constant)}) = {k_conj}")
-        lines.append(f"x^2 + ({k_conj})x − ({k_conj})({carried(salt)}) = 0")
-        lines.append(f"[{produced}] = x = {carried(amount)} mol/L")
-        ph = p_value(PKW + math.log10(amount) if acid else -math.log10(amount))
-        region = "equivalence"
-        detail = f"equivalence: [{conj}] = {carried(salt)}, {conj_symbol} = Kw/{symbol}"
-        formula = f"{conj_symbol} = Kw / {symbol}"
+        point = _equivalence(side, lines)
     else:
-        excess = (titrant_moles - analyte_moles) / total
-        # Excess strong titrant is the net strong ion. The water quadratic
-        # keeps a 1e-8 M excess near pH 7.
-        net = -excess if acid else excess
-        hydrogen = (net + math.sqrt(net * net + 4 * KW)) / 2
-        ph = ph_text(hydrogen)
-        region = "after equivalence"
-        ion = "OH-" if acid else "H+"
-        detail = f"after equivalence: [{ion}] = {num(excess)}"
-        formula = _WITH_WATER
-        lines.append(
-            f"[{ion}] = ({carried(titrant_moles)} − {carried(analyte_moles)}) / {carried(total)} = "
-            f"{num(excess)} mol/L"
-        )
-        lines.append(_with_water_line(net, hydrogen))
-        lines.append(f"pH = −log10({carried(hydrogen)}) = {ph}")
+        point = _after_equivalence(side, lines)
     return _done(
         intent,
         "Verified weak titration" if acid else "Verified weak-base titration",
@@ -267,12 +349,12 @@ def _weak_titration(intent: ChemistryIntent, *, acid: bool) -> ChemistryResult:
         ),
         "pH",
         "Weak acid–strong base titration" if acid else "Weak base–strong acid titration",
-        formula,
+        point.formula,
         lines,
-        f"pH = {ph}",
-        ph,
-        region=region,
-        detail=detail,
+        f"pH = {point.ph}",
+        point.ph,
+        region=point.region,
+        detail=point.detail,
     )
 
 
