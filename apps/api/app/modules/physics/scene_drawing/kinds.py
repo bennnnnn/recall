@@ -7,8 +7,9 @@ in, the readings of the physics readers that read its setup (``reads``: the oper
 from (``setup``). A scene is drawn from the reader's own reading of the question: its launch
 height and direction, its collision's type, its media's order, its planet. The reply's
 description only has to agree with it. A kind no reader confirms is not listed: a spring
-(the reader does not say whether it hangs or lies flat) and a standing wave (it does not
-tell a string from a pipe) are not drawn.
+(the reader does not say whether it hangs or lies flat) is not drawn, and a standing wave
+(the reader does not tell a string from a pipe) is the asked read's own block, held to the
+words (``standing``).
 """
 
 from __future__ import annotations
@@ -59,6 +60,10 @@ class SceneKind:
     # setup only by what it asks; read with this question after it, the user's setup is
     # read as its solve would read it (``describe``). "" for a setup no such question reads.
     ask: str = ""
+    # Questions tried after ``ask`` when it reads nothing: a pendulum released from 10° is
+    # no period the readers read (its amplitude is a value the period never uses), but it
+    # is the speed at the bottom.
+    also_ask: tuple[str, ...] = ()
 
 
 def _solved(kind: str, op: str) -> Drawn:
@@ -95,6 +100,13 @@ def _banked(values: Quantities) -> Scenes:
     return [picture[0]] if picture is not None else []
 
 
+def _concave_mirror(values: Quantities) -> Scenes:
+    """The mirror's image as its solve draws it: the reader's values with the mirror flag,
+    which an image-height reading leaves out (its guard holds the words to one concave
+    mirror)."""
+    return _solved("optics", "image_distance")({**values, "mirror": (1.0, "")})
+
+
 def _table_pulley(values: Quantities) -> Scenes:
     """A block on a level table pulled over a pulley at its edge by a hanging mass: the rig
     ``force_pictures`` draws for a request to see its forces, each body labelled with the
@@ -107,6 +119,10 @@ def _table_pulley(values: Quantities) -> Scenes:
 
 _SPEED, _ANGLE, _LENGTH, _MASS = "m/s", "°", "m", "kg"
 _G = Part("g", "m/s^2", required=False)
+# The readings of a lens's or a concave mirror's image: where it is, and how tall. Each
+# carries the focal length and the object's distance the picture is drawn from (a mirror's
+# image height without the reader's mirror flag, which its scene sets itself).
+_IMAGED = frozenset({"image_distance", "image_place_and_size", "image_height"})
 _LAUNCHED = frozenset(
     {"range", "max_height", "time_of_flight", "impact_speed", "projectile_time_to_peak"}
 )
@@ -165,6 +181,7 @@ SCENES: dict[str, SceneKind] = {
         _solved("spring", "pendulum_period"),
         reads=frozenset({"pendulum_period", "pendulum_frequency", "pendulum_bottom_speed"}),
         ask="What is its period?",
+        also_ask=("What is its speed at the lowest point?",),
         setup=("L", "g"),
         tolerates=(_MASS, _ANGLE),
     ),
@@ -198,7 +215,18 @@ SCENES: dict[str, SceneKind] = {
             "object_height": Part("", _LENGTH, required=False),
         },
         _solved("optics", "image_distance"),
-        reads=frozenset({"image_distance", "image_place_and_size"}),
+        reads=_IMAGED,
+        ask="Where is the image formed?",
+        setup=("focal", "d_obj"),
+    ),
+    "concave_mirror": SceneKind(
+        {
+            "focal_length": Part("focal", _LENGTH),
+            "object_distance": Part("d_obj", _LENGTH),
+            "object_height": Part("", _LENGTH, required=False),
+        },
+        _concave_mirror,
+        reads=_IMAGED,
         ask="Where is the image formed?",
         setup=("focal", "d_obj"),
     ),

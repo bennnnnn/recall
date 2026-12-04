@@ -21,11 +21,10 @@ from collections.abc import Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.modules.physics.ask import asks
 from app.modules.physics.bodies import SCHOOL_GRAVITY
 from app.modules.physics.scene_drawing.guards import GUARDS
 from app.modules.physics.scene_drawing.kinds import SCENES, Quantities, SceneKind
-from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.setup import asked_setup_readings, setup_readings
 from app.modules.physics.scene_drawing.values import Stated, stated_texts
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import PhysicsIntent, SimulationBlockSpec
@@ -53,8 +52,9 @@ def described_scene(
 ) -> list[SimulationBlockSpec]:
     """The scene one ```draw block describes, drawn by its solver's builder; none when the
     block is no scene or does not check against ``texts`` (the problem first). ``asked``:
-    the message asks to see the picture, so a setup that asks for no quantity is read with
-    its scene's own question (``_kind_readings``)."""
+    the message asks to see the picture, so a setup the readers read as no scene of its kind
+    (it asks no quantity, or one they decline) is read with its scene's own question
+    (``_kind_readings``)."""
     try:
         data = json.loads(body)
     except ValueError:
@@ -99,16 +99,19 @@ def described_scene(
 
 def _kind_readings(kind: SceneKind, text: str, asked: bool) -> list[PhysicsIntent]:
     """The readers' readings of ``text`` that read this kind's setup. A request to see a
-    setup (``asked``) that asks for no quantity, which the readers therefore read nothing
-    in, is read again with the kind's own question after it: its values are still the
-    user's, each held to the description as any reading is (``_agreed``). A question that
-    asks for something the readers decline stays unread, and a statement the student did
+    setup (``asked``) that the readers read as no setup of this kind (it asks for no
+    quantity, or for one they decline) is read again as its statement with the kind's own
+    question after it (``asked_setup_readings``): its values are still the user's, each
+    held to the description as any reading is (``_agreed``). A statement the student did
     not ask to see is never read so: a setup the readers misread with a question ("a double
     pendulum", "with air drag") is then only ever drawn on the student's own request."""
-    readings = setup_readings(text)
-    if asked and not readings and kind.ask and not asks(text):
-        readings = setup_readings(f"{text}\n{kind.ask}")
-    return [reading for reading in readings if reading.physics_op in kind.reads]
+    readings = [r for r in setup_readings(text) if r.physics_op in kind.reads]
+    for question in (kind.ask, *kind.also_ask) if asked and kind.ask else ():
+        if readings:
+            break
+        found = asked_setup_readings(text, question)
+        readings = [reading for reading in found if reading.physics_op in kind.reads]
+    return readings
 
 
 def _si(drawn: Quantities, param: str) -> float | None:
@@ -211,6 +214,13 @@ def _claims_agree(
         return "angle" in held
     if described.horizontal:
         return False
+    if scene in ("lens", "concave_mirror"):
+        # Never a diverging element, and never a mirror the reader read drawn as a lens. A
+        # mirror's image height is read with no mirror flag (review of #2782): its guard
+        # holds the words to one concave mirror, and its scene draws one itself.
+        if params.get("diverging") == 1.0:
+            return False
+        return scene == "concave_mirror" or params.get("mirror") != 1.0
     if scene == "incline":
         angle, mu = params.get("angle"), params.get("mu")
         if params.get("motion_sign", 1.0) != 1.0 or angle is None or mu is None:

@@ -3,7 +3,54 @@
 from __future__ import annotations
 
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
+from app.services.law_binding.words import word_pattern
 from app.services.units import CELSIUS_OFFSET_K
+
+# The k of a standing wave's f_n = n v / (k L), as the words put its ends: one reading, the
+# first phrase found, for the resonance law and the waves extractor alike
+# (``standing_mode_factor``). A pipe closed at one end, open at one end, half-open, or a
+# string free at one end is a quarter-wave resonator (k = 4, odd harmonics only); both ends
+# alike is a half-wave one (k = 2). The quarter-wave phrases come first, so a string free at
+# one end is one, and "half-open pipe" is never an open pipe. "A standing wave forms in a
+# pipe 0.6 m long closed at one end" was read as open, 283 Hz for 141.7 Hz (review of
+# #2782): only the literal "closed pipe" gave 4.
+STANDING_ENDS: tuple[tuple[str, float], ...] = (
+    ("free at both ends", 2.0),
+    ("closed at one end", 4.0),
+    ("open at one end", 4.0),
+    ("one end closed", 4.0),
+    ("one end open", 4.0),
+    ("one closed end", 4.0),
+    ("one open end", 4.0),
+    ("closed at the bottom", 4.0),
+    ("half-open", 4.0),
+    ("half open", 4.0),
+    ("closed pipe", 4.0),
+    ("closed tube", 4.0),
+    ("stopped pipe", 4.0),
+    ("free at", 4.0),
+    ("free end", 4.0),
+    ("end free", 4.0),
+    ("end is free", 4.0),
+    ("closed at both ends", 2.0),
+    ("both ends closed", 2.0),
+    ("open at both ends", 2.0),
+    ("both ends open", 2.0),
+    ("open pipe", 2.0),
+    ("open tube", 2.0),
+    ("fixed at both ends", 2.0),
+    ("both ends fixed", 2.0),
+    ("string", 2.0),
+)
+
+
+def standing_mode_factor(lower: str) -> float | None:
+    """The k the lowered words' ends give (``STANDING_ENDS``); None when they say none."""
+    for phrase, factor in STANDING_ENDS:
+        if word_pattern(phrase).search(lower):
+            return factor
+    return None
+
 
 _POWER = var("power", "P", "watt")
 
@@ -136,17 +183,8 @@ SPECS: tuple[FormulaSpec, ...] = (
                 "mode_factor",
                 dimensionless=True,
                 visible=False,
-                # One open or free end makes a quarter-wave resonator, and it
-                # is read before "string" so a fixed-free string is one.
-                implied=(
-                    ("closed at one end", 4.0),
-                    ("open at one end", 4.0),
-                    ("free at", 4.0),
-                    ("free end", 4.0),
-                    ("closed at both ends", 2.0),
-                    ("string", 2.0),
-                    ("open at both ends", 2.0),
-                ),
+                # How the words put the ends (``STANDING_ENDS``).
+                implied=STANDING_ENDS,
             ),
             var("v_wave", "v", "meter / second"),
             # Not in the formula: whether the scene draws a pipe or a string.

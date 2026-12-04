@@ -100,7 +100,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
     value the picture would show."""
     for body in descriptions:
         asked = _asked(body)
-        if asked is None or _states_values(texts):
+        if asked is None or states_values(texts):
             continue
         if asked.of == "circuit":
             words = " ".join(text or "" for text in texts)
@@ -113,7 +113,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
         specs = _drawn(asked)
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
-            return [_titled(spec) for spec in specs]
+            return [titled(spec) for spec in specs]
     return []
 
 
@@ -145,13 +145,17 @@ def _asked(body: str) -> _Asked | None:
         return None
 
 
-def _states_values(texts: Sequence[str]) -> bool:
+# An ordinal: "the 2nd and 3rd harmonics" states no value (review of #2782).
+_ORDINAL = re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE)
+
+
+def states_values(texts: Sequence[str]) -> bool:
     """A text states a value: any number but a lens's marked point ("between F and 2F") and a
     count of parts ("2 bulbs"), or bodies said to be alike ("equal masses"). The picture's
     defaults would contradict it ("A pendulum has a period of 3 s" is no 1 m pendulum swinging
     every 2.01 s; "masses 3 and 5" no 3 kg and 2 kg), and its title says none was given."""
     for text in texts:
-        plain = _FOCAL_MARK.sub(" ", _COUNT.sub(" ", text or ""))
+        plain = _ORDINAL.sub(" ", _FOCAL_MARK.sub(" ", _COUNT.sub(" ", text or "")))
         if _NUMBER.search(plain) or _ALIKE.search(plain):
             return True
     return False
@@ -276,12 +280,15 @@ def _label(letter: str, value: object) -> str:
     return label if len(label) <= _LABEL_MOST else letter
 
 
-def _titled(spec: SimulationBlockSpec) -> SimulationBlockSpec:
+def titled(spec: SimulationBlockSpec, *, unmeasured: bool = False) -> SimulationBlockSpec:
+    """``spec`` titled an illustration; ``unmeasured``: its measure lines go too, a typical
+    length being no value of the question's (a standing wave's "L = 1 m")."""
     alt = f"An illustration, with typical values: {spec.alt}" if spec.alt else None
-    return spec.model_copy(
-        update={
-            "title": ILLUSTRATION_TITLE,
-            "title_key": ILLUSTRATION_KEY,
-            "alt": alt[:300] if alt else None,
-        }
-    )
+    update: dict[str, Any] = {
+        "title": ILLUSTRATION_TITLE,
+        "title_key": ILLUSTRATION_KEY,
+        "alt": alt[:300] if alt else None,
+    }
+    if unmeasured:
+        update["vectors"] = []
+    return spec.model_copy(update=update)

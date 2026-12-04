@@ -59,6 +59,10 @@ _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
+_CONCAVE_MIRROR = re.compile(
+    r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
+)
+_OTHER_OPTICS = re.compile(r"\b(?:lens(?:es)?|convex|plane\s+mirrors?|diverging)\b", re.IGNORECASE)
 _RESTING = re.compile(r"\b(?:table|incline|slope|ramp|bench|surface)\b", re.IGNORECASE)
 _CIRCLE = re.compile(r"\b(?:circle|circular|conical|cone)\b", re.IGNORECASE)
 _MASSIVE_PULLEY = re.compile(r"\b(?:radius|dis[ck]|inertia|cylinder|wheel)\b", re.IGNORECASE)
@@ -135,6 +139,12 @@ def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:
     return _DIVERGING.search(text) is not None or _MIRROR.search(text) is not None
 
 
+def _concave_mirror(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One concave mirror: a lens, a convex or a plane mirror is another picture."""
+    text = stated.text
+    return _CONCAVE_MIRROR.search(text) is None or _OTHER_OPTICS.search(text) is not None
+
+
 def _pendulum(stated: Stated, held: Mapping[str, Given]) -> bool:
     """A bob swinging in a plane: never one going round in a circle."""
     return _CIRCLE.search(stated.text) is not None
@@ -159,15 +169,34 @@ def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
 
+# A setup in a frame that is speeding up: a lift, a car or train accelerating, falling
+# freely. Every scene is drawn on the ground at rest, so its g would be the wrong one ("A
+# 0.8 m pendulum is released from 10° in a lift falling freely" drew a swing every 1.79 s;
+# review of #2782).
+_OTHER_FRAME = re.compile(
+    r"\b(?:lifts?|elevators?)\b|\bfalling\s+freely\b|\bweightless\w*|"
+    r"\b(?:car|train|bus|truck|van|rocket|spaceship|spacecraft)\b[^.?!]{0,30}?\baccelerat\w*",
+    re.IGNORECASE,
+)
+
+
+def _framed(guard: Guard) -> Guard:
+    def refuses(stated: Stated, held: Mapping[str, Given]) -> bool:
+        return _OTHER_FRAME.search(stated.text) is not None or guard(stated, held)
+
+    return refuses
+
+
 GUARDS: dict[str, Guard] = {
-    "projectile": _projectile,
-    "incline": _incline,
-    "collision": _collision,
+    "projectile": _framed(_projectile),
+    "incline": _framed(_incline),
+    "collision": _framed(_collision),
     "refraction": _refraction,
     "lens": _lens,
-    "pendulum": _pendulum,
-    "atwood": _atwood,
+    "concave_mirror": _concave_mirror,
+    "pendulum": _framed(_pendulum),
+    "atwood": _framed(_atwood),
     "orbit": _none,
-    "banked_curve": _none,
-    "table_pulley": _table_pulley,
+    "banked_curve": _framed(_none),
+    "table_pulley": _framed(_table_pulley),
 }
