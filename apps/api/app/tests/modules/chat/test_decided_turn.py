@@ -69,6 +69,8 @@ def _the_server_confirms_each_key(monkeypatch: pytest.MonkeyPatch) -> None:
         return [Verdict(card["answer"] if card else None) for card in cards]
 
     monkeypatch.setattr(card_grading, "server_verdicts", confirms)
+
+
 RUNNERS = (
     "Four runners each ran 100 m in 12 s, 13 s, 14 s and 15 s. Calculate their speeds, chart "
     "them, find the fastest and slowest, and say what you conclude about speed and time."
