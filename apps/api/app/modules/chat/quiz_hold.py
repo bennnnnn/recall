@@ -43,10 +43,10 @@ from typing import Any
 
 from app.modules.chat.quiz_arithmetic import working_misses
 from app.modules.chat.quiz_cards import DOUBT, QUIZ_LANG, card_json, practice_cards
+from app.modules.chat.quiz_steps import checked_to
 from app.modules.chat.quiz_values import Verdict, reached_option
 from app.modules.chat.quiz_working import (
     asks_a_value,
-    checked_to,
     named_options,
     names_another,
     unlettered,

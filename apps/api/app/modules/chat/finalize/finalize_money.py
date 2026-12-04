@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from app.modules import todos as todos_service
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.finalize.finalize_subjects import fallback_text
 from app.services.subjects.registry import MONEY
 from app.services.text.md_fence_scan import strip_closed_fences
@@ -31,13 +32,10 @@ async def attach_money_card(state: FinalizeState) -> str:
         return text
     english = todos_service.message_language(state.ctx.user_message_content) is None
     # The chat's earlier replies, never the one a regenerate replaces: its note goes with it.
-    backup = state.ctx.regenerate_backup
-    redone = backup.message_id if backup is not None else None
     earlier = [
         content
-        for row in state.ctx.recent_messages or ()
+        for row in answered_window(state.ctx)
         if getattr(row, "role", None) == "assistant"
-        and getattr(row, "id", None) != redone
         and isinstance(content := getattr(row, "content", None), str)
     ]
     text = await MONEY.finish(turn, text, state.settings, english=english, earlier=earlier)

@@ -402,7 +402,7 @@ flowchart LR
    agrees with 19.8) means the two read the question differently, and which reading stands
    depends on where the card's came from (`fence.read_from_their_words`):
    - a typed reader (an extractor, the binder, a chain of catalog laws) read the student's
-     own words: the card and its scene stand, under one line, "The verified answer is …".
+     own words: the card and its scene stand, under one line, "The correct answer is …".
      A model writing F = 3800 N for a 1200 kg car brought from rest to 20 m/s in 8 s no
      longer drops the server's 3000 N (owner, 2026-11-13, with the audit's wrong typed
      readings fixed: a typed reading that is wrong must not exist);
@@ -695,7 +695,7 @@ gets no second picture of a kind it already holds (a solve's scene still gets th
 graphs asked for). A message about the last reply's practice card (an answer to it, a pick of
 its options, a question about it), in every subject, gets no picture: the card's problem is the
 reply's, which the read never sees, and the student's own earlier problem was drawn beside it
-(STEM round, 2026-12-03). A new problem posed after the card keeps its picture. With teaching
+(STEM round, 2026-12-03). A new problem posed after the card keeps its picture only when the read calls it a new question, or the server solved it. With teaching
 figures on, a physics
 question that asks to see nothing gets no setup contract in the reply's prompt: the read draws
 its setup. Three blocks are the read's own:

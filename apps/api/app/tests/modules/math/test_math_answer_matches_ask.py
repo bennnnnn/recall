@@ -63,7 +63,7 @@ async def test_a_typed_equation_keeps_its_check_and_correction() -> None:
     verified = await _verified("solve 2x + 5 = 17")
     assert verified is not None and not verified.read_from_words
     out = validate_math_fences("So $x = 7$.\n\n**Answer**\n\n$x = 7$", verified=verified)
-    assert "The verified answer is $x = 6$." in out
+    assert "The correct answer is $x = 6$." in out
     assert f"```answer\n{VERIFIED_ANSWER_MARKER}\nx = 6\n```" in out
 
 

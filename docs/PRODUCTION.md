@@ -284,7 +284,7 @@ exact production web origin and only the headers used by presigned uploads.
 | `CORS_ORIGINS` | yes | Explicit origins, never `*` |
 | `REVENUECAT_WEBHOOK_AUTH` | yes | Shared secret for the webhook |
 | `REVENUECAT_SECRET_KEY` | yes | REST API; every access change, TRANSFER, plan sync, hourly reconcile |
-| `REVENUECAT_ENTITLEMENT_ID` | no (default `pro`) | Pro's entitlement; the monthly and the yearly product both grant it |
+| `REVENUECAT_ENTITLEMENT_ID` | no (default `recall_pro`) | Pro's entitlement; the monthly and the yearly product both grant it. The app holds the same id (`PRO_ENTITLEMENT_ID`, `features/billing/model/purchases.ts`) |
 | `TAVILY_API_KEY` | if web search | |
 | `TRUST_X_FORWARDED_FOR` | yes (set in `fly.toml` `[env]`) | `true` behind Fly. Unset, every per-IP rate limit keys on Fly's proxy address and becomes one global bucket; production boot logs a warning. |
 | `DAILY_GLOBAL_SPEND_USD` | yes | UTC-day provider $ cap (every model call, images, voice; not live talk, whose only limit is its minutes); must be > 0. At the cap new chat turns are refused: see [Load and abuse limits](#load-and-abuse-limits) |
@@ -434,19 +434,28 @@ the app shows the store's localized price from the RevenueCat offering.
    subscription; in Play Console, an offer with a free-trial phase (3 days) on
    each base plan, for new subscribers. The store handles eligibility; the trial
    grants the entitlement like a purchase, so the server needs nothing for it.
-4. **RevenueCat → Entitlements** — one entitlement, `pro`. Attach both store
-   products (monthly and yearly, both stores) to it.
+4. **RevenueCat → Entitlements** — one entitlement, `recall_pro` (owner,
+   2026-12-04; the app and the server read this id). Attach both products,
+   `monthly` and `yearly` (both stores, and the Test Store's), to it.
+   The plan the server keeps is still `pro`: the entitlement id is only
+   RevenueCat's name for it.
 5. **RevenueCat → Offerings** — the current offering holds the standard
    **`$rc_monthly`** and **`$rc_annual`** packages, each with its store products.
-6. **RevenueCat → Project settings** — keep restore behavior **Transfer to new
+   The app draws its own plans page from them; it shows no RevenueCat Paywall.
+6. **RevenueCat → Customer Center** — set it up (its screens, the cancel survey, the
+   refund and change-plan options). Settings → Manage subscription opens it for a Pro
+   user (`purchases.presentCustomerCenter`, `react-native-purchases-ui`); where it
+   cannot open (Expo Go, a build with no store key, or it fails) the store's own
+   subscriptions page opens instead.
+7. **RevenueCat → Project settings** — keep restore behavior **Transfer to new
    App User ID** (the default). Two accounts on one Apple ID: the account that
    restores gets the plan and the other drops to Free on the TRANSFER webhook.
-7. **Webhook** — the URL and auth from §4. The server re-reads the subscriber on
+8. **Webhook** — the URL and auth from §4. The server re-reads the subscriber on
    every event that can change access; BILLING_ISSUE (grace period),
    SUBSCRIPTION_PAUSED and auto-renew-off CANCELLATION keep access until
    EXPIRATION. The worker re-checks every paid row hourly
    (`BILLING_RECONCILE_INTERVAL_SECONDS`).
-8. **Deploy order** — migrate (`0135_one_paid_plan` moves any `plus` row to
+9. **Deploy order** — migrate (`0135_one_paid_plan` moves any `plus` row to
    `pro` and narrows `ck_users_plan` to `free` and `pro`), deploy the API, then
    ship the app build with the new offering.
 

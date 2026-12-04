@@ -27,6 +27,7 @@ from app.core.config import Settings
 # The turn's read is kept for the turn under the one key ``core.readings`` owns (the stream
 # keeps it, every module asks it there).
 from app.core.readings import LIVE_READ
+from app.modules.chat.answered_window import answered_window
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.finalize.finalize_subjects import fallback_text
@@ -223,9 +224,13 @@ def _figure_wanted(
     # A practice problem is the student's to picture: the earlier problem's figure, drawn
     # under it, showed the old values (``practice_offer``). A message that poses a problem of
     # its own the read took for practice is that problem, and gets its picture (review of
-    # #2791: "A block slides 5.0 m down a 30° slope ... draw it" read as practice).
+    # #2791: "A block slides 5.0 m down a 30° slope ... draw it" read as practice). A
+    # student's own answer to a practice card is theirs to check, never to draw: "x > -4",
+    # answering "x < -4", got a number line of the wrong answer under a reply that marked it
+    # wrong (stem-math-a#18, 2026-12-03). A value the last reply asked for ("5 kg") keeps its
+    # problem's figure.
     practice = decision is not None and decision.follow == "practice" and not own
-    if decision is None or subject is None or practice:
+    if decision is None or subject is None or practice or decision.answers:
         return None
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
@@ -316,14 +321,11 @@ def _own_problem(ctx: StreamContext) -> bool:
 def _after_a_practice_card(ctx: StreamContext) -> bool:
     """The message follows a reply that set a practice card. A regenerate's window ends on
     the reply it redoes, which is no reply of the chat's: the one before it is read
-    (``practice_offer.practising``; review of #2791)."""
-    backup = getattr(ctx, "regenerate_backup", None)
-    redoing = getattr(backup, "message_id", None)
+    (``answered_window``; review of #2791)."""
     replies = (
         message
-        for message in reversed(list(ctx.recent_messages or []))
+        for message in reversed(answered_window(ctx))
         if getattr(message, "role", None) == "assistant"
-        and (redoing is None or getattr(message, "id", None) != redoing)
     )
     content = getattr(next(replies, None), "content", None)
     return isinstance(content, str) and any(

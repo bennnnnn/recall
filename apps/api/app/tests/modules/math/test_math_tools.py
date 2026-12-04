@@ -680,7 +680,9 @@ def test_newton_guess_labels_are_whole_words(text: str, guess: float, equation: 
 
 
 def test_extract_numerical_method_intent_defaults_guess_when_absent() -> None:
-    intent = math_tools.extract_math_intent("use newton's method on x^2 - 2 = 0")
+    # One real root (the cube root of 2): with two and no start, Newton finds whichever is
+    # nearest the default and gets no card (review of #2779, fifth pass).
+    intent = math_tools.extract_math_intent("use newton's method on x^3 - 2 = 0")
     assert intent is not None
     assert intent.kind == "numerical_method"
     assert intent.newton_guess == 1.0
