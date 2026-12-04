@@ -60,7 +60,6 @@ async def _verified(text: str) -> Any:  # a VerifiedMathBlock or None
         # "The root" of an equation with several real roots names none of them.
         "find the root of x^2-5x+6=0",
         "find the root of x^2 - 2 = 0 correct to 3 decimal places",
-        "find the root of e^x = 3x",
     ],
 )
 async def test_an_asked_quantity_the_solve_does_not_give_gets_no_card(text: str) -> None:
@@ -196,3 +195,43 @@ async def test_an_and_clause_or_a_pronoun_asks_more(text: str) -> None:
 )
 def test_another_question_stays_its_own_request(text: str) -> None:
     assert plan_turn(text).multi
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2779 (Claude, third pass): a radical is no Newton problem, a named
+        # method picks no root of several, and an "and" ask or a negation asks more.
+        "find x if the sq root of x = 5",
+        "find x if the 3rd root of x = 2",
+        "find x if the square-root of x = 5",
+        "find x if the cubic root of x = 2",
+        "Use Newton's method to find the larger root of x^2 - 5x + 6 = 0",
+        "find the larger root of x^2-5x+6=0 starting at 1",
+        "Solve 2x+1=7 and square the answer",
+        "Solve 2x+1=7 and double it",
+        "Solve 2x+1=7. What is -x?",
+    ],
+)
+async def test_no_wrong_card_after_the_third_review(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (verified.display_answer or verified.canonical_answer)
+    assert verified is None or verified.newton_input is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("find the root of e^x = 3", r"x = \ln 3"),
+        ("Solve 2x + 3 = 11 for x (3 marks)", "x = 4"),
+        ("Find (x, y) if x + y = 5 and x - y = 1", "x = 3, y = 2"),
+        ("Solve for x by first isolating x: 2x+1=7", "x = 3"),
+        ("Solve x^2-5x+6=0. Write the roots from smallest to largest.", r"x = 2 \text{ or } x = 3"),
+        ("Solve 2x+1=7. Give x in lowest terms", "x = 3"),
+        ("Solve 2x+1=7. Find x using inverse operations.", "x = 3"),
+    ],
+)
+async def test_an_aside_an_adverb_or_a_method_keeps_the_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)

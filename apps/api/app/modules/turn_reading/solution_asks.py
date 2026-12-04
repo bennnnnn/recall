@@ -30,6 +30,8 @@ _TOKEN = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|[^\W\d_]+(?:['\u2019][^\W\d_]+)*
 # ("x in R", written with its set sign), never an ask about it.
 # The pieces a value is made of: numbers, letters, functions, a root sign.
 _PIECES = re.compile(r"\\[A-Za-z]+|\d+(?:\.\d+)?|[^\W\d_]+|√")
+# A value made by negating the unknown: "-x".
+_NEGATED = re.compile(r"\s*[-\u2212]\s*[A-Za-z]")
 _STATEMENT = re.compile(r"[=<>≤≥≠∈]|\\(?:le|leq|ge|geq|lt|gt|ne|neq|in|approx|mathbb)(?![A-Za-z])")
 _CLAUSE_ENDS = frozenset(".,;:?!¿¡")
 # The function names maths is written with.
@@ -109,9 +111,11 @@ def _sides(runs: list[_Run]) -> set[str]:
 
 
 def _clauses(runs: list[_Run]) -> list[list[_Run]]:
+    """The clauses, cut at punctuation and at "and"/"then", where the planner cuts too
+    ("Solve 2x+1=7 and square the answer")."""
     clauses: list[list[_Run]] = [[]]
     for run in runs:
-        if not run.maths and run.text in _CLAUSE_ENDS:
+        if not run.maths and (run.text in _CLAUSE_ENDS or run.text.lower() in _JOINS):
             clauses.append([])
         else:
             clauses[-1].append(run)
@@ -125,7 +129,7 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
     clause after the equation, anything said of the solution but asking for it ("Square the
     answer.", "Is x even?"). ``own``: the reading's sides, written as the text writes them."""
     names = {unknown.lower() for unknown in unknowns}
-    runs = _runs(text, names)
+    runs = _runs(_ASIDE.sub(" ", text), names)
     # The reading's own sides too: "roots of x^2 - 4" writes no equation.
     sides = _sides(runs) | {_compact(side) for side in own}
     clauses = _clauses(runs)
@@ -146,6 +150,16 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
     return False
 
 
+# Where the planner cuts a message into requests, and a clause ends here too.
+_JOINS = frozenset({"and", "then"})
+# A bracket holding a word ("(3 marks)", "(show working)") is an aside, never maths.
+_ASIDE = re.compile(r"\([^()]*[A-Za-z]{2,}[^()]*\)")
+# The words that keep a word from being said of the solution: "using inverse operations",
+# "with the sign of x" name a method, not a property.
+_METHOD = frozenset({"using", "with", "by", "via"})
+# Words that may stand between a picking word and the solution it picks: "the larger of the
+# two roots".
+_BETWEEN = frozenset({"of", "the", "two", "real", "possible", "value", "values"})
 # The verbs that ask for a value: a side of the equation asked by one is asked, not restated
 # ("Solve x+y=5, x-y=1. Find x - y."; "by factoring x^2 - 9" restates it).
 _ASKS_A_VALUE = frozenset("find what calculate compute evaluate determine give".split())
@@ -195,8 +209,12 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
                 said.named = True
             elif _compact(run.text) in sides:
                 restated = True
+            elif letters & names and _NEGATED.match(run.text):
+                said.named = said.made = True  # "-x": a value made from it
+            elif letters <= names and not re.search(r"[\d^²³√+*/=-]", run.text):
+                said.named = True  # "( x , y )": the unknowns themselves
             elif letters & names and len(_PIECES.findall(run.text)) > 1:
-                said.named = said.made = True  # "x^2", "2x + 1", "xy": a value made from them
+                said.named = said.made = True  # "x^2", "2x + 1": a value made from them
             elif letters & names:
                 said.named = True  # "x -" of "x-ray": a letter, no value made
             else:
@@ -205,9 +223,33 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
             said.named = True
         else:
             said.pronoun = said.pronoun or word == "it"
-            said.picked = said.picked or word in _PICKING
-            said.property = said.property or word in _OF_THE_SOLUTION
             said.more = said.more or word not in _ASKING
     words = {run.text.lower() for run in clause}
     said.asked_side = restated and bool(words & _ASKS_A_VALUE)
+    said.picked, said.property = _said_of_the_solution(clause, names)
     return said
+
+
+def _said_of_the_solution(clause: list[_Run], names: set[str]) -> tuple[bool, bool]:
+    """Whether the clause picks a solution by order, and whether it says an operation or a
+    property of it: the word must stand by the solution ("the larger root", "which root is
+    larger", "the square of x", "square it"), never an adverb or a method ("first isolating
+    x", "from smallest to largest", "using inverse operations")."""
+    words = [run.text.lower() for run in clause]
+
+    def solution(word: str) -> bool:
+        return word in names or word in _SOLUTION_WORDS or word == "it"
+
+    picked = said_of = False
+    for index, word in enumerate(words):
+        after = [w for w in words[index + 1 : index + 5] if w not in _BETWEEN][:1]
+        before = words[max(0, index - 3) : index]
+        near = bool(after and solution(after[0])) or (
+            any(solution(w) for w in before) and bool({"is", "are"} & set(before))
+        )
+        if word in _PICKING and near:
+            picked = True
+        if word in _OF_THE_SOLUTION and not _METHOD & set(words[max(0, index - 2) : index]):
+            # "x squared", "x in base 2", "is x even": the solution just before it too.
+            said_of = said_of or near or any(solution(w) for w in words[max(0, index - 3) : index])
+    return picked, said_of

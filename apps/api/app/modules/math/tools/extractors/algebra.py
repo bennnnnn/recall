@@ -14,6 +14,7 @@ from app.modules.math.tools.extractors.stated import (
     one_of_several_answers,
 )
 from app.modules.math.tools.function_def import substituted_eval_expr
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 
 _SOLVE_FOR_VAR_RE = re.compile(
     r"\bsolve\s+for\s+(?:the\s+value\s+of\s+)?([a-zA-Z])(?![a-zA-Z])",
@@ -246,20 +247,21 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
     return var if var in letters else None
 
 
-# "The root of" an equation; a square, cube or nth root of a number is a radical
-# ("the square root of x = 5" asks x = 25, never Newton on x = 5).
-_EQUATION_ROOT = re.compile(
-    r"(?<!square )(?<!cube )(?<!fourth )(?<!fifth )(?<!nth )(?<!th )\broot of"
+# "The root of" an equation; a radical ("the square root of x = 5", "the sq root of",
+# "the 3rd root of", "the cubic root of") asks x = 25, never Newton on x = 5.
+_EQUATION_ROOT = re.compile(r"\broot\s+of\b")
+_RADICAL = re.compile(
+    r"\b(?:sq|square|cube|cubic|third|fourth|fifth|nth|\d+(?:st|nd|rd|th)|[a-z]+th)[\s-]*root\s+of\b"
 )
 # Past this degree the real roots are not counted on a turn's time.
 _MAX_COUNTED_DEGREE = 20
 
 
-@declines(False)
-def _one_real_root(expr: str, variable: str) -> bool:
+@declines(None)
+def _one_real_root(expr: str, variable: str) -> bool | None:
     """``expr = 0`` is a polynomial with exactly one real root, simple (any number of
     complex ones). A double root ("x^2 - 4x + 4") is "the root" but Newton reaches it only
-    near it (x ≈ 1.99902 for 2): it declines."""
+    near it (x ≈ 1.99902 for 2): it declines. None when ``expr`` is no polynomial."""
     from sympy import Poly, Symbol
 
     from app.modules.math.solve.parse import parse_expression
@@ -273,7 +275,8 @@ def _one_real_root(expr: str, variable: str) -> bool:
 
 def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
-    if not ("newton" in lower or "numerically" in lower or _EQUATION_ROOT.search(lower)):
+    root_of = _EQUATION_ROOT.search(lower) is not None and _RADICAL.search(lower) is None
+    if not ("newton" in lower or "numerically" in lower or root_of):
         return None
     # Deferred: direct_newton loads direct_calculus, which loads extract, which loads this.
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
@@ -289,10 +292,16 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     expr = lhs if rhs_is_zero else f"({lhs})-({rhs})"
     variables = math_solve.guess_variables(f"{lhs} {rhs}")
     var = variables[0] if variables else "x"
-    if not named and not _one_real_root(expr, var):
+    one_root = _one_real_root(expr, var)
+    if not named and one_root is None:
+        # No polynomial: the exact reader solves it ("the root of e^x = 3" is ln 3).
+        return None
+    picks = named and asks_more_than_the_unknowns(cleaned, {var})
+    if (not named or picks) and not one_root:
         # "The root of" with no method and no start, run from a default start, finds the
         # root nearest it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2"
-        # (live, 2026-12-03). Only an equation with one real root has "the root".
+        # (live, 2026-12-03). Only an equation with one real root has "the root"; a root
+        # picked from several is no Newton run's either, named or not.
         return declined_reading("root_of_several")
     return MathIntent(
         kind="numerical_method",
