@@ -27,6 +27,7 @@ from uuid import UUID
 
 from app.core.aio import gather_or_cancel
 from app.modules.chat.lesson.lesson_calls import QuizCard, fresh_practice
+from app.modules.chat.practice_worked import earlier_texts, worked_already
 from app.modules.chat.prompt import prompt_context
 from app.modules.chat.prompt_constants.practice import PRACTICE_ASKED_OPENING
 from app.modules.chat.quiz_cards import CUT_MARK, QUIZ_LANG, PracticeCard, practice_cards
@@ -127,6 +128,12 @@ def _key(question: str) -> str:
     return _NOT_WORDS.sub(" ", question.casefold()).strip()
 
 
+def _redone(state: FinalizeState) -> set[UUID] | None:
+    """The reply a regenerate redoes: no reply the chat has shown."""
+    backup = getattr(state.ctx, "regenerate_backup", None)
+    return {backup.message_id} if backup is not None else None
+
+
 def _card_body(label: str, quiz: QuizCard) -> str:
     return json.dumps({"label": label, **quiz.model_dump()}, ensure_ascii=False)
 
@@ -144,7 +151,13 @@ async def hold_new_practice(state: FinalizeState) -> str:
     # the new one was deleted, review of #2456).
     asked = {_key(line) for line in listed if not line.endswith(CUT_MARK)}
     cards = practice_cards(text)
-    repeats = [card for card in cards if _key(card.text) in asked]
+    # A card whose problem this reply or the last one worked out, its answer on the screen,
+    # is asked already too (p-a#84, ``practice_worked``).
+    earlier = earlier_texts(
+        _through_last_reply(getattr(state.ctx, "recent_messages", None) or [], _redone(state))
+    )
+    worked = {card.text for card in cards if worked_already(card, text, earlier)}
+    repeats = [card for card in cards if _key(card.text) in asked or card.text in worked]
     if not repeats:
         return text
     if len(repeats) < len(cards):
@@ -158,9 +171,16 @@ async def hold_new_practice(state: FinalizeState) -> str:
         key = None if quiz is None else _key(_fresh_text(quiz))
         if quiz is None or key in asked or card.text in bodies:
             continue
+        if worked_already(
+            PracticeCard("", quiz.question, tuple(quiz.options), quiz.answer), text, earlier
+        ):
+            continue
         asked.add(key or "")
         bodies[card.text] = _card_body(card.label, quiz)
-    return _replaced(text, bodies) if bodies else text
+    left = {card.text for card in repeats if card.text in worked and card.text not in bodies}
+    text = _replaced(text, bodies) if bodies else text
+    # A worked problem with no fresh card in its place goes: its answer is on the screen.
+    return _without(text, left) if left else text
 
 
 def _fresh_text(quiz: QuizCard) -> str:
