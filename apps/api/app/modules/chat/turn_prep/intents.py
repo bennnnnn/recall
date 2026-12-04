@@ -46,6 +46,7 @@ from app.modules.turn_reading.plan import (
     TurnPlan,
     single_plan,
 )
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 from app.modules.web_search import asks_about_a_place
 from app.services.subjects.dispatch import detect_subject
 from app.services.subjects.registry import subject_adapter
@@ -104,6 +105,9 @@ def _continues_solve(
     A physics solve reads its asked quantity from the whole question; a maths command
     ("graph y = x^2") is its own request."""
     body = request_body(clause.text)
+    joined = ". " if clause.cut >= Cut.AND else " "
+    if last_kind == "solve" and kind == "ask" and _asks_of_its_unknowns(body, last.text, joined):
+        return True
     return (
         last_kind == "solve"
         and kind == "ask"
@@ -112,6 +116,25 @@ def _continues_solve(
         and detect_subject(request_body(last.text), chemistry_enabled=chemistry_enabled)
         == "physics"
     )
+
+
+# A letter standing alone: an unknown ("2x", "x squared"), not a word's.
+_LONE_LETTER = re.compile(r"(?<![A-Za-z'\u2019])[A-Za-z](?![A-Za-z'\u2019])")
+# The article and the pronoun, which are words.
+_WORD_LETTERS = frozenset({"a", "A", "I"})
+_RELATION = re.compile(r"[=<>≤≥]")
+
+
+def _asks_of_its_unknowns(body: str, last: str, joined: str) -> bool:
+    """A question that asks more of the solution of the equation before it than its values
+    is about that equation: "Solve 2x+1=7. What is x squared?" and "Solve x^2-5x+6=0. Which
+    root is larger?" are one problem each, which the solve's card does not answer. Cut apart, the
+    solve's x = 3 was the checked card and the asked 9 sat below it unchecked (live,
+    2026-12-03)."""
+    if not _RELATION.search(last) or _RELATION.search(body):
+        return False
+    unknowns = set(_LONE_LETTER.findall(last)) - _WORD_LETTERS
+    return bool(unknowns) and asks_more_than_the_unknowns(f"{last}{joined}{body}", unknowns)
 
 
 def _other_subjects(
