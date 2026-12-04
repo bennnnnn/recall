@@ -416,6 +416,23 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
     # The same working in plain text, its root a glyph (review of #2795).
     plain = {**card, "explanation": "T = 2π√(2.0/50) = 2π(0.2) = 1.257 s"}
     assert judged(plain, Verdict(1)) == plain
+    # An intermediate written rounded (review of #2795): √(2.0/9.8) is 0.45175…
+    rounded = {
+        **card,
+        "question": "A 2.0 m pendulum where g = 9.8 m/s². Find the period.",
+        "options": ["1.419 s", "2.838 s", "2.839 s", "0.710 s"],
+        "answer": 1,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.45175) = 2.838$ s",
+    }
+    assert judged(rounded, Verdict(0)) == rounded
+    # One unit off in its last figure (2.83845 is 2.838): the rounded side grounds nothing
+    # (review of #2800).
+    off = {
+        **rounded,
+        "answer": 2,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.4518) = 2.839$ s",
+    }
+    assert judged(off, Verdict(1)) is None
 
 
 @pytest.mark.parametrize(
@@ -424,7 +441,8 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
         # A product written by brackets is arithmetic (review of #2795): its slip is mended
         # to the option it works out to.
         ("d = (2)(5) = 12 m", ["10 m", "12 m", "7 m", "25 m"], 1, 0),
-        ("C = 2\\pi(5) = 31.42 cm", ["31.42 cm", "15.71 cm", "78.54 cm", "10 cm"], 0, None),
+        # Keyed to another option: only a bracket product read as arithmetic moves it.
+        ("C = 2\\pi(5) = 31.42 cm", ["31.42 cm", "15.71 cm", "78.54 cm", "10 cm"], 1, 0),
     ],
 )
 def test_a_bracket_product_is_read_as_arithmetic(
@@ -435,3 +453,15 @@ def test_a_bracket_product_is_read_as_arithmetic(
     held = held_arithmetic(card)
     assert (held or card)["answer"] == (key if moved is None else moved)
     assert not working_misses(card)
+
+
+def test_a_whole_number_key_is_no_rounding_of_a_finer_value() -> None:
+    # Review of #2800: "2π(0.5) = 3 s" rounds 2.838 to a whole second; against the server's
+    # 2.8 s the key "3 s" is no check.
+    card = {
+        "question": "A 2.0 m pendulum where g = 9.8 m/s². Find the period.",
+        "options": ["2.8 s", "3 s", "1.4 s", "5.7 s"],
+        "answer": 1,
+        "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.5) = 3$ s",
+    }
+    assert judged(card, Verdict(0)) is None

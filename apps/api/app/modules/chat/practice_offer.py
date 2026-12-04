@@ -24,37 +24,15 @@ from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
+from app.modules.chat.practice_offer_line import (
+    ends_on_practice_offer,
+    practice_offer,
+)
 from app.services.text.md_fence_scan import without_fences
-from app.services.text.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
     from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.finalize.finalize_passes import FinalizeState
-
-OFFERS: dict[str, str] = {
-    "en": "Want to try a similar problem?",
-    "es": "¿Quieres intentar un problema parecido?",
-    "fr": "Tu veux essayer un problème similaire ?",
-    "pt": "Quer tentar um problema parecido?",
-    "tr": "Benzer bir problem denemek ister misin?",
-    "ru": "Хочешь попробовать похожую задачу?",
-    "am": "ተመሳሳይ ጥያቄ መሞከር ትፈልጋለህ?",
-    "hi": "क्या आप एक मिलता-जुलता सवाल हल करना चाहेंगे?",
-}
-_KNOWN = frozenset(collapse_ws(line) for line in OFFERS.values())
-
-
-def practice_offer(language: str) -> str:
-    """The offer in ``language`` (English for one the app lacks)."""
-    return OFFERS.get(language, OFFERS["en"])
-
-
-def ends_on_practice_offer(reply: str | None) -> bool:
-    """The reply's last line is the server's offer of a similar problem, in any language."""
-    if not reply:
-        return False
-    lines = [line for line in reply.strip().splitlines() if line.strip()]
-    return bool(lines) and collapse_ws(lines[-1]) in _KNOWN
 
 
 def with_practice_offer(text: str, language: str) -> str:
@@ -140,16 +118,14 @@ _PRACTISED_REPLIES = 3
 
 def practising(ctx: Any) -> bool:
     """The chat is practising already: one of its last few replies set a practice card."""
+    from app.modules.chat.answered_window import answered_window
     from app.modules.chat.quiz_cards import practice_cards
 
-    backup = getattr(ctx, "regenerate_backup", None)
-    redoing = getattr(backup, "message_id", None)
+    # A regenerate's window ends on the reply being redone: no reply of the chat's.
     replies = [
         content
-        for message in reversed(list(getattr(ctx, "recent_messages", None) or []))
+        for message in reversed(answered_window(ctx))
         if getattr(message, "role", None) == "assistant"
-        # A regenerate's window ends on the reply being redone: no reply of the chat's.
-        and (redoing is None or getattr(message, "id", None) != redoing)
         and isinstance(content := getattr(message, "content", None), str)
     ][:_PRACTISED_REPLIES]
     return any(practice_cards(reply) for reply in replies)

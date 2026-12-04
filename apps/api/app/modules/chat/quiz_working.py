@@ -23,9 +23,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app.modules.chat.quiz_arithmetic import last_arithmetic
+from app.modules.chat.quiz_tex import tex_roots
 from app.modules.chat.quiz_values import Value, reached_option, read_value
-from app.modules.chat.worked.tex_arithmetic import evaluate, plain_arithmetic
 from app.modules.chat.worked.working_check import wrong_steps
 from app.modules.chat.worked.working_numbers import rounds_to
 
@@ -66,37 +65,8 @@ _UNIT_POWER = re.compile(r"(?<=[A-Za-z}])\^\{?-?\d+\}?")
 _NUMBER_WHOLE = re.compile(r"-?\d+(?:\.\d+)?")
 # A working's last value names an option that rounds to it when it shows this many figures.
 _COARSE_FIGURES = 3
-# A whole number this small in a line of arithmetic is a formula's own (2 in 2π, ½'s 2).
-_CONSTANT = 12
 # An option's own letter before it, as a model writes it: "A) ", "(B) ", "C. ", "D: ".
 _OWN_LETTER = re.compile(r"^\s*\(?([A-H])[).:]\s+")
-
-
-def _roots(maths: str) -> str:
-    """A root sign as TeX's: "√392" is \\sqrt{392}, "√(2.0/50)" is \\sqrt{2.0/50}."""
-    out, at = [], 0
-    while (sign := maths.find("√", at)) >= 0:
-        out.append(maths[at:sign])
-        rest = maths[sign + 1 :]
-        if rest.startswith("("):
-            depth, end = 0, None
-            for index, char in enumerate(rest):
-                depth += {"(": 1, ")": -1}.get(char, 0)
-                if depth == 0:
-                    end = index
-                    break
-            if end is None:
-                out.append("√")
-                at = sign + 1
-                continue
-            out.append(f"\\sqrt{{{rest[1:end]}}}")
-            at = sign + 2 + end
-        else:
-            number = re.match(r"\d+(?:\.\d+)?", rest)
-            out.append(f"\\sqrt{{{number[0]}}}" if number else "√")
-            at = sign + 1 + (number.end() if number else 0)
-    out.append(maths[at:])
-    return "".join(out)
 
 
 def checkable(explanation: str) -> str:
@@ -119,7 +89,7 @@ def checkable(explanation: str) -> str:
                 maths = body[: unit.start()] if unit else body
                 for glyph, power in _POWERS.items():
                     maths = maths.replace(glyph, power)
-                maths = _roots(maths)
+                maths = tex_roots(maths)
                 out.append(f"{lead}${maths}${unit[1] if unit else ''}{trail}")
             else:
                 out.append(piece)
@@ -147,7 +117,7 @@ def asks_a_value(card: dict[str, Any]) -> bool:
     return all(isinstance(option, str) and read_value(option) is not None for option in options)
 
 
-def _numbers(working: str) -> list[float]:
+def numbers_in(working: str) -> list[float]:
     """The numbers the working writes, in order, its thousands run together."""
     plain = _UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-")
     return [float(found[0]) for found in _NUMBER.finditer(plain)]
@@ -165,7 +135,7 @@ def _ends_on(working: str, option: Value) -> bool:
     )
 
 
-def _writes(number: float, option: Value) -> bool:
+def writes(number: float, option: Value) -> bool:
     """``number`` is the option's one value: equal, or the option is it rounded to the places
     the option is written to ("6,078" for 6,077.5 when it has three figures or more). A
     working's coarser number names no finer option: "0.2" in "√(0.2/80)" is no rounding of
@@ -197,9 +167,9 @@ def named_options(working: str, options: list[str]) -> set[int]:
     values = [read_value(option) for option in options]
     named = {
         index
-        for number in _numbers(working)
+        for number in numbers_in(working)
         for index, value in enumerate(values)
-        if value is not None and _writes(number, value)
+        if value is not None and writes(number, value)
     }
     written = _NUMBER.findall(_UNIT_POWER.sub("", _GROUPED.sub("", working)).replace("−", "-"))
     if written:
@@ -220,7 +190,7 @@ def writes_option(card: dict[str, Any], working: str, index: int) -> bool:
     if chosen is None or len(chosen.numbers) == 1:
         named = index in named_options(working, options)
         return named or (chosen is not None and "=" in working and _ends_on(working, chosen))
-    numbers = _numbers(working)
+    numbers = numbers_in(working)
     whole = {
         i
         for i, value in enumerate(values)
@@ -240,46 +210,6 @@ def names_another(card: dict[str, Any]) -> bool:
         return False
     picked = {ord(found[1]) - ord("A") for found in _PICKED.finditer(explanation)}
     return any(index != key and index < len(options) for index in picked)
-
-
-def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
-    """A line of arithmetic in the ``working``, right and from the question's own numbers or
-    the working's earlier results, comes to option ``index``'s value: the key worked out, not
-    restated. "T = 2π × 0.1 = 0.628 s" works from a 0.1 nothing gave (the period of 0.2 kg on
-    80 N/m is 0.314 s)."""
-    options, question = card.get("options"), card.get("question")
-    if not isinstance(options, list) or not 0 <= index < len(options):
-        return False
-    text = checkable(working)
-    found = last_arithmetic(text)
-    option = read_value(str(options[index]))
-    if found is None or option is None or len(option.numbers) != 1:
-        return False
-    value, stated, left, start = found
-    if not rounds_to(value, stated, noise=1e-12) or not _writes(float(stated), option):
-        return False
-    given = _numbers(question if isinstance(question, str) else "")
-    known = set(given) | set(_numbers(text[:start]))  # the lines before it
-    # The sides before it on its own line: one from known numbers grounds the side after it
-    # that has its value ("2π√(2/50) = 2π(0.2) = 1.257 s": 0.2 is √(2/50) worked out).
-    line = text.replace("$", " ")[start:]
-    sides = re.split(r"=|≈|\\approx", line[: max(line.rfind(left), 0)])
-    for side in sides:
-        plain = plain_arithmetic(side.strip()) if side.strip() else None
-        worked = evaluate(plain) if plain is not None else None
-        grounded = _grounded(side, known)
-        if worked is not None and grounded:
-            known |= set(_numbers(left)) if _same(worked, value) else set()
-    return _grounded(left, known)
-
-
-def _grounded(text: str, known: set[float]) -> bool:
-    """Each number ``text`` writes is known, or a formula's own small whole number."""
-    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(text))
-
-
-def _same(one: float, two: float) -> bool:
-    return abs(one - two) <= 1e-9 * max(1.0, abs(one), abs(two))
 
 
 def worked_to(card: dict[str, Any], index: int, working: str) -> bool:
