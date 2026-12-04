@@ -301,6 +301,7 @@
  "math": {
   "answered": [
    "L83",
+   "L84",
    "ar1",
    "ar2",
    "ar3",
@@ -314,6 +315,7 @@
    "ar9",
    "ask-lim-01",
    "ask-lim-02",
+   "ask-value-02",
    "au-dom-control-complex",
    "au-dom-control-log-square",
    "au-dom-control-log-sum",
@@ -699,7 +701,6 @@
    "mn5",
    "mn6",
    "mn7",
-   "mn8",
    "mn9",
    "mx1",
    "mx17",
