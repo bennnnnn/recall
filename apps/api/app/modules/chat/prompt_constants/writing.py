@@ -1,4 +1,11 @@
-"""Email and copy-paste deliverable hints."""
+"""Email and copy-paste deliverable hints.
+
+The 590-turn live test (2026-12-03): a text to a strict coach added "I'll be back at practice
+Saturday" and kept "See you Saturday" after "i work saturdays tho" (maya#102, #103); an essay
+draft added "the baby survived" and a course the student never named, then said "roughly 470
+words" for 405 (aisha#19, #20); a best man's speech and a note to forward came as loose text or
+a `>` quote (daniel#110, #157).
+"""
 
 import re
 
@@ -26,13 +33,22 @@ WRITING_LINE_HINT = (
     "or bit about the words."
 )
 
+# Anything the user asks to have written for them to use is a card (the owner, 2026-11-09:
+# "a thesis comes in a draft card, and so does anything the user would copy (messages, posts,
+# emails, essays, cover letters, bios…), never loose text"). One rule, said the same way in
+# each drafting hint that reaches a turn, so no two disagree.
+DRAFT_CARD_RULE = (
+    "put the finished piece whole in one card: ```email for an email, ```message for a text "
+    "or message, ```copy for anything else (a speech, an essay, a letter); text about "
+    "writing, an explanation or code never goes in one."
+)
+
 NON_DRAFT_TURN_HINT = (
-    "Reply conversationally in normal Markdown; "
-    "do not create an email, message, SMS, social-post, or copy fence. A personal update, goal, "
-    "employer/company mention, or career-change statement is context to understand and respond "
-    "to—not an implicit request to draft outreach. Only draft when the user explicitly asks you "
-    "to write, draft, compose, send, email, message, text, reply, or rewrite something; then "
-    "put only the send-ready text in one ```email or ```message fence."
+    "Unless they ask you to write, draft, compose, send, email, message, text, reply to or "
+    "rewrite something, reply conversationally in normal Markdown with no email, message, SMS, "
+    "social-post or copy fence: a personal update, goal, employer or company mention, or "
+    "career change is context to respond to, not a request to draft outreach. When they do "
+    f"ask, {DRAFT_CARD_RULE}"
 )
 
 EMAIL_DRAFT_HINT = (
@@ -53,7 +69,8 @@ EMAIL_DRAFT_HINT = (
     "not ask to mention. Say only what the user told you or memory holds: never add a "
     "detail to make it vivid (which room, how bad, since when, what it damaged). A "
     "specific the message needs that you were not told is named in brackets for them to "
-    "fill, like [date you first reported it].\n"
+    "fill, like [date you first reported it]. A ```message is a text: short, with no "
+    "letter-style greeting such as Good afternoon or Dear unless they ask for a formal one.\n"
     "3. Return one draft by default (except as in 4). If the user explicitly asks for "
     "multiple versions, return exactly that many clearly labelled draft fences. Nothing "
     "before the fence explains it. After the "
@@ -118,7 +135,9 @@ def draft_followup_hint(fence: str, *, drafted: bool) -> str:
             "Apply the requested change (what it says, tone, length, wording, a point added or "
             "removed, the language, or the form, such as a text made into an email) and keep "
             "every name, date, number, and commitment the "
-            f"user did not change. Return the whole revised draft in one ```{fence} fence, not "
+            "user did not change. A fact they correct (a day, a name, what they do) is fixed "
+            "everywhere it appears, and no line may contradict it. "
+            f"Return the whole revised draft in one ```{fence} fence, not "
             "a list of edits or a diff. No explanation before it and at most one short line "
             "after it. Several versions only when the user asked for them."
         )
@@ -187,16 +206,15 @@ PROSE_WRITING_HINT = (
     "- The piece is your own writing: plain lines, never a `>` quote, and never signed "
     "with a name.\n"
     "- Outline markers (numbers, letters, or roman numerals) must match what the user asked for.\n"
-    "Do not use a copy fence unless the user explicitly wants paste-and-send wording."
+    "- A length they ask for (~480 words) is written to.\n"
+    f"Then {DRAFT_CARD_RULE}"
 )
 
 COPY_DELIVERABLE_HINT = (
-    "When the user asked for an email, SMS, reply, caption, or social post they will "
-    "copy and send — not an article, paragraph, essay, letter, or translation unless "
-    "they said they will paste-send it — put ONLY the final send-ready wording inside "
-    "a fenced code block: ```email, ```message, ```sms, ```twitter, ```linkedin, "
-    "```facebook, ```instagram, or "
-    "```copy. "
+    "When the user asks you to write something for them to use (an email, a message, a "
+    "post, an essay, a speech, a letter, a bio), put ONLY the finished piece inside one "
+    "fenced card: ```email, ```message, ```sms, ```twitter, ```linkedin, ```facebook, "
+    "```instagram, or ```copy for the rest. "
     "Use one such fence by default. Use multiple only when the user explicitly requested "
     "multiple alternatives, and return exactly the requested count. "
     "Copy blocks must be ready to paste and send as-is: complete sentences, real names "
@@ -215,7 +233,7 @@ COPY_DELIVERABLE_HINT = (
     "draft it and say in one line that they can copy and send it — never refuse because you "
     "cannot send. "
     "Never use ```copy or ```text for explanations, notes, advice, comparisons, "
-    "articles, paragraphs, essays, or math/numeric final answers — those belong in "
+    "text about writing, or math/numeric final answers — those belong in "
     "plain markdown with `$...$` "
     "(pipe tables for X vs Y; bullets otherwise). Do not emit ```answer / "
     "```graph / ```geometry. "
