@@ -125,8 +125,25 @@ def test_a_conclusion_over_a_card_stays() -> None:
     conclusion = "### Conclusion\n\nThe image is real, inverted and smaller than the object."
     text = f"{conclusion}\n\n{_OFFER}\n\n{_CARD}\n"
     assert without_cards(text) == f"{conclusion}\n\n{_OFFER}\n"
-    bare = f"{conclusion}\n\n{_CARD}\n"
-    assert without_cards(bare) == f"{conclusion}\n"
+    more = f"{conclusion}\n\n{_CARD}\n\nA real image can be caught on a screen.\n"
+    assert without_cards(more) == f"{conclusion}\n\nA real image can be caught on a screen.\n"
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        "### Tu turno\n\nAquí tienes uno para practicar.",
+        "### Try it yourself\n\nHere's a similar one.",
+        "### Your turn\n\nHere's one to try on your own.\n\nTake your time.",
+    ],
+)
+def test_a_practice_section_in_any_words_goes_with_its_card(section: str) -> None:
+    assert without_cards(f"{_WORKED}\n\n{section}\n\n{_CARD}\n") == f"{_WORKED}\n"
+
+
+def test_a_part_left_with_only_its_card_goes_before_the_final_answer() -> None:
+    text = f"## Part (a)\n\n{_CARD}\n\n## Part (b)\n\n{_WORKED}\n"
+    assert without_cards(text) == f"## Part (b)\n\n{_WORKED}\n"
 
 
 def test_an_answer_in_words_never_empties_the_reply() -> None:

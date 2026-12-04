@@ -74,8 +74,8 @@ def asked_for_practice(ctx: Any) -> bool:
 
 _HEADING = re.compile(r"^\s{0,3}#{1,6}\s+(?P<title>\S.*?)\s*#*\s*$")
 _GONE = "\x00card-gone\x00"
-# The practice section's heading the app's contracts ask for ("### Your turn").
-_YOUR_TURN = "your turn"
+# The most lead-in lines a card's own section holds.
+_LEAD_INS = 2
 # A lead-in to a card: one short line of words ("Here's one to try on your own."), never a
 # question (the offer ends on one) nor a line with numbers or maths.
 _LEAD_IN_CHARS = 120
@@ -86,19 +86,19 @@ _FENCE_CLOSE = re.compile(r"^\s*```\s*$")
 
 def without_cards(text: str) -> str:
     """``text`` with every closed practice card gone, and with it only what belongs to the
-    card: a "Your turn" heading over it, a heading with nothing but the card under it, and a
-    lead-in line between that heading and the card, or one ending on a colon right above
-    it. Nothing at or above the last answer card goes, nor any question (the offer)."""
+    card: a heading whose section holds only the card and up to two short lead-in lines ("###
+    Your turn", "### Tu turno", "Here's one to try."), those lines, or, with no heading, a
+    lead-in ending on a colon right above it. Nothing at or above the last answer card before
+    the card goes, nor any question (the offer)."""
     marked = map_fence_blocks(text, lambda _fence, _body: _GONE, lang=QUIZ_LANG)
     if marked == text:
         return text
     lines = marked.split("\n")
-    floor = _last_answer_card_end(lines)
     dropped: set[int] = set()
     for at, line in enumerate(lines):
         if _GONE in line:
             dropped.add(at)
-            dropped |= _belongs_to_card(lines, at, floor)
+            dropped |= _belongs_to_card(lines, at, _last_answer_card_end(lines[:at]))
     kept = [line for at, line in enumerate(lines) if at not in dropped]
     tidy = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip("\n")
     return tidy + ("\n" if text.endswith("\n") else "")
@@ -124,12 +124,9 @@ def _belongs_to_card(lines: list[str], card: int, floor: int) -> set[int]:
         if not line.strip():
             at -= 1
             continue
-        heading = _HEADING.match(line)
-        if heading is not None:
-            if heading["title"].strip("*_ ").casefold() == _YOUR_TURN:
-                return {at, *leads}
-            return {at} if not leads and _section_ends(lines, card) else set()
-        if len(leads) == 1 or not _lead_in(line):
+        if _HEADING.match(line) is not None:
+            return {at, *leads} if _section_ends(lines, card) else set()
+        if len(leads) == _LEAD_INS or not _lead_in(line):
             break
         leads.append(at)
         at -= 1
