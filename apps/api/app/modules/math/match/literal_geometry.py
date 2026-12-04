@@ -77,7 +77,8 @@ def _only_a_rectangle(lower: str) -> bool:
 
 
 def _named_sides(lower: str) -> tuple[float | None, float | None] | None:
-    """The width and the length (or height), each named once; None when one is named twice."""
+    """The width and the length (or height). A side a word names twice reads as not given;
+    None when a side is named both by a word and by an adjective, or as length and height."""
     width = _one_named_value(lower, "width")
     length = _one_named_value(lower, "length")
     height = _one_named_value(lower, "height")
@@ -154,8 +155,8 @@ def _asked_quantity(lower: str) -> str | None:
 def parse_named_rectangle_request(text: str) -> NamedRectangleRequest | None:
     """Parse a whole natural rectangle request, including one inverse area case.
 
-    Supported examples include ``length is 4, width is 3; find area`` and
-    ``area is 12, width is 3; find length``. The parser deliberately declines
+    Supported examples include ``length is 4, width is 3. Find area`` and
+    ``area is 12, width is 3. Find length``. The parser deliberately declines
     mixed shapes, extra numbers, transformed requests, and explanation asks.
     """
     if len(text) > 1000:

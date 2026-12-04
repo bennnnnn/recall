@@ -262,18 +262,16 @@ def _binomial_intent(cleaned: str) -> MathIntent | None:
     except (ValueError, ZeroDivisionError, OverflowError):
         return empty
     n, k, p = params["n"], params["k"], params["p"]
-    if n is not None and k is not None and p is not None:
-        if not n.is_integer() or not k.is_integer():
-            return empty
-        return MathIntent(
-            kind="probability",
-            school_op="binomial",
-            combo_n=int(n),
-            combo_k=int(k),
-            percent_base=p,
-            operation="solve",
-        )
-    return None
+    if not n.is_integer() or not k.is_integer():
+        return empty
+    return MathIntent(
+        kind="probability",
+        school_op="binomial",
+        combo_n=int(n),
+        combo_k=int(k),
+        percent_base=p,
+        operation="solve",
+    )
 
 
 def _expected_value_intent(cleaned: str) -> MathIntent | None:
