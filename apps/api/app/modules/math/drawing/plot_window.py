@@ -190,6 +190,14 @@ def _about_its_turn(scene: Scene, x_lo: float, x_hi: float) -> tuple[float, floa
         return x_lo, x_hi
     turn = float(curve.turns[0].x)
     reach = max(turn - x_lo, x_hi - turn)
+    # Only where the curve's places set the window: a point or a tangent beyond them is
+    # what the picture is about, never a mirrored arm (review of #2807). And never past
+    # where its roots were looked for: a root shown is a root marked.
+    own = [x for x, _ in _finite(curve_places(curve))]
+    own_lo, own_hi = _with_axis(min(own, default=x_lo), max(own, default=x_hi))
+    searched = curve.search[0] <= turn - reach and turn + reach <= curve.search[1]
+    if x_lo < own_lo - 1e-9 or x_hi > own_hi + 1e-9 or not searched:
+        return x_lo, x_hi
     if not x_lo <= turn <= x_hi or not _mirrored(curve.whole, turn, reach):
         return x_lo, x_hi
     return turn - reach, turn + reach

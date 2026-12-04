@@ -52,3 +52,28 @@ def test_other_windows_are_unchanged(
     question: str, ys: tuple[str, ...], window: tuple[float, float]
 ) -> None:
     assert _window(question, *ys) == pytest.approx(window, abs=0.01)
+
+
+def _drawn(question: str, items: list[dict[str, object]]) -> PlotGraphSpec:
+    fence = drawn_fence(json.dumps({"kind": "plot", "items": items}), [question], "")
+    assert fence is not None
+    return PlotGraphSpec.model_validate_json(fence.split("\n", 1)[1].rsplit("\n```", 1)[0])
+
+
+def test_a_centred_window_never_shows_a_root_it_does_not_mark() -> None:
+    """(x - 8)^2 - 9 centred on 8 ran to 17.9, past the +-10 its roots were looked for, and
+    its root at 11 crossed unmarked (review of #2807)."""
+    question = "graph y = (x-8)^2 - 9 and mark the intercepts"
+    graph = _drawn(question, [{"item": "curve", "name": "y", "y": "(x-8)^2 - 9"}])
+    assert graph.x_max <= 10
+
+
+def test_a_stated_point_beyond_the_curve_keeps_its_window() -> None:
+    """A point at (8, 35) sets the window's right end; the curve is not mirrored about its
+    vertex to the left of 0 for it (review of #2807)."""
+    question = "graph y = x^2 - 4x + 3 and the point (8, 35)"
+    items = [
+        {"item": "curve", "name": "y", "y": "x^2 - 4x + 3"},
+        {"item": "point", "at": ["8", "35"]},
+    ]
+    assert _drawn(question, items).x_min > -2
