@@ -1185,7 +1185,6 @@
   "notifications.trial_ends_title": "Votre essai gratuit se termine dans 2 jours",
   "notifications.trial_ends_body": "Sauf résiliation, Recall Pro se renouvelle ensuite à {{price}}. Pour résilier, ouvrez vos abonnements App Store ou Google Play.",
   "upgrade.see_all_benefits": "Voir tous les avantages {{plan}}",
-  "chat.export_text": "Exporter en texte",
   "share.link_creating": "Création du lien…",
   "share.link_failed": "Impossible de créer un lien vers cette discussion.",
   "share.link_confirm_title": "Partager un lien vers cette discussion ?",
