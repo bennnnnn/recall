@@ -49,12 +49,46 @@ def _drawn(question: str, earlier: list[str], *blocks: dict[str, Any]) -> list[d
     return [json.loads(fence.split("\n", 1)[1].rsplit("```", 1)[0]) for fence in fences]
 
 
-def test_a_new_problem_after_another_is_drawn_from_its_own_values() -> None:
-    (spec,) = _drawn(
-        "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
-        [_STONE, _BALL],
-        {"kind": "scene", "scene": "projectile", "values": {"speed": "25 m/s", "angle": "60°"}},
-    )
+_NEW_BALL = {
+    "kind": "scene",
+    "scene": "projectile",
+    "values": {"speed": "25 m/s", "angle": "60°"},
+}
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier"),
+    [
+        # An earlier problem is never left out: it may hold a condition the later lines
+        # leave unsaid (review of #2782: an Earth path drawn for a ball on the Moon).
+        (
+            "ok now with 25 m/s at 60 degrees. draw it",
+            ["On the Moon, a ball is thrown at 20 m/s at 30°. Find the range."],
+        ),
+        # p-a#13: so a new problem after another is drawn only when they check together.
+        (
+            "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
+            [_STONE, _BALL],
+        ),
+    ],
+)
+def test_an_earlier_problem_is_never_left_out_of_the_picture(
+    question: str, earlier: list[str]
+) -> None:
+    assert _drawn(question, earlier, _NEW_BALL) == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "can you draw a projectile launched at 20 m/s at 30 degrees?",
+        "Can you show me the path of a ball kicked at 20 m/s at 30°?",
+    ],
+)
+def test_a_request_in_one_question_is_its_own_setup(question: str) -> None:
+    """Review of #2782: a one-sentence request with a "?" was left with no statement."""
+    block = {"kind": "scene", "scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°"}}
+    (spec,) = _drawn(question, [], block)
     assert spec["type"] == "projectile_motion"
 
 
@@ -140,6 +174,9 @@ def test_a_concave_mirror_follow_up_is_drawn() -> None:
     [
         "An object is placed 25 cm in front of a convex mirror of focal length 15 cm. "
         "Where is the image?",
+        # Review of #2782: a convex mirror the reader does read; the guard refuses it.
+        "An object is placed 25 cm in front of a convex mirror of focal length 15 cm. "
+        "Where is the image and what is the magnification?",
         "An object is placed 25 cm in front of a converging lens of focal length 15 cm. "
         "Where is the image?",
     ],
@@ -205,6 +242,13 @@ def test_a_floating_ship_draws_its_weight_and_upthrust() -> None:
          "bolt", ["weight", "upthrust"]),
         # A force beside the two.
         ("Draw the forces on the floating boat.", "boat", ["weight", "upthrust", "drag"]),
+        # Review of #2782: it says it sinks; a balloon floats in air, not water; a push.
+        ("Does the steel bolt float? No, it sinks. Draw the forces on the bolt.",
+         "bolt", ["weight", "upthrust"]),
+        ("A helium balloon floats in the air. Draw the forces on the balloon.",
+         "balloon", ["weight", "upthrust"]),
+        ("A floating log is pushed down by a hand. Draw the forces on the log.",
+         "log", ["weight", "upthrust"]),
     ],
 )  # fmt: skip
 def test_a_body_the_water_does_not_hold_up_alone_draws_no_floating_picture(
@@ -249,3 +293,85 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
     block = {"kind": "standing_wave", "holder": "closed_pipe", "length": "0.6 m",
              "harmonics": [2]}  # fmt: skip
     assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "holder", "ends", "wavelength"),
+    [
+        ("A pipe 0.6 m long is closed at one end. Draw its fundamental.", "closed_pipe",
+         ["closed", "open"], "λ = 2.40 m"),
+        # Review of #2782: one end open is the other closed.
+        ("A tube open at one end is 0.6 m long. Draw its fundamental.", "closed_pipe",
+         ["closed", "open"], "λ = 2.40 m"),
+        ("A pipe 0.6 m long is open at both ends. Draw its fundamental.", "open_pipe",
+         ["open", "open"], "λ = 1.20 m"),
+    ],
+)  # fmt: skip
+def test_a_pipe_is_drawn_with_its_own_ends(
+    question: str, holder: str, ends: list[str], wavelength: str
+) -> None:
+    block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
+    (spec,) = _drawn(question, [], block)
+    assert spec["wave"]["ends"] == ends
+    # λ is marked only where it fits in the pipe: a closed pipe's 2.40 m is said in its alt.
+    labels = [vector["label"] for vector in spec["vectors"]]
+    assert wavelength in labels or wavelength.removeprefix("λ = ") in spec["alt"]
+
+
+@pytest.mark.parametrize(
+    ("question", "holder"),
+    [
+        ("A tube open at one end is 0.6 m long. Draw its fundamental.", "open_pipe"),
+        ("A pipe 0.6 m long is closed at both ends. Draw its fundamental.", "closed_pipe"),
+    ],
+)
+def test_a_pipe_the_words_do_not_hold_draws_nothing(question: str, holder: str) -> None:
+    block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "earlier"),
+    [
+        # Review of #2782: a later window may not illustrate over the problem's 1.2 m.
+        ("can you draw the third harmonic on the string?", [_STRING]),
+        # Nor over a stated value of another kind.
+        ("A guitar string vibrates at 440 Hz. Draw the third harmonic.", []),
+    ],
+)
+def test_harmonics_over_stated_values_are_no_illustration(
+    question: str, earlier: list[str]
+) -> None:
+    block = {"kind": "standing_wave", "holder": "string", "harmonics": [3]}
+    assert _drawn(question, earlier, block) == []
+
+
+def test_harmonics_are_drawn_only_when_asked_to_be_seen() -> None:
+    from app.modules.physics.scene_drawing.figure_read import normalized
+
+    block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}
+    question = "can you draw the third harmonic on the string?"
+    assert problem_fences([json.dumps(normalized(block))], question, [_STRING], False) == []
+
+
+def test_a_concave_mirror_read_as_its_image_height_is_drawn() -> None:
+    """Review of #2782: the reader reads the image's height with no mirror flag."""
+    problem = (
+        "A 4 cm tall object is placed 25 cm in front of a concave mirror of focal length 15 "
+        "cm. (a) Where is the image? (b) How tall is the image?"
+    )
+    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm",
+             "object_height": "4 cm"}  # fmt: skip
+    (spec,) = _drawn("show the ray diagram", [problem], block)
+    assert spec["optics"]["element"] == "concave_mirror"
+
+
+@pytest.mark.parametrize("mirror", ["concave shaving mirror", "concave spherical mirror"])
+def test_a_concave_mirror_named_with_another_word_is_drawn(mirror: str) -> None:
+    question = (
+        f"An object is placed 25 cm in front of a {mirror} of focal length 15 cm. "
+        "Where is the image?"
+    )
+    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
+    (spec,) = _drawn(question, [], block)
+    assert spec["optics"]["element"] == "concave_mirror"

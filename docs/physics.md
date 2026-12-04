@@ -762,8 +762,8 @@ block with no values, or a circuit block whose values are not the question's, is
 same way, its wiring and never its values. It is drawn only on the student's own request and
 only when the question states no quantity (a lens's "2F" mark aside): a value stated has its
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
-inside F or put nowhere, a longitudinal or standing wave, refraction, a diverging lens, a
-convex mirror and a throw straight up draw nothing. The asked read also takes a transverse wave
+inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
+and a throw straight up draw nothing (a standing wave's harmonics are their own block, below). The asked read also takes a transverse wave
 by the values the question states (`{"kind":"wave","wavelength":"2 m","amplitude":"0.5 m"}`,
 every stated length used, one left out marked by its letter). A description the reply writes
 in another fence than ```draw (```json, ```circuit) is tried as one and never shown, on a turn
@@ -805,12 +805,14 @@ B") and the other is a drawn arrow, its name matched by its last word ("A" is "C
 arrows are named too little to tell; a boat "relative to the water" keeps its resultant, the
 answer. A follow-up's picture ("What if the mass is 5 kg?") is held to the whole problem it
 follows and the message, never the message alone. The messages a follow-up is read with may
-hold another problem's values ("no i meant a new ball, 25 m/s at 60 degrees" after a stone off
-a cliff; "animate the pendulum" after a quiz answer of 0.314 s), and a value no part uses draws
-nothing, so the figure read's block is held to the problem from its oldest message on, then
-from each later one, the message last (`figure_read.problem_fences`): the first window whose
-values all check. An illustration with typical values is drawn only of the whole window, so a
-bare "draw it" never gets one over a problem that states its values (STEM round, 2026-12-03).
+hold a line with values that is no problem ("animate the pendulum" after a quiz answer of
+0.314 s), and a value no part uses draws nothing, so the figure read's block is held to the
+problem from its oldest message on, then past each earlier line the physics readers read as no
+problem and that names no other world (`figure_read.problem_fences`): the first window whose
+values all check (STEM round, 2026-12-03). A problem is never passed, as it may hold a condition
+the later lines leave unsaid ("On the Moon, a ball is thrown at 20 m/s at 30°" then "ok now with
+25 m/s at 60 degrees. draw it"). An illustration with typical values is drawn only of the whole
+window, so a bare "draw it" never gets one over a problem that states its values.
 
 A picture asked for whose question asks something the readers do not read ("Find the current
 and the voltage across each resistor", "range and max height pls, and draw it", a pendulum
@@ -829,7 +831,9 @@ weight mg down and the upthrust U up, the water's surface through it); a standin
 harmonics on a string, an open pipe or a closed one (`{"kind":"standing_wave","holder":
 "string","length":"1.2 m","harmonics":[3]}`, `scene_drawing/standing.py`: the holder the words
 name, the one length they state, a closed pipe's odd harmonics; with no length stated, each
-harmonic on a typical 1 m string titled an illustration); and a concave mirror's image (the
+harmonic on a typical 1 m string titled an illustration, only when the words state no value
+at all; "open at one end" is a pipe closed at the other, and one closed at both ends draws
+nothing); and a concave mirror's image (the
 `concave_mirror` scene, below).
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°
@@ -873,7 +877,8 @@ own reading of the question (`scene_drawing/setup.py`), and the scene is drawn f
 values through the kind's own solver or the builder it draws with (`scene_drawing/kinds.py`):
 projectile, incline with friction, Atwood machine, 1-D collision, pendulum, orbit, refraction,
 lens, concave mirror and banked curve. A lens's or a mirror's scene is any reading of its image
-(where, how tall, how magnified), the reader's lens for a lens and its mirror for a mirror; an
+(where it is, how tall), the reader's lens for a lens and, for a mirror, any reading the
+concave-mirror words hold (an image's height is read with no mirror flag; the scene sets it); an
 object inside F gets the virtual image (`solvers/optics_virtual.py`): the rays spread from the
 lens or mirror and are traced back, dashed, to the upright image on the object's side of a lens
 or behind a mirror, a solve's picture too. A spring and a standing wave are not scenes: no

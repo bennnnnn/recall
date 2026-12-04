@@ -52,8 +52,9 @@ def described_scene(
 ) -> list[SimulationBlockSpec]:
     """The scene one ```draw block describes, drawn by its solver's builder; none when the
     block is no scene or does not check against ``texts`` (the problem first). ``asked``:
-    the message asks to see the picture, so a setup that asks for no quantity is read with
-    its scene's own question (``_kind_readings``)."""
+    the message asks to see the picture, so a setup the readers read as no scene of its kind
+    (it asks no quantity, or one they decline) is read with its scene's own question
+    (``_kind_readings``)."""
     try:
         data = json.loads(body)
     except ValueError:
@@ -214,8 +215,12 @@ def _claims_agree(
     if described.horizontal:
         return False
     if scene in ("lens", "concave_mirror"):
-        # A lens's image is the reader's lens, a mirror's its mirror.
-        return (params.get("mirror") == 1.0) == (scene == "concave_mirror")
+        # Never a diverging element, and never a mirror the reader read drawn as a lens. A
+        # mirror's image height is read with no mirror flag (review of #2782): its guard
+        # holds the words to one concave mirror, and its scene draws one itself.
+        if params.get("diverging") == 1.0:
+            return False
+        return scene == "concave_mirror" or params.get("mirror") != 1.0
     if scene == "incline":
         angle, mu = params.get("angle"), params.get("mu")
         if params.get("motion_sign", 1.0) != 1.0 or angle is None or mu is None:

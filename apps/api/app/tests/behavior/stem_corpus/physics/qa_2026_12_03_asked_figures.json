@@ -79,7 +79,6 @@
     "area": "qa_2026_12_03",
     "prompt": "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
     "expect": "explain",
-    "visual": "projectile_motion",
     "history": [
       ["user", "A stone is thrown horizontally at 12 m/s from the top of a 30 m cliff. How long is it in the air, how far from the base does it land, and how fast is it going when it lands?"],
       ["assistant", "**Answer (a)** 2.47 s\n\n**Answer (b)** 29.68 m\n\n**Answer (c)** 26.94 m/s"],
@@ -87,7 +86,7 @@
       ["assistant", "The stone leaves the cliff top moving horizontally at 12 m/s."]
     ],
     "figure": {"physics": [{"kind": "scene", "scene": "projectile", "values": {"speed": "25 m/s", "angle": "60°"}}]},
-    "note": "p-a#13: the figure read the cliff's 12 m/s and 30 m with the ball's values, and a value no part used drew nothing. R = 25² sin 120°/9.81 = 55.18 m, H = 23.89 m."
+    "note": "p-a#13: the earlier messages hold the cliff's 12 m/s and 30 m. An earlier problem is never left out of the picture (it may hold a condition the later lines leave unsaid, review of #2782), so this draws nothing: a refusal, never a wrong picture. R = 25² sin 120°/9.81 = 55.18 m, H = 23.89 m."
   },
   {
     "id": "qa1203-fig-pendulum-animate",

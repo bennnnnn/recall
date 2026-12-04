@@ -59,8 +59,10 @@ _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
-_CONCAVE_MIRROR = re.compile(r"\bconcave\s+mirrors?\b", re.IGNORECASE)
-_OTHER_OPTICS = re.compile(r"\b(?:lens(?:es)?|convex|plane|diverging)\b", re.IGNORECASE)
+_CONCAVE_MIRROR = re.compile(
+    r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
+)
+_OTHER_OPTICS = re.compile(r"\b(?:lens(?:es)?|convex|plane\s+mirrors?|diverging)\b", re.IGNORECASE)
 _RESTING = re.compile(r"\b(?:table|incline|slope|ramp|bench|surface)\b", re.IGNORECASE)
 _CIRCLE = re.compile(r"\b(?:circle|circular|conical|cone)\b", re.IGNORECASE)
 _MASSIVE_PULLEY = re.compile(r"\b(?:radius|dis[ck]|inertia|cylinder|wheel)\b", re.IGNORECASE)

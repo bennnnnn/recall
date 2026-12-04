@@ -49,8 +49,9 @@ def asked_setup_readings(text: str, question: str) -> list[PhysicsIntent]:
 
 
 def _states(sentence: str) -> bool:
-    """The sentence is part of the setup: it asks no question, and one that asks anything
-    states a value."""
-    if "?" in sentence or asks(sentence):
+    """The sentence is part of the setup: it asks for no quantity, and one that asks
+    anything states a value ("can you draw a projectile launched at 20 m/s at 30 degrees?"
+    is its whole setup; review of #2782)."""
+    if asks(sentence):
         return False
     return not has_ask(sentence) or bool(Stated.of(sentence).left)

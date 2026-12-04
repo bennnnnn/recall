@@ -202,17 +202,25 @@ def problem_fences(
     descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
 ) -> list[str]:
     """The pictures the read's blocks draw of the problem, held to the problem from its
-    oldest message on and then from each later one, the message last: the first window
-    whose values check. The messages a follow-up reads with (``chat.figure_turn``) may hold
-    another problem's values ("no i meant a new ball, 25 m/s at 60 degrees" after a stone
-    off a cliff; "animate the pendulum" after a quiz answer of 0.314 s), and a value no part
-    uses draws nothing, so the picture of the problem the message is about was never drawn
-    (STEM round, 2026-12-03). Each window still holds every value to one it states and every
-    value it states to the picture; an illustration with no values is drawn only of the
-    whole window, so a bare "draw it" never gets typical values over a problem's own."""
+    oldest message on, then past each earlier message that is no physics problem at all: the
+    first window whose values check. The messages a follow-up reads with
+    (``chat.figure_turn``) may hold a line with values that is no problem ("for the exercise
+    i got 0.314 s, option b" before "animate the pendulum"), and a value no part uses draws
+    nothing (STEM round, 2026-12-03). A message the readers read as a problem is never
+    passed: it may hold a condition the later lines leave unsaid ("On the Moon, a ball is
+    thrown ..." then "ok now with 25 m/s at 60 degrees. draw it"; review of #2782). Each
+    window still holds every value to one it states and every value it states to the picture;
+    an illustration with no values is drawn only of the whole window, so a bare "draw it"
+    never gets typical values over a problem's own."""
+    from app.modules.physics.bodies import SCHOOL_GRAVITY
+    from app.modules.physics.extractors.surface_gravity import detect_gravity
     from app.modules.physics.scene_drawing.build import physics_fences
+    from app.modules.physics.scene_drawing.setup import setup_readings
 
     for start in range(len(earlier) + 1):
+        passed = earlier[start - 1] if start else ""
+        if passed and (setup_readings(passed) or detect_gravity(passed) != SCHOOL_GRAVITY["earth"]):
+            break  # a problem, or a world, of its own: no later window may leave it out
         texts = [problem_text(question, earlier[start:]), question]
         fences = physics_fences(
             descriptions,

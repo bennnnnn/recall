@@ -24,14 +24,18 @@ def scene_fences(
     texts: Sequence[str],
     asked: bool = True,
     asked_to_see: bool | None = None,
+    *,
+    illustrate: bool = True,
 ) -> list[str]:
     """The pictures of the first described scene that checks against ``texts`` (the user's
     messages, the last first); none when none does. One setup, one scene: a question in
     parts gets one picture of what it is about. A motion's graphs, and the question's own
     arrows, only when their contracts were given (``asked``, review). ``asked_to_see``: the
-    student asked to see the picture (``asked`` when not given), the one case a setup that
-    asks no quantity is read with its scene's question (``describe._kind_readings``); a
-    teaching picture is drawn under the asked contracts but was never asked for."""
+    student asked to see the picture (``asked`` when not given), the one case a setup the
+    readers read as no scene of its kind (it asks no quantity, or one they decline) is read
+    with its scene's question (``describe._kind_readings``); a teaching picture is drawn
+    under the asked contracts but was never asked for. ``illustrate``: a picture with no
+    values may take typical ones (``physics_fences``)."""
     to_see = asked if asked_to_see is None else asked_to_see
     fences: list[str] = []
     # A question in parts is about what it sets out before its first part: the readers read
@@ -40,7 +44,7 @@ def scene_fences(
     setup = statement_before_parts(texts[0]) if texts else None
     readings = [list(texts), [setup, *texts]] if setup else [list(texts)]
     for body in descriptions:
-        drawn = (_setup_picture(body, read, asked, to_see) for read in readings)
+        drawn = (_setup_picture(body, read, asked, to_see, illustrate) for read in readings)
         specs = next((found for found in drawn if found), [])
         if specs and not fences:
             fences = [
@@ -57,7 +61,7 @@ def scene_fences(
 
 
 def _setup_picture(
-    body: str, texts: Sequence[str], asked: bool, asked_to_see: bool
+    body: str, texts: Sequence[str], asked: bool, asked_to_see: bool, illustrate: bool = True
 ) -> list[SimulationBlockSpec]:
     """The scene, apparatus, arrows, forces or bar one description draws of ``texts``."""
     specs = described_scene(body, texts, asked_to_see) or described_apparatus(
@@ -66,7 +70,7 @@ def _setup_picture(
     if not specs and asked:
         specs = described_vectors(body, texts) or described_wave(body, texts)
     if not specs and asked_to_see:
-        specs = described_standing(body, texts)
+        specs = described_standing(body, texts, illustrate=illustrate)
     # The forces on a body and a bar's moments come from the figure read alone
     # (``figure_read``), whose own check of the read is the server's reading.
     return specs or described_forces(body, texts) or described_beam(body, texts)
@@ -88,7 +92,10 @@ def physics_fences(
     ``illustrate``: a setup with no values may be drawn from typical ones."""
     scene_texts = [problem, *texts] if problem else list(texts)
     fields = field_fences(descriptions, texts) if asked else []
-    fences = [*fields, *scene_fences(descriptions, scene_texts, asked, asked_to_see)]
+    fences = [
+        *fields,
+        *scene_fences(descriptions, scene_texts, asked, asked_to_see, illustrate=illustrate),
+    ]
     # A picture the student asked to see of a setup the question gives no values for is
     # drawn from school defaults, titled an illustration (``illustration``).
     if fences or not illustrate or not (asked if asked_to_see is None else asked_to_see):

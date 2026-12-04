@@ -100,7 +100,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
     value the picture would show."""
     for body in descriptions:
         asked = _asked(body)
-        if asked is None or _states_values(texts):
+        if asked is None or states_values(texts):
             continue
         if asked.of == "circuit":
             words = " ".join(text or "" for text in texts)
@@ -145,7 +145,7 @@ def _asked(body: str) -> _Asked | None:
         return None
 
 
-def _states_values(texts: Sequence[str]) -> bool:
+def states_values(texts: Sequence[str]) -> bool:
     """A text states a value: any number but a lens's marked point ("between F and 2F") and a
     count of parts ("2 bulbs"), or bodies said to be alike ("equal masses"). The picture's
     defaults would contradict it ("A pendulum has a period of 3 s" is no 1 m pendulum swinging

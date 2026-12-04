@@ -19,10 +19,14 @@ from app.modules.physics.solvers.force_scenes import free_body_scene
 _FLOAT = r"(?:float(?:s|ing|ed)?|afloat)"
 # A body the water does not hold up alone: tied down, pushed or held under, or speeding up.
 _HELD = re.compile(
-    r"\b(?:string|rope|cable|chain|tied|anchored|pushed\s+(?:down|under)|"
+    r"\b(?:string|rope|cable|chain|tied|anchored|moored|towed|pulled|push(?:es|ed|ing)?|"
     r"held\s+(?:down|under)|accelerat\w*)\b",
     re.IGNORECASE,
 )
+# A body in air, not water: a balloon's upthrust is the air's (review of #2782).
+_IN_AIR = re.compile(r"\b(?:air|balloons?|helium|airships?|blimps?)\b", re.IGNORECASE)
+# Words that say it does not float: "it sinks", "does not float".
+_SINKS = re.compile(r"\bit\s+(?:sinks|sank)\b|\b(?:not|n't|never)\s+float\b", re.IGNORECASE)
 FLOATING_FORCES = frozenset({"weight", "upthrust"})
 
 
@@ -31,13 +35,16 @@ def _floats(question: str, body: str) -> bool:
     that sinks beside it is another body)."""
     name = rf"{re.escape(body.strip().lower())}(?:e?s)?"
     near = rf"\b{_FLOAT}\b(?:\W+\w+){{0,2}}?\W+{name}\b|\b{name}\b(?:\W+\w+){{0,3}}?\W+{_FLOAT}\b"
+    sinks = rf"\b{name}\b(?:\W+\w+){{0,3}}?\W+(?:sinks?|sank|sinking)\b"
+    if _SINKS.search(question) or re.search(sinks, question, re.IGNORECASE):
+        return False  # "Does the steel bolt float? No, it sinks."
     return re.search(near, question, re.IGNORECASE) is not None
 
 
 def floating_picture(question: str, body: str) -> SimulationBlockSpec | None:
     """The floating body's free-body diagram, the water's surface through it; None unless
     the words say this body floats and nothing else holds it."""
-    if not _floats(question, body) or _HELD.search(question) is not None:
+    if not _floats(question, body) or _HELD.search(question) or _IN_AIR.search(question):
         return None
     vectors = [
         SimulationVector(anchor=[0.0, 0.0], dx=0.0, dy=1.0, label="U", body=0),
