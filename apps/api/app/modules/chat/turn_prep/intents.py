@@ -120,6 +120,9 @@ def _continues_solve(
 
 # A letter standing alone: an unknown ("2x", "x squared"), not a word's.
 _LONE_LETTER = re.compile(r"(?<![A-Za-z'\u2019])[A-Za-z](?![A-Za-z'\u2019])")
+# An expression of a letter with no "=" ("the roots of x^2 - 5x + 6"): a power of it or a
+# number before it.
+_EXPRESSION = re.compile(r"(?<![A-Za-z])[A-Za-z]\s*(?:\^|²|³)|\d\s*[A-Za-z](?![A-Za-z])")
 # The article and the pronoun, which are words.
 _WORD_LETTERS = frozenset({"a", "A", "I"})
 _RELATION = re.compile(r"[=<>≤≥]")
@@ -131,7 +134,7 @@ def _asks_of_its_unknowns(body: str, last: str, joined: str) -> bool:
     root is larger?" are one problem each, which the solve's card does not answer. Cut apart, the
     solve's x = 3 was the checked card and the asked 9 sat below it unchecked (live,
     2026-12-03)."""
-    if not _RELATION.search(last) or _RELATION.search(body):
+    if not (_RELATION.search(last) or _EXPRESSION.search(last)) or _RELATION.search(body):
         return False
     unknowns = set(_LONE_LETTER.findall(last)) - _WORD_LETTERS
     return bool(unknowns) and asks_more_than_the_unknowns(f"{last}{joined}{body}", unknowns)
@@ -163,6 +166,14 @@ def _keeps_cut(
     thing after what they want ("… What will my monthly payment be?"). An order about the answer ("Give your
         answer in m/s") asks nothing: it is the question's before it (``answer_form``)."""
     if orders_the_answer(request_body(clause.text)):
+        return False
+    # "Solve 2x+1=7. Also, what is x squared?": a question of the equation's solution is
+    # that problem's, whatever cut stands before it (review of #2816).
+    if (
+        last_kind == "solve"
+        and kind == "ask"
+        and _asks_of_its_unknowns(request_body(clause.text), last.text, ". ")
+    ):
         return False
     if clause.cut == Cut.STRONG:
         return True

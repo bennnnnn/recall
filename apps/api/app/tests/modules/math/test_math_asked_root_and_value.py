@@ -138,6 +138,10 @@ def test_more_asked_of_the_unknown_than_its_value(text: str, asks: bool) -> None
 
 def test_a_question_about_the_unknown_is_one_problem_with_its_equation() -> None:
     assert not plan_turn("Solve 2x+1=7. What is x squared?").multi
+    # Review of #2816: an "Also," cut, and a solve written with no "=".
+    assert not plan_turn("Solve 2x+1=7. Also, what is x squared?").multi
+    assert not plan_turn("Solve 2x+1=7. Also find x squared.").multi
+    assert not plan_turn("Find the roots of x^2 - 5x + 6. Which root is larger?").multi
     assert not plan_turn("Solve x^2-5x+6=0. Which root is larger?").multi
     assert plan_turn("Solve 3x = 12. Also, what's the capital of France?").multi
 
