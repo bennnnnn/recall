@@ -165,6 +165,10 @@ def followed_for_questions(ctx: StreamContext) -> Followed | None:
     follow = kept_for_turn(_KEPT)
     if not isinstance(follow, FollowUp):
         follow = _read_by_now(ctx.user_message_content or "")
+    if follow is not None and follow.kind == "solve" and _stands_alone(ctx):
+        # The note dropped it: the questions follow no earlier problem either (review of
+        # #2799).
+        follow = None
     problem = follow.problem if follow is not None else None
     if problem is None and not _stands_alone(ctx):
         return None

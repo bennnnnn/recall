@@ -358,3 +358,7 @@ async def test_a_solve_pick_is_noted_unless_the_line_stands_alone(
         before = list(ctx.prompt_messages)
         await note_the_follow_up(ctx, isolated_settings(), asyncio.get_running_loop().time() + 1.0)
     assert (ctx.prompt_messages != before) is noted
+    # The questions under the reply follow what the note follows.
+    followed = followed_for_questions(ctx)
+    assert followed is not None
+    assert (followed.problem == _TICKETS) is noted
