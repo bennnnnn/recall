@@ -319,7 +319,10 @@ _TICKETS_REPLY = "**Answer** a = 20, c = 20"
 
 
 def _ticket_turn(content: str, follow: str) -> StreamContext:
-    ctx = _turn(content, TurnDecision(live=False, think=False, subject="maths", follow=follow))
+    read = TurnDecision.model_validate(
+        {"live": False, "think": False, "subject": "maths", "follow": follow}
+    )
+    ctx = _turn(content, read)
     ctx.prompt_messages[1:3] = [
         {"role": "user", "content": _TICKETS},
         {"role": "assistant", "content": _TICKETS_REPLY},
