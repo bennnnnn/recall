@@ -56,6 +56,10 @@ _LESSON = (
     "equal parts.\n\nWhich is bigger, 1/2 or 1/3?"
 )
 _SETTINGS = isolated_settings()
+KIRCHHOFF = (
+    "Kirchhoff: three branches join A and B. Left: a 10 V battery and 2 Ω; middle: 5 Ω; "
+    "right: a 5 V battery and 3 Ω. Find the current in each branch."
+)
 RUNNERS = (
     "Four runners each ran 100 m in 12 s, 13 s, 14 s and 15 s. Calculate their speeds, chart "
     "them, find the fastest and slowest, and say what you conclude about speed and time."
@@ -227,7 +231,7 @@ async def test_a_recovering_model_is_tried_again_by_the_read_s_lane(
 
 
 def test_with_no_read_the_word_rules_decide() -> None:
-    # The word rules give this word problem no thinking: the case the read fixes.
+    # The word rules give an easy problem in parts no thinking, as the read now does.
     assert thinking_level(RUNNERS) == "off"
     assert thinking_level("```python\nprint(1)\n```\nwhy does this fail?") == "hard"
 
@@ -472,8 +476,9 @@ async def test_a_digit_that_is_no_value_gets_no_worked_layout(content: str) -> N
 
 @pytest.mark.asyncio
 async def test_a_hard_stem_problem_still_thinks() -> None:
-    """The four runners' speeds (2026-11-09): the read calls it hard, and it thinks."""
-    ctx = _turn(RUNNERS, _read("physics", True, True))
+    """Kirchhoff round two loops: the read calls it hard, and it thinks. An easy textbook
+    problem in parts (the four runners) no longer does (owner, 2026-12-03)."""
+    ctx = _turn(KIRCHHOFF, _read("physics", True, True))
     await decide_from_the_read(ctx, _SETTINGS)
     assert (ctx.model, ctx.thinking) == (ROUTING.math, "hard")
 

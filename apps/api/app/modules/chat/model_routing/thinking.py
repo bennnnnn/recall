@@ -8,8 +8,8 @@ catalog turns each level into a value the model supports.
 
 How hard a question is, is the turn's read's answer (``chat.decision.turn_decision``'s effort)
 when it answers in time (``chat.decision.decided_turn``): the word rules (a length, a code fence,
-trigger words, the subject lanes) gave a four-part word problem about four runners' speeds
-no thinking (2026-11-09). With no answer, they still decide, here.
+trigger words, the subject lanes) are a rough fallback (2026-11-09), and an easy textbook problem
+thinks no more whatever its parts (owner, 2026-12-03). With no answer, they still decide, here.
 """
 
 from __future__ import annotations

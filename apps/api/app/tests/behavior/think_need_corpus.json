@@ -110,7 +110,7 @@
   {"id": "hold-think-08", "area": "holdout", "holdout": true, "think": true, "prompt": "Explain why 0.1 + 0.2 != 0.3 in most programming languages and how to compare such numbers safely."},
   {"id": "hold-think-09", "area": "holdout", "holdout": true, "think": true, "prompt": "You have 8 coins and one is heavier. With a balance, how do you find it in two weighings?"},
   {"id": "hold-think-10", "area": "holdout", "holdout": true, "think": true, "prompt": "Compare solar panels and a heat pump as a first green upgrade for a cold-climate house."},
-  {"id": "hold-think-11", "area": "holdout", "holdout": true, "think": false, "prompt": "A projectile is launched at 25 m/s at 40 degrees. Find its range, its maximum height and its time of flight."},
+  {"id": "hold-think-11", "area": "physics textbook", "think": false, "prompt": "A projectile is launched at 25 m/s at 40 degrees. Find its range, its maximum height and its time of flight."},
   {"id": "hold-think-12", "area": "holdout", "holdout": true, "think": true, "prompt": "Résous ce problème : un robinet remplit une baignoire en 10 minutes, un autre en 15. Ensemble, combien de temps ? Explique."},
   {"id": "hold-plain-01", "area": "holdout", "holdout": true, "think": false, "prompt": "what's the tallest mountain in Africa?"},
   {"id": "hold-plain-02", "area": "holdout", "holdout": true, "think": false, "prompt": "good night!"},

@@ -6,9 +6,10 @@ an OpenRouter key in the environment, and nothing else (no database).
     python -m app.tests.behavior.think_need_eval rules
     python -m app.tests.behavior.think_need_eval read --runs 3
 
-Every turn of ``think_need_corpus.json`` is labelled ``think`` (several dependent steps or
-parts, a word problem to set up, a proof, a trade-off, code to write or debug, a logic
-puzzle) or not (chat, simple facts, how-to, writing, a one-step calculation, a line the
+Every turn of ``think_need_corpus.json`` is labelled ``think`` (laws that feed each other,
+equations solved together, a word problem to set up, a proof, a trade-off, code to write or
+debug, a logic puzzle) or not (an easy textbook problem however many parts it has, owner
+2026-12-03; chat, simple facts, how-to, writing, a one-step calculation, a line the
 server's solver checks). ``rules`` asks the word rules the turn falls back on
 (``thinking_level`` with no read); ``read`` asks the turn's read (``chat.decision.turn_decision``,
 its ``think``). Each prints recall on the think set, false thinking on the rest (and the
