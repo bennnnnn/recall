@@ -267,41 +267,26 @@ def _rewrite_latex_braced_scripts(s: str) -> str:
 
 
 def _starts_bare_argument(char: str) -> bool:
-    """``char`` opens an argument written without brackets: a number or a letter."""
-    return char.isascii() and char.isalnum()
+    """``char`` opens an argument written without brackets: a letter."""
+    return char.isascii() and char.isalpha()
 
 
 # A bare argument ends, outside brackets, at one of these, as "ln x" ends: "ln x/2" is ln(x)/2.
-# A bare argument ends at one of these, outside brackets ("log_2 8 * 3" is 3 log_2 8).
-_ENDS_BARE_ARGUMENT = frozenset("+-=<>,;/*≤≥≠!")
+# What may follow a bare argument: the end, an operator or a closing bracket.
+_AFTER_BARE_ARGUMENT = frozenset("+-=<>,;/)")
 
 
 def _bare_argument_end(s: str, start: int) -> int | None:
-    """Where the bare argument from ``start`` ends: one unspaced run ("x", "2x", "x^2",
-    "x^-1", "8"), ended by an operator, a closing bracket or the end. None when anything
-    else follows it ("log_2 x dx", "log_2 x e^x", "log_2 x log_2 4") or a bracket opens in
-    it that no power takes ("log_2 x(x+1)"): SymPy reads no ``ln`` of those either, and the
-    text is left to decline (review of #2805)."""
-    depth, index = 0, start
-    while index < len(s):
-        char, previous = s[index], s[index - 1]
-        if char == "(":
-            if previous not in "^*":
-                return None
-            depth += 1
-        elif char == ")":
-            if depth == 0:
-                break
-            depth -= 1
-        elif depth == 0 and (char.isspace() or char in _ENDS_BARE_ARGUMENT):
-            power = char == "*" and "*" in (previous, s[index + 1 : index + 2])
-            if not (power or (char in "+-" and previous == "^")):
-                break
-        index += 1
-    rest = s[index:].lstrip()
-    if rest and rest[0] not in _ENDS_BARE_ARGUMENT and rest[0] != ")":
+    """Where the bare argument from ``start`` ends: it is one letter ("log_2 x"), followed
+    by the end, an operator or a closing bracket. Anything longer ("log_2 8!", "log_10
+    1e-3", "log_2 x dx", "log_2 x^2") is None and declines as on main: each wider reading a
+    review found a wrong checked answer in (review of #2805, round 4)."""
+    if not (s[start].isascii() and s[start].isalpha()):
         return None
-    return index
+    rest = s[start + 1 :].lstrip()
+    if rest and rest[0] not in _AFTER_BARE_ARGUMENT:
+        return None
+    return start + 1
 
 
 def _rewrite_log_bases_once(s: str) -> str:
@@ -335,9 +320,9 @@ def _rewrite_log_bases_once(s: str) -> str:
             _bare_argument_end(s, paren) if paren < n and _starts_bare_argument(s[paren]) else None
         )
         if bare is not None:
-            # "log_2 x" takes its argument as "ln x" does ("log_2 x^2" is log(x^2)/log(2)),
-            # closed here into one quotient, so "1/log_2 x" divides by all of it. "y = log₂ x"
-            # was no curve, and a plot of it and 2^x drew only 2^x (stem-math-a#92).
+            # "log_2 x": one letter, closed here into one quotient, so "1/log_2 x" divides by
+            # all of it. "y = log₂ x" was no curve, and a plot of it and 2^x drew only 2^x
+            # (stem-math-a#92).
             out.append(f"(ln({s[paren:bare]})/ln({s[base_start:base_end]}))")
             i = bare
             continue
