@@ -309,3 +309,30 @@ async def test_a_lesson_step_reads_the_reply_its_own_way() -> None:
 def test_a_reply_whose_question_was_not_shown_is_no_problem() -> None:
     follow = follow_up_from(PosedPick(kind="explain", message=1), [("assistant", _WATER_REPLY)])
     assert follow is not None and follow.problem is None
+
+
+_TICKETS = (
+    "ok whatever. A school play sold 40 tickets for $380. Adult tickets are $12 and child "
+    "tickets are $7. How many of each were sold?"
+)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("line", "kept"),
+    [
+        # stem-math-a#24 (2026-12-03): a new problem was told it followed the tickets, and
+        # the reply worked the tickets again.
+        ("Graph y = 2x - 1 and y = -x + 5 and find where they meet", False),
+        # A line that only points back keeps the problem it follows.
+        ("ok solve it step by step", True),
+    ],
+)
+async def test_a_line_with_its_own_problem_follows_no_earlier_one(line: str, kept: bool) -> None:
+    readings.begin_turn()
+    pairs = [("user", _TICKETS), ("assistant", "**Answer** a = 20, c = 20")]
+    pick = PosedPick(kind="solve", message=1)
+    with patch.object(posed_read, "pick_posed", AsyncMock(return_value=pick)):
+        start_posed_read(Settings(), line, _rows(pairs))
+        follow = await follow_up_for_turn(line, seconds=1.0)
+    assert (follow is not None) is kept
