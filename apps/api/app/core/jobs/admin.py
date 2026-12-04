@@ -20,6 +20,7 @@ from app.core.jobs.queue import (
     hard_maxlen,
     next_stream_id,
 )
+from app.core.redis import redis_failure_level
 
 logger = logging.getLogger("app.core.jobs")
 
@@ -81,8 +82,10 @@ async def _move_to_dlq(
             maxlen=_DLQ_MAXLEN,
             approximate=True,
         )
-    except Exception:
-        logger.debug("Failed to write job to DLQ id=%s", entry_id, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc), "Failed to write job to DLQ id=%s", entry_id, exc_info=True
+        )
         sentry.report_exception("dlq_write_failed")
 
 
@@ -197,16 +200,20 @@ async def report_queue_metrics(redis: Redis) -> QueueMetrics | None:
     try:
         if not await redis.set(_METRICS_LOCK_KEY, "1", ex=_METRICS_INTERVAL_S - 5, nx=True):
             return None
-    except Exception:
-        logger.debug("jobs metrics lock unavailable; reporting anyway", exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc),
+            "jobs metrics lock unavailable; reporting anyway",
+            exc_info=True,
+        )
     metrics = await collect_queue_metrics(redis)
     growth = 0
     if metrics["dlq_depth"] is not None:
         try:
             growth = await _dlq_growth(redis, metrics["dlq_depth"])
             await _trim_old_dead_letters(redis)
-        except Exception:
-            logger.debug("DLQ growth read failed", exc_info=True)
+        except Exception as exc:
+            logger.log(redis_failure_level(exc), "DLQ growth read failed", exc_info=True)
     sentry.report_breadcrumb(
         "jobs.queue",
         f"queue metrics: dlq={metrics['dlq_depth']} pending={metrics['pending_entries']} "
@@ -368,8 +375,8 @@ async def replay_safe_dlq_entries(
     try:
         if not await redis.set(_AUTO_REPLAY_LOCK_KEY, "1", ex=_AUTO_REPLAY_INTERVAL_S, nx=True):
             return 0
-    except Exception:
-        logger.debug("DLQ auto-replay lock unavailable", exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "DLQ auto-replay lock unavailable", exc_info=True)
         return 0
     cutoff_ms = int(((now if now is not None else time.time()) - _AUTO_REPLAY_MIN_AGE_S) * 1000)
     replayed = 0

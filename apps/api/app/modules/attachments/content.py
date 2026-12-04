@@ -14,7 +14,7 @@ from app.core.config import Settings
 from app.core.document_executor import run_document
 from app.core.sympy_executor import WorkerBusyError
 from app.exceptions import AttachmentValidationError
-from app.gateways.storage_gateway import StorageGateway
+from app.gateways.storage_gateway import StorageGateway, StorageUnavailableError
 from app.modules.attachments.content_types import (
     EXTRACTABLE_CONTENT_TYPES,
     bytes_match_claimed,
@@ -215,7 +215,7 @@ async def purge_invalid_upload(
         return False
     try:
         await gateway.delete_bytes(storage_key)
-    except Exception:
+    except (StorageUnavailableError, OSError):
         from app.modules.attachments.lifecycle import enqueue_failed_storage_deletes
 
         await enqueue_failed_storage_deletes([storage_key])

@@ -35,6 +35,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 
 from app.core.log_text import log_safe
+from app.core.redis import REDIS_FAILURES
 from app.exceptions import ChatBusyError, RedisUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -121,7 +122,7 @@ async def mark_pending_finalize(redis: Redis, chat_id: UUID) -> None:
     """Publish a cross-process "finalize in flight" marker for ``chat_id``."""
     try:
         await redis.set(_marker_key(chat_id), "1", ex=_FINALIZE_MARKER_TTL_SECONDS)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Failed to mark pending finalize chat_id=%s", chat_id, exc_info=True)
 
 
@@ -129,7 +130,7 @@ async def clear_pending_finalize(redis: Redis, chat_id: UUID) -> None:
     """Clear the cross-process finalize marker after commit attempt finishes."""
     try:
         await redis.delete(_marker_key(chat_id))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Failed to clear pending finalize chat_id=%s", chat_id, exc_info=True)
 
 

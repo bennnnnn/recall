@@ -506,3 +506,19 @@ async def test_fetch_link_preview_reads_a_gzip_page():
     ):
         preview = await fetch_link_preview("https://example.org/page")
     assert preview["title"] == "Gzip Title"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cached", ["not json", "[1]", '"a string"'])
+async def test_an_unreadable_cached_preview_is_fetched_again(fake_redis, cached: str):
+    from app.core.config import Settings
+    from app.modules.link_preview.service import _preview_cache_key, fetch_link_preview_cached
+
+    url = "https://example.com/page"
+    await fake_redis.set(_preview_cache_key(url), cached)
+    with _fetch_safely_patch(_mock_response(text=_OG_HTML)) as fetch_mock:
+        result = await fetch_link_preview_cached(
+            Settings(link_preview_cache_ttl=3600), fake_redis, url, user_id=uuid4()
+        )
+    assert result["title"] == "OG Title"
+    assert fetch_mock.await_count == 1

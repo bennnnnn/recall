@@ -14,9 +14,10 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 from uuid import UUID
 
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
 from app.modules.conversation import history as chat_history
 from app.modules.memory.grounding import SourceLine
 from app.modules.memory.text import memory_extract_user_text
@@ -250,7 +251,7 @@ async def expand_memory_extract_transcript(
             newer_than=newer_than,
             limit=_MEMORY_EXTRACT_BACKLOG,
         )
-    except Exception:
+    except (SQLAlchemyError, OSError):
         logger.debug("memory extract backlog list failed chat_id=%s", chat_id, exc_info=True)
         return _fallback_lines(fallback_transcript)
 
@@ -290,7 +291,7 @@ async def _messages_before(
         return await chat_history.messages_before(
             session, chat_id, rows[-1], limit=context + 2 * (len(rows) - 1)
         )
-    except Exception:
+    except (SQLAlchemyError, OSError):
         logger.debug("memory extract context read failed chat_id=%s", chat_id, exc_info=True)
         return []
 
@@ -319,7 +320,7 @@ async def _read_cursor(user_id: UUID, chat_id: UUID) -> tuple[datetime | None, U
         if isinstance(raw, bytes):
             raw = raw.decode()
         return parse_extract_cursor(raw if isinstance(raw, str) else None)
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("memory extract cursor read failed chat_id=%s", chat_id, exc_info=True)
         return None, None
 
@@ -331,7 +332,7 @@ async def stamp_extract_cursor(user_id: UUID, chat_id: UUID, cursor: str) -> Non
             cursor,
             ex=_CURSOR_TTL_SECONDS,
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("memory extract cursor write failed chat_id=%s", chat_id, exc_info=True)
 
 
@@ -348,7 +349,7 @@ async def note_failed_extract_pass(user_id: UUID, chat_id: UUID) -> bool:
         if failures < FAILED_PASS_LIMIT:
             return False
         await redis.delete(key)
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         # Without Redis the cursor cannot be kept either, so nothing is held back.
         logger.debug("memory extract failure count failed chat_id=%s", chat_id, exc_info=True)
     return True
@@ -357,5 +358,5 @@ async def note_failed_extract_pass(user_id: UUID, chat_id: UUID) -> bool:
 async def clear_failed_extract_passes(user_id: UUID, chat_id: UUID) -> None:
     try:
         await get_redis_client().delete(_failed_pass_key(user_id, chat_id))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("memory extract failure reset failed chat_id=%s", chat_id, exc_info=True)

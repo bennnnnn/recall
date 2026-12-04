@@ -1,8 +1,25 @@
+import logging
 from functools import lru_cache
 
 import redis.asyncio as redis
+from redis.exceptions import RedisError
 
 from app.core.config import get_settings
+from app.exceptions import RedisUnavailableError
+
+# What a Redis call raises when Redis failed rather than the code calling it: its own
+# errors, a dropped or refused socket, a timeout, and the fail-closed signal a quota or
+# spend read raises in their place. A cache, lock or marker that fails open catches
+# these, so a programming error (a TypeError, an AttributeError) still surfaces.
+REDIS_FAILURES: tuple[type[Exception], ...] = (
+    RedisError,
+    OSError,
+    TimeoutError,
+    RedisUnavailableError,
+)
+# The same, for a read that also decodes what it found (``json.loads``, ``int()``,
+# ``bytes.decode``): a value that will not decode is a miss too.
+REDIS_OR_DECODE_FAILURES: tuple[type[Exception], ...] = (*REDIS_FAILURES, ValueError)
 
 # Request-path commands should fail fast. The jobs consumer uses a longer
 # socket_timeout so XREADGROUP BLOCK (5s) does not race the socket deadline.
@@ -50,3 +67,9 @@ def get_redis_client() -> redis.Redis:
 def get_jobs_redis_client() -> redis.Redis:
     """Redis client for the jobs worker loop (long-poll XREADGROUP)."""
     return _connect(_JOBS_SOCKET_TIMEOUT_S, get_settings().redis_jobs_max_connections)
+
+
+def redis_failure_level(exc: BaseException) -> int:
+    """The level a guard that must never raise logs ``exc`` at: DEBUG for a Redis outage,
+    which repeats on every call while it lasts, WARNING for anything else, which is a bug."""
+    return logging.DEBUG if isinstance(exc, REDIS_FAILURES) else logging.WARNING

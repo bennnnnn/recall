@@ -11,6 +11,7 @@ from typing import Any, get_args
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.gateways.litellm_gateway import _call_kwargs
 from app.gateways.stream_tool_calls import ToolOffer
@@ -29,9 +30,16 @@ def no_decider(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(decider_read, "decide_turn", AsyncMock(return_value=None))
 
 
+class _NoRedis:
+    """A Redis client whose every command fails as an unreachable Redis does."""
+
+    def __getattr__(self, name: str) -> Any:
+        raise RedisConnectionError("no Redis in these tests")
+
+
 @pytest.fixture(autouse=True)
 def under_the_spend_cap(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("app.core.redis.get_redis_client", lambda: object())
+    monkeypatch.setattr("app.core.redis.get_redis_client", _NoRedis)
     monkeypatch.setattr("app.services.quota.global_spend_exceeded", AsyncMock(return_value=False))
 
 

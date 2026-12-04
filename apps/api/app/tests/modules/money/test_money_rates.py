@@ -302,3 +302,10 @@ async def test_current_average_searches_on_the_budget_it_is_given(monkeypatch, f
         budget=budget,  # type: ignore[arg-type]
     )
     assert given == [budget]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("cached", ["not json", "{}", "[1]", '{"value": "x"}', "null"])
+async def test_an_unreadable_cached_rate_is_a_miss(fake_redis, cached: str) -> None:
+    await fake_redis.set("money:average:v2:test", cached)
+    assert await rates._cached(fake_redis, "money:average:v2:test") is None

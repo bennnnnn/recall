@@ -23,7 +23,7 @@ from sqlalchemy import exists, select, update
 from app.core import jobs, user_cache
 from app.core.config import Settings
 from app.core.db import SessionLocal
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
 from app.models.orm import Chat, Message, User
 from app.modules.memory.extraction_workflow import extract_history_chat
 from app.modules.memory.switch import memory_switch_on
@@ -76,7 +76,7 @@ async def request_history_scan(redis: Redis, user: User) -> bool:
         logger.warning("memory history scan enqueue failed user_id=%s", user.id, exc_info=True)
         try:
             await redis.delete(key)
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("memory history scan unqueue failed user_id=%s", user.id, exc_info=True)
         return False
     return True
@@ -109,7 +109,7 @@ async def _chats_read(redis: Redis, user_id: UUID) -> set[str]:
     try:
         members = await redis.smembers(_read_chats_key(user_id))
         return {m.decode() if isinstance(m, bytes) else m for m in members}
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("memory history scan state read failed user_id=%s", user_id, exc_info=True)
         return set()
 
@@ -122,7 +122,7 @@ async def _note_chat_read(redis: Redis, user_id: UUID, chat_id: UUID) -> None:
             pipe.sadd(key, str(chat_id))
             pipe.expire(key, _STATE_TTL_SECONDS)
             await pipe.execute()
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("memory history scan state write failed user_id=%s", user_id, exc_info=True)
 
 
@@ -137,7 +137,7 @@ async def _retry_later(redis: Redis, user_id: UUID) -> bool:
         if passes >= _PASS_LIMIT:
             return False
         await redis.set(_queued_key(user_id), _RETRY_STATE, ex=_RETRY_AFTER_SECONDS)
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         # Without Redis a later pass could not skip the chats already read.
         logger.debug("memory history scan retry failed user_id=%s", user_id, exc_info=True)
         return False
@@ -149,7 +149,7 @@ async def _clear_state(redis: Redis, user_id: UUID) -> None:
         await redis.delete(
             _queued_key(user_id), _read_chats_key(user_id), _missed_passes_key(user_id)
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("memory history scan state clear failed user_id=%s", user_id, exc_info=True)
 
 

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import jobs
+from app.core.redis import REDIS_FAILURES
 from app.models.orm import Chat, Memory, User
 from app.modules.memory import consolidation
 from app.modules.memory import repository as memories_repo
@@ -104,5 +105,5 @@ async def maybe_request_consolidation(
             memories,
             skip_if_already_queued=True,
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Failed to enqueue memory consolidation", exc_info=True)

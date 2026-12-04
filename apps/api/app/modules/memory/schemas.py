@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal, Self, get_args
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationError, model_validator
 
 from app.models.schemas.common import (
     MemoryOpKind,
@@ -221,7 +221,8 @@ class MemoryFactUpdateResult(BaseModel):
                 continue
             try:
                 valid.append(MemoryFactOp.model_validate(item))
-            except Exception:
+            # The model writes these ops: a date past the calendar overflows in a validator.
+            except (ValidationError, TypeError, ArithmeticError):
                 _logger.debug("Skipping invalid memory fact op", exc_info=True)
         raw_reply = data.get("reply")
         reply = raw_reply.strip()[:MEMORY_REPLY_MAX_LENGTH] if isinstance(raw_reply, str) else ""

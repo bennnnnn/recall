@@ -6,7 +6,7 @@ from calendar import monthrange
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal, TypeGuard
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.modules.todos.due_day import start_of_day
 from app.modules.todos.subtasks import unchecked
@@ -27,7 +27,7 @@ def is_recurrence_rule(value: object) -> TypeGuard[RecurrenceRule]:
 def _zone(tz_name: str | None) -> ZoneInfo:
     try:
         return ZoneInfo(tz_name or "UTC")
-    except Exception:
+    except (ZoneInfoNotFoundError, ValueError):
         return ZoneInfo("UTC")
 
 
