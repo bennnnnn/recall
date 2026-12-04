@@ -1301,7 +1301,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
 - ✅ **Subscriptions (RevenueCat)** — mobile purchase flow via lazy-loaded `react-native-purchases`
   (dev/production builds only; skipped in Expo Go). One entitlement (`pro`) that the monthly
   and the yearly product both grant; the offering's standard `$rc_monthly` / `$rc_annual`
-  packages. Restore purchases supported.
+  packages. Restore purchases supported. Settings → Manage subscription (Pro) opens RevenueCat's
+  Customer Center (`react-native-purchases-ui`), else the store's subscriptions page.
   RevenueCat is configured once per signed-in user (an account switch is a `logIn`).
 - ✅ **Backend entitlement** — every event that can change access re-reads the subscriber
   over REST (EXPIRATION, refunds, TEMPORARY_ENTITLEMENT_GRANT, REFUND_REVERSED included); a

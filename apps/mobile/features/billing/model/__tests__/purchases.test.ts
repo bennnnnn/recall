@@ -57,6 +57,12 @@ jest.mock("react-native-purchases", () => {
   return { ...api, default: api };
 });
 
+const mockPresentCustomerCenter = jest.fn(async () => {});
+jest.mock("react-native-purchases-ui", () => {
+  const ui = { presentCustomerCenter: () => mockPresentCustomerCenter() };
+  return { ...ui, default: ui };
+});
+
 import {
   configurePurchases,
   currentStoreTrial,
@@ -65,6 +71,7 @@ import {
   isPurchaseCancelled,
   isStoreReady,
   planFromCustomerInfo,
+  presentCustomerCenter,
   purchasePlanPackage,
   recheckPendingPurchase,
   registerPlanChangeListener,
@@ -485,5 +492,20 @@ describe("subscriptionManagementUrl", () => {
   ])("leaves the platform's page to the caller when the store %s", async (_case, managementURL) => {
     purchasesMod.default.getCustomerInfo.mockResolvedValueOnce({ entitlements: { active: {} }, managementURL });
     await expect(subscriptionManagementUrl()).resolves.toBeNull();
+  });
+});
+
+describe("presentCustomerCenter", () => {
+  it("opens RevenueCat's Customer Center", async () => {
+    mockPresentCustomerCenter.mockClear();
+    await expect(presentCustomerCenter()).resolves.toBe(true);
+    expect(mockPresentCustomerCenter).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the store's page to the caller when it fails, and reports it", async () => {
+    const failure = new Error("customer center unavailable");
+    mockPresentCustomerCenter.mockRejectedValueOnce(failure);
+    await expect(presentCustomerCenter()).resolves.toBe(false);
+    expect(reportFailure).toHaveBeenCalledWith("store", failure);
   });
 });
