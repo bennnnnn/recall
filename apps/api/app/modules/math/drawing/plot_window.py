@@ -20,6 +20,7 @@ from sympy import oo
 from app.modules.math.drawing.curve_features import turning_points, zeros
 from app.modules.math.drawing.plot_pieces import Span, end_value
 from app.modules.math.drawing.plot_scene import DrawnCurve, DrawnLine, Scene
+from app.modules.math.drawing.real_curve import RealFunction
 
 _PAD = 0.12
 # Room beside a vertical asymptote and along a horizontal or oblique one, as a share of the span.
@@ -149,7 +150,7 @@ def _x_window(scene: Scene, places: list[tuple[float, float]]) -> tuple[float, f
             for piece in curve.shape.spans:
                 ends = [float(end) for end in (piece.low, piece.high) if end not in (-oo, oo)]
                 x_lo, x_hi = min([x_lo, *ends]), max([x_hi, *ends])
-    x_lo, x_hi = _with_axis(x_lo, x_hi)
+    x_lo, x_hi = _about_its_turn(scene, *_with_axis(x_lo, x_hi))
     span = max(x_hi - x_lo, 1.0)
     # Never past where breaks were looked for: tan x's asymptotes were found to ±10 and the
     # window ran to ±15.6, poles drawn with no asymptote beside them.
@@ -174,6 +175,35 @@ def _x_window(scene: Scene, places: list[tuple[float, float]]) -> tuple[float, f
     if any(line.role == "asymptote" and line.vertical is not None for line in scene.marks):
         x_lo, x_hi = max(x_lo, far_lo), min(x_hi, far_hi)
     return x_lo, x_hi
+
+
+def _about_its_turn(scene: Scene, x_lo: float, x_hi: float) -> tuple[float, float]:
+    """A lone curve the same either side of its one turn is shown so, the turn in the middle:
+    y = x² - 4x + 3's places (its y-intercept, roots and vertex) lie in [0, 3], and its
+    window showed the left arm to y = 4.6 and the right to 0.9 (stem-math-a#34, #65). A
+    picture of an interval shows that interval as it is."""
+    curves = list(scene.curves.values())
+    if len(curves) != 1 or scene.regions or curves[0].stated_domain:
+        return x_lo, x_hi
+    curve = curves[0]
+    if curve.sideways is not None or curve.whole is None or len(curve.turns) != 1:
+        return x_lo, x_hi
+    turn = float(curve.turns[0].x)
+    reach = max(turn - x_lo, x_hi - turn)
+    if not x_lo <= turn <= x_hi or not _mirrored(curve.whole, turn, reach):
+        return x_lo, x_hi
+    return turn - reach, turn + reach
+
+
+def _mirrored(fn: RealFunction, turn: float, reach: float) -> bool:
+    """``fn`` takes the same value either side of ``turn``, out to ``reach``."""
+    steps = np.linspace(reach / 8, reach, 8)
+    left, right = fn.values(turn - steps), fn.values(turn + steps)
+    scale = max(1.0, float(np.nanmax(np.abs(np.concatenate([left, right])), initial=0.0)))
+    with np.errstate(invalid="ignore"):
+        return bool(np.all(np.isfinite(left) & np.isfinite(right))) and bool(
+            np.all(np.abs(left - right) <= 1e-6 * scale)
+        )
 
 
 def _widened(scene: Scene, x_lo: float, x_hi: float) -> tuple[float, float]:
