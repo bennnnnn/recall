@@ -7,6 +7,7 @@ import time
 from datetime import UTC, datetime
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.background.periodic import (
     CycleLock,
@@ -103,7 +104,7 @@ async def _send_and_mark(
             try:
                 await push_repo.delete_by_token(session, expo_token)
                 logger.info("Pruned invalid push token=%s", expo_token[:20])
-            except Exception:
+            except (SQLAlchemyError, OSError):
                 logger.debug("Failed to prune push token", exc_info=True)
         if result.receipt_tickets:
             await push_notifications.enqueue_push_receipts(redis, result.receipt_tickets)

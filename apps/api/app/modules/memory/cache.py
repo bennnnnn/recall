@@ -16,7 +16,7 @@ from redis.asyncio import Redis
 
 from app.core.cache_generation import bump_generation
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, get_redis_client
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,7 @@ async def write_query_block_cache(cache_key: str, block: str, settings: Settings
             block,
             ex=max(30, settings.memory_query_cache_ttl),
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Memory query cache write failed", exc_info=True)
 
 

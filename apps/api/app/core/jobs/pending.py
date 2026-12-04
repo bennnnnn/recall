@@ -8,6 +8,7 @@ from redis.asyncio import Redis
 from app.core import sentry
 from app.core.jobs.admin import _move_to_dlq
 from app.core.jobs.queue import JOBS_GROUP, JOBS_STREAM
+from app.core.redis import redis_failure_level
 
 logger = logging.getLogger("app.core.jobs")
 
@@ -35,8 +36,13 @@ async def _ack_trimmed_entries(
         logger.warning("Job id=%s was trimmed from the stream before it ran", entry_id)
         try:
             await redis.xack(JOBS_STREAM, JOBS_GROUP, entry_id)
-        except Exception:
-            logger.debug("xack of trimmed entry failed id=%s", entry_id, exc_info=True)
+        except Exception as exc:
+            logger.log(
+                redis_failure_level(exc),
+                "xack of trimmed entry failed id=%s",
+                entry_id,
+                exc_info=True,
+            )
     return live
 
 
@@ -45,8 +51,8 @@ async def _times_delivered(redis: Redis, entry_id: str) -> int:
         rows = await redis.xpending_range(
             JOBS_STREAM, JOBS_GROUP, min=entry_id, max=entry_id, count=1
         )
-    except Exception:
-        logger.debug("xpending_range failed id=%s", entry_id, exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "xpending_range failed id=%s", entry_id, exc_info=True)
         return 0
     if not rows:
         return 0
@@ -87,8 +93,13 @@ async def _drop_poison_entries(
         )
         try:
             await redis.xack(JOBS_STREAM, JOBS_GROUP, entry_id)
-        except Exception:
-            logger.debug("xack of poison entry failed id=%s", entry_id, exc_info=True)
+        except Exception as exc:
+            logger.log(
+                redis_failure_level(exc),
+                "xack of poison entry failed id=%s",
+                entry_id,
+                exc_info=True,
+            )
     return keep
 
 
@@ -106,5 +117,10 @@ async def _forget_consumer(redis: Redis, consumer: str) -> None:
         )
         if not owned:
             await redis.xgroup_delconsumer(JOBS_STREAM, JOBS_GROUP, consumer)
-    except Exception:
-        logger.debug("jobs consumer cleanup skipped consumer=%s", consumer, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc),
+            "jobs consumer cleanup skipped consumer=%s",
+            consumer,
+            exc_info=True,
+        )

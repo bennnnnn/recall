@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from app.core.config import Settings
+from app.core.redis import REDIS_FAILURES
 from app.modules import memory as memory_service
 from app.modules.chat.decision.forget_read import asks_to_forget
 from app.modules.memory.switch import memory_switch_on
@@ -264,7 +265,7 @@ async def memory_saving_paused(settings: Settings, query_text: str | None) -> bo
 
     try:
         return bool(await quota_service.global_spend_exceeded(get_redis_client(), settings))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("spend-cap read for the memory note failed", exc_info=True)
         return False
 

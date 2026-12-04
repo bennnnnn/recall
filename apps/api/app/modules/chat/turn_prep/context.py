@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.redis import REDIS_FAILURES
 from app.exceptions import ChatNotFoundError
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models import model_catalog
@@ -395,7 +396,7 @@ async def _fallback_models(
             aliases += [model_catalog.vision_alias(), model_catalog.vision_backup_alias()]
             health = await model_health_service.read_breakers(redis, settings, aliases)
             unhealthy, half_open = health.cooling, health.half_open
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("model health read failed during fallback selection", exc_info=True)
     fallbacks = plan_service.chat_fallback_models(
         user, settings, model, unhealthy=unhealthy, needs_vision=needs_vision

@@ -36,7 +36,7 @@ _OCR_CONCURRENCY = 2
 def _page_text_from_response(response: Any) -> str | None:
     try:
         raw = (response.choices[0].message.content or "").strip()
-    except Exception:
+    except (AttributeError, LookupError, TypeError):
         return None
     raw = unwrap_model_fence(raw, "text")
     lowered = raw.lower()

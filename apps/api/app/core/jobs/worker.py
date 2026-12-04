@@ -41,7 +41,7 @@ from app.core.jobs.queue import (
     trim_jobs_stream,
 )
 from app.core.log_context import bound_log_ids
-from app.core.redis import get_jobs_redis_client
+from app.core.redis import get_jobs_redis_client, redis_failure_level
 
 logger = logging.getLogger("app.core.jobs")
 
@@ -200,8 +200,8 @@ async def _dead_letter(
 async def _ack_entry(redis: Redis, entry_id: str) -> None:
     try:
         await redis.xack(JOBS_STREAM, JOBS_GROUP, entry_id)
-    except Exception:
-        logger.debug("xack failed id=%s", entry_id, exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "xack failed id=%s", entry_id, exc_info=True)
 
 
 async def _process_entries(
@@ -344,8 +344,8 @@ async def _reclaim_pending_jobs(
             await _process_entries(redis, settings, entries, consumer)
             return
         _submit_all(pool, redis, settings, await _ack_trimmed_entries(redis, entries))
-    except Exception:
-        logger.debug("xautoclaim failed", exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "xautoclaim failed", exc_info=True)
 
 
 def _consumer_name() -> str:
@@ -412,8 +412,8 @@ async def _worker_loop(settings: Settings) -> None:
 async def _move_due_retries(redis: Redis) -> None:
     try:
         await move_due(redis)
-    except Exception:
-        logger.debug("delayed jobs move failed", exc_info=True)
+    except Exception as exc:
+        logger.log(redis_failure_level(exc), "delayed jobs move failed", exc_info=True)
 
 
 async def _back_off_after_read_error(redis: Redis, exc: Exception) -> None:
@@ -423,14 +423,16 @@ async def _back_off_after_read_error(redis: Redis, exc: Exception) -> None:
     group, and every later read then failed with NOGROUP while the worker
     looked idle.
     """
-    logger.debug("xreadgroup failed; backing off", exc_info=True)
+    logger.log(redis_failure_level(exc), "xreadgroup failed; backing off", exc_info=True)
     await asyncio.sleep(_READ_ERROR_BACKOFF_S)
     if "NOGROUP" in str(exc):
         logger.warning("Jobs consumer group is gone; creating it again")
         try:
             await _ensure_group(redis)
-        except Exception:
-            logger.debug("jobs consumer group re-create failed", exc_info=True)
+        except Exception as exc:
+            logger.log(
+                redis_failure_level(exc), "jobs consumer group re-create failed", exc_info=True
+            )
 
 
 _worker_task: asyncio.Task[None] | None = None

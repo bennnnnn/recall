@@ -22,6 +22,7 @@ from typing import Any
 from uuid import UUID
 
 from redis.asyncio import Redis
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -160,7 +161,7 @@ async def _poll_receipt_batch(session: AsyncSession, redis: Redis, ticket_ids: l
                 await push_repo.delete_by_token(session, token)
                 pruned = True
                 logger.info("Pruned invalid push token from receipt ticket=%s", ticket_id[:12])
-            except Exception:
+            except (SQLAlchemyError, OSError):
                 logger.debug("Failed to prune push token from receipt", exc_info=True)
 
     if pruned:

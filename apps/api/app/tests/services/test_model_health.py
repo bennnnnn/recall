@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import fakeredis
 import pytest
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from app.core.config import Settings
 from app.services import model_health
@@ -201,7 +202,7 @@ async def test_a_turns_samples_are_written_in_one_round_trip() -> None:
 async def test_record_samples_swallows_redis_errors() -> None:
     redis = MagicMock()
     pipe = MagicMock()
-    pipe.execute = AsyncMock(side_effect=RuntimeError("down"))
+    pipe.execute = AsyncMock(side_effect=RedisConnectionError("down"))
     redis.pipeline.return_value = pipe
     await model_health.record_samples(redis, [HealthSample("free-chat", 10, success=True)])
 
@@ -210,7 +211,7 @@ async def test_record_samples_swallows_redis_errors() -> None:
 async def test_unreadable_health_is_all_healthy() -> None:
     redis = MagicMock()
     pipe = MagicMock()
-    pipe.execute = AsyncMock(side_effect=RuntimeError("down"))
+    pipe.execute = AsyncMock(side_effect=RedisConnectionError("down"))
     redis.pipeline.return_value = pipe
     found = await model_health.read_breakers(redis, _SETTINGS, ["smart-chat"])
     assert found == model_health.Breakers()
@@ -263,7 +264,7 @@ async def test_the_probe_outlasts_a_try_that_waits_out_its_provider() -> None:
 @pytest.mark.asyncio
 async def test_a_claim_that_cannot_be_made_counts_as_lost() -> None:
     redis = MagicMock()
-    redis.set = AsyncMock(side_effect=RuntimeError("down"))
+    redis.set = AsyncMock(side_effect=RedisConnectionError("down"))
     assert await model_health.claim_probe(redis, _SETTINGS, "smart-chat") is False
 
 

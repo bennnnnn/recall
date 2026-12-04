@@ -23,6 +23,7 @@ from typing import Any
 from redis.asyncio import Redis
 
 from app.core.config import Settings
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES
 from app.gateways import mock_llm
 from app.models import model_catalog
 from app.models.model_catalog import ChatModel
@@ -113,7 +114,7 @@ async def record_samples(redis: Redis, samples: Sequence[HealthSample]) -> None:
             # The sample decides the breaker; the next cool-down starts from it.
             pipe.delete(_PROBE_KEY.format(model=model))
         await pipe.execute()
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("model health samples failed", exc_info=True)
 
 
@@ -171,7 +172,7 @@ async def enrich_models_health(
         for model in models:
             pipe.zrange(_SAMPLES_KEY.format(model=model), 0, -1, withscores=True)
         raw = await pipe.execute()
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("model health read failed", exc_info=True)
         return dict.fromkeys(aliases, _NO_SAMPLES)
     by_model = {model: _snapshot(samples) for model, samples in zip(models, raw, strict=True)}
@@ -185,7 +186,7 @@ async def read_breakers(redis: Redis, settings: Settings, aliases: list[str]) ->
     """
     try:
         snaps = await enrich_models_health(redis, settings, aliases)
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("model health read failed during routing", exc_info=True)
         return Breakers()
     cooldown = settings.model_health_cooldown_seconds
@@ -209,7 +210,7 @@ async def claim_probe(redis: Redis, settings: Settings, alias: str) -> bool:
     try:
         key = _PROBE_KEY.format(model=_model_of(alias))
         return bool(await redis.set(key, "1", nx=True, ex=probe_ttl_seconds(settings)))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("model health probe claim failed", exc_info=True)
         return False
 

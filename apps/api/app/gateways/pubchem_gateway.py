@@ -28,6 +28,7 @@ from urllib.parse import quote
 
 from redis.asyncio import Redis
 
+from app.core.redis import REDIS_FAILURES
 from app.gateways.http_client import get_pooled_client
 
 logger = logging.getLogger(__name__)
@@ -215,7 +216,7 @@ async def _pug_get(url: str, lookup: str) -> _Fetched:
 async def _read_name_cache(redis: Redis, key: str, name: str) -> PubChemResult | None:
     try:
         cached = await redis.get(key)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("PubChem cache read failed", exc_info=True)
         return None
     if cached is None:
@@ -230,7 +231,7 @@ async def _read_name_cache(redis: Redis, key: str, name: str) -> PubChemResult |
 async def _write_cache(redis: Redis, key: str, value: str, ttl: int) -> None:
     try:
         await redis.set(key, value, ex=ttl)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("PubChem cache write failed", exc_info=True)
 
 
@@ -290,7 +291,7 @@ async def lookup_iupac_name(smiles: str, redis: Redis | None = None) -> str | No
         try:
             cached = await redis.get(cache_key)
             missed = None if cached else await redis.get(missing_key)
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("PubChem cache read failed", exc_info=True)
             cached = missed = None
         if cached:
