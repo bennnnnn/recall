@@ -71,3 +71,34 @@ def test_a_bare_trig_argument_keeps_its_interval_guard(
     expression: str, text: str, dropped: bool
 ) -> None:
     assert trig_domain_would_be_dropped(expression, text) is dropped
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Below 90 with no pi: degrees or radians, the words do not say (review of #2784).
+        "solve sin x = 0.5 between 0 and 45",
+        "solve sin x = 0.5 between 0 and 60",
+        "solve sin x = 0.5 between 0 and 89",
+        # An interval no reader takes, or a word that bounds: never the general solution.
+        "solve tan x = 3 for 0 to 2pi",
+        "solve tan x = 3 from 0 through 360",
+        "solve tan x = 3, 0 to 360",
+        "solve tan x = 3 from 0 up to 360",
+        "solve tan x = 3 from zero to 360",
+        "solve tan x = 3 between 0 & 360",
+        "solve tan x = 3 btw 0 and 360",
+        "solve tan x = 3 for acute x",
+        "solve tan x = 3 over one full turn",
+        "solve sin x = 0.5 strictly between 0 and 360",
+    ],
+)
+async def test_an_interval_not_read_stamps_no_card(text: str) -> None:
+    assert await _answer(text) is None
+
+
+async def test_bounds_said_in_radians_are_radians() -> None:
+    answer = await _answer("solve sin x = 0.5 between 0 and 6.28")
+    assert answer == r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"
+    said = await _answer("solve sin x = 0.5 between 0 and 360 radians")
+    assert said is not None and r"^\circ" not in said

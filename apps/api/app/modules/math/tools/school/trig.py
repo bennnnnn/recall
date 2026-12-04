@@ -16,6 +16,7 @@ from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
+from app.modules.math.tools.school.trig_said import says_more_than
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 
@@ -71,7 +72,11 @@ _BOUNDED_RADIAN_DOMAIN = re.compile(
 
 # The interval in words: "between 0 and 360", "from 0° to 360 degrees", "between 0 and 2pi".
 # Each run of space is read once (possessive), as in ``_BOUNDED_RADIAN_DOMAIN``.
-_DEGREE_MARK = r"(?:\s*+(?:degrees?|deg|°))?"
+_DEGREE_MARK = r"(?:\s*+(?:degrees?|deg|°|radians?|rad))?"
+_RADIANS_SAID = re.compile(r"\brad(?:ians?)?\b", re.IGNORECASE)
+_DEGREES_SAID = re.compile(r"°|\bdeg(?:rees?)?\b", re.IGNORECASE)
+# Unmarked bounds: degrees from a quarter turn up, radians up to a full turn (2π ≈ 6.28).
+_FULL_TURN_RADIANS = 6.3
 _LOOSE_DOMAIN = re.compile(
     rf"\b(?:between|from)\s++({_RADIAN_BOUND}){_DEGREE_MARK}\s++(?:and|to)\s++"
     rf"({_RADIAN_BOUND}){_DEGREE_MARK}(?=\s|[.,;?!]|$)",
@@ -98,14 +103,12 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
         re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", bound.replace("π", "pi"))
         for bound in domain.group(1, 2)
     )
-    marked = re.search(r"°|\bdeg", domain.group(0), re.IGNORECASE) is not None
+    unit = _loose_unit(domain.group(0), lower, upper)
+    if unit is None or says_more_than(cleaned, (domain.group(0),)):
+        return None
     return MathIntent(
         kind="trig",
-        school_op=(
-            "bounded_degree_equation"
-            if marked or _unmarked_degree_bounds(lower, upper)
-            else "bounded_radian_equation"
-        ),
+        school_op=f"bounded_{unit}_equation",
         lhs=lhs,
         rhs=rhs,
         variable=variables[0],
@@ -116,6 +119,22 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
         integral_upper=upper,
         operation="solve",
     )
+
+
+def _loose_unit(said: str, lower: str, upper: str) -> str | None:
+    """The unit of bounds in words: as the words say it, else degrees from 90 up and
+    radians up to a full turn; None between ("between 0 and 45" is either)."""
+    if _RADIANS_SAID.search(said):
+        return "radian"
+    if _DEGREES_SAID.search(said) or _unmarked_degree_bounds(lower, upper):
+        return "degree"
+    if any(mark in bound.lower() for bound in (lower, upper) for mark in ("pi", "π")):
+        return "radian"
+    try:
+        top = max(abs(float(lower)), abs(float(upper)))
+    except ValueError:
+        return None
+    return "radian" if top <= _FULL_TURN_RADIANS else None
 
 
 def _unmarked_degree_bounds(lower: str, upper: str) -> bool:

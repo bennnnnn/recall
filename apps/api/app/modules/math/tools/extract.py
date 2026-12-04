@@ -109,9 +109,15 @@ def trig_domain_would_be_dropped(expression: str, text: str) -> bool:
     user-specified domain and certify an all-real answer in its place.
     Explicit real-domain wording remains supported.
     """
+    from app.modules.math.tools.school.trig_said import says_more_than
+
     return bool(
         _TRIG_FUNCTION_RE.search(expression)
-        and (_RESTRICTED_TRIG_DOMAIN_RE.search(text) or _TRIG_INTERVAL_RE.search(text))
+        and (
+            _RESTRICTED_TRIG_DOMAIN_RE.search(text)
+            or _TRIG_INTERVAL_RE.search(text)
+            or says_more_than(text, ())
+        )
     )
 
 

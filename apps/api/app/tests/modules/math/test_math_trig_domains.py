@@ -48,8 +48,6 @@ def test_explicit_chained_radian_domain_is_verified_without_losing_bounds() -> N
         "Solve sin(x)=1/2",
         "Solve sin(x)=1/2 over the real numbers",
         "Find all real solutions of sin(x)=1/2",
-        "Solve sin(x)=1/2 from scratch",
-        "Solve sin(x)=1/2 within a few steps",
     ],
 )
 @pytest.mark.asyncio
@@ -58,6 +56,18 @@ async def test_all_real_trig_requests_keep_complete_periodic_solution(query: str
     assert verified is not None and verified.canonical_answer is not None
     assert verified.canonical_answer.count(r"2 \pi k") == 2
     assert r"k \in \mathbb{Z}" in verified.canonical_answer
+
+
+# Words beside a trig equation may bound its solutions ("from 0 through 360", "for acute
+# x"): the general solution stands only when nothing but the ask is said, and these look-alikes
+# leave the card to the model rather than guess (review of #2784).
+@pytest.mark.parametrize(
+    "query", ["Solve sin(x)=1/2 from scratch", "Solve sin(x)=1/2 within a few steps"]
+)
+@pytest.mark.asyncio
+async def test_more_said_beside_a_trig_equation_stamps_no_general_solution(query: str) -> None:
+    _, verified = await build_math_augmentation(query, Settings(math_tools_enabled=True))
+    assert verified is None or verified.canonical_answer is None
 
 
 @pytest.mark.parametrize("caption", ["Solve for 0<=x<=2*pi", "Solve over the complex numbers"])
