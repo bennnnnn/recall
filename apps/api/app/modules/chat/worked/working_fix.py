@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.prose_arithmetic import prose_sum_spans, statement_spans
-from app.modules.chat.worked.statement_sides import statement_parts
+from app.modules.chat.worked.statement_sides import names_a_value, statement_parts
 from app.modules.chat.worked.tex_arithmetic import masked, plain_arithmetic, prose_only
 from app.modules.chat.worked.working_check import (
     NAME,
@@ -202,4 +202,4 @@ def _carry_into(parts: list[str], index: int, name: str, number: str, *, operand
     if earlier is not None:
         # "4.85 = 4.85": the number said again.
         return shown_number(earlier) is not None and earlier == plain_arithmetic(number)
-    return bool(name) and NAME.fullmatch(head.replace(" ", "")) is not None and head == name
+    return bool(name) and names_a_value(head.replace(" ", ""), NAME) and head == name

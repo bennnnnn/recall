@@ -292,7 +292,7 @@ def wrong_steps(reply: str, question: str = "") -> list[WrongStep]:
             parts[0] = last
         last = parts[-1]
         before = _chain(parts, relations, starts, before, found, memory)
-        name = parts[0].strip() if NAME.fullmatch(parts[0].replace(" ", "")) else ""
+        name = parts[0].strip() if names_a_value(parts[0].replace(" ", ""), NAME) else ""
         for index in range(len(parts) - 1):
             left_tex, right_tex = parts[index].strip(), parts[index + 1].strip()
             left, right = plain_arithmetic(left_tex), plain_arithmetic(right_tex)
@@ -599,7 +599,7 @@ def _chain(
             before.expression, first_tex, relations[0] != "=", memory, first=before.first
         )
         if step is not None:
-            found.append(_placed(step, starts[1], name if NAME.fullmatch(name) else ""))
+            found.append(_placed(step, starts[1], name if names_a_value(name, NAME) else ""))
     worked = [part.strip() for part in parts[1:] if plain_branches(part.strip()) is not None]
     exprs = [part for part in worked if _worked_out(part)]
     if not exprs:

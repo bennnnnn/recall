@@ -89,3 +89,40 @@ def test_a_wrong_card_of_a_bracketed_name_is_set_to_its_working() -> None:
     right = _BINOMIAL.replace("P = 0.25", "P(X=3) = 0.25")
     kept = checked_working(right, _QUESTION, school=True, laid_out=True, decimal_comma=False)
     assert "P(X=3) = 0.25" in kept and "Check" not in kept
+
+
+def _checked(reply: str) -> str:
+    from app.modules.chat.worked.working_pass import checked_working
+
+    return checked_working(reply, "", school=True, laid_out=True, decimal_comma=False)
+
+
+def test_a_number_in_brackets_is_a_product_not_a_name() -> None:
+    """Review of #2790 (Claude): "m(9.8) = 49" is m times 9.8; the card m = 6 is set to 5,
+    as before this change."""
+    reply = "**Substitution**  \n$m(9.8) = 49$\n\n**Answer**\n\n```answer\nm = 6\n```\n"
+    out = _checked(reply)
+    assert "m = 6" not in out and "m = 5" in out
+
+
+def test_a_relation_inside_a_box_is_still_checked() -> None:
+    """Review of #2790 (Claude): a boxed statement's braces wrap it, they name nothing, so
+    its slip is still found."""
+    note = working_note("**Working**\n$\\boxed{d = 2.5 \\times 3.1 = 7.95}$\n", "")
+    assert note is not None and "7.75" in note
+
+
+@pytest.mark.parametrize("head", ["P(X=3)", "v(t)", "f(x=2)", "v_{y}"])
+def test_a_name_with_a_letter_or_a_relation_in_brackets_names_a_value(head: str) -> None:
+    from app.modules.chat.worked.statement_sides import names_a_value
+    from app.modules.chat.worked.working_check import NAME
+
+    assert names_a_value(head, NAME)
+
+
+@pytest.mark.parametrize("head", ["m(9.8)", "T(4)", "2(3)"])
+def test_a_number_in_brackets_names_no_value(head: str) -> None:
+    from app.modules.chat.worked.statement_sides import names_a_value
+    from app.modules.chat.worked.working_check import NAME
+
+    assert not names_a_value(head, NAME)

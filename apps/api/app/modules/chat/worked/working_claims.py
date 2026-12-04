@@ -25,7 +25,7 @@ from typing import Any
 
 from pint.errors import PintError
 
-from app.modules.chat.worked.statement_sides import statement_parts
+from app.modules.chat.worked.statement_sides import names_a_value, statement_parts
 from app.modules.chat.worked.tex_arithmetic import math_statement_spans, plain_arithmetic
 from app.modules.chat.worked.working_check import NAME
 from app.modules.chat.worked.working_numbers import shown_number
@@ -148,7 +148,7 @@ def solved_for(reply: str) -> set[str]:
     unknowns: set[str] = set()
     for segment, _follows, _at in math_statement_spans(reply):
         parts, _starts = statement_parts(segment, 0)
-        if len(parts) < 2 or NAME.fullmatch(parts[0].replace(" ", "")):
+        if len(parts) < 2 or names_a_value(parts[0].replace(" ", ""), NAME):
             continue
         for part in parts:
             bare = _UPRIGHT.sub(" ", part)
