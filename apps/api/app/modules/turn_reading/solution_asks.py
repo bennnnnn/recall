@@ -38,7 +38,6 @@ _FUNCTIONS = frozenset("sin cos tan cot sec csc ln log sqrt exp abs pi".split())
 _SOLUTION_WORDS = frozenset(
     """
     answer answers result results root roots solution solutions zero zeros zeroes value values
-    it
     """.split()
 )
 # What may be asked of a solution beyond itself, besides a value written in maths: its
@@ -140,7 +139,9 @@ def asks_more_than_the_unknowns(text: str, unknowns: set[str], own: tuple[str, .
             continue
         if said.made or (said.named and said.picked):
             return True
-        if index > asked_at and (said.asked_side or (said.named and said.property)):
+        if index > asked_at and (
+            said.asked_side or ((said.named or said.pronoun) and said.property)
+        ):
             return True
     return False
 
@@ -167,6 +168,7 @@ class _Said:
     made: bool = False  # it asks a value made from the unknowns: "x^2", "x^2 = ?"
     picked: bool = False  # it picks one solution by order: "the larger root"
     property: bool = False  # it names an operation or property: "the square of", "even"
+    pronoun: bool = False  # "it": the solution for an operation ("square it"), no pick
     asked_side: bool = False  # it asks a side of the equation: "Find x - y."
 
 
@@ -202,6 +204,7 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
         elif word in _SOLUTION_WORDS:
             said.named = True
         else:
+            said.pronoun = said.pronoun or word == "it"
             said.picked = said.picked or word in _PICKING
             said.property = said.property or word in _OF_THE_SOLUTION
             said.more = said.more or word not in _ASKING
