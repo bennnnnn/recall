@@ -43,6 +43,11 @@ _SETTINGS = Settings(math_tools_enabled=True)
         # A string free at one end is a quarter wave too.
         ("A standing wave on a string 0.6 m long fixed at one end and free at the other has a "
          "wave speed of 340 m/s. Find the fundamental frequency.", 141.67),
+        # Review of #2819: ends named together are alike, whatever they are called.
+        ("A standing wave forms in a 1.2 m long metal rod with free ends. The speed of sound "
+         "in the rod is 5000 m/s. Find the fundamental frequency.", 2083.33),
+        ("A standing wave forms in a 1.2 m long metal rod free at each end. The speed of "
+         "sound in the rod is 5000 m/s. Find the fundamental frequency.", 2083.33),
     ],
 )  # fmt: skip
 def test_a_standing_wave_is_solved_with_its_own_ends(question: str, hertz: float) -> None:
@@ -63,13 +68,26 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
     assert block is None or block.canonical_answer is None
 
 
-def test_a_pipe_whose_ends_the_words_do_not_say_is_no_answer() -> None:
-    question = (
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Ends the words do not say.
         "A standing wave forms in a pipe 0.6 m long. The speed of sound is 340 m/s. Find the "
-        "fundamental frequency."
-    )
+        "fundamental frequency.",
+        # A rod clamped at its middle: alike ends with odd harmonics only, which the law
+        # does not hold (review of #2819).
+        "A standing wave forms in a 1.2 m long metal rod clamped at its middle. The speed of "
+        "sound in the rod is 5000 m/s. Find the fundamental frequency.",
+        # One end apart and both ends alike at once.
+        "A standing wave forms in a pipe 0.6 m long closed at one end, with both ends "
+        "polished. The speed of sound is 340 m/s. Find the fundamental frequency.",
+    ],
+)
+def test_ends_the_words_do_not_settle_are_no_answer(question: str) -> None:
     intent = extract_physics_intent(question)
-    assert intent is None or (intent.physics_params or {}).get("mode_factor") is not None
+    if intent is not None and intent.physics_op == "resonance_frequency":
+        block = build_verified_physics_block(intent, _SETTINGS)
+        assert block is None or block.canonical_answer is None, question
 
 
 @pytest.mark.parametrize(
@@ -82,7 +100,13 @@ def test_a_pipe_whose_ends_the_words_do_not_say_is_no_answer() -> None:
         ("a stopped pipe", 4.0),
         ("a string with one free end", 4.0),
         ("a string with the other end free", 4.0),
+        ("a string fixed at one end and free at the other", 4.0),
+        ("a rod clamped at one end", 4.0),
         ("a rod free at both ends", 2.0),
+        ("a rod with free ends", 2.0),
+        ("a rod free at each end", 2.0),
+        ("a pipe with closed ends", 2.0),
+        ("a rod clamped at its middle with free ends", None),
         ("a pipe closed at both ends", 2.0),
         ("an open pipe", 2.0),
         ("a string fixed at both ends", 2.0),

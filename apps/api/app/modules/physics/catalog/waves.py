@@ -3,53 +3,63 @@
 from __future__ import annotations
 
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
-from app.services.law_binding.words import word_pattern
+from app.services.law_binding.words import implied_value
 from app.services.units import CELSIUS_OFFSET_K
 
-# The k of a standing wave's f_n = n v / (k L), as the words put its ends: one reading, the
-# first phrase found, for the resonance law and the waves extractor alike
-# (``standing_mode_factor``). A pipe closed at one end, open at one end, half-open, or a
-# string free at one end is a quarter-wave resonator (k = 4, odd harmonics only); both ends
-# alike is a half-wave one (k = 2). The quarter-wave phrases come first, so a string free at
-# one end is one, and "half-open pipe" is never an open pipe. "A standing wave forms in a
-# pipe 0.6 m long closed at one end" was read as open, 283 Hz for 141.7 Hz (review of
-# #2782): only the literal "closed pipe" gave 4.
+# How the words put a standing wave's ends, as a class, read once for the resonance law and
+# the waves extractor alike (``standing_mode_factor``). Ends named together ("ends", "each
+# end", "both ends", "an open pipe") are alike, whatever they are called: a half-wave
+# resonator, f_n = n v / 2L. A wording that names one end apart from the other ("closed at one
+# end", "one end fixed and the other free", "half-open", "stopped", "a closed pipe") is a
+# quarter-wave one, n v / 4L, odd harmonics only. A string the words say no more of is fixed
+# at both ends. Both kinds of wording, or a rod clamped at its middle (alike ends, odd
+# harmonics, a table this law does not hold), are no answer. Whole words only: "free end"
+# said "free ends" once gave a rod with free ends 1041.67 Hz for 2083.33 Hz (review of #2819);
+# only the literal "closed pipe" once gave the quarter wave, 283 Hz for 141.7 Hz (#2782).
+_END_STATE = r"(?:closed|open|fixed|free|clamped|stopped|tied)"
+_ONE_END_APART = (
+    rf"\b{_END_STATE}\s+(?:at|on)\s+(?:only\s+)?one\s+end\b"
+    rf"|\bone\s+(?:of\s+its\s+)?end\s+(?:is\s+)?{_END_STATE}\b"
+    rf"|\bone\s+{_END_STATE}\s+end\b"
+    rf"|\bother\s+end\s+(?:is\s+)?{_END_STATE}\b|\b{_END_STATE}\s+at\s+the\s+other\b"
+    r"|\bhalf[-\s]?open\b|\bstopped\b|\bclosed\s+(?:pipe|tube)s?\b"
+    r"|\b(?:closed|open)\s+at\s+(?:the|its)\s+(?:top|bottom)\b"
+)
+_ENDS_ALIKE = (
+    r"\bends\b|\b(?:each|either)\s+end\b|\bboth\s+ends?\b|(?<!half[-\s])\bopen\s+(?:pipe|tube)s?\b"
+)
+_CLAMPED_MIDDLE = (
+    r"\b(?:clamped|held|fixed|supported|gripped)\s+(?:at|in|by)\s+(?:its|the)\s+"
+    r"(?:middle|centre|center|midpoint)\b"
+)
+
+
+def _only(found: str, unless: str) -> str:
+    """A ``re:`` phrase for ``implied``: ``found`` somewhere in the words, ``unless`` nowhere."""
+    return rf"re:^(?![\s\S]*(?:{unless}))[\s\S]*(?:{found})"
+
+
 STANDING_ENDS: tuple[tuple[str, float], ...] = (
-    ("free at both ends", 2.0),
-    ("closed at one end", 4.0),
-    ("open at one end", 4.0),
-    ("one end closed", 4.0),
-    ("one end open", 4.0),
-    ("one closed end", 4.0),
-    ("one open end", 4.0),
-    ("closed at the bottom", 4.0),
-    ("half-open", 4.0),
-    ("half open", 4.0),
-    ("closed pipe", 4.0),
-    ("closed tube", 4.0),
-    ("stopped pipe", 4.0),
-    ("free at", 4.0),
-    ("free end", 4.0),
-    ("end free", 4.0),
-    ("end is free", 4.0),
-    ("closed at both ends", 2.0),
-    ("both ends closed", 2.0),
-    ("open at both ends", 2.0),
-    ("both ends open", 2.0),
-    ("open pipe", 2.0),
-    ("open tube", 2.0),
-    ("fixed at both ends", 2.0),
-    ("both ends fixed", 2.0),
-    ("string", 2.0),
+    (_only(_ONE_END_APART, _ENDS_ALIKE), 4.0),
+    (_only(_ENDS_ALIKE, _ONE_END_APART), 2.0),
+    (_only(r"\bstrings?\b", f"{_ONE_END_APART}|{_ENDS_ALIKE}"), 2.0),
+)
+# A mode factor 2 with odd harmonics only, which the law does not hold: no answer.
+STANDING_ENDS_UNLESS: tuple[str, ...] = (f"re:{_CLAMPED_MIDDLE}",)
+
+_MODE_FACTOR = var(
+    "mode_factor",
+    "mode_factor",
+    dimensionless=True,
+    visible=False,
+    implied=STANDING_ENDS,
+    implied_unless=STANDING_ENDS_UNLESS,
 )
 
 
 def standing_mode_factor(lower: str) -> float | None:
     """The k the lowered words' ends give (``STANDING_ENDS``); None when they say none."""
-    for phrase, factor in STANDING_ENDS:
-        if word_pattern(phrase).search(lower):
-            return factor
-    return None
+    return implied_value(_MODE_FACTOR, lower)
 
 
 _POWER = var("power", "P", "watt")
@@ -178,14 +188,7 @@ SPECS: tuple[FormulaSpec, ...] = (
                 ),
             ),
             # A string or an open pipe is n·v/2L; one closed or free end n·v/4L.
-            var(
-                "mode_factor",
-                "mode_factor",
-                dimensionless=True,
-                visible=False,
-                # How the words put the ends (``STANDING_ENDS``).
-                implied=STANDING_ENDS,
-            ),
+            _MODE_FACTOR,
             var("v_wave", "v", "meter / second"),
             # Not in the formula: whether the scene draws a pipe or a string.
             # An open pipe and a string share n·v/2L but not the picture: a
