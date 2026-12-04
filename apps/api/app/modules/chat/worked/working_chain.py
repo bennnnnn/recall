@@ -113,7 +113,7 @@ class Chain:
     written: tuple[float, float] | None = None
     # What the last part was worth as written: a part that follows it carries its slip.
     last: float | None = None
-    step: tuple[float, float] | None = None  # the last worked form as written, and its reach
+    step: tuple[float, float] | None = None  # the last worked form on its digits, as written
 
 
 @dataclass(frozen=True)
@@ -543,7 +543,7 @@ def _hold(chain: Chain, part: str, unit: str, env: _Env) -> None:
         return
     reach = _reach(whole, env, placed)
     if as_written is not None:
-        chain.step = (as_written, _reach(written, env, set()))
+        chain.step = (as_written, 0.0)  # no reach: the number rounds it as it stands
     if abs(value - chain.value) <= (reach + chain.reach) * (1 + 1e-9) + 1e-12 * abs(chain.value):
         return
     pattern = _form_pattern(part)
