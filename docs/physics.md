@@ -860,10 +860,22 @@ leave aside (`scene_drawing/values.py`, `describe.py`); the setup itself is the 
 own reading of the question (`scene_drawing/setup.py`), and the scene is drawn from the reader's
 values through the kind's own solver or the builder it draws with (`scene_drawing/kinds.py`):
 projectile, incline with friction, Atwood machine, 1-D collision, pendulum, orbit, refraction,
-lens and banked curve. A spring and a standing wave are not drawn: no reader says whether a
-spring hangs or lies flat, or tells a string from a pipe. A solve's own scene wins; a question
-gets one picture of its setup. A block on a level table pulled over a pulley by a hanging mass
+lens, concave mirror and banked curve. A lens's or a mirror's scene is any reading of its image
+(where it is, how tall), the reader's lens for a lens and, for a mirror, any reading the
+concave-mirror words hold, with no lens, convex or plane mirror beside it (an image's height is
+read with no mirror flag; the scene sets it). An object inside F gets the virtual image
+(`solvers/optics_virtual.py`): the rays spread from the lens or mirror and are traced back,
+dashed, to the upright image on the object's side of a lens or behind a mirror, a solve's
+picture too. A spring and a standing wave are not drawn: no reader says whether a spring hangs
+or lies flat, or tells a string from a pipe. A solve's own scene wins; a question gets one
+picture of its setup. A block on a level table pulled over a pulley by a hanging mass
 (`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
+
+A circuit block's wiring is the reader's: a pair in parallel in series with a third resistor is
+`"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when
+every resistance and voltage the words state is in its network ("what if the battery were
+12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a 12 V supply the block leaves out, are
+other circuits).
 
 A picture made only of the question's own arrows has no scene: two cars meeting at a junction,
 two balls about to collide head-on, forces on one point, a walk in legs, a boat and the current

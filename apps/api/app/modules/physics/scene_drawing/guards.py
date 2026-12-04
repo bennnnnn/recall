@@ -59,6 +59,10 @@ _FROM = re.compile(r"\bfrom\b", re.IGNORECASE)
 _INTO = re.compile(r"\b(?:into|enters?|to)\b", re.IGNORECASE)
 _HANGING = re.compile(r"\b(?:hang|hangs|hanging|hung|vertical|vertically|suspended)\b", re.I)
 _MIRROR = re.compile(r"\bmirrors?\b", re.IGNORECASE)
+_CONCAVE_MIRROR = re.compile(
+    r"\bconcave\s+(?:\w+\s+){0,2}?mirrors?\b|\bconverging\s+mirrors?\b", re.IGNORECASE
+)
+_OTHER_OPTICS = re.compile(r"\b(?:lens(?:es)?|convex|plane\s+mirrors?|diverging)\b", re.IGNORECASE)
 _RESTING = re.compile(r"\b(?:table|incline|slope|ramp|bench|surface)\b", re.IGNORECASE)
 _CIRCLE = re.compile(r"\b(?:circle|circular|conical|cone)\b", re.IGNORECASE)
 _MASSIVE_PULLEY = re.compile(r"\b(?:radius|dis[ck]|inertia|cylinder|wheel)\b", re.IGNORECASE)
@@ -135,6 +139,12 @@ def _lens(stated: Stated, held: Mapping[str, Given]) -> bool:
     return _DIVERGING.search(text) is not None or _MIRROR.search(text) is not None
 
 
+def _concave_mirror(stated: Stated, held: Mapping[str, Given]) -> bool:
+    """One concave mirror: a lens, a convex or a plane mirror is another picture."""
+    text = stated.text
+    return _CONCAVE_MIRROR.search(text) is None or _OTHER_OPTICS.search(text) is not None
+
+
 def _pendulum(stated: Stated, held: Mapping[str, Given]) -> bool:
     """A bob swinging in a plane: never one going round in a circle."""
     return _CIRCLE.search(stated.text) is not None
@@ -165,6 +175,7 @@ GUARDS: dict[str, Guard] = {
     "collision": _collision,
     "refraction": _refraction,
     "lens": _lens,
+    "concave_mirror": _concave_mirror,
     "pendulum": _pendulum,
     "atwood": _atwood,
     "orbit": _none,

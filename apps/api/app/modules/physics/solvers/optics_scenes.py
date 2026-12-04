@@ -16,6 +16,7 @@ from app.modules.physics.schemas import (
     SimulationAngle,
     SimulationBlockSpec,
 )
+from app.modules.physics.solvers.optics_virtual import virtual_lens_scene, virtual_mirror_scene
 
 
 def lens_scene(u: float, f: float, v: float, unit: str) -> list[SimulationBlockSpec]:
@@ -222,8 +223,10 @@ def optics_scene(
         shown = unit if unit in ("cm", "mm") else "m"
         u, f = (given["d_obj"], given["focal"]) if shown != "m" else (p["d_obj"], p["focal"])
         if given.get("mirror"):
+            if u < f:
+                return virtual_mirror_scene(u, f, value, shown)
             return mirror_image_scene(u, f, value, shown)
-        return lens_scene(u, f, value, shown)
+        return virtual_lens_scene(u, f, value, shown) if u < f else lens_scene(u, f, value, shown)
     if op == "critical_angle":
         n = p["n1"]
         return interface_scene(
