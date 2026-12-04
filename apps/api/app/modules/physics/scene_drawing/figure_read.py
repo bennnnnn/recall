@@ -201,72 +201,22 @@ def problem_text(question: str, earlier: Sequence[str]) -> str:
 def problem_fences(
     descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
 ) -> list[str]:
-    """The pictures the read's blocks draw of the problem, held to the problem from its
-    oldest message on, then past each earlier message that is no part of it: the first
-    window whose values check. The messages a follow-up reads with (``chat.figure_turn``)
-    may hold a line with values that is no problem ("for the exercise i got 0.314 s, option
-    b" before "animate the pendulum"), and a value no part uses draws nothing (STEM round,
-    2026-12-03). A line is passed only when it is no problem the readers read, names no
-    other world and states no value of a kind the blocks use: it may hold a condition the
-    later lines leave unsaid ("A ball is thrown from the top of a 45 m cliff at 20 m/s ..."
-    then "ok now with 25 m/s at 60 degrees. draw it"; review of #2782). Each window still
-    holds every value to one it states and every value it states to the picture; an
-    illustration with no values is drawn only of the whole window, so a bare "draw it" never
-    gets typical values over a problem's own."""
+    """The pictures the read's blocks draw of the problem, held to the whole problem: its
+    oldest message on, every value to one it states and every value it states to the
+    picture. No earlier line is left out: any may set the problem's world or a condition the
+    later lines leave unsaid ("Imagine we're on Jupiter.", "tied to the dock by a rope", "from
+    the top of a 45 m cliff"), so a line that is no part of it ("for the exercise i got
+    0.314 s, option b" before "animate the pendulum") draws nothing rather than a picture of
+    another setting (review of #2782)."""
     from app.modules.physics.scene_drawing.build import physics_fences
 
-    kinds = _value_kinds(descriptions)
-    for start in range(len(earlier) + 1):
-        if start and not _passable(earlier[start - 1], kinds):
-            break  # part of the problem, perhaps: no later window may leave it out
-        texts = [problem_text(question, earlier[start:]), question]
-        fences = physics_fences(
-            descriptions,
-            texts,
-            None,
-            True,  # the read's block was asked under every contract
-            asked,  # but only the student's own request reads a setup with its question
-            illustrate=start == 0,
-        )
-        if fences:
-            return fences
-    return []
-
-
-def _value_kinds(descriptions: Sequence[str]) -> set[str]:
-    """The dimensions of the values the blocks name ("25 m/s", "0.8 m")."""
-    from app.modules.physics.scene_drawing.values import Stated
-
-    def strings(value: Any) -> list[str]:
-        if isinstance(value, str):
-            return [value]
-        if isinstance(value, dict):
-            return [text for item in value.values() for text in strings(item)]
-        if isinstance(value, list):
-            return [text for item in value for text in strings(item)]
-        return []
-
-    named: list[str] = []
-    for body in descriptions:
-        try:
-            named += strings(json.loads(body))
-        except ValueError:
-            continue
-    stated = Stated.of(" ; ".join(named))
-    return {given.dimension for given in stated.left if given.dimension is not None}
-
-
-def _passable(line: str, kinds: set[str]) -> bool:
-    """An earlier line the picture may leave out: no problem the readers read, no other
-    world, and no value of a kind the blocks use."""
-    from app.modules.physics.bodies import SCHOOL_GRAVITY
-    from app.modules.physics.extractors.surface_gravity import detect_gravity
-    from app.modules.physics.scene_drawing.setup import setup_readings
-    from app.modules.physics.scene_drawing.values import Stated
-
-    if setup_readings(line) or detect_gravity(line) != SCHOOL_GRAVITY["earth"]:
-        return False
-    return not any(given.dimension in kinds for given in Stated.of(line).left)
+    return physics_fences(
+        descriptions,
+        [problem_text(question, earlier), question],
+        None,
+        True,  # the read's block was asked under every contract
+        asked,  # but only the student's own request reads a setup with its question
+    )
 
 
 async def draw_physics_figure(

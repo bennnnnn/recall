@@ -81,12 +81,25 @@ _NEW_BALL = {
             "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
             [_STONE, _BALL],
         ),
+        # Review of #2782, round 3: a line with no value may set the world.
+        (
+            "A ball is launched at 25 m/s at 60°. Find the range and draw it.",
+            ["Imagine we're on Jupiter."],
+        ),
     ],
 )  # fmt: skip
 def test_an_earlier_problem_is_never_left_out_of_the_picture(
     question: str, earlier: list[str]
 ) -> None:
     assert _drawn(question, earlier, _NEW_BALL) == []
+
+
+def test_an_earlier_line_holding_the_body_is_never_left_out() -> None:
+    """Review of #2782, round 3: a boat tied to the dock is no boat the water alone holds
+    up, whichever line says so."""
+    block = {"kind": "forces", "body": "boat", "forces": ["weight", "upthrust"]}
+    earlier = ["A boat floats on a lake, tied to the dock by a rope."]
+    assert _drawn("draw the forces on the floating boat", earlier, block) == []
 
 
 def test_a_condition_in_a_request_to_see_is_kept() -> None:
@@ -113,15 +126,16 @@ def test_a_request_in_one_question_is_its_own_setup(question: str) -> None:
     assert spec["type"] == "projectile_motion"
 
 
-def test_a_follow_up_beside_an_unrelated_line_draws_its_problem() -> None:
+def test_a_follow_up_beside_a_line_with_other_values_draws_nothing() -> None:
+    """p-a#80: a line no part of the problem is never told from one that is, so its value,
+    which the picture does not show, draws nothing rather than another setting's picture
+    (review of #2782, round 3)."""
     quiz = (
         "for the exercise i got 0.314 s, option b. but it says the check step is wrong?? confused"
     )
-    (spec,) = _drawn(
-        "can you animate it though? the pendulum",
-        [quiz, _PENDULUM],
-        {"kind": "pendulum", "length": "0.8 m"},
-    )
+    block = {"kind": "pendulum", "length": "0.8 m"}
+    assert _drawn("can you animate it though? the pendulum", [quiz, _PENDULUM], block) == []
+    (spec,) = _drawn("can you animate it though? the pendulum", [_PENDULUM], block)
     assert spec["type"] == "pendulum"
 
 
@@ -130,10 +144,9 @@ def test_a_bare_draw_it_never_gets_typical_values_over_a_problem() -> None:
     assert _drawn("show the ray diagram", [_LENS], {"kind": "illustration", "of": "lens"}) == []
 
 
-def test_a_later_window_with_no_values_draws_no_illustration() -> None:
-    """The message alone states no value, so its window alone would take typical values: a
-    1 m pendulum under a 0.8 m one. Only the whole window may be illustrated, and it states
-    the problem's values, so nothing is drawn."""
+def test_a_follow_up_with_no_values_draws_no_illustration() -> None:
+    """The message alone states no value, so it alone would take typical values: a 1 m
+    pendulum under a 0.8 m one. The problem states its values, so nothing is drawn."""
     block = {"kind": "illustration", "of": "pendulum"}
     assert _drawn("can you animate it though? the pendulum", [_PENDULUM], block) == []
 
@@ -163,6 +176,17 @@ def test_a_circuit_asked_with_asks_the_readers_do_not_read_is_drawn(
     (spec,) = _drawn(question, [], block)
     assert spec["type"] == "circuit"
     assert spec["circuit"]["source"]["label"] == block["supply"]
+
+
+def test_a_circuit_with_no_supply_asked_for_its_voltages_is_drawn() -> None:
+    """Review of #2782: no supply, so only the resistance ask reads the network."""
+    question = (
+        "Draw the circuit: a 2 Ω and a 4 Ω resistor in series. Find the voltage across each "
+        "resistor."
+    )
+    block = {"kind": "circuit", "arrangement": "series", "resistors": ["2 Ω", "4 Ω"]}
+    (spec,) = _drawn(question, [], block)
+    assert spec["type"] == "circuit"
 
 
 def test_a_mixed_circuit_described_as_series_draws_nothing() -> None:
@@ -212,6 +236,19 @@ def test_a_lens_block_draws_no_mirror() -> None:
     assert _drawn("show the ray diagram", [_MIRROR], block) == []
 
 
+def test_a_lens_scene_never_agrees_with_a_mirror_reading() -> None:
+    """The lens guard refuses a mirror's words first; the claim check holds a lens to a
+    reading with no mirror on its own too."""
+    from app.modules.physics.scene_drawing.describe import _claims_agree, _Scene
+
+    lens = _Scene(kind="scene", scene="lens")
+    assert _claims_agree(lens, {}, {"focal_length": 15.0}, {})
+    assert not _claims_agree(lens, {}, {"focal_length": 15.0, "mirror": 1.0}, {})
+    mirror = _Scene(kind="scene", scene="concave_mirror")
+    assert _claims_agree(mirror, {}, {"focal_length": 15.0}, {})
+    assert not _claims_agree(mirror, {}, {"diverging": 1.0}, {})
+
+
 @pytest.mark.parametrize(
     ("question", "element", "image_x"),
     [
@@ -241,7 +278,21 @@ def test_an_object_inside_f_draws_its_virtual_upright_image(
     assert spec["optics"]["element"] == element
     assert image["virtual"] is True and image["height"] > spec["optics"]["object"]["height"] > 0
     assert image["x"] == pytest.approx(image_x)
-    assert any(ray.get("virtual") for ray in spec["optics"]["rays"])
+    rays = spec["optics"]["rays"]
+    # Each dashed ray is traced back to the image's tip (review of #2782).
+    dashed = [ray["points"] for ray in rays if ray.get("virtual")]
+    assert len(dashed) == 2
+    assert all(points[-1] == pytest.approx([image["x"], image["height"]]) for points in dashed)
+    # The ray in parallel to the axis leaves through the focus: +f past a lens, -f in front
+    # of a mirror.
+    (parallel,) = [
+        ray["points"] for ray in rays if not ray.get("virtual") and ray["points"][1][1] != 0.0
+    ]
+    (x0, y0), (x1, y1) = parallel[1], parallel[2]
+    assert parallel[0][1] == y0
+    crossing = x0 - y0 * (x1 - x0) / (y1 - y0)
+    focal_cm = float(focal.split()[0])
+    assert crossing == pytest.approx(focal_cm if name == "lens" else -focal_cm)
 
 
 def test_a_floating_ship_draws_its_weight_and_upthrust() -> None:
@@ -329,7 +380,7 @@ def test_a_closed_pipe_has_no_even_harmonic() -> None:
         ("A pipe 0.6 m long is closed at one end. Draw its fundamental.", "closed_pipe",
          ["closed", "open"], "λ = 2.40 m"),
         # Review of #2782: one end open is the other closed.
-        ("A tube open at one end is 0.6 m long. Draw its fundamental.", "closed_pipe",
+        ("A pipe open at one end is 0.6 m long. Draw its fundamental.", "closed_pipe",
          ["closed", "open"], "λ = 2.40 m"),
         ("A pipe 0.6 m long is open at both ends. Draw its fundamental.", "open_pipe",
          ["open", "open"], "λ = 1.20 m"),
@@ -350,6 +401,9 @@ def test_a_pipe_is_drawn_with_its_own_ends(
     ("question", "holder"),
     [
         ("A tube open at one end is 0.6 m long. Draw its fundamental.", "open_pipe"),
+        # Review of #2782, round 3: the solver reads a tube that is no "pipe" as a string
+        # free at one end, so no pipe is drawn of it.
+        ("A tube open at one end is 0.6 m long. Draw its fundamental.", "closed_pipe"),
         ("A pipe 0.6 m long is closed at both ends. Draw its fundamental.", "closed_pipe"),
         # Review of #2782, round 2: a string free at one end is no string fixed at both.
         ("A string 0.6 m long is fixed at one end and free at the other. Draw the "
@@ -416,3 +470,59 @@ def test_a_concave_mirror_named_with_another_word_is_drawn(mirror: str) -> None:
     block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
     (spec,) = _drawn(question, [], block)
     assert spec["optics"]["element"] == "concave_mirror"
+
+
+@pytest.mark.parametrize(
+    ("question", "holder"),
+    [
+        # Review of #2782, round 3: a string free at one end, however the words put it.
+        ("A string 0.6 m long has one end fixed and the other end free. Draw its "
+         "fundamental.", "string"),
+        ("A 0.6 m string with one free end. Draw its fundamental.", "string"),
+        ("A 0.6 m string is fixed at one end and free at the other. Draw its fundamental.",
+         "string"),
+        # A pipe with one end open is closed at the other: never drawn open at both.
+        ("A 0.6 m pipe has one open end. Draw its fundamental.", "open_pipe"),
+        ("A half-open pipe is 0.6 m long. Draw its fundamental.", "open_pipe"),
+        ("A 0.6 m pipe is open at its upper end. Draw its fundamental.", "open_pipe"),
+        # A pipe closed at both ends, which the solver reads as open at both.
+        ("A 0.6 m pipe is closed at both ends. Draw its fundamental.", "open_pipe"),
+    ],
+)  # fmt: skip
+def test_ends_the_solver_reads_otherwise_draw_nothing(question: str, holder: str) -> None:
+    block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
+    assert _drawn(question, [], block) == []
+
+
+@pytest.mark.parametrize(
+    ("question", "holder", "ends"),
+    [
+        ("A 0.6 m pipe is open at both ends. Draw its fundamental.", "open_pipe",
+         ["open", "open"]),
+        ("An open pipe is 0.6 m long. Draw its fundamental.", "open_pipe", ["open", "open"]),
+        ("A 0.6 m pipe is closed at one end. Draw its fundamental.", "closed_pipe",
+         ["closed", "open"]),
+        ("A closed pipe is 0.6 m long. Draw its fundamental.", "closed_pipe",
+         ["closed", "open"]),
+        ("A string 0.6 m long is fixed at both ends. Draw its fundamental.", "string",
+         ["fixed", "fixed"]),
+    ],
+)  # fmt: skip
+def test_ends_the_solver_reads_alike_are_drawn(
+    question: str, holder: str, ends: list[str]
+) -> None:
+    block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
+    (spec,) = _drawn(question, [], block)
+    assert spec["wave"]["ends"] == ends
+
+
+def test_a_harmonic_the_words_do_not_name_draws_nothing() -> None:
+    """Review of #2782: "the third harmonic" is never drawn as the second."""
+    earlier = ["A string 1.2 m long is fixed at both ends."]
+    question = "can you draw the third harmonic on the string?"
+    block = {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [2]}
+    assert _drawn(question, earlier, block) == []
+    (spec,) = _drawn(question, earlier, {**block, "harmonics": [3]})
+    assert spec["type"] == "wave"
+    listed = "Draw the 2nd and 3rd harmonics of a 1.2 m string fixed at both ends."
+    assert len(_drawn(listed, [], {**block, "harmonics": [2, 3]})) == 2

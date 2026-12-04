@@ -10,9 +10,11 @@ holder and the harmonics,
     {"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}
 
 and the server holds each to the words: the holder to what they name (a string, a pipe open
-at both ends, a pipe closed at one end), the length to the one length they state, and a
-closed pipe's harmonics to odd ones. A question that states no length gets the harmonics on
-a 1 m string or pipe, titled an illustration. One harmonic a picture, at most three.
+at both ends, a pipe closed at one end), read the way the solver reads the ends of the same
+words, drawn only when the two agree; the length to the one length they state; the
+harmonics to the ones they name, and a closed pipe's to odd ones. A question that states no
+length gets the harmonics on a 1 m string or pipe, titled an illustration. One harmonic a
+picture, at most three.
 """
 
 from __future__ import annotations
@@ -39,18 +41,31 @@ _PIPE = re.compile(r"\b(?:pipe|tube|column|flute|organ)s?\b", re.IGNORECASE)
 _CLOSED = re.compile(r"\bclosed\b|\bstopped\b", re.IGNORECASE)
 _OPEN = re.compile(r"\bopen\b", re.IGNORECASE)
 # One end open is the other closed: "a tube open at one end", "one end open", "open at the
-# top" (review of #2782: read as open at both ends, λ 1.20 m for 2.4 m).
+# top", "one open end", "half-open", "open at its upper end" (review of #2782: read as open
+# at both ends, λ 1.20 m for 2.4 m).
 _ONE_END_OPEN = re.compile(
-    r"\bopen\s+(?:at|on)\s+(?:one|only\s+one|the\s+top|the\s+bottom)\b|\bone\s+end\s+open\b",
+    r"\bopen\s+(?:at|on)\s+(?:one|only\s+one|the\s+top|the\s+bottom)\b|\bone\s+end\s+open\b"
+    r"|\b(?:one|an)\s+open\s+end\b|\bhalf[-\s]?open\b"
+    r"|\bopen\s+(?:at|on)\s+(?:its|the)\s+(?:\w+\s+)?end\b",
     re.IGNORECASE,
 )
 # A pipe closed at both ends: no pipe this draws.
 _BOTH_CLOSED = re.compile(r"\bclosed\s+(?:at|on)\s+both\b|\bboth\s+ends\s+closed\b", re.I)
-# A string free at one end: no string this draws (review of #2782).
+# A string free at one end: no string this draws. Any "free" a few words from "end": "free
+# at the other end", "the other end free", "one free end" (review of #2782).
 _FREE_END = re.compile(
-    r"\bfree\s+(?:at|on)\s+(?:one|the\s+other)\b|\bfixed\s+(?:at|on)\s+(?:only\s+)?one\s+end\b",
+    r"\bfree\b(?:\W+\w+){0,3}?\W+ends?\b|\bends?\b(?:\W+\w+){0,3}?\W+free\b"
+    r"|\bfixed\s+(?:at|on)\s+(?:only\s+)?one\s+end\b",
     re.IGNORECASE,
 )
+# The harmonics the words name: "the third harmonic", "the 2nd and 3rd harmonics", "the
+# fundamental". A count ("the first three harmonics") names none.
+_ORDINAL = r"(?:first|second|third|fourth|fifth|sixth|\d+(?:st|nd|rd|th))"
+_NAMED_HARMONICS = re.compile(
+    rf"\b({_ORDINAL}(?:\s*,?\s*(?:and|or)?\s*{_ORDINAL})*)\s+harmonics?\b", re.IGNORECASE
+)
+_ORDINAL_WORDS = {"first": 1, "second": 2, "third": 3, "fourth": 4, "fifth": 5, "sixth": 6}
+_FUNDAMENTAL = re.compile(r"\bfundamental\b", re.IGNORECASE)
 # The illustration's own length, when the words give none.
 _TYPICAL_LENGTH = 1.0
 
@@ -67,8 +82,49 @@ class _Standing(BaseModel):
 
 
 def _holder(words: str) -> Holder | None:
-    """What holds the wave, as the words name it; None when they name both or neither, or
-    a pipe without saying how its ends are."""
+    """What holds the wave, as the words name it and as the solver reads the same words'
+    ends (``_solved_holder``); None when the two differ, or the words name both or neither,
+    or a pipe without saying how its ends are (review of #2782: a string "free" at one end
+    the solver read as fixed at both)."""
+    named = _named_holder(words)
+    return named if named is not None and named == _solved_holder(words) else None
+
+
+def _solved_holder(words: str) -> Holder | None:
+    """The holder the solver's readings of the ends give: the resonance law's own (its
+    ``mode_factor`` and ``pipe``) and the waves extractor's; None when they differ or read
+    none, or read a string free at one end."""
+    from app.modules.physics.catalog import formula_spec
+    from app.modules.physics.extractors.waves import standing_mode_factor
+    from app.services.law_binding.words import implied_value
+
+    spec = formula_spec("resonance_frequency")
+    if spec is None:
+        return None
+    variables = {variable.name: variable for variable in spec.variables}
+    lower = words.lower()
+    factors = {implied_value(variables["mode_factor"], lower), standing_mode_factor(lower)}
+    factors.discard(None)
+    if len(factors) != 1:
+        return None
+    quarter = factors.pop() == 4.0
+    if implied_value(variables["pipe"], lower) is not None:
+        return "closed_pipe" if quarter else "open_pipe"
+    return None if quarter else "string"
+
+
+def _named_harmonics(words: str) -> set[int]:
+    """The harmonics the words name; empty when they name none."""
+    named = {1} if _FUNDAMENTAL.search(words) else set()
+    for found in _NAMED_HARMONICS.finditer(words):
+        for ordinal in re.findall(_ORDINAL, found.group(1), re.IGNORECASE):
+            lower = ordinal.lower()
+            named.add(_ORDINAL_WORDS.get(lower) or int(re.sub(r"\D", "", lower)))
+    return named
+
+
+def _named_holder(words: str) -> Holder | None:
+    """What holds the wave, as the words name it."""
     string, pipe = _STRING.search(words) is not None, _PIPE.search(words) is not None
     if string == pipe:
         return None
@@ -81,13 +137,11 @@ def _holder(words: str) -> Holder | None:
     return "open_pipe" if _OPEN.search(words) is not None else None
 
 
-def described_standing(
-    body: str, texts: Sequence[str], *, illustrate: bool = True
-) -> list[SimulationBlockSpec]:
+def described_standing(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]:
     """The harmonics one block describes, each held to the problem (every one of ``texts``:
     a question in parts reads its statement first, and its parts may state the length; review
-    of #2782); none when the block is no standing wave or does not check. ``illustrate``: a
-    block with no length may be drawn on a typical one, when the words state no value."""
+    of #2782); none when the block is no standing wave or does not check. A block with no
+    length is drawn on a typical one only when the words state no value."""
     try:
         data: Any = json.loads(body)
     except ValueError:
@@ -103,8 +157,12 @@ def described_standing(
     if _holder(words) != described.holder:
         logger.info("described standing wave not drawn: its holder")
         return []
+    named = _named_harmonics(words)
+    if named and not named.issuperset(described.harmonics):
+        logger.info("described standing wave not drawn: its harmonics")
+        return []
     length = _length(described, Stated.of(words))
-    if length == 0.0 and (not illustrate or states_values(texts)):
+    if length == 0.0 and states_values(texts):
         # Typical values never stand in for a problem's own (review of #2782: a 1 m string
         # under the 1.2 m one, and under "a guitar string vibrates at 440 Hz").
         length = None

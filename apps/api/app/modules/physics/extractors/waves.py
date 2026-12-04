@@ -58,6 +58,19 @@ _WAVE_CUE_RES: tuple[re.Pattern[str], ...] = (
 )
 
 
+# The words that make a standing wave this extractor's.
+_STANDING_CUES = ("standing wave", "open pipe", "closed pipe")
+
+
+def standing_mode_factor(lower: str) -> float | None:
+    """The k of f_n = n v / (k L) this extractor reads in lowered words: 4 for a closed pipe,
+    else 2; None for words it reads as no standing wave. The scene of a standing wave asked
+    to be seen asks it too (``scene_drawing.standing``), so the two read the ends alike."""
+    if not any(cue in lower for cue in _STANDING_CUES):
+        return None
+    return 4.0 if "closed pipe" in lower else 2.0
+
+
 def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _WAVE_CUES, _WAVE_CUE_RES):
@@ -89,7 +102,8 @@ def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
         )
 
     # --- Open/closed pipes and strings: f_n = n v / (k L) --------------
-    if any(cue in lower for cue in ("standing wave", "open pipe", "closed pipe")):
+    mode_factor = standing_mode_factor(lower)
+    if mode_factor is not None:
         length = find_value_with_specific_unit(
             cleaned, LENGTH_UNIT_PATTERN, ("length", "long", "pipe", "string")
         )
@@ -121,7 +135,6 @@ def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
         else:
             # An unnamed harmonic is not automatically the fundamental.
             return None
-        mode_factor = 4.0 if "closed pipe" in lower else 2.0
         # Only the scene reads it: a pipe draws as a tube, a string with clamped ends.
         pipe = {"pipe": 1.0} if "pipe" in lower else {}
         return PhysicsIntent(
