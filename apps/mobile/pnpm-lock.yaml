@@ -209,8 +209,11 @@ importers:
         specifier: 0.37.2
         version: 0.37.2(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-purchases:
-        specifier: 11.1.1
-        version: 11.1.1(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+        specifier: 12.1.0
+        version: 12.1.0(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-native-purchases-ui:
+        specifier: 12.1.0
+        version: 12.1.0(react-native-purchases@12.1.0(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
       react-native-reanimated:
         specifier: 4.7.1
         version: 4.7.1(react-native-worklets@0.13.0(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
@@ -1671,14 +1674,14 @@ packages:
       '@types/react':
         optional: true
 
-  '@revenuecat/purchases-js-hybrid-mappings@20.16.0':
-    resolution: {integrity: sha512-j0gd0c+1WNAXMs1Gjy1X0kwBupKcc9tJfub9wkvJuOcq3iFqsm7KJQt2/5rcAl6qA720/4HUSUhG/bA8LPVweA==}
+  '@revenuecat/purchases-js-hybrid-mappings@21.3.0':
+    resolution: {integrity: sha512-kLlrEddTxj/R0NtlVdyntOfeUueGq4kxM9/gmDh0wIvZUs9rI/QNIjp36+L2yJbnZEi/N6XaY591FJi2wv+DJw==}
 
-  '@revenuecat/purchases-js@1.78.1':
-    resolution: {integrity: sha512-ezNgnA3Y2lng21o3eDl3bpEdxQePC7ecvxXXoztMqBDj47UPaU0CoB8u2wBo8Vt2iJMGW6aFkXBjjkCG0jI4Ow==}
+  '@revenuecat/purchases-js@1.79.0':
+    resolution: {integrity: sha512-An89OVsLbWdfq6V5ta51LFhuUainLJf2m3JXyjJNfzo1/B1HBpiLaectV4tGrA/qqu2BsBxmQn7rLTV8vHlhjA==}
 
-  '@revenuecat/purchases-typescript-internal@20.16.0':
-    resolution: {integrity: sha512-9j5Hkz5dUQOmngs1ADO67alR2j9pO3DwEgtcAwtuo6tSMCOquQaXve3IiM4eQgT2vAjOHzh9NdhLDfAuaL0/Pw==}
+  '@revenuecat/purchases-typescript-internal@21.3.0':
+    resolution: {integrity: sha512-mTjqnuwcC+c52v6RBW7vQfzYGzJgcFB1b1YlnEzqJsWq2aZnBQjsCygMiJYJyCp0Z6KVRZhA8MOk21GnJ99ygA==}
 
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
@@ -4831,11 +4834,22 @@ packages:
       react: '*'
       react-native: '*'
 
-  react-native-purchases@11.1.1:
-    resolution: {integrity: sha512-+FS5azrkK+54AqybEsf0o2ncKq3HfRPde3nJi9LSdcYrTCQ7jV9lhIH0nPg2uvnBax4nkMnJC7QkGSBGGbefFQ==}
+  react-native-purchases-ui@12.1.0:
+    resolution: {integrity: sha512-NXdEueThjBK5jmOl3nNe4L3Sr856Dc+IFBmxKWKp5BZWpAaCu9aK+xLcBJo4uXoVZCbWfKmhYj9GoB3lHTyYHg==}
+    peerDependencies:
+      react: '*'
+      react-native: '>= 0.88.0'
+      react-native-purchases: 12.1.0
+      react-native-web: '*'
+    peerDependenciesMeta:
+      react-native-web:
+        optional: true
+
+  react-native-purchases@12.1.0:
+    resolution: {integrity: sha512-rTHedmF8t6G9GSWPOmANhp5H1X8HKFw+Otg5Yjb03SIN2JY6bqo6/XoUtO7U7cFmrLwF6IMoWNWvX1dewOVlZw==}
     peerDependencies:
       react: '>= 16.6.3'
-      react-native: '>= 0.80.0'
+      react-native: '>= 0.88.0'
       react-native-web: '*'
     peerDependenciesMeta:
       react-native-web:
@@ -7652,13 +7666,13 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.3
 
-  '@revenuecat/purchases-js-hybrid-mappings@20.16.0':
+  '@revenuecat/purchases-js-hybrid-mappings@21.3.0':
     dependencies:
-      '@revenuecat/purchases-js': 1.78.1
+      '@revenuecat/purchases-js': 1.79.0
 
-  '@revenuecat/purchases-js@1.78.1': {}
+  '@revenuecat/purchases-js@1.79.0': {}
 
-  '@revenuecat/purchases-typescript-internal@20.16.0': {}
+  '@revenuecat/purchases-typescript-internal@21.3.0': {}
 
   '@rtsao/scc@1.1.0': {}
 
@@ -11389,10 +11403,19 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0)
 
-  react-native-purchases@11.1.1(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+  react-native-purchases-ui@12.1.0(react-native-purchases@12.1.0(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
     dependencies:
-      '@revenuecat/purchases-js-hybrid-mappings': 20.16.0
-      '@revenuecat/purchases-typescript-internal': 20.16.0
+      '@revenuecat/purchases-typescript-internal': 21.3.0
+      react: 19.3.0
+      react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0)
+      react-native-purchases: 12.1.0(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+    optionalDependencies:
+      react-native-web: 0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0)
+
+  react-native-purchases@12.1.0(react-native-web@0.21.2(react-dom@19.2.3(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0):
+    dependencies:
+      '@revenuecat/purchases-js-hybrid-mappings': 21.3.0
+      '@revenuecat/purchases-typescript-internal': 21.3.0
       react: 19.3.0
       react-native: 0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0)
     optionalDependencies:

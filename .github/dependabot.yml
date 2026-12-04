@@ -44,6 +44,13 @@ updates:
       - dependency-name: "@shopify/flash-list"
       - dependency-name: "@shopify/react-native-skia"
       - dependency-name: "@sentry/react-native"
+    groups:
+      # The UI package's peer is the core package at the same version: they move together.
+      # (Their iOS pods come from RevenueCat's release tags: plugins/purchasesHybridCommonPod.js.)
+      revenuecat:
+        patterns:
+          - "react-native-purchases"
+          - "react-native-purchases-ui"
 
   - package-ecosystem: "npm"
     directory: "/apps/web"
