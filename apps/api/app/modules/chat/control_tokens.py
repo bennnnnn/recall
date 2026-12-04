@@ -87,8 +87,7 @@ def strip_control_tokens(text: str, asked: str | None = None) -> str:
     ``asked`` is the user's message. When it says nothing of tokens or templates, no token
     in the reply's own text was written on purpose: each goes, and the reply ends at the
     first turn-ending one in its prose. Unknown (None), only a leak's shape is acted on."""
-    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
-    roles = unasked and _MARKUP_TALK.search(asked or "") is None
+    unasked, roles = _asked_reads(asked)
     if CONTROL_TOKEN.search(text) is None and not (roles and _ROLE_END.search(text)):
         return text
     ends_line = text.endswith("\n")
@@ -170,12 +169,12 @@ async def until_control_run(
     ``asked``: the user's message; when it says nothing of tokens, templates or markup, the
     stream also ends at the first turn-ending token after some reply, where the saved reply
     is cut (``strip_control_tokens``), so the two agree."""
-    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
-    roles = unasked and _MARKUP_TALK.search(asked or "") is None
+    unasked, roles = _asked_reads(asked)
     text, sent = "", 0
     async for token in tokens:
         text += token
-        stop = _stops(text, max(0, len(text) - len(token) - 200), unasked=unasked, roles=roles)
+        start = max(0, len(text) - len(token) - 200)
+        stop, wait = _stops(text, start, unasked=unasked, roles=roles)
         if stop is not None:
             # The reply's words before a turn end in this piece are the reply's (review of
             # #2789: " 32 s.\n</assistant>" in one piece lost "32 s.").
@@ -186,33 +185,65 @@ async def until_control_run(
             sent = len(text)
             yield token
             continue
-        # A token's start at the end waits for the piece after it, as the cut would take it.
+        # A token's start at the end waits for the piece after it, and a turn end in a span
+        # still open waits for its line to say whether the span closes (review of #2789).
         partial = _PARTIAL.search(text, sent)
-        hold = partial.start() if partial is not None else len(text)
+        hold = min(
+            partial.start() if partial is not None else len(text),
+            wait if wait is not None else len(text),
+        )
         if hold > sent:
             yield text[sent:hold]
             sent = hold
-    if sent < len(text):
-        yield text[sent:]
+    stop, _wait = _stops(text, max(0, sent - 200), unasked=unasked, roles=roles, ended=True)
+    end = len(text) if stop is None or not unasked else stop
+    if sent < end:
+        yield text[sent:end]
 
 
-def _stops(text: str, start: int, *, unasked: bool, roles: bool) -> int | None:
-    """Where the stream stops: the first run, or (``unasked``) turn end after some reply,
-    outside code from ``start``; None when there is none."""
+def _asked_reads(asked: str | None) -> tuple[bool, bool]:
+    """What the user's message lets the cut do, the same for the stream and the saved reply:
+    end at a turn-ending token (it says nothing of tokens or templates), and at a role tag
+    too (nothing of markup either). Unknown (None): neither."""
+    unasked = asked is not None and _TEMPLATE_TALK.search(asked) is None
+    return unasked, unasked and _MARKUP_TALK.search(asked or "") is None
+
+
+def _stops(
+    text: str, start: int, *, unasked: bool, roles: bool, ended: bool = False
+) -> tuple[int | None, int | None]:
+    """Where the stream stops (the first run, or, ``unasked``, turn end after some reply,
+    outside code from ``start``), and where it must wait: the backtick of a span still open
+    on a line still streaming, whose turn end is code only if the span closes. A turn end is
+    read as the saved cut reads it, a closed span or a fence being code and a stray backtick
+    ("Press Ctrl+` to open it") none. ``ended``: no more text comes."""
 
     def in_code(at: int) -> bool:
         return _in_open_fence(text[:at]) or _in_inline_code(text, at)
 
     def quoted(at: int) -> bool:
-        # A turn end is read as the saved cut reads it: a closed span or a fence is code, a
-        # stray backtick ("Press Ctrl+` to open it") is none (review of #2789).
         spans = _INLINE_CODE.finditer(text)
         return _in_open_fence(text[:at]) or any(span.start() <= at < span.end() for span in spans)
 
     runs = [run.start() for run in _RUN.finditer(text, start) if not in_code(run.start())]
-    ends = _turn_ends(text, start, roles=roles) if unasked else []
-    turns = [at for at, role in ends if not quoted(at) and _ends_the_turn(text, at, role=role)]
-    return min([*runs, *turns], default=None)
+    turns: list[int] = []
+    waits: list[int] = []
+    for at, role in _turn_ends(text, start, roles=roles) if unasked else []:
+        if quoted(at) or not _ends_the_turn(text, at, role=role):
+            continue
+        backtick = _open_backtick(text, at)
+        if backtick is not None and not ended and "\n" not in text[at:]:
+            waits.append(backtick)
+        else:
+            turns.append(at)
+    return min([*runs, *turns], default=None), min(waits, default=None)
+
+
+def _open_backtick(text: str, at: int) -> int | None:
+    """The backtick of a span opened on ``at``'s line before it and not closed there."""
+    line_start = text.rfind("\n", 0, at) + 1
+    found = _outside_inline_code(text[line_start:at]).rfind("`")
+    return line_start + found if found >= 0 else None
 
 
 def _in_open_fence(text: str) -> bool:

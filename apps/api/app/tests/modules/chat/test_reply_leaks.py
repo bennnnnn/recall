@@ -172,6 +172,9 @@ async def test_a_split_turn_end_is_held_back_until_it_is_whole(parts: list[str])
         # Review of #2789: a turn end quoted in code is text, open fence or closed span.
         ["The template ends:\n```\n<|im_end|>\n", "Then the next turn.", "\n```"],
         ["Write `<|im_end|>` at", " the end of each turn."],
+        # Review of #2789: the span closes in a later piece, after the token.
+        ["Add `", "<|eot_id|>", "` as a stop string."],
+        ["Add `", "<|eot_id|>", "` as a stop string.\nThen restart it."],
     ],
 )
 async def test_a_turn_end_in_code_does_not_stop_the_stream(parts: list[str]) -> None:
@@ -204,9 +207,32 @@ def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
     assert drop_prompt_leaks(reply, "can you help with this?") == reply
 
 
-async def test_a_stray_backtick_is_no_code_to_the_stream() -> None:
-    """Review of #2789: the saved cut reads a stray backtick as no code; so does the stream."""
-    parts = ["Press Ctrl+` to open it.", "<|im_end|>\nWait notes", " more"]
+@pytest.mark.parametrize(
+    "parts",
+    [
+        ["Press Ctrl+` to open it.", "<|im_end|>\nWait notes", " more"],
+        # The line ends with the backtick unclosed, or the stream ends there.
+        ["Press Ctrl+` to open it.", "<|im_end|>", " Wait notes\nmore"],
+        ["Press Ctrl+` to open it.", "<|im_end|>", " Wait notes"],
+    ],
+)
+async def test_a_stray_backtick_is_no_code_to_the_stream(parts: list[str]) -> None:
+    """Review of #2789: the saved cut reads a stray backtick as no code; so does the stream,
+    once its line or the reply has ended."""
     seen = "".join([token async for token in until_control_run(_tokens(parts), _TRAIN)])
     assert seen == "Press Ctrl+` to open it."
     assert strip_control_tokens("".join(parts), _TRAIN) == seen
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        ["Add `", "<|eot_id|>", "` as a stop string."],
+        ["Press Ctrl+` to open it.", "<|im_end|>", " Wait notes\nmore"],
+        ["The time is", " 32 s.\n</assistant>\nWait notes", " more"],
+    ],
+)
+async def test_the_stream_shows_what_the_saved_reply_keeps(parts: list[str]) -> None:
+    """The stream and the saved cut read every piece the same way (review of #2789)."""
+    seen = "".join([token async for token in until_control_run(_tokens(parts), _TRAIN)])
+    assert seen.rstrip() == strip_control_tokens("".join(parts), _TRAIN).rstrip()
