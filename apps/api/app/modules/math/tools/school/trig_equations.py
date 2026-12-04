@@ -56,6 +56,12 @@ def _values_text(*, degrees: bool, approximate: bool) -> ValuesText:
     return text
 
 
+def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool:
+    """ "Between 0 and 360" leaves open whether 0 and 360 are in: a solution at an end of an
+    interval said in words is the student's to say, not the server's to guess."""
+    return intent.loose_bounds and any(value in ends for value in solved)
+
+
 def bounded_equation_block(
     intent: MathIntent,
     lines: list[str],
@@ -106,7 +112,7 @@ def bounded_equation_block(
         right_open=intent.comparator_upper == "<",
     )
     solved = solutions_in(lhs - rhs, variable, domain)
-    if solved is None:
+    if solved is None or _guessed_end(intent, solved, (low, high)):
         return None
     radian_values = sorted(solved, key=lambda value: float(value))
     display_values = (

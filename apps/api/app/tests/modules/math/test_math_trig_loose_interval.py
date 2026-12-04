@@ -1,0 +1,73 @@
+"""A trig equation's interval said in words is read, or the server stamps no general solution.
+
+"tan x = 3 solve it between 0 and 360 pls" (stem-math-b#46, 2026-12-03) got a checked
+"x = πk + arctan 3, k an integer" under working that found 71.565° and 251.565°: the guard that
+keeps an interval from being dropped read only "tan(x)", never "tan x", and "between 0 and
+360" was no interval any reader took.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from app.core.config import Settings
+from app.modules.math.tools.extract import trig_domain_would_be_dropped
+from app.services.subjects.dispatch import build_subject_augmentation
+
+_SETTINGS = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+
+
+async def _answer(text: str) -> str | None:
+    verified: Any = (await build_subject_augmentation(text, _SETTINGS)).verified
+    if verified is None:
+        return None
+    return verified.display_answer or verified.canonical_answer
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("tan x = 3 solve it between 0 and 360 pls", r"x \approx 71.57^\circ,\;251.57^\circ"),
+        ("solve 2 sin x = 1 from 0 to 360", r"x = 30^\circ,\;150^\circ"),
+        ("solve cos x = -0.5 between 0° and 360°", r"x = 120^\circ,\;240^\circ"),
+        ("solve sin(x) = 0.5 between 0 and 2pi", r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"),
+        # Declined while no reader took an interval in words (test_math_trig_domains).
+        ("Solve sin(x)=1/2 between 0 and pi", r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"),
+        ("Solve sin(x)=1/2 from 0 to pi", r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"),
+        (
+            "Solve sin(x)=1/2 between -2*pi and 2*pi",
+            r"x = - \frac{11 \pi}{6},\;- \frac{7 \pi}{6},\;\frac{\pi}{6},\;\frac{5 \pi}{6}",
+        ),
+    ],
+)
+async def test_an_interval_in_words_is_read(text: str, answer: str) -> None:
+    assert await _answer(text) == answer
+
+
+async def test_a_solution_at_an_end_of_an_interval_in_words_is_not_guessed() -> None:
+    # 0° and 360° solve sin x = 0; "between" does not say whether the ends are in.
+    assert await _answer("solve sin x = 0 between 0 and 360") is None
+
+
+async def test_with_no_interval_the_general_solution_stands() -> None:
+    assert await _answer("solve tan x = 3") == (
+        r"x = \pi k + \arctan{\left(3 \right)},\quad k \in \mathbb{Z}"
+    )
+
+
+@pytest.mark.parametrize(
+    ("expression", "text", "dropped"),
+    [
+        ("tan x 3", "tan x = 3 for x in [0, 2pi)", True),
+        ("tan(x) 3", "tan(x) = 3 between 0 and 360", True),
+        (r"\sin x 0.5", r"\sin x = 0.5 between 0 and 360", True),
+        ("tan x 3", "solve tan x = 3", False),
+        ("x 3", "x = 3 between 0 and 360", False),
+    ],
+)
+def test_a_bare_trig_argument_keeps_its_interval_guard(
+    expression: str, text: str, dropped: bool
+) -> None:
+    assert trig_domain_would_be_dropped(expression, text) is dropped

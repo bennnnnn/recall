@@ -73,8 +73,11 @@ _MAKE_SUBJECT_RE = re.compile(
     re.IGNORECASE,
 )
 _ROOTS_RE = re.compile(r"\b(?:find(?:\s+the)?\s+)?(?:roots|zeros)\s+of\s+(.+)", re.IGNORECASE)
+# A trig function with its argument, in brackets or bare: "sin(x)", "tan x", "cos²θ", "\sin x".
+# Bare, "tan x = 3 solve it between 0 and 360 pls" kept its interval out of the guard below and
+# got a checked general solution in radians under working on [0°, 360°] (live, 2026-12-03).
 _TRIG_FUNCTION_RE = re.compile(
-    r"\b(?:sin|cos|tan|cot|sec|csc)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*\(",
+    r"\b(?:sin|cos|tan|cot|sec|csc)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*(?:\(|\{|[A-Za-zͰ-Ͽ\d\\])",
     re.IGNORECASE,
 )
 _RESTRICTED_TRIG_DOMAIN_RE = re.compile(

@@ -16,10 +16,7 @@ from app.modules.math.tools.prompt import build_math_augmentation
     [
         "Solve sin(x)=1/2 on [0,2*pi]",
         "Solve sin(x)=1/2 for x in (0,pi)",
-        "Solve sin(x)=1/2 between 0 and pi",
-        "Solve sin(x)=1/2 from 0 to pi",
         "Solve sin(x)=1/2 from -pi/2 to pi/2",
-        "Solve sin(x)=1/2 between -2*pi and 2*pi",
         "Solve sin(x)=2 over the complex numbers",
         "Solve cos(x)=2 in C",
         r"Solve sin(x)=2 for x \in \mathbb{C}",

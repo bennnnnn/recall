@@ -69,6 +69,54 @@ _BOUNDED_RADIAN_DOMAIN = re.compile(
 )
 
 
+# The interval in words: "between 0 and 360", "from 0° to 360 degrees", "between 0 and 2pi".
+_DEGREE_MARK = r"\s*(?:degrees?|deg|°)?"
+_LOOSE_DOMAIN = re.compile(
+    rf"\b(?:between|from)\s+({_RADIAN_BOUND}){_DEGREE_MARK}\s+(?:and|to)\s+"
+    rf"({_RADIAN_BOUND}){_DEGREE_MARK}(?=\s|[.,;?!]|$)",
+    re.IGNORECASE,
+)
+
+
+def _loose_domain_intent(cleaned: str) -> MathIntent | None:
+    """A trig equation and its interval in words: "tan x = 3 solve it between 0 and 360 pls".
+    Read as a closed interval; a solution at an end declines (``loose_bounds``)."""
+    domain = _LOOSE_DOMAIN.search(cleaned)
+    if domain is None or not any(name in cleaned.lower() for name in TRIG):
+        return None
+    from app.modules.math import solve as math_solve
+
+    pairs = math_solve.try_extract_equations_from_text(cleaned[: domain.start()])
+    if len(pairs) != 1:
+        return None
+    lhs, rhs = pairs[0]
+    variables = math_solve.guess_variables(f"{lhs} {rhs}")
+    if len(variables) != 1:
+        return None
+    lower, upper = (
+        re.sub(r"(?<=\d)\s*(?=(?:pi|π)\b)", "*", bound.replace("π", "pi"))
+        for bound in domain.group(1, 2)
+    )
+    marked = re.search(r"°|\bdeg", domain.group(0), re.IGNORECASE) is not None
+    return MathIntent(
+        kind="trig",
+        school_op=(
+            "bounded_degree_equation"
+            if marked or _unmarked_degree_bounds(lower, upper)
+            else "bounded_radian_equation"
+        ),
+        lhs=lhs,
+        rhs=rhs,
+        variable=variables[0],
+        comparator="<=",
+        comparator_upper="<=",
+        loose_bounds=True,
+        integral_lower=lower,
+        integral_upper=upper,
+        operation="solve",
+    )
+
+
 def _unmarked_degree_bounds(lower: str, upper: str) -> bool:
     """``0 <= x <= 360`` with no degree sign: a bound of 90 or more without pi is degrees.
 
@@ -142,7 +190,7 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
                 operation="solve",
             )
     if mtm.has_equation(cleaned):
-        return None
+        return _loose_domain_intent(cleaned)
     if mtm.calc_op(cleaned) is not None:
         return None
     expression = cleaned.strip().rstrip(".?!")
