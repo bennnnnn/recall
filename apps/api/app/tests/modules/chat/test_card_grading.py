@@ -225,3 +225,9 @@ async def test_a_lesson_card_no_option_of_is_right_is_judged(
     await decide_from_the_read(ctx, _SETTINGS)
     assert "read.lesson_judge" in trace.prompt_rules
     assert "read.lesson_next" not in trace.prompt_rules
+
+
+def test_the_judge_contract_says_nothing_of_the_apps_solve() -> None:
+    # Review of #2795: beside a verdict line saying the app worked the card out, the contract
+    # never says it did not.
+    assert "the app" not in lesson_judge_contract(2, unchecked=True)

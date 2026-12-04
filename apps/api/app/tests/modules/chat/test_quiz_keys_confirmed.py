@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from app.modules.chat.quiz_arithmetic import held_arithmetic, working_misses
 from app.modules.chat.quiz_hold import LEFT_OUT, held_cards, judged
 from app.modules.chat.quiz_values import Verdict, verdict
 from app.modules.chat.quiz_working import checkable, unlettered, wrong_working
@@ -412,3 +413,25 @@ def test_an_intermediate_on_its_own_line_grounds_the_step() -> None:
     assert judged(card, Verdict(1)) == card
     restated = {**card, "explanation": "$T = 2\\pi(0.2) = 1.257$ s"}
     assert judged(restated, Verdict(1)) is None
+    # The same working in plain text, its root a glyph (review of #2795).
+    plain = {**card, "explanation": "T = 2π√(2.0/50) = 2π(0.2) = 1.257 s"}
+    assert judged(plain, Verdict(1)) == plain
+
+
+@pytest.mark.parametrize(
+    ("explanation", "options", "key", "moved"),
+    [
+        # A product written by brackets is arithmetic (review of #2795): its slip is mended
+        # to the option it works out to.
+        ("d = (2)(5) = 12 m", ["10 m", "12 m", "7 m", "25 m"], 1, 0),
+        ("C = 2\\pi(5) = 31.42 cm", ["31.42 cm", "15.71 cm", "78.54 cm", "10 cm"], 0, None),
+    ],
+)
+def test_a_bracket_product_is_read_as_arithmetic(
+    explanation: str, options: list[str], key: int, moved: int | None
+) -> None:
+    card = {"question": "Work it out from 2, 5 and r = 5 cm.", "options": options, "answer": key}
+    card["explanation"] = explanation
+    held = held_arithmetic(card)
+    assert (held or card)["answer"] == (key if moved is None else moved)
+    assert not working_misses(card)

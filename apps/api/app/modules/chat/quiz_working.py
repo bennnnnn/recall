@@ -72,6 +72,33 @@ _CONSTANT = 12
 _OWN_LETTER = re.compile(r"^\s*\(?([A-H])[).:]\s+")
 
 
+def _roots(maths: str) -> str:
+    """A root sign as TeX's: "√392" is \\sqrt{392}, "√(2.0/50)" is \\sqrt{2.0/50}."""
+    out, at = [], 0
+    while (sign := maths.find("√", at)) >= 0:
+        out.append(maths[at:sign])
+        rest = maths[sign + 1 :]
+        if rest.startswith("("):
+            depth, end = 0, None
+            for index, char in enumerate(rest):
+                depth += {"(": 1, ")": -1}.get(char, 0)
+                if depth == 0:
+                    end = index
+                    break
+            if end is None:
+                out.append("√")
+                at = sign + 1
+                continue
+            out.append(f"\\sqrt{{{rest[1:end]}}}")
+            at = sign + 2 + end
+        else:
+            number = re.match(r"\d+(?:\.\d+)?", rest)
+            out.append(f"\\sqrt{{{number[0]}}}" if number else "√")
+            at = sign + 1 + (number.end() if number else 0)
+    out.append(maths[at:])
+    return "".join(out)
+
+
 def checkable(explanation: str) -> str:
     """The explanation as the step checker reads working: its fractions as numbers and each
     plain equation with numbers set as maths."""
@@ -92,6 +119,7 @@ def checkable(explanation: str) -> str:
                 maths = body[: unit.start()] if unit else body
                 for glyph, power in _POWERS.items():
                     maths = maths.replace(glyph, power)
+                maths = _roots(maths)
                 out.append(f"{lead}${maths}${unit[1] if unit else ''}{trail}")
             else:
                 out.append(piece)
@@ -239,12 +267,15 @@ def checked_to(card: dict[str, Any], index: int, working: str) -> bool:
     for side in sides:
         plain = plain_arithmetic(side.strip()) if side.strip() else None
         worked = evaluate(plain) if plain is not None else None
-        grounded = all(
-            n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(side)
-        )
+        grounded = _grounded(side, known)
         if worked is not None and grounded:
             known |= set(_numbers(left)) if _same(worked, value) else set()
-    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(left))
+    return _grounded(left, known)
+
+
+def _grounded(text: str, known: set[float]) -> bool:
+    """Each number ``text`` writes is known, or a formula's own small whole number."""
+    return all(n in known or (n.is_integer() and abs(n) <= _CONSTANT) for n in _numbers(text))
 
 
 def _same(one: float, two: float) -> bool:
