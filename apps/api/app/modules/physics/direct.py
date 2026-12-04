@@ -25,6 +25,7 @@ from app.modules.physics.catalog import (
 from app.modules.physics.claims import claim_verdict, read_claims
 from app.modules.physics.display import is_conversion_row
 from app.modules.physics.extract import extract_physics_intent
+from app.modules.physics.fence import solver_specs
 from app.modules.physics.formula_rows import formula_rows
 from app.modules.physics.given_rows import given_value
 from app.modules.physics.glossary import given_meaning
@@ -264,14 +265,6 @@ def _claim_line(verified: VerifiedPhysicsBlock, user_text: str) -> str | None:
     return claim_verdict(user_text, value, match.group("unit"), worded_sign=worded)
 
 
-def _solver_fences(verified: VerifiedPhysicsBlock) -> list[dict[str, Any]]:
-    fences: list[dict[str, Any]] = []
-    for fence in (verified.canonical_fence, *verified.canonical_fences):
-        if fence is not None and fence not in fences:
-            fences.append(fence)
-    return fences
-
-
 def _required(
     operation: str, symbol: str, answer: str | None, params: dict[str, float]
 ) -> str | None:
@@ -373,7 +366,7 @@ def maybe_direct_physics_reply(
         ):
             return present_assistant_markdown(verified.direct_reply)
         return None
-    fences = _solver_fences(verified)
+    fences = solver_specs(verified)
     if not can_direct_physics(verified, user_text, fences):
         return None
     working = format_direct_physics_working(verified)

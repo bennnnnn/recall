@@ -6,23 +6,18 @@ Density, mass over volume, is the catalog's arithmetic.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 
 from app.modules.physics.display import GIVEN_FIGURES, latex_given, latex_number, plain_number
 from app.modules.physics.schemas import PhysicsIntent, SimulationSolid, SimulationVector
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.force_scenes import free_body_scene
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import gravity_of, params_in_si
+from app.modules.physics.solvers.si import gravity_of
 from app.services.solving import SolveServiceError
 
 
 def solve_fluids(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or ""
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported fluids op: {op}")
-    return solver(intent, p)
+    return solve_by_operation(intent, _OPERATIONS, "fluids")
 
 
 def _mass_flow_rate(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -319,7 +314,7 @@ def _flow_rate(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "mass_flow_rate": _mass_flow_rate,
     "torricelli_speed": _torricelli_speed,
     "stokes_drag": _stokes_drag,

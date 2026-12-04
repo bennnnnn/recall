@@ -22,12 +22,12 @@ from app.models.routing_lanes import ROUTING
 from app.modules.math.figure.build import build_figure_fence
 from app.modules.math.figure.request import FigureRequest
 from app.modules.math.tools.lesson import wants_answer_only
+from app.services.stem.figure_read_message import figure_read_message
 
 logger = logging.getLogger(__name__)
 
 _MAX_TOKENS = 400
 _MAX_CHARS = 1200
-_EARLIER_CHARS = 600
 
 _ASKED = (
     "The user wants to see a picture for a maths question. Say what to draw, as JSON, "
@@ -282,14 +282,6 @@ _COORDINATES = (
 )
 
 
-def _message(question: str, earlier: Sequence[str]) -> str:
-    before = [text[:_EARLIER_CHARS] for text in earlier if text.strip()]
-    if not before:
-        return question[:_MAX_CHARS]
-    joined = "\n".join(f"- {text}" for text in before)
-    return f"Earlier user messages:\n{joined}\n\nLast message: {question[:_MAX_CHARS]}"
-
-
 async def read_figure(
     settings: Settings, question: str, earlier: Sequence[str], *, asked: bool = True
 ) -> FigureRequest | None:
@@ -307,7 +299,10 @@ async def read_figure(
             model_alias=ROUTING.math_extract,
             messages=[
                 {"role": "system", "content": (_ASKED if asked else _TEACH) + _BODY + _COORDINATES},
-                {"role": "user", "content": _message(question, earlier)},
+                {
+                    "role": "user",
+                    "content": figure_read_message(question, earlier, question_chars=_MAX_CHARS),
+                },
             ],
             schema=FigureRequest,
             max_tokens=_MAX_TOKENS,

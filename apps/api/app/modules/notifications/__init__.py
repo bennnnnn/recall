@@ -5,8 +5,9 @@ The package stays lazy so importing it does not load the push sender.
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import TYPE_CHECKING, Any
+
+from app.core.lazy_exports import load_export
 
 if TYPE_CHECKING:
     from app.modules.notifications.jobs import (
@@ -31,10 +32,4 @@ __all__ = [*_EXPORTS, *_MODULE_EXPORTS]
 
 
 def __getattr__(name: str) -> Any:
-    target = _EXPORTS.get(name)
-    if target is None:
-        raise AttributeError(name)
-    module_name, attribute = target
-    value = getattr(import_module(f"app.modules.notifications.{module_name}"), attribute)
-    globals()[name] = value
-    return value
+    return load_export(__name__, name, _EXPORTS, globals())
