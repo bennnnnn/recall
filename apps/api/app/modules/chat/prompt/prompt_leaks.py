@@ -98,9 +98,10 @@ _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re
 _OWN_INSTRUCTIONS = re.compile(
     r"\bI\s+(?:must|have\s+to|need\s+to|am\s+(?:told|instructed)\s+to)\s+"
     r"(?:follow|obey)\s+(?:this|these|my)\s+(?:prompt(?:'s)?\s+)?instructions?\b"
-    # The system prompt by name, never a bare "system" (of equations; review of #2789).
-    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the|my)\s+"
-    r"(?:prompt(?:'s)?(?:\s+instructions?)?|system\s+(?:prompt|message|instructions?))\b"
+    # Its own prompt by name, never a bare "system" (of equations) or "the prompt" (an
+    # essay's question; review of #2789).
+    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the\s+(?:prompt(?:'s)?\s+"
+    r"instructions?|system\s+(?:prompt|message|instructions?))|my\s+(?:prompt|instructions?))\b"
     r"|\bmy\s+(?:instructions|system\s+prompt)\s+(?:say|says|state|states|tell|told)\b"
     # Its own note's shape, a bare "developer" opening the sentence: "The developer
     # explicitly has to pass the token" is someone's job (review of #2789).
@@ -386,10 +387,20 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
+def _speaks_of_its_instructions(text: str) -> bool:
+    """The model's own talk of its instructions, outside any quotation: a character's line
+    ("'I must obey my instructions,' the robot whispered.") is a story's (review of #2789)."""
+    quoted = [match.span() for match in _QUOTED.finditer(text.translate(_STRAIGHT_QUOTES))]
+    return any(
+        not any(start <= found.start() < end for start, end in quoted)
+        for found in _OWN_INSTRUCTIONS.finditer(text)
+    )
+
+
 def _talks_of_its_instructions(text: str, asked: tuple[str | None, ...]) -> bool:
     """The reply speaks of its own instructions on a turn whose user never spoke of
     prompts or instructions."""
-    if _OWN_INSTRUCTIONS.search(text) is None:
+    if not _speaks_of_its_instructions(text):
         return False
     return not any(line and _ASKED_ABOUT_INSTRUCTIONS.search(line) for line in asked)
 
@@ -433,7 +444,7 @@ def _without_leaks(
 def _leaks(prose: str, *, own: bool = False) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
         return True
-    if own and _OWN_INSTRUCTIONS.search(prose):
+    if own and _speaks_of_its_instructions(prose):
         return True
     if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
         return True

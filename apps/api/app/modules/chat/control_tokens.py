@@ -56,7 +56,7 @@ _MARKUP_TALK = re.compile(r"<\s*/?\s*[a-z]+\s*>|\b(?:xml|html|markup|tags?)\b", 
 # The start of a token still streaming at the end of the text ("</ass", "<|i"): held back
 # until the next piece says whether it is one (review of #2789: the gateway hands a tag over
 # in two pieces, and the first was shown and saved).
-_PARTIAL = re.compile(rf"<[/|{_BAR}]?[\w|{_BAR}]{{0,30}}\Z")
+_PARTIAL = re.compile(rf"<(?:[/|]?[\w|]{{0,30}}|{_BAR}[^{_BAR}>\n]{{0,40}})\Z")
 
 
 def _reply_parts(text: str) -> list[tuple[str, bool]]:
@@ -135,7 +135,8 @@ def _ends_the_turn(text: str, at: int, *, role: str) -> bool:
     role the reply wrote: "<developer>…</developer>" in an answer about prompting is text
     (review of #2789)."""
     before = text[:at]
-    return bool(CONTROL_TOKEN.sub("", before).strip()) and not (role and f"<{role}>" in before)
+    opener = role and re.search(rf"<{role}\b[^>]*>", before) is not None
+    return bool(CONTROL_TOKEN.sub("", before).strip()) and not opener
 
 
 def drop_control_tokens(text: str) -> str:

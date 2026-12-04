@@ -56,6 +56,12 @@ def test_a_role_tag_ends_the_reply_and_its_notes_and_second_copy_go() -> None:
             "Show it a pair first:\n<user>What's 2+2?</user>\n<assistant>It's 4!\n</assistant>\n"
             "Then add two more pairs.",
         ),
+        # Review of #2789: an opener with attributes is the reply's own too.
+        (
+            "how do I give my study chatbot a few examples so it answers in my style?",
+            'Show it a pair first:\n<assistant id="1">\nIt\'s 4!\n</assistant>\n'
+            "Then add two more pairs.",
+        ),
         # Review of #2789: a developer pair in prose, its own opener before the close.
         (
             "how should I set up my chatbot's rules?",
@@ -129,10 +135,24 @@ async def test_a_held_back_start_that_is_no_token_is_shown() -> None:
     assert "".join(seen) == "".join(parts)
 
 
-async def test_the_stream_runs_on_when_the_message_asks_about_markup() -> None:
-    asked = "what does </assistant> mean in a chat template?"
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "what does </assistant> mean in a chat template?",
+        # Review of #2789: markup words alone spare the role tag in the stream too.
+        "write an xml config with a <system> tag",
+    ],
+)
+async def test_the_stream_runs_on_when_the_message_asks_about_markup(asked: str) -> None:
     parts = ["It closes", " the turn:\n</assistant>", " ends it."]
     assert "".join([t async for t in until_control_run(_tokens(parts), asked)]) == "".join(parts)
+
+
+async def test_a_full_width_end_token_is_held_back_until_it_is_whole() -> None:
+    """Review of #2789: the full-width end token's start was shown, then dropped."""
+    parts = ["The time is 32 s.<\uff5cend\u2581of", "\u2581sentence\uff5c>\nWait notes"]
+    seen = [token async for token in until_control_run(_tokens(parts), _TRAIN)]
+    assert "".join(seen) == "The time is 32 s."
 
 
 @pytest.mark.parametrize(
@@ -164,6 +184,9 @@ def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
         # Review of #2789: a system of equations.
         "Let me re-read the system: 2x + y = 5 and x - y = 1.",
         "Let me re-read the system of equations to be sure.",
+        # Review of #2789: an essay's prompt, and a character's own words in a story.
+        "Let me re-read the prompt: it asks you to compare how both poets use imagery.",
+        '"I must obey my instructions," the robot whispered.',
         "Looking at that card again, I made a mistake: 9.81 × 0.5279 = 5.18.",
     ],
 )
@@ -174,17 +197,13 @@ def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("asked", "reply"),
+    "reply",
     [
-        (
-            "how do I write a good system prompt for my bot?",
-            "Follow the instructions you set in the prompt: the prompt states the role first.",
-        ),
-        (
-            "what do the instructions on the exam paper say about calculators?",
-            "The instructions say a scientific calculator is allowed.",
-        ),
+        "My instructions say the role comes first, then the rules.",
+        "Let me re-read the system prompt you wrote: it sets the role first.",
     ],
 )
-def test_talk_of_prompts_the_user_asked_about_stays(asked: str, reply: str) -> None:
-    assert drop_prompt_leaks(reply, asked) == reply
+def test_talk_of_prompts_the_user_asked_about_stays(reply: str) -> None:
+    """Review of #2789: replies that do match go on another turn and stay on this one."""
+    assert drop_prompt_leaks(reply, "how do I write a good system prompt for my bot?") == reply
+    assert reply not in drop_prompt_leaks(f"Here you go.\n\n{reply}", "plan my week")
