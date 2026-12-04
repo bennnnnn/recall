@@ -807,33 +807,37 @@ answer. A follow-up's picture ("What if the mass is 5 kg?") is held to the whole
 follows and the message, never the message alone. The messages a follow-up is read with may
 hold a line with values that is no problem ("animate the pendulum" after a quiz answer of
 0.314 s), and a value no part uses draws nothing, so the figure read's block is held to the
-problem from its oldest message on, then past each earlier line the physics readers read as no
-problem and that names no other world (`figure_read.problem_fences`): the first window whose
-values all check (STEM round, 2026-12-03). A problem is never passed, as it may hold a condition
-the later lines leave unsaid ("On the Moon, a ball is thrown at 20 m/s at 30°" then "ok now with
-25 m/s at 60 degrees. draw it"). An illustration with typical values is drawn only of the whole
+problem from its oldest message on, then past each earlier line that is no problem the physics
+readers read, names no other world and states no value of a kind the block uses
+(`figure_read.problem_fences`): the first window whose values all check (STEM round,
+2026-12-03). Any other line may hold a condition the later lines leave unsaid ("A ball is thrown
+from the top of a 45 m cliff at 20 m/s at 30°" then "ok now with 25 m/s at 60 degrees. draw
+it"), so it is never passed. An illustration with typical values is drawn only of the whole
 window, so a bare "draw it" never gets one over a problem that states its values.
 
 A picture asked for whose question asks something the readers do not read ("Find the current
 and the voltage across each resistor", "range and max height pls, and draw it", a pendulum
 "released from 10°" whose period the reader declines for its unused angle) is read again as its
-statement, every sentence that asks no question (one that asks something and states no value
-goes too), with the scene's own question after it (`scene_drawing/setup.asked_setup_readings`;
+statement, every sentence but one that asks for a quantity (any other may hold a condition:
+"Draw its path on the Moon."; a statement that leaves the question's world behind is not read),
+with the scene's own question after it (`scene_drawing/setup.asked_setup_readings`;
 a pendulum tries its period, then its speed at the bottom); a circuit is read with its supply's
 current, or its total resistance. Its values are still held to the block, and the block's
 wiring to the reader's: a pair in parallel in series with a third resistor is
 `"arrangement": "series_parallel"`, never three in series.
 
-Asked to see, three more pictures are the read's: a floating body's forces (`{"kind":"forces",
-"body":"ship","forces":["weight","upthrust"]}`, `scene_drawing/floating.py`: drawn only when
-the words say that body floats and nothing holds it, no string, no push, no third force: its
-weight mg down and the upthrust U up, the water's surface through it); a standing wave's
+Three more pictures are the read's: a floating body's forces, asked for or not (`{"kind":
+"forces","body":"ship","forces":["weight","upthrust"]}`, `scene_drawing/floating.py`: drawn
+only when the words say that body floats, never that it sinks or cannot float, in water, not
+air, and nothing holds it, no string, no push, no third force: its weight mg down and the
+upthrust U up, the water's surface through it); asked to see, a standing wave's
 harmonics on a string, an open pipe or a closed one (`{"kind":"standing_wave","holder":
 "string","length":"1.2 m","harmonics":[3]}`, `scene_drawing/standing.py`: the holder the words
 name, the one length they state, a closed pipe's odd harmonics; with no length stated, each
-harmonic on a typical 1 m string titled an illustration, only when the words state no value
-at all; "open at one end" is a pipe closed at the other, and one closed at both ends draws
-nothing); and a concave mirror's image (the
+harmonic on a typical 1 m string titled an illustration, only when the words, the parts
+included, state no value at all; "open at one end" is a pipe closed at the other, and a pipe
+closed at both ends or a string free at one end draws nothing); and a concave mirror's image
+(the
 `concave_mirror` scene, below).
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°

@@ -25,8 +25,11 @@ _HELD = re.compile(
 )
 # A body in air, not water: a balloon's upthrust is the air's (review of #2782).
 _IN_AIR = re.compile(r"\b(?:air|balloons?|helium|airships?|blimps?)\b", re.IGNORECASE)
-# Words that say it does not float: "it sinks", "does not float".
-_SINKS = re.compile(r"\bit\s+(?:sinks|sank)\b|\b(?:not|n't|never)\s+float\b", re.IGNORECASE)
+# Words that say it does not float: "it sinks", "does not float", "why doesn't a block float".
+_SINKS = re.compile(
+    r"\bit\s+(?:sinks|sank)\b|(?:\bnot|n't|\bnever|\bcannot)\s+(?:\w+\s+){0,4}?(?:be\s+)?float\w*",
+    re.IGNORECASE,
+)
 FLOATING_FORCES = frozenset({"weight", "upthrust"})
 
 
@@ -34,7 +37,8 @@ def _floats(question: str, body: str) -> bool:
     """The words say this body floats: "the floating ship", "a steel ship floats" (a bolt
     that sinks beside it is another body)."""
     name = rf"{re.escape(body.strip().lower())}(?:e?s)?"
-    near = rf"\b{_FLOAT}\b(?:\W+\w+){{0,2}}?\W+{name}\b|\b{name}\b(?:\W+\w+){{0,3}}?\W+{_FLOAT}\b"
+    # "the floating ship", or the body then its own verb; never "a cork floats but a stone".
+    near = rf"\bfloating\s+(?:\w+\s+)?{name}\b|\b{name}\b(?:\W+\w+){{0,3}}?\W+{_FLOAT}\b"
     sinks = rf"\b{name}\b(?:\W+\w+){{0,3}}?\W+(?:sinks?|sank|sinking)\b"
     if _SINKS.search(question) or re.search(sinks, question, re.IGNORECASE):
         return False  # "Does the steel bolt float? No, it sinks."

@@ -65,17 +65,38 @@ _NEW_BALL = {
             "ok now with 25 m/s at 60 degrees. draw it",
             ["On the Moon, a ball is thrown at 20 m/s at 30°. Find the range."],
         ),
+        # Review of #2782, round 2: lines the readers leave unread still hold the problem
+        # (another world, a cliff): a value of a kind the block uses is never passed.
+        (
+            "ok now with 25 m/s at 60 degrees. draw it",
+            ["On the Moon, a ball is thrown at 20 m/s at 30°. range and max height pls"],
+        ),
+        (
+            "ok now with 25 m/s at 60 degrees. draw it",
+            ["A ball is thrown from the top of a 45 m cliff at 20 m/s at 30°. range and max "
+             "height pls"],
+        ),
         # p-a#13: so a new problem after another is drawn only when they check together.
         (
             "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
             [_STONE, _BALL],
         ),
     ],
-)
+)  # fmt: skip
 def test_an_earlier_problem_is_never_left_out_of_the_picture(
     question: str, earlier: list[str]
 ) -> None:
     assert _drawn(question, earlier, _NEW_BALL) == []
+
+
+def test_a_condition_in_a_request_to_see_is_kept() -> None:
+    """Review of #2782, round 2: "Draw its path on the Moon." is the Moon's path."""
+    block = {"kind": "scene", "scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°"}}
+    (spec,) = _drawn("A ball is kicked at 20 m/s at 30°. Draw its path on the Moon.", [], block)
+    assert "12.35 s" in spec["alt"] or "213.8" in spec["alt"]
+    assert (
+        _drawn("A ball is kicked at 20 m/s at 30°. Draw its path with air drag.", [], block) == []
+    )
 
 
 @pytest.mark.parametrize(
@@ -249,6 +270,13 @@ def test_a_floating_ship_draws_its_weight_and_upthrust() -> None:
          "balloon", ["weight", "upthrust"]),
         ("A floating log is pushed down by a hand. Draw the forces on the log.",
          "log", ["weight", "upthrust"]),
+        # Review of #2782, round 2: "doesn't float", "can't float", and one body's "floats"
+        # given to the next.
+        ("Why doesn't a steel block float? Draw the forces on the block.",
+         "block", ["weight", "upthrust"]),
+        ("Why can't a solid steel block float in water?", "block", ["weight", "upthrust"]),
+        ("A cork floats but a stone dropped in water goes to the bottom. Draw the forces on "
+         "the stone.", "stone", ["weight", "upthrust"]),
     ],
 )  # fmt: skip
 def test_a_body_the_water_does_not_hold_up_alone_draws_no_floating_picture(
@@ -323,10 +351,23 @@ def test_a_pipe_is_drawn_with_its_own_ends(
     [
         ("A tube open at one end is 0.6 m long. Draw its fundamental.", "open_pipe"),
         ("A pipe 0.6 m long is closed at both ends. Draw its fundamental.", "closed_pipe"),
+        # Review of #2782, round 2: a string free at one end is no string fixed at both.
+        ("A string 0.6 m long is fixed at one end and free at the other. Draw the "
+         "fundamental.", "string"),
     ],
-)
-def test_a_pipe_the_words_do_not_hold_draws_nothing(question: str, holder: str) -> None:
+)  # fmt: skip
+def test_a_holder_the_words_do_not_hold_draws_nothing(question: str, holder: str) -> None:
     block = {"kind": "standing_wave", "holder": holder, "length": "0.6 m", "harmonics": [1]}
+    assert _drawn(question, [], block) == []
+
+
+def test_harmonics_are_held_to_the_question_s_parts_too() -> None:
+    """Review of #2782, round 2: a length the parts state is no illustration's 1 m."""
+    question = (
+        "A guitar string is plucked. (a) Draw the first three harmonics. (b) If the string is "
+        "0.65 m long and the wave speed is 130 m/s, what is the fundamental frequency?"
+    )
+    block = {"kind": "standing_wave", "holder": "string", "harmonics": [1, 2, 3]}
     assert _drawn(question, [], block) == []
 
 

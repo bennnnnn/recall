@@ -7,8 +7,9 @@ in, the readings of the physics readers that read its setup (``reads``: the oper
 from (``setup``). A scene is drawn from the reader's own reading of the question: its launch
 height and direction, its collision's type, its media's order, its planet. The reply's
 description only has to agree with it. A kind no reader confirms is not listed: a spring
-(the reader does not say whether it hangs or lies flat) and a standing wave (it does not
-tell a string from a pipe) are not drawn.
+(the reader does not say whether it hangs or lies flat) is not drawn, and a standing wave
+(the reader does not tell a string from a pipe) is the asked read's own block, held to the
+words (``standing``).
 """
 
 from __future__ import annotations

@@ -25,7 +25,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
-from app.modules.physics.scene_drawing.illustration import states_values
+from app.modules.physics.scene_drawing.illustration import states_values, titled
 from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.modules.physics.solvers.wave_scenes import standing_scene
@@ -46,10 +46,13 @@ _ONE_END_OPEN = re.compile(
 )
 # A pipe closed at both ends: no pipe this draws.
 _BOTH_CLOSED = re.compile(r"\bclosed\s+(?:at|on)\s+both\b|\bboth\s+ends\s+closed\b", re.I)
+# A string free at one end: no string this draws (review of #2782).
+_FREE_END = re.compile(
+    r"\bfree\s+(?:at|on)\s+(?:one|the\s+other)\b|\bfixed\s+(?:at|on)\s+(?:only\s+)?one\s+end\b",
+    re.IGNORECASE,
+)
 # The illustration's own length, when the words give none.
 _TYPICAL_LENGTH = 1.0
-_ILLUSTRATION_KEY = "illustration"
-_ILLUSTRATION_TITLE = "Illustration (no values given)"
 
 Holder = Literal["string", "open_pipe", "closed_pipe"]
 
@@ -70,7 +73,7 @@ def _holder(words: str) -> Holder | None:
     if string == pipe:
         return None
     if string:
-        return "string"
+        return None if _FREE_END.search(words) else "string"
     if _BOTH_CLOSED.search(words) is not None:
         return None
     if _CLOSED.search(words) is not None or _ONE_END_OPEN.search(words) is not None:
@@ -81,9 +84,10 @@ def _holder(words: str) -> Holder | None:
 def described_standing(
     body: str, texts: Sequence[str], *, illustrate: bool = True
 ) -> list[SimulationBlockSpec]:
-    """The harmonics one block describes, each held to the problem (``texts[0]``); none
-    when the block is no standing wave or does not check. ``illustrate``: a block with no
-    length may be drawn on a typical one, when the words state no value at all."""
+    """The harmonics one block describes, each held to the problem (every one of ``texts``:
+    a question in parts reads its statement first, and its parts may state the length; review
+    of #2782); none when the block is no standing wave or does not check. ``illustrate``: a
+    block with no length may be drawn on a typical one, when the words state no value."""
     try:
         data: Any = json.loads(body)
     except ValueError:
@@ -95,12 +99,12 @@ def described_standing(
     except ValidationError as exc:
         logger.info("described standing wave not read: %s", exc.errors()[0].get("loc"))
         return []
-    words = texts[0] if texts else ""
+    words = "\n".join(text for text in texts if text)
     if _holder(words) != described.holder:
         logger.info("described standing wave not drawn: its holder")
         return []
     length = _length(described, Stated.of(words))
-    if length == 0.0 and (not illustrate or states_values([words])):
+    if length == 0.0 and (not illustrate or states_values(texts)):
         # Typical values never stand in for a problem's own (review of #2782: a 1 m string
         # under the 1.2 m one, and under "a guitar string vibrates at 440 Hz").
         length = None
@@ -108,8 +112,6 @@ def described_standing(
         logger.info("described standing wave not drawn: its length")
         return []
     closed = described.holder == "closed_pipe"
-    if closed and any(n % 2 == 0 for n in described.harmonics):
-        return []  # a pipe closed at one end has odd harmonics only
     specs = []
     for harmonic in dict.fromkeys(described.harmonics):
         scene = standing_scene(
@@ -119,32 +121,20 @@ def described_standing(
             pipe=described.holder != "string",
         )
         if scene is None:
-            return []
-        specs.append(scene if length else _illustrated(scene))
+            return []  # a pipe closed at one end has odd harmonics only
+        specs.append(scene if length else titled(scene, unmeasured=True))
     return specs
 
 
 def _length(described: _Standing, stated: Stated) -> float | None:
     """The wave's length in metres: the one length the words state, as described; 0.0 for
     an illustration (no length described, and none stated); None when it does not check."""
-    lengths = [given for given in stated.left if given.dimension == _LENGTH]
+    lengths = {round(given.si or 0.0, 9) for given in stated.left if given.dimension == _LENGTH}
     if described.length is None:
         # Typical values only when the words state no value of any kind the picture shows.
         return 0.0 if not lengths else None
     given = stated.take(described.length, "m")
+    # One length, said once or again (a question's statement and its parts).
     if given is None or len(lengths) != 1 or given.si is None or given.si <= 0:
         return None
     return given.si
-
-
-def _illustrated(spec: SimulationBlockSpec) -> SimulationBlockSpec:
-    alt = f"An illustration, with typical values: {spec.alt}" if spec.alt else None
-    return spec.model_copy(
-        update={
-            "title": _ILLUSTRATION_TITLE,
-            "title_key": _ILLUSTRATION_KEY,
-            "alt": alt[:300] if alt else None,
-            # A typical length is no value of the question's: no "L = 1 m" on it.
-            "vectors": [],
-        }
-    )

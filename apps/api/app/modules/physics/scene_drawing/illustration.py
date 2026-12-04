@@ -113,7 +113,7 @@ def illustrated(descriptions: Sequence[str], texts: Sequence[str]) -> list[Simul
         specs = _drawn(asked)
         if specs:
             logger.info("physics illustration drawn: %s", asked.of)
-            return [_titled(spec) for spec in specs]
+            return [titled(spec) for spec in specs]
     return []
 
 
@@ -276,12 +276,15 @@ def _label(letter: str, value: object) -> str:
     return label if len(label) <= _LABEL_MOST else letter
 
 
-def _titled(spec: SimulationBlockSpec) -> SimulationBlockSpec:
+def titled(spec: SimulationBlockSpec, *, unmeasured: bool = False) -> SimulationBlockSpec:
+    """``spec`` titled an illustration; ``unmeasured``: its measure lines go too, a typical
+    length being no value of the question's (a standing wave's "L = 1 m")."""
     alt = f"An illustration, with typical values: {spec.alt}" if spec.alt else None
-    return spec.model_copy(
-        update={
-            "title": ILLUSTRATION_TITLE,
-            "title_key": ILLUSTRATION_KEY,
-            "alt": alt[:300] if alt else None,
-        }
-    )
+    update: dict[str, Any] = {
+        "title": ILLUSTRATION_TITLE,
+        "title_key": ILLUSTRATION_KEY,
+        "alt": alt[:300] if alt else None,
+    }
+    if unmeasured:
+        update["vectors"] = []
+    return spec.model_copy(update=update)
