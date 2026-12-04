@@ -11,7 +11,7 @@ from app.modules.chemistry.extractors.parsing import (
     _target,
     asked_quantity,
 )
-from app.modules.chemistry.request import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE, FORMULA_END
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.solvers.half_reaction import is_single_redox_change
 from app.modules.chemistry.species import counts_in_mass_action, parse_reaction

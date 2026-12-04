@@ -139,6 +139,7 @@ async def measure_reply(turns: list[PhotoTurn], runs: int, model: str | None) ->
     """Whether the reply's model, given the turn's real prompt, opens with a photo fence."""
     from app.core.config import Settings
     from app.gateways import litellm_gateway as gateway
+    from app.gateways import provider_call
     from app.tests.behavior.cases import Case, Expect
     from app.tests.behavior.harness import route_case
 
@@ -156,11 +157,11 @@ async def measure_reply(turns: list[PhotoTurn], runs: int, model: str | None) ->
 
     async def one(turn: PhotoTurn) -> None:
         alias, messages = built[turn.id]
-        route = gateway.resolve_route(alias)
+        route = provider_call.resolve_route(alias)
         kwargs, _calls = gateway._call_kwargs(settings, route, False, None)
         async with gate:
             try:
-                response = await gateway.acompletion(
+                response = await provider_call.acompletion(
                     model=route.model, messages=messages, max_tokens=_REPLY_MAX_TOKENS, **kwargs
                 )
             except Exception as exc:  # A failed call is counted, never retried.

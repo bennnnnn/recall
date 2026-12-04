@@ -46,7 +46,7 @@ from app.modules.chemistry.extractors.stoichiometry import (
     extract_reaction_yield,
 )
 from app.modules.chemistry.formula import parse_formula
-from app.modules.chemistry.request import EQUATION_RE
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species import ARROWS, parse_reaction
 from app.services.text.number_text import TEXT_NUMBER

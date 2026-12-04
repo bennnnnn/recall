@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from app.core.config import Settings
-from app.gateways import llm_spend, mock_llm
+from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.structured_completion import fallback_alias
 
 logger = logging.getLogger(__name__)
@@ -29,23 +29,20 @@ async def acompletion_with_fallback(
     project extraction) so a single-provider DeepSeek incident doesn't silently
     stall every background pipeline.
     """
-    # Imported at call time: litellm_gateway re-exports this module.
-    from app.gateways import litellm_gateway as gateway
-
     fallback = fallback_alias(settings, primary_alias)
     for alias in (primary_alias, fallback):
         if alias is None:
             continue
         try:
-            route = gateway.resolve_route(alias)
-            kwargs = gateway._litellm_kwargs(settings, route, thinking=False)
+            route = provider_call.resolve_route(alias)
+            kwargs = provider_call.litellm_kwargs(settings, route, thinking=False)
             params: dict[str, Any] = dict(
                 model=route.model, messages=messages, max_tokens=max_tokens, **kwargs
             )
             if response_format is not None:
                 params["response_format"] = response_format
             async with asyncio.timeout(settings.background_llm_timeout_seconds):
-                response = await gateway.acompletion(**params)
+                response = await provider_call.acompletion(**params)
             llm_spend.meter_model_call(alias, response)
             return response
         except TimeoutError:

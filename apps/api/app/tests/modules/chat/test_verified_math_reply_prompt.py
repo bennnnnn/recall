@@ -84,7 +84,9 @@ async def test_verified_camera_math_uses_same_result_adjacent_guidance() -> None
 
 @pytest.mark.asyncio
 async def test_missing_verified_result_keeps_existing_honesty_path() -> None:
-    with patch("app.modules.math.tools._build_verified_block_async", AsyncMock(return_value=None)):
+    with patch(
+        "app.modules.math.tools.prompt._build_verified_block_async", AsyncMock(return_value=None)
+    ):
         note, verified = await build_math_augmentation(
             "Solve x^2 < 4", Settings(math_tools_enabled=True)
         )

@@ -10,7 +10,7 @@ import pytest
 from pydantic import BaseModel
 
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 
 
 class _Read(BaseModel):
@@ -71,7 +71,7 @@ async def _call(
         return _reply('{"answer": "from the fallback"}')
 
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="title-model",

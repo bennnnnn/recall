@@ -15,8 +15,8 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Sequence
 
+from app.modules.chemistry.formula_patterns import EQUATION_RE
 from app.modules.chemistry.input_text import read_chemistry_text
-from app.modules.chemistry.request import EQUATION_RE
 from app.modules.chemistry.species import parse_reaction
 from app.services.part.answer_cards import land_part_answer_cards
 from app.services.part.part_cards import (

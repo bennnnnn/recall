@@ -14,7 +14,6 @@ thinks no more whatever its parts (owner, 2026-12-03). With no answer, they stil
 
 from __future__ import annotations
 
-import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -22,35 +21,8 @@ from app.core.config import Settings
 from app.gateways.reasoning import EFFORTS, ThinkingLevel, thinking_value
 from app.models import model_catalog
 from app.modules.chat.model_routing.route import message_needs_thinking
+from app.modules.chat.model_routing.signals import is_answer_dispute
 from app.modules.turn_reading.length import MANY_PARTS, asked_parts
-
-# Pushback on the reply just given. Bare "wrong" is not enough: "what's wrong
-# with my code" asks for help, it does not dispute an answer.
-_DISPUTE = re.compile(
-    r"\b(?:that(?:'s|\s+is|\s+was)|this\s+is|it(?:'s|\s+is)|you(?:'re|\s+are))\s+"
-    r"(?:wrong|incorrect|not\s+(?:right|correct|it)|a\s+mistake|mistaken)\b"
-    r"|\bwrong\s+answer\b|\b(?:the\s+)?answer\s+is\s+(?:wrong|incorrect)\b"
-    r"|\byou\s+(?:made|have)\s+(?:a\s+)?(?:mistake|error)\b"
-    r"|\bthere(?:'s|\s+is)\s+(?:a\s+)?(?:mistake|error)\s+in\s+(?:your|the)\s+(?:answer|working)\b"
-    r"|\b(?:try|do\s+it|solve\s+it|check\s+it)\s+again\b|\bre-?check\b|\bdouble[- ]check\b"
-    r"|\bare\s+you\s+sure\b|\bthat\s+can(?:'t|not)\s+be\s+right\b|\bnot\s+what\s+i\s+got\b"
-    # The question itself was misread, or a correction was ignored: think again.
-    # "No, I said I'm vegetarian" corrects a fact; it needs no more thought.
-    r"|\b(?:that(?:'s|\s+is)|this\s+is|it(?:'s|\s+is))\s+not\s+what\s+i\s+"
-    r"(?:asked|meant|said|wanted)\b|\byou\s+(?:misunderstood|misread)\b|\bi\s+already\s+told\s+you\b"
-    # A bare "no" answers an offer ("Want a menu section?"); "wrong" disputes.
-    r"|^\s*(?:incorrect|wrong)[\s,.!]*$",
-    re.IGNORECASE,
-)
-_MAX_DISPUTE_CHARS = 240
-
-
-def is_answer_dispute(text: str | None) -> bool:
-    """True when a short message says the previous answer was wrong."""
-    if not text:
-        return False
-    cleaned = " ".join(text.replace("\u2019", "'").split())
-    return len(cleaned) <= _MAX_DISPUTE_CHARS and _DISPUTE.search(cleaned) is not None
 
 
 def thinks_through_parts(content: str | None) -> bool:

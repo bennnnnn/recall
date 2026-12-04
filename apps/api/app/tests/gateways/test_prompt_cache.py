@@ -168,7 +168,7 @@ async def test_the_stream_sends_the_mark_for_its_route(
         prompt_cache_breakpoints_enabled=enabled,
     )
     acompletion = AsyncMock(return_value=_OneChunk())
-    with patch("app.gateways.litellm_gateway.acompletion", acompletion):
+    with patch("app.gateways.provider_call.acompletion", acompletion):
         tokens = [
             token
             async for token in litellm_gateway._stream_chat_once(
@@ -310,7 +310,7 @@ async def test_the_streamed_reply_reports_the_cache_hit() -> None:
     )
     usage: dict[str, int] = {}
     with patch(
-        "app.gateways.litellm_gateway.acompletion", AsyncMock(return_value=_OneChunk(chunk_usage))
+        "app.gateways.provider_call.acompletion", AsyncMock(return_value=_OneChunk(chunk_usage))
     ):
         async for _ in litellm_gateway.stream_chat_completion(
             settings=settings,

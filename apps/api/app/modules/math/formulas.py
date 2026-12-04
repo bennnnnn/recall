@@ -19,12 +19,10 @@ from sympy import (
     diff,
     factorial,
     idiff,
-    mod_inverse,
     nan,
     oo,
     simplify,
     sin,
-    totient,
     zoo,
 )
 from sympy.ntheory.modular import solve_congruence
@@ -214,21 +212,6 @@ def percentile(numbers: list[float], p: int) -> str:
 
     cuts = stats.quantiles(numbers, n=100, method="inclusive")
     return _format_school_number(cuts[p - 1])
-
-
-def modular_inverse(a: int, modulus: int) -> str:
-    if modulus <= 1:
-        raise SolveServiceError("modular inverse needs modulus > 1")
-    try:
-        return str(int(mod_inverse(a, modulus)))
-    except ValueError as exc:
-        raise SolveServiceError("no modular inverse") from exc
-
-
-def euler_totient(n: int) -> str:
-    if n < 1:
-        raise SolveServiceError("totient needs a positive integer")
-    return str(int(totient(n)))
 
 
 def chinese_remainder(a: int, m: int, b: int, n: int) -> str:

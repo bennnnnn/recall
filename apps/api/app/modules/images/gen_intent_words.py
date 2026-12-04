@@ -469,3 +469,7 @@ NOT_REVISION_STARTERS = frozenset(
         "lets",
     }
 )
+
+# A second request's first word after "and" / "then" in a picture's subject: "… and also
+# explain …", "… and tell me …".
+SECOND_ASKS = frozenset({"explain", "tell", "write", "show", "help", "what", "how", "why", "who"})

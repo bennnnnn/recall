@@ -218,7 +218,7 @@ def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
     request = prepare(user_text)
     if not request:
         return False
-    from app.modules.math.tools.extract import is_graph_followup
+    from app.modules.math.tools.graph_followup import is_graph_followup
 
     # Follow-ups ("Plot", "graph it", "show it") reuse the verified samples from a prior
     # message; the current line has no f(x) to string-match. A bare "Plot" has

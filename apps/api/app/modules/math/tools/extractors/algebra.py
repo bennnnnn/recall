@@ -14,6 +14,7 @@ from app.modules.math.tools.extractors.stated import (
     one_of_several_answers,
 )
 from app.modules.math.tools.function_def import substituted_eval_expr
+from app.modules.math.tools.newton_request import parse_newton_guess, strip_newton_leadin
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 
 _SOLVE_FOR_VAR_RE = re.compile(
@@ -306,15 +307,12 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     root_of = _EQUATION_ROOT.search(lower) is not None and _RADICAL.search(lower) is None
     if not ("newton" in lower or "numerically" in lower or root_of):
         return None
-    # Deferred: direct_newton loads direct_calculus, which loads extract, which loads this.
-    from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
-
-    guess, text_for_eq = _parse_newton_guess(cleaned)
+    guess, text_for_eq = parse_newton_guess(cleaned)
     # A start the message writes ("starting at 3"), read before the lead-in is stripped:
     # stripping "use Newton's method on" is no start (review of #2779, fifth pass).
     started = text_for_eq != cleaned
     named = "newton" in lower or "numerically" in lower or started
-    text_for_eq = _strip_newton_leadin(text_for_eq)
+    text_for_eq = strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:
         return None
