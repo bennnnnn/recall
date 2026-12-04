@@ -7,14 +7,17 @@ so the question wrote no log curve and the reply's was dropped as one it never a
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
 from sympy import Symbol, log
 
+from app.core.config import Settings
 from app.modules.math.drawing.build import drawn_fence
 from app.modules.math.schemas.plot import PlotGraphSpec
 from app.modules.math.solve import SolveServiceError, parse_expression
+from app.services.subjects.dispatch import build_subject_augmentation
 
 x, y = Symbol("x"), Symbol("y")
 
@@ -59,3 +62,14 @@ def test_both_curves_are_drawn() -> None:
     assert fence is not None
     graph = PlotGraphSpec.model_validate_json(fence.split("\n", 1)[1].rsplit("\n```", 1)[0])
     assert len(graph.curves) == 2
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [("log_2 x = 5", "x = 32"), ("Solve log₂ x = 5", "x = 32"), ("log_2 x + log_2 4 = 5", "x = 8")],
+)
+def test_an_equation_reads_the_whole_logarithm(text: str, answer: str) -> None:
+    """Once cut inside the name ("log_2 x" read as "2 x"), and so declined; now read whole."""
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    verified = asyncio.run(build_subject_augmentation(text, settings)).verified
+    assert verified is not None and verified.canonical_answer == answer
