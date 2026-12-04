@@ -150,6 +150,12 @@ def _unmarked_degree_bounds(lower: str, upper: str) -> bool:
         return False
 
 
+def _without(text: str, domain: re.Match[str]) -> str:
+    """``text`` without its interval clause, whatever word opens it: "tan x = 3 on 0 <= x <
+    2pi" read its right side as "3 on 0" and stamped x = 0, π (review of #2784)."""
+    return f"{text[: domain.start()]} {text[domain.end() :]}".strip()
+
+
 def _extract_trig_intent(cleaned: str) -> MathIntent | None:
     sas = extract_sas_area(cleaned)
     if sas is not None:
@@ -158,7 +164,7 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
     if domain is not None and any(name in cleaned.lower() for name in TRIG):
         from app.modules.math import solve as math_solve
 
-        pairs = math_solve.try_extract_equations_from_text(cleaned)
+        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
         if len(pairs) == 1:
             lhs, rhs = pairs[0]
             return MathIntent(
@@ -180,7 +186,7 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
         from app.modules.math import solve as math_solve
 
         variable = radian_domain.group(3)
-        pairs = math_solve.try_extract_equations_from_text(cleaned)
+        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, radian_domain))
         if len(pairs) == 1:
             lhs, rhs = pairs[0]
         elif "sec" in cleaned.lower() and "undefined" in cleaned.lower():

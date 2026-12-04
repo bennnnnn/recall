@@ -16,8 +16,12 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 
+from app.modules.turn_reading.answer_form import orders_the_answer
+
 _MAX_TEXT = 2000
 _TOKEN = re.compile(r"\d+(?:\.\d+)?|[^\W\d_]+|\S")
+# Where one clause ends: punctuation, never a decimal point.
+_CLAUSE = re.compile(r"((?<!\d)[,.;!?\n]|[,.;!?\n](?!\d))")
 _RELATIONS = frozenset("=<>≤≥")
 # The function names an equation is written with.
 _FUNCTIONS = frozenset(
@@ -29,7 +33,8 @@ _ASKING = frozenset(
     """
     solve find the general solution solutions all real values value of for and please pls
     what is are it if where when give state determine calculate work out me equation this
-    angle angles can you help with answer over number numbers
+    angle angles can you help with answer over number numbers hi hello hey thanks thank
+    thx exactly explain
     """.split()
 )
 
@@ -50,6 +55,9 @@ def says_more_than(text: str, read: Iterable[str]) -> bool:
     rest = text[:_MAX_TEXT]
     for phrase in read:
         rest = rest.replace(phrase, " ")
+    # An order about the answer's form ("show working") says nothing of the solutions.
+    parts = _CLAUSE.split(rest)
+    rest = "".join(part for part in parts if _CLAUSE.fullmatch(part) or not orders_the_answer(part))
     pieces = _TOKEN.findall(rest)
     # The equation: the run of maths pieces around its relation sign.
     keep = [True] * len(pieces)

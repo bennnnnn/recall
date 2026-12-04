@@ -102,3 +102,31 @@ async def test_bounds_said_in_radians_are_radians() -> None:
     assert answer == r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"
     said = await _answer("solve sin x = 0.5 between 0 and 360 radians")
     assert said is not None and r"^\circ" not in said
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # The interval clause, whatever word opens it, is no part of the equation: "3 on 0"
+        # was the right side and x = 0, pi the card (review of #2784).
+        ("2 cos x = 1 on 0 <= x <= 2pi", r"x = \frac{\pi}{3},\;\frac{5 \pi}{3}"),
+        ("sin x = 0.5 on 0 <= x <= 2pi", r"x = \frac{\pi}{6},\;\frac{5 \pi}{6}"),
+        ("tan x = 1 on 0 <= x < 2pi", r"x = \frac{\pi}{4},\;\frac{5 \pi}{4}"),
+        ("For 0 <= x <= 360 degrees, solve sin x = 0.5", r"x = 30^\circ,\;150^\circ"),
+        # An order about the answer, a greeting or thanks says nothing of the solutions.
+        (
+            "tan x = 3 solve it between 0 and 360, show working",
+            r"x \approx 71.57^\circ,\;251.57^\circ",
+        ),
+        ("tan x = 3 solve it between 0 and 360 thanks", r"x \approx 71.57^\circ,\;251.57^\circ"),
+        ("hi! tan x = 3 solve it between 0 and 360", r"x \approx 71.57^\circ,\;251.57^\circ"),
+        ("solve sin x = 0.5 between 0 and 360 exactly", r"x = 30^\circ,\;150^\circ"),
+    ],
+)
+async def test_the_interval_and_the_ask_around_it_are_read(text: str, answer: str) -> None:
+    assert await _answer(text) == answer
+
+
+async def test_an_interval_after_on_is_not_the_right_side() -> None:
+    answer = await _answer("solve tan x = 3 on 0 <= x < 2pi")
+    assert answer is not None and r"\arctan" in answer and "x = 0" not in answer
