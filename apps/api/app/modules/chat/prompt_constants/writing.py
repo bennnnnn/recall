@@ -38,18 +38,17 @@ WRITING_LINE_HINT = (
 # emails, essays, cover letters, bios…), never loose text"). One rule, said the same way in
 # each drafting hint that reaches a turn, so no two disagree.
 DRAFT_CARD_RULE = (
-    "put the finished piece whole in one card: ```email or ```message for those, ```copy for "
-    "anything else (a speech, an essay, a letter); text about writing, an explanation or "
-    "code never goes in one."
+    "put the finished piece whole in one card: ```email for an email, ```message for a text "
+    "or message, ```copy for anything else (a speech, an essay, a letter); text about "
+    "writing, an explanation or code never goes in one."
 )
 
 NON_DRAFT_TURN_HINT = (
-    "Reply conversationally in normal Markdown; "
-    "do not create an email, message, SMS, social-post, or copy fence. A personal update, goal, "
-    "employer/company mention, or career-change statement is context to understand and respond "
-    "to—not an implicit request to draft outreach. Only draft when the user explicitly asks you "
-    "to write, draft, compose, send, email, message, text, reply, or rewrite something; then "
-    f"{DRAFT_CARD_RULE}"
+    "Unless they ask you to write, draft, compose, send, email, message, text, reply to or "
+    "rewrite something, reply conversationally in normal Markdown with no email, message, SMS, "
+    "social-post or copy fence: a personal update, goal, employer or company mention, or "
+    "career change is context to respond to, not a request to draft outreach. When they do "
+    f"ask, {DRAFT_CARD_RULE}"
 )
 
 EMAIL_DRAFT_HINT = (

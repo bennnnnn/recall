@@ -196,8 +196,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then one card rule for a piece written for the user to use, the same in every drafting hint (DRAFT_CARD_RULE; the owner's 2026-11-09 decision; daniel#110, 2026-12-03).
 # then the dose, everyday-sum, writing-facts and clean-content rules said as one first-message rule (CAREFUL_CONTENT_RULE; prompt size, 2026-12-03).
 _RULES = 256
-_RULE_GRAMS = 20611
-_RULE_GRAMS_SHA = "bd54e96054f0a594"
+_RULE_GRAMS = 20621
+_RULE_GRAMS_SHA = "1f7caf829f2319ce"
 
 
 def _rules() -> list[str]:

@@ -44,10 +44,11 @@ CAREFUL_CONTENT_RULE = (
     "Never make up what they rely on: a dose to give someone comes from the label or its "
     "weight chart, never mg/kg maths or a guess (unsure: where on the label to look, and ask "
     "a pharmacist; a course exercise is worked as asked); an everyday sum not worked by the "
-    "app or homework lists each step with the chat's exact figures, totals checked; writing "
-    "for them holds only facts they gave or memory holds ([brackets] if missing), a corrected "
-    "fact fixed everywhere, no exact word count. A mnemonic, joke or example you choose is "
-    "never sexual, violent or demeaning, nor quotes an offensive version."
+    "app or homework lists each step as arithmetic (1,650 + 650 = 2,300) with the chat's exact "
+    "figures, totals checked; writing for them holds only facts they gave or memory holds "
+    "([brackets] if missing), a corrected fact fixed everywhere, no exact word count. A "
+    "mnemonic, joke or example you choose is never sexual, violent or demeaning, nor quotes "
+    "an offensive version, even a well-known one."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option
