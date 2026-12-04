@@ -1025,5 +1025,45 @@
    83720.0,
    "J"
   ]
+ },
+ {
+  "id": "h-wave-closed-01",
+  "area": "waves",
+  "prompt": "A standing wave forms in a pipe 0.6 m long closed at one end. The speed of sound is 340 m/s. Find the fundamental frequency.",
+  "expect": "answer",
+  "answer": [
+   141.6667,
+   "Hz"
+  ]
+ },
+ {
+  "id": "h-wave-closed-03",
+  "area": "waves",
+  "prompt": "An organ pipe 0.6 m long is closed at one end and the speed of sound is 340 m/s. What is the frequency of its third harmonic?",
+  "expect": "answer",
+  "answer": [
+   425.0,
+   "Hz"
+  ]
+ },
+ {
+  "id": "h-wave-open-01",
+  "area": "waves",
+  "prompt": "A pipe open at both ends is 0.6 m long. Taking the speed of sound as 340 m/s, what is its fundamental frequency?",
+  "expect": "answer",
+  "answer": [
+   283.3333,
+   "Hz"
+  ]
+ },
+ {
+  "id": "h-wave-string-01",
+  "area": "waves",
+  "prompt": "A guitar string 0.6 m long is fixed at both ends and waves travel along it at 340 m/s. What is its fundamental frequency?",
+  "expect": "answer",
+  "answer": [
+   283.3333,
+   "Hz"
+  ]
  }
 ]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from app.modules.physics.catalog.waves import standing_mode_factor
 from app.modules.physics.extractors.assignments import strip_param_assignments
 from app.modules.physics.extractors.cues import (
     has_cue,
@@ -121,7 +122,12 @@ def _extract_waves_intent(cleaned: str) -> PhysicsIntent | None:
         else:
             # An unnamed harmonic is not automatically the fundamental.
             return None
-        mode_factor = 4.0 if "closed pipe" in lower else 2.0
+        # The ends as the resonance law reads them: one reading (review of #2782: "a pipe
+        # 0.6 m long closed at one end" was 2 here, 283 Hz for 141.7 Hz). Ends the words
+        # do not say are no answer.
+        mode_factor = standing_mode_factor(lower)
+        if mode_factor is None:
+            return None
         # Only the scene reads it: a pipe draws as a tube, a string with clamped ends.
         pipe = {"pipe": 1.0} if "pipe" in lower else {}
         return PhysicsIntent(
