@@ -11,6 +11,11 @@ updates:
     labels:
       - "dependencies"
       - "api"
+    # SymPy 1.14 requires mpmath<1.4: allowing 1.4 made the resolver swap SymPy for its
+    # release candidate (app/tests/test_dependency_lock.py). Lift with SymPy's own bound.
+    ignore:
+      - dependency-name: "mpmath"
+        versions: [">=1.4"]
 
   - package-ecosystem: "npm"
     directory: "/apps/mobile"
