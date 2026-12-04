@@ -1,4 +1,4 @@
-# ruff: noqa: RUF001 -- a card writes its minus signs as they come.
+# ruff: noqa: RUF001, RUF002 -- a card writes its minus signs as they come.
 """A practice card is never the problem whose answer is on the screen.
 
 The STEM chat (2026-12-03/04, p-a#84): after "yes" to "Want to try a similar problem?", the
@@ -26,6 +26,8 @@ from app.modules.chat.worked.card_walk import answer_cards
 
 _NUMBER = re.compile(r"(?<![\w.])-?\d+(?:\.\d+)?(?![\w.]*\d)")
 _GROUPED = re.compile(r"(?<=\d)(?:,|\\,|\{,\})(?=\d{3}(?!\d))")
+# A unit's power: "m/s^2", "\\mathrm{m/s}^{2}", "cm^3".
+_UNIT_POWER = re.compile(r"(?<=[A-Za-z}])\^\{?-?\d+\}?")
 # A question with fewer numbers than this is no one problem's (a "what is 2 + 2?" asks any).
 _GIVENS = 2
 # A worked solution's givens: from "**Given**" to its next bold heading.
@@ -35,7 +37,10 @@ _ROUNDING = 0.01
 
 
 def _numbers(text: str) -> set[float]:
-    return {float(found) for found in _NUMBER.findall(_GROUPED.sub("", text).replace("−", "-"))}
+    """The sizes of the numbers ``text`` writes: a unit's power ("m/s^2") is none, and a sign
+    the question and the Given block may set apart ("−4", "4 to the left") is no part of it."""
+    plain = _UNIT_POWER.sub("", _GROUPED.sub("", text)).replace("−", "-")
+    return {abs(float(found)) for found in _NUMBER.findall(plain)}
 
 
 def _answers(text: str) -> list[float]:

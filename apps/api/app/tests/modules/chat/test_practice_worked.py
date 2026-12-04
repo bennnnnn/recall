@@ -115,3 +115,18 @@ async def test_p_a_84_with_no_fresh_card_loses_the_repeat(monkeypatch: pytest.Mo
     monkeypatch.setattr(lesson_calls, "complete_structured", none)
     held = await hold_new_practice(_state(_P_A_84))
     assert practice_cards(held) == [] and held.startswith("**Given**")
+
+
+def test_a_units_power_and_a_sign_are_no_givens() -> None:
+    # Review of #2787: "a = 4\\,\\mathrm{m/s^2}" counted its 2, and "-4" was no 4.
+    worked = (
+        "**Given**\n$u = -4\\,\\mathrm{m/s}$\n$a = 3\\,\\mathrm{m/s^2}$\n$t = 5\\,\\mathrm{s}$\n\n"
+        "**Required**\n$v$\n\n**Answer**\n\n```answer\nverified: true\n11\\,\\mathrm{m/s}\n```"
+    )
+    card = {
+        "question": "A cart moving at −4 m/s accelerates at 3 m/s² for 5 s. Its final velocity?",
+        "options": ["11 m/s", "19 m/s", "-19 m/s", "15 m/s"],
+        "answer": 0,
+    }
+    text = f"{worked}\n\n```quiz\n{json.dumps(card)}\n```"
+    assert worked_already(_card(card), text, [])
