@@ -72,7 +72,7 @@ def test_a_stated_point_beyond_the_curve_keeps_its_window() -> None:
     """A point at (8, 35) sets the window's right end; the curve is not mirrored about its
     vertex to the left of 0 for it (review of #2807)."""
     question = "graph y = x^2 - 4x + 3 and the point (8, 35)"
-    items = [
+    items: list[dict[str, object]] = [
         {"item": "curve", "name": "y", "y": "x^2 - 4x + 3"},
         {"item": "point", "at": ["8", "35"]},
     ]
