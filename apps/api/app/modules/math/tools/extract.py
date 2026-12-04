@@ -47,6 +47,7 @@ from app.modules.math.tools.keyboard_notation import (
 )
 from app.modules.math.tools.request_text import _split_response_instruction_sentence
 from app.modules.math.tools.school import SCHOOL_EXTRACTORS
+from app.modules.math.tools.school.trig_said import TRIG_NAME
 from app.services.text.glyphs import fold_primes
 
 _INTENT_EXTRACTORS: Sequence[Callable[[str], MathIntent | None]] = (
@@ -77,7 +78,7 @@ _ROOTS_RE = re.compile(r"\b(?:find(?:\s+the)?\s+)?(?:roots|zeros)\s+of\s+(.+)", 
 # Bare, "tan x = 3 solve it between 0 and 360 pls" kept its interval out of the guard below and
 # got a checked general solution in radians under working on [0°, 360°] (live, 2026-12-03).
 _TRIG_FUNCTION_RE = re.compile(
-    r"(?<![A-Za-z])(?:sin|cos|tan|cot|sec|csc)(?!h)\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*"
+    TRIG_NAME + r"\s*(?:\^\s*(?:\{\d+\}|\d+)|[²³])?\s*"
     r"(?:\(|\{|[A-Za-z\u0370-\u03ff\d\\])",
     re.IGNORECASE,
 )
@@ -103,7 +104,7 @@ _TRIG_INTERVAL_RE = re.compile(
 )
 
 
-def trig_domain_would_be_dropped(expression: str, text: str) -> bool:
+def trig_domain_would_be_dropped(expression: str, text: str, *, read: bool = True) -> bool:
     """The trig solver owns all real values, not an interval or another domain.
 
     Equation extraction peels surrounding prose. Do not silently drop a
@@ -117,7 +118,8 @@ def trig_domain_would_be_dropped(expression: str, text: str) -> bool:
         and (
             _RESTRICTED_TRIG_DOMAIN_RE.search(text)
             or _TRIG_INTERVAL_RE.search(text)
-            or says_more_than(text, ())
+            # The reading's own; a model's tool call keeps the written guards above.
+            or (read and says_more_than(text, ()))
         )
     )
 

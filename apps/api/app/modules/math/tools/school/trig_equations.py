@@ -56,6 +56,15 @@ def _values_text(*, degrees: bool, approximate: bool) -> ValuesText:
     return text
 
 
+def _shifted_argument(expr: Any, variable: Any) -> bool:
+    """A trig argument with a constant term ("cos(x - 30)", "sin(2x + 60)"): in degrees the
+    solver reads the constant as radians, and "cos(x - 30) = 0.5 between 0 and 360" was a
+    checked 218.87°, 338.87° for 90°, 330° (review of #2784)."""
+    from sympy.functions.elementary.trigonometric import TrigonometricFunction
+
+    return any(call.args[0].subs(variable, 0) != 0 for call in expr.atoms(TrigonometricFunction))
+
+
 def _guessed_end(intent: MathIntent, solved: Any, ends: tuple[Any, Any]) -> bool:
     """ "Between 0 and 360" leaves open whether 0 and 360 are in: a solution at an end of an
     interval said in words is the student's to say, not the server's to guess."""
@@ -113,6 +122,8 @@ def bounded_equation_block(
         left_open=intent.comparator == "<",
         right_open=intent.comparator_upper == "<",
     )
+    if degrees and _shifted_argument(lhs - rhs, variable):
+        return None
     solved = solutions_in(lhs - rhs, variable, domain)
     if solved is None or _guessed_end(intent, solved, (low, high)):
         return None

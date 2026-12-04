@@ -65,6 +65,9 @@ async def test_with_no_interval_the_general_solution_stands() -> None:
         (r"\sin x 0.5", r"\sin x = 0.5 between 0 and 360", True),
         ("tan x 3", "solve tan x = 3", False),
         ("x 3", "x = 3 between 0 and 360", False),
+        # A word that only starts with a trig name is none (review of #2784).
+        ("cost 20+5*x", "cost = 20 + 5x between 0 and 360", False),
+        ("total_cost 20+5*x", "total_cost = 20 + 5x between 0 and 360", False),
     ],
 )
 def test_a_bare_trig_argument_keeps_its_interval_guard(
@@ -167,3 +170,50 @@ async def test_bounds_in_either_order_and_look_alikes(text: str, answer: str) ->
 async def test_a_spelled_out_variable_keeps_the_general_solution(text: str) -> None:
     answer = await _answer(text)
     assert answer is not None and r"2 \pi k" in answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2784 (Claude, round 2): a second relation, a constant inside a degree
+        # argument, a condition after an answer order.
+        "solve cos x = 0.5 between 0 and 360 for x > 180",
+        "solve sin x = 0.5 between 0 and 360 and cos x = 0",
+        "solve cos(x - 30) = 0.5 between 0 and 360",
+        "sin(2x + 60) = 0.5 between 0 and 180",
+        "solve tan x = 3 between 0 and 360. Give your answer correct to 1 decimal place where x is acute",
+        "solve tan x = 3 between 0 and 360. Round your answer to 1 dp for x > 180",
+        "solve tan x = 3 between 0 and 360 to the nearest degree in the third quadrant",
+        "Solve sin(x) = 0.5. Give your answers to 1 dp for acute x",
+    ],
+)
+async def test_more_than_the_interval_declines(text: str) -> None:
+    assert await _answer(text) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Between 0 and 360, solve sin x = 0.5", r"x = 30^\circ,\;150^\circ"),
+        (
+            "solve sin x = 0.5 between 0 and 360. Give your answer to 1 decimal place.",
+            r"x = 30^\circ,\;150^\circ",
+        ),
+    ],
+)
+async def test_an_interval_first_or_a_bare_answer_order_is_read(text: str, answer: str) -> None:
+    assert await _answer(text) == answer
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Find the general solution to 2sin x = 1",
+        "solve sin(x) = 1/2 over the reals",
+        "Solve the trig equation sin x = 1/2",
+        "how do I solve sin x = 0.5",
+    ],
+)
+async def test_a_plain_ask_keeps_the_general_solution(text: str) -> None:
+    answer = await _answer(text)
+    assert answer is not None and r"\pi k" in answer

@@ -17,7 +17,7 @@ from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
-from app.modules.math.tools.school.trig_said import says_more_than
+from app.modules.math.tools.school.trig_said import TRIG_NAME, says_more_than
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 
@@ -93,7 +93,7 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
         return None
     from app.modules.math import solve as math_solve
 
-    pairs = math_solve.try_extract_equations_from_text(cleaned[: domain.start()])
+    pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
     if len(pairs) != 1:
         return None
     lhs, rhs = pairs[0]
@@ -124,7 +124,7 @@ def _loose_domain_intent(cleaned: str) -> MathIntent | None:
 
 
 # A trig function applied in an equation: "2sin(x)", "tan x"; never "using" or "sinh".
-_TRIG_CALL = re.compile(r"(?<![A-Za-z])(?:sin|cos|tan|cot|sec|csc)(?![a-z])", re.IGNORECASE)
+_TRIG_CALL = re.compile(TRIG_NAME, re.IGNORECASE)
 
 
 def _bound(text: str) -> str:

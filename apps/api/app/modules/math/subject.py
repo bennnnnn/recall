@@ -301,7 +301,7 @@ class MathTool:
         from app.modules.math.tools.extract import trig_domain_would_be_dropped
 
         return trig_domain_would_be_dropped(
-            f"{args.get('lhs') or ''} {args.get('rhs') or ''}", user_text
+            f"{args.get('lhs') or ''} {args.get('rhs') or ''}", user_text, read=False
         )
 
     def call_matches(self, raw_args: Any, user_texts: list[str]) -> str | None:
