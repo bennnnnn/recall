@@ -5,7 +5,8 @@ from __future__ import annotations
 import re
 
 from app.modules.math import solve as math_solve
-from app.modules.math.schemas import MathIntent
+from app.modules.math.schemas import MathIntent, declined_reading
+from app.modules.math.solve.declines import declines
 from app.modules.math.tools.extractors.stated import (
     already_solved,
     lists_alternatives,
@@ -13,6 +14,7 @@ from app.modules.math.tools.extractors.stated import (
     one_of_several_answers,
 )
 from app.modules.math.tools.function_def import substituted_eval_expr
+from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 
 _SOLVE_FOR_VAR_RE = re.compile(
     r"\bsolve\s+for\s+(?:the\s+value\s+of\s+)?([a-zA-Z])(?![a-zA-Z])",
@@ -245,14 +247,52 @@ def _requested_variable(cleaned: str, equation_text: str) -> str | None:
     return var if var in letters else None
 
 
+# "The root of" an equation; a radical asks x = 25 of "the square root of x = 5", never
+# Newton on x = 5. Any ordinal ("the twelfth root of", "the 3rd root of", "the nth root
+# of") and any spelling of square or cube ("sq", "squre", "cubic") is a radical's.
+_EQUATION_ROOT = re.compile(r"\broot\s+of\b")
+_RADICAL = re.compile(
+    r"\b(?!with\b)(?:sq\w*|cub\w*|third|\w+th|\d+(?:st|nd|rd|th))[\s-]*+root\s+of\b"
+)
+# Past this degree the real roots are not counted on a turn's time.
+_MAX_COUNTED_DEGREE = 20
+
+
+@declines(None)
+def _one_real_root(expr: str, variable: str) -> bool | None:
+    """``expr = 0`` is a polynomial with exactly one real root, simple (any number of
+    complex ones). A double root ("x^2 - 4x + 4") is "the root" but Newton reaches it only
+    near it (x ≈ 1.99902 for 2): it declines. None when ``expr`` is no polynomial."""
+    from sympy import Poly, Pow, Symbol
+
+    from app.modules.math.solve.parse import parse_expression
+
+    symbol = Symbol(variable)
+    parsed = parse_expression(expr, [variable])
+    # A power is checked before Poly expands it: "(x+1)^3000" would take seconds.
+    if any(
+        power.exp.is_Number and abs(power.exp) > _MAX_COUNTED_DEGREE for power in parsed.atoms(Pow)
+    ):
+        return False
+    poly = Poly(parsed, symbol)
+    if poly.degree() > _MAX_COUNTED_DEGREE:
+        return False
+    return len(poly.real_roots()) == 1
+
+
 def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
-    if not ("newton" in lower or "numerically" in lower or "root of" in lower):
+    root_of = _EQUATION_ROOT.search(lower) is not None and _RADICAL.search(lower) is None
+    if not ("newton" in lower or "numerically" in lower or root_of):
         return None
     # Deferred: direct_newton loads direct_calculus, which loads extract, which loads this.
     from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
 
     guess, text_for_eq = _parse_newton_guess(cleaned)
+    # A start the message writes ("starting at 3"), read before the lead-in is stripped:
+    # stripping "use Newton's method on" is no start (review of #2779, fifth pass).
+    started = text_for_eq != cleaned
+    named = "newton" in lower or "numerically" in lower or started
     text_for_eq = _strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:
@@ -262,6 +302,22 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     expr = lhs if rhs_is_zero else f"({lhs})-({rhs})"
     variables = math_solve.guess_variables(f"{lhs} {rhs}")
     var = variables[0] if variables else "x"
+    if len(math_solve.guess_variables(f"{lhs} {rhs}")) > 1:
+        # "One root of x^2 - 7x + c = 0 is 3. Find c": a parameter is no root to find, and
+        # the exact reader solved for c as x(7 - x) (review of #2779).
+        return declined_reading("root_of_several")
+    # A run from the message's own start reaches the root that start asks for. Any other
+    # run, and any root picked from several, is checked only when the equation has exactly
+    # one real root: from a default start Newton finds whichever root is nearest it, and
+    # "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03). A
+    # count not known (no polynomial: "cos(x) = x") declines too; with no method named
+    # the exact reader may still solve it ("the root of e^x = 3" is ln 3).
+    if not started or (named and asks_more_than_the_unknowns(cleaned, {var})):
+        one_root = _one_real_root(expr, var)
+        if one_root is None and not named:
+            return None
+        if one_root is not True:
+            return declined_reading("root_of_several")
     return MathIntent(
         kind="numerical_method",
         expr=expr,
