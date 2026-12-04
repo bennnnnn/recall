@@ -51,8 +51,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   **Pinned** section at the top of the drawer. At most 20 pinned chats per account
   (`modules/conversation/pins.py`); one more is refused with `pin_limit`, which the phone
   words with the server's number.
-- ✅ **Share / Export** — the chat `⋯` menu and the drawer long-press have **Share**, **Export
-  as text** and **Export as PDF**. **Share** makes a public link, ChatGPT-style
+- ✅ **Share / Export** — the chat `⋯` menu and the drawer long-press have **Share** and
+  **Export as PDF**. **Share** makes a public link, ChatGPT-style
   (`{PUBLIC_SHARE_BASE_URL}/s/{id}`, an unguessable id), to a copy of the whole chat at that
   moment: later messages are not in it. The copy keeps the user and assistant messages as
   their reader sees them (no system rows, control cards or web sources; a photo or file is a
@@ -68,10 +68,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   the read-only `app/s/[id].tsx`). **Settings → Data controls → Shared links** lists them
   (title, date) with Share again, Delete, and Delete all shared links. Deleting the chat or
   the account deletes its links; the data export lists them. `share_links_enabled` turns it
-  off (every route answers 404). **Export as text** is the old transcript through the share
-  sheet; it and the PDF end with "Shared from Recall, the app that helps you learn
-  anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked `?ref=share`;
-  without it, no link).
+  off (every route answers 404). **Export as PDF** ends with "Shared from Recall, the app
+  that helps you learn anything." and the get-the-app link (`EXPO_PUBLIC_SHARE_URL`, marked
+  `?ref=share`; without it, no link).
 - ✅ **Manage from the drawer** — long-press any chat for **Share · Export · Rename · Pin/Unpin · Archive · Delete**.
 - ✅ **Library** — drawer **Library** → paginated grid of the user’s verified attachments
   (generated images, uploaded images, and files — not web lookup / reference photos,
@@ -235,7 +234,9 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   reply left with no card says so in one line); a key moves to the server's option
   only when the card's own working reaches it; a card that thinks aloud, or whose working ends
   on no option, goes; options are shuffled (the key follows) and "Exercise N" counts on
-  through the chat; the phone draws the card once the reply settles. A `quiz` or `array` fence whose JSON is broken still reads: the question,
+  through the chat; the phone draws the card once the reply settles. A worked answer on a
+  turn that asked for no practice loses its cards silently, and the practice offer follows
+  where its own rules allow (`chat/practice_asked_for.py`, `chat/practice_offer.py`). A `quiz` or `array` fence whose JSON is broken still reads: the question,
   lettered options and a **Show answer** tap, or the list's values as text
   (`lib/lesson/lessonFences.ts` loose readers); a fence counts as finished once its braces close. The next turn grades a typed answer (“Correct! 🎉” or a
   short fix), then teaches Lesson N+1 from the preview once the answer is right; confusion re-explains the same

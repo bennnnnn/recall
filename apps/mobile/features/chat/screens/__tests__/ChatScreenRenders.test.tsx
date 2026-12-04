@@ -129,7 +129,6 @@ const mockChatActions = {
   confirmRename: mockAsyncNoop,
   loadTranscriptMessages: async () => [],
   onShareFromMenu: mockNoop,
-  onExportTextFromMenu: mockNoop,
   onExportPdfFromMenu: mockNoop,
   onRenameFromMenu: mockNoop,
   onTogglePinFromMenu: mockNoop,
