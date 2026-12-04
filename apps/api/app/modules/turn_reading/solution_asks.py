@@ -159,6 +159,11 @@ _BETWEEN = frozenset({"of", "the", "two", "real", "possible", "value", "values"}
 _ASKS_A_VALUE = frozenset("find what calculate compute evaluate determine give".split())
 # The words that pick one solution of several by its order or size: a closed class of the
 # language's comparison words, not a list of asks.
+# The verbs of an operation done to the solution ("Add 3 to the answer"); a method's
+# "-ing" ("by subtracting 2x") is no ask of it.
+_OPERATIONS = frozenset("add subtract multiply divide increase decrease".split())
+# Words that order the solutions, not pick one: "Write the smaller root first".
+_ORDER = frozenset({"first", "last", "then"})
 _PICKING = frozenset(
     """
     larger largest bigger biggest greater greatest smaller smallest lesser least lower lowest
@@ -232,23 +237,37 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
 def _said_of_the_solution(clause: list[_Run], names: set[str]) -> tuple[bool, bool]:
     """Whether the clause picks a solution by order, and whether it says an operation or a
     property of it: the word must stand by the solution ("the larger root", "which root is
-    larger", "the square of x", "square it"), never an adverb or a method ("first isolating
-    x", "from smallest to largest", "using inverse operations")."""
+    larger", "the square of x", "square it"), or an operation's verb must take it ("Add 3 to
+    the answer"), never an adverb or a method ("first isolating x", "from smallest to
+    largest", "using inverse operations"). "It" is the solution only after an operation
+    ("square it"): in "Is it a difference of squares?" it is the equation (review of #2816).
+    A pick followed by an order ("Write the smaller root first") orders both roots."""
     words = [run.text.lower() for run in clause]
+    operated = [w in _OF_THE_SOLUTION or w in _OPERATIONS for w in words]
 
-    def solution(word: str) -> bool:
-        return word in names or word in _SOLUTION_WORDS or word == "it"
+    def solution(at: int) -> bool:
+        word = words[at]
+        if word == "it":
+            return any(operated[:at])
+        return word in names or word in _SOLUTION_WORDS
 
     picked = said_of = False
     for index, word in enumerate(words):
-        after = [w for w in words[index + 1 : index + 5] if w not in _BETWEEN][:1]
-        before = words[max(0, index - 3) : index]
+        following = range(index + 1, min(len(words), index + 5))
+        after = [at for at in following if words[at] not in _BETWEEN][:1]
+        before = range(max(0, index - 3), index)
         near = bool(after and solution(after[0])) or (
-            any(solution(w) for w in before) and bool({"is", "are"} & set(before))
+            any(solution(at) for at in before)
+            and bool({"is", "are"} & {words[at] for at in before})
         )
-        if word in _PICKING and near:
+        ordered = bool(_ORDER & set(words[index + 1 :]))
+        if word in _PICKING and near and not ordered:
             picked = True
-        if word in _OF_THE_SOLUTION and not _METHOD & set(words[max(0, index - 2) : index]):
+        method = _METHOD & set(words[max(0, index - 2) : index])
+        if word in _OF_THE_SOLUTION and not method:
             # "x squared", "x in base 2", "is x even": the solution just before it too.
-            said_of = said_of or near or any(solution(w) for w in words[max(0, index - 3) : index])
+            said_of = said_of or near or any(solution(at) for at in before)
+        if word in _OPERATIONS and not method:
+            # "Add 3 to the answer", "Multiply the answer by 4": the verb's object.
+            said_of = said_of or any(solution(at) for at in range(index + 1, len(words)))
     return picked, said_of

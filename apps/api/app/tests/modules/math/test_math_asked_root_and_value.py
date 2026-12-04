@@ -249,3 +249,39 @@ async def test_the_students_own_working_keeps_the_card(text: str, answer: str) -
     verified = await _verified(text)
     assert verified is not None
     assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        # Review of #2816, round 2: "it" here is the equation; an order of both roots.
+        ("Solve x^2 - 9 = 0. Is it a difference of squares?", r"x = \pm 3"),
+        ("Solve x^2 - 4x + 4 = 0. Is it a perfect square?", "x = 2"),
+        ("Solve x^2-5x+6=0. Factor it into a product of two brackets.", r"x = 2 \text{ or } x = 3"),
+        ("Solve x^2 + 2x - 8 = 0. Write the smaller root first.", r"x = -4 \text{ or } x = 2"),
+        ("Solve 3x+4=10. Why do I divide 3x by 3?", "x = 2"),
+    ],
+)
+async def test_a_question_of_the_equation_keeps_the_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2816, round 2: an operation's verb takes the answer.
+        "Solve 2x = 10. Add 3 to the answer.",
+        "Solve 2x = 10 then add 3 to the answer",
+        "Solve 2x = 10. Multiply the answer by 4.",
+        "Solve 2a + 3 = 9. What is a squared?",
+    ],
+)
+async def test_an_operation_on_the_answer_gets_no_card(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (verified.display_answer or verified.canonical_answer)
+
+
+def test_a_letter_written_as_a_term_is_an_unknown_for_the_plan() -> None:
+    assert not plan_turn("Solve 2a + 3 = 9. What is a squared?").multi
