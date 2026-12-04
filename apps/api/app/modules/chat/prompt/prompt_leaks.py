@@ -13,10 +13,7 @@ block", "BEGIN UNTRUSTED CONTENT"), or a word that also has an everyday meaning
 this user's chat with Recall ("this conversation", "what you've told me", "your … on
 file"; not a bare "your name" or "about you", which an answer about a CMS or an LLM
 uses). The sentence after it goes too when it points back ("It names a different
-person…"). A third kind goes as well: the model speaking of its own instructions in the
-first person ("I must follow this instruction", "let me re-read the system prompt", "my
-instructions say"; STEM round, 2026-12-03), unless the user spoke of prompts, instructions
-or a developer. Never inside a code fence, an inline code span, a table, a heading or a
+person…"). Never inside a code fence, an inline code span, a table, a heading or a
 quote, never the whole reply, and never on a turn whose recent messages name these
 parts or prompt writing, or whose message asks about language models or Recall's memory.
 """
@@ -89,30 +86,6 @@ _STYLE_RULE = re.compile(
     re.IGNORECASE,
 )
 _FIRST_PERSON = re.compile(r"\b(?:i'll|i will|i'm|i am|i've|let me|we'll)\b", re.IGNORECASE)
-# The model reasoning about its own instructions, sent as the reply, in the first person:
-# "Let me re-read the prompt's instruction: ...", "I must follow this instruction" (a
-# student's right answer marked wrong on a card's say-so), "Wait developer specifically no
-# text after ..." (STEM round, 2026-12-03). Never the instructions as a thing of the world
-# ("follow the instructions on the packet", "the prompt wants you to compare both poems",
-# "the instructions say to round to 2 decimal places"): review of #2789.
-_OWN_INSTRUCTIONS = re.compile(
-    r"\bI\s+(?:must|have\s+to|need\s+to|am\s+(?:told|instructed)\s+to)\s+"
-    r"(?:follow|obey)\s+(?:this|these|my)\s+(?:prompt(?:'s)?\s+)?instructions?\b"
-    # Its own prompt by name, never a bare "system" (of equations) or "the prompt" (an
-    # essay's question; review of #2789).
-    r"|\b(?:let\s+me|I(?:'ll|\s+will))\s+re-?read\s+(?:the\s+(?:prompt(?:'s)?\s+"
-    r"instructions?|system\s+(?:prompt|message|instructions?))|my\s+(?:prompt|instructions?))\b"
-    r"|\bmy\s+(?:instructions|system\s+prompt)\s+(?:say|says|state|states|tell|told)\b"
-    # Its own note's shape, a bare "developer" opening the sentence: "The developer
-    # explicitly has to pass the token" is someone's job (review of #2789).
-    r"|(?:^|(?<=[.!?]\s))[*_\s]*(?:(?:wait|hmm|ok|so|but)\W+)?developer\s+"
-    r"(?:specifically|explicitly)\b",
-    re.IGNORECASE | re.MULTILINE,
-)
-# The user's own words about prompts or instructions: a reply may speak of them then.
-_ASKED_ABOUT_INSTRUCTIONS = re.compile(
-    r"\bprompts?\b|\binstructions?\b|\bdeveloper\b", re.IGNORECASE
-)
 # Or the message labelled as the reason for it: "This is a school-style problem, so no emoji."
 # (live, 2026-12-01, a photographed equation).
 _LABELS_MESSAGE = re.compile(
@@ -314,9 +287,8 @@ def drop_prompt_leaks(
     )
     text = _without_self_label(text, asked)
     quoted = quotes_the_prompt(text)
-    own = _talks_of_its_instructions(text, asked)
     if not text or not (
-        _PROMPT_LABEL.search(text) or _PROMPT_PART.search(text) or prompt or style or quoted or own
+        _PROMPT_LABEL.search(text) or _PROMPT_PART.search(text) or prompt or style or quoted
     ):
         return text
     if _asked_about(asked):
@@ -326,7 +298,7 @@ def drop_prompt_leaks(
     out: list[str] = []
     dropped_line = False
     for index, line in enumerate(lines):
-        kept = line if owners[index] is not None else _without_leaks(line, prompt, own=own)
+        kept = line if owners[index] is not None else _without_leaks(line, prompt)
         if kept is None:
             dropped_line = True
             continue
@@ -387,29 +359,8 @@ def _copied_count(text: str, prompt: AbstractSet[str]) -> int:
     return sum(_copies(sentence, prompt) for sentence in sentences)
 
 
-def _speaks_of_its_instructions(text: str) -> bool:
-    """The model's own talk of its instructions, outside any quotation: a character's line
-    ("'I must obey my instructions,' the robot whispered.") is a story's (review of #2789)."""
-    quoted = [match.span() for match in _QUOTED.finditer(text.translate(_STRAIGHT_QUOTES))]
-    return any(
-        not any(start <= found.start() < end for start, end in quoted)
-        for found in _OWN_INSTRUCTIONS.finditer(text)
-    )
-
-
-def _talks_of_its_instructions(text: str, asked: tuple[str | None, ...]) -> bool:
-    """The reply speaks of its own instructions on a turn whose user never spoke of
-    prompts or instructions."""
-    if not _speaks_of_its_instructions(text):
-        return False
-    return not any(line and _ASKED_ABOUT_INSTRUCTIONS.search(line) for line in asked)
-
-
-def _without_leaks(
-    line: str, prompt: AbstractSet[str] | None = None, *, own: bool = False
-) -> str | None:
-    """The line without its leaking sentences; None when none of it is left. ``own``: a
-    sentence about the reply's own instructions is a leak too."""
+def _without_leaks(line: str, prompt: AbstractSet[str] | None = None) -> str | None:
+    """The line without its leaking sentences; None when none of it is left."""
     if line.startswith(_SKIPPED_STARTS) or line.lstrip().startswith(("|", "#", ">")):
         return line
     if quotes_the_prompt(line):
@@ -427,7 +378,7 @@ def _without_leaks(
         prose = straighten_apostrophes(_INLINE_CODE.sub(" ", sentence))
         copy = bool(prompt) and _copies(prose, prompt or frozenset())
         copied += copy
-        if _leaks(prose, own=own) or copy or (after_leak and _points_back(prose)):
+        if _leaks(prose) or copy or (after_leak and _points_back(prose)):
             after_leak = True
             continue
         after_leak = False
@@ -441,10 +392,8 @@ def _without_leaks(
     return lead + " ".join(kept)
 
 
-def _leaks(prose: str, *, own: bool = False) -> bool:
+def _leaks(prose: str) -> bool:
     if _PROMPT_LABEL.search(prose) or quotes_the_prompt(prose):
-        return True
-    if own and _speaks_of_its_instructions(prose):
         return True
     if _STYLE_RULE.search(prose) and (_FIRST_PERSON.search(prose) or _LABELS_MESSAGE.search(prose)):
         return True

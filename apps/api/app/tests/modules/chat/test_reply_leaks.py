@@ -158,22 +158,6 @@ async def test_a_full_width_end_token_is_held_back_until_it_is_whole() -> None:
 @pytest.mark.parametrize(
     "sentence",
     [
-        "Let me re-read the prompt's instruction: grade the answer first.",
-        "I must follow this instruction even if my own calculation differs.",
-        "My instructions say to grade the answer first.",
-        "Wait developer specifically no text after repeats answer?",
-    ],
-)
-def test_a_sentence_about_its_own_instructions_goes(sentence: str) -> None:
-    reply = f"Your working is right: 5.18 m/s².\n\n{sentence}\n\nWell done."
-    out = drop_prompt_leaks(reply, "for the exercise i get 5.18 m/s²")
-    assert sentence not in out
-    assert "Your working is right" in out and "Well done." in out
-
-
-@pytest.mark.parametrize(
-    "sentence",
-    [
         "Always follow the instructions on the packet, and ask a pharmacist if unsure.",
         "If it still won't start, follow the instructions in the manual.",
         "The prompt wants you to compare both poems, so start with their imagery.",
@@ -194,16 +178,3 @@ def test_instructions_as_a_thing_of_the_world_stay(sentence: str) -> None:
     """Review of #2789: none of these is the model speaking of its own instructions."""
     reply = f"Here's the answer.\n\n{sentence}\n\nGood luck."
     assert drop_prompt_leaks(reply, "can you help with this?") == reply
-
-
-@pytest.mark.parametrize(
-    "reply",
-    [
-        "My instructions say the role comes first, then the rules.",
-        "Let me re-read the system prompt you wrote: it sets the role first.",
-    ],
-)
-def test_talk_of_prompts_the_user_asked_about_stays(reply: str) -> None:
-    """Review of #2789: replies that do match go on another turn and stay on this one."""
-    assert drop_prompt_leaks(reply, "how do I write a good system prompt for my bot?") == reply
-    assert reply not in drop_prompt_leaks(f"Here you go.\n\n{reply}", "plan my week")
