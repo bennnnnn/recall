@@ -11,7 +11,6 @@ import re
 
 from app.modules.math.function_names import (
     HYPERBOLIC,
-    MATH_FUNCTION_NAMES,
     TRIG,
     function_name_alternation,
 )
@@ -273,37 +272,36 @@ def _starts_bare_argument(char: str) -> bool:
 
 
 # A bare argument ends, outside brackets, at one of these, as "ln x" ends: "ln x/2" is ln(x)/2.
-_ENDS_BARE_ARGUMENT = frozenset("+-=<>,;/")
+# A bare argument ends at one of these, outside brackets ("log_2 8 * 3" is 3 log_2 8).
+_ENDS_BARE_ARGUMENT = frozenset("+-=<>,;/*≤≥≠!")
 
 
 def _bare_argument_end(s: str, start: int) -> int | None:
-    """Where the bare argument from ``start`` ends, as SymPy ends ``ln``'s: on through a
-    product written without a sign (``2x^2``, ``x y``), never past an operator (one ``*``
-    included: "log_2 8 * 3" is 3 log_2 8), a closing bracket it did not open, or the next
-    function name (``log_2 x log_2 4`` is two logarithms). None where ``ln`` reads nothing:
-    a power on a later factor ("log_2 x e^x"), which SymPy declines for ``ln x e^x``."""
-    depth, index, spaced = 0, start, False
+    """Where the bare argument from ``start`` ends: one unspaced run ("x", "2x", "x^2",
+    "x^-1", "8"), ended by an operator, a closing bracket or the end. None when anything
+    else follows it ("log_2 x dx", "log_2 x e^x", "log_2 x log_2 4") or a bracket opens in
+    it that no power takes ("log_2 x(x+1)"): SymPy reads no ``ln`` of those either, and the
+    text is left to decline (review of #2805)."""
+    depth, index = 0, start
     while index < len(s):
-        char = s[index]
+        char, previous = s[index], s[index - 1]
         if char == "(":
+            if previous not in "^*":
+                return None
             depth += 1
         elif char == ")":
             if depth == 0:
                 break
             depth -= 1
-        elif depth == 0 and char == "*" and "*" not in (s[index - 1], s[index + 1 : index + 2]):
-            break
-        elif depth == 0 and char in _ENDS_BARE_ARGUMENT and s[:index].rstrip()[-1:] != "^":
-            break
-        elif depth == 0 and char == "^" and spaced:
-            return None
-        elif char.isalpha() and index > start and not s[index - 1].isalpha():
-            word = re.match(r"[A-Za-z]+", s[index:])
-            if word and word[0] in MATH_FUNCTION_NAMES:
+        elif depth == 0 and (char.isspace() or char in _ENDS_BARE_ARGUMENT):
+            power = char == "*" and "*" in (previous, s[index + 1 : index + 2])
+            if not (power or (char in "+-" and previous == "^")):
                 break
-        spaced = spaced or (depth == 0 and char.isspace())
         index += 1
-    return len(s[:index].rstrip())
+    rest = s[index:].lstrip()
+    if rest and rest[0] not in _ENDS_BARE_ARGUMENT and rest[0] != ")":
+        return None
+    return index
 
 
 def _rewrite_log_bases_once(s: str) -> str:

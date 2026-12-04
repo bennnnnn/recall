@@ -39,12 +39,10 @@ x, y = Symbol("x"), Symbol("y")
         # One quotient, never a factor another operator splits off (review of #2805).
         ("1/log_2 x", log(2) / log(x)),
         ("6/log_2 x", 6 * log(2) / log(x)),
-        ("log_2 x log_2 4", log(x) * log(4) / log(2) ** 2),
         ("log_2 x/2", log(x) / (2 * log(2))),
         ("(log_2 x)^2", (log(x) / log(2)) ** 2),
         # One "*" ends it, as any operator does; "**" is a power (review of #2805, round 2).
         ("log_2 8 * 3", 3 * log(8) / log(2)),
-        ("log_2 x * log_2 y", log(x) * log(y) / log(2) ** 2),
         ("log_2 x**2", log(x**2) / log(2)),
     ],
 )
@@ -61,6 +59,13 @@ def test_a_written_base_takes_a_bare_argument(written: str, expected: object) ->
         # as log_2(x e^x) (review of #2805, round 2).
         "log_2 x e^x",
         "log_2 x x^2",
+        # One unspaced run: a word, a differential or a bracket after it declines, as
+        # SymPy declines "ln x (x+1)" (review of #2805, round 3).
+        "log_2 x dx",
+        "log_2 x (x+1)",
+        "log_2 x(x+1)",
+        "log_2 x log_2 4",
+        "log_2 x y",
     ],
 )
 def test_a_base_with_no_argument_is_still_nothing(written: str) -> None:
@@ -92,7 +97,7 @@ def test_both_curves_are_drawn() -> None:
         ("log_2 x + log_2 4 = 5", "x = 8"),
         ("Solve 1/log_2 x = 1", "x = 2"),
         ("Solve 6/log_2 x = 2", "x = 8"),
-        ("Solve log_2 x log_2 4 = 6", "x = 8"),
+        ("Solve log_2 x ≤ 3", r"0 < x \le 8"),
     ],
 )
 def test_an_equation_reads_the_whole_logarithm(text: str, answer: str) -> None:
@@ -113,3 +118,24 @@ def test_a_times_ends_the_logarithm() -> None:
     verified = asyncio.run(build_subject_augmentation("what is log_2 8 times 3", settings)).verified
     shown = verified and (verified.display_answer or verified.canonical_answer)
     assert not shown or "9" in shown
+
+
+_INDEFINITE = r"\frac{x \ln{\left(x \right)}}{\ln 2} - \frac{x}{\ln 2} + C"
+
+
+@pytest.mark.parametrize(
+    ("typed", "answer"),
+    [
+        ("$\\int \\log_{2} x\\,dx$", _INDEFINITE),
+        ("\\int \\log_2 x \\, dx", _INDEFINITE),
+        # [x ln x - x] / ln 2 from 1 to 2: (2 ln 2 - 1)/ln 2.
+        ("$\\int_{1}^{2}\\log_{2}x\\,dx$", r"\frac{\ln 4 - 1}{\ln 2}"),
+    ],
+)
+def test_the_keyboards_integral_never_takes_dx_into_the_logarithm(typed: str, answer: str) -> None:
+    """The keyboard's integral of log_2 x was a checked x(ln(d x^2) - 2)/ln 2 + C: the dx
+    was read into the logarithm (review of #2805, round 3)."""
+    settings = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=False)
+    verified = asyncio.run(build_subject_augmentation(typed, settings)).verified
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)
