@@ -61,7 +61,8 @@ def _without_model_result_fences(content: str) -> str:
     return content.strip()
 
 
-def _canonical_specs(verified: VerifiedPhysicsBlock) -> list[dict[str, object]]:
+def solver_specs(verified: VerifiedPhysicsBlock) -> list[dict[str, object]]:
+    """The solver's result fences, the primary first, each once."""
     specs: list[dict[str, object]] = []
     for spec in (verified.canonical_fence, *verified.canonical_fences):
         if spec is not None and spec not in specs:
@@ -72,7 +73,7 @@ def _canonical_specs(verified: VerifiedPhysicsBlock) -> list[dict[str, object]]:
 def _scene_fences(verified: VerifiedPhysicsBlock) -> list[str]:
     """The solver's pictures: its sampled ```graph and ```simulation scenes."""
     fences: list[str] = []
-    for spec in _canonical_specs(verified):
+    for spec in solver_specs(verified):
         spec_type = spec.get("type")
         if spec_type == "answer":
             continue

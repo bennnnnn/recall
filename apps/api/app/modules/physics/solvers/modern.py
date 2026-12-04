@@ -5,7 +5,6 @@ Compton, black bodies, half-lives and E = mc^2.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
 
 from app.modules.physics.constants import (
     ELECTRON_MASS,
@@ -17,18 +16,13 @@ from app.modules.physics.constants import (
     WIEN_B,
 )
 from app.modules.physics.schemas import PhysicsIntent
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
 def solve_modern(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or ""
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported modern op: {op}")
-    return solver(intent, p)
+    return solve_by_operation(intent, _OPERATIONS, "modern")
 
 
 def _relativity(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -297,7 +291,7 @@ def _mass_energy(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "lorentz_factor": _relativity,
     "time_dilation": _relativity,
     "length_contraction": _relativity,

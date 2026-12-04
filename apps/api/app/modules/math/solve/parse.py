@@ -220,6 +220,25 @@ def parse_expression(
     return parsed
 
 
+def parse_one_variable(
+    expr: str, variable: str, *, missing: str, unreadable: str, other_letters: str
+) -> Any:
+    """A real expression in ``variable`` alone; refused, with the caller's own words, when it
+    is empty, does not parse, or names another letter."""
+    if not (expr or "").strip():
+        raise SolveServiceError(missing)
+    try:
+        parsed = parse_expression(expr, [variable], real=True)
+    except SolveServiceError:
+        raise
+    except Exception as exc:
+        raise SolveServiceError(unreadable) from exc
+    extra = {str(symbol) for symbol in parsed.free_symbols if str(symbol) != variable}
+    if extra:
+        raise SolveServiceError(other_letters)
+    return parsed
+
+
 def _expr_needs_real_domain(*parts: str) -> bool:
     """Abs-value homework needs a real domain; SymPy rejects Abs(complex) solve."""
     return any("Abs(" in p or "abs(" in p for p in parts)
