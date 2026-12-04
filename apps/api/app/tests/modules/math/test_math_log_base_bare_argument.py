@@ -30,7 +30,6 @@ _SETTINGS = Settings(math_llm_extract_enabled=False, math_word_problems_enabled=
     [
         ("log₂ x", log(x) / log(2)),
         ("log_2 x", log(x) / log(2)),
-        ("log_2x", log(x) / log(2)),
         ("log_{2} x", log(x) / log(2)),
         ("\\log_2 x", log(x) / log(2)),
         ("log₁₀ x", log(x) / log(10)),
@@ -65,6 +64,11 @@ def test_a_written_base_takes_one_bare_letter(written: str, expected: object) ->
         "log_2 x(x+1)",
         "log_2 x log_2 4",
         "log_2 x y",
+        # A letter glued to the base: "log_{2}8x" flattens to "log_28x", base 28 (review).
+        "log_2x",
+        "log_28x",
+        "log_{2}8x",
+        "log₂3x",
     ],
 )
 def test_anything_but_one_letter_still_declines(written: str) -> None:
@@ -111,6 +115,8 @@ def test_an_equation_reads_the_whole_logarithm(text: str, answer: str) -> None:
         "what is log_2 8 times 3",
         "$\\int \\log_{2} x\\,dx$",
         "Differentiate log_2 x (x+1)",
+        "Solve $\\log_{2}8x = 5$",
+        "Solve log₂3x = 2",
     ],
 )
 def test_no_wrong_card_from_a_wider_reading(text: str) -> None:
@@ -120,6 +126,8 @@ def test_no_wrong_card_from_a_wider_reading(text: str) -> None:
         "Simplify log_2 8! - 1": None,
         "Evaluate log_10 1e-3": "-3",
         "what is log_2 8 times 3": "9",
+        "Solve $\\log_{2}8x = 5$": "x = 4",
+        "Solve log₂3x = 2": "x = 4/3",
     }
     verified = asyncio.run(build_subject_augmentation(text, _SETTINGS)).verified
     shown = (verified and (verified.display_answer or verified.canonical_answer)) or ""

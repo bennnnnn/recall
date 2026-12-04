@@ -266,18 +266,14 @@ def _rewrite_latex_braced_scripts(s: str) -> str:
     return s
 
 
-def _starts_bare_argument(char: str) -> bool:
-    """``char`` opens an argument written without brackets: a letter."""
-    return char.isascii() and char.isalpha()
-
-
 # A bare argument ends, outside brackets, at one of these, as "ln x" ends: "ln x/2" is ln(x)/2.
 # What may follow a bare argument: the end, an operator or a closing bracket.
 _AFTER_BARE_ARGUMENT = frozenset("+-=<>,;/)")
 
 
 def _bare_argument_end(s: str, start: int) -> int | None:
-    """Where the bare argument from ``start`` ends: it is one letter ("log_2 x"), followed
+    """Where the bare argument from ``start`` ends: it is one letter ("log_2 x"), set apart
+    from the base by a space and followed
     by the end, an operator or a closing bracket. Anything longer ("log_2 8!", "log_10
     1e-3", "log_2 x dx", "log_2 x^2") is None and declines as on main: each wider reading a
     review found a wrong checked answer in (review of #2805, round 4)."""
@@ -316,9 +312,10 @@ def _rewrite_log_bases_once(s: str) -> str:
         paren = base_end
         while paren < n and s[paren].isspace():
             paren += 1
-        bare = (
-            _bare_argument_end(s, paren) if paren < n and _starts_bare_argument(s[paren]) else None
-        )
+        # The letter stands apart from the base: "log_28x" is no base 2 of 8x, since the
+        # flattened "log_{2}8x" lost where its base ended (review of #2805).
+        spaced = paren > base_end
+        bare = _bare_argument_end(s, paren) if spaced and paren < n else None
         if bare is not None:
             # "log_2 x": one letter, closed here into one quotient, so "1/log_2 x" divides by
             # all of it. "y = log₂ x" was no curve, and a plot of it and 2^x drew only 2^x
