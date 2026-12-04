@@ -204,8 +204,10 @@ def _figure_wanted(
     decision = settled_result(read)
     subject = READ_SUBJECTS.get(decision.subject or "") if decision is not None else None
     # A practice problem is the student's to picture: the earlier problem's figure, drawn
-    # under it, showed the old values (``practice_offer``).
-    if decision is None or subject is None or decision.follow == "practice":
+    # under it, showed the old values (``practice_offer``). A student's own answer is theirs
+    # to check, never to draw: "x > -4", answering "x < -4", got a number line of the wrong
+    # answer under a reply that marked it wrong (stem-math-a#18, 2026-12-03).
+    if decision is None or subject is None or decision.follow in ("practice", "answer"):
         return None
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
