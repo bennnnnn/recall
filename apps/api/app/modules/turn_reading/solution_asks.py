@@ -98,7 +98,10 @@ def _runs(text: str, names: set[str]) -> list[_Run]:
 
 
 def _compact(text: str) -> str:
-    return re.sub(r"\s+", "", text).lower()
+    """A side written one way: no spaces, no exponent braces or "*", one minus sign
+    ("x^{2}-5x" is "x^2-5x", as the reading writes it)."""
+    text = re.sub(r"[\s*]+", "", text.replace("\u2212", "-").replace("²", "^2"))
+    return re.sub(r"\^\{([^{}]*)\}", r"^\1", text).lower()
 
 
 def _sides(runs: list[_Run]) -> set[str]:
@@ -192,15 +195,18 @@ def _statement(run: _Run) -> bool:
 
 def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
     said = _Said()
-    restated = False
+    restated = method = False
     for run in clause:
         word = run.text.lower()
+        # "by subtracting 2x", "by factorising into (x-2)(x-3)": a method's terms, no ask.
+        method = method or word in _METHOD
         if _statement(run):
             # The equation, or "x^2 = ?": a side left open asks the other.
             parts = re.split(r"=+", _compact(run.text))
             if len(parts) == 2 and any(part in {"", "?"} for part in parts):
                 said.named = True
-                said.made = said.made or next(p for p in parts if p not in {"", "?"}) not in names
+                asked = next((part for part in parts if part not in {"", "?"}), None)
+                said.made = said.made or (asked is not None and asked not in names)
         elif run.maths and word.isalpha() and len(word) == 1 and word not in names:
             said.more = said.more or word not in _ASKING  # "a root": an article
         elif run.maths:
@@ -213,7 +219,7 @@ def _said(clause: list[_Run], names: set[str], sides: set[str]) -> _Said:
                 said.named = said.made = True  # "-x": a value made from it
             elif letters <= names and not re.search(r"[\d^²³√+*/=-]", run.text):
                 said.named = True  # "( x , y )": the unknowns themselves
-            elif letters & names and len(_PIECES.findall(run.text)) > 1:
+            elif letters & names and len(_PIECES.findall(run.text)) > 1 and not method:
                 said.named = said.made = True  # "x^2", "2x + 1": a value made from them
             elif letters & names:
                 said.named = True  # "x -" of "x-ray": a letter, no value made

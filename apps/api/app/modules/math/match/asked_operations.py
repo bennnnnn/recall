@@ -457,7 +457,7 @@ def _own(intent: MathIntent) -> tuple[str, ...]:
         intent.rhs,
         *(side for pair in intent.system_equations or [] for side in pair),
     ]
-    return tuple(side.replace("**", "^").replace("*", "") for side in sides if side)
+    return tuple(side.replace("**", "^") for side in sides if side)
 
 
 _SIDE_FUNCTIONS = frozenset(

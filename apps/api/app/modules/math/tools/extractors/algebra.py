@@ -263,12 +263,18 @@ def _one_real_root(expr: str, variable: str) -> bool | None:
     """``expr = 0`` is a polynomial with exactly one real root, simple (any number of
     complex ones). A double root ("x^2 - 4x + 4") is "the root" but Newton reaches it only
     near it (x ≈ 1.99902 for 2): it declines. None when ``expr`` is no polynomial."""
-    from sympy import Poly, Symbol
+    from sympy import Poly, Pow, Symbol
 
     from app.modules.math.solve.parse import parse_expression
 
     symbol = Symbol(variable)
-    poly = Poly(parse_expression(expr, [variable]), symbol)
+    parsed = parse_expression(expr, [variable])
+    # A power is checked before Poly expands it: "(x+1)^3000" would take seconds.
+    if any(
+        power.exp.is_Number and abs(power.exp) > _MAX_COUNTED_DEGREE for power in parsed.atoms(Pow)
+    ):
+        return False
+    poly = Poly(parsed, symbol)
     if poly.degree() > _MAX_COUNTED_DEGREE:
         return False
     return len(poly.real_roots()) == 1
@@ -293,12 +299,18 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     expr = lhs if rhs_is_zero else f"({lhs})-({rhs})"
     variables = math_solve.guess_variables(f"{lhs} {rhs}")
     var = variables[0] if variables else "x"
-    one_root = _one_real_root(expr, var)
+    if len(math_solve.guess_variables(f"{lhs} {rhs}")) > 1:
+        # "One root of x^2 - 7x + c = 0 is 3. Find c": a parameter is no root to find, and
+        # the exact reader solved for c as x(7 - x) (review of #2779).
+        return declined_reading("root_of_several")
+    started = text_for_eq != cleaned
+    picks = named and asks_more_than_the_unknowns(cleaned, {var})
+    decides = not named or picks or not started
+    one_root = _one_real_root(expr, var) if decides else True
     if not named and one_root is None:
         # No polynomial: the exact reader solves it ("the root of e^x = 3" is ln 3).
         return None
-    picks = named and asks_more_than_the_unknowns(cleaned, {var})
-    if (not named or picks) and not one_root:
+    if decides and not one_root:
         # "The root of" with no method and no start, run from a default start, finds the
         # root nearest it: "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2"
         # (live, 2026-12-03). Only an equation with one real root has "the root"; a root

@@ -235,3 +235,37 @@ async def test_an_aside_an_adverb_or_a_method_keeps_the_card(text: str, answer: 
     verified = await _verified(text)
     assert verified is not None
     assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Review of #2779 (Claude, fourth pass).
+        "one root of the equation x^2 - 7x + c = 0 is 3. find c",
+        "If one root of x^2 - kx + 6 = 0 is 2, find k",
+        "solve x^2 - 5x + 6 = 0 numerically",
+        "use newton's method to solve x^2 - 9 = 0",
+        "find the root of (x+1)^3000 = 2",
+    ],
+)
+async def test_a_parameter_or_one_of_several_roots_gets_no_card(text: str) -> None:
+    verified = await _verified(text)
+    assert verified is None or not (verified.display_answer or verified.canonical_answer)
+
+
+@pytest.mark.parametrize(
+    ("text", "answer"),
+    [
+        ("Solve 2x+1=7, answer = ?", "x = 3"),
+        ("Find the roots of x^{2}-5x+6", r"x = 2 \text{ or } x = 3"),
+        ("Solve 5x + 3 = 2x + 12 by subtracting 2x from both sides", "x = 3"),
+    ],
+)
+async def test_a_lone_ask_braces_or_a_method_keep_the_card(text: str, answer: str) -> None:
+    verified = await _verified(text)
+    assert verified is not None
+    assert answer in (verified.display_answer, verified.canonical_answer)
+
+
+def test_a_lone_equals_sign_is_no_crash() -> None:
+    assert not asks_more_than_the_unknowns("Solve x^2-5x+6=0. Roots = ?", {"x"})
