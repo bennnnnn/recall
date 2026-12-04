@@ -8,6 +8,7 @@ formatted answers or run a second calculation.
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from app.modules.chemistry.equations import balance_equation
 from app.modules.chemistry.lewis import lewis_structure
@@ -19,8 +20,11 @@ from app.modules.chemistry.schemas.scene import (
     ChemistryScene,
     VseprScene,
 )
-from app.modules.chemistry.solvers.types import ChemistryResult
 from app.modules.chemistry.species import parse_species
+
+if TYPE_CHECKING:
+    # The solvers package imports this module when it loads (solver attaches scenes).
+    from app.modules.chemistry.solvers.types import ChemistryResult
 
 
 def attach_scene(intent: ChemistryIntent, result: ChemistryResult) -> ChemistryResult:

@@ -365,6 +365,26 @@ def _import_graph(imports: dict[str, set[str]]) -> dict[str, set[str]]:
     return {name: (targets & imports.keys()) - {name} for name, targets in imports.items()}
 
 
+def _with_parent_packages(graph: dict[str, set[str]]) -> dict[str, set[str]]:
+    """Each import also runs the ``__init__`` of every package above its target.
+
+    ``import a.b.c`` loads ``a.b`` first, so a package whose ``__init__`` imports back into
+    the importer closes a cycle the named imports alone never show. The importer's own
+    packages are left out: they are already loading when it runs.
+    """
+
+    def parents(name: str) -> set[str]:
+        parts = name.split(".")
+        return {".".join(parts[:i]) for i in range(1, len(parts))}
+
+    full: dict[str, set[str]] = {}
+    for source, targets in graph.items():
+        own = parents(source)
+        above = {parent for target in targets for parent in parents(target)}
+        full[source] = targets | ((above & graph.keys()) - own - {source})
+    return full
+
+
 def _import_cycles(graph: dict[str, set[str]]) -> list[list[str]]:
     """Strongly connected components with more than one module (iterative Tarjan)."""
     index: dict[str, int] = {}
