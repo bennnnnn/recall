@@ -1,4 +1,5 @@
-"""Assistant Markdown presentation: REPL transcripts, boundaries, then calculation rows.
+"""Assistant Markdown presentation: list members, REPL transcripts, boundaries, then
+calculation rows.
 
 The finalize pass, the direct replies and live talk run it before a reply is saved, so a
 persisted assistant row is already presented. The phone shows every saved row as saved
@@ -13,6 +14,7 @@ import re
 
 from app.modules.chat.inline_boundaries import repair_inline_token_boundaries
 from app.modules.chat.lead_lines import separate_lead_lines
+from app.modules.chat.member_lines import nest_member_lines
 from app.modules.chat.notation_spans import code_notation
 from app.modules.chat.repl_transcript import fence_repl_transcripts
 from app.modules.chat.worked.calculation_layout import layout_calculations
@@ -61,9 +63,9 @@ def drop_orphan_leading_answer(reply: str, user_text: str) -> str:
 
 
 def present_assistant_markdown(text: str) -> str:
-    """Fence REPL transcripts, keep notation as code, repair closed inline tokens, then
-    split calculations."""
+    """Nest a list item's stray members, fence REPL transcripts, keep notation as code, repair
+    closed inline tokens, then split calculations."""
     if not text:
         return text
-    prose = separate_lead_lines(code_notation(fence_repl_transcripts(text)))
+    prose = separate_lead_lines(code_notation(fence_repl_transcripts(nest_member_lines(text))))
     return layout_calculations(repair_inline_token_boundaries(prose))
