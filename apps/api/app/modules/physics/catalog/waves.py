@@ -2,8 +2,68 @@
 
 from __future__ import annotations
 
+import re
+
 from app.services.law_binding.spec import Binding, FormulaSpec, FormulaVariant, formula, var
 from app.services.units import CELSIUS_OFFSET_K
+
+# A standing wave's ends, read once for the resonance law and the waves extractor alike
+# (``standing_mode_factor``), and checked only when they are unmistakable. Every round of
+# phrases found a new wording ("one of its ends", "the other end being free", "stopped at a
+# fret", a pulley at one end; reviews of #2819), so the table is narrow: each wording below
+# with the holder it is said of, and the k of f_n = n v / (k L). A question that names any
+# other end, or no holder the wording needs, gets no checked answer; the model's own answer
+# stands. A string or wire whose words say nothing of its ends is fixed at both (n v / 2L).
+_PIPE = r"\b(?:pipes?|tubes?)\b"
+_STRUNG = r"\b(?:strings?|wires?)\b"
+_ROD = r"\b(?:rods?|bars?)\b"
+STANDING_ENDS: tuple[tuple[str, str, float], ...] = (
+    # A quarter-wave resonator: odd harmonics only.
+    (r"\bclosed at one end\b|\bopen at one end\b", _PIPE, 4.0),
+    (r"\bclosed[-\u2013]open\b|\bopen[-\u2013]closed\b|\bstopped (?:pipe|tube)s?\b", _PIPE, 4.0),
+    # A half-wave one.
+    (
+        r"\b(?:open|closed) at both ends\b|\bopen[-\u2013]open\b|\bclosed[-\u2013]closed\b"
+        r"|(?<![-\u2013])\bopen (?:pipe|tube)s?\b",
+        _PIPE,
+        2.0,
+    ),
+    (r"\b(?:fixed|clamped) at both ends\b", _STRUNG, 2.0),
+    (r"\bfree at both ends\b|\bfree ends\b", _ROD, 2.0),
+)
+# Any other word about an end: a wording the table does not hold.
+_END_TALK = re.compile(
+    r"\bends?\b|\bhalf[-\s]?open\b|\b(?:closed|open|opened|free|fixed|clamped|stopped|tied|"
+    r"loose|attached|pulleys?|frets?)\b"
+)
+
+
+def standing_mode_factor(lower: str) -> float | None:
+    """The k the lowered words' ends give, when they are unmistakable (``STANDING_ENDS``);
+    None for any other wording of an end."""
+    rest, factors = lower, set()
+    for wording, holder, factor in STANDING_ENDS:
+        if re.search(wording, rest) is None:
+            continue
+        if re.search(holder, lower) is None:
+            return None
+        factors.add(factor)
+        rest = re.sub(wording, " ", rest)
+    if _END_TALK.search(rest) is not None or len(factors) > 1:
+        return None
+    if factors:
+        return factors.pop()
+    return 2.0 if re.search(_STRUNG, lower) else None
+
+
+_MODE_FACTOR = var(
+    "mode_factor",
+    "mode_factor",
+    dimensionless=True,
+    visible=False,
+    implied_by=standing_mode_factor,
+)
+
 
 _POWER = var("power", "P", "watt")
 
@@ -131,23 +191,7 @@ SPECS: tuple[FormulaSpec, ...] = (
                 ),
             ),
             # A string or an open pipe is n·v/2L; one closed or free end n·v/4L.
-            var(
-                "mode_factor",
-                "mode_factor",
-                dimensionless=True,
-                visible=False,
-                # One open or free end makes a quarter-wave resonator, and it
-                # is read before "string" so a fixed-free string is one.
-                implied=(
-                    ("closed at one end", 4.0),
-                    ("open at one end", 4.0),
-                    ("free at", 4.0),
-                    ("free end", 4.0),
-                    ("closed at both ends", 2.0),
-                    ("string", 2.0),
-                    ("open at both ends", 2.0),
-                ),
-            ),
+            _MODE_FACTOR,
             var("v_wave", "v", "meter / second"),
             # Not in the formula: whether the scene draws a pipe or a string.
             # An open pipe and a string share n·v/2L but not the picture: a

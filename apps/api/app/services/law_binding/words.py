@@ -270,6 +270,8 @@ def implied_value(variable: VariableSpec, lower: str) -> float | None:
     phrase says it is not meant ("40 degrees to the normal to the face")."""
     if any(word_pattern(phrase).search(lower) for phrase in variable.implied_unless):
         return None
+    if variable.implied_by is not None:
+        return variable.implied_by(lower)
     for phrase, value in variable.implied:
         if word_pattern(phrase).search(lower):
             return value
