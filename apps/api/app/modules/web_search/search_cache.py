@@ -28,7 +28,12 @@ from redis.asyncio import Redis
 
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
-from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, get_redis_client
+from app.core.redis import (
+    REDIS_FAILURES,
+    REDIS_OR_DECODE_FAILURES,
+    get_redis_client,
+    redis_failure_level,
+)
 from app.gateways import web_search_gateway
 from app.gateways.mcp.base import TavilyBudget
 from app.gateways.web_search_gateway import WebSearchHit, WebSearchUnavailableError
@@ -501,8 +506,10 @@ async def _search_with_cache(
         if acquired:
             try:
                 await cache_redis.delete(lock_key)
-            except Exception:
-                logger.debug("Web search lock release failed", exc_info=True)
+            except Exception as exc:  # a finally: raising here would hide the search's hits
+                logger.log(
+                    redis_failure_level(exc), "Web search lock release failed", exc_info=True
+                )
 
 
 def _search_kind(topic: str, *, recent: bool) -> dict[str, Any]:

@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections.abc import Awaitable, Callable
 
@@ -11,6 +12,7 @@ from app.core.db import SessionLocal
 from app.core.redis import get_redis_client
 from app.core.unavailable import unavailable_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 # Fly's check timeout is 5s (fly.toml). Each probe answers well inside it, so a
@@ -33,7 +35,9 @@ async def database_answers() -> bool:
         async with asyncio.timeout(READY_DB_TIMEOUT_SECONDS):
             async with SessionLocal() as session:
                 await session.execute(text("SELECT 1"))
-    except Exception:
+    except Exception as exc:
+        # The class only: the message may carry a connection string.
+        logger.warning("health: postgres did not answer (%s)", type(exc).__name__)
         return False
     return True
 
@@ -43,7 +47,8 @@ async def redis_answers() -> bool:
     try:
         async with asyncio.timeout(READY_REDIS_TIMEOUT_SECONDS):
             await get_redis_client().ping()
-    except Exception:
+    except Exception as exc:
+        logger.warning("health: redis did not answer (%s)", type(exc).__name__)
         return False
     return True
 

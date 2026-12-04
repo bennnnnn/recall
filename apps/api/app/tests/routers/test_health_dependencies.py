@@ -8,6 +8,7 @@ Recall" banner, and the list on screen was never read again when the outage ende
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Iterator
 from unittest.mock import AsyncMock, patch
 
@@ -249,3 +250,18 @@ async def test_ready_probes_the_database_at_most_once_a_window(deps: _Deps) -> N
             assert deps.database_probes == 2
             assert (await client.get("/health")).status_code == 200
     assert deps.database_probes == 2
+
+
+async def test_a_dependency_that_does_not_answer_is_logged_by_its_class_only(
+    deps: _Deps, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An outage shows in production's logs, and the error's text (a host, a port) never."""
+    deps.database_up = deps.redis_up = False
+    with caplog.at_level(logging.WARNING, logger=health.logger.name):
+        assert await health.both_answer() is False
+
+    assert sorted(record.getMessage() for record in caplog.records) == [
+        "health: postgres did not answer (ConnectionRefusedError)",
+        "health: redis did not answer (ConnectionRefusedError)",
+    ]
+    assert all(record.exc_info is None for record in caplog.records)

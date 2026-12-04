@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
-from app.core.redis import get_redis_client
+from app.core.redis import get_redis_client, redis_failure_level
 from app.core.redis_counters import hincr_with_ttl
 from app.gateways import llm_spend, mock_llm, provider_call
 from app.gateways.model_output import parse_model_json
@@ -57,8 +57,13 @@ async def _count_invalid(field: str) -> None:
             await hincr_with_ttl(
                 get_redis_client(), invalid_output_key(), field, 1, _INVALID_COUNT_TTL_SECONDS
             )
-    except Exception:
-        logger.debug("structured invalid count not recorded field=%s", field, exc_info=True)
+    except Exception as exc:  # a background counter: nothing waits on it
+        logger.log(
+            redis_failure_level(exc),
+            "structured invalid count not recorded field=%s",
+            field,
+            exc_info=True,
+        )
 
 
 def _list_field_name(schema: type[BaseModel]) -> str | None:
