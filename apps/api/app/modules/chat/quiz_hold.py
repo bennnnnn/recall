@@ -52,34 +52,43 @@ _ABOUT_THE_CARD = re.compile(
 # An option that names others: it has its place among them. Said in the app's languages.
 _NAMES_OTHERS = re.compile(
     r"\b(?:all|none|both|neither) of (?:the )?(?:above|these|them|those)\b|"
-    r"\b(?:the|options?|answers?|choices?) above\b|\babove (?:options?|answers?|choices?)\b|"
+    r"\b(?:the|all|options?|answers?|choices?) above\b|\babove (?:options?|answers?|choices?)\b|"
     r"\b[A-H] (?:and|or|y|o|et|ou|e|и|или|ve|veya) [A-H]\b|anteriores|ci-dessus|précédent|acima|"
     r"выше|перечисленн|yukarıdaki|hepsi|hiçbiri|उपरोक्त|ከላይ",
     re.IGNORECASE,
 )
-# Its options named by letter: "option B", "The correct answer is B.", "Answer: C", "(c)",
-# "C)". Read in the words around the maths, a letter after "option" or before ")" a capital:
-# "$H = 13.2$ m" and "J/(kg°C)" name no option, nor does a part's "(a)" on a card whose
-# question has parts (the key stayed first on 11 of 42 STEM cards, 2026-12-03).
+# Its options named by letter: "option B", "so option a", "The correct answer is B.",
+# "Answer: C", "(c)", "C)". Read in the words around the maths, a letter after "answer" or
+# before ")" a capital: "$H = 13.2$ m" and "J/(kg°C)" name no option, nor does a part's "(a)"
+# on a card whose question has parts (the key stayed first on 11 of 42 STEM cards,
+# 2026-12-03).
 _BY_LETTER = re.compile(
-    r"\b(?i:option|choice|answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|"
+    r"\b(?i:option|choice)\s*:?\s*\(?[A-Ha-h]\)?(?![\w'])|"
+    r"\b(?i:answer)(?:\s+is)?\s*:?\s*\(?[A-H]\)?(?![\w'])|"
     r"(?<![\w°/])\([A-Ha-h]\)|(?<![\w°/(])[A-H]\)"
 )
 # A question's parts: "(a) Find the 30th term. (b) …".
 _PART = re.compile(r"\([a-h]\)")
 # A capital A to H standing alone in the words, in any language ("la A", "вариант B"): an
 # article "A" before a word is none ("A gas has…"), nor is a quantity's symbol or a unit, a
-# letter with an operator or a number beside it ("F = ma", "2 A", "+ C").
+# letter with an operator or a number beside it ("F = ma", "2 A", "+ C"), or a bracket
+# touching it ("F(x)"); "la B (24 m/s)" names B.
 _LONE_LETTER = re.compile(r"(?<![\w'’])(?:[B-H]|A(?!\s+\w))(?![\w'’])")
-_BESIDE_A_SYMBOL = re.compile(r"[\d+\-−*/=×·(^_]")
+_BESIDE_A_SYMBOL = re.compile(r"[\d+\-−*/=×·^_]")
 # Maths in the words: a symbol in it is no option's letter. Kept as a number, so a unit after
 # it ("$I = 2.0$ A") still reads as one.
 _MATHS = re.compile(r"\$[^$]*\$|\\\(.*?\\\)")
 
 
 def _words(text: str) -> str:
-    """``text`` with its maths as a stand-in number."""
-    return _MATHS.sub(" 0 ", text)
+    """``text`` with its maths as a stand-in number; maths that is one capital alone ("so
+    option $A$") is that letter."""
+    return _MATHS.sub(lambda found: _maths_letter(found[0]) or " 0 ", text)
+
+
+def _maths_letter(maths: str) -> str:
+    inner = maths.strip("$").removeprefix("\\(").removesuffix("\\)").strip()
+    return inner if re.fullmatch(r"[A-H]", inner) else ""
 
 
 def _names_a_letter(explanation: str) -> bool:
@@ -88,7 +97,9 @@ def _names_a_letter(explanation: str) -> bool:
     for found in _LONE_LETTER.finditer(words):
         before = words[: found.start()].rstrip()[-1:]
         after = words[found.end() :].lstrip()[:1]
-        if not _BESIDE_A_SYMBOL.match(before or " ") and not _BESIDE_A_SYMBOL.match(after or " "):
+        touching = words[found.end() : found.end() + 1]
+        beside = _BESIDE_A_SYMBOL.match(before or " ") or _BESIDE_A_SYMBOL.match(after or " ")
+        if not beside and touching != "(":
             return True
     return False
 

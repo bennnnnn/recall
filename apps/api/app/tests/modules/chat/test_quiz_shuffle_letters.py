@@ -125,6 +125,12 @@ def test_a_symbol_unit_or_part_is_no_option_letter(card: dict[str, Any]) -> None
         "La respuesta es la C, porque 2 + 2 = 4.",
         "(c) is right.",
         "C) holds.",
+        # Review of #2781: a letter before a spaced bracket, "option" in lower case, maths.
+        "48 / 4 = 12 m/s. B (24 m/s) doubles it.",
+        "la respuesta correcta es la A (12 m/s)",
+        "La B (24 m/s) duplica el resultado.",
+        "Halve it, so option a.",
+        "Halve it, so option $A$.",
     ],
 )
 def test_a_card_naming_an_option_by_letter_keeps_its_order(explanation: str) -> None:
@@ -132,6 +138,12 @@ def test_a_card_naming_an_option_by_letter_keeps_its_order(explanation: str) -> 
     assert shuffled(card) is card
 
 
-def test_an_option_naming_the_others_keeps_its_order() -> None:
-    card = {**_CARDS[6], "options": ["Its speed", "Its height", "Its mass", "All of the above"]}
+@pytest.mark.parametrize("last", ["All of the above", "All above"])
+def test_an_option_naming_the_others_keeps_its_order(last: str) -> None:
+    card = {**_CARDS[6], "options": ["Its speed", "Its height", "Its mass", last]}
     assert shuffled(card) is card
+
+
+def test_a_bracket_touching_a_letter_is_a_symbol() -> None:
+    card = {**_CARDS[5], "explanation": "Differentiate: F(x) = -x cos x + sin x + C."}
+    assert shuffled(card) is not card
