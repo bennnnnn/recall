@@ -130,16 +130,24 @@ def lesson_retry_contract(number: int) -> str:
     return f"{LESSON_RETRY_OPENING}{number} is wrong. {_retry(number)}"
 
 
-def lesson_judge_contract(number: int, *, words: bool = False) -> str:
+def lesson_judge_contract(number: int, *, words: bool = False, unchecked: bool = False) -> str:
     """What the reply holds when the message answers Lesson ``number``'s card with a value
-    none of its options is: right when it means the right one, else tried again. Read back
+    none of its options is: right when it means the right one, else tried again; ``unchecked``,
+    any answer to a card whose key the app has not confirmed, judged on its merits. Read back
     as the retry is (``lesson_layout``): either way the reply is a titled lesson with a card."""
     nxt = number + 1
     sections = _NEXT_WORDS if words else _NEXT_SECTIONS
+    judged = (
+        f"{LESSON_RETRY_OPENING}{number} is judged on its merits: work the card's question "
+        "out from its own numbers first. If the answer is right for the question as written, "
+        "whatever the card was keyed to"
+        if unchecked
+        else f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right "
+        "one (the same value, rounded or reworded)"
+    )
     return (
-        f"{LESSON_RETRY_OPENING}{number} is none of its options. If it means the right one "
-        '(the same value, rounded or reworded), open with "Correct!" and why in one '
-        f"sentence, then teach Lesson {nxt}: the title `### Lesson {nxt}: <topic>`, "
+        f'{judged}, open with "Correct!" and why in one sentence, then teach Lesson {nxt}: '
+        f"the title `### Lesson {nxt}: <topic>`, "
         f"{sections}, an unnumbered `### Your turn` heading holding one new ```quiz card, and "
         f"one sentence previewing the next lesson. If it does not, it is wrong: {_retry(number)}"
     )

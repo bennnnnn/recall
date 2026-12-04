@@ -18,6 +18,7 @@ import pytest
 
 from app.models.orm import User
 from app.models.routing_lanes import ROUTING
+from app.modules.chat import card_grading
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.lesson.lesson_layout import prompt_lesson_layout
@@ -43,6 +44,7 @@ from app.modules.chat.prompt_constants.lesson_flow import (
 )
 from app.modules.chat.prompt_constants.practice import QUIZ_WHICH_NOTE
 from app.modules.chat.prompt_constants.privacy import ADVICE_PERSONALIZE_HINT
+from app.modules.chat.quiz_values import Verdict
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import begin_turn_trace
 from app.modules.chat.worked.worked_render import WorkedLayout
@@ -56,6 +58,19 @@ _LESSON = (
     "equal parts.\n\nWhich is bigger, 1/2 or 1/3?"
 )
 _SETTINGS = isolated_settings()
+
+
+@pytest.fixture(autouse=True)
+def _the_server_confirms_each_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The server's solve of each answered card agrees with its key: these tests grade by the
+    key; ``test_card_grading`` grades against a server that disagrees or has no word."""
+
+    async def confirms(cards: list[dict[str, Any] | None], _settings: Any) -> list[Verdict]:
+        return [Verdict(card["answer"] if card else None) for card in cards]
+
+    monkeypatch.setattr(card_grading, "server_verdicts", confirms)
+
+
 RUNNERS = (
     "Four runners each ran 100 m in 12 s, 13 s, 14 s and 15 s. Calculate their speeds, chart "
     "them, find the fastest and slowest, and say what you conclude about speed and time."
