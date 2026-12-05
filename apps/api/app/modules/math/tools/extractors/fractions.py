@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from functools import partial
 
 from app.modules.math.response_intent import strip_math_response_wrappers
 from app.modules.math.schemas import MathIntent
@@ -81,15 +82,15 @@ def _fraction_body(text: str) -> str:
     return collapse_ws(body)
 
 
-def _simplify_intent(body: str) -> MathIntent | None:
-    """``simplify 6/8``."""
-    match = _SIMPLE.fullmatch(body)
+def _one_fraction_intent(pattern: re.Pattern[str], school_op: str, body: str) -> MathIntent | None:
+    """One fraction and what to do with it: ``simplify 6/8``, ``7/3 to a mixed number``."""
+    match = pattern.fullmatch(body)
     if not match:
         return None
     operand = _compact_fraction(match["a"])
     return MathIntent(
         kind="arithmetic",
-        school_op="fraction_simplify",
+        school_op=school_op,
         fraction_operands=[operand],
         expr=operand,
         operation="solve",
@@ -182,21 +183,6 @@ def _mixed_to_improper_intent(body: str) -> MathIntent | None:
     )
 
 
-def _improper_to_mixed_intent(body: str) -> MathIntent | None:
-    """An improper fraction to write as a mixed number."""
-    match = _IMPROPER_TO_MIXED.fullmatch(body)
-    if not match:
-        return None
-    operand = _compact_fraction(match["a"])
-    return MathIntent(
-        kind="arithmetic",
-        school_op="fraction_improper_to_mixed",
-        fraction_operands=[operand],
-        expr=operand,
-        operation="solve",
-    )
-
-
 def _equivalent_intent(body: str) -> MathIntent | None:
     """An equivalent fraction with a given denominator."""
     match = _EQUIVALENT.fullmatch(body)
@@ -230,13 +216,13 @@ def _compare_intent(body: str) -> MathIntent | None:
 
 # Tried in this order: the first shape that reads the whole request wins.
 _FRACTION_READERS = (
-    _simplify_intent,
+    partial(_one_fraction_intent, _SIMPLE, "fraction_simplify"),
     _binary_intent,
     _divide_by_intent,
     _part_of_fraction_intent,
     _of_quantity_intent,
     _mixed_to_improper_intent,
-    _improper_to_mixed_intent,
+    partial(_one_fraction_intent, _IMPROPER_TO_MIXED, "fraction_improper_to_mixed"),
     _equivalent_intent,
     _compare_intent,
 )
