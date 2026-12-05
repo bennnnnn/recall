@@ -1207,7 +1207,7 @@
   "upgrade.price_after_trial": "{{price}} после пробного периода ({{trial}})",
   "upgrade.trial_reminder": "Мы напомним за два дня до конца пробного периода.",
   "notifications.trial_ends_title": "Пробный период закончится через 2 дня",
-  "notifications.trial_ends_body": "Если вы не отменили подписку, затем начнётся Recall Pro за {{price}}. Чтобы отменить, откройте подписки в App Store или Google Play.",
+  "notifications.trial_ends_body": "Если вы не отменили подписку, Recall Pro затем продлится за {{price}}. Чтобы отменить, откройте подписки в App Store или Google Play.",
   "upgrade.see_all_benefits": "Все преимущества {{plan}}",
   "share.link_creating": "Создаём ссылку…",
   "share.link_failed": "Не удалось создать ссылку на этот чат.",
