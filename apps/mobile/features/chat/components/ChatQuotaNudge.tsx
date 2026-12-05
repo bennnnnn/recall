@@ -43,7 +43,7 @@ export function ChatQuotaNudge({
   return (
     <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
       {onUpgrade ? (
-        <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button">
+        <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button" accessibilityLabel={label}>
           {body}
         </Pressable>
       ) : (

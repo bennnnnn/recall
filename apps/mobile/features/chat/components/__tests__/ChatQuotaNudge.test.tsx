@@ -5,7 +5,6 @@ import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyle
 import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("@/ui/icons/Icon", () => ({ Icon: () => null }));
-jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const styles = makeChatScreenStyles(lightTheme);
 
