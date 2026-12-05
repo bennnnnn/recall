@@ -208,7 +208,13 @@ async def _charge_clip(
     provider is asked and the take's call never opened (the clip was the whole take); once the
     call opened it may have heard the rest, so the slot is kept. Any slot is kept once the
     audio is sent: the provider may bill it."""
-    await require_voice_spend_ok(redis, settings)
+    try:
+        await require_voice_spend_ok(redis, settings)
+    except SpeechRefusedError:
+        # The take's clip is its words: refused, a take whose call never opened gets its back.
+        if dictation_call_id:
+            await dictation.give_back_unopened(redis, user.id, dictation_call_id)
+        raise
     claimed = (
         await dictation.claim_slot(redis, user.id, dictation_call_id) if dictation_call_id else None
     )

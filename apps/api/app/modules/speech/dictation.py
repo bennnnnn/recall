@@ -254,13 +254,28 @@ async def claim_slot(redis: Redis, user_id: UUID, session_id: str) -> ClaimedSlo
     """The take's slot for its recorded clip, taken from the take at once (``GETDEL``), so its
     ``end`` and a failed ``connect`` find nothing to give back. None when the take holds no
     slot (another user's id, a take already refunded or claimed, or one past its hold): the
-    clip then reserves its own, as any upload."""
+    clip then reserves its own, as any upload.
+
+    A take whose call has not opened loses its secret too, so no call opens on a slot its
+    clip may give back. A secret already gone means a connect took it and the call may be
+    opening, unless the take was ended: its end took the secret, and a connect that took it
+    first hangs its call up as soon as it opens (``connect``)."""
     session_id = session_id.strip()
     raw = await redis.getdel(_slot_key(user_id, session_id))
     if raw is None:
         return None
     opened = bool(await redis.exists(_opened_key(user_id, session_id)))
+    if not opened and await redis.getdel(_secret_key(user_id, session_id)) is None:
+        opened = not await redis.exists(_ended_key(user_id, session_id))
     return ClaimedSlot(day=date.fromisoformat(_text(raw)), call_opened=opened)
+
+
+async def give_back_unopened(redis: Redis, user_id: UUID, session_id: str) -> None:
+    """A take's clip was refused before it was sent: a take whose call never opened heard
+    nothing, so its slot is given back (once: the claim takes it)."""
+    claimed = await claim_slot(redis, user_id, session_id)
+    if claimed is not None and not claimed.call_opened:
+        await counters.refund("speech_transcription", redis, user_id, day=claimed.day)
 
 
 async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: str) -> bool:
@@ -289,6 +304,8 @@ async def _give_slot_back(
             return
     raw = await redis.getdel(slot)
     if raw is None:
+        if capped:  # the take's clip claimed it meanwhile: no refund was used
+            await redis.decr(_refunds_key(user_id, counters.utc_today()))
         return
     day = date.fromisoformat(_text(raw))
     await counters.refund("speech_transcription", redis, user_id, day=day)

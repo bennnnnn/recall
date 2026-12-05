@@ -8,6 +8,7 @@ import { speechApi } from "@/features/speech/api";
 import { transcribeSpeech, type User } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
+import { markMicClosed, markMicOpen } from "@/features/speech/model/openMics";
 import { deleteVoiceRecording, preparePlaybackAudioMode, startVoiceRecording } from "@/lib/speech/voiceAudio";
 
 // Owner, 2026-12-05: no "Starting…", and nothing said while the live call connects is lost.
@@ -30,7 +31,10 @@ jest.mock("react-native-reanimated", () => {
     },
   };
 });
-jest.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => null }));
+// A phone: live dictation is off on the iOS Simulator (and in a build without ExpoDevice).
+jest.mock("expo-modules-core", () => ({
+  requireOptionalNativeModule: (name: string) => (name === "ExpoDevice" ? { isDevice: true } : null),
+}));
 jest.mock("@/lib/api", () => ({ transcribeSpeech: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/contexts/AuthContext", () => ({ useAuthOptional: () => ({ profileValidated: true }) }));
@@ -278,6 +282,33 @@ describe("the recording from the tap, then the call", () => {
     await stop();
     await callSays("there.");
     await waitFor(() => expect(preparePlaybackAudioMode).toHaveBeenCalled());
+  });
+
+  it("leaves the audio session alone while another call holds a mic (live talk started at once)", async () => {
+    (transcribeSpeech as jest.Mock).mockResolvedValue("Hello");
+    await startTake();
+    await handedOff();
+    const liveTalkMic = {};
+    markMicOpen(liveTalkMic);
+    try {
+      await stop();
+      await callSays("there.");
+      await waitFor(() => expect(input).toBe("Hello there."));
+      await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+      expect(preparePlaybackAudioMode).not.toHaveBeenCalled();
+    } finally {
+      markMicClosed(liveTalkMic);
+    }
+  });
+
+  it("says so when the recording's words could not be transcribed, and keeps the call's", async () => {
+    (transcribeSpeech as jest.Mock).mockRejectedValue(new Error("Network request failed"));
+    await startTake();
+    await handedOff();
+    await stop();
+    await callSays("see you at noon.");
+    await waitFor(() => expect(input).toBe("see you at noon."));
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_preroll_failed");
   });
 });
 

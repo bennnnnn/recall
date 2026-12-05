@@ -316,6 +316,7 @@
   "chat.voice_stop_hint": "Touchez pour arrêter et transcrire",
   "chat.voice_transcribe_empty": "Nous n’avons distingué aucune parole. Réessayez un peu plus près du micro.",
   "chat.voice_transcribe_failed": "Impossible de transcrire votre enregistrement.",
+  "chat.voice_preroll_failed": "Vos premiers mots n'ont pas pu être transcrits. Vérifiez le début de votre message.",
   "chat.voice_daily_limit": "Vous avez utilisé la saisie vocale du jour. Elle se renouvelle à {{reset_time}}.",
   "chat.voice_rate_limited": "Trop d’enregistrements d’affilée. Patientez un instant et réessayez.",
   "chat.voice_paused": "La saisie vocale est en pause pour le moment. Tapez votre message ou réessayez plus tard.",

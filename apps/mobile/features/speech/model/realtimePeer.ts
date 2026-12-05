@@ -4,6 +4,7 @@ import { liveTalkDataChannelText } from "@/features/speech/model/liveTalkLogic";
 import { exchangeRealtimeSdp, type SdpExchange } from "@/features/speech/model/realtimeSdp";
 import { isPhysicalDevice } from "@/lib/expoRuntime";
 import { yieldMicToWebRtc } from "@/lib/speech/voiceAudio";
+import { markMicClosed, markMicOpen } from "@/features/speech/model/openMics";
 
 /*
  * react-native-webrtc loads optionally at runtime (dev builds only), so these
@@ -33,6 +34,7 @@ type WebRtcStream = {
  * (code-health audit LEAK-06).
  */
 function releaseStream(stream: WebRtcStream): void {
+  markMicClosed(stream);
   try {
     stream.release?.();
   } catch {
@@ -236,6 +238,7 @@ export async function openRealtimeMicrophone(
   if (!options.keepRecorder) await yieldMicToWebRtc();
   debugRealtime("requesting-microphone", { platform: Platform.OS });
   const stream = await webrtc.mediaDevices.getUserMedia({ audio, video: false });
+  markMicOpen(stream);
   const audioTracks = stream.getAudioTracks();
   if (audioTracks.length === 0) {
     closeRealtimeMicrophone(stream);

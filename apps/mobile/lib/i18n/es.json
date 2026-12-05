@@ -316,6 +316,7 @@
   "chat.voice_stop_hint": "Toca para detener y transcribir",
   "chat.voice_transcribe_empty": "No pudimos distinguir ninguna voz. Inténtalo de nuevo un poco más cerca del micrófono.",
   "chat.voice_transcribe_failed": "No se pudo transcribir tu grabación.",
+  "chat.voice_preroll_failed": "No se pudieron transcribir tus primeras palabras. Revisa el inicio de tu mensaje.",
   "chat.voice_daily_limit": "Ya usaste la entrada de voz de hoy. Se renueva a partir de {{reset_time}}.",
   "chat.voice_rate_limited": "Demasiadas grabaciones seguidas. Espera un momento e inténtalo de nuevo.",
   "chat.voice_paused": "La entrada de voz está en pausa por ahora. Escribe tu mensaje o inténtalo más tarde.",

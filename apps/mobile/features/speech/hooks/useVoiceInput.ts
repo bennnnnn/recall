@@ -7,6 +7,7 @@ import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
+import { realtimeMicOpen } from "@/features/speech/model/openMics";
 import { createTapRecorder } from "@/features/speech/model/tapRecorder";
 import {
   deleteVoiceRecording,
@@ -83,7 +84,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     // A recorder handed over left the session in record mode for the call; once the call has
     // let the mic go, read-aloud must not play through the earpiece. Not while a new take records.
     releaseAudio: () => {
-      if (!tap.active() && !startingRef.current) void preparePlaybackAudioMode();
+      if (!tap.active() && !startingRef.current && !realtimeMicOpen()) void preparePlaybackAudioMode();
     },
   }), [tap, stopRecording, clearMaxTimer]);
   const live = useLiveTake({

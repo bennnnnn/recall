@@ -40,7 +40,7 @@ type LiveTakeStart = "live" | "fallback" | "refused" | "stopped";
 
 export type LiveTake = {
   /** Opens the call beside the tap's recording, and hands the mic over once it is up. */
-  start: () => Promise<LiveTakeStart>;
+  start: () => Promise<void>;
   /** The stop of a take the call has: the recording's words, then the call's. */
   finish: () => Promise<string | null>;
   /**
@@ -145,7 +145,11 @@ async function transcribePreRoll(
 function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string): string | null {
   logTake("take-text", { preRoll: preRoll.text, live: liveText });
   const text = takeText(preRoll.text, liveText);
-  if (preRoll.error && text) reportFailure("live_dictation", preRoll.error);
+  if (preRoll.error && text) {
+    // The call's words land, but what was said while it connected is lost: say so.
+    reportFailure("live_dictation", preRoll.error);
+    host.say("chat.voice_preroll_failed");
+  }
   if (!text) {
     if (preRoll.error) host.sayRefusal(preRoll.error);
     else host.say("chat.voice_transcribe_empty");
@@ -367,7 +371,10 @@ export function createLiveTake(host: LiveTakeHost): LiveTake {
   };
   const { state } = take;
   return {
-    start: () => startTake(take),
+    start: async () => {
+      // How the start ended, for the phone's log: "fallback" means the recording is the take.
+      logTake("start", { outcome: await startTake(take) });
+    },
     finish: () => finishTake(take),
     abandon: (recordingHeard) => {
       const callId = state.callId;

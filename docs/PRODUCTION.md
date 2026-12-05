@@ -546,7 +546,7 @@ and sends that clip to `/speech/transcribe` with `dictation_call_id`: it takes t
 slot (once, while the take holds it), so a take costs one voice input, and its spend is
 recorded as any clip's. `SPEECH_LIVE_DICTATION_ENABLED=false` sends every
 phone to the recorded upload; `SPEECH_DICTATION_MODEL=gpt-4o-mini-transcribe` keeps it live
-at the cheaper price, with words arriving per phrase (after each pause) rather than per word.
+at the cheaper price; the take still lands whole at the stop, its last words a little later.
 
 ### QA (sandbox / test track)
 

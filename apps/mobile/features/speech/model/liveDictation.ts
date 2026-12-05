@@ -100,7 +100,8 @@ const KEEP_RECORDER = { keepRecorder: true };
  * uploaded, as in Expo Go.
  */
 export function isLiveDictationAvailable(): boolean {
-  if (Platform.OS === "ios" && isPhysicalDevice() === false) return false;
+  // As `webRtcMicConstraints` reads it: a build without ExpoDevice counts as the Simulator.
+  if (Platform.OS === "ios" && isPhysicalDevice() !== true) return false;
   return loadWebRtc() !== null;
 }
 

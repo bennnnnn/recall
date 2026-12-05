@@ -314,6 +314,7 @@
   "chat.voice_stop_hint": "ለማቆምና ወደ ጽሑፍ ለመቀየር ይንኩ",
   "chat.voice_transcribe_empty": "ምንም ንግግር መለየት አልቻልንም። ወደ ማይክሮፎኑ ትንሽ ቀርበው እንደገና ይሞክሩ።",
   "chat.voice_transcribe_failed": "ቀረጻዎን ወደ ጽሑፍ መቀየር አልተቻለም።",
+  "chat.voice_preroll_failed": "የመጀመሪያ ቃላትዎ ወደ ጽሑፍ ሊቀየሩ አልቻሉም። የመልዕክትዎን መጀመሪያ ያረጋግጡ።",
   "chat.voice_daily_limit": "የዛሬን የድምፅ ግብዓት ተጠቅመዋል። በ{{reset_time}} እንደገና ይጀምራል።",
   "chat.voice_rate_limited": "በተከታታይ በጣም ብዙ ቅጂዎች። ትንሽ ቆይተው እንደገና ይሞክሩ።",
   "chat.voice_paused": "የድምፅ ግብዓት ለጊዜው ቆሟል። መልእክትዎን ይጻፉ፣ ወይም ቆይተው እንደገና ይሞክሩ።",
