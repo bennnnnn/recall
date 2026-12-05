@@ -17,6 +17,7 @@ from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech import service as speech_service
 from app.modules.speech import voice_preview
 from app.modules.speech.gates import (
+    SpeechRefusedError,
     charge_tts_characters,
     refund_day_on_failure,
     require_plan_feature,
@@ -47,6 +48,21 @@ from app.services import quota as quota_service
 router = APIRouter(prefix="/speech", tags=["speech"])
 
 
+def _transcription_off() -> SpeechRefusedError:
+    """Voice input switched off on this server: the code a dictation's mint names, so the
+    phone says voice input is not available rather than "Recall is unavailable"."""
+    return SpeechRefusedError(
+        "Not available", status_code=status.HTTP_404_NOT_FOUND, code="not_available"
+    )
+
+
+def _provider_failed(message: str) -> SpeechRefusedError:
+    """The speech provider gave nothing back. A codeless 502 is named ``unavailable``
+    (``core/domain_errors``), which the phone says as Recall being down; this one is
+    ``upstream_failed``, as live talk's and dictation's provider failures are."""
+    return SpeechRefusedError(message, status_code=status.HTTP_502_BAD_GATEWAY)
+
+
 def _reject_oversized_audio(data: bytes) -> None:
     if len(data) > SPEECH_MAX_AUDIO_BYTES:
         raise HTTPException(
@@ -64,15 +80,12 @@ async def _transcribe_bytes(
     on_spend: Callable[[float], None] | None = None,
 ) -> SpeechTranscriptionOut:
     if not settings.speech_transcription_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not available")
+        raise _transcription_off()
     text = await speech_service.transcribe_audio(
         settings, data, filename=filename, language=language, on_call=on_call, on_spend=on_spend
     )
     if text is None:
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Could not transcribe audio",
-        )
+        raise _provider_failed("Could not transcribe audio")
     return SpeechTranscriptionOut(text=text)
 
 
@@ -123,10 +136,7 @@ async def synthesize_speech(
             on_played=played.append,
         )
         if not result:
-            raise HTTPException(
-                status_code=status.HTTP_502_BAD_GATEWAY,
-                detail="Could not synthesize speech",
-            )
+            raise _provider_failed("Could not synthesize speech")
         audio_bytes, content_type = result
         if part == "lead":
             await store_tts_followup(redis, followup_key, body.text)
@@ -178,7 +188,7 @@ async def preview_voice(
     for usd in spent:
         await quota_service.record_voice_spend(redis, usd)
     if clip is None:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="No preview")
+        raise _provider_failed("No preview")
     audio, content_type = clip
     return VoicePreviewOut(
         audio_base64=base64.b64encode(audio).decode("ascii"), content_type=content_type
@@ -192,7 +202,7 @@ async def transcribe_speech(
     settings: Settings = Depends(get_settings_dep),
 ) -> SpeechTranscriptionOut:
     if not settings.speech_transcription_enabled:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not available")
+        raise _transcription_off()
     # Plan before the body: a refused user never uploads or parses audio.
     require_plan_feature(
         user, settings, "speech_transcription", quota_service.SPEECH_NOT_IN_PLAN_MESSAGE

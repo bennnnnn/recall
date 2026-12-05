@@ -95,6 +95,8 @@ type Options = {
   /** Run image generation for detected image-intent text (no confirmation sheet). */
   onGenerateImage?: (request: ImageGenSubmit) => void;
   imageGenerating?: boolean;
+  /** Says a send's failed upload (`useUploadFailureReport`); without one, the upload's toast. */
+  reportUploadFailure?: (error: unknown) => void;
 };
 
 /** A draft for another chat's composer: its text and file wait in that chat's own slot. */
@@ -134,7 +136,7 @@ export function useChatSend({
   isOffline, quotaBlocked = false,
   beforeSend,
   onGenerateImage,
-  imageGenerating = false,
+  imageGenerating = false, reportUploadFailure,
 }: Options) {
   const { creatingRef, discardEmptyChat } = draft;
   const { newMessageCountRef } = scroll;
@@ -314,7 +316,7 @@ export function useChatSend({
     token, chatId, messages, selectedModel, imageGenerating, onGenerateImage, sendMessage, sendStart, updateUser,
     locationSwitch, t,
     pendingAttachmentRef, setPendingAttachment, setPendingOutboundId, sendInFlightRef, setSendPhase,
-    restoreFailedSend, sendToNewChat,
+    restoreFailedSend, sendToNewChat, reportUploadFailure,
   });
   const retrySend = useRef<(text?: string, options?: SendLineOptions) => Promise<boolean>>(async () => false);
   /** False when the send was refused before its bubble painted (offline, another send preparing). */

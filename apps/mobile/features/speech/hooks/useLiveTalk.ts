@@ -29,6 +29,7 @@ import {
   liveTalkShouldCloseOnAppState,
   liveTalkShouldCloseOnChatChange,
   liveTalkTimeUpKey,
+  type LiveTalkCallTrouble,
   type LiveTalkGate,
   type LiveTalkPhase,
   type LiveTalkStatus,
@@ -111,6 +112,31 @@ function showLiveTalkGate(
     return;
   }
   reportRecoverableError(feedback, t(liveTalkGateMessageKey(gate)));
+}
+
+/**
+ * An error or interruption inside a call. A renewal the server refused for good ends the call
+ * as a refused save does: a lapsed plan opens the plans (which read the account again), consent
+ * its own step, any other refusal its own words; it said "Could not start live talk." with no
+ * plans. Anything else is said, and a lost connection or the phone taking the audio hangs up.
+ */
+function onCallTrouble(
+  trouble: LiveTalkCallTrouble,
+  { close, alertForGate, feedback, t }: {
+    close: () => void;
+    alertForGate: (gate: LiveTalkGate) => void;
+    feedback: ReturnType<typeof useActionFeedbackOptional>;
+    t: (key: string) => string;
+  },
+): void {
+  if (trouble.type === "error" && trouble.gate) {
+    close();
+    alertForGate(trouble.gate);
+    return;
+  }
+  reportRecoverableError(feedback, t(liveTalkCallErrorKey(trouble)));
+  // The same hang-up as the user's: the turn so far is saved and the call ended once.
+  if (liveTalkCallEnds(trouble)) close();
 }
 
 export function useLiveTalk({
@@ -270,13 +296,11 @@ export function useLiveTalk({
         return;
       }
       if (event.type === "error" || event.type === "interrupted") {
-        reportRecoverableError(feedback, t(liveTalkCallErrorKey(event)));
         setPhase("idle");
-        // The same hang-up as the user's: the turn so far is saved and the call ended once.
-        if (liveTalkCallEnds(event)) closeRef.current();
+        onCallTrouble(event, { close: () => closeRef.current(), alertForGate, feedback, t });
       }
     },
-    [applyEvent, feedback, t, turns],
+    [alertForGate, applyEvent, feedback, t, turns],
   );
 
   const close = useCallback(() => {

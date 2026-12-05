@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { invalidateMemoryDocuments } from "@/features/memory/model/memoryDocumentsCache";
+import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import { setMemoriesCache } from "@/features/memory/model/memoryListCache";
 import { api } from "@/lib/api";
 import { notifyDestructive } from "@/lib/haptics";
@@ -37,8 +38,10 @@ export function useClearAllMemories(isCurrentView: () => boolean) {
       invalidateMemoryDocuments();
       notifyDestructive();
       return true;
-    } catch {
-      if (isCurrentView()) reportRecoverableError(feedback, t("common.error"));
+    } catch (error) {
+      // Busy, over a limit or Recall down says so, as the page's other actions do; it said
+      // "Something went wrong" for each.
+      if (isCurrentView()) reportRecoverableError(feedback, t(memoryFailureKey(memoryFailure(error), "common.error")));
       return false;
     } finally {
       // Always: the page stays mounted across a blur, and a busy left set would block it.

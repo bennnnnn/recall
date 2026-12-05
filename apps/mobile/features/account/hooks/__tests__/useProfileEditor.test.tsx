@@ -12,6 +12,7 @@ import {
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
 import { discardProfilePhoto, pickProfilePhoto } from "@/features/account/model/profilePhoto";
+import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
 
 let mockSession = 1;
 let mockUser = { id: "account-a", name: "Ada", avatar_url: "https://example.com/avatar.jpg" };
@@ -182,6 +183,20 @@ it("retains the selected photo after upload failure without issuing a profile re
   expect(editor).toMatchObject({ photo: PHOTO, saving: false, error: "settings.photo_update_failed" });
   expect(mockUpdateUser).not.toHaveBeenCalled();
   expect(api.cancelAttachment).not.toHaveBeenCalled();
+});
+
+// Each said "Please try again", and asking again met the same refusal.
+it.each([
+  ["storage_full", "chat.attach_storage_full"],
+  ["rate_limited", "chat.rate_limited"],
+  ["unsupported_type", "chat.attach_unsupported_type"],
+] as const)("says why a refused photo upload (%s) was refused", async (reason, key) => {
+  jest.mocked(uploadChatAttachment).mockRejectedValue(new AttachmentError(reason));
+  await setup();
+  await selectPhoto();
+  await act(async () => { await editor.save(); });
+  expect(editor.error?.split(" ")[0]).toBe(key);
+  expect(mockUpdateUser).not.toHaveBeenCalled();
 });
 
 it("keeps a failed name edit open with actionable feedback", async () => {

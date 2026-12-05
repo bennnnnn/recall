@@ -440,6 +440,17 @@ describe("the recorded fallback", () => {
     expect(reportRecoverableError).not.toHaveBeenCalled();
   });
 
+  // Voice input off on the server: the clip's upload is refused the same way, so the mint's
+  // refusal is said at once rather than after a whole clip was recorded for nothing.
+  it("records nothing and says so when the server has voice input off", async () => {
+    (speechApi.createDictationSession as jest.Mock).mockRejectedValue(refusal(404, "not_available"));
+    await startTake();
+    await waitFor(() => expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_input_off"));
+    expect(startVoiceRecording).not.toHaveBeenCalled();
+    expect(current.voiceRecording).toBe(false);
+    expect(reportFailure).not.toHaveBeenCalled();
+  });
+
   it("records the clip and reports it when the call could not be made", async () => {
     (speechApi.connectDictationSession as jest.Mock).mockRejectedValue(refusal(502, "upstream_failed"));
     await startTake();

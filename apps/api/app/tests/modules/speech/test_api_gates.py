@@ -210,7 +210,7 @@ def test_tts_provider_failure_is_502_and_gives_the_characters_back():
         used = asyncio.run(fake_redis.get(daily_key("tts", user.id)))
     assert failed.status_code == 502
     assert failed.json() == {
-        "detail": {"code": "unavailable", "message": "Could not synthesize speech"}
+        "detail": {"code": "upstream_failed", "message": "Could not synthesize speech"}
     }
     assert used == "0"
 

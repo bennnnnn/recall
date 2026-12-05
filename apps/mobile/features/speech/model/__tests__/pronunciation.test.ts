@@ -413,6 +413,26 @@ describe("the read-aloud player", () => {
     expect(mockPlayers).toHaveLength(0);
   });
 
+  // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads, and the account is
+  // read again. It fell back silently and kept asking for a voice the plan lacks.
+  it("reads in the phone's voice and asks for the account again when the plan has no natural voice", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    requestRaw.mockImplementation(async () => ({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ detail: { code: "not_in_plan", message: "Not in your plan" } }),
+      json: async () => ({ detail: { code: "not_in_plan", message: "Not in your plan" } }),
+    }));
+    const onPlanRefused = jest.fn();
+    const reading = readReplyAloud("m1", "lapsed plan lead|rest", "en-US", { token: "tok", preferCloud: true, onPlanRefused });
+    await flush();
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(onPlanRefused).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith("lapsed plan lead|rest", expect.anything());
+  });
+
   it("sends the lead's voice with every later clip, and a backup the server names", async () => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     const kokoro = { alias: "speech-tts-kokoro-model", language: "en" };

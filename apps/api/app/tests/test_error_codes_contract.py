@@ -122,9 +122,12 @@ def _transcribe(
     allowed: bool = True,
     spend_capped: bool = False,
     user_capped: bool = False,
+    settings: Settings | None = None,
+    transcript: str | None = "words",
 ) -> Any:
     """POST /speech/transcribe for a Pro user, at the day's cap or past the minute's rate,
-    with the day's global spend cap reached, or at the user's own daily ceiling."""
+    with the day's global spend cap reached, at the user's own daily ceiling, on a server
+    with voice input off (``settings``), or with no transcript from the provider."""
     user = _user()
     user.plan = "pro"
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -143,12 +146,22 @@ def _transcribe(
             AsyncMock(return_value=allowed),
         ),
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.speech.api.speech_service.transcribe_audio",
+            AsyncMock(return_value=transcript),
+        ),
     ):
-        return _client(user, Settings(daily_global_spend_usd=1.0), spender=user_capped).post(
+        configured = settings or Settings(daily_global_spend_usd=1.0)
+        return _client(user, configured, spender=user_capped).post(
             "/speech/transcribe",
             headers=_AUTH,
             json={"audio_base64": base64.b64encode(b"audio").decode(), "filename": "a.m4a"},
         )
+
+
+def _memory_edited_to_nothing() -> Any:
+    """PATCH /memories/{id} with text that normalizes to no words (only dots)."""
+    return _client(_user()).patch(f"/memories/{uuid4()}", headers=_AUTH, json={"text": "..."})
 
 
 def _memory_instruct(*, spend_capped: bool = False, allowed: bool = True) -> Any:
@@ -626,6 +639,12 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "voice_spend_cap": _refusal(_transcribe(spend_capped=True)),
         # The user's own day's ceiling (Pro $5): theirs alone, said as their limit.
         "user_spend_cap": _refusal(_transcribe(user_capped=True)),
+        # Voice input off: the dictation mint's code, said before a clip is recorded.
+        "dictation_not_available": _refusal(
+            _transcribe(settings=Settings(speech_transcription_enabled=False))
+        ),
+        # The provider gave no transcript: the recording failed, not Recall.
+        "dictation_upstream_failed": _refusal(_transcribe(transcript=None)),
         "live_talk_not_configured": _refusal(_live_talk_unconfigured()),
         "live_talk_minutes_used": _refusal(_live_talk("/speech/live/session", minutes_used=True)),
         "live_talk_rate_limited": _refusal(_live_talk("/speech/live/session", rate_limited=True)),
@@ -650,6 +669,8 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "memory_spend_cap": _refusal(_memory_instruct(spend_capped=True)),
         "memory_busy": _refusal(_memory_instruct()),
         "memory_rate_limited": _refusal(_memory_instruct(allowed=False)),
+        # A fact edited down to no words: its own line, never "try again".
+        "memory_empty": _refusal(_memory_edited_to_nothing()),
         "export_busy": _refusal(_export_busy()),
         "image_daily_limit": _refusal(_generate("daily_limit")),
         "image_content_blocked": _refusal(_generate("content_blocked")),

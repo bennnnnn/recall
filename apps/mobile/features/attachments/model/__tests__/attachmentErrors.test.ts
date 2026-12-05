@@ -34,8 +34,9 @@ describe("presignFailure", () => {
     // Recall or its storage down: the app's usual unavailable line, not "Could not upload".
     [refused(503, { code: "unavailable", message: "Attachment storage is temporarily unavailable." }), "unavailable"],
     [new ApiRequestError(502, "Bad Gateway"), "unavailable"],
-    // Uploads switched off, or no storage behind them: no outage, so no "try again in a moment".
-    [refused(503, { code: "attachments_off", message: "Attachments are disabled" }), "upload_failed"],
+    // Uploads switched off, or no storage behind them: no outage, so no "try again in a moment",
+    // and never "check your connection" (it was a failed upload's line).
+    [refused(503, { code: "attachments_off", message: "Attachments are disabled" }), "attachments_off"],
     [refused(422, [{ loc: ["body", "filename"], msg: "String should have at most 255 characters" }]), "upload_failed"],
     [new ApiRequestError(500, "Internal Server Error"), "upload_failed"],
   ])("names the API's refusal %#", (error, reason) => {
@@ -55,6 +56,7 @@ describe("attachmentErrorMessage", () => {
     [new AttachmentError("camera_permission"), "chat.camera_permission:10"],
     [new AttachmentError("messages_used"), "chat.quota_exceeded_free:10"],
     [new AttachmentError("unavailable"), "common.service_unavailable:10"],
+    [new AttachmentError("attachments_off"), "chat.attach_off:10"],
     [new Error("{\"detail\":\"Invalid file size\"}"), "chat.attach_failed"],
     ["not an error", "chat.attach_failed"],
     // Offline at the presign: no answer from Recall, said as everywhere else.

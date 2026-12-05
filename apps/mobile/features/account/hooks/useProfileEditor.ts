@@ -10,6 +10,7 @@ import {
   uploadChatAttachment,
   type PendingAttachment,
 } from "@/features/attachments/model/attachments";
+import { profilePhotoFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { apiPath } from "@/lib/api/path";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { sanitizeDisplayName } from "@/lib/profile";
@@ -165,10 +166,10 @@ export function useProfileEditor() {
       const avatar = uploadedId ? { avatar_url: apiPath`/attachments/${uploadedId}/file` } : clearPhoto ? { avatar_url: null } : {};
       await updateUser({ name, ...avatar });
       if (isCurrent(revision)) dismiss();
-    } catch {
+    } catch (error) {
       cancelUpload();
       if (isCurrent(revision)) {
-        publish({ ...editor.current, error: t(photo ? "settings.photo_update_failed" : "settings.proposal_failed") });
+        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t) : t("settings.proposal_failed") });
       }
     } finally {
       if (isCurrent(revision)) publish({ ...editor.current, saving: false });

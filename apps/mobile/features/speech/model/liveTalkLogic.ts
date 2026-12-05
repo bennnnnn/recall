@@ -267,7 +267,7 @@ export function liveTalkGateMessageKey(gate: LiveTalkGate): string {
 }
 
 /** What a call says from inside it that may end it: an error, or the phone taking its audio. */
-type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
+export type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
 
 /**
  * An error during a call, in the phone's words: it showed the provider's English ("Realtime

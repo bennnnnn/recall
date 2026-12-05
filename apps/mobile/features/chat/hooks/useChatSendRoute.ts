@@ -56,6 +56,8 @@ type Options = {
   restoreFailedSend: (turn: SendTurn, optimisticId: string, attached: PendingAttachment | null) => void;
   /** A send for a chat that does not exist yet: it creates one and waits for its id. */
   sendToNewChat: (send: PaintedSend, pending: PendingChatSend, giveBack: () => void) => Promise<void>;
+  /** Says a failed upload (`useUploadFailureReport`); without one, the upload's toast. */
+  reportUploadFailure?: (error: unknown) => void;
 };
 
 /**
@@ -112,7 +114,7 @@ export function useChatSendRoute({
   sendInFlightRef,
   setSendPhase,
   restoreFailedSend,
-  sendToNewChat,
+  sendToNewChat, reportUploadFailure,
 }: Options) {
   const { setInput, inputRef, stashFailedDraftForThread, getThreadKey } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
@@ -202,8 +204,8 @@ export function useChatSendRoute({
         const uploaded = await uploadWithProgress(authToken, attached);
         if ("error" in uploaded) {
           giveBack();
-          if (send.isCurrentView() && !isUploadCancelled(uploaded.error)) feedback?.error(attachmentErrorMessage(uploaded.error, t));
-          return;
+          if (!send.isCurrentView() || isUploadCancelled(uploaded.error)) return;
+          return reportUploadFailure ? reportUploadFailure(uploaded.error) : feedback?.error(attachmentErrorMessage(uploaded.error, t));
         }
         ({ ids: attachmentIds, attachment: attached } = uploaded);
       }
@@ -228,7 +230,7 @@ export function useChatSendRoute({
     [
       chatId, messages, onGenerateImage, imageGenerating, token, sendStart, restoreFailedSend, handToImageGeneration,
       t, updateUser, locationSwitch, setSendPhase, feedback, selectedModel, sendToNewChat, sendMessage,
-      setPendingOutboundId, sendInFlightRef,
+      setPendingOutboundId, sendInFlightRef, reportUploadFailure,
     ],
   );
 }
