@@ -86,8 +86,10 @@ presenter, so a menu row can close the menu and open the OS share menu at once.
 - `Alert`, `Modal` and `BackHandler` from `react-native` only inside `ui/overlay` (Back goes
   through `useAndroidBack`); `Switch` only inside `ui/` (use `ListRow` with `switchValue`).
   Tests may still spy on `Alert` and `BackHandler`.
-- A 44 pt touch target is `Space.minTouch`, never a literal `44` (lint). A `Button size="sm"`
-  draws 36 pt and takes a hitSlop to 44 (`lib/__tests__/touchTargets.test.tsx`).
+- A 44 pt touch target is `Space.minTouch`. Lint flags a style's `width`, `height`,
+  `minWidth` or `minHeight` written as a bare `44`; a constant or `Math.max` that sizes a
+  target uses `Space.minTouch` too, by review. A `Button size="sm"` draws 36 pt and takes a
+  hitSlop to 44 (`lib/__tests__/touchTargets.test.tsx`).
 - Every field's placeholder is `theme.placeholder` (4.5:1 on every plane a field sits on, the
   composer's pill included; `lib/__tests__/placeholderContrast.test.tsx`). `TextField` sets it
   and takes no other.
