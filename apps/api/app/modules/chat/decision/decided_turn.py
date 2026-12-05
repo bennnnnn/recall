@@ -203,8 +203,7 @@ async def _apply_the_read(
     # An answer to the question the last reply ended on, as text: its server key beside it.
     await note_the_posed_key(ctx, settings, read, answered_window(ctx))
     # A request to see the problem works nothing out: its note asks for no working (review).
-    ctx.practising = practises(read)
-    if _replies_to_the_card(ctx, read) or shows_it(read) or ctx.practising:
+    if _replies_to_the_card(ctx, read) or shows_it(read) or practises(read):
         _without_worked_layout(ctx)
     elif read.follow in TALKED_THROUGH:
         _talked_through(ctx)
@@ -629,6 +628,9 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     if in_a_lesson and (not shows_it(read) or read.goes_on):
         return
     note_prompt_rule(f"read.follow_{read.follow}")
+    # The reply is set as a plain question only where the practice note asks for one: in a
+    # lesson or after a clarify card the reply is theirs (review of #2836).
+    ctx.practising = follow == "practice"
     messages = ctx.prompt_messages
     if read.follow == "change" and (fence := _last_reply_draft(ctx)):
         # "In Amharic" after a draft: that draft again in Amharic, never a refusal.

@@ -6,10 +6,12 @@ understood. A tutor hands the problem over in a few words of their own, then the
 bold, with any choices on lines of their own, and the student answers in the chat.
 
 So the reply opens on one short line the model writes (``FOLLOW_NOTES["practice"]``), and each
-card of a practice turn is marked ``"plain": true``. The reply is that line and its cards, nothing
-more: a model that doubted its first card wrote "The card's marked answer is wrong, so here is the
-same problem with correct options." and a second one, and ``quiz_cards`` dropped the first card
-but not the sentence about it (live check, 2026-12-04). The phone shows each card as its
+card of a practice turn is marked ``"plain": true``. The reply is that line, its cards and what
+follows the last (the server's source chips), nothing between: a model that doubted its first card
+wrote "The card's marked answer is wrong, so here is the same problem with correct options." and a
+second one, and ``quiz_cards`` dropped the first card but not the sentence about it (live check,
+2026-12-04). A message with other requests beside the practice keeps each part: only its cards
+are made plain. The phone shows each card as its
 question in bold and its options lettered, one a line, with no badge, no Check answer and no
 explanation.
 The card stays a card: the server still solves it, holds its key (``quiz_hold``), keeps it new
@@ -24,6 +26,7 @@ from typing import TYPE_CHECKING
 
 from app.modules.chat.quiz_cards import QUIZ_LANG, card_json
 from app.modules.chat.quiz_hold import LEFT_OUT
+from app.modules.chat.turn_prep.reading import plan_of
 from app.services.text.md_fence_scan import Fence, block_end, iter_fences, map_fence_blocks
 
 if TYPE_CHECKING:
@@ -55,8 +58,9 @@ def plain_questions(text: str) -> str:
 
 def lead_and_questions(text: str) -> str:
     """A practice reply as its shape says: the first paragraph above its first card (the
-    model's lead) and each card, one after another. A reply with no card is left as it is,
-    but one whose cards all went, which is only the line saying so."""
+    model's lead), each card, one after another, and what follows the last (the server's
+    source chips). A reply with no card is left as it is, but one whose cards all went, which
+    is only the line saying so."""
     blocks = [
         (fence.start, block_end(text, fence))
         for fence in iter_fences(text)
@@ -77,7 +81,8 @@ def lead_and_questions(text: str) -> str:
         "",
     )
     cards = [text[start:end].strip() for start, end in blocks]
-    return "\n\n".join([lead, *cards] if lead else cards) + "\n"
+    after = text[blocks[-1][1] :].strip()
+    return "\n\n".join(part for part in [lead, *cards, after] if part) + "\n"
 
 
 def practice_question(state: FinalizeState) -> str:
@@ -85,4 +90,9 @@ def practice_question(state: FinalizeState) -> str:
     it is."""
     if not getattr(state.ctx, "practising", False):
         return state.text
+    # A message with other requests beside the practice has each answered under its own
+    # heading: only the cards are made plain (review of #2836).
+    asked = getattr(state.ctx, "user_message_content", None) or ""
+    if plan_of(asked, getattr(state, "settings", None)).multi:
+        return plain_questions(state.text)
     return plain_questions(lead_and_questions(state.text))

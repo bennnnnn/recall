@@ -75,8 +75,30 @@ def test_a_practice_reply_is_its_lead_and_its_cards() -> None:
     done = practice_question(state)  # type: ignore[arg-type]
 
     assert done.startswith("Here's one to try with a new height.\n\n```quiz\n")
-    assert "marked answer" not in done and "Good luck" not in done
+    assert "marked answer" not in done
+    # What follows the last card stays: the server's source chips come there (review of #2836).
+    assert done.rstrip().endswith("Good luck!")
     assert len(_cards(done)) == 1
+
+
+def test_a_message_with_other_requests_keeps_each_part() -> None:
+    """Review of #2836: "give me a similar one, and why did you use 9.8?" answers each request
+    under its own heading; the explanation was cut to one paragraph or dropped."""
+    card = f"```quiz\n{json.dumps(_CARD)}\n```"
+    reply = (
+        f"### A similar problem\n\nTry this one.\n\n{card}\n\n"
+        "### Why 9.8\n\nIt is g, the acceleration due to gravity near Earth, in m/s².\n\n"
+        "Rounded, it is often 10.\n"
+    )
+    asked = "give me a similar one, and why did you use 9.8?"
+    state = SimpleNamespace(
+        text=reply, ctx=SimpleNamespace(practising=True, user_message_content=asked)
+    )
+
+    done = practice_question(state)  # type: ignore[arg-type]
+
+    assert "### Why 9.8" in done and "Rounded, it is often 10." in done
+    assert [card["plain"] for card in _cards(done)] == [True]
 
 
 @pytest.mark.parametrize("heading", ["### Your turn", "**Your turn**"])
