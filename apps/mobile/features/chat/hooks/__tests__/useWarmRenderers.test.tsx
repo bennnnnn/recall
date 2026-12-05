@@ -4,12 +4,15 @@ import { preloadFigures } from "@/components/rich/LazyHeavyRich";
 import {
   DISPLAY_MATHS_MARKERS,
   FIGURE_MARKERS,
+  FIGURE_PHASES,
   useWarmRenderers,
   WARM_RENDERER_AFTER_MS,
 } from "@/features/chat/hooks/useWarmRenderers";
 import type { Message } from "@/lib/api";
 import { warmSvgMath } from "@/lib/math/svgMath";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
+
+declare const __dirname: string;
 
 jest.mock("@/lib/math/svgMath", () => ({ warmSvgMath: jest.fn() }));
 jest.mock("@/components/rich/LazyHeavyRich", () => ({ preloadFigures: jest.fn() }));
@@ -80,7 +83,7 @@ describe("useWarmRenderers: figures", () => {
   it("never loads the figures for a chat that draws none, at launch or later", async () => {
     await renderHook(() => useWarmRenderers(PLAIN));
     await act(async () => {
-      publishStreamingDraft({ content: "Here is a plan", status: "composing" });
+      publishStreamingDraft({ content: "Here is a plan", status: "composing", phases: ["composing"] });
     });
     await idle(60_000);
     expect(preloadFigures).not.toHaveBeenCalled();
@@ -103,12 +106,35 @@ describe("useWarmRenderers: figures", () => {
     async (phase) => {
       await renderHook(() => useWarmRenderers(PLAIN));
       await act(async () => {
-        publishStreamingDraft({ content: "", status: phase });
+        publishStreamingDraft({ content: "", status: phase, phases: [phase] });
       });
       await idle();
       expect(preloadFigures).toHaveBeenCalledTimes(1);
     },
   );
+});
+
+describe("useWarmRenderers: a figure step replaced within one frame", () => {
+  it("still loads the figures when the draft the store publishes already moved on to composing", async () => {
+    await renderHook(() => useWarmRenderers(PLAIN));
+    await act(async () => {
+      publishStreamingDraft({ content: "x", phases: ["calculating", "composing"] });
+    });
+    await idle();
+    expect(preloadFigures).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FIGURE_PHASES", () => {
+  // The server names each subject's status; the phone reads maths' and physics' by name.
+  it("are the statuses the server's maths and physics subjects send", () => {
+    const { readFileSync } = jest.requireActual<{ readFileSync(path: string, encoding: "utf8"): string }>("node:fs");
+    const { join } = jest.requireActual<{ join(...parts: string[]): string }>("node:path");
+    const modules = join(__dirname, "..", "..", "..", "..", "..", "api", "app", "modules");
+    const phaseOf = (subject: string) =>
+      /status_phase: str = "(\w+)"/.exec(readFileSync(join(modules, subject, "subject.py"), "utf8"))?.[1];
+    expect([...FIGURE_PHASES].sort()).toEqual([phaseOf("math"), phaseOf("physics")].sort());
+  });
 });
 
 describe("FIGURE_MARKERS", () => {

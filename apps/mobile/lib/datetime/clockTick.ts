@@ -15,9 +15,9 @@ import { onAppStateChange } from "@/lib/foregroundRefresh";
  * `features/chat/model/streamingDraftStore.ts`: module-level state + a `Set<Listener>` +
  * subscribe/publish.
  *
- * Nobody sees a clock while the app is not active (in the background, or covered on iOS),
- * so the interval stops then; on return every clock ticks at once, showing the right time
- * before the next second.
+ * Nobody sees a clock while the app is in the background, so the interval stops then; on
+ * return every clock ticks at once, showing the right time before the next second. iOS's
+ * `inactive` (Control Centre, a system prompt, Face ID) leaves the app on screen: it ticks on.
  */
 
 type ClockTickListener = () => void;
@@ -32,9 +32,9 @@ function broadcastTick(): void {
   listeners.forEach((listener) => listener());
 }
 
-/** "unknown" (before the first report) counts as active: a clock never waits on it. */
+/** Anything but the background counts as on screen: "unknown" (before the first report) too. */
 function appOnScreen(state: string | null | undefined): boolean {
-  return state !== "background" && state !== "inactive";
+  return state !== "background";
 }
 
 function startInterval(): void {

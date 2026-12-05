@@ -28,7 +28,7 @@ import { TodosProvider } from "@/features/todos/context/TodosContext";
 import { PushNotificationBootstrap } from "@/features/todos/components/PushNotificationBootstrap";
 import { ScreenFrame } from "@/components/ScreenFrame";
 import { DialogHost } from "@/ui/overlay/DialogHost";
-import { preloadFigures } from "@/components/rich/LazyHeavyRich";
+import { preloadFiguresInDevelopment } from "@/components/rich/LazyHeavyRich";
 import { useLaunchFonts } from "@/lib/theme/useLaunchFonts";
 import { sweepOldPickerCopies } from "@/lib/accountFiles";
 import { nameThisBuild } from "@/lib/api/appVersionHeader";
@@ -38,7 +38,6 @@ import { boundImageMemoryCache } from "@/lib/images/memoryCache";
 import { restoreLaunchPrefs } from "@/lib/launchPrefs";
 import { markLaunchReady } from "@/lib/launchSplash";
 import { LaunchReveal } from "@/components/LaunchReveal";
-import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { subscribeUnknownLatexCommands } from "@/lib/math/latexNames";
 import { reportUnknownLatexCommandName } from "@/lib/sentry";
 import { useTheme } from "@/lib/theme/colors";
@@ -77,15 +76,8 @@ export default function RootLayout() {
   // A LaTeX command a reply used that the renderer has no entry for: reported by name.
   useEffect(() => subscribeUnknownLatexCommands(reportUnknownLatexCommandName), []);
 
-  // A development build only: Metro builds the figures' chunk on first use, seconds the first
-  // picture would wait. A release build has it in its bundle; the chat warms it when a thread
-  // will draw one (useWarmRenderers), so no launch evaluates Skia for nothing.
-  useEffect(() => {
-    if (!__DEV__) return;
-    return scheduleIdleTask(() => {
-      preloadFigures();
-    });
-  }, []);
+  // The figures' renderers, in a development build only (see preloadFiguresInDevelopment).
+  useEffect(() => preloadFiguresInDevelopment(), []);
 
   return (
     <GestureHandlerRootView style={styles.root}>
