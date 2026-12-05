@@ -1,6 +1,26 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
+
+/** Where the chat's turn hands a returned draft: made before the composer is (`useChat` takes
+ * `forward`), and bound to it once the render commits (`useReturnedDraft`). */
+export type DraftReturnSlot = {
+  forward: (draft: ComposerSendDraft) => void;
+  bind: (target: (draft: ComposerSendDraft) => void) => void;
+};
+
+export function useDraftReturnSlot(): DraftReturnSlot {
+  const [slot] = useState<DraftReturnSlot>(() => {
+    let target: (draft: ComposerSendDraft) => void = () => {};
+    return {
+      forward: (draft) => target(draft),
+      bind: (next) => {
+        target = next;
+      },
+    };
+  });
+  return slot;
+}
 
 /**
  * A send the server refused before saving it, for a reason Retry cannot mend (the day's limit,
@@ -10,10 +30,12 @@ import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
  * opened meanwhile drops it: it was that chat's.
  */
 export function useReturnedDraft({
+  slot,
   chatId,
   settled,
   restore,
 }: {
+  slot: DraftReturnSlot;
   chatId: string | null;
   /** No turn in flight: the composer takes a draft only then. */
   settled: boolean;
@@ -24,6 +46,9 @@ export function useReturnedDraft({
   const onDraftReturned = useCallback((draft: ComposerSendDraft) => {
     setReturned({ chatId, draft });
   }, [chatId]);
+  useLayoutEffect(() => {
+    slot.bind(onDraftReturned);
+  });
 
   useEffect(() => {
     if (!returned) return;

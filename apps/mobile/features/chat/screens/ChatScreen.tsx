@@ -37,8 +37,7 @@ import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
-import { useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
-import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
+import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
@@ -91,13 +90,12 @@ function ChatScreen() {
   // The one hook cycle left: useChat calls it on the first reply, and the title poll that
   // answers it (the route loader's) reads the thread useChat holds. Bound once the render commits.
   const onFirstReplyRef = useRef<(id?: string | null, reply?: FirstReply) => Promise<void>>(async () => {});
-  // The same for a refused send's text, which the composer (useChatSend, below) takes back.
-  const onDraftReturnedRef = useRef<(returned: ComposerSendDraft) => void>(() => {});
+  const draftReturn = useDraftReturnSlot(); // bound to the composer by useReturnedDraft, below
   const chat = useChat(token, draft.activeChatId, {
     onFirstReply: (reply) => onFirstReplyRef.current(undefined, reply),
     onError: errors.handleChatError,
     onUsage: quotaNudge.applyTurnUsage,
-    onDraftReturned: (returned) => onDraftReturnedRef.current(returned),
+    onDraftReturned: draftReturn.forward,
   });
   const { messages, editThread, streaming, finalizing, stopGeneration } = chat;
   useChatDraftWarmup({ chatId: draft.activeChatId, composing: composerActive, connect: chat.connect });
@@ -139,12 +137,8 @@ function ChatScreen() {
   });
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
-  const { rejectedSend } = chat;
-  const { handleRejectedSendChange } = errors;
-  useEffect(() => {
-    if (!streamActive) handleRejectedSendChange(rejectedSend?.reason ?? null);
-  }, [streamActive, rejectedSend, handleRejectedSendChange]);
-  useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice });
+  useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
+    rejectedReason: chat.rejectedSend?.reason ?? null, onRejectedSendChange: errors.handleRejectedSendChange });
 
   const send = useChatSend({
     token, chatId, chatLoading: historyPending, routeChatId, setChatId, setChatTitle: metadata.setChatTitle, router,
@@ -159,12 +153,7 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
-  const onDraftReturned = useReturnedDraft({
-    chatId, settled: !streamActive && sendPhase === "idle", restore: send.restoreComposerDraft,
-  });
-  useLayoutEffect(() => {
-    onDraftReturnedRef.current = onDraftReturned;
-  });
+  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", restore: send.restoreComposerDraft });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

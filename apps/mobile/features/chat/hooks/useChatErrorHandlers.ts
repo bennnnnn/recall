@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
+import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
 import { resolveChatError, type ResolvedChatError } from "@/features/chat/model/errorMessage";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { api } from "@/lib/api";
@@ -120,15 +120,26 @@ type StreamLifecycleParams = {
   replySaving: boolean;
   dismissChatError: () => void;
   dismissBusyNotice: () => void;
+  /** Why the open chat's oldest unsent message was refused (none: null), and the handler that
+   * shows or clears its banner, once no turn is under way. */
+  rejectedReason?: RejectedSend["reason"] | null;
+  onRejectedSendChange?: (reason: RejectedSend["reason"] | null) => void;
 };
 
-/** Clear the inline error once a reply starts streaming, and the busy notice once only its save is left. */
+/** Clear the inline error once a reply starts streaming, and the busy notice once only its save is
+ * left; show a refused unsent message's banner once the turn is over. */
 export function useChatStreamLifecycle({
   streamActive,
   replySaving,
   dismissChatError,
   dismissBusyNotice,
+  rejectedReason = null,
+  onRejectedSendChange,
 }: StreamLifecycleParams) {
+  useEffect(() => {
+    if (!streamActive) onRejectedSendChange?.(rejectedReason);
+  }, [streamActive, rejectedReason, onRejectedSendChange]);
+
   useEffect(() => {
     if (streamActive) dismissChatError();
   }, [streamActive, dismissChatError]);
