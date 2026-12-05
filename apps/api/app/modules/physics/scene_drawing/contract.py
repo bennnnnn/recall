@@ -139,7 +139,11 @@ MOTION_DRAW_CONTRACT = (
 WAVE_VOCABULARY = (
     "A transverse wave whose wavelength or amplitude the question states: "
     '{"kind":"wave","wavelength":"<as stated, with its unit>","amplitude":"<as stated>"}, '
-    "either left out when the question does not state it."
+    "either left out when the question does not state it. A standing wave's harmonics on a "
+    'string or in a pipe: {"kind":"standing_wave","holder":"string", "open_pipe" (open at '
+    'both ends) or "closed_pipe" (closed at one end),"length":"<the string\'s or pipe\'s '
+    'length as stated; left out when no length is stated>","harmonics":[<each harmonic '
+    "asked, 1 for the fundamental; at most three>]}."
 )
 
 # A picture asked for with no values at all, drawn by the server from school defaults and
@@ -159,8 +163,10 @@ ILLUSTRATION_VOCABULARY = (
     '"arrangement": "series" or "parallel", "parts": "bulb" or "resistor" and "count": '
     '<how many> (circuit), "wave": "transverse", "longitudinal" or "standing" (wave). A '
     "body thrown straight up or down, a diverging lens, a convex mirror, refraction or any "
-    "other situation gets no block. The app draws it with typical values and titles it an "
-    "illustration. Never use it when the question states a value with a unit (a lens's 2F "
+    "other situation gets no block; a standing wave's harmonics are the standing_wave "
+    "block, its length left out. The app draws it with typical values and titles it an "
+    "illustration. Never use it when the question, or the earlier problem a follow-up "
+    '("draw it", "show the ray diagram") is about, states a value with a unit (a lens\'s 2F '
     "mark and a count of parts are no values), even one value: then the block above that "
     "holds its values, or null."
 )
@@ -176,5 +182,7 @@ DESCRIBED_PICTURE_SPEECH = (
     "make up numbers for it: explain it in symbols, as the app draws it with typical "
     "values of its own, titled an illustration. Where a "
     "part asks for a picture, give what it shows (each force with its size and direction, "
-    "each graph's shape and its values) in words, as a caption beside it."
+    "each graph's shape and its values) in words, as a caption beside it, with only the "
+    "values the problem it pictures states or its working found: never a value from "
+    "another problem in the chat."
 )

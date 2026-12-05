@@ -82,8 +82,10 @@ _RULES = (
     "worked out, never a coordinate. Draw what the question describes, at the moment it "
     "describes it. Never guess a value, a direction or a force the question does not give: "
     "a block that would need one is null, as no picture is better than a wrong one.\n"
-    "When the last message only asks to draw or show it, the picture is the problem in the "
-    "earlier user messages.\n"
+    "When the last message only asks to draw, show or animate it, the picture is the "
+    "problem in the earlier user messages, with the values they state: the block that "
+    "holds those values, never an illustration. When they hold several problems, it is the "
+    "one the last message is about (usually the latest).\n"
     "A body at rest, held or in limiting equilibrium on a slope, or pulled or pushed along "
     "a surface, is forces; the incline scene is a block sliding down with a stated "
     "coefficient of friction, and a block on a frictionless or smooth slope is forces "
@@ -191,13 +193,32 @@ def problem_text(question: str, earlier: Sequence[str]) -> str:
     return "\n".join([*lines, question]) if lines else question
 
 
+def problem_fences(
+    descriptions: Sequence[str], question: str, earlier: Sequence[str], asked: bool
+) -> list[str]:
+    """The pictures the read's blocks draw of the problem, held to the whole problem: its
+    oldest message on, every value to one it states and every value it states to the
+    picture. No earlier line is left out: any may set the problem's world or a condition the
+    later lines leave unsaid ("Imagine we're on Jupiter.", "from the top of a 45 m cliff"),
+    so a line that is no part of it ("for the exercise i got 0.314 s, option b" before
+    "animate the pendulum") draws nothing rather than a picture of another setting (review
+    of #2782)."""
+    from app.modules.physics.scene_drawing.build import physics_fences
+
+    return physics_fences(
+        descriptions,
+        [problem_text(question, earlier), question],
+        None,
+        True,  # the read's block was asked under every contract
+        asked,  # but only the student's own request reads a setup with its question
+    )
+
+
 async def draw_physics_figure(
     question: str, earlier: Sequence[str], settings: Settings, *, asked: bool = True
 ) -> str | None:
     """The fence of the question's picture, read and checked; None when nothing is drawn.
     ``earlier``: the problem's earlier messages, oldest first."""
-    from app.modules.physics.scene_drawing.build import physics_fences
-
     if not settings.figure_read_enabled or not question.strip():
         return None
     if not asked and not settings.teaching_figures_enabled:
@@ -205,15 +226,13 @@ async def draw_physics_figure(
     blocks = await read_physics_picture(settings, question, earlier, asked=asked)
     if not blocks:
         return None
-    texts = [problem_text(question, earlier), question]
     try:
         fences = await sympy_executor.run_sympy(
-            physics_fences,
+            problem_fences,
             [json.dumps(normalized(block)) for block in blocks],
-            texts,
-            None,
-            True,  # the read's block was asked under every contract
-            asked,  # but only the student's own request reads a setup with its question
+            question,
+            list(earlier),
+            asked,
             timeout=settings.stem_solve_timeout_seconds,
         )
     except Exception as exc:  # A failed build draws nothing; the reply stands.

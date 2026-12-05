@@ -74,13 +74,14 @@ beforeEach(() => {
   jest.spyOn(Alert, "alert").mockImplementation(() => {});
 });
 
-it("opens with web search (on by default) and location, no explanation lines", async () => {
+it("opens with web search (on by default) and location, each saying what it does", async () => {
   const view = await render(<DataControlsScreen />);
   const search = view.getByRole("switch", { name: "settings.web_search" });
   expect(search.props.accessibilityState.checked).toBe(true);
   expect(view.getByText("settings.use_current_location")).toBeTruthy();
-  expect(view.queryByText("settings.web_search_summary")).toBeNull();
-  expect(view.queryByText("settings.location_summary")).toBeNull();
+  // Web search off also turns off photo lookups; location serves nearby, directions and local asks.
+  expect(view.getByText("settings.web_search_desc")).toBeTruthy();
+  expect(view.getByText("settings.use_current_location_desc")).toBeTruthy();
   // The policy itself lives once, under About.
   expect(view.queryByText("privacy.title")).toBeNull();
 });

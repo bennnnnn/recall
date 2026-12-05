@@ -201,11 +201,13 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then the card rule in ordinary chat's guide too, for a writing request its words do not name (ORDINARY_FORMAT_GUIDE; live check after #2775, 2026-12-03).
 # then the scene contract's concave mirror and series-parallel circuit (STEM round, 2026-12-03).
 # then a problem to try opens on the model's own line, no "Your turn" heading (owner, 2026-12-04).
+# then a picture's caption holding no other problem's values (DESCRIBED_PICTURE_SPEECH), and
+# the scene contract's standing wave (STEM round, 2026-12-03).
 # then play's one hint and a move in banter never asked about (PLAY_HINT, UNCLEAR_MESSAGE_HINT;
 # the owner's banter chat, 2026-12-05).
 _RULES = 257
-_RULE_GRAMS = 20987
-_RULE_GRAMS_SHA = "5a0fd8a6346b91fe"
+_RULE_GRAMS = 21009
+_RULE_GRAMS_SHA = "30318a388b188744"
 
 
 def _rules() -> list[str]:

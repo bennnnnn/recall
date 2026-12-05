@@ -26,14 +26,13 @@ import { shareFailureKey } from "@/lib/share/unavailable";
 import { confirmDialog } from "@/ui/overlay/dialogs";
 
 export default function DataControlsScreen() {
-  const { token, user } = useAuth();
+  const { token } = useAuth();
   const { progress, exportData, cancelExport, deleteAccount } = useDataControls();
   const { t } = useTranslation();
   const feedback = useActionFeedbackOptional();
   const router = useRouter();
   const navigation = useNavigation();
   const action = useSettingsAction();
-  const save = useSettingSave();
   const busy = progress !== "idle";
 
   useEffect(() => {
@@ -85,9 +84,6 @@ export default function DataControlsScreen() {
       }
     });
   };
-
-  // What leaves the phone besides the chat: web searches and the device location.
-  const location = useLocationSwitch();
 
   const archiveAll = () =>
     void action.run(
@@ -152,20 +148,7 @@ export default function DataControlsScreen() {
 
   return (
     <SettingsPage>
-      <SettingsGroup>
-        <SettingsSwitchRow
-          icon="search"
-          title={t("settings.web_search")}
-          value={user?.web_search_enabled !== false}
-          onValueChange={(next) => save({ web_search_enabled: next })}
-        />
-        <SettingsSwitchRow
-          icon="map-pin"
-          title={t("settings.use_current_location")}
-          value={location.on}
-          onValueChange={location.toggle}
-        />
-      </SettingsGroup>
+      <SearchAndLocationGroup />
       <SettingsGroup label={t("settings.chats_group")}>
         <SettingsLinkRow title={t("settings.archived_chats")} href="/settings/archived-chats" />
         <SettingsLinkRow title={t("settings.shared_links")} href="/settings/shared-links" />
@@ -194,5 +177,31 @@ export default function DataControlsScreen() {
         />
       </SettingsGroup>
     </SettingsPage>
+  );
+}
+
+/** What leaves the phone besides the chat: web searches and the device location. */
+function SearchAndLocationGroup() {
+  const { user } = useAuth();
+  const { t } = useTranslation();
+  const save = useSettingSave();
+  const location = useLocationSwitch();
+  return (
+    <SettingsGroup>
+      <SettingsSwitchRow
+        icon="search"
+        title={t("settings.web_search")}
+        subtitle={t("settings.web_search_desc")}
+        value={user?.web_search_enabled !== false}
+        onValueChange={(next) => save({ web_search_enabled: next })}
+      />
+      <SettingsSwitchRow
+        icon="map-pin"
+        title={t("settings.use_current_location")}
+        subtitle={t("settings.use_current_location_desc")}
+        value={location.on}
+        onValueChange={location.toggle}
+      />
+    </SettingsGroup>
   );
 }
