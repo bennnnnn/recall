@@ -72,7 +72,7 @@ async function rowsRenderedBy(change: Partial<Turn>): Promise<string[]> {
 }
 
 describe("a turn's events re-render only the rows they change", () => {
-  it("sending, the reply starting, done and a highlight", async () => {
+  it("sending, the reply starting, done, a highlight and a sending mark", async () => {
     view = await render(<Thread {...turn} />);
     const sent = message("u6", "user");
 
@@ -92,5 +92,11 @@ describe("a turn's events re-render only the rows they change", () => {
     ]);
 
     expect(await rowsRenderedBy({ highlightedMessageId: "a3" })).toEqual(["a3"]);
+    expect(await rowsRenderedBy({ highlightedMessageId: null })).toEqual(["a3"]);
+
+    // A message marked sending, and the mark cleared on its own (the reducer clears it in
+    // several places): that row alone, each time.
+    expect(await rowsRenderedBy({ sendingMessageId: "u6" })).toEqual(["u6"]);
+    expect(await rowsRenderedBy({ sendingMessageId: null })).toEqual(["u6"]);
   });
 });

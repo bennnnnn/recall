@@ -17,7 +17,7 @@ const MARKER_OVERLAP = 16;
 type RendererWarmUp = {
   /** Text in a recent message, or in the reply streaming in, that the renderer draws. */
   markers: RegExp;
-  /** The turn's reported steps (the draft's `status`) after which its reply may draw with it. */
+  /** A step the turn reported (the draft's `phases`) after which its reply may draw with it. */
   phases?: ReadonlySet<string>;
   warm: () => void;
 };
@@ -34,10 +34,12 @@ export const DISPLAY_MATHS_MARKERS =
 export const FIGURE_MARKERS = /```(?:simulation|graph)\b/;
 
 /**
- * The server writes a figure's fence into the saved reply, never into the stream: a turn it
- * read as maths or physics (its first status) is the signal that one may come.
+ * The server usually writes a figure's fence into the saved reply only (a physics direct reply
+ * streams its own, which the markers find): a turn it read as maths or physics, the subject's
+ * status (`status_phase` in `modules/math/subject.py` and `modules/physics/subject.py`), is the
+ * signal that one may come.
  */
-const FIGURE_PHASES: ReadonlySet<string> = new Set(["calculating", "physics"]);
+export const FIGURE_PHASES: ReadonlySet<string> = new Set(["calculating", "physics"]);
 
 const DISPLAY_MATHS: RendererWarmUp = { markers: DISPLAY_MATHS_MARKERS, warm: warmSvgMath };
 const FIGURES: RendererWarmUp = { markers: FIGURE_MARKERS, phases: FIGURE_PHASES, warm: preloadFigures };
@@ -76,7 +78,7 @@ function useWarmRenderer(messages: readonly Message[], warmUp: RendererWarmUp): 
       if (text.length < read) read = 0;
       const fresh = text.slice(Math.max(0, read - MARKER_OVERLAP));
       read = text.length;
-      const atPhase = draft?.status !== undefined && phases?.has(draft.status) === true;
+      const atPhase = draft?.phases?.some((phase) => phases?.has(phase)) === true;
       if (atPhase || markers.test(fresh)) setDraftNeeds(true);
     });
   }, [wanted, markers, phases]);
