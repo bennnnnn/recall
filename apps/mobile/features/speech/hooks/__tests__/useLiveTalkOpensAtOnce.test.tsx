@@ -7,9 +7,6 @@ import { createRealtimeVoiceSession } from "@/features/speech/model/realtimeVoic
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
 
-jest.mock("@/contexts/DrawerContext", () => ({
-  useDrawerControls: () => ({ open: jest.fn(), close: jest.fn(), isOpenNow: () => false }),
-}));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
 jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => true) }));

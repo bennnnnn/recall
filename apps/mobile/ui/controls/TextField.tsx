@@ -17,7 +17,8 @@ import { Type } from "@/lib/theme/type";
 
 import { useLiveAnnouncement } from "../hooks/useLiveAnnouncement";
 
-type Props = Omit<TextInputProps, "style"> & {
+/** One placeholder ink for every field (`theme.placeholder`), so a caller cannot pass its own. */
+type Props = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
   /** Shown above the box. */
   label?: string;
   /** Muted line under the box. */
@@ -41,7 +42,6 @@ export function TextField({
   multiline,
   onFocus,
   onBlur,
-  placeholderTextColor,
   accessibilityLabel,
   ref,
   ...input
@@ -59,7 +59,7 @@ export function TextField({
         ref={ref}
         {...input}
         multiline={multiline}
-        placeholderTextColor={placeholderTextColor ?? theme.textTertiary}
+        placeholderTextColor={theme.placeholder}
         accessibilityLabel={accessibilityLabel ?? label}
         onFocus={(event) => {
           setFocused(true);

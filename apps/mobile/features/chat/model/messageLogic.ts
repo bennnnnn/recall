@@ -32,6 +32,34 @@ export function nextUserTextFor(messages: Message[], index: number): string | nu
   return next?.role === "user" ? next.content : null;
 }
 
+/** A reply's neighbours: the question it answers and the message that came after it. */
+export type RowNeighbours = { prior: string | null; next: string | null };
+
+/**
+ * What decides every reply's neighbours: each message's id and role, and a user message's
+ * text. A reply's own text changing (saved, rated, given follow-ups) leaves it the same.
+ */
+export function neighbourSignature(messages: readonly Message[]): string {
+  let signature = "";
+  for (const message of messages) {
+    signature += message.role === "user" ? `u:${message.id}\u0000${message.content}\u0001` : `${message.role}:${message.id}\u0001`;
+  }
+  return signature;
+}
+
+/** Each reply's neighbours, by message id: read from the list the rows are drawn in. */
+export function rowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbours> {
+  const neighbours = new Map<string, RowNeighbours>();
+  messages.forEach((message, index) => {
+    if (message.role !== "assistant") return;
+    neighbours.set(message.id, {
+      prior: priorUserTextFor(messages, index),
+      next: nextUserTextFor(messages, index),
+    });
+  });
+  return neighbours;
+}
+
 /** True while tokens are streaming or the server is persisting after stream_end. */
 export function isChatStreamActive(streaming: boolean, finalizing: boolean): boolean {
   return streaming || finalizing;

@@ -8,12 +8,27 @@ import { asksWithCard } from "@/lib/clarify/clarifyCard";
 import type { Message } from "@/lib/api";
 import {
   findLastAssistantId,
-  nextUserTextFor,
-  priorUserTextFor,
+  neighbourSignature,
+  rowNeighbours,
   streamVisualActiveForRow,
+  type RowNeighbours,
 } from "@/features/chat/model/messageLogic";
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
-import { useLatestRef } from "@/lib/latestRef";
+
+/** A user row's neighbours: it answers nothing and is followed by nothing it shows. */
+const NO_NEIGHBOURS: RowNeighbours = { prior: null, next: null };
+
+/**
+ * Each reply's neighbours, read from the list being drawn. A ref written after commit gave
+ * rows drawn in the same update as a new list (another chat, an older page, a card's
+ * answer) the previous list's neighbours. Rebuilt only when a user message or the order
+ * changes, so renderItem keeps its identity while a reply's own text changes.
+ */
+function useRowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbours> {
+  const signature = useMemo(() => neighbourSignature(messages), [messages]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on what decides the neighbours, which `messages` sets
+  return useMemo(() => rowNeighbours(messages), [signature]);
+}
 
 type Options = {
   messages: Message[];
@@ -50,7 +65,7 @@ export function useChatMessageList({
     if (messages.length === 0) setMenuVisible(false);
   }, [messages.length, setMenuVisible]);
 
-  const messagesRef = useLatestRef(messages);
+  const neighbours = useRowNeighbours(messages);
   const emojiUse = useAuthOptional()?.user?.emoji_use;
 
   const lastAssistantId = useMemo(
@@ -60,44 +75,31 @@ export function useChatMessageList({
 
   const headerTitleLabel = null;
 
-  // `regenerating` is deliberately NOT here: it flips true→false once per
-  // regenerate and would change this object's identity, re-rendering every
-  // row. Only the last-assistant row consumes it, so it is passed per-row in
-  // renderItem instead.
+  // Only what every row reads alike. The last reply, the message being sent, the highlight
+  // and `regenerating` reach each row as its own boolean in renderItem: a turn that moves
+  // one of them re-renders the rows whose flag changed, never every visible row.
   const sharedRowProps = useMemo(
     () => ({
       emojiUse,
-      lastAssistantId,
       selectedModel,
-      highlightedMessageId,
-      sendingMessageId,
       onRegenerate: regenerateResponse,
       onFeedback: handleFeedback,
       onRetryImageGen,
     }),
-    [
-      emojiUse,
-      lastAssistantId,
-      selectedModel,
-      highlightedMessageId,
-      sendingMessageId,
-      regenerateResponse,
-      handleFeedback,
-      onRetryImageGen,
-    ],
+    [emojiUse, selectedModel, regenerateResponse, handleFeedback, onRetryImageGen],
   );
 
-  // Read messages from a ref so feedback/refetch/done does not change
-  // renderItem identity and force FlashList to revisit every visible row.
+  // Rows get strings, never the list: a reply's feedback, follow-ups or saved text changes
+  // neither `neighbours` nor renderItem, so FlashList does not revisit every visible row.
   const renderItem = useCallback(
-    ({ item, index }: { item: Message; index: number }) => {
-      const priorUserText = priorUserTextFor(messagesRef.current, index);
-      const nextUserText = nextUserTextFor(messagesRef.current, index);
+    ({ item }: { item: Message; index: number }) => {
+      const { prior: priorUserText, next: nextUserText } = neighbours.get(item.id) ?? NO_NEIGHBOURS;
       const imageGenPending = item.id === IMAGE_GEN_PENDING_ASSISTANT_ID;
       const live = item.id === "streaming" || imageGenPending;
       const streamVisualActive =
         imageGenPending ||
         streamVisualActiveForRow(item.role, item.id, lastAssistantId, streaming, finalizing);
+      const isLastAssistant = item.role === "assistant" && item.id === lastAssistantId;
       // The reply streaming in and the reply saved at `done` are one row: the
       // same elements, so the turn ending updates it instead of creating it again.
       const row = (
@@ -108,6 +110,9 @@ export function useChatMessageList({
           streamVisualActive={streamVisualActive}
           live={live}
           imageGenPending={imageGenPending}
+          isLastAssistant={isLastAssistant}
+          highlighted={item.id === highlightedMessageId}
+          isSending={item.id === sendingMessageId}
           regenerating={item.id === lastAssistantId ? regenerating : false}
           {...sharedRowProps}
         />
@@ -117,7 +122,7 @@ export function useChatMessageList({
       // after stream end (or lastAssistantId moving to a new reply) never
       // changes the root element type — that would remount the whole bubble.
       const relatedPrompts =
-        item.role === "assistant" && item.id === lastAssistantId && !asksWithCard(item.content)
+        isLastAssistant && !asksWithCard(item.content)
           ? (item.related_prompts ?? [])
           : [];
       const showRelated =
@@ -141,9 +146,11 @@ export function useChatMessageList({
       finalizing,
       imageGenerating,
       lastAssistantId,
+      highlightedMessageId,
+      sendingMessageId,
       regenerating,
       onSelectSuggestion,
-      messagesRef,
+      neighbours,
     ],
   );
 

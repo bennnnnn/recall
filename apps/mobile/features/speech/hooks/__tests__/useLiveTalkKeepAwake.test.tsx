@@ -6,9 +6,6 @@ import { useLiveTalk } from "@/features/speech/hooks/useLiveTalk";
 import { createRealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
 
-jest.mock("@/contexts/DrawerContext", () => ({
-  useDrawerControls: () => ({ open: jest.fn(), close: jest.fn(), isOpenNow: () => false }),
-}));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
 jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => true) }));
