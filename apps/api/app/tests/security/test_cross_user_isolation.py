@@ -238,6 +238,9 @@ async def test_attachment_routes_answer_404_for_another_users_file(world: World)
     assert upload.status_code == 404
     listed = await c.get("/attachments", headers=b.headers)
     assert str(att) not in listed.text and data.secret_word not in listed.text
+    # The status read leaves another user's file out, as if it were gone.
+    statuses = await c.get(f"/attachments/status?ids={att}", headers=b.headers)
+    assert statuses.status_code == 200 and statuses.json() == {"statuses": []}
     avatar = await c.patch(
         "/auth/me", json={"avatar_url": f"/attachments/{att}/file"}, headers=b.headers
     )

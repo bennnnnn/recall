@@ -339,10 +339,12 @@ function serverBody(method: string, path: string, body?: string): unknown {
   if (p === "/attachments") return { items: [], next_cursor: null };
   if (p === "/attachments/storage") return { used_bytes: 0, limit_bytes: 400 * 1024 ** 2 };
   if (p === "/auth/sessions") return { sessions: [] };
-  if (/^\/attachments\/[^/]+\/url$/.test(p)) {
+  if (p === "/attachments/status") {
+    const ids = new URLSearchParams(path.split("?")[1] ?? "").getAll("ids");
     return {
-      id: p.split("/")[2], content_type: "text/plain", size_bytes: 100, url: "x", indexed: true,
-      original_filename: "notes.txt", created_at: "2026-01-01T00:00:00Z",
+      statuses: ids.map((id) => ({
+        id, indexed: true, original_filename: "notes.txt", created_at: "2026-01-01T00:00:00Z",
+      })),
     };
   }
   return {};
@@ -705,9 +707,10 @@ const CEILINGS: Record<string, number> = {
   // /auth/me, the day's usage (free plan), to-dos, models, the check, the push token, the drawer;
   // a free account's first open of the day offers the plans: its paywall_viewed.
   "cold start after sign-in": 8,
-  // The newest page, each file's status (three). Reading a chat opens no socket: a send does
-  // (2026-11-08 feature test: a socket per chat opened or switched to, 49 in 48 turns).
-  "open chat 1": 4,
+  // The newest page and its three files' statuses in one read (network audit 2026-12-05: one
+  // read a file, each presigning a link the phone threw away). Reading a chat opens no socket: a
+  // send does (2026-11-08 feature test: a socket per chat opened or switched to, 49 in 48 turns).
+  "open chat 1": 2,
   "open chat 2": 1,
   // The page this run kept is shown without a read.
   "open chat 1 again within 20 s": 0,
@@ -935,9 +938,9 @@ const TYPICAL_CEILINGS: Record<string, number> = {
   // 304 when nothing changed. A chat started on another device showed only after a pull
   // (pre-launch review 2026-11-27); an open within the window reads nothing.
   "open the drawer again": 1,
-  // The old chat's page and its three files' statuses (this server's pages carry files);
-  // reading it opens no socket.
-  "open an old chat": 4,
+  // The old chat's page and its three files' statuses, in one read (this server's pages carry
+  // files); reading it opens no socket.
+  "open an old chat": 2,
   // The drawer opened past its stale window (a 304), and To-do read on the visit, its list past
   // the window (a 304); nothing while it sits there.
   "go to To-do and stay 3 minutes": 2,
@@ -1177,7 +1180,7 @@ function expectWithin(ceilings: Record<string, number>): void {
  */
 const OUTAGE_CEILINGS: Record<string, number> = {
   "cold start after sign-in": 8,
-  "open chat 1": 4,
+  "open chat 1": 2,
   // Reading the chat opened no socket, and nothing connects until the user types.
   "a deploy with the chat open, down 30 s, then a minute": 0,
   // A draft's first character opens the socket, once; the next waits out its backoff. Refused,

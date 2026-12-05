@@ -28,7 +28,12 @@ from app.modules.attachments.content_types import bytes_match_claimed, is_image_
 from app.modules.attachments.lifecycle import delete_storage_keys, enqueue_failed_storage_deletes
 from app.modules.attachments.markers import strip_attachment_from_content
 from app.modules.attachments.quota import has_current_upload_reservation, refund_upload
-from app.modules.attachments.schemas import AttachmentListItemOut, AttachmentOut
+from app.modules.attachments.schemas import (
+    AttachmentListItemOut,
+    AttachmentOut,
+    AttachmentStatusesOut,
+    AttachmentStatusOut,
+)
 from app.modules.attachments.thumbnails import thumbnail_bytes, thumbnail_edge
 from app.modules.attachments.upload import AttachmentUploadError, cancel_pending_upload
 from app.modules.attachments.verify import verify_upload_once
@@ -351,6 +356,37 @@ async def get_file_access(
     return FileAccess(
         content_type=row.content_type,
         redirect_url=await gateway.presign_download(row.storage_key),
+    )
+
+
+async def index_statuses(
+    session: AsyncSession, user: User, attachment_ids: list[UUID]
+) -> AttachmentStatusesOut:
+    """Whether each file is indexed for chat, in two queries and with no presign: a chat's
+    page shows a line for each document still being read, and asked one file at a time
+    (``get_download``) it cost a request, a presign and a query per file (network audit
+    2026-12-05). A file the user no longer has is left out. An image is always ready; a
+    document whose upload is not yet verified is not yet indexed."""
+    ids = list(dict.fromkeys(attachment_ids))
+    rows = await attachments_repo.get_by_ids(session, ids, user.id)
+    documents = [
+        row.id
+        for row in rows
+        if row.verified_at is not None and not is_image_content_type(row.content_type)
+    ]
+    with_chunks = await chunks_repo.attachments_with_chunks(session, user.id, documents)
+    await session.commit()
+    by_id = {row.id: row for row in rows}
+    return AttachmentStatusesOut(
+        statuses=[
+            AttachmentStatusOut(
+                id=row.id,
+                indexed=is_image_content_type(row.content_type) or row.id in with_chunks,
+                created_at=row.created_at,
+                original_filename=row.original_filename,
+            )
+            for row in (by_id[attachment_id] for attachment_id in ids if attachment_id in by_id)
+        ]
     )
 
 
