@@ -1159,7 +1159,7 @@
   "upgrade.price_after_trial": "Deneme süresinden ({{trial}}) sonra {{price}}",
   "upgrade.trial_reminder": "Deneme bitmeden iki gün önce sana hatırlatacağız.",
   "notifications.trial_ends_title": "Ücretsiz denemen 2 gün sonra bitiyor",
-  "notifications.trial_ends_body": "İptal etmediysen Recall Pro sonra {{price}} ile yenilenir. İptal için App Store veya Google Play aboneliklerini aç.",
+  "notifications.trial_ends_body": "İptal etmediysen Recall Pro sonra {{price}} ile başlar. İptal için App Store veya Google Play aboneliklerini aç.",
   "upgrade.see_all_benefits": "Tüm {{plan}} avantajlarını gör",
   "share.link_creating": "Bağlantı oluşturuluyor…",
   "share.link_failed": "Bu sohbet için bağlantı oluşturulamadı.",
