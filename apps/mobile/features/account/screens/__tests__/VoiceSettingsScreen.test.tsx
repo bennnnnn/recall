@@ -31,6 +31,13 @@ jest.mock("@/features/speech/model/voicePreview", () => ({
   previewVoice: (...args: unknown[]) => mockPreviewVoice(...args),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
+jest.mock("@/features/billing/components/UpgradeSheet", () => {
+  const { Text } = jest.requireActual("react-native") as typeof import("react-native");
+  return {
+    UpgradeSheet: ({ visible, source }: { visible: boolean; source?: string }) =>
+      visible ? <Text testID="plans-page">{source}</Text> : null,
+  };
+});
 jest.mock("@/features/speech/model/speechRate", () => ({
   SPEECH_RATES: [0.75, 1, 1.25, 1.5],
   getSpeechRate: jest.fn(async () => 1.25),
@@ -127,7 +134,7 @@ it("says the TTS voice picked, in the engine that plays it", async () => {
   await waitFor(() => expect(mockPreviewVoice).toHaveBeenCalledWith("tok", "reply", "bm_george", "en"));
 });
 
-it("says a live talk voice picked, and nothing for Default or on a plan without it", async () => {
+it("says a live talk voice picked, and nothing for Default", async () => {
   const view = await render(<VoiceSettingsScreen />);
   await fireEvent.press(view.getByText("settings.voice_live"));
   await fireEvent.press(view.getByLabelText("Cedar"));
@@ -140,14 +147,66 @@ it("says a live talk voice picked, and nothing for Default or on a plan without 
   await fireEvent.press(view.getByLabelText("settings.voice_default"));
   await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: null }));
   expect(mockPreviewVoice).not.toHaveBeenCalled();
+});
 
-  mockFeatures = [];
-  mockVoice = null;
-  await view.rerender(<VoiceSettingsScreen />);
-  await fireEvent.press(view.getByText("settings.voice_live"));
-  await fireEvent.press(view.getByLabelText("Sage"));
-  await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: "sage" }));
-  expect(mockPreviewVoice).not.toHaveBeenCalled();
+// On Free a pick of a paid voice was saved, its preview stayed silent, and nothing said why:
+// the pick now saves nothing and opens the plans page.
+describe("on a plan without the paid voices", () => {
+  beforeEach(() => {
+    mockFeatures = ["image_generation"];
+  });
+
+  it("opens the plans page for a live talk voice, and saves none", async () => {
+    const view = await render(<VoiceSettingsScreen />);
+    expect(view.queryByTestId("plans-page")).toBeNull();
+    await fireEvent.press(view.getByText("settings.voice_live"));
+    await fireEvent.press(view.getByLabelText("Sage"));
+    expect(view.getByTestId("plans-page")).toHaveTextContent("voice");
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(mockPreviewVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens the plans page for a reply voice, and saves none", async () => {
+    const view = await render(<VoiceSettingsScreen />);
+    await fireEvent.press(view.getByText("settings.voice_reply"));
+    await fireEvent.press(view.getByLabelText("George"));
+    expect(view.getByTestId("plans-page")).toBeTruthy();
+    expect(mockUpdateUser).not.toHaveBeenCalled();
+    expect(mockPreviewVoice).not.toHaveBeenCalled();
+  });
+
+  it("opens the plans page for the phone's-voice switch, which stays as it was", async () => {
+    const view = await render(<VoiceSettingsScreen />);
+    await view.findByLabelText("settings.voice_speed, 1.25×");
+    await act(async () => {
+      fireEvent.press(view.getByRole("switch", { name: "settings.voice_on_device" }));
+    });
+    expect(view.getByTestId("plans-page")).toBeTruthy();
+    expect(mockSetTtsModel).not.toHaveBeenCalled();
+    expect(view.getByRole("switch", { name: "settings.voice_on_device" }).props.accessibilityState.checked).toBe(false);
+  });
+
+  it("keeps the speed, which the phone's own voice uses too", async () => {
+    const view = await render(<VoiceSettingsScreen />);
+    await view.findByLabelText("settings.voice_speed, 1.25×");
+    await fireEvent.press(view.getByText("settings.voice_speed"));
+    await fireEvent.press(view.getByLabelText("1.5×"));
+    expect(mockSetSpeechRate).toHaveBeenCalledWith(1.5);
+    expect(view.queryByTestId("plans-page")).toBeNull();
+  });
+
+  it("lets a plan with live talk only pick its voice, and not a reply voice", async () => {
+    mockFeatures = ["live_talk"];
+    const view = await render(<VoiceSettingsScreen />);
+    await fireEvent.press(view.getByText("settings.voice_live"));
+    await fireEvent.press(view.getByLabelText("Cedar"));
+    await waitFor(() => expect(mockUpdateUser).toHaveBeenCalledWith({ tts_voice: "cedar" }));
+    expect(view.queryByTestId("plans-page")).toBeNull();
+    await fireEvent.press(view.getByText("settings.voice_reply"));
+    await fireEvent.press(view.getByLabelText("George"));
+    expect(view.getByTestId("plans-page")).toBeTruthy();
+    expect(mockUpdateUser).toHaveBeenCalledTimes(1);
+  });
 });
 
 it("ticks the voice heard when the pick is from another app language", async () => {
