@@ -83,7 +83,7 @@ def _fraction_body(text: str) -> str:
 
 
 def _one_fraction_intent(pattern: re.Pattern[str], school_op: str, body: str) -> MathIntent | None:
-    """One fraction and what to do with it: ``simplify 6/8``, ``7/3 as a mixed number``."""
+    """One fraction and what to do with it: ``simplify 6/8``, ``7/3 to a mixed number``."""
     match = pattern.fullmatch(body)
     if not match:
         return None
