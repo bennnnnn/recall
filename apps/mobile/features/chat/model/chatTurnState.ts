@@ -4,7 +4,12 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { refusalCode } from "@/features/chat/model/errorMessage";
 import { popLastAssistantMessage, restoreAssistantMessage } from "@/features/chat/model/regenerateLogic";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
-import { mergeReconciledPage, SSE_DROPPED_TURN_POLLS } from "@/features/chat/model/turnReconcile";
+import {
+  duplicateTurnPollMs,
+  mergeReconciledPage,
+  OPENED_TURN_POLLS,
+  SSE_DROPPED_TURN_POLLS,
+} from "@/features/chat/model/turnReconcile";
 import type { ChatWsFallbackSignal, ChatWsTransport } from "@/features/chat/model/wsTransport";
 import { applyFrame } from "@/features/chat/model/chatTurnFrames";
 import {
@@ -381,6 +386,25 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
   out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null } });
 }
 
+/**
+ * A page just read ends on the user's own message, sent moments ago, with no turn in this
+ * view: the user left the chat mid-reply, and the server is still writing it. The typing
+ * bubble shows while the chat is read again until the reply lands; a send, Stop or another
+ * chat ends the wait, and polls that run out leave the thread as it was, with no error.
+ */
+function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void {
+  if (s.phase !== "idle" || s.pending) return;
+  s.attempt += 1;
+  leaveStoppedTurn(s, out);
+  openStream(s, out);
+  out.push({
+    type: "follow_dropped_turn",
+    follow: { via: "opened", messageId },
+    polls: OPENED_TURN_POLLS,
+    pollMs: duplicateTurnPollMs,
+  });
+}
+
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
 export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: number): ChatTurnStep {
   const s = { ...state };
@@ -444,6 +468,12 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
         settleWithServerPage(s, out, result.page);
         break;
       }
+      if (follow.via === "opened") {
+        // Nothing was this view's to lose: the typing bubble goes, quietly.
+        clearStreamingBubble(s, out);
+        s.phase = "idle";
+        break;
+      }
       // Offer again only what a reload showed is not in the chat.
       const messageSaved = result.state !== "missing";
       if (follow.via === "duplicate") {
@@ -472,6 +502,9 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       break;
     case "unconfirmed_reply":
       onUnconfirmedReply(s, out, now);
+      break;
+    case "follow_opened_turn":
+      onFollowOpenedTurn(s, out, event.messageId);
       break;
     case "thread_edit":
       onThreadEdit(s, out, event);

@@ -69,7 +69,9 @@ export type DroppedTurnFollow =
   | { via: "socket"; pending: PendingSend | null }
   /** The server answered `duplicate`: an earlier send of this message took the turn. */
   | { via: "duplicate"; pending: PendingSend | null }
-  | { via: "sse"; pending: PendingSend | null; error: unknown; ttftTurnId: string | null };
+  | { via: "sse"; pending: PendingSend | null; error: unknown; ttftTurnId: string | null }
+  /** A chat opened while its turn still ran on the server: the reply to `messageId`, on screen already. */
+  | { via: "opened"; messageId: string };
 
 export type ChatTurnEvent =
   | { type: "view_changed"; chatId: string | null; session: number }
@@ -82,6 +84,8 @@ export type ChatTurnEvent =
   | { type: "send_waiting"; messageId: string }
   /** A reply past `stream_end` whose `done` never came (its connection gone quiet). */
   | { type: "unconfirmed_reply" }
+  /** A page just read ends on the user's `messageId`, sent moments ago: its reply may still be coming. */
+  | { type: "follow_opened_turn"; messageId: string }
   | { type: "send_dispatched"; retrying?: RejectedSend }
   | { type: "fallback_armed"; fallback: AuthFallback }
   | { type: "regenerate_ui"; messages: Message[] }

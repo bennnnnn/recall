@@ -22,6 +22,7 @@ import { useChatPendingPhotoRead } from "@/features/chat/hooks/useChatPendingPho
 import { useChatPageReconnect } from "@/features/chat/hooks/useChatPageReconnect";
 import { useForegroundRefetch, useSilentRefetchChat } from "@/features/chat/hooks/useChatRefetch";
 import { useChatRouteOpen } from "@/features/chat/hooks/useChatRouteOpen";
+import { useOpenedTurnFollow } from "@/features/chat/hooks/useOpenedTurnFollow";
 import { useChatTitle } from "@/features/chat/hooks/useChatTitle";
 import type { FirstReply } from "@/features/chat/model/chatTurnCore";
 import { useLatestRef } from "@/lib/latestRef";
@@ -45,6 +46,8 @@ type Options = {
   /** A picture is being made: the turn is busy, as while a reply streams. */
   imageGenerating?: boolean;
   stopGeneration: () => void;
+  /** `useChat`'s `followOpenedTurn`: a page read that ends on the user's message, sent moments ago. */
+  followOpenedTurn?: (messageId: string) => void;
   listRef: React.RefObject<FlashListRef<Message> | null>;
   /** The open chat's title and flags (useChatMetadata): an open sets them, leaving puts them back. */
   metadata: Pick<ChatMetadata, "setChatTitle" | "applyMetadata" | "resetMetadata">;
@@ -112,7 +115,7 @@ function useLeaveOpenChat({ routeChatId, chatId, stopGeneration, draft, messages
 
 export function useChatRouteLoader({
   token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages, streaming,
-  imageGenerating = false, stopGeneration, listRef, metadata, showActionBanner, t,
+  imageGenerating = false, stopGeneration, followOpenedTurn, listRef, metadata, showActionBanner, t,
 }: Options) {
   const messagesRef = useLatestRef(messages);
   const getFirstUserText = useCallback(() => firstUserText(messagesRef.current), [messagesRef]);
@@ -122,12 +125,20 @@ export function useChatRouteLoader({
   });
   const [chatLoading, setChatLoading] = useState(false);
   const [hasMoreOlder, setHasMoreOlder] = useState(false);
-  const { sync: pageSync, notePageRead, notePageUnmerged, clearPageSync } = useChatPageSync();
+  const { sync: pageSync, notePageRead: notePageSynced, notePageUnmerged, clearPageSync } = useChatPageSync();
   const viewRef = useViewVersion(getSessionGeneration(), routeChatId);
   const activeChatRef = useLatestRef(chatId);
   const paging = useChatPaging({ token, chatId, chatLoading, messages, editThread, hasMoreOlder, setHasMoreOlder,
     viewRef, activeChatRef, showActionBanner, t });
   const { resetPaging, hasMoreNewer } = paging;
+  // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
+  const noteOpenedRead = useOpenedTurnFollow({
+    chatId, messages, busy: chatLoading || streaming || imageGenerating || hasMoreNewer, follow: followOpenedTurn,
+  });
+  const notePageRead = useCallback((readChatId: string, fetchedAt?: number) => {
+    notePageSynced(readChatId, fetchedAt);
+    noteOpenedRead(readChatId);
+  }, [notePageSynced, noteOpenedRead]);
 
   // AppState closures must read the latest streaming/loading flags.
   const streamingRef = useLatestRef(streaming);

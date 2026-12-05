@@ -37,7 +37,28 @@ export function duplicateTurnPollMs(poll: number): number {
   return Math.min(DROPPED_TURN_POLL_MS * 1.5 ** poll, DUPLICATE_TURN_POLL_MAX_MS);
 }
 
+/**
+ * A chat opened (or read again) while its turn still runs on the server: the user left it
+ * mid-reply, and a dropped connection is no Stop. Its newest row is then the user's own,
+ * saved within this long, and its reply is followed as a dropped turn's is.
+ */
+export const OPENED_TURN_RECENT_MS = 2 * 60_000;
+/** About a minute of polls (`duplicateTurnPollMs`: 2 s, growing to 15 s); then the thread stays as it is. */
+export const OPENED_TURN_POLLS = 8;
+
 const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The user's message whose reply may still be coming in a page just read: the newest row,
+ * the user's, saved (a server id) within `OPENED_TURN_RECENT_MS` of `now`; else null.
+ */
+export function awaitedReplyOf(messages: readonly Message[], now: number): string | null {
+  const newest = messages.at(-1);
+  if (!newest || newest.role !== "user" || !SERVER_ID.test(newest.id)) return null;
+  const sentAt = Date.parse(newest.created_at);
+  if (!Number.isFinite(sentAt) || now - sentAt > OPENED_TURN_RECENT_MS) return null;
+  return newest.id;
+}
 
 /** answered: the reply is saved. saved: the message is, its reply not yet. missing: neither. */
 type DroppedTurnState = "answered" | "saved" | "missing";

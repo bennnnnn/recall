@@ -126,7 +126,8 @@ export function useChat(token: string | null, chatId: string | null, options: Us
       abortSse: transport.abortSse,
       cancelSocket: transport.cancelSocket,
       followDroppedTurn: (follow, polls, pollMs) =>
-        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs),
+        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs,
+          follow.via === "opened" ? follow.messageId : undefined),
     });
   }, [
     t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage,
@@ -149,7 +150,9 @@ export function useChat(token: string | null, chatId: string | null, options: Us
   const actions = useChatTurnActions({
     token, chatId, isCurrentView, turn, step, messagesRef, transport: { connect, sendViaSse, regenerateViaSse, currentSocket }, onUnreachable,
   });
+  /** A page just read ends on the user's message, sent moments ago: follow its reply (chatTurnState). */
+  const followOpenedTurn = useCallback((messageId: string) => step({ type: "follow_opened_turn", messageId }), [step]);
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
-  return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect };
+  return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect, followOpenedTurn };
 }
