@@ -35,6 +35,7 @@ import logging
 import re
 import string
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
@@ -47,6 +48,8 @@ from app.modules.chat.claim_sources import SOURCES_USED_RULE, PagesUsed, pages_u
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
 from app.services.text.text_normalize import collapse_ws
+from app.services.time.place_clocks import place_clock_lines
+from app.services.time.time_context import format_digital_clock
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -122,12 +125,21 @@ def _evidence(state: FinalizeState) -> str:
     said = [*earlier, (ctx.user_message_content or "")[:_USER_CHARS]]
     remembered = "\n".join(f"- {hint[:_USER_CHARS]}" for hint in ctx.memory_hints[:_MAX_MEMORY])
     memory = f"\n\nWHAT THE USER ASKED US TO REMEMBER:\n{remembered}" if remembered else ""
+    # The time now in a place the message names is the server's own fact, as in the prompt.
+    locale = ctx.user.locale if ctx.user is not None else None
+    places = place_clock_lines(
+        datetime.now(UTC),
+        ctx.user_message_content,
+        lambda there: format_digital_clock(there, locale),
+    )
+    clock = f"\n\nTHE SERVER'S CLOCK:\n{places}" if places else ""
     return (
         "WEB RESULTS:\n"
         + "\n\n".join(hits)
         + "\n\nTHE USER'S MESSAGES (oldest first):\n"
         + "\n".join(f"- {message}" for message in said)
         + memory
+        + clock
     )
 
 
