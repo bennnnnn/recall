@@ -97,7 +97,7 @@ export function ComposerPlaceholder({ bottom }: { bottom: number }) {
     >
       <Text
         testID="chat-composer-placeholder"
-        style={[placeholderStyles.text, { color: theme.textDisabled }]}
+        style={[placeholderStyles.text, { color: theme.placeholder }]}
         numberOfLines={1}
         ellipsizeMode="tail"
         maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}

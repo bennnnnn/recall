@@ -22,6 +22,12 @@ const openMathKeyboard = () =>
     mathKeyboardRequests.emit();
   });
 
+/** Set by a test to draw the composer in one scheme; null leaves the real one. */
+let mockScheme: "light" | "dark" | null = null;
+jest.mock("@/lib/theme/colorScheme", () => {
+  const actual = jest.requireActual("@/lib/theme/colorScheme");
+  return { ...actual, useResolvedColorScheme: () => mockScheme ?? actual.useResolvedColorScheme() };
+});
 jest.mock("expo-linear-gradient", () => {
   const { View } = jest.requireActual("react-native") as typeof import("react-native");
   return { LinearGradient: View };
@@ -391,6 +397,23 @@ describe("ChatComposer math keyboard", () => {
 
     await fireEvent.changeText(getByTestId("chat-composer-input"), "Hi");
     expect(queryByTestId("chat-composer-placeholder", HIDDEN_TOO)).toBeNull();
+  });
+
+  it.each([
+    ["light", lightTheme.placeholder],
+    ["dark", darkTheme.placeholder],
+  ] as const)("draws the placeholder in the %s placeholder token", async (scheme, color) => {
+    mockScheme = scheme;
+    try {
+      const { getByTestId } = await render(
+        <DraftHarness>
+          <ChatComposer {...baseProps} />
+        </DraftHarness>,
+      );
+      expect(getByTestId("chat-composer-placeholder", HIDDEN_TOO)).toHaveStyle({ color });
+    } finally {
+      mockScheme = null;
+    }
   });
 
   it("asks on the home and replies in a chat, with no examples cycling", async () => {
