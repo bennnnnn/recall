@@ -10,7 +10,9 @@ import { useStreamingDraftPublisher } from "@/features/chat/hooks/useStreamingDr
 import { useThreadEdits } from "@/features/chat/hooks/useThreadEdits";
 import { useTurnStart } from "@/features/chat/hooks/useTurnStart";
 import { useUnsentOfDeletedChats } from "@/features/chat/hooks/useUnsentOfDeletedChats";
-import { headRejectedSend, initialChatTurnState, type ChatTurnEvent, type FirstReply } from "@/features/chat/model/chatTurnCore";
+import {
+  headRejectedSend, initialChatTurnState, type ChatTurnEvent, type DroppedTurnFollow, type FirstReply,
+} from "@/features/chat/model/chatTurnCore";
 import { runChatTurnCommands, type ChatTurnEffects } from "@/features/chat/model/chatTurnEffects";
 import { createTurnEffectsSlot } from "@/features/chat/model/turnEffectsSlot";
 import { reduceChatTurn } from "@/features/chat/model/chatTurnState";
@@ -29,6 +31,11 @@ type UseChatOptions = {
   /** A refused send's text, back for the composer. */
   onDraftReturned?: (draft: ComposerSendDraft) => void;
 };
+
+/** The user's message an opened chat's follow waits on the reply to; none for other follows. */
+function awaitedOf(follow: DroppedTurnFollow): string | undefined {
+  return follow.via === "opened" ? follow.messageId : undefined;
+}
 
 /**
  * The chat on screen and its turn. The turn is the state machine in chatTurnState.ts;
@@ -123,12 +130,9 @@ export function useChat(token: string | null, chatId: string | null, options: Us
       cue,
       onError: options.onError, onFirstReply: options.onFirstReply,
       onUsage: options.onUsage, onDraftReturned: options.onDraftReturned,
-      dropSocket: transport.dropSocket,
-      abortSse: transport.abortSse,
-      cancelSocket: transport.cancelSocket,
+      dropSocket: transport.dropSocket, abortSse: transport.abortSse, cancelSocket: transport.cancelSocket,
       followDroppedTurn: (follow, polls, pollMs) =>
-        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs,
-          follow.via === "opened" ? follow.messageId : undefined),
+        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs, awaitedOf(follow)),
     });
   }, [
     t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage, options.onDraftReturned,

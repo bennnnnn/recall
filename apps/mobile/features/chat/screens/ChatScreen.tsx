@@ -129,8 +129,7 @@ function ChatScreen() {
   const routeLoader = useChatRouteLoader({
     token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
-    metadata, showActionBanner, t,
-    followOpenedTurn: chat.followOpenedTurn,
+    metadata, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
   const { historyPending, newerPage, jumpToLatest, highlightedMessageId, startNewChat } = routeLoader;
   useLayoutEffect(() => {

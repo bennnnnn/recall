@@ -406,6 +406,30 @@ function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void
   });
 }
 
+/** The follow of a turn this view lost sight of has its answer: the reply, or how it ended. */
+function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "dropped_turn" }>, now: number): void {
+  const { follow, result } = event;
+  if (result.state === "answered" && result.page) {
+    settleWithServerPage(s, out, result.page);
+    return;
+  }
+  if (follow.via === "opened") {
+    // Nothing was this view's to lose: the typing bubble goes, quietly.
+    clearStreamingBubble(s, out);
+    s.phase = "idle";
+    return;
+  }
+  // Offer again only what a reload showed is not in the chat.
+  const messageSaved = result.state !== "missing";
+  if (follow.via === "duplicate") {
+    // Minutes without the message in the chat: that send never saved, and the server's
+    // hold on its name can outlive a machine that died. Retry sends it under a new name.
+    const renamed = follow.pending && { ...follow.pending, clientMessageId: undefined };
+    settleDroppedSocketTurn(s, out, messageSaved ? follow.pending : renamed, messageSaved, now);
+  } else if (follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
+  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+}
+
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
 export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: number): ChatTurnStep {
   const s = { ...state };
@@ -463,29 +487,9 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "regenerate_failed":
       onRegenerateFailed(s, out, event.error, now);
       break;
-    case "dropped_turn": {
-      const { follow, result } = event;
-      if (result.state === "answered" && result.page) {
-        settleWithServerPage(s, out, result.page);
-        break;
-      }
-      if (follow.via === "opened") {
-        // Nothing was this view's to lose: the typing bubble goes, quietly.
-        clearStreamingBubble(s, out);
-        s.phase = "idle";
-        break;
-      }
-      // Offer again only what a reload showed is not in the chat.
-      const messageSaved = result.state !== "missing";
-      if (follow.via === "duplicate") {
-        // Minutes without the message in the chat: that send never saved, and the server's
-        // hold on its name can outlive a machine that died. Retry sends it under a new name.
-        const renamed = follow.pending && { ...follow.pending, clientMessageId: undefined };
-        settleDroppedSocketTurn(s, out, messageSaved ? follow.pending : renamed, messageSaved, now);
-      } else if (follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
-      else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+    case "dropped_turn":
+      onDroppedTurn(s, out, event, now);
       break;
-    }
     case "rejected_draft_restored":
       if (s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).slice(1));
       break;
