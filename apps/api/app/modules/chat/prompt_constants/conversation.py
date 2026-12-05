@@ -249,21 +249,25 @@ FOLLOW_NOTES = {
     ),
     # "Give me a similar one to practise" after a worked problem got the new problem worked
     # out at once, its answer and all, under the old problem's graphs (physics QA round 2,
-    # 2026-12-02): nothing was left to practise. A lesson's own practice card is the shape.
+    # 2026-12-02): nothing was left to practise. The card holds the problem, so the server can
+    # check it; the phone shows it as a plain question (``practice_question``). Its lead is the
+    # model's own words, never a fixed line (owner, 2026-12-04).
     "practice": (
         "Write one new problem like the latest problem a reply in this chat worked or set "
         "(never one before it), or as many as the message asks, for them to solve: the "
-        "same skill, new values and a new setting. Give each as "
-        "its own ```quiz card under a "
-        "`### Your turn` heading, the heading and the label in the reply's language: "
+        "same skill, new values and a new setting. Open on one short, warm line of your own, "
+        "in the reply's language, that hands it over the way a tutor sitting beside them "
+        "would, inviting them to try it (not a description of what follows), never the "
+        "same words twice in a chat; no heading. Then give each problem as its own ```quiz card, "
+        "the label in the reply's language: "
         '```quiz alone on its line, then the JSON {"label": '
         '"Exercise 1", "question": "<the problem, every value it needs>", "options": [four '
         'answers with their units], "answer": <0-based index of the right one>, '
         '"explanation": "<the short working that reaches it>"}. '
         + QUIZ_ANSWER_WORKED
-        + "The wrong options are real slips (a missed square, a wrong unit). One short "
-        "line before the heading and nothing after the card: no Given, Required, working or "
-        "answer card in the text, no picture, and never the answer."
+        + "The wrong options are real slips (a missed square, a wrong unit). Nothing after "
+        "the card: no Given, Required, working or answer card in the text, no picture, and "
+        "never the answer."
     ),
 }
 

@@ -203,7 +203,8 @@ async def _apply_the_read(
     # An answer to the question the last reply ended on, as text: its server key beside it.
     await note_the_posed_key(ctx, settings, read, answered_window(ctx))
     # A request to see the problem works nothing out: its note asks for no working (review).
-    if _replies_to_the_card(ctx, read) or shows_it(read) or practises(read):
+    ctx.practising = practises(read)
+    if _replies_to_the_card(ctx, read) or shows_it(read) or ctx.practising:
         _without_worked_layout(ctx)
     elif read.follow in TALKED_THROUGH:
         _talked_through(ctx)
