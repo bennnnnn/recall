@@ -4,6 +4,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 
 import { ClarifyActionsProvider } from "@/components/rich/clarifyContext";
 import { MessageBubble } from "@/features/chat/components/MessageBubble";
+import { PLANS_PROFILE_STALE_MS, ProfileRereadContext } from "@/contexts/profileReread";
 import { readReplyAloud, stopReadingAloud } from "@/features/speech/model/pronunciation";
 import { endReadAloud } from "@/features/speech/model/readAloudSession";
 import type { Message } from "@/lib/api";
@@ -366,7 +367,7 @@ describe("MessageBubble copy feedback timers", () => {
       const view = await render(<MessageBubble message={assistantMessage} />);
       await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
       const options = jest.mocked(readReplyAloud).mock.calls.at(-1)?.[3];
-      expect(options).toEqual({ token: null, preferCloud: false, voice: null, onDeviceVoice: expect.any(Function) });
+      expect(options).toEqual({ token: null, preferCloud: false, voice: null, onDeviceVoice: expect.any(Function), onPlanRefused: expect.any(Function) });
     });
 
     it("uses the natural voice on a plan that includes read-aloud", async () => {
@@ -382,7 +383,7 @@ describe("MessageBubble copy feedback timers", () => {
       const options = jest.mocked(readReplyAloud).mock.calls.at(-1)?.[3];
       // The reply voice picked keys the clips kept for a reply: one changed since is asked for
       // anew. The live talk voice plays no part in Listen.
-      expect(options).toEqual({ token: "token", preferCloud: true, voice: "am_puck", onDeviceVoice: expect.any(Function) });
+      expect(options).toEqual({ token: "token", preferCloud: true, voice: "am_puck", onDeviceVoice: expect.any(Function), onPlanRefused: expect.any(Function) });
     });
 
     it("says in one translated line when the phone's own voice takes over for today", async () => {
@@ -394,6 +395,22 @@ describe("MessageBubble copy feedback timers", () => {
       await act(async () => options?.onDeviceVoice?.());
       expect(mockFeedback.info).toHaveBeenCalledWith("chat.read_aloud_device_voice");
       expect(mockFeedback.error).not.toHaveBeenCalled();
+    });
+
+    // A stale plan (a Pro that lapsed elsewhere): the phone's voice reads, and the account is
+    // read again, so the next reading asks for no voice the plan lacks.
+    it("reads the account again when the server says the plan has no natural voice", async () => {
+      mockAuthUser = { plan: "pro", features: ["speech_tts"], locale: "en", reply_voice: null };
+      const reread = jest.fn();
+      const view = await render(
+        <ProfileRereadContext.Provider value={reread}>
+          <MessageBubble message={assistantMessage} />
+        </ProfileRereadContext.Provider>,
+      );
+      await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
+      const options = jest.mocked(readReplyAloud).mock.calls.at(-1)?.[3];
+      await act(async () => options?.onPlanRefused?.());
+      expect(reread).toHaveBeenCalledWith(PLANS_PROFILE_STALE_MS);
     });
 
     it("keeps reading when the reply leaves the screen; the player over the composer stops it", async () => {

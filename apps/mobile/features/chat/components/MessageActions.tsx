@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuthToken, useAuthUserReader } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
 import {
   readAloudIsCut,
   readReplyAloud,
@@ -122,6 +123,7 @@ function useReadAloud(messageId: string, markdown: string) {
   // Read on press, not subscribed: a profile or quota patch must not re-render every reply's row.
   const readUser = useAuthUserReader();
   const token = useAuthToken();
+  const rereadProfile = useRereadProfile();
   const feedbackApi = useActionFeedbackOptional();
   const speaking = useSyncExternalStore(
     readAloudSession.subscribe,
@@ -151,6 +153,9 @@ function useReadAloud(messageId: string, markdown: string) {
       voice: listenVoiceKey(user),
       resume,
       onDeviceVoice: () => feedbackApi?.info(t("chat.read_aloud_device_voice")),
+      // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads; the account is
+      // read again, so the next reading asks for no voice the plan lacks.
+      onPlanRefused: () => rereadProfile(PLANS_PROFILE_STALE_MS),
     });
     if (result.ok) return;
     if (result.reason === "cut" || result.reason === "rate_limited") {

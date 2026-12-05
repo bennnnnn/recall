@@ -4,11 +4,9 @@ import { isGone } from "@/lib/api/gone";
 /** Why a memory change did not happen, in the terms the person who asked needs. */
 export type MemoryFailure =
   | "busy"
-  | "off"
+  | "empty"
   | "gone"
   | "limited"
-  | "paused"
-  | "spent"
   | "unavailable"
   | "unreachable"
   | "failed";
@@ -18,20 +16,17 @@ export type MemoryChange = { ok: true } | { ok: false; failure: MemoryFailure };
 
 /**
  * Reads a failed memory request. Every failure used to be one "couldn't be updated",
- * so a write that met another write looked broken and memory turned off looked like a
- * bug (code-health audit CLAR-08). The server names its refusals (DUP-10).
+ * so a write that met another write looked broken (code-health audit CLAR-08). The server
+ * names its refusals (DUP-10).
  */
 export function memoryFailure(error: unknown): MemoryFailure {
   if (!(error instanceof ApiRequestError)) return "unreachable";
   if (error.code === "memory_busy") return "busy";
-  if (error.code === "memory_off") return "off";
+  // A fact edited down to no words (only dots, say): "Could not save memory. Try again." asked
+  // for a retry the same text always fails.
+  if (error.code === "memory_empty") return "empty";
   if (error.code === "rate_limited") return "limited";
-  // The day's spend cap: "couldn't be updated. Try again." asked for a retry that fails all day.
-  if (error.code === "memory_spend_cap") return "paused";
-  // The account's own daily usage limit: its memory edits wait for midnight UTC too.
-  if (error.code === "user_spend_cap") return "spent";
-  // Recall down: a Redis outage said "Too many memory changes", "being updated" (the write
-  // lock) or "couldn't be updated" (the spend cap's refusal).
+  // Recall down: a Redis outage said "Too many memory changes" or "being updated" (the write lock).
   if (isServiceUnavailable(error)) return "unavailable";
   if (isGone(error)) return "gone";
   return "failed";
@@ -39,11 +34,9 @@ export function memoryFailure(error: unknown): MemoryFailure {
 
 const FAILURE_KEYS: Record<Exclude<MemoryFailure, "failed">, string> = {
   busy: "memory.busy",
-  off: "memory.off",
+  empty: "memory.edit_empty",
   gone: "memory.document_gone",
   limited: "memory.limited",
-  paused: "memory.paused",
-  spent: "chat.user_spend_cap",
   unavailable: "common.service_unavailable",
   unreachable: "common.api_unreachable",
 };

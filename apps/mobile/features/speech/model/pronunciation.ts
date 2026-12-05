@@ -10,6 +10,7 @@ import {
   PLAYBACK_STATUS_MS,
   playbackStatusFinished,
 } from "@/features/speech/model/cloudPlayback";
+import { NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 import { markdownToSpeechText } from "@/lib/markdown/plain";
 import { readAloudPart } from "@/features/speech/model/readAloudLength";
 import {
@@ -99,7 +100,13 @@ type SpeakResult =
  * refused the natural voice for today (`deviceVoiceReads`), and the phone's own voice reads on. */
 type CloudReading =
   | { ok: true }
-  | { ok: false; reason: "unavailable" | "error" | "rate_limited" | "refused" | "device_voice"; at: number };
+  | {
+    ok: false;
+    reason: "unavailable" | "error" | "rate_limited" | "refused" | "device_voice";
+    at: number;
+    /** The server's 403 `not_in_plan`: the phone's copy of the plan is stale (`onPlanRefused`). */
+    planRefused?: boolean;
+  };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -388,7 +395,10 @@ async function playChunkPipeline(
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
     if (deviceVoiceReads(error)) return { ok: false, reason: "device_voice", at };
-    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "rate_limited" : "refused", at };
+    if (error instanceof ClipRefusedError) {
+      const planRefused = error.code === NOT_IN_PLAN_CODE;
+      return { ok: false, reason: error.status === 429 ? "rate_limited" : "refused", at, planRefused };
+    }
     return { ok: false, reason: "error", at };
   }
 }
@@ -402,6 +412,9 @@ type SpeakOptions = {
   resume?: ReadAloudResume;
   /** The natural voice is done for today and the phone's own voice reads (once, as it starts). */
   onDeviceVoice?: () => void;
+  /** The server says the plan has no natural voice (403 `not_in_plan`): the phone's copy of the
+   * plan is stale (a Pro that lapsed elsewhere), so the account is read again. */
+  onPlanRefused?: () => void;
 };
 
 /**
@@ -442,6 +455,7 @@ export async function speakPlainText(
     if (resume) restoreReading(state, resume);
     const played = await playChunkPipeline(token, state, resume?.chunk ?? 0, generation, ac.signal);
     if (played.ok || !isCurrentSpeak(generation)) return { ok: true };
+    if (played.planRefused) options?.onPlanRefused?.();
     // Past the day's natural voice the phone's own voice reads what is left (owner, 2026-11-30).
     if (played.reason === "device_voice") {
       options?.onDeviceVoice?.();

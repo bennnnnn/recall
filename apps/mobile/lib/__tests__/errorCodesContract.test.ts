@@ -90,8 +90,8 @@ it.each([
   ["presign_busy", "rate_limited"],
   ["presign_storage_full", "storage_full"],
   ["presign_paste_too_long", "paste_too_long"],
-  // Switched off or no storage: a failed upload. Recall down: the app's usual line.
-  ["presign_attachments_off", "upload_failed"],
+  // Switched off or no storage: its own line, no retry. Recall down: the app's usual line.
+  ["presign_attachments_off", "attachments_off"],
   ["service_unavailable", "unavailable"],
 ])("names a refused upload: %s", (name, reason) => {
   const failure = presignFailure(refused(name));
@@ -138,8 +138,16 @@ it.each([
   // recording": a retry within the minute failed too.
   ["rate_limited", "chat.rate_limited"],
   ["refresh_rate_limited", "chat.rate_limited"],
+  // Voice input off: a codeless 404 the phone said as a failed recording.
+  ["dictation_not_available", "chat.voice_input_off"],
 ])("words a refused dictation: %s", (name, words) => {
   expect(voiceRefusalKey(refused(name))).toBe(words);
+});
+
+// The provider gave no transcript: a codeless 502 said "Recall is unavailable".
+it("says a recording the provider could not transcribe as a failed recording", () => {
+  expect(voiceRefusalKey(refused("dictation_upstream_failed"))).toBeUndefined();
+  expect(dictationFailureKey(refused("dictation_upstream_failed"))).toBe("chat.voice_transcribe_failed");
 });
 
 // Every 403 opened the plans, consent_required too, on top of the consent step: a refused
@@ -205,16 +213,16 @@ it.each([
 });
 
 it.each([
-  // Redis down at the write lock or the spend read: it said "Memory is being updated" or
-  // "Memory couldn't be updated. Try again." (the cap's "paused" refusal).
+  // Redis down at the write lock: it said "Memory is being updated".
   ["service_unavailable", "unavailable", "common.service_unavailable"],
   ["memory_busy", "busy", "memory.busy"],
-  ["memory_spend_cap", "paused", "memory.paused"],
   // The request limiter's 429 says wait, as the memory routes' own limit does; it said the
   // action failed ("Couldn't save. Try again."), and a retry within the minute failed too.
   ["rate_limited", "limited", "memory.limited"],
   // The memory routes' own hourly limit.
   ["memory_rate_limited", "limited", "memory.limited"],
+  // A fact edited down to no words: it said "Could not save memory. Try again." forever.
+  ["memory_empty", "empty", "memory.edit_empty"],
 ])("words a refused memory edit: %s", (name, failure, words) => {
   expect(memoryFailure(refused(name))).toBe(failure);
   expect(memoryFailureKey(memoryFailure(refused(name)), "memory.edit_failed")).toBe(words);

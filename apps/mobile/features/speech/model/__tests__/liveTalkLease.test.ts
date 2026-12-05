@@ -1,5 +1,5 @@
 import { keepLeaseRenewed, LIVE_TALK_RENEW_EVERY_MS } from "@/features/speech/model/liveTalkLease";
-import { liveTalkCallEnds, liveTalkCallErrorKey, type LiveTalkGate } from "@/features/speech/model/liveTalkLogic";
+import { liveTalkCallEnds, type LiveTalkGate } from "@/features/speech/model/liveTalkLogic";
 
 /** A refusal as the API client throws it: a status and the server's code. */
 function refusal(status: number, code: string | null): Error {
@@ -25,12 +25,12 @@ describe("a live talk call's lease", () => {
     expect(renew).toHaveBeenCalledTimes(3);
   });
 
-  it.each<[Error, LiveTalkGate, string]>([
-    [refusal(403, "live_talk_session_ended"), "session_ended", "chat.live_talk_session_ended"],
-    [refusal(429, "user_spend_cap"), "spent", "chat.user_spend_cap"],
-    [refusal(429, "voice_spend_cap"), "paused", "chat.live_talk_paused"],
-    [refusal(403, "not_in_plan"), "upgrade", "chat.live_talk_failed"],
-  ])("ends the call once on a refusal no renewal gets past (%s)", async (error, gate, key) => {
+  it.each<[Error, LiveTalkGate]>([
+    [refusal(403, "live_talk_session_ended"), "session_ended"],
+    [refusal(429, "user_spend_cap"), "spent"],
+    [refusal(429, "voice_spend_cap"), "paused"],
+    [refusal(403, "not_in_plan"), "upgrade"],
+  ])("ends the call once on a refusal no renewal gets past (%s)", async (error, gate) => {
     const renew = jest.fn(async () => {
       throw error;
     });
@@ -43,10 +43,8 @@ describe("a live talk call's lease", () => {
     expect(onEnded).toHaveBeenCalledTimes(1);
     expect(onEnded).toHaveBeenCalledWith(gate);
     expect(renew).toHaveBeenCalledTimes(1);
-    // The call hangs up, in that refusal's translated words.
-    const event = { type: "error" as const, fatal: true, gate };
-    expect(liveTalkCallEnds(event)).toBe(true);
-    expect(liveTalkCallErrorKey(event)).toBe(key);
+    // The call hangs up; what it says is the call's trouble handler's (useLiveTalk's tests).
+    expect(liveTalkCallEnds({ type: "error" as const, fatal: true, gate })).toBe(true);
   });
 
   it("keeps the call on a rate limit or a network failure: the next renewal tries again", async () => {

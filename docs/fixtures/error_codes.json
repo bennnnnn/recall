@@ -219,6 +219,20 @@
    "message": "You've reached today's usage limit for your account. It resets after midnight UTC."
   }
  },
+ "dictation_not_available": {
+  "status": 404,
+  "detail": {
+   "code": "not_available",
+   "message": "Not available"
+  }
+ },
+ "dictation_upstream_failed": {
+  "status": 502,
+  "detail": {
+   "code": "upstream_failed",
+   "message": "Could not transcribe audio"
+  }
+ },
  "live_talk_not_configured": {
   "status": 503,
   "detail": {
@@ -329,6 +343,13 @@
   "detail": {
    "code": "rate_limited",
    "message": "Too many memory edits — try again later."
+  }
+ },
+ "memory_empty": {
+  "status": 400,
+  "detail": {
+   "code": "memory_empty",
+   "message": "Memory text cannot be empty"
   }
  },
  "export_busy": {

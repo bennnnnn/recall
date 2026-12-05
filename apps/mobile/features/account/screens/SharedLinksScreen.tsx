@@ -18,6 +18,7 @@ import { useFocusedList } from "@/features/account/hooks/useFocusedList";
 import { useSharedLinkActions } from "@/features/account/hooks/useSharedLinkActions";
 import type { ShareLink } from "@/features/sharing/types";
 import { api } from "@/lib/api";
+import { isGone } from "@/lib/api/gone";
 import { formatDate } from "@/lib/datetime/format";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
@@ -37,7 +38,7 @@ export default function SharedLinksScreen() {
   const theme = useTheme();
   const contentStyle = useSettingsContentStyle();
   const action = useSettingsAction();
-  const { items: links, setItems: setLinks, loading, loadError, load } = useFocusedList(token, readShareLinks);
+  const { items: links, setItems: setLinks, loading, loadError, loadFailure, load } = useFocusedList(token, readShareLinks);
 
   const { remove, removeAll, shareAgain } = useSharedLinkActions(token, action, setLinks);
 
@@ -47,6 +48,11 @@ export default function SharedLinksScreen() {
     return <SettingsSkeleton accessibilityLabel={t("settings.shared_links")} />;
   }
 
+  // Sharing switched off on the server answers the list 404 (`require_share_links`): said as the
+  // chat menu's Share says it, with no Retry, which could never work.
+  if (loadError && links.length === 0 && isGone(loadFailure)) {
+    return <StateView variant="error" title={t("share.link_unavailable")} />;
+  }
   if (loadError && links.length === 0) {
     return <StateView variant="error" title={t("common.error")} onRetry={() => void load()} />;
   }

@@ -267,7 +267,7 @@ export function liveTalkGateMessageKey(gate: LiveTalkGate): string {
 }
 
 /** What a call says from inside it that may end it: an error, or the phone taking its audio. */
-type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
+export type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
 
 /**
  * An error during a call, in the phone's words: it showed the provider's English ("Realtime
@@ -276,8 +276,7 @@ type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate
  */
 export function liveTalkCallErrorKey(trouble: LiveTalkCallTrouble): string {
   if (trouble.type === "interrupted") return "chat.live_talk_interrupted";
-  // The server would not renew the call's lease: why, in that refusal's own words.
-  if (trouble.gate) return liveTalkGateMessageKey(trouble.gate);
+  // A refused renewal (a gate) never reaches here: the call's own trouble handler ends it.
   return trouble.fatal ? liveTalkGateMessageKey("connect_failed") : "chat.error_generic";
 }
 

@@ -179,16 +179,18 @@ def test_free_has_no_voice_input_and_opens_the_plans():
 @pytest.mark.parametrize(
     "settings, status, code",
     [
+        # No key, or only live dictation off: the phone records the clip instead.
         (Settings(openai_api_key="", speech_rate_limit_per_minute=0), 503, "not_configured"),
         (
             Settings(openai_api_key="sk", speech_live_dictation_enabled=False),
-            404,
-            "not_available",
+            503,
+            "not_configured",
         ),
+        # Voice input off: the clip's upload would be refused too, so the phone says so first.
         (Settings(openai_api_key="sk", speech_transcription_enabled=False), 404, "not_available"),
     ],
 )
-def test_a_server_without_live_dictation_sends_the_phone_to_the_recorded_path(
+def test_a_mint_refused_by_the_server_names_whether_a_recorded_clip_can_work(
     settings, status, code
 ):
     for state in _harness("pro", settings):

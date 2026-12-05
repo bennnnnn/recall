@@ -45,6 +45,7 @@ import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useChatErrorHandlers, useChatErrorRecovery, useChatStreamLifecycle } from "@/features/chat/hooks/useChatErrorHandlers";
 import { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
+import { useUploadFailureReport } from "@/features/chat/hooks/useUploadFailureReport";
 import { useChatScreenBodyProps } from "@/features/chat/hooks/useChatScreenBodyProps";
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { isComposerMenuOverlayOpen, CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
@@ -110,8 +111,8 @@ function ChatScreen() {
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
-  const { isOffline } = useNetwork();
-  const upgrade = useUpgradeSheet();
+  const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
+  const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
   const { notifyOfflineBlocked } = useOfflineRetry(showActionBanner, chatActions.dismissActionBanner, t, chatId);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
@@ -150,7 +151,7 @@ function ChatScreen() {
     // A send shows the newest message, scrolled up or not; from an old search hit's window, the newest page first.
     beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
     imageGenerating: imageGen.generating,
-    onGenerateImage: (request) => void imageGen.submitPrompt(request),
+    onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });
   const { sendPhase, sendTappedLine } = send;
   useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });

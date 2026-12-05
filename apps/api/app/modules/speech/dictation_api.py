@@ -3,7 +3,8 @@
 The phone mints a session (one of the day's ``speech_transcription`` slots), sends its
 WebRTC offer to ``/dictation/connect`` and streams the mic to OpenAI; the words come
 back on the call's data channel. ``/dictation/end`` hangs the call up. A refused mint
-with ``not_available`` or ``not_configured`` sends the phone to the recorded path.
+with ``not_configured`` (no key, or live dictation off) sends the phone to the recorded
+path; ``not_available`` (voice input off) is said, as the upload would be refused too.
 """
 
 from __future__ import annotations
@@ -61,9 +62,18 @@ class DictationEndIn(BaseModel):
 
 
 def _require_live_dictation(settings: Settings) -> None:
-    if not settings.speech_transcription_enabled or not settings.speech_live_dictation_enabled:
+    """Voice input off (``not_available``): the recorded clip would be refused too, so the
+    phone says so before a whole clip is recorded. Only live dictation off
+    (``not_configured``): the phone records the clip instead, as with no key."""
+    if not settings.speech_transcription_enabled:
         raise SpeechRefusedError(
             "Not available", status_code=status.HTTP_404_NOT_FOUND, code="not_available"
+        )
+    if not settings.speech_live_dictation_enabled:
+        raise SpeechRefusedError(
+            "Live voice input is off",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code="not_configured",
         )
 
 

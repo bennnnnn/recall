@@ -2,6 +2,7 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { Alert } from "react-native";
 
 import SharedLinksScreen from "@/features/account/screens/SharedLinksScreen";
+import { ApiRequestError } from "@/lib/api/errorBody";
 
 const mockList = jest.fn();
 const mockDelete = jest.fn();
@@ -90,6 +91,15 @@ it("offers a retry when the read fails, never an empty list", async () => {
   expect(ui.queryByText("settings.shared_links_empty")).toBeNull();
   await fireEvent.press(ui.getByText("common.retry"));
   expect(await ui.findByText("settings.shared_links_empty")).toBeTruthy();
+});
+
+// Sharing switched off on the server answers the list 404: an error page whose Retry never worked.
+it("says sharing links isn't available when the server has it off, with no Retry", async () => {
+  mockList.mockRejectedValue(new ApiRequestError(404, JSON.stringify({ detail: { code: "not_found", message: "Not Found" } })));
+  const ui = await render(<SharedLinksScreen />);
+  expect(await ui.findByText("share.link_unavailable")).toBeTruthy();
+  expect(ui.queryByText("common.retry")).toBeNull();
+  expect(ui.queryByText("common.error")).toBeNull();
 });
 
 it("deletes one link after its confirmation", async () => {

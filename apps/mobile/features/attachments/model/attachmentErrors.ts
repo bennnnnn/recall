@@ -16,6 +16,7 @@ export type AttachmentFailure =
   | "messages_used"
   | "rate_limited"
   | "storage_full"
+  | "attachments_off"
   | "unavailable"
   | "paste_too_long"
   | "camera_permission";
@@ -53,6 +54,8 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
   // Over a request limit, or another upload of the account's still presigning.
   rate_limited: "chat.rate_limited",
   storage_full: "chat.attach_storage_full",
+  // Uploads switched off, or no storage behind them: no outage, so nothing to retry.
+  attachments_off: "chat.attach_off",
   // Recall down at the presign (503 `unavailable`, or a gateway's codeless 502–504): the app's usual line.
   unavailable: "common.service_unavailable",
   paste_too_long: "chat.paste_too_long",
@@ -64,10 +67,35 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
  * is the unreachable line, as everywhere else; it said "Could not attach". Anything else
  * untyped is the generic message, never raw text.
  */
-export function attachmentErrorMessage(error: unknown, t: Translate): string {
+export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
   if (isServerUnreachable(error)) return t("chat.error_unreachable");
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
+  // A full Library on Free: the server's own words, which offer more room with an upgrade.
+  if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
   return t(MESSAGE_KEYS[error.reason], { limit: MAX_ATTACHMENT_MEGABYTES, pages: PASTE_MAX_PAGES });
+}
+
+/** An upload refused for this reason (`presignFailure`). */
+export function isAttachmentFailure(error: unknown, reason: AttachmentFailure): boolean {
+  return error instanceof AttachmentError && error.reason === reason;
+}
+
+/** Refusals of a profile photo's upload that say why, as the composer's do. */
+const PROFILE_PHOTO_REFUSALS: ReadonlySet<AttachmentFailure> = new Set<AttachmentFailure>([
+  "storage_full", "rate_limited", "unsupported_type", "too_large", "attachments_off", "unavailable",
+]);
+
+/**
+ * A profile photo that could not be saved. A refused upload says why (a full Library, too many
+ * requests, a type or size it cannot take, uploads off, Recall down); every one of them said
+ * "Please try again", and asking again met the same refusal. Anything else is the photo's line.
+ * A full Library on Free says what the chat's upload says: more room comes with an upgrade.
+ */
+export function profilePhotoFailureMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
+  if (error instanceof AttachmentError && PROFILE_PHOTO_REFUSALS.has(error.reason)) {
+    return attachmentErrorMessage(error, t, plan);
+  }
+  return t("settings.photo_update_failed");
 }
 
 /**
@@ -122,7 +150,8 @@ function refusedFields(error: ApiRequestError): string[] {
 /**
  * Presign refusals named by the API's codes (modules/attachments/upload.py,
  * docs/fixtures/error_codes.json); the schema's cap on `size_bytes` is FastAPI's 422.
- * Recall down is the app's usual line. Any other API refusal is a failed upload; a non-API
+ * Recall down is the app's usual line; uploads switched off (503 `attachments_off`) say so,
+ * never "check your connection". Any other API refusal is a failed upload; a non-API
  * error (session change, network) passes through unchanged.
  */
 export function presignFailure(error: unknown): unknown {
@@ -131,6 +160,7 @@ export function presignFailure(error: unknown): unknown {
   if (error.code === "quota_exceeded") return new AttachmentError("messages_used");
   if (error.code === "rate_limited") return new AttachmentError("rate_limited");
   if (error.code === "storage_full") return new AttachmentError("storage_full");
+  if (error.code === "attachments_off") return new AttachmentError("attachments_off");
   if (isServiceUnavailable(error)) return new AttachmentError("unavailable");
   if (error.code === "unsupported_type") return new AttachmentError("unsupported_type");
   if (error.code === "paste_too_long") return new AttachmentError("paste_too_long");

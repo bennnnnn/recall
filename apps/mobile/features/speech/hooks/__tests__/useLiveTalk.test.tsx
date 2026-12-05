@@ -290,6 +290,23 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
     expect(live.visible).toBe(stillOpen);
   });
 
+  // A renewal refused for a lapsed plan said "Could not start live talk." with no plans page.
+  it.each([
+    ["upgrade", null, 1],
+    ["spent", "chat.user_spend_cap", 0],
+  ] as const)("ends the call on a lease the server would not renew (%s), as a refused save does", async (gate, line, paywalls) => {
+    jest.mocked(api.persistRealtimeLiveTalkTurn).mockResolvedValue(null as never);
+    const emit = await openCall();
+
+    await act(async () => {
+      emit({ type: "error", message: "live_talk_lease_refused", fatal: true, gate });
+    });
+
+    expect(live.visible).toBe(false);
+    expect(onUpgrade).toHaveBeenCalledTimes(paywalls);
+    expect(jest.mocked(reportRecoverableError).mock.calls).toEqual(line ? [[null, line]] : []);
+  });
+
   it("moves the face only while the reply's voice plays", async () => {
     // Hanging up saves the turn so far.
     jest.mocked(api.persistRealtimeLiveTalkTurn).mockResolvedValueOnce(null as never);

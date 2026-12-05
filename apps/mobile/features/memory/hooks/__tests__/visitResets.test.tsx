@@ -4,6 +4,8 @@ import { act, renderHook } from "@testing-library/react-native";
 
 import { useClearAllMemories } from "@/features/memory/hooks/useClearAllMemories";
 import { api } from "@/lib/api";
+import { ApiRequestError } from "@/lib/api/errorBody";
+import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
 const mockFeedback = { success: jest.fn(), warning: jest.fn(), error: jest.fn() };
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => mockFeedback }));
@@ -32,4 +34,17 @@ it("ends Clear all's busy that finished while the page was away", async () => {
   expect(result.current.busy).toBe(true);
   await act(async () => { current = false; done(); await clearing; });
   expect(result.current.busy).toBe(false);
+});
+
+// Each said "Something went wrong": busy, over a limit and Recall down have their own words.
+it.each([
+  [409, { code: "memory_busy", message: "busy" }, "memory.busy"],
+  [429, { code: "rate_limited", message: "slow down" }, "memory.limited"],
+  [503, { code: "unavailable", message: "down" }, "common.service_unavailable"],
+  [500, { code: "failed", message: "boom" }, "common.error"],
+])("says why Clear all was refused: %i", async (status, detail, key) => {
+  (api.clearMemories as jest.Mock).mockRejectedValue(new ApiRequestError(status, JSON.stringify({ detail })));
+  const { result } = await renderHook(() => useClearAllMemories(isCurrentView));
+  await act(async () => { expect(await result.current.clearAll()).toBe(false); });
+  expect(reportRecoverableError).toHaveBeenCalledWith(mockFeedback, key);
 });

@@ -6,7 +6,7 @@ import {
   invalidateMemoryDocuments,
   setMemoryDocumentsForTest,
 } from "@/features/memory/model/memoryDocumentsCache";
-import type { MemoryChange } from "@/features/memory/model/memoryFailure";
+import { memoryFailureKey, type MemoryChange } from "@/features/memory/model/memoryFailure";
 import type { MemoryDocument } from "@/features/memory/types";
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
@@ -137,7 +137,6 @@ describe("useMemoryDocuments deletes", () => {
     [409, { code: "memory_busy", message: "Memory is being updated right now — try again in a moment." }, "busy"],
     // Redis down at the write lock: it answered the busy 409 above.
     [503, { code: "unavailable", message: "Service temporarily unavailable. Please retry shortly." }, "unavailable"],
-    [409, { code: "memory_off", message: "Memory is off." }, "off"],
     [429, { code: "rate_limited", message: "Too many memory edits — try again later." }, "limited"],
     [422, [{ msg: "too long" }], "failed"],
   ])("says why a change was refused: %i %j is %s (CLAR-08)", async (status, detail, failure) => {
@@ -150,6 +149,21 @@ describe("useMemoryDocuments deletes", () => {
     });
 
     expect(done).toEqual({ ok: false, failure });
+  });
+
+  // A fact edited down to no words: "Could not save memory. Try again." for a retry that fails.
+  it("says a fact edited down to no words needs one, not that saving failed", async () => {
+    const empty = { code: "memory_empty", message: "Memory text cannot be empty" };
+    (api.updateMemory as jest.Mock).mockRejectedValue(new ApiRequestError(400, JSON.stringify({ detail: empty })));
+    const { result } = await renderHook(() => useMemoryDocuments("token"));
+
+    let done: MemoryChange = { ok: true };
+    await act(async () => {
+      done = await result.current.editFact("a", "...");
+    });
+
+    expect(done).toEqual({ ok: false, failure: "empty" });
+    expect(memoryFailureKey("empty", "memory.edit_failed")).toBe("memory.edit_empty");
   });
 
   // Pre-launch review 2026-11-27: a fact deleted on another device stayed on the page, its
