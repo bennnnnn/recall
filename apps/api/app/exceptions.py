@@ -82,8 +82,8 @@ class RateLimitedError(DomainError):
     status_code = 429
     default_code = RATE_LIMITED_CODE
 
-    def __init__(self, message: str, *, retry_after_seconds: int) -> None:
-        super().__init__(message, headers={"Retry-After": str(retry_after_seconds)})
+    def __init__(self, message: str, *, retry_after_seconds: int, code: str | None = None) -> None:
+        super().__init__(message, code=code, headers={"Retry-After": str(retry_after_seconds)})
 
 
 class AuthenticationError(Exception):

@@ -32,6 +32,7 @@ SHARE_MAX_MESSAGES = 1_000
 SHARE_MAX_PER_USER = 200
 # Links one account may make an hour, the flood bound (``sharing.api``).
 SHARE_CREATES_PER_HOUR = 30
+SHARE_RATE_LIMIT_CODE = "share_rate_limited"
 SHARE_PATH = "/s"
 
 _ID_BYTES = 16

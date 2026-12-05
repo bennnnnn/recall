@@ -513,6 +513,54 @@ def _deleted_account_retry() -> Any:
         )
 
 
+def _share(*, allowed: bool = True) -> Any:
+    """POST /chats/{id}/share past the hour's links, or with the account's links at the cap."""
+    from app.core.deps import get_redis
+    from app.modules.sharing.service import SHARE_MAX_PER_USER
+
+    client = _client(_user())
+    client.app.dependency_overrides[get_redis] = lambda: MagicMock()  # type: ignore[attr-defined]
+    chat = SimpleNamespace(id=uuid4(), title="Quadratics")
+    with (
+        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch("app.modules.sharing.api.allow_request_unless_down", AsyncMock(return_value=allowed)),
+        patch("app.modules.sharing.service.chat_history.get_chat", AsyncMock(return_value=chat)),
+        patch(
+            "app.modules.sharing.service.shares_repo.count_for_user",
+            AsyncMock(return_value=SHARE_MAX_PER_USER),
+        ),
+    ):
+        return client.post(f"/chats/{chat.id}/share", headers=_AUTH)
+
+
+def _confirm_still_verifying() -> Any:
+    """POST /attachments/{id}/confirm while another request is still checking the upload."""
+    workflow = "app.modules.attachments.workflow"
+    with (
+        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch(
+            f"{workflow}.attachments_repo.get_by_id",
+            AsyncMock(return_value=SimpleNamespace(verified_at=None)),
+        ),
+        patch(f"{workflow}.get_storage_gateway", return_value=MagicMock()),
+        patch(
+            f"{workflow}.verify_upload_once",
+            AsyncMock(return_value=SimpleNamespace(busy=True, error=None, removed=False)),
+        ),
+    ):
+        return _client(_user()).post(f"/attachments/{uuid4()}/confirm", headers=_AUTH)
+
+
+def _presign_attachments_off() -> Any:
+    """POST /attachments/presign with uploads switched off (``attachments_enabled``)."""
+    with patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)):
+        return _client(_user(), Settings(attachments_enabled=False)).post(
+            "/attachments/presign",
+            headers=_AUTH,
+            json={"content_type": "image/png", "size_bytes": 128},
+        )
+
+
 def _delete_everything_unconfirmed(path: str) -> Any:
     """DELETE /chats or /memories with a bearer token and no confirmation."""
     return _client(_user()).delete(path, headers=_AUTH)
@@ -559,6 +607,16 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "presign_messages_used": _refusal(_presign("image/png", 128, messages_used=True)),
         "presign_busy": _refusal(_presign("image/png", 128, busy=True)),
         "presign_storage_full": _refusal(_presign("image/png", 128, library_full=True)),
+        # Switched off, or no storage behind it: no outage, so not ``unavailable``.
+        "presign_attachments_off": _refusal(_presign_attachments_off()),
+        # Another request still checking the file: the phone asks again after Retry-After.
+        "upload_verifying": {
+            **_refusal(verifying := _confirm_still_verifying()),
+            "retry_after": verifying.headers.get("retry-after"),
+        },
+        # The account's links at the cap (Settings lists them), and the hour's links made.
+        "share_limit": _refusal(_share()),
+        "share_rate_limited": _refusal(_share(allowed=False)),
         "presign_paste_too_long": _refusal(
             _presign("text/plain", PASTED_TEXT_MAX_BYTES + 1, purpose="paste")
         ),

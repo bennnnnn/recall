@@ -34,6 +34,8 @@ describe("presignFailure", () => {
     // Recall or its storage down: the app's usual unavailable line, not "Could not upload".
     [refused(503, { code: "unavailable", message: "Attachment storage is temporarily unavailable." }), "unavailable"],
     [new ApiRequestError(502, "Bad Gateway"), "unavailable"],
+    // Uploads switched off, or no storage behind them: no outage, so no "try again in a moment".
+    [refused(503, { code: "attachments_off", message: "Attachments are disabled" }), "upload_failed"],
     [refused(422, [{ loc: ["body", "filename"], msg: "String should have at most 255 characters" }]), "upload_failed"],
     [new ApiRequestError(500, "Internal Server Error"), "upload_failed"],
   ])("names the API's refusal %#", (error, reason) => {

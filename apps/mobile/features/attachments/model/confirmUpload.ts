@@ -1,16 +1,12 @@
 import { api } from "@/lib/api";
-import { ApiRequestError } from "@/lib/api/errorBody";
-import { UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
+import { isUploadStillVerifying, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 
 /** How many times a confirm is asked while the server is still checking the upload. */
 export const CONFIRM_TRIES = 4;
 /** The wait when the server names none; it asks for 2 s (`Retry-After`). */
 const DEFAULT_WAIT_MS = 2_000;
-
-/** Another request is still checking this upload (apps/api modules/attachments/workflow.py). */
-function stillVerifying(error: unknown): error is ApiRequestError {
-  return error instanceof ApiRequestError && error.status === 409 && error.code === "upload_verifying";
-}
+/** The longest wait between tries: a sign-out is noticed only once a wait ends. */
+const MAX_WAIT_MS = 10_000;
 
 /** Resolves after `ms`, or rejects with Cancel at once when `signal` aborts. */
 function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
@@ -34,8 +30,9 @@ function pause(ms: number, signal: AbortSignal | undefined): Promise<void> {
 /**
  * Confirm a file put in storage. While another request is still checking it (409
  * `upload_verifying`, `Retry-After: 2`) the file is fine: the confirm is asked again after the
- * server's wait, up to `CONFIRM_TRIES` times, before the upload is given up (cancelled and
- * refunded by the caller). Cancel and a sign-out stop the wait (`requireCurrent`).
+ * server's wait (at most `MAX_WAIT_MS`), up to `CONFIRM_TRIES` times, before the upload is
+ * given up (cancelled and refunded by the caller). Cancel ends a wait at once; a sign-out
+ * ends the upload when the wait is over (`requireCurrent`).
  */
 export async function confirmUpload(
   token: string,
@@ -48,8 +45,8 @@ export async function confirmUpload(
       await api.confirmAttachment(token, attachmentId);
       return;
     } catch (error) {
-      if (!stillVerifying(error) || attempt >= CONFIRM_TRIES) throw error;
-      await pause(error.retryAfterMs ?? DEFAULT_WAIT_MS, signal);
+      if (!isUploadStillVerifying(error) || attempt >= CONFIRM_TRIES) throw error;
+      await pause(Math.min(error.retryAfterMs ?? DEFAULT_WAIT_MS, MAX_WAIT_MS), signal);
       requireCurrent();
     }
   }

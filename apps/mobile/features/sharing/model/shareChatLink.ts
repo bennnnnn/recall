@@ -3,13 +3,13 @@
  * is now, handed to the OS share sheet with the chat's title. The first time on this phone it
  * says what a link shows (anyone holding it reads the chat; memory, files and other chats
  * stay private), and the answer is kept. A link that could not be made says so, with Retry only
- * when asking again can work (`refusalKey`); a closed share sheet is not a failure. The chat
+ * when asking again can work (`shareRefusal`); a closed share sheet is not a failure. The chat
  * as a PDF is Export as PDF (features/chat/model/chatExport.ts).
  */
 import i18n from "@/lib/i18n";
 import { api } from "@/lib/api";
-import { ApiRequestError } from "@/lib/api/errorBody";
 import { isGone } from "@/lib/api/gone";
+import { SHARE_RETRYABLE, shareRefusal, type ShareRefusal } from "@/features/sharing/model/shareRefusal";
 import { createFilePref } from "@/lib/storage/filePrefs";
 import { isShareCancelled } from "@/lib/share/cancelled";
 import { shareOneAtATime } from "@/lib/share/file";
@@ -49,24 +49,16 @@ async function linkSharingConfirmed(): Promise<boolean> {
   return confirmed;
 }
 
-/**
- * Why the server will not make a link, when asking again soon gets the same answer (no
- * Retry): the account's links are at the limit (409 `share_limit`, apps/api
- * modules/sharing/service.py), too many were made lately (429), the chat is gone, or sharing
- * is switched off. Both of the last two are a plain 404 (`require_share_links`), so the chat
- * is read to tell them apart. Null: a failure worth retrying.
- */
-async function refusalKey(token: string, chatId: string, error: unknown): Promise<string | null> {
-  if (!(error instanceof ApiRequestError)) return null;
-  if (error.status === 409 && error.code === "share_limit") return "share.link_limit";
-  if (error.status === 429) return "share.link_rate_limited";
-  if (!isGone(error)) return null;
+/** Why the link was not made; a 404 reads the chat to tell a deleted chat from sharing off. */
+async function refusalOf(token: string, chatId: string, error: unknown): Promise<ShareRefusal> {
+  const refusal = shareRefusal(error);
+  if (refusal !== "check_chat") return refusal ?? SHARE_RETRYABLE;
   try {
     await api.getChat(token, chatId);
-    return "share.link_unavailable";
+    return { key: "share.link_unavailable", retry: false };
   } catch (readError) {
     // A chat deleted on another device has nothing to link to.
-    return isGone(readError) ? "chat.gone_toast" : null;
+    return isGone(readError) ? { key: "chat.gone_toast", retry: false } : SHARE_RETRYABLE;
   }
 }
 
@@ -82,10 +74,10 @@ export async function shareChatLink(
     try {
       url = (await api.createShareLink(token, chat.id)).url;
     } catch (error) {
-      const refusal = await refusalKey(token, chat.id, error);
+      const refusal = await refusalOf(token, chat.id, error);
       report.settled();
       if (!report.current()) return;
-      report.failed(refusal ?? "share.link_failed", refusal ? null : () => void attempt());
+      report.failed(refusal.key, refusal.retry ? () => void attempt() : null);
       return;
     }
     report.settled();

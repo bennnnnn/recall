@@ -57,7 +57,7 @@ const refused = (status: number, code: string) =>
 // a link" with a Retry that could never work, and switched off read as "This chat was deleted".
 it.each([
   ["the account's links are at the limit", refused(409, "share_limit"), "share.link_limit"],
-  ["too many links were made lately", refused(429, "rate_limited"), "share.link_rate_limited"],
+  ["the hour's links were made", refused(429, "share_rate_limited"), "share.link_rate_limited"],
   ["sharing is switched off (the chat still reads)", refused(404, "not_found"), "share.link_unavailable"],
 ])("says why with no Retry when %s", async (_case, error, key) => {
   mockExplained = true;
@@ -66,6 +66,16 @@ it.each([
   await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
   expect(failing.failed).toHaveBeenCalledWith(key, null);
   expect(mockLinkSheet).not.toHaveBeenCalled();
+});
+
+// Review of #2834: the request limiter's minute (429 `rate_limited`, Retry-After 60) read as
+// the hour's links made, with no Retry that would work a minute later.
+it("keeps Retry for the request limiter's minute, with the usual rate-limit line", async () => {
+  mockExplained = true;
+  mockCreate.mockRejectedValueOnce(refused(429, "rate_limited"));
+  const failing = report();
+  await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
+  expect(failing.failed).toHaveBeenCalledWith("chat.rate_limited", expect.any(Function));
 });
 
 it("says the chat is gone when its own read finds it gone too", async () => {

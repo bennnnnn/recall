@@ -101,6 +101,14 @@ export function libraryActionMessage(error: unknown, fallbackKey: string, t: Tra
   return t(shareFailureKey(error, isServerUnreachable(error) ? "chat.error_unreachable" : fallbackKey));
 }
 
+/**
+ * Another request is still checking an upload's file (409 `upload_verifying`, apps/api
+ * modules/attachments/workflow.py): the file is fine and its confirm is asked again.
+ */
+export function isUploadStillVerifying(error: unknown): error is ApiRequestError {
+  return error instanceof ApiRequestError && error.status === 409 && error.code === "upload_verifying";
+}
+
 /** The fields FastAPI's validation refused: each error's `loc`, last part. */
 function refusedFields(error: ApiRequestError): string[] {
   const errors = error.fields.errors;

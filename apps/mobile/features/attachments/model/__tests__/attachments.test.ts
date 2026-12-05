@@ -273,6 +273,23 @@ describe("a file's upload to storage", () => {
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
   });
 
+  it("waits at most 10 s between tries, whatever the server asks", async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(api.confirmAttachment)
+        .mockRejectedValueOnce(new ApiRequestError(409, JSON.stringify({ detail: { code: "upload_verifying" } }), 300_000))
+        .mockResolvedValueOnce(undefined);
+      let done = false;
+      const upload = uploadChatAttachment("token", pending).then((id) => { done = true; return id; });
+      await jest.advanceTimersByTimeAsync(9_900);
+      expect(done).toBe(false);
+      await jest.advanceTimersByTimeAsync(200);
+      await expect(upload).resolves.toBe("a1");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("stops waiting for the check on Cancel, refunding the upload", async () => {
     const controller = new AbortController();
     jest.mocked(api.confirmAttachment).mockRejectedValue(
