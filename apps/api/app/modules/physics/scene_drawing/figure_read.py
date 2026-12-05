@@ -199,10 +199,10 @@ def problem_fences(
     """The pictures the read's blocks draw of the problem, held to the whole problem: its
     oldest message on, every value to one it states and every value it states to the
     picture. No earlier line is left out: any may set the problem's world or a condition the
-    later lines leave unsaid ("Imagine we're on Jupiter.", "tied to the dock by a rope", "from
-    the top of a 45 m cliff"), so a line that is no part of it ("for the exercise i got
-    0.314 s, option b" before "animate the pendulum") draws nothing rather than a picture of
-    another setting (review of #2782)."""
+    later lines leave unsaid ("Imagine we're on Jupiter.", "from the top of a 45 m cliff"),
+    so a line that is no part of it ("for the exercise i got 0.314 s, option b" before
+    "animate the pendulum") draws nothing rather than a picture of another setting (review
+    of #2782)."""
     from app.modules.physics.scene_drawing.build import physics_fences
 
     return physics_fences(

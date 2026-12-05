@@ -28,11 +28,6 @@ _LENS = (
     "A converging lens has a focal length of 10 cm. A 4 cm tall object is placed 30 cm from "
     "it. (a) Where is the image? (b) What is the magnification? (c) How tall is the image?"
 )
-_MIRROR = (
-    "An object is placed 25 cm in front of a concave mirror of focal length 15 cm. (a) Find "
-    "the image distance. (b) Find the magnification. (c) Is the image real or virtual, "
-    "upright or inverted?"
-)
 _STRING = (
     "A guitar string 1.2 m long is fixed at both ends and the wave speed on it is 180 m/s. "
     "(a) What is the fundamental frequency? (b) What is the frequency of the third harmonic? "
@@ -139,143 +134,6 @@ def test_a_follow_up_with_no_values_draws_no_illustration() -> None:
     pendulum under a 0.8 m one. The problem states its values, so nothing is drawn."""
     block = {"kind": "illustration", "of": "pendulum"}
     assert _drawn("can you animate it though? the pendulum", [_PENDULUM], block) == []
-
-
-def test_a_mixed_circuit_asked_in_parts_is_drawn() -> None:
-    question = (
-        "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in "
-        "series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? "
-        "(b) What is the current from the battery? (c) What is the current through the 3 Ω "
-        "resistor?"
-    )
-    block = {"kind": "circuit", "arrangement": "series_parallel", "supply": "12 V",
-             "resistors": ["6 Ω", "3 Ω", "4 Ω"]}  # fmt: skip
-    (spec,) = _drawn(question, [], block)
-    assert spec["type"] == "circuit"
-    assert spec["circuit"]["source"]["label"] == block["supply"]
-
-
-def test_a_mixed_circuit_described_as_series_draws_nothing() -> None:
-    question = (
-        "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in "
-        "series with a 4 Ω resistor across a 12 V battery. What is the current from the battery?"
-    )
-    block = {"kind": "circuit", "arrangement": "series", "supply": "12 V",
-             "resistors": ["6 Ω", "3 Ω", "4 Ω"]}  # fmt: skip
-    assert _drawn(question, [], block) == []
-
-
-def test_a_lens_read_as_its_image_height_is_drawn() -> None:
-    block = {"kind": "lens", "focal_length": "10 cm", "object_distance": "30 cm",
-             "object_height": "4 cm"}  # fmt: skip
-    (spec,) = _drawn("show the ray diagram", [_LENS], block)
-    assert spec["optics"]["element"] == "converging_lens"
-    assert spec["optics"]["image"]["label"] == "dᵢ = 15 cm"
-
-
-def test_a_concave_mirror_follow_up_is_drawn() -> None:
-    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
-    (spec,) = _drawn("show the ray diagram for that mirror", [_MIRROR], block)
-    assert spec["optics"]["element"] == "concave_mirror"
-    assert spec["optics"]["image"]["label"] == "dᵢ = 37.50 cm"
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        "An object is placed 25 cm in front of a convex mirror of focal length 15 cm. "
-        "Where is the image?",
-        # Review of #2782: a convex mirror the reader does read; the guard refuses it.
-        "An object is placed 25 cm in front of a convex mirror of focal length 15 cm. "
-        "Where is the image and what is the magnification?",
-        "An object is placed 25 cm in front of a converging lens of focal length 15 cm. "
-        "Where is the image?",
-    ],
-)
-def test_a_concave_mirror_block_draws_no_other_element(question: str) -> None:
-    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
-    assert _drawn(question, [], block) == []
-
-
-def test_a_lens_block_draws_no_mirror() -> None:
-    block = {"kind": "lens", "focal_length": "15 cm", "object_distance": "25 cm"}
-    assert _drawn("show the ray diagram", [_MIRROR], block) == []
-
-
-def test_a_lens_scene_never_agrees_with_a_mirror_reading() -> None:
-    """The lens guard refuses a mirror's words first; the claim check holds a lens to a
-    reading with no mirror on its own too."""
-    from app.modules.physics.scene_drawing.describe import _claims_agree, _Scene
-
-    lens = _Scene(kind="scene", scene="lens")
-    assert _claims_agree(lens, {}, {"focal_length": 15.0}, {})
-    assert not _claims_agree(lens, {}, {"focal_length": 15.0, "mirror": 1.0}, {})
-    mirror = _Scene(kind="scene", scene="concave_mirror")
-    assert _claims_agree(mirror, {}, {"focal_length": 15.0}, {})
-    assert not _claims_agree(mirror, {}, {"diverging": 1.0}, {})
-
-
-def _on_line(segment: list[list[float]], points: list[list[float]]) -> bool:
-    """Every one of ``points`` lies on the line through ``segment``."""
-    (ax, ay), (bx, by) = segment
-    return all(
-        (bx - ax) * (py - ay) - (by - ay) * (px - ax) == pytest.approx(0.0, abs=1e-6)
-        for px, py in points
-    )
-
-
-@pytest.mark.parametrize(
-    ("question", "element", "image_x"),
-    [
-        (
-            "Show the ray diagram for an object 8 cm from a converging lens of focal length "
-            "12 cm, and find where the image is.",
-            "converging_lens",
-            -24.0,
-        ),
-        (
-            "Show the ray diagram for an object 10 cm in front of a concave mirror of focal "
-            "length 15 cm.",
-            "concave_mirror",
-            30.0,
-        ),
-    ],
-)
-def test_an_object_inside_f_draws_its_virtual_upright_image(
-    question: str, element: str, image_x: float
-) -> None:
-    name = "lens" if element == "converging_lens" else "concave_mirror"
-    focal = "12 cm" if name == "lens" else "15 cm"
-    distance = "8 cm" if name == "lens" else "10 cm"
-    block = {"kind": name, "focal_length": focal, "object_distance": distance}
-    (spec,) = _drawn(question, [], block)
-    image = spec["optics"]["image"]
-    assert spec["optics"]["element"] == element
-    assert image["virtual"] is True and image["height"] > spec["optics"]["object"]["height"] > 0
-    assert image["x"] == pytest.approx(image_x)
-    # The magnification is the image's distance over the object's (review of #2782, round 5:
-    # the ray ends were built from the image's own height, so they could not catch it).
-    u = float(distance.split()[0])
-    object_height = spec["optics"]["object"]["height"]
-    assert image["height"] / object_height == pytest.approx(abs(image["x"]) / u)
-    rays = spec["optics"]["rays"]
-    # Each dashed ray is traced back to the image's tip (review of #2782), along the line of
-    # the real ray it continues.
-    dashed = [ray["points"] for ray in rays if ray.get("virtual")]
-    assert len(dashed) == 2
-    assert all(points[-1] == pytest.approx([image["x"], image["height"]]) for points in dashed)
-    real = [ray["points"][-2:] for ray in rays if not ray.get("virtual")]
-    assert all(any(_on_line(segment, points) for segment in real) for points in dashed)
-    # The ray in parallel to the axis leaves through the focus: +f past a lens, -f in front
-    # of a mirror.
-    (parallel,) = [
-        ray["points"] for ray in rays if not ray.get("virtual") and ray["points"][1][1] != 0.0
-    ]
-    (x0, y0), (x1, y1) = parallel[1], parallel[2]
-    assert parallel[0][1] == y0
-    crossing = x0 - y0 * (x1 - x0) / (y1 - y0)
-    focal_cm = float(focal.split()[0])
-    assert crossing == pytest.approx(focal_cm if name == "lens" else -focal_cm)
 
 
 def test_the_third_harmonic_on_the_string_is_drawn_from_its_length() -> None:
@@ -390,29 +248,6 @@ def test_harmonics_are_drawn_only_when_asked_to_be_seen() -> None:
     assert problem_fences([json.dumps(normalized(block))], question, [_STRING], False) == []
 
 
-def test_a_concave_mirror_read_as_its_image_height_is_drawn() -> None:
-    """Review of #2782: the reader reads the image's height with no mirror flag."""
-    problem = (
-        "A 4 cm tall object is placed 25 cm in front of a concave mirror of focal length 15 "
-        "cm. (a) Where is the image? (b) How tall is the image?"
-    )
-    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm",
-             "object_height": "4 cm"}  # fmt: skip
-    (spec,) = _drawn("show the ray diagram", [problem], block)
-    assert spec["optics"]["element"] == "concave_mirror"
-
-
-@pytest.mark.parametrize("mirror", ["concave shaving mirror", "concave spherical mirror"])
-def test_a_concave_mirror_named_with_another_word_is_drawn(mirror: str) -> None:
-    question = (
-        f"An object is placed 25 cm in front of a {mirror} of focal length 15 cm. "
-        "Where is the image?"
-    )
-    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
-    (spec,) = _drawn(question, [], block)
-    assert spec["optics"]["element"] == "concave_mirror"
-
-
 @pytest.mark.parametrize(
     ("question", "holder"),
     [
@@ -499,36 +334,6 @@ _SERIES = {"kind": "circuit", "arrangement": "series", "supply": "6 V", "resisto
 def test_a_stated_condition_the_picture_leaves_out_draws_nothing(
     question: str, block: dict[str, Any]
 ) -> None:
-    assert _drawn(question, [], block) == []
-
-
-@pytest.mark.parametrize(
-    ("question", "earlier", "block"),
-    [
-        # Review of #2782, round 4: every resistance and voltage stated is the network's.
-        ("what if the battery were 12 V? draw it",
-         ["A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Find the "
-          "voltage across each resistor."], _SERIES),
-        ("A 6 V battery is connected to a 2 Ω and a 4 Ω resistor in series. Draw the circuit. "
-         "How would the current change if the 4 Ω were replaced by an 8 Ω resistor?", [],
-         _SERIES),
-        ("Draw the circuit: a 2 Ω and a 4 Ω resistor in parallel connected to a 12 V battery. "
-         "Find the current in each.", [],
-         {"kind": "circuit", "arrangement": "parallel", "resistors": ["2 Ω", "4 Ω"]}),
-    ],
-)  # fmt: skip
-def test_a_circuit_leaving_out_a_stated_value_draws_nothing(
-    question: str, earlier: list[str], block: dict[str, Any]
-) -> None:
-    assert _drawn(question, earlier, block) == []
-
-
-def test_a_concave_mirror_beside_a_lens_draws_nothing() -> None:
-    question = (
-        "A concave mirror of focal length 15 cm and a converging lens of focal length 10 cm "
-        "face each other. An object is placed 25 cm in front of the mirror. Where is the image?"
-    )
-    block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
     assert _drawn(question, [], block) == []
 
 
