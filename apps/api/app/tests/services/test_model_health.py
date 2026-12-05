@@ -107,15 +107,39 @@ async def _mostly_answering(redis: Any, alias: str, last: HealthSample) -> None:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("cause", ["rate_limit", "cap"])
-async def test_one_overloaded_failure_opens_a_model_that_mostly_answers(cause: str) -> None:
+async def test_one_rate_limit_opens_a_model_that_mostly_answers() -> None:
     redis = _redis()
     await _mostly_answering(
-        redis, "qwen-3.7-flash", HealthSample("qwen-3.7-flash", 400, success=False, cause=cause)
+        redis,
+        "qwen-3.7-flash",
+        HealthSample("qwen-3.7-flash", 400, success=False, cause="rate_limit"),
     )
     assert (await _health(redis, "qwen-3.7-flash")).healthy is False
     found = await model_health.read_breakers(redis, _SETTINGS, ["qwen-3.7-flash"])
     assert found == model_health.Breakers(cooling=frozenset({"qwen-3.7-flash"}))
+
+
+@pytest.mark.asyncio
+async def test_one_slow_first_word_leaves_a_model_that_mostly_answers_closed() -> None:
+    """The owner's banter chat (2026-12-05): one HY4 first word past its 3 s cap sent every
+    later everyday turn to the fallback for about a minute. The turn fell back by itself."""
+    redis = _redis()
+    await _mostly_answering(
+        redis, "hy4-flash", HealthSample("hy4-flash", 3000, success=False, cause="cap")
+    )
+    assert (await _health(redis, "hy4-flash")).healthy is True
+
+
+@pytest.mark.asyncio
+async def test_a_slow_first_word_after_another_failure_opens_the_breaker() -> None:
+    redis = _redis()
+    await _mostly_answering(
+        redis, "hy4-flash", HealthSample("hy4-flash", 3000, success=False, cause="cap")
+    )
+    await model_health.record_samples(
+        redis, [HealthSample("hy4-flash", 3000, success=False, cause="cap")]
+    )
+    assert (await _health(redis, "hy4-flash")).healthy is False
 
 
 @pytest.mark.asyncio
