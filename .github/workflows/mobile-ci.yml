@@ -85,6 +85,14 @@ jobs:
       - name: File sizes
         run: python3 ../../scripts/check_file_sizes.py mobile
 
+      # Copied code over the threshold in .jscpd.json fails; lower it after a cleanup.
+      - name: Duplication
+        run: pnpm duplication
+
+      # Files and packages nothing uses (knip.json). Unused exports are fileLocalExports.test.ts.
+      - name: Unused files and dependencies
+        run: pnpm unused
+
       - name: Unit tests
         run: pnpm test
 
