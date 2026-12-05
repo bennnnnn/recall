@@ -186,17 +186,17 @@ def server_value(canonical: str, options: list[Value]) -> Value | None:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The server's word on a card: the option that is right, or that none (or several)
-    is."""
+    """The server's word on a card: the option that is right, or that none is."""
 
     right: int | None
 
 
 def verdict(canonical: str, options: list[str]) -> Verdict | None:
     """Which option the server's answer is, when every option is a value of its unit: one
-    option (``right``), or none or several (``right`` None, the card cannot stand). None when
-    the card is not judged: an option that is no value, units that differ from the server's,
-    or a server answer of another kind ("M(H2) = 2.02 g/mol" beside options in grams)."""
+    option (``right``), or none (``right`` None, the card cannot stand). None when the card is
+    not judged: an option that is no value, units that differ from the server's, a server
+    answer of another kind ("M(H2) = 2.02 g/mol" beside options in grams), or several options
+    holding its value that its written form does not tell apart."""
     values = [read_value(option) for option in options]
     if len(values) < 2 or any(value is None for value in values):
         return None
@@ -211,11 +211,13 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     measured = bool(server.unit)
     holding = [i for i, value in enumerate(read) if same_value(value, server, measured=measured)]
     if len(holding) > 1:
-        # "Simplify 18/24" beside 3/4, 6/8 and 9/12: one value, and the option written as the
-        # server writes it (SymPy keeps a fraction in lowest terms) is the answer; with none
-        # or several so written, two right options are no verdict (live, 2026-12-04).
+        # "Simplify 18/24" beside 3/4, 6/8 and 9/12: one exact value, and the option written as
+        # the server writes it (SymPy keeps a fraction in lowest terms) is the answer (live,
+        # 2026-12-04). A measured value is rounded to its figures: its form tells nothing
+        # ("54 g" beside 53.6 g and 54 g, review of #2831). Otherwise several right options
+        # are no verdict.
         written = [i for i in holding if _form(read[i]) == _form(server)]
-        return Verdict(written[0]) if len(written) == 1 else None
+        return Verdict(written[0]) if not measured and len(written) == 1 else None
     if holding:
         return Verdict(holding[0])
     if measured and any(same_value(value, _negated(server)) for value in read):

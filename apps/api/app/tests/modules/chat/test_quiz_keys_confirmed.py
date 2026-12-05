@@ -481,6 +481,8 @@ _SIMPLIFY = ["$\\frac{3}{4}$", "$\\frac{2}{3}$", "$\\frac{6}{8}$", "$\\frac{9}{1
         # Written as none of them, or as several: still no verdict.
         ("0.75", _SIMPLIFY, None),
         ("\\frac{3}{4}", ["3/4", "$\\frac{3}{4}$", "2/3", "1/2"], None),
+        # A measured answer is rounded: its form never picks between 53.6 g and 54 g.
+        ("54 g", ["53.6 g", "54 g", "27 g", "18 g"], None),
     ],
 )
 def test_equal_options_are_told_apart_by_the_servers_form(
