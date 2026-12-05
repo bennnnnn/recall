@@ -1161,7 +1161,7 @@
   "upgrade.price_after_trial": "{{price}} after {{trial}}",
   "upgrade.trial_reminder": "We'll remind you two days before your trial ends.",
   "notifications.trial_ends_title": "Your free trial ends in 2 days",
-  "notifications.trial_ends_body": "Unless you've cancelled, Pro then starts at {{price}}. To cancel, open your App Store or Google Play subscriptions.",
+  "notifications.trial_ends_body": "Unless you've cancelled, Recall Pro then renews at {{price}}. To cancel, open your App Store or Google Play subscriptions.",
   "upgrade.see_all_benefits": "See all {{plan}} benefits",
   "share.link_creating": "Creating link…",
   "share.link_failed": "Couldn't create a link to this chat.",

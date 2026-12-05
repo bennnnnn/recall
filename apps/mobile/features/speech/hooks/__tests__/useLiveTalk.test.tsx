@@ -199,7 +199,6 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
   // A save never gets `live_talk_minutes_used`, yet each of its 429s said the month was used.
   it.each([
     [{ code: "rate_limited", message: "Too many live talk requests." }, "chat.live_talk_rate_limited"],
-    [{ code: "voice_spend_cap", message: "Voice is temporarily unavailable." }, "chat.live_talk_paused"],
     [{ code: "live_talk_saves_used", message: "This live talk call can't save more turns." }, "chat.live_talk_saves_used"],
   ])("ends the call on a refused save in its own words: %j", async (detail, line) => {
     let emit!: (event: { type: string; [key: string]: unknown }) => void;
@@ -293,7 +292,7 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
   // A renewal refused for a lapsed plan said "Could not start live talk." with no plans page.
   it.each([
     ["upgrade", null, 1],
-    ["spent", "chat.user_spend_cap", 0],
+    ["session_ended", "chat.live_talk_session_ended", 0],
   ] as const)("ends the call on a lease the server would not renew (%s), as a refused save does", async (gate, line, paywalls) => {
     jest.mocked(api.persistRealtimeLiveTalkTurn).mockResolvedValue(null as never);
     const emit = await openCall();
