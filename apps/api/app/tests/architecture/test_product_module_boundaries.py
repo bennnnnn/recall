@@ -270,6 +270,28 @@ def test_mobile_home_has_one_feature_home() -> None:
     assert not feature_import_violations
 
 
+def test_mobile_suggestions_has_one_feature_home() -> None:
+    feature_root = MOBILE_ROOT / "features" / "suggestions"
+    for folder in ("components", "model"):
+        assert (feature_root / folder).is_dir()
+    # Follow-ups arrive on the reply; the proactive chips and their API are gone.
+    assert not (feature_root / "api.ts").exists()
+    assert not (feature_root / "components" / "SuggestionChips.tsx").exists()
+
+    assert not (MOBILE_ROOT / "hooks" / "useChatSuggestions.ts").exists()
+    assert not (MOBILE_ROOT / "components" / "SuggestionChips.tsx").exists()
+    discover = (MOBILE_ROOT / "lib" / "api" / "discover.ts").read_text()
+    assert "listSuggestions" not in discover
+    assert "dismissSuggestion" not in discover
+
+    feature_import_violations = [
+        str(path.relative_to(MOBILE_ROOT))
+        for path in feature_root.rglob("*.ts*")
+        if "__tests__" not in path.parts and "@/app/" in path.read_text()
+    ]
+    assert not feature_import_violations
+
+
 def test_web_search_runtime_code_has_one_owner() -> None:
     module_root = APP_ROOT / "modules" / "web_search"
     expected = {"formatting.py", "search_cache.py", "tool.py"}

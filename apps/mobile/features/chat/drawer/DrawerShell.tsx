@@ -191,7 +191,7 @@ export function DrawerShell({ children }: { children: ReactNode }) {
         })
         // A tap never moves enough to activate. Fail on release so the button
         // underneath gets the press — otherwise the undecided pan swallows it
-        // and search, New chat, and the nav rows do nothing.
+        // and New chat, Settings and the nav rows do nothing.
         .onTouchesUp((_e, manager) => { if (didActivate.value === 0) manager.fail(); })
         .onTouchesCancelled((_e, manager) => { if (didActivate.value === 0) manager.fail(); })
         .onStart(() => {

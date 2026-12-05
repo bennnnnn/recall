@@ -92,10 +92,13 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     loadIdRef.current++;
   }, [session]);
   const current = useCallback(() => mountedRef.current && session === getSessionGeneration(), [session, mountedRef]);
+  const [archivedPaging, setArchivedPaging] = useState<"idle" | "loading" | "failed">("idle");
   useEffect(() => {
     setLoading(false);
     setRefreshing(false);
     setError(false);
+    // A Show more the last account started lands nowhere: its spinner must not stay.
+    setArchivedPaging("idle");
   }, [session]);
 
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
@@ -126,6 +129,8 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     if (!current() || loadId !== loadIdRef.current) return;
     // A failed read hands back the list already shown (one restored from disk, say): not loaded yet.
     if (result.data) applyChatList(getCachedChatList() ?? result.data, !result.error);
+    // A fresh list starts the archived paging over: no Retry left from a failed Show more.
+    if (result.data && !result.error) setArchivedPaging("idle");
     if (result.error && !background) setError(true);
     // The latest read ends the spinner, a background one too: it can overtake the drawer's own
     // (the read after Settings dropped the list), which then returns above and leaves it on.
@@ -150,7 +155,6 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     }
   }, [account, getToken, current, applyChatList, reportFailure]);
 
-  const [archivedPaging, setArchivedPaging] = useState<"idle" | "loading" | "failed">("idle");
   /** The next page of archived chats, from the archived section's "Show more" row. */
   const loadMoreArchivedChats = useCallback(async () => {
     const token = getToken();

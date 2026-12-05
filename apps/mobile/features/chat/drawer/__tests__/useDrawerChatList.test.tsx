@@ -25,7 +25,7 @@ jest.mock("@/lib/auth/session", () => ({
   requireTokenSession: jest.fn(),
   SessionChangedError: class SessionChangedError extends Error {},
 }));
-jest.mock("@/lib/api", () => ({ api: { listChats: jest.fn(), listOlderChats: jest.fn() } }));
+jest.mock("@/lib/api", () => ({ api: { listChats: jest.fn(), listOlderChats: jest.fn(), listArchivedChats: jest.fn() } }));
 // The read after an outage needs the screen's focus (requestCensus covers it).
 /** The chat screen's focus: `mockFocus(false)` covers it (To-do, Settings), `mockFocus(true)` shows it again. */
 const mockFocusEffects = new Set<() => void | (() => void)>();
@@ -481,6 +481,42 @@ it("keeps the chats shown and warns when an older page fails", async () => {
   expect(current.hasOlderChats).toBe(true);
   expect(mockWarn).toHaveBeenCalledTimes(1);
 
+});
+
+describe("the archived section's Show more", () => {
+  const archived = { ...chat, id: "arch", title: "Archived", archived: true };
+  const withArchived = { ...initial, archived: [archived], archived_next_cursor: "after-arch" };
+
+  it("drops a failed page's Retry when a pull to refresh reads the list again", async () => {
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    (api.listArchivedChats as jest.Mock).mockRejectedValueOnce(new TypeError("Network request failed"));
+    await render(<Probe />);
+    await act(async () => {});
+    await act(async () => { await current.loadMoreArchivedChats(); });
+    expect(current.archivedPaging).toBe("failed");
+
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    await act(async () => { await current.handleRefresh(); });
+    expect(current.archivedPaging).toBe("idle");
+  });
+
+  it("leaves no spinner for the next account when the account changes while a page reads", async () => {
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    let finish!: (value: unknown) => void;
+    (api.listArchivedChats as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const view = await render(<Probe />);
+    await act(async () => {});
+    let page!: Promise<void>;
+    await act(async () => { page = current.loadMoreArchivedChats(); });
+    expect(current.archivedPaging).toBe("loading");
+
+    mockSession++;
+    mockToken = "b-token";
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    await view.rerender(<Probe />);
+    await act(async () => { finish({ items: [], next_cursor: null }); await page; });
+    expect(current.archivedPaging).toBe("idle");
+  });
 });
 
 it("keeps every chat when one is added after the list was dropped, and reads it again on the next open", async () => {

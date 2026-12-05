@@ -75,10 +75,13 @@ export function DrawerChatFlashList({
     const items: DrawerChatListItem[] = [];
     if (activeChatCount === 0 && groups.archived.length === 0) return items;
 
+    // Archived waits until every dated page is read: the next page joins the dated sections,
+    // so the list's end must be theirs, or it would load out of sight above the archived rows.
+    const datedPending = Boolean(onLoadOlderChats || groups.next_cursor);
     const sections: { key: ChatListSectionKey; chats: Chat[] }[] = [
       { key: PINNED_CHAT_SECTION, chats: groups.pinned },
       ...CHAT_DATE_SECTIONS.map((key) => ({ key, chats: groups[key] })),
-      { key: ARCHIVED_CHAT_SECTION, chats: groups.archived },
+      { key: ARCHIVED_CHAT_SECTION, chats: datedPending ? [] : groups.archived },
     ];
 
     for (const section of sections) {
@@ -96,7 +99,7 @@ export function DrawerChatFlashList({
       }
     }
     return items;
-  }, [activeChatCount, groups, onLoadMoreArchived, t]);
+  }, [activeChatCount, groups, onLoadOlderChats, onLoadMoreArchived, t]);
 
   const renderChatItem = useCallback(
     ({ item }: { item: DrawerChatListItem }) => {

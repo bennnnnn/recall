@@ -1601,7 +1601,8 @@ A consolidated list of what's intentionally **not** (or only partially) in this 
   reintroduce banned UX.
 - ✅ **Mobile consumer polish (audit 2026-09)** — generic `StateView` errors use
   an alert icon (cloud-offline only for real connectivity); usage on the Settings page;
-  quieter chat-header chrome; drawer profile opens Settings; Home overdue uses warning,
+  quieter chat-header chrome; the drawer's profile opens the plans page on Free and Settings
+  on Pro (2026-12-05); Home overdue uses warning,
   not danger; composer send/stop/dismiss use `Icon`. Web remains a later project.
 - ✅ **One UI kit (2026-09)** — `apps/mobile/ui/` is the single source for controls
   (catalog: `apps/mobile/ui/README.md`; dev gallery at Settings → Help & about → UI kit):
@@ -1839,7 +1840,7 @@ user is one feature that makes the help more personal, not the product's identit
 
 Notes already on `main` (not waiting on v2): Fly api/worker split ✅, attachment RAG ✅,
 chat-history RAG ✅, LiteLLM tool loop **on by default** (ordinary chat skips the pre-stream round) ✅, structured profile ✅,
-drawer FTS search ✅.
+drawer FTS search (removed 2026-12-05: users scan titles).
 
 ### Rich rendering (§4 summary)
 | Capability | Status |

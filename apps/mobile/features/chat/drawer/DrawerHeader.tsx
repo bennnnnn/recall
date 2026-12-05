@@ -5,6 +5,7 @@ import { Icon } from "@/ui/icons/Icon";
 import { tap } from "@/lib/haptics";
 import { IconSize } from "@/ui/icons/sizes";
 import type { Theme } from "@/lib/theme/colors";
+import { DYNAMIC_TYPE_MAX } from "@/lib/theme/type";
 
 import type { ConversationListStyles } from "./conversationListStyles";
 
@@ -70,7 +71,12 @@ export function DrawerHeader({
           </View>
         ) : (
           <View style={s.brandBar}>
-            <Text style={s.wordmark} accessibilityRole="header" numberOfLines={1}>
+            <Text
+              style={s.wordmark}
+              accessibilityRole="header"
+              numberOfLines={1}
+              maxFontSizeMultiplier={DYNAMIC_TYPE_MAX}
+            >
               {t("app.name")}
             </Text>
             <Pressable
