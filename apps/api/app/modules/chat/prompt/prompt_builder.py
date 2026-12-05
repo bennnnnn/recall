@@ -13,7 +13,7 @@ from app.core.config import Settings
 from app.core.readings import read_off_loop
 from app.models.orm import Chat, User
 from app.modules.attachments import service as attachments_service
-from app.modules.chat.ordinary_prompt import OrdinaryPrompt
+from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
 from app.modules.chat.practice_asked import practice_questions
 from app.modules.chat.prompt.prompt_context import PromptContextBlocks, _load_context_blocks
 from app.modules.chat.prompt.prompt_inject import append_after_history, inject_before_last_user
@@ -184,6 +184,8 @@ class PromptStats:
     ordinary: OrdinaryPrompt | None = None
     # The turn's words leave its layout open: the read may give it the ```steps card.
     steps_open: bool = False
+    # Small talk built as play (``PromptTurn.plays``): the read adds no card, links or notes.
+    plays: bool = False
 
 
 @dataclass(frozen=True)
@@ -335,8 +337,9 @@ def _assemble(
         render_rules(NEARBY_CONTRACTS, turn, table="nearby"),
     )
     if stats is not None:
-        stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules))
+        stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules), "\n\n".join(context))
         stats.steps_open = turn.steps_open
+        stats.plays = turn.plays
     messages = [
         *({"role": "system", "content": "\n\n".join(parts)} for parts in (stable, rules)),
         *history_messages(window, math_followup=math_followup),
@@ -348,15 +351,25 @@ def _assemble(
     return messages
 
 
-def _ordinary_prompt(turn: PromptTurn, rules: str) -> OrdinaryPrompt | None:
-    """The turn's rules message for ordinary chat beside ``rules``, the one built; None when
-    the turn may not take it or its words gave it no other (``prompt_format._plain``).
-    Rendered untraced: the trace names what the turn sends (``read.ordinary_prompt``)."""
+def _ordinary_prompt(turn: PromptTurn, rules: str, context: str) -> OrdinaryPrompt | None:
+    """The turn's rules message for ordinary chat beside ``rules``, the one built, and the
+    turn as play beside ``rules`` and ``context`` (``play_turn``); None when the turn may not
+    take them; its ordinary rendering is None when its words gave it a shape of its own
+    (``prompt_format._plain``). Rendered untraced: the trace names what the turn sends
+    (``read.ordinary_prompt``, ``read.play_prompt``)."""
     if not may_be_ordinary(turn):
         return None
+    played = replace(turn, play=True)
     with untraced():
         compact = "\n\n".join(render_rules(TURN_SECTIONS, replace(turn, ordinary=True)))
-    return OrdinaryPrompt(full=rules, compact=compact) if compact != rules else None
+        # A turn whose words shaped its rules ("My wife is driving me crazy" takes the
+        # disclosure pack) has no ordinary rendering, but the read may still call it play.
+        play = PlayPrompt(
+            rules="\n\n".join(render_rules(TURN_SECTIONS, played)),
+            context=context,
+            play_context="\n\n".join(render_rules(CONTEXT_SECTIONS, played)),
+        )
+    return OrdinaryPrompt(full=rules, compact=None if compact == rules else compact, play=play)
 
 
 async def _read_prompt_inputs(

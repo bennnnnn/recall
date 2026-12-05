@@ -5,7 +5,8 @@ long its provider took to start (``latency_ms``). Samples are kept per provider
 model, so aliases that run the same model share one breaker. A model is open, so
 routing and fallbacks skip it, while half or more of its recent samples are bad
 (failed, or slower than ``_SLOW_MS`` to start) and its newest one is bad too, or its
-newest one failed because the provider is out of capacity (``_OVERLOADED``). Once
+newest one failed because the provider is out of capacity (``_OPENS_ALONE``, or
+``_OPENS_ON_REPEAT`` right after another bad sample). Once
 its cool-down has passed with no new sample it is half-open: routing may pick it
 again, and a turn about to try it first claims its probe (``claim_probe``), so one
 turn at a time tries it. A success closes the breaker, a failure opens it for
@@ -38,11 +39,15 @@ _SAMPLE_TTL_SECONDS = 86_400
 # A provider this slow to start answering counts against its model.
 _SLOW_MS = 30_000
 _BAD_RATE = 0.5
-# Failures that say the provider is out of capacity: rate-limited upstream, or no
-# reply before the first-reply cap. They come in bursts that last minutes, so one
-# opens the breaker by itself and the next turns go straight to a fallback instead
-# of each paying for the failed try first.
-_OVERLOADED = frozenset({"rate_limit", "cap"})
+# Failures that say the provider is out of capacity. A rate limit upstream comes in
+# bursts that last minutes, so one opens the breaker by itself and the next turns go
+# straight to a fallback instead of each paying for the failed try first. No reply
+# before the first-reply cap opens it only right after another bad sample: one slow
+# first word of HY4 Flash (1 of 166 of its turns in the dev log, 2026-12-05) sent every
+# everyday turn to the fallback for about a minute, while the turn that hit the cap had
+# already fallen back on its own.
+_OPENS_ALONE = frozenset({"rate_limit"})
+_OPENS_ON_REPEAT = frozenset({"cap"})
 
 
 @dataclass(frozen=True)
@@ -147,7 +152,8 @@ def _snapshot(raw: Iterable[Any]) -> ModelHealthSnapshot:
         return _NO_SAMPLES
     bad = [not ok or ms >= _SLOW_MS for ok, ms, _at, _cause in samples]
     latencies = sorted(ms for ok, ms, _at, _cause in samples if ok)
-    overloaded = samples[-1][3] in _OVERLOADED
+    newest = samples[-1][3]
+    overloaded = newest in _OPENS_ALONE or (newest in _OPENS_ON_REPEAT and bad[-2:] == [True] * 2)
     return ModelHealthSnapshot(
         # A model that just answered is closed, whatever came before.
         healthy=not (bad[-1] and (overloaded or sum(bad) / len(bad) >= _BAD_RATE)),
