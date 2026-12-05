@@ -547,7 +547,7 @@
   "permissions.location_title": "Location access needed",
   "permissions.microphone_body": "Allow microphone access in Settings to talk to Recall.",
   "permissions.microphone_title": "Microphone access needed",
-  "permissions.notifications_ask_body": "Recall uses notifications for your to-do reminders and, now and then, to say an answer is ready or to suggest picking up a chat. You can turn each off in Settings. Your phone will ask you next.",
+  "permissions.notifications_ask_body": "Recall uses notifications for your to-do reminders, a reminder before a free trial ends and, now and then, to say an answer is ready or to suggest picking up a chat. You can turn each off in Settings. Your phone will ask you next.",
   "permissions.notifications_ask_continue": "Continue",
   "permissions.notifications_ask_title": "Turn on notifications?",
   "permissions.notifications_body": "Turn on notifications for Recall in Settings so reminders can alert you.",
