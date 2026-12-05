@@ -39,7 +39,6 @@ from app.modules.chat.transport.stream_events import (
     build_pong_event,
     build_reasoning_event,
     build_status_event,
-    error_payload_for_exception,
     rate_limited_payload,
     restarting_payload,
     turn_error_payload,
@@ -74,13 +73,15 @@ async def _ws_rate_limit(redis: Redis, user_id: UUID) -> bool:
     return await chat_rate_limit.allow_chat_message(redis, user_id)
 
 
-async def _close_while_down(websocket: WebSocket, frame: dict[str, Any]) -> None:
-    """Redis is down: send ``frame`` (code ``unavailable``), then close 1013 Try Again Later.
+async def _close_while_down(websocket: WebSocket, exc: RedisUnavailableError) -> None:
+    """Redis is down: say so (code ``unavailable``), then close 1013 Try Again Later.
 
     The socket's 503. A limit that could not count said "Too many requests" (a limit's
     words) or refused the handshake (1008), and the outage looked like the user's doing.
+    Each outage here comes before a turn takes a frame, at connect or at a frame's limit:
+    no message is saved, and the phone offers the send again (Retry).
     """
-    await safe_send_json(websocket, frame)
+    await safe_send_json(websocket, turn_error_payload(exc, user_message_saved=False))
     await close_quietly(websocket, _WS_TRY_AGAIN_LATER_CLOSE_CODE)
 
 
@@ -324,7 +325,7 @@ async def _authenticate(
         await websocket.close()
         return None
     except RedisUnavailableError as exc:
-        await _close_while_down(websocket, error_payload_for_exception(exc))
+        await _close_while_down(websocket, exc)
         return None
     except (AuthenticationError, json.JSONDecodeError, KeyError, TypeError, AttributeError):
         await safe_send_json(websocket, socket_error_payload("unauthorized"))
@@ -347,7 +348,7 @@ async def chat_websocket(
         # Accepted only to say why: a handshake refused before accept reaches the
         # client as a bare failure, with no frame and no close code.
         await websocket.accept()
-        await _close_while_down(websocket, error_payload_for_exception(exc))
+        await _close_while_down(websocket, exc)
         return
     if not handshake_allowed:
         await websocket.close(code=1008)
@@ -362,7 +363,7 @@ async def chat_websocket(
     try:
         allowed = await _ws_connect_rate_limit(redis, user_id)
     except RedisUnavailableError as exc:
-        await _close_while_down(websocket, error_payload_for_exception(exc))
+        await _close_while_down(websocket, exc)
         return
     if not allowed:
         await websocket.send_json(socket_error_payload("rate_limited"))
@@ -477,7 +478,7 @@ async def _dispatch(conn: _ChatSocket, payload: dict[str, Any]) -> bool:
         allowed = await _ws_rate_limit(conn.redis, conn.user_id)
     except RedisUnavailableError as exc:
         # The frame was not taken: the phone offers it again (Retry) once Redis is back.
-        await _close_while_down(websocket, turn_error_payload(exc, user_message_saved=False))
+        await _close_while_down(websocket, exc)
         return False
     except AuthenticationError:
         await safe_send_json(websocket, socket_error_payload("unauthorized"))

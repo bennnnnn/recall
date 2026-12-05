@@ -37,6 +37,7 @@ async function failedRow(
   error: Error,
   t: Translate = (key) => key,
   reference?: { localUri: string; contentType: string; fileName: string; kind: "image" },
+  onDayRefused?: () => void,
 ): Promise<Message | undefined> {
   (api.generateImage as jest.Mock).mockRejectedValueOnce(error);
   const updates: React.SetStateAction<Message[]>[] = [];
@@ -48,6 +49,7 @@ async function failedRow(
     isPaid,
     isOffline: false,
     onOpenUpgrade: jest.fn(),
+    onDayRefused,
     onScrollToLatest: jest.fn(),
     newMessageCountRef: { current: 0 },
     t,
@@ -114,6 +116,33 @@ it("words a provider failure in the phone's language", async () => {
   const failed = fixture.image_upstream_failed;
   const row = await failedRow(false, refusal(failed.status, failed.detail.code, failed.detail.message));
   expect(row).toMatchObject({ image_gen_error: "chat.image_gen_failed", image_gen_refused: undefined });
+});
+
+// Audit 2026-12-04: pictures switched off on the server, or a request it could not use (its
+// reference photos), showed the English ("Not available") with a Retry that failed again.
+it.each(["image_not_available", "image_invalid"] as const)("words %s in the phone's language, with no Retry", async (name) => {
+  const refused = fixture[name];
+  const row = await failedRow(true, refusal(refused.status, refused.detail.code, refused.detail.message));
+  expect(row).toMatchObject({ image_gen_error: "chat.image_gen_failed", image_gen_refused: true });
+});
+
+// Audit 2026-12-04: a picture refused at the account's own day's ceiling left Send on, and each
+// send after it was refused again. The day is marked as a send refused there marks it.
+it.each([true, false])("marks the day used up on a picture refused at the account's ceiling (paid %p)", async (isPaid) => {
+  const onDayRefused = jest.fn();
+  const row = await failedRow(isPaid, refusal(429, "user_spend_cap", "Daily usage limit reached."), undefined, undefined, onDayRefused);
+  expect(onDayRefused).toHaveBeenCalledTimes(1);
+  expect(row).toMatchObject({ image_gen_error: "chat.user_spend_cap", image_gen_refused: true });
+});
+
+it.each([
+  ["the picture's own cap", refusal(429, "daily_limit", "Image limit.")],
+  ["Recall's day", refusal(429, "spend_cap", "Paused.")],
+  ["a provider failure", refusal(502, "upstream_failed", "Could not generate image")],
+])("leaves Send alone after %s", async (_label, error) => {
+  const onDayRefused = jest.fn();
+  await failedRow(false, error, undefined, undefined, onDayRefused);
+  expect(onDayRefused).not.toHaveBeenCalled();
 });
 
 // No answer from Recall, or a reference photo the phone could not upload: the card showed the

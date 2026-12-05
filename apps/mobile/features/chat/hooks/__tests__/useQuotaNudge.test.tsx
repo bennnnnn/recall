@@ -198,6 +198,26 @@ describe("out of messages for today", () => {
     expect(view.result.current.label).not.toContain("quota_nudge_messages");
   });
 
+  // A picture's card refused for the account's own ceiling left Send on: each send after it
+  // was refused again. It marks the day as a send refused there does, with the same count.
+  it.each([false, true])("turns Send off for a refusal said outside the chat's error (paid %p)", async (isPaid) => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const marked = await setup(isPaid);
+    const refused = await renderHook(
+      ({ out }: { out: boolean }) =>
+        useQuotaNudge({ isPaid, chatError: out ? { kind: "notice", outOfMessages: true } : null }),
+      { initialProps: { out: false } },
+    );
+    await act(async () => {});
+    mockRefreshUser.mockClear();
+    await act(async () => { marked.result.current.markRefusedDay(); });
+    await act(async () => { refused.rerender({ out: true }); });
+    expect(marked.result.current.outOfMessages).toBe(true);
+    expect(mockRefreshUser).toHaveBeenCalledTimes(2);
+    expect(marked.result.current.label).toBe(refused.result.current.label);
+    expect(marked.result.current.show).toBe(true);
+  });
+
   it("spends the count on Free's own refusal for its messages", async () => {
     fetchUsage.mockResolvedValue(messages(4));
     const view = await renderHook(
