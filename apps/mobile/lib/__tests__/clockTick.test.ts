@@ -1,4 +1,29 @@
+import type { AppStateStatus } from "react-native";
+
 import { subscribeClockTick } from "@/lib/datetime/clockTick";
+
+const mockApp: { state: AppStateStatus; listeners: Set<(state: AppStateStatus) => void> } = {
+  state: "active",
+  listeners: new Set(),
+};
+jest.mock("react-native", () => ({
+  AppState: {
+    get currentState() {
+      return mockApp.state;
+    },
+  },
+}));
+jest.mock("@/lib/foregroundRefresh", () => ({
+  onAppStateChange: (listener: (state: AppStateStatus) => void) => {
+    mockApp.listeners.add(listener);
+    return () => mockApp.listeners.delete(listener);
+  },
+}));
+
+function appBecomes(state: AppStateStatus): void {
+  mockApp.state = state;
+  mockApp.listeners.forEach((listener) => listener(state));
+}
 
 describe("clockTick", () => {
   let unsubscribers: Array<() => void>;
@@ -6,6 +31,7 @@ describe("clockTick", () => {
   beforeEach(() => {
     jest.useFakeTimers();
     unsubscribers = [];
+    mockApp.state = "active";
   });
 
   afterEach(() => {
@@ -90,5 +116,59 @@ describe("clockTick", () => {
 
     jest.advanceTimersByTime(1000);
     expect(listener2).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops ticking while the app is in the background and ticks at once on return", () => {
+    const listener = jest.fn();
+    subscribe(listener);
+
+    appBecomes("background");
+    expect(jest.getTimerCount()).toBe(0);
+    jest.advanceTimersByTime(5000);
+    expect(listener).not.toHaveBeenCalled();
+
+    appBecomes("active");
+    // The right time shows at once, not a second later.
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(1);
+    jest.advanceTimersByTime(2000);
+    expect(listener).toHaveBeenCalledTimes(3);
+  });
+
+  it("ticks on while iOS covers the app (Control Centre, a system prompt): it is still on screen", () => {
+    const listener = jest.fn();
+    subscribe(listener);
+    appBecomes("inactive");
+    jest.advanceTimersByTime(2000);
+    expect(listener).toHaveBeenCalledTimes(2);
+    appBecomes("active");
+    expect(listener).toHaveBeenCalledTimes(2);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it("does not start ticking for a clock mounted while the app is away, until it returns", () => {
+    mockApp.state = "background";
+    const listener = jest.fn();
+    subscribe(listener);
+    expect(jest.getTimerCount()).toBe(0);
+
+    appBecomes("active");
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it("an active report while ticking adds no tick and no second timer", () => {
+    const listener = jest.fn();
+    subscribe(listener);
+    appBecomes("active");
+    expect(listener).not.toHaveBeenCalled();
+    expect(jest.getTimerCount()).toBe(1);
+  });
+
+  it("stops following the app once the last clock goes", () => {
+    const unsubscribe = subscribe(jest.fn());
+    expect(mockApp.listeners.size).toBe(1);
+    unsubscribe();
+    expect(mockApp.listeners.size).toBe(0);
   });
 });

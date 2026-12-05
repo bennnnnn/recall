@@ -1,7 +1,9 @@
 import { createRef, type ReactNode } from "react";
 import { act, fireEvent, render } from "@testing-library/react-native";
 
+import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { TodoEditorSheet, type TodoEditorHandle } from "@/features/todos/components/TodoEditorSheet";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 jest.mock("@/lib/i18n", () => ({
   __esModule: true,
@@ -37,6 +39,48 @@ jest.mock("@/ui/overlay/Sheet", () => {
 });
 
 describe("TodoEditorSheet", () => {
+  it("leaves on Android Back with one listener however much is typed, and saves what changed", async () => {
+    const back = fakeAndroidBack();
+    const onSave = jest.fn();
+    const ui = await render(
+      <TodoEditorSheet visible saving={false} todos={[]} onClose={jest.fn()} onSave={onSave} />,
+    );
+    await fireEvent.changeText(ui.getByPlaceholderText("todos.todo_placeholder"), "Buy");
+    await fireEvent.changeText(ui.getByPlaceholderText("todos.todo_placeholder"), "Buy milk");
+    expect(back.listening()).toBe(1);
+    await act(async () => {
+      expect(back.press()).toBe(true);
+    });
+    expect(onSave).toHaveBeenCalledWith("Buy milk", null, null, "General", []);
+    jest.restoreAllMocks();
+  });
+
+  it("keeps its Back listener where it was added while typing, so a later one answers Back first", async () => {
+    const back = fakeAndroidBack();
+    const onSave = jest.fn();
+    const laterBack = jest.fn();
+    /** Something opened over the editor after it, as a picker or the drawer is. */
+    function Later({ open }: { open: boolean }) {
+      useAndroidBack(open, laterBack);
+      return null;
+    }
+    const page = (later: boolean) => (
+      <>
+        <TodoEditorSheet visible saving={false} todos={[]} onClose={jest.fn()} onSave={onSave} />
+        <Later open={later} />
+      </>
+    );
+    const ui = await render(page(false));
+    await ui.rerender(page(true));
+    await fireEvent.changeText(ui.getByPlaceholderText("todos.todo_placeholder"), "Buy milk");
+    await act(async () => {
+      expect(back.press()).toBe(true);
+    });
+    expect(laterBack).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
+  });
+
   it("picks one repeat type from a popup list, from the page's Repeat line", async () => {
     const { getByLabelText, queryByLabelText } = await render(
       <TodoEditorSheet

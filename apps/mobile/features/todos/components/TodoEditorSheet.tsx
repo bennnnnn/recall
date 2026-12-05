@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useState } from "react";
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { TodoCategoryField , TodoCategoryPicker } from "@/features/todos/components/TodoCategoryField";
@@ -23,6 +23,7 @@ import { useTheme } from "@/lib/theme/colors";
 import { Type } from "@/lib/theme/type";
 import { Icon } from "@/ui/icons/Icon";
 import { IconSize } from "@/ui/icons/sizes";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 type TodoEditorDraft = {
   content: string;
@@ -142,14 +143,7 @@ export const TodoEditorSheet = forwardRef<
 
   useImperativeHandle(ref, () => ({ leave, pending }), [leave, pending]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      leave();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, leave]);
+  useAndroidBack(visible, leave);
 
   const addSubtask = () => {
     if (subtasks.length >= MAX_SUBTASKS) return;
@@ -178,7 +172,7 @@ export const TodoEditorSheet = forwardRef<
           <TextInput
             style={s.reviewTitle}
             placeholder={t("todos.todo_placeholder")}
-            placeholderTextColor={C.textTertiary}
+            placeholderTextColor={C.placeholder}
             value={text}
             onChangeText={setText}
             returnKeyType="done"

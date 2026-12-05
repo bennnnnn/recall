@@ -48,7 +48,7 @@ export function SearchField({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={theme.textDisabled}
+        placeholderTextColor={theme.placeholder}
         autoCapitalize="none"
         autoCorrect={false}
         spellCheck={false}

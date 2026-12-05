@@ -263,7 +263,7 @@ function SeriesRow({
             accessibilityLabel={t("rich.graph_expr_a11y")}
             testID={inputId}
             placeholder={t("rich.graph_expr_placeholder")}
-            placeholderTextColor={theme.textSecondary}
+            placeholderTextColor={theme.placeholder}
             style={[styles.input, row.invalid && styles.inputInvalid, !row.visible && styles.dim]}
           />
         )}

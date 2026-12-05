@@ -221,6 +221,60 @@ describe("Sentry's attribute names (lib/sentryAttributes.js)", () => {
   });
 });
 
+describe("@sentry/react's web router instrumentation", () => {
+  const sentryReact = () => sentryPackages().find((pkg) => pkg.name === "react")!;
+  const from = "/app/node_modules/@sentry/react/build/esm/index.js";
+  const ROUTER_REEXPORT = /export\s*\{([^}]*)\}\s*from\s*'(\.\/(?:reactrouter[\w.]*|tanstackrouter)\.js)'/g;
+
+  /** The router modules @sentry/react's index re-exports, and the names it takes from them. */
+  function routerExports(): { modules: string[]; names: string[] } {
+    const index = fs.readFileSync(join(sentryReact().dir, "build", "esm", "index.js"), "utf8");
+    const found = [...index.matchAll(ROUTER_REEXPORT)];
+    return {
+      modules: found.map(([, , module]) => module),
+      names: found.flatMap(([, list]) => list.split(",").map((name) => name.trim()).filter(Boolean)),
+    };
+  }
+
+  it("is left out of every bundle, and nothing else of @sentry/react is", () => {
+    const { modules } = routerExports();
+    expect(modules.length).toBeGreaterThanOrEqual(6);
+    for (const module of modules) {
+      expect(resolve(module, { from })).toEqual(EMPTY);
+      expect(resolve(module, { from, platform: "android", dev: true })).toEqual(EMPTY);
+    }
+    for (const kept of ["./profiler.js", "./errorboundary.js", "./sdk.js"]) {
+      expect(resolve(kept, { from })).toEqual({ type: "sourceFile", filePath: kept });
+    }
+    // The same file names anywhere else resolve as before.
+    const elsewhere = "/app/node_modules/@sentry/react-native/dist/js/index.js";
+    expect(resolve("./reactrouter.js", { from: elsewhere })).toEqual({ type: "sourceFile", filePath: "./reactrouter.js" });
+  });
+
+  it("exports nothing another Sentry package or the app reads", () => {
+    const { names } = routerExports();
+    expect(names.length).toBeGreaterThan(10);
+    const readers = sentryPackages()
+      .filter((pkg) => pkg.name !== "react" && fs.existsSync(pkg.dir))
+      .flatMap((pkg) => scripts(pkg.dir));
+    const appFiles: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (entry.name !== "node_modules" && entry.name !== "__tests__") walk(path);
+        } else if (/\.(?:tsx?|js)$/.test(entry.name)) appFiles.push(path);
+      }
+    };
+    ["app", "components", "contexts", "features", "hooks", "lib", "ui"].forEach((dir) => walk(join(APP, dir)));
+    const used = [...readers, ...appFiles].flatMap((file) => {
+      const text = fs.readFileSync(file, "utf8");
+      return names.filter((name) => new RegExp(`\\b${name}\\b`).test(text)).map((name) => `${name} in ${file}`);
+    });
+    expect(used).toEqual([]);
+  });
+});
+
 type CustomerInfo = { entitlements: { active: Record<string, { productIdentifier: string }> } };
 
 const FREE: CustomerInfo = { entitlements: { active: {} } };

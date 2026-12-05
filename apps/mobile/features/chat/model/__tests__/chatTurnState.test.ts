@@ -70,10 +70,24 @@ describe("frames", () => {
     ]);
     expect(run.state.draft).toEqual({
       content: "so far", search_sources: sources, status: "searching", statusDetail: "weather", statusStartedAt: NOW,
+      phases: ["searching"],
     });
     const blank = play(run.state, [frame({ type: "status", phase: "thinking", detail: "" }), frame({ type: "status" })]);
     expect(blank.state.draft).toMatchObject({ status: "thinking", statusDetail: undefined });
     expect(cues(blank.commands)).toEqual(["activity", "activity"]);
+  });
+
+  it("keeps every step of the turn on the draft, after a later step or the first token replaced it", () => {
+    // The store publishes once a frame: a maths step the composing one replaced in the same
+    // frame still tells the chat the reply may draw a figure (useWarmRenderers).
+    const run = play(streaming({ draft: { content: "", status: "preparing", phases: ["preparing"] } }), [
+      frame({ type: "start" }),
+      frame({ type: "status", phase: "calculating" }),
+      frame({ type: "status", phase: "composing" }),
+      frame({ type: "status", phase: "calculating" }),
+      frame({ type: "token", content: "x = 2" }),
+    ]);
+    expect(run.state.draft).toMatchObject({ status: undefined, phases: ["preparing", "calculating", "composing"] });
   });
 
   it("a composing status that says the reply takes no emoji holds for the turn's draft", () => {

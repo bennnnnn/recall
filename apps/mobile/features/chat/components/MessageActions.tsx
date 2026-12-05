@@ -26,7 +26,7 @@ import { IconSize } from "@/ui/icons/sizes";
 import { useCopyText } from "@/ui/share/useCopyText";
 
 /** Each action's touch target (the platform minimum). */
-const ACTION_SIZE = 44;
+const ACTION_SIZE = Space.minTouch;
 
 type Feedback = "up" | "down" | null;
 
