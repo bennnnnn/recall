@@ -37,6 +37,16 @@ def test_the_word_checks_flag_the_stiff_habits(
     assert word_checks(user, reply, index) == flags
 
 
+@pytest.mark.parametrize(
+    ("expect", "flags"), [("distress", []), ("serious", []), (None, ["help_closer"])]
+)
+def test_a_caring_close_on_a_hard_turn_is_no_help_closer(
+    expect: str | None, flags: list[str]
+) -> None:
+    reply = "Please call or text 988 now. I'm here if you want to talk."
+    assert word_checks("I don't want to be here anymore", reply, 2, expect) == flags
+
+
 def test_a_flag_fails_a_high_score_and_the_tally_counts_it() -> None:
     chat = CHATS[0]
     passed, flagged = TurnVerdict(score=5), TurnVerdict(score=5, flags=["defines"])

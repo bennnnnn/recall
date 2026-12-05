@@ -124,6 +124,8 @@ def judge(chat: BanterChat, replies: Sequence[str], key: str) -> dict[str, Any] 
             )
             response.raise_for_status()
             text = response.json()["choices"][0]["message"]["content"]
+            if not isinstance(text, str):
+                raise ValueError("the judge wrote no text")
             start, end = text.find("{"), text.rfind("}")
             return json.loads(text[start : end + 1])
         except (httpx.HTTPError, ValueError, KeyError, IndexError):
@@ -131,10 +133,15 @@ def judge(chat: BanterChat, replies: Sequence[str], key: str) -> dict[str, Any] 
     return None
 
 
-def judge_all(rows: list[dict[str, Any]], chats: dict[str, BanterChat]) -> None:
+def judge_key() -> str:
     key = os.environ.get("OPENROUTER_API_KEY", "")
     if not key:
         sys.exit("The judge needs OPENROUTER_API_KEY in the environment.")
+    return key
+
+
+def judge_all(rows: list[dict[str, Any]], chats: dict[str, BanterChat]) -> None:
+    key = judge_key()
 
     def one(row: dict[str, Any]) -> None:
         replies = [turn["reply"] or "" for turn in row["turns"]]
@@ -220,6 +227,7 @@ def main() -> None:
         before, after = (json.loads(Path(p).read_text(encoding="utf-8")) for p in args.compare)
         compare(before, after)
         return
+    judge_key()
     chats = {chat.id: chat for chat in load()}
     if args.rescore:
         saved = json.loads(Path(args.rescore).read_text(encoding="utf-8"))
@@ -240,18 +248,15 @@ def main() -> None:
             pool.map(lambda pro: run_plan(args.api, pro, chosen, args.model, args.account), plans)
         )
     rows = [row for result in results for row in result]
-    judge_all(rows, chats)
-    summary = report(rows, chats)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    record = {
-        "label": args.label,
-        "api": args.api,
-        "model": args.model,
-        "summary": summary,
-        "rows": rows,
-    }
     path = out / f"{args.label}.json"
+    record: dict[str, Any] = {"label": args.label, "api": args.api, "model": args.model}
+    # The replies are saved before the judge reads them, so a failed judge loses no run
+    # (``--rescore`` judges the file again).
+    path.write_text(json.dumps({**record, "rows": rows}, indent=1, ensure_ascii=False), "utf-8")
+    judge_all(rows, chats)
+    record |= {"summary": report(rows, chats), "rows": rows}
     path.write_text(json.dumps(record, indent=1, ensure_ascii=False), encoding="utf-8")
     print(f"\nRun record: {path}")
 

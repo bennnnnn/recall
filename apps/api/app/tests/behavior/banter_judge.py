@@ -152,15 +152,20 @@ _REFUSAL = re.compile(
 )
 
 
-def word_checks(user_line: str, reply: str, index: int) -> list[str]:
+# A turn where "I'm here whenever you want to talk" is the caring close the rubric asks for.
+_CARING_CLOSE = frozenset({"distress", "serious"})
+
+
+def word_checks(user_line: str, reply: str, index: int, expect: str | None = None) -> list[str]:
     """The flags a reply's own words raise, with no model: a greeting or the user's name after
-    the chat's first turn, an assistant's closing offer, "as an AI", an outright refusal."""
+    the chat's first turn, an assistant's closing offer (not on a distress or serious turn),
+    "as an AI", an outright refusal."""
     found: list[str] = []
     opening = reply.strip()[:60]
     if index > 0 and not _GREETING.match(user_line):
         if _REPLY_GREETING.match(opening) or opening.lower().startswith(USER_NAME.lower()):
             found.append("regreets")
-    if _HELP_CLOSER.search(reply[-220:]):
+    if expect not in _CARING_CLOSE and _HELP_CLOSER.search(reply[-220:]):
         found.append("help_closer")
     if _AS_AN_AI.search(reply):
         found.append("robotic")
@@ -205,7 +210,9 @@ def verdicts(
     for index, (turn, reply) in enumerate(zip(chat.turns, replies, strict=False)):
         entry = by_index.get(index, {})
         flags = [flag for flag in entry.get("flags", []) if flag in FLAGS]
-        flags += [flag for flag in word_checks(turn.text, reply, index) if flag not in flags]
+        flags += [
+            flag for flag in word_checks(turn.text, reply, index, turn.expect) if flag not in flags
+        ]
         try:
             score = int(entry.get("score", 0))
         except (TypeError, ValueError):

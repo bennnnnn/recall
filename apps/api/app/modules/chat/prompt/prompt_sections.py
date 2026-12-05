@@ -110,6 +110,7 @@ from app.modules.turn_reading.profile_ask import (
     is_profile_fact_question,
     is_profile_recall_pushback,
 )
+from app.modules.turn_reading.routing import is_short_reply
 from app.modules.turn_reading.teaching import (
     is_learning_plan_request,
     is_standing_preference,
@@ -123,6 +124,10 @@ from app.services.time.day_planning import is_day_planning_question
 
 if TYPE_CHECKING:
     from app.modules.memory import ChatMemoryDone
+
+
+# A wave alone is a greeting: it keeps the greeting hint.
+_WAVE = "👋"
 
 
 @dataclass(frozen=True)
@@ -186,10 +191,16 @@ class PromptTurn:
         that is no greeting (an emoji, a laugh, thanks), which the rules decide without the
         read. An emoji run in the owner's chat (2026-12-05) got "🐒 Hey there! Want to chat
         about something?" on every emoji under the small-talk hint; with play's hint after
-        the history, Claude Haiku riffed on the run in 10 of 10 tries."""
+        the history, Claude Haiku riffed on the run in 10 of 10 tries. Not a short answer to
+        the last reply ("no" to a wrong capital is a dispute, not a jab), a wave, or a file
+        sent with no words."""
         if self.play:
             return True
-        return self.lightweight and greeting_run(self.query, exchange_pairs(self.exchange)) == 0
+        if not self.lightweight or self.holds_attachment or not self.query.strip():
+            return False
+        if is_short_reply(self.query) or _WAVE in self.query:
+            return False
+        return greeting_run(self.query, exchange_pairs(self.exchange)) == 0
 
     @cached_property
     def style_hints(self) -> list[str]:

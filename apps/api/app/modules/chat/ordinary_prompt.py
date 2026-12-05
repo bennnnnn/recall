@@ -63,22 +63,17 @@ class OrdinaryPrompt:
         return _swapped(messages, self.full, self.compact)
 
     def apply_play(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
-        """``messages`` with play's rules in place of the full ones, and play's context in
-        place of the context as built (without the scan layout when something changed it
-        since); None with no play rendering or no full rules as built."""
+        """``messages`` with play's rules in place of the full ones and play's context in
+        place of the context as built; None with no play rendering, or when either message
+        changed since it was built (the caller keeps the ordinary rules then)."""
         if self.play is None:
             return None
         swapped = _swapped(messages, self.full, self.play.rules)
-        if swapped is None:
-            return None
-        if self.play.context == self.play.play_context:
-            return swapped
-        with_context = _swapped(swapped, self.play.context, self.play.play_context)
-        if with_context is not None:
-            return with_context
-        from app.modules.chat.message_notes import without_reader_note
-
-        return without_reader_note(swapped)
+        return (
+            None
+            if swapped is None
+            else _swapped(swapped, self.play.context, self.play.play_context)
+        )
 
 
 def _swapped(

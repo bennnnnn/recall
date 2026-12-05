@@ -52,15 +52,13 @@ def test_play_takes_the_place_of_the_rules_and_the_context() -> None:
     ]
 
 
-def test_a_context_changed_since_keeps_it_without_the_scan_layout() -> None:
+def test_a_context_changed_since_plays_nothing() -> None:
+    """Half a play prompt (its rules without its hint) would lose the layout rules and gain
+    nothing: the turn keeps the ordinary rules (review of #2859)."""
     swap = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
     messages = _messages()
     messages[4] = {"role": "system", "content": f"a photo note\n\n{READER_NOTE}"}
-    played = swap.apply_play(messages)
-    assert played is not None
-    assert played[1]["content"] == "play rules"
-    assert READER_NOTE not in played[4]["content"]
-    assert "a photo note" in played[4]["content"]
+    assert swap.apply_play(messages) is None
 
 
 def test_no_play_rendering_or_changed_rules_play_nothing() -> None:
@@ -124,6 +122,18 @@ async def test_a_play_read_sends_plays_prompt() -> None:
     assert "read.ordinary_prompt" not in trace.prompt_rules
 
 
+@pytest.mark.parametrize("play", [True, False])
+@pytest.mark.asyncio
+async def test_play_takes_no_steps_card_name_links_or_explain_note(play: bool) -> None:
+    """ "Prove it" after a dare, read as one procedure that names things and asks what the last
+    reply meant, is still a dare: play's prompt adds none of the three (review of #2859)."""
+    trace = begin_turn_trace("new")
+    ctx = _ctx(_read(play=play, steps=True, names=True, follow="explain"))
+    await decide_from_the_read(ctx, _SETTINGS)
+    added = {"read.steps", "read.names", "read.follow_explain"} & set(trace.prompt_rules)
+    assert (added == set()) is play
+
+
 @pytest.mark.parametrize(
     ("read", "rules"),
     [
@@ -161,8 +171,18 @@ async def test_the_built_prompt_holds_plays_rendering() -> None:
         # The owner's emoji run (2026-12-05): small talk that is no greeting is play.
         ([["user", "🐐"], ["assistant", "GOAT energy."], ["user", "🐂"]], True),
         ([["user", "lol"]], True),
-        # A greeting keeps the greeting hint.
+        # A greeting keeps the greeting hint, a wave included.
         ([["user", "good morning!"]], False),
+        ([["user", "👋"]], False),
+        # "no" to a wrong fact disputes it: it keeps the rule that checks the claim (review).
+        (
+            [
+                ["user", "What's the capital of Australia?"],
+                ["assistant", "The capital of Australia is Sydney."],
+                ["user", "no"],
+            ],
+            False,
+        ),
     ],
 )
 @pytest.mark.asyncio
