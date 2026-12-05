@@ -56,7 +56,10 @@ export function awaitedReplyOf(messages: readonly Message[], now: number): strin
   const newest = messages.at(-1);
   if (!newest || newest.role !== "user" || !SERVER_ID.test(newest.id)) return null;
   const sentAt = Date.parse(newest.created_at);
-  if (!Number.isFinite(sentAt) || now - sentAt > OPENED_TURN_RECENT_MS) return null;
+  // Ages on the phone's clock against the server's: one far behind counted every question of
+  // the last hour as recent (review of #2838), so a row from that far ahead is not.
+  const age = now - sentAt;
+  if (!Number.isFinite(sentAt) || age > OPENED_TURN_RECENT_MS || age < -OPENED_TURN_RECENT_MS) return null;
   return newest.id;
 }
 

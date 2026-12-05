@@ -133,7 +133,9 @@ export function useChatRouteLoader({
   const { resetPaging, hasMoreNewer } = paging;
   // A chat left mid-reply and opened again: the reply may still be coming (useOpenedTurnFollow).
   const noteOpenedRead = useOpenedTurnFollow({
-    chatId, messages, busy: chatLoading || streaming || imageGenerating || hasMoreNewer, follow: followOpenedTurn,
+    // A search hit's window is on its way while its message is named (review of #2838).
+    chatId, messages, busy: chatLoading || streaming || imageGenerating || hasMoreNewer || Boolean(routeHighlightMessage),
+    follow: followOpenedTurn,
   });
   const notePageRead = useCallback((readChatId: string, fetchedAt?: number) => {
     notePageSynced(readChatId, fetchedAt);

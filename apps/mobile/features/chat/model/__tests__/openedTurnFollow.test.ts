@@ -55,6 +55,8 @@ describe("awaitedReplyOf", () => {
     ["a bubble this view painted (no server id)", [...earlier, msg("local-1", "user")]],
     ["a question older than the window", [...earlier, msg(id(3), "user", at(OPENED_TURN_RECENT_MS + 1))]],
     ["a row with no readable time", [...earlier, msg(id(3), "user", "t")]],
+    // Review of #2838: a phone clock far behind the server's read every recent hour as now.
+    ["a row from far ahead of the phone's clock", [...earlier, msg(id(3), "user", at(-(OPENED_TURN_RECENT_MS + 1)))]],
   ])("names nothing for %s", (_label, page) => {
     expect(awaitedReplyOf(page, NOW)).toBeNull();
   });
@@ -128,6 +130,32 @@ describe("follow_opened_turn", () => {
     const reopened = play(ended.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }, { type: "view_changed", chatId: "chat-1", session: 0 }, followOpened], [...earlier, question]);
     expect(reopened.of("follow_dropped_turn")).toEqual([]);
     expect(reopened.state.phase).toBe("idle");
+  });
+
+  // Review of #2838, round 2.
+  it("follows again after a regenerate in that chat", () => {
+    const ended = play(idle({ phase: "streaming" }), [{ type: "stop" }], [...earlier, question]);
+    const regenerated = play(ended.state, [{ type: "regenerate_ui", messages: [...earlier, question] }], [...earlier, question]);
+    expect(regenerated.state.unanswered.has("chat-1")).toBe(false);
+  });
+
+  it("a late answer of a follow Stop ended leaves the next send's turn alone", () => {
+    const followed = play(idle(), [followOpened], [...earlier, question]);
+    const [follow] = followed.of("follow_dropped_turn");
+    const next = play(followed.state, [{ type: "stop" }, { type: "send", content: "again", clientMessageId: "c-3" }], followed.messages);
+    expect(next.state.phase).not.toBe("idle");
+    const late = play(next.state, [{ type: "dropped_turn", follow: follow.follow, result: { state: "saved", page: null } }], next.messages);
+    expect(late.state.phase).toBe(next.state.phase);
+    expect(late.messages).toEqual(next.messages);
+  });
+
+  it("a real turn's Stop after a settled follow cancels it on the server", () => {
+    const followed = play(idle(), [followOpened], [...earlier, question]);
+    const [follow] = followed.of("follow_dropped_turn");
+    const page = [...earlier, question, msg(id(4), "assistant")];
+    const landed = play(followed.state, [{ type: "dropped_turn", follow: follow.follow, result: { state: "answered", page } }], followed.messages);
+    const stopped = play(landed.state, [{ type: "send", content: "next", clientMessageId: "c-4" }, { type: "stop" }], landed.messages);
+    expect(stopped.of("cancel_socket")).toHaveLength(1);
   });
 
   it("follows again after this view's next send in that chat", () => {

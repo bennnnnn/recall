@@ -90,6 +90,8 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
 
 function onRegenerateUi(s: ChatTurnState, out: Out, current: Message[]): void {
   s.attempt += 1;
+  // A new reply is asked for: left mid-way, it may be followed again (review of #2838).
+  clearUnanswered(s);
   s.pending = null;
   s.ttftTurnId = null;
   out.push({ type: "clear_ttft" });
@@ -400,8 +402,8 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
 /**
  * A page just read ends on the user's own message, sent moments ago, with no turn in this
  * view: the user left the chat mid-reply, and the server is still writing it. The typing
- * bubble shows while the chat is read again until the reply lands; a send, Stop or another
- * chat ends the wait, and polls that run out leave the thread as it was, with no error.
+ * bubble shows while the chat is read again until the reply lands; Stop or another chat
+ * ends the wait (the composer shows Stop, so no send can), and polls that run out leave the thread as it was, with no error.
  */
 function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void {
   if (s.phase !== "idle" || s.pending) return;
@@ -431,6 +433,9 @@ function endOpenedFollow(s: ChatTurnState, out: Out): void {
 /** The follow of a turn this view lost sight of has its answer: the reply, or how it ended. */
 function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "dropped_turn" }>, now: number): void {
   const { follow, result } = event;
+  // A late answer of a follow that already ended (Stop, another chat), or one this view's
+  // opened follow outlived: neither touches the turn on screen now (review of #2838).
+  if ((follow.via === "opened") !== s.openedFollow) return;
   if (follow.via === "opened") s.openedFollow = false;
   if (result.state === "answered" && result.page) {
     settleWithServerPage(s, out, result.page);
