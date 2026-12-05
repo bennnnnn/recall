@@ -39,7 +39,7 @@ async function paidNow(refreshUser: () => Promise<User | null>, held: boolean): 
     const account = await refreshUser();
     return account ? hasPlanFeature(account, "all_models") : held;
   } catch (error) {
-    reportFailure("purchase_sync", error);
+    reportFailure("plan_reread", error);
     return held;
   }
 }

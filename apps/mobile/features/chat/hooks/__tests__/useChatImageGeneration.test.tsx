@@ -10,6 +10,7 @@ import { uploadChatAttachment } from "@/features/attachments/model/attachments";
 import i18n, { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
 import fixture from "../../../../../../docs/fixtures/error_codes.json";
+import { reportFailure } from "@/lib/sentry";
 
 jest.mock("@/lib/api", () => ({ api: { generateImage: jest.fn() } }));
 jest.mock("@/lib/api/client", () => ({
@@ -19,6 +20,7 @@ jest.mock("@/features/attachments/model/attachments", () => ({ uploadChatAttachm
 jest.mock("@/lib/haptics", () => ({ notifyWarning: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
+jest.mock("@/lib/sentry", () => ({ ...jest.requireActual("@/lib/sentry"), reportFailure: jest.fn() }));
 // No account context unless a test reads the account again (the picture limit's re-read).
 let mockRefreshUser: jest.Mock | null = null;
 jest.mock("@/contexts/AuthContext", () => ({
@@ -83,6 +85,9 @@ it.each([
   const row = await failedRow(held, refusal(429, "daily_limit", "Image limit."));
   expect(mockRefreshUser).toHaveBeenCalledTimes(1);
   expect(row).toMatchObject({ image_gen_error: message, image_gen_refused: true });
+  // A read that failed is reported under its own area, never billing's sync (review of #2837).
+  if (read instanceof Error) expect(reportFailure).toHaveBeenCalledWith("plan_reread", read);
+  else expect(reportFailure).not.toHaveBeenCalled();
 });
 
 it("reads the account again for a picture limit only", async () => {

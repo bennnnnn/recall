@@ -551,6 +551,25 @@ it("shows the account a sync returns without asking /auth/me again (NET-19)", as
   expect(current.user?.plan).toBe("pro");
 });
 
+// Review of #2837: an edit that lands while the read is out stays on screen, and the caller
+// still learns the plan the server holds (the plans page closes on it).
+it("keeps an edit made while the read is out, and still returns the server's account", async () => {
+  await mount();
+  const synced = { ...userA, plan: "pro" } as User;
+  let answer!: (user: User) => void;
+  const read = jest.fn(() => new Promise<User>((resolve) => { answer = resolve; }));
+  let pending!: Promise<User | null>;
+  await act(async () => { pending = current.refreshUser(read); });
+  await act(async () => { current.mergeUser({ name: "Alice B." }); });
+  let returned: User | null = null;
+  await act(async () => {
+    answer(synced);
+    returned = await pending;
+  });
+  expect(returned).toEqual(synced);
+  expect(current.user?.name).toBe("Alice B.");
+});
+
 it("announces a save a later save overtook, so quiet hours still move the reminders", async () => {
   // Review, 2026-11-11: quiet hours on, then another switch off before the first answer; only the
   // last save's fields were announced, and the to-dos kept their old alert times.
