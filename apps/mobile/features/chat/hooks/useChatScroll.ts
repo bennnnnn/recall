@@ -98,7 +98,7 @@ export function useChatScroll({
   const pinnedOverflowRef = useRef(false);
   /** Heights the pin last followed: FlashList's rows, and the scroll content. */
   const followedRef = useRef({ rows: 0, content: 0 });
-  /** A search hit is being shown: the list is the highlight's to scroll, not the pin's. */
+  /** A highlighted message is being shown: the list is the highlight's to scroll, not the pin's. */
   const heldRef = useRef(false);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [scrollAwayCount, setScrollAwayCount] = useState(0);
@@ -379,7 +379,7 @@ export function useChatScroll({
 }
 
 /**
- * While a search hit is highlighted the list is the highlight's to scroll: an
+ * While a message is highlighted the list is the highlight's to scroll: an
  * opened chat is not put at its end and the bottom pin stands down, so neither
  * pulls the list back under the hit. A reply streaming takes the list back.
  */

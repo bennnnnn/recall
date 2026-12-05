@@ -144,11 +144,10 @@ plugs in.
     `CHAT_HISTORY_RAG_SEARCH_WINDOW` to save reads, because it is also how many chunks are
     kept (`prune_beyond_window` deletes older ones). Seams:
     `modules/conversation/chunks_repository.py`, `modules/attachments/` chunk search.
-13. **Narrow the message-search trigram index** if finalize inserts stall on its pending
-    list: `ix_messages_user_content_trgm` (migration 0118) covers every message body,
-    assistant replies included. A partial index on user messages only, and a tuned
-    `gin_pending_list_limit` (or `fastupdate = off`), keep each insert's index work small.
-    Needs a migration. Seam: the messages search (`modules/search/`).
+13. **Drop the message-search trigram index.** The drawer's search is gone (owner,
+    2026-12-05), and nothing reads `ix_messages_user_search_text_trgm` (migration 0124),
+    `ix_chats_title_trgm` or the computed `messages.search_text`; every insert still pays
+    for the GIN index. Needs a migration (`DROP INDEX CONCURRENTLY`, then the column).
 14. **Share web-search results across users only for queries known not to be personal.**
     The cache is per user (`websearch:{user}:…`), so a popular query costs one Tavily call
     per user. A shared entry keyed by the query alone would let one account learn, from a

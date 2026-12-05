@@ -96,6 +96,8 @@ chat: 39 messages verbatim instead of 20; prompt share a prefix cache can serve 
 
 ### DB-1. Search builds the whole hit set before LIMIT — Verified by reading
 
+**Status: moot.** The drawer's search and `GET /search` were removed (owner, 2026-12-05).
+
 - **Where:** `modules/search/repository.py:116-139`. The title, file and message branches
   have no ORDER BY or LIMIT; LIMIT applies only after `union_all`, for every cursor page.
 - **Impact:** a common word reads, joins and sorts every matching message the user has.

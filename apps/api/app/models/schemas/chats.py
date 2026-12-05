@@ -163,20 +163,3 @@ class ChatMessageRequest(_StreamClientContext):
     # The client's name for an SSE stream it opens, which its Stop names (``POST
     # /chats/{id}/stream/stop``, ``modules/chat/transport/sse_stop``). The socket ignores it.
     stream_id: UUID | None = None
-
-
-class SearchResultItem(BaseModel):
-    match_type: Literal["message", "title", "file"] = "message"
-    message_id: UUID | None = None
-    chat_id: UUID
-    chat_title: str | None
-    content: str
-    role: str
-    created_at: datetime
-    # The hit is in an archived chat: the drawer tags it, and opening it unarchives nothing.
-    archived: bool = False
-
-    @model_validator(mode="after")
-    def sanitize_chat_title(self) -> Self:
-        self.chat_title = normalize_stored_chat_title(self.chat_title)
-        return self

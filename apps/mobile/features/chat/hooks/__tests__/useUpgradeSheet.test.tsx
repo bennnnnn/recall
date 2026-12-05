@@ -1,6 +1,9 @@
 import { act, renderHook } from "@testing-library/react-native";
 
+import { openPlansGlobal } from "@/features/chat/drawer/drawer";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
+
+jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
 describe("useUpgradeSheet", () => {
   it("opens the plans with where they were opened from, and closes them keeping it", async () => {
@@ -28,5 +31,19 @@ describe("useUpgradeSheet", () => {
     await rerender({});
     expect(result.current.open).toBe(open);
     expect(result.current.close).toBe(close);
+  });
+
+  // The drawer's account on Free opens this sheet, the one over the chat.
+  it("opens when the drawer asks for the plans, and no longer once unmounted", async () => {
+    const { result, unmount } = await renderHook(() => useUpgradeSheet());
+    await act(async () => result.current.open("quota"));
+    await act(async () => result.current.close());
+
+    await act(async () => openPlansGlobal());
+    expect(result.current).toMatchObject({ visible: true, source: "other" });
+
+    await act(async () => result.current.close());
+    await unmount();
+    expect(() => openPlansGlobal()).not.toThrow();
   });
 });

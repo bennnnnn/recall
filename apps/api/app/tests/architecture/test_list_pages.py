@@ -93,5 +93,5 @@ def test_every_exemption_still_returns_rows_unpaged() -> None:
 
 def test_the_pages_the_audit_named_are_pages() -> None:
     schemas, components = _schemas()
-    for path in ("/attachments", "/search", "/todos/page"):
+    for path in ("/attachments", "/todos/page"):
         assert _is_page(schemas[path], components), path

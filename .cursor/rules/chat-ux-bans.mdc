@@ -111,3 +111,7 @@ If a plan or FEATURES item asks for these, **push back and skip** — they are e
 - Do **not** restore `modules/job_search/`, `features/job-search/`, the drawer row, or the `job_search` chat tool.
 - A stored `job-results` fence is **strip for display** only.
 - Settings “your job” stays. That is the profile occupation field.
+
+## 18. No search in the drawer
+- Users scan the drawer's titles; its search field, `features/search/` and `GET /search` are removed (owner, 2026-12-05).
+- Do **not** restore a search icon or field in the drawer, `modules/search/`, or the date headings' counts and collapse chevrons.

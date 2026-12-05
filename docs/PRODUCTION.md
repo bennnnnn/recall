@@ -752,7 +752,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 
 Not collected: phone number, physical address, contacts, health or fitness,
 financial info (Apple or Google take payment), browsing history, search history
-(the drawer's search reads saved chats and keeps no query) and advertising data.
+(the app has no search of saved chats) and advertising data.
 Sensitive Info is not a row of its own: memory keeps or uses a sensitive fact only
 when the user asks it to remember one or turns on Include sensitive topics, which is
 off for every account (owner, 2026-11-30; migration `0142`), and it is then the
@@ -807,7 +807,7 @@ Not collected: phone number, address, race or ethnicity, political or religious 
 sexual orientation, other personal characteristics as their own field (memory may hold
 what the user writes about themselves: Other user-generated content), credit or payment
 info, health and fitness, emails or SMS, calendar, contacts, music, other audio, video,
-installed apps, web browsing, in-app search history (the drawer's search keeps no query).
+installed apps, web browsing, in-app search history (the app has no search of saved chats).
 
 ### Over-the-air updates (EAS Update)
 

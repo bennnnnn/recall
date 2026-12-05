@@ -4,15 +4,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 
 import {
   activeChatsFromGroups,
-  ARCHIVED_CHAT_SECTION,
-  CHAT_DATE_SECTIONS,
-  defaultChatSectionCollapsed,
-  isCollapsibleChatSection,
   insertNewChatsByRecency,
   patchChatListGroupsMany,
   removeChatFromGroups,
   removeChatsFromGroups,
-  type ChatListSectionKey,
 } from "@/features/chat/model/listSections";
 import {
   chatListChangedSinceRead,
@@ -56,11 +51,6 @@ import { useLatestRef } from "@/lib/latestRef";
 
 type Params = { isDrawerOpen: boolean };
 
-function initialCollapsedSections(): Record<string, boolean> {
-  return Object.fromEntries([...CHAT_DATE_SECTIONS, ARCHIVED_CHAT_SECTION]
-    .map((key) => [key, defaultChatSectionCollapsed(key)]));
-}
-
 type Snapshot = { session: number; groups: ChatList };
 
 /**
@@ -89,7 +79,6 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
   const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ session, groups: emptyChatList() }));
   const groups = useMemo(() => snapshot.session === session && account ? snapshot.groups : emptyChatList(), [snapshot, session, account]);
   const [loading, setLoading] = useState(false);
-  const [collapsedSections, setCollapsedSections] = useState(initialCollapsedSections);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const hasLoadedOnceRef = useRef(false);
@@ -107,16 +96,9 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     setLoading(false);
     setRefreshing(false);
     setError(false);
-    setCollapsedSections(initialCollapsedSections());
   }, [session]);
 
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
-  const isSectionCollapsed = useCallback((key: ChatListSectionKey) =>
-    isCollapsibleChatSection(key) && (collapsedSections[key] ?? defaultChatSectionCollapsed(key)), [collapsedSections]);
-  const toggleSectionCollapsed = useCallback((key: ChatListSectionKey) => {
-    if (!isCollapsibleChatSection(key)) return;
-    setCollapsedSections((prev) => ({ ...prev, [key]: !(prev[key] ?? defaultChatSectionCollapsed(key)) }));
-  }, []);
 
   const applyChatList = useCallback((data: ChatList | ResourceUpdate<ChatList>, fetched = true) => {
     if (!current()) return;
@@ -238,7 +220,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     loading, error, refreshing, groups, allChats, load, handleRefresh,
     hasOlderChats: Boolean(groups.next_cursor), loadOlderChats,
     hasMoreArchived: Boolean(groups.archived_next_cursor), loadMoreArchivedChats, archivedPaging,
-    patchChatInGroups, insertChatInGroups, isSectionCollapsed, toggleSectionCollapsed,
+    patchChatInGroups, insertChatInGroups,
     removeChatFromGroupsById, ...bulkEdits,
   };
 }

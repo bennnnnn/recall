@@ -87,8 +87,8 @@ async function readLatestPage(read: LatestRead, deps: LatestDeps): Promise<void>
 
 /**
  * Paging within the open chat: older pages above the thread and, after a jump to a
- * search hit deep in it, a window around the hit with newer pages below until the
- * window meets the newest message. A hit a thousand messages back was reached 40
+ * highlighted message deep in it, a window around it with newer pages below until the
+ * window meets the newest message. One a thousand messages back was reached 40
  * messages at a time, 25 requests in a row (code-health audit NET-18). A send from
  * a window first goes back to the newest page (`jumpToLatest`).
  */
