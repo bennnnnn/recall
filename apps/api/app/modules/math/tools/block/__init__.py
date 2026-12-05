@@ -59,12 +59,6 @@ from app.modules.math.tools.block.work import _verified_block_work_check
 from app.modules.math.tools.canonical import (
     _answer_canonical as _answer_canonical,
 )
-from app.modules.math.tools.canonical import (
-    _diagram_block as _diagram_block,
-)
-from app.modules.math.tools.canonical import (
-    finish_with_answer as finish_with_answer,
-)
 from app.services.solving import (
     VerifiedMathBlock as VerifiedMathBlock,
 )
