@@ -20,8 +20,9 @@ never a reading of the question:
   reply's end goes.
 - a ``math`` fence closed by ``$$``: a display equation opened as a fence and closed with
   the dollars a ``$$`` block closes with (a lesson, 2026-12-05). The fence ran on to the next
-  ```, which was a practice card's opener, and the card showed as raw JSON. Inside a
-  maths fence, a line that is only ``$$`` or ``\]`` is its closer.
+  ```, which was a practice card's opener, and the card showed as raw JSON. In a maths
+  fence with no closer of its own before the next labelled fence, a line that is only
+  ``$$`` or ``\]`` closing no display block of its own is the fence's closer.
 
 Code and the inside of every fence are left alone for the first two.
 """
@@ -181,12 +182,27 @@ _DISPLAY_OPENERS = frozenset({"\\["})
 
 
 def _own_closer_follows(lines: list[str], opener: FenceMarker) -> bool:
-    """Whether the fence's own closer comes before any other fence opens (or the reply ends)."""
+    """Whether the fence's own closer comes before the next labelled fence opens (or the
+    reply ends): bare runs there pair among themselves, so an odd count leaves one that
+    closes this fence, and an even count is a code block of its own after it."""
+    bare = 0
     for line in lines:
         marker = read_fence_marker(line)
-        if marker is None or marker.char != opener.char:
+        if marker is None or marker.char != opener.char or marker.length < opener.length:
             continue
-        return not marker.info and marker.length >= opener.length
+        if marker.info:
+            break
+        bare += 1
+    return bare % 2 == 1
+
+
+def _pairs_ahead(lines: list[str]) -> bool:
+    """Whether another lone ``$$`` comes before the next fence marker: this one opens a block."""
+    for line in lines:
+        if read_fence_marker(line) is not None:
+            return False
+        if line.strip() == "$$":
+            return True
     return False
 
 
@@ -211,7 +227,8 @@ def dollar_closed_maths_fences(text: str) -> str:
             continue
         mark = line.strip()
         closer = f"{opener.prefix}{opener.char * opener.length}"
-        if mark in _DISPLAY_MARKS and mark not in _DISPLAY_OPENERS and body:
+        opens = mark == "$$" and not display and _pairs_ahead(lines[at + 1 :])
+        if mark in _DISPLAY_MARKS and mark not in _DISPLAY_OPENERS and body and not opens:
             if not _own_closer_follows(lines[at + 1 :], opener):
                 # A display block opened inside keeps its closing line; a lone one is the
                 # fence's closer itself.

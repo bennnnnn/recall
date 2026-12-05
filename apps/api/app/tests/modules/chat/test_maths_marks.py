@@ -152,3 +152,50 @@ def test_a_fence_in_a_list_item_is_closed_at_its_own_indent() -> None:
     # Review of #2841: a closer at column 0 ends the item and opens a new fence.
     text = "1. Step\n   ```math\n   x^2\n   $$\n\n2. Next\n"
     assert dollar_closed_maths_fences(text) == "1. Step\n   ```math\n   x^2\n   ```\n\n2. Next\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "fixed"),
+    [
+        # Review of #2841: a bare code block after the fence is no closer of the fence.
+        (
+            "```math\nx\n$$\n\nThen:\n\n```\ncode\n```\n",
+            "```math\nx\n```\n\nThen:\n\n```\ncode\n```\n",
+        ),
+        # A label line, then a display block: its closing $$ is the block's, then the fence's.
+        (
+            "```math\n\\text{Photosynthesis:}\n$$\n6CO_2 \\rightarrow O_2\n$$\n\n```quiz\n{}\n```\n",
+            "```math\n\\text{Photosynthesis:}\n$$\n6CO_2 \\rightarrow O_2\n$$\n```\n\n```quiz\n{}\n```\n",
+        ),
+    ],
+)
+def test_review_round_two_cases(text: str, fixed: str) -> None:
+    assert dollar_closed_maths_fences(text) == fixed
+
+
+def test_the_finalize_step_repairs_the_lesson_s_fence() -> None:
+    """Review of #2841: the repair runs where the reply is prepared, and the card after the
+    equation survives as its own fence."""
+    from types import SimpleNamespace
+    from typing import Any, cast
+
+    from app.core.config import Settings
+    from app.modules.chat.finalize.finalize_subjects import prepare_model_reply
+    from app.services.text.md_fence_scan import iter_fences
+
+    reply = (
+        "The reaction:\n\n```math\n6CO_2 + 6H_2O \\rightarrow C_6H_{12}O_6 + 6O_2\n$$\n\n"
+        'In words.\n\n```quiz\n{"question": "Q?"}\n```\n'
+    )
+    ctx = SimpleNamespace(
+        verified_subject=None,
+        solver_unverified=False,
+        worked=None,
+        money=None,
+        user_message_content="teach me photosynthesis",
+    )
+    state = SimpleNamespace(
+        server_text=False, text=reply, settings=Settings(), ctx=ctx, user_stopped=False
+    )
+    text = prepare_model_reply(cast(Any, state))
+    assert [fence.lang for fence in iter_fences(text) if fence.closed] == ["math", "quiz"]
