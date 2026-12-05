@@ -382,6 +382,19 @@
       "expected": "If $`total` + 2$ is even, stop."
     },
     {
+      "id": "code-run-inside-span",
+      "area": "inline_code",
+      "input": "`a``b` $x_1$",
+      "expected": "`a``b` $x_1$",
+      "note": "A code span closes only on a run as long as its opener: `a``b` is one span, never `a` `b`."
+    },
+    {
+      "id": "code-run-glued",
+      "area": "inline_code",
+      "input": "Use`a``b`here.",
+      "expected": "Use `a``b` here."
+    },
+    {
       "id": "equals-chain",
       "area": "calculation",
       "input": "$v = d/t = 50/10 = 5$",
@@ -1416,6 +1429,19 @@
       "area": "calculation",
       "input": "$F = ma = 2 (3) = 6$",
       "expected": "$F = ma$  \n$F = 2 (3)$  \n$F = 6$"
+    },
+    {
+      "id": "code-run-keeps-paren-maths",
+      "area": "calculation",
+      "input": "Type a``b, then `\\(x\\)` stays code.",
+      "expected": "Type a``b, then `\\(x\\)` stays code.",
+      "note": "An unclosed `` run is literal; the single-tick span after it is code, and \\(x\\) inside it is never folded to $x$."
+    },
+    {
+      "id": "code-run-before-chain",
+      "area": "calculation",
+      "input": "`a``b` $x = 2 = 2$",
+      "expected": "`a``b`\n$x = 2$  \n$x = 2$"
     },
     {
       "id": "mnemonic-word-heads",
