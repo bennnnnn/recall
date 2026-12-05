@@ -6,11 +6,18 @@ export const STATUS_BATCH_MAX = 50;
 
 type Waiter = { id: string; resolve: (row: AttachmentIndexRow | null) => void; reject: (error: unknown) => void };
 
-/** The statuses asked for in this tick, by the token they go out with. */
+/**
+ * How long the first ask waits for the rest. Not a microtask: after the first answer each poller
+ * arms its own timer, and on React Native every timer is its own task, so a microtask would send
+ * one read per file on every later poll. The timers one answer armed fire within a few ms.
+ */
+const GATHER_MS = 25;
+
+/** The statuses asked for in this window, by the token they go out with. */
 const queued = new Map<string, Waiter[]>();
 
 /**
- * A file's indexing status, read with every other status asked for in the same tick in one
+ * A file's indexing status, read with every other status asked for within `GATHER_MS` in one
  * request (`GET /attachments/status`): a chat page with three documents sent three
  * `GET /attachments/{id}/url`, each presigning a link the phone threw away (network audit
  * 2026-12-05). Null when the account no longer has the file.
@@ -21,8 +28,7 @@ export function readAttachmentStatus(token: string, attachmentId: string): Promi
     if (!waiters) {
       waiters = [];
       queued.set(token, waiters);
-      // Every poller started by one render asks within the same tick.
-      void Promise.resolve().then(() => flush(token));
+      setTimeout(() => void flush(token), GATHER_MS);
     }
     waiters.push({ id: attachmentId, resolve, reject });
   });
@@ -50,4 +56,9 @@ async function flush(token: string): Promise<void> {
 async function readBatch(token: string, ids: string[]): Promise<Map<string, AttachmentIndexRow>> {
   const { statuses } = await api.getAttachmentStatuses(token, ids);
   return new Map(statuses.map((row) => [row.id.toLowerCase(), row]));
+}
+
+/** Test helper: a case that ends under fake timers leaves its gather timer unrun. */
+export function forgetQueuedStatusReadsForTest(): void {
+  queued.clear();
 }

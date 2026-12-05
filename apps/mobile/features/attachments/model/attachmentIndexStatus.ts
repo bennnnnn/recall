@@ -3,7 +3,7 @@ import NetInfo from "@react-native-community/netinfo";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
-import { readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
+import { forgetQueuedStatusReadsForTest, readAttachmentStatus } from "@/features/attachments/model/attachmentStatusBatch";
 
 export type AttachmentIndexStatus = {
   indexed: boolean;
@@ -234,4 +234,5 @@ export function resetAttachmentIndexStatusForTest(): void {
   stopWatchingNetwork?.();
   stopWatchingNetwork = null;
   offline = false;
+  forgetQueuedStatusReadsForTest();
 }
