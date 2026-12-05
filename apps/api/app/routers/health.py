@@ -23,7 +23,8 @@ READY_DB_TIMEOUT_SECONDS = 3.0
 READY_REDIS_TIMEOUT_SECONDS = 1.0
 # How long one process keeps the answer of /health/dependencies, which every phone asks.
 DEPENDENCY_CHECK_TTL_SECONDS = 5.0
-# How long one process keeps /health/ready's database answer. The route is public: a probe
+# How long one process keeps /health/ready's database and Redis answers ("degraded" may
+# outlast a Redis recovery by as long). The route is public: a probe
 # per call let anyone hold a pooled connection per request. Fly checks every 20 s (fly.toml), so an
 # answer at most this old still drains a Machine within one check.
 READY_CHECK_TTL_SECONDS = 3.0
