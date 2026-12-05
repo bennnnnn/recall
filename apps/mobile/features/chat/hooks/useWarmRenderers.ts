@@ -14,7 +14,7 @@ const RECENT_MESSAGES = 40;
 const MARKER_OVERLAP = 16;
 
 /** A heavy renderer, and what says the open thread will draw with it. */
-export type RendererWarmUp = {
+type RendererWarmUp = {
   /** Text in a recent message, or in the reply streaming in, that the renderer draws. */
   markers: RegExp;
   /** The turn's reported steps (the draft's `status`) after which its reply may draw with it. */
@@ -37,7 +37,7 @@ export const FIGURE_MARKERS = /```(?:simulation|graph)\b/;
  * The server writes a figure's fence into the saved reply, never into the stream: a turn it
  * read as maths or physics (its first status) is the signal that one may come.
  */
-export const FIGURE_PHASES: ReadonlySet<string> = new Set(["calculating", "physics"]);
+const FIGURE_PHASES: ReadonlySet<string> = new Set(["calculating", "physics"]);
 
 const DISPLAY_MATHS: RendererWarmUp = { markers: DISPLAY_MATHS_MARKERS, warm: warmSvgMath };
 const FIGURES: RendererWarmUp = { markers: FIGURE_MARKERS, phases: FIGURE_PHASES, warm: preloadFigures };
@@ -55,7 +55,7 @@ function threadHas(messages: readonly Message[], markers: RegExp): boolean {
  * of waiting for the renderer to load. A chat that never needs it never loads it: the
  * load is a long task.
  */
-export function useWarmRenderer(messages: readonly Message[], warmUp: RendererWarmUp): void {
+function useWarmRenderer(messages: readonly Message[], warmUp: RendererWarmUp): void {
   const { markers, phases, warm } = warmUp;
   const mountedAt = useRef<number | null>(null);
   const threadNeeds = useMemo(() => threadHas(messages, markers), [messages, markers]);
