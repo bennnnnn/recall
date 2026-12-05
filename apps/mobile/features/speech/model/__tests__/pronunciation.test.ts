@@ -342,16 +342,18 @@ describe("the read-aloud player", () => {
     await expect(reading).resolves.toEqual({ ok: true });
   });
 
-  // The day's read-aloud budget ran out mid-reply: asking again gets the same 429.
+  // Too many clips this minute (`speech_rate_limited`, server modules/speech/gates.py) is a
+  // wait-a-moment refusal, never the day's budget (that one is `device_voice`, below).
   it.each([
-    [429, "limit"],
-    [403, "refused"],
-  ])("stops at a later clip the server refused (%i), asked once, with no Retry", async (status, reason) => {
+    [429, '{"detail":{"code":"speech_rate_limited"}}', "rate_limited"],
+    [429, "{}", "rate_limited"],
+    [403, "{}", "refused"],
+  ])("stops at a later clip the server refused (%i %s), asked once, with no Retry", async (status, body, reason) => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     requestRaw
       .mockImplementationOnce(async () => ok("QUJD"))
-      .mockImplementation(async () => ({ ok: false, status, text: async () => "{}", json: async () => ({}) }));
-    const rest = `refused rest ${status}`;
+      .mockImplementation(async () => ({ ok: false, status, text: async () => body, json: async () => JSON.parse(body) }));
+    const rest = `refused rest ${status} ${reason} ${body.length}`;
     const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
     await flush();
     mockPlayers[0].emit({ didJustFinish: true });

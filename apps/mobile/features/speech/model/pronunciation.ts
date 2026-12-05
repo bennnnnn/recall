@@ -90,13 +90,17 @@ type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
 type SpeakResult =
   | PlayResult
   | { ok: false; reason: "cut"; resume: ReadAloudResume }
-  /** A later clip the server refused: `limit`, today's read-aloud budget (429); `refused`, another 4xx. */
-  | { ok: false; reason: "limit" | "refused" };
+  /**
+   * A later clip the server refused: `rate_limited`, too many clips this minute (429
+   * `speech_rate_limited` or the API's own rate limit; the day's natural voice used up is
+   * `device_voice`, never this); `refused`, another 4xx.
+   */
+  | { ok: false; reason: "rate_limited" | "refused" };
 /** A cloud reading that stopped short names its first unread clip. `device_voice`: the server
  * refused the natural voice for today (`deviceVoiceReads`), and the phone's own voice reads on. */
 type CloudReading =
   | { ok: true }
-  | { ok: false; reason: "unavailable" | "error" | "limit" | "refused" | "device_voice"; at: number };
+  | { ok: false; reason: "unavailable" | "error" | "rate_limited" | "refused" | "device_voice"; at: number };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -384,7 +388,7 @@ async function playChunkPipeline(
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
     if (deviceVoiceReads(error)) return { ok: false, reason: "device_voice", at };
-    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "limit" : "refused", at };
+    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "rate_limited" : "refused", at };
     return { ok: false, reason: "error", at };
   }
 }
@@ -447,7 +451,7 @@ export async function speakPlainText(
     // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
     // never the reply again from its start.
     if (played.at > 0) {
-      if (played.reason === "limit" || played.reason === "refused") return { ok: false, reason: played.reason };
+      if (played.reason === "rate_limited" || played.reason === "refused") return { ok: false, reason: played.reason };
       return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
     }
     // No cloud clip could play at all: the phone's voice reads the whole reply, once.

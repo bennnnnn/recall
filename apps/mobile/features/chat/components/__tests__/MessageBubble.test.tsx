@@ -442,6 +442,18 @@ describe("MessageBubble copy feedback timers", () => {
       mockFeedback = null;
     });
 
+    // Review: a clip refused for this minute (`speech_rate_limited`) was worded as the day's
+    // limit, renewing at midnight.
+    it("words a reading refused for this minute as a short wait, not today's limit", async () => {
+      mockAuthUser = { plan: "pro", features: ["speech_tts"], locale: "en", reply_voice: null };
+      mockFeedback = { error: jest.fn(), info: jest.fn() };
+      mockReading = Promise.resolve({ ok: false, reason: "rate_limited" });
+      const view = await render(<MessageBubble message={assistantMessage} />);
+      await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
+      expect(mockFeedback.error).toHaveBeenCalledWith("chat.rate_limited");
+      mockFeedback = null;
+    });
+
     it("stops its own reading when pressed again", async () => {
       mockReading = new Promise(() => {});
       const view = await render(<MessageBubble message={assistantMessage} />);
