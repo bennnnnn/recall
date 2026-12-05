@@ -2,8 +2,11 @@
 
 A lost webhook (or exhausted retry after a non-200) can leave a paid plan after
 the store has already revoked or changed it. App-open sync only helps if they
-reopen the app. This cycle re-verifies every paid row against RevenueCat's
-REST API, so a lapsed plan drops.
+reopen the app, and runs only when the phone's store plan differs from the
+server's (network audit 2026-12-05): a lost renewal or trial-conversion webhook,
+where both still say pro, is this cycle's to catch. It re-verifies every paid row
+against RevenueCat's REST API, so a lapsed plan drops and a new billing period or
+a converted trial is saved.
 """
 
 from __future__ import annotations

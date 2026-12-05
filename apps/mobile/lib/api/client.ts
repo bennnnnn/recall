@@ -384,8 +384,8 @@ export async function request<T>(
 }
 
 /**
- * Lists the server answers with an ETag (the to-do list, the chat list, a chat's
- * newest messages): the reply is kept, and the next read of the same path sends its
+ * Reads the server answers with an ETag (the to-do list, the chat list, a chat's newest
+ * messages, memory's pages, the signed-in devices, the profile): the reply is kept, and the next read of the same path sends its
  * ETag back, so an unchanged list costs a 304 and no body (code-health audit NET-16).
  * Only this sign-in's replies are used.
  */

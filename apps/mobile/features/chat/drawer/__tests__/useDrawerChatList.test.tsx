@@ -2,7 +2,6 @@ import React from "react";
 import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 import { useDrawerChatList } from "@/features/chat/drawer/useDrawerChatList";
-import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { useDrawerChatSelection } from "@/features/chat/drawer/useDrawerChatSelection";
 import { api, type Chat, type ChatList } from "@/lib/api";
 import {
@@ -28,7 +27,18 @@ jest.mock("@/lib/auth/session", () => ({
 }));
 jest.mock("@/lib/api", () => ({ api: { listChats: jest.fn(), listOlderChats: jest.fn() } }));
 // The read after an outage needs the screen's focus (requestCensus covers it).
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined }));
+/** The chat screen's focus: `mockFocus(false)` covers it (To-do, Settings), `mockFocus(true)` shows it again. */
+const mockFocusEffects = new Set<() => void | (() => void)>();
+let mockBlurs: (void | (() => void))[] = [];
+function mockFocus(inView: boolean): void {
+  if (inView) mockBlurs = [...mockFocusEffects].map((effect) => effect());
+  else mockBlurs.forEach((blur) => blur?.());
+}
+jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    mockFocusEffects.add(effect);
+  },
+}));
 jest.mock("@/features/chat/model/chatListFile", () => ({
   readStoredChatList: jest.fn(async () => null),
   writeStoredChatList: jest.fn(async () => undefined),
@@ -63,6 +73,7 @@ function Probe({ open = true }: { open?: boolean }) {
   return <Text>{result.allChats.map((row) => row.title).join(",")}</Text>;
 }
 beforeEach(() => {
+  mockFocusEffects.clear(); mockBlurs = [];
   jest.clearAllMocks(); mockSession = 0; mockToken = "token"; mockIdle.length = 0; invalidateChatListCache();
 });
 
@@ -204,7 +215,6 @@ describe("a chat started on another device", () => {
   const later = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
   afterEach(() => {
     jest.restoreAllMocks();
-    homeOnScreen.set(false);
   });
 
   // 2026-11-08 feature test: every open read the list again, ten GET /chats in one run,
@@ -317,7 +327,6 @@ describe("a chat started on another device", () => {
 
   it("shows after a return from the background, with the drawer closed (Home's last chat)", async () => {
     seedChatListCacheForTest(initial);
-    homeOnScreen.set(true);
     await render(<Probe open={false} />);
     (api.listChats as jest.Mock).mockResolvedValueOnce(phone);
     later(60_000);
@@ -327,32 +336,36 @@ describe("a chat started on another device", () => {
   });
 
   // Network audit 2026-12-05: every return read the list with nothing showing it.
-  it("is not read on a return with neither the drawer nor Home on screen, until Home comes up", async () => {
+  it("is not read on a return under another screen, until the chat screen comes back", async () => {
     seedChatListCacheForTest(initial);
     await render(<Probe open={false} />);
+    mockFocus(true);
+    mockFocus(false);
     (api.listChats as jest.Mock).mockResolvedValueOnce(phone);
     later(60_000);
     await act(async () => { mockForeground?.(); });
     expect(api.listChats).not.toHaveBeenCalled();
-    await act(async () => { homeOnScreen.set(true); });
+    await act(async () => { mockFocus(true); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
     expect(getCachedChatList()?.today.map((row) => row.id)).toEqual(["phone"]);
-    // Home again with no return since reads nothing more.
-    await act(async () => { homeOnScreen.set(false); });
-    await act(async () => { homeOnScreen.set(true); });
+    // Back again with no return since reads nothing more.
+    await act(async () => { mockFocus(false); });
+    await act(async () => { mockFocus(true); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
   });
 
-  it("is not read again by Home when the drawer read it after the return", async () => {
+  it("is not read again when the chat screen comes back after the drawer read it", async () => {
     seedChatListCacheForTest(initial);
     const view = await render(<Probe open={false} />);
+    mockFocus(true);
+    mockFocus(false);
     (api.listChats as jest.Mock).mockResolvedValue(phone);
     later(60_000);
     await act(async () => { mockForeground?.(); });
     await act(async () => { await view.rerender(<Probe open />); });
     await act(async () => { await Promise.resolve(); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
-    await act(async () => { homeOnScreen.set(true); });
+    await act(async () => { mockFocus(true); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
   });
 

@@ -135,6 +135,8 @@ describe("registerPlanChangeListener", () => {
     purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     server = "pro"; // the sync landed
+    // The same plan again (a foreground, a renewal the server already holds): nothing.
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     // The webhook told the server of the expiry first: the store's update sends nothing.
     server = "free";
     purchasesMod.default.__fire({ entitlements: { active: {} } });

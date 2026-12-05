@@ -11,6 +11,7 @@ let mockAutoEnabled = true;
 let mockEnabledModelIds = ["free-chat"];
 let mockUpgradeVisible = false;
 const mockRefreshIfStale = jest.fn();
+let mockLoading = false;
 let mockModels = [
   {
     id: "free-chat",
@@ -46,6 +47,7 @@ jest.mock("@/hooks/useModels", () => ({
     autoEnabled: mockAutoEnabled,
     modelEnabledSet: new Set(mockEnabledModelIds),
     refreshIfStale: mockRefreshIfStale,
+    loading: mockLoading,
   }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
@@ -63,6 +65,7 @@ describe("models settings", () => {
     mockUpdateUser.mockReset().mockResolvedValue(undefined);
     mockBuildModelPreferences.mockClear();
     mockRefreshIfStale.mockClear();
+    mockLoading = false;
     mockIsPro = true;
     mockAutoEnabled = true;
     mockEnabledModelIds = ["free-chat"];
@@ -100,6 +103,18 @@ describe("models settings", () => {
   it("reads the live catalog when the screen gains focus", async () => {
     await render(<ModelsSettingsScreen />);
     expect(mockRefreshIfStale).toHaveBeenCalled();
+  });
+
+  // Review of the network audit: with no catalog of this account's yet, Auto off saved the
+  // fallback's one model in place of the plan's models.
+  it("holds every switch while this account's first catalog is read", async () => {
+    const { MODEL_CATALOG_FALLBACK } = jest.requireActual("@/lib/models/catalogFallback");
+    mockModels = MODEL_CATALOG_FALLBACK;
+    mockLoading = true;
+    const { getAllByRole, getByText } = await render(<ModelsSettingsScreen />);
+    for (const row of getAllByRole("switch")) expect(row.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(getByText("settings.model_auto"));
+    expect(mockUpdateUser).not.toHaveBeenCalled();
   });
 
   it("still saves model preferences when Auto is toggled", async () => {

@@ -11,6 +11,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { buildModelPreferences, useModels } from "@/hooks/useModels";
+import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
 import { planNameKey } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
@@ -39,10 +40,18 @@ type DraftPrefs = {
   models: Set<string>;
 };
 
+/**
+ * No catalog of this account's yet (a fresh install, after a sign-out) and its read is out: the
+ * fallback's one model would save in place of the plan's models, so no switch moves yet.
+ */
+function awaitingCatalog(loading: boolean, models: readonly unknown[]): boolean {
+  return loading && models === MODEL_CATALOG_FALLBACK;
+}
+
 export default function ModelsSettingsScreen() {
   const { user, updateUser } = useAuth();
   const { t } = useTranslation();
-  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale } = useModels();
+  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale, loading } = useModels();
   const [upgradeVisible, setUpgradeVisible] = useState(false);
   const [draft, setDraft] = useState<DraftPrefs | null>(null);
   const feedback = useActionFeedbackOptional();
@@ -51,9 +60,9 @@ export default function ModelsSettingsScreen() {
   const effectiveModels = draft?.models ?? modelEnabledSet;
   // Something must answer: Auto, or at least one model.
   const autoLocked = effectiveAuto && effectiveModels.size === 0;
+  const catalogPending = awaitingCatalog(loading, models);
 
-  // The live catalog (availability, a degraded model) is read here, the one screen that shows
-  // it, within the models freshness window; the disk copy paints until it lands.
+  // The live catalog is read here, the one screen that shows it; the disk copy paints until then.
   useFocusEffect(useCallback(() => { refreshIfStale(); }, [refreshIfStale]));
 
   useEffect(() => {
@@ -105,7 +114,7 @@ export default function ModelsSettingsScreen() {
             // A switch that cannot move says why, not only by looking pale.
             subtitle={t(autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
             value={effectiveAuto}
-            disabled={autoLocked}
+            disabled={autoLocked || catalogPending}
             onValueChange={toggleAuto}
           />
         </SettingsGroup>
@@ -124,7 +133,7 @@ export default function ModelsSettingsScreen() {
                 title={option.label}
                 subtitle={modelRowNote(t, { proLocked, isLastModel, degraded: option.healthy === false })}
                 value={enabled}
-                disabled={switchDisabled}
+                disabled={switchDisabled || catalogPending}
                 onValueChange={(value) => toggleModel(option.id, value)}
               />
             );

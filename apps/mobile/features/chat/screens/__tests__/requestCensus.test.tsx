@@ -731,19 +731,19 @@ const CEILINGS: Record<string, number> = {
   ...Object.fromEntries(REVISITED.map((name) => [`open ${name} again`, 1])),
   ...Object.fromEntries(REVISITED.map((name) => [`leave ${name} again`, 0])),
   "a minute in the background": 0,
-  // To-dos and the open chat (ETag, 304), and the profile (/auth/me, older than 30 s: another
-  // device may have changed it; ETag, 304); no socket until a send. Nothing for what is not on
-  // screen (network audit 2026-12-05): no check while online (a failed read asks for one), no
-  // drawer list with the drawer shut and Home not shown, no model list.
-  "return after a minute": 3,
-  "return after 10 minutes": 3,
+  // To-dos, the open chat and the chat list its header reads its row from (ETags, 304s), and
+  // the profile (/auth/me, older than 30 s: another device may have changed it; ETag, 304); no
+  // socket until a send. Nothing for what is not on screen (network audit 2026-12-05): no check
+  // while online (a failed read asks for one), no chat list under another screen, no model list.
+  "return after a minute": 4,
+  "return after 10 minutes": 4,
   // iOS goes inactive and back without leaving: nothing is read again.
   "Control Centre and back, 6 minutes on": 0,
   // The zone sent to the server, and the to-dos read again for their new notify_at.
   "the phone's zone changes while the app runs": 2,
   // A return's reads, the zone sent, and the to-dos and the profile read once: after the zone
   // landed, so neither carries the old zone.
-  "return after 10 minutes, in another zone": 4,
+  "return after 10 minutes, in another zone": 5,
   "50 minutes in the foreground": 0,
   // One refresh before the read, then the page.
   "open chat 2 after the token expired": 2,
@@ -1429,7 +1429,9 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
   await app.show(null);
   await settle(15_000);
   step("the to-do list left as the API came back");
-  expect(listReads(steps[steps.length - 1].requests)).toEqual([]);
+  // The chat under it reads only the chat list the return skipped under To-do (its header shows
+  // the open chat's row), once: nothing else the outage called off.
+  expect(listReads(steps[steps.length - 1].requests)).toEqual([expect.stringMatching(/^GET \/chats\?/)]);
 
   // The connection lost again during the wait (a move to another network finds the API down):
   // nothing is read; once the API is back, the list on screen is read once.
@@ -1507,7 +1509,11 @@ it("reads a list on screen as the API came back once: its own read is the reconn
   if (process.env.CENSUS) console.log(steps.map((s) => `${s.title}\n  ${s.requests.join("\n  ")}`).join("\n"));
   // Once: on opening it, or, for a list the screen shows as it holds it, once the API is back.
   // Before, a list read on opening was read again 0 to 10 s after the loop's check, 26.5 s later.
-  expect(reads).toEqual(reads.map(({ title }) => ({ title, reads: [expect.any(String)] })));
+  // The drawer's list is read as the chat comes back over Settings (the return skipped it there),
+  // and again by the drawer opened 20 s later, past its stale window.
+  expect(reads).toEqual(reads.map(({ title }) => ({
+    title, reads: title === "the drawer open over the chat" ? [expect.any(String), expect.any(String)] : [expect.any(String)],
+  })));
 });
 
 it("clears the banner at the first 200 after an outage and reads the open chat once", async () => {

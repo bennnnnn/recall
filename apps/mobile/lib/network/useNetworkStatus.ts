@@ -46,7 +46,8 @@ function linkAddress(state: NetInfoState): string {
 // the loop's first wait later. A check that finds the API answering (its database and Redis
 // too: a route failing on its own) holds the next off for a minute; one that finds an outage
 // (a dependency's too, lib/api/connectivity.ts) hands over to the loop, and once it is back
-// online the next failure is a new outage. In the background nothing checks.
+// online the next failure is a new outage. In the background nothing checks, and the
+// background ends the quiet minute.
 function useFailureChecks(
   degraded: boolean,
   inBackground: boolean,
@@ -54,7 +55,9 @@ function useFailureChecks(
 ): void {
   const quietUntil = useRef(0);
   useEffect(() => {
-    if (degraded) quietUntil.current = 0;
+    // Degraded, or in the background: the next failure is news. A return no longer probes when
+    // online, so its first failed read is the check, quiet window or not.
+    if (degraded || inBackground) quietUntil.current = 0;
     if (degraded || inBackground) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const stopFailures = onConnectionFailure(() => {

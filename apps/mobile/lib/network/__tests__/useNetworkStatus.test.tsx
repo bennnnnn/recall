@@ -546,6 +546,23 @@ describe("useNetworkStatus failed requests", () => {
     expect(probe).toHaveBeenCalledTimes(3);
   });
 
+  // Review of the network audit: a return no longer probes when online, so the API gone down
+  // while the app was away is found by the return's first failed read, quiet minute or not.
+  it("checks the first failure after a return, inside the minute a check held off", async () => {
+    await launch();
+    await fail();
+    await elapse(1_500);
+    expect(probe).toHaveBeenCalledTimes(2);
+    await setAppState("background");
+    await elapse(20_000);
+    await setAppState("active");
+    probe.mockResolvedValue("api_unreachable");
+    await fail();
+    await elapse(1_500);
+    expect(probe).toHaveBeenCalledTimes(3);
+    expect(status).toBe("api_unreachable");
+  });
+
   it("checks at once for the next outage after the banner clears", async () => {
     await launch();
     probe.mockResolvedValue("api_unreachable");
