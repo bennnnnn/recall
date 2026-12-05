@@ -120,7 +120,7 @@ export function TodoCategoryPicker({
             value={draft}
             onChangeText={setDraft}
             placeholder={t("todos.category_placeholder")}
-            placeholderTextColor={C.textDisabled}
+            placeholderTextColor={C.placeholder}
             autoFocus
             editable={!disabled}
             maxLength={200}

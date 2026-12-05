@@ -66,7 +66,8 @@ product code (`@/features`, `@/components`, `@/contexts`, `@/hooks`,
 
 Pieces draw from the tokens in `lib/theme/`: colors in `colors.ts` (`elevated` for popups, `control`
 for plates and wells, `border` for a field's 1pt edge, `borderStrong` a step darker for an edge that
-frames something on its own (the chat composer, the answer box), `separator`, `pressed`, `wash`), type roles and `Weight` in `type.ts`,
+frames something on its own (the chat composer, the answer box), `separator`, `pressed`, `wash`,
+`placeholder` for every field's placeholder), type roles and `Weight` in `type.ts`,
 `space.ts`, `radius.ts`, and springs in `motion.ts`. Lint rejects raw font sizes, font
 weights, spacing, radii and hex colors outside a short list of domain graphics.
 
@@ -82,8 +83,14 @@ presenter, so a menu row can close the menu and open the OS share menu at once.
 ## Guardrails
 
 - `@expo/vector-icons` and `@react-native-community/datetimepicker` cannot be imported.
-- `Alert` and `Modal` from `react-native` only inside `ui/overlay`; `Switch` only inside `ui/`
-  (use `ListRow` with `switchValue`). Tests may still spy on `Alert`.
+- `Alert`, `Modal` and `BackHandler` from `react-native` only inside `ui/overlay` (Back goes
+  through `useAndroidBack`); `Switch` only inside `ui/` (use `ListRow` with `switchValue`).
+  Tests may still spy on `Alert` and `BackHandler`.
+- A 44 pt touch target is `Space.minTouch`, never a literal `44` (lint). A `Button size="sm"`
+  draws 36 pt and takes a hitSlop to 44 (`lib/__tests__/touchTargets.test.tsx`).
+- Every field's placeholder is `theme.placeholder` (4.5:1 on every plane a field sits on, the
+  composer's pill included; `lib/__tests__/placeholderContrast.test.tsx`). `TextField` sets it
+  and takes no other.
 - With no `DialogHost` mounted (tests, isolated hooks), `confirmDialog` and `alertDialog` fall
   back to `Alert.alert` with the old arguments.
 - Controls play their own haptic (`lib/haptics`): a `Menu` row, a `SegmentedControl` segment, a

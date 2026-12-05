@@ -1,5 +1,4 @@
 import React from "react";
-import { BackHandler } from "react-native";
 import { act, render } from "@testing-library/react-native";
 
 import { useLiveTalk } from "@/features/speech/hooks/useLiveTalk";
@@ -10,10 +9,9 @@ import { readAloudSession, startReadAloud } from "@/features/speech/model/readAl
 import { createRealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
+import { AndroidBackScreen, useAndroidBack } from "@/ui/overlay/useAndroidBack";
+import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 
-let mockDrawerOpen = false;
-const mockDrawerControls = { open: jest.fn(), close: jest.fn(), isOpenNow: () => mockDrawerOpen };
-jest.mock("@/contexts/DrawerContext", () => ({ useDrawerControls: () => mockDrawerControls }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
 jest.mock("@/ui/overlay/dialogs", () => ({ offerSettings: jest.fn(async () => true) }));
@@ -352,14 +350,8 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
     expect(live.visible).toBe(false);
   });
 
-  it("leaves Back to an open drawer, reading the drawer when Back is pressed", async () => {
-    const backHandlers: (() => boolean | null | undefined)[] = [];
-    const addListener = jest
-      .spyOn(BackHandler, "addEventListener")
-      .mockImplementation((_event, handler) => {
-        backHandlers.push(() => handler({} as never));
-        return { remove: jest.fn() };
-      });
+  it("closes on Back after a drawer opened over it, and only while the chat is on top", async () => {
+    const back = fakeAndroidBack();
     (createRealtimeVoiceSession as jest.Mock).mockResolvedValueOnce({
       callId: null,
       maxDurationSeconds: null,
@@ -367,24 +359,43 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
       cancelResponse: jest.fn(),
       close: jest.fn(),
     });
-    await render(<Probe />);
+    let onTop = true;
+    const closeDrawer = jest.fn();
+    /** The drawer's own Back, as DrawerShell registers it. */
+    function Drawer({ open }: { open: boolean }) {
+      useAndroidBack(open, closeDrawer);
+      return null;
+    }
+    const screen = (drawerOpen: boolean) => (
+      <AndroidBackScreen isOnTop={() => onTop}>
+        <Probe />
+        <Drawer open={drawerOpen} />
+      </AndroidBackScreen>
+    );
+    const view = await render(screen(false));
     await act(async () => {
       await live.open();
     });
     expect(live.visible).toBe(true);
-    const back = backHandlers.at(-1)!;
 
     // The drawer opened after Live Talk did: Back closes the drawer, not Live Talk.
-    mockDrawerOpen = true;
-    expect(back()).toBe(false);
+    await view.rerender(screen(true));
+    expect(back.press()).toBe(true);
+    expect(closeDrawer).toHaveBeenCalledTimes(1);
+    expect(live.visible).toBe(true);
+    await view.rerender(screen(false));
+
+    // A screen pushed over the chat takes Back itself.
+    onTop = false;
+    expect(back.press()).toBe(false);
     expect(live.visible).toBe(true);
 
-    mockDrawerOpen = false;
+    onTop = true;
     await act(async () => {
-      expect(back()).toBe(true);
+      expect(back.press()).toBe(true);
     });
     expect(live.visible).toBe(false);
-    addListener.mockRestore();
+    jest.restoreAllMocks();
   });
 });
 

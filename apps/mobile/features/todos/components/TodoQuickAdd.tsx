@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BackHandler, Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
+  Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type ScrollViewInstance, type StyleProp, type ViewStyle,
 } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -84,13 +84,12 @@ export function TodoQuickAdd({ visible, saving, todos, onClose, onSave }: Props)
     Keyboard.dismiss();
     setPicker(true);
   };
+  // Android Back reaches this through the embedded Sheet's own useAndroidBack.
   const close = () => {
     if (saving) return;
     if (picker) setPicker(false);
     else onClose();
   };
-
-  useBackToClose(visible, close);
 
   const addSubtask = () => {
     if (subtasks.length >= MAX_SUBTASKS) return;
@@ -188,18 +187,6 @@ function useQuickAddDraft(visible: boolean) {
   };
 }
 
-/** Android back while the sheet is open: `onBack`, as it is on this render. */
-function useBackToClose(visible: boolean, onBack: () => void) {
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      onBack();
-      return true;
-    });
-    return () => sub.remove();
-  });
-}
-
 /**
  * A short window under the words: a long checklist scrolls in it, and the words and the
  * buttons stay where they are. A line added at the end (the bar's button, Return on the last
@@ -245,7 +232,7 @@ function QuickAddWords({ styles: s, value, onChangeText, onSubmit, editable }: {
       <TextInput
         style={s.input}
         placeholder={t("todos.todo_placeholder")}
-        placeholderTextColor={C.textTertiary}
+        placeholderTextColor={C.placeholder}
         value={value}
         onChangeText={onChangeText}
         autoFocus
@@ -363,8 +350,8 @@ function makeStyles(C: Theme) {
     tool: { borderRadius: Radius.full },
     toolOn: { backgroundColor: C.primaryLight },
     send: {
-      width: 44,
-      height: 44,
+      width: Space.minTouch,
+      height: Space.minTouch,
       borderRadius: Radius.full,
       backgroundColor: C.primary,
       alignItems: "center",

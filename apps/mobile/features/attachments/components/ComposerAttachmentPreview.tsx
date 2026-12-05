@@ -295,8 +295,8 @@ function makeStyles(C: Theme) {
       // (top/right 4 + 11) via the negative offsets.
       top: -7,
       right: -7,
-      width: 44,
-      height: 44,
+      width: Space.minTouch,
+      height: Space.minTouch,
       alignItems: "center",
       justifyContent: "center",
     },

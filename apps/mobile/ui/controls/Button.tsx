@@ -27,6 +27,11 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "
 /** sm 36 (inline actions), md 44 (default), lg 52 (a screen's main action). */
 type Size = "sm" | "md" | "lg";
 
+/** The small pill's drawn height; a hitSlop takes its target to `Space.minTouch`. */
+const SMALL_HEIGHT = Space.xl + Space.xxs;
+/** Above and below a small pill (ghost is 44 already), so its target is 44 pt like the others. */
+const SMALL_SLOP = (Space.minTouch - SMALL_HEIGHT) / 2;
+
 type Props = {
   title: string;
   onPress: () => void;
@@ -110,6 +115,7 @@ export function Button({
         style,
       ]}
       onPress={onPress}
+      hitSlop={size === "sm" && variant !== "ghost" ? { top: SMALL_SLOP, bottom: SMALL_SLOP } : undefined}
       disabled={blocked}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (loading && loadingLabel ? loadingLabel : title)}
@@ -163,7 +169,7 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
     },
     small: {
-      minHeight: Space.xl + Space.xxs,
+      minHeight: SMALL_HEIGHT,
       paddingHorizontal: Space.md,
       paddingVertical: Space.xs,
     },
@@ -181,7 +187,7 @@ function makeStyles(theme: Theme) {
     },
     ghost: {
       backgroundColor: "transparent",
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingVertical: Space.xs,
     },
     destructive: {
