@@ -6,7 +6,6 @@ let mockSession = 1;
 let mockToken: string | null = "token-a";
 let mockFocused = true;
 const mockFetch = jest.fn();
-const mockPrefetch = jest.fn();
 const mockUpdate = jest.fn();
 const mockFeedback = { error: jest.fn() };
 const mockRouter = { push: jest.fn() };
@@ -42,7 +41,7 @@ jest.mock("@/features/account/components/settingsUi", () => ({
   },
 }));
 jest.mock("@/features/memory/model/memoryListCache", () => ({
-  fetchMemories: (...args: unknown[]) => mockFetch(...args), prefetchMemories: (...args: unknown[]) => mockPrefetch(...args),
+  fetchMemories: (...args: unknown[]) => mockFetch(...args),
   getCachedMemories: () => mockCached,
   subscribeMemoriesCache: (listener: () => void) => { mockCacheListeners.add(listener); return () => mockCacheListeners.delete(listener); },
 }));
@@ -82,7 +81,6 @@ it.each(["account", "blur-refocus", "unmount"])("rejects old toggle/navigation c
   await act(() => { toggle(false); navigate(); });
   expect(mockUpdate).not.toHaveBeenCalled();
   expect(mockRouter.push).not.toHaveBeenCalled();
-  expect(mockPrefetch).not.toHaveBeenCalled();
 });
 
 it("hides a previous account's failed toggle", async () => {

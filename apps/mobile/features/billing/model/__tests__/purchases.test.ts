@@ -125,6 +125,25 @@ describe("registerPlanChangeListener", () => {
     expect(purchasesMod.default.__listenerCount()).toBe(0);
   });
 
+  it("asks the server only when the store's plan differs from the plan it holds, once per store plan", async () => {
+    let server: "free" | "pro" = "free";
+    const changes: string[] = [];
+    const cleanup = await registerPlanChangeListener((plan) => changes.push(plan), undefined, () => server);
+    // The update at registration agrees with /auth/me: a launch sends nothing.
+    purchasesMod.default.__fire({ entitlements: { active: {} } });
+    // A purchase the server has not heard of syncs once, not on every foreground after it.
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
+    server = "pro"; // the sync landed
+    // The webhook told the server of the expiry first: the store's update sends nothing.
+    server = "free";
+    purchasesMod.default.__fire({ entitlements: { active: {} } });
+    // A renewal the server has not seen yet syncs.
+    purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
+    expect(changes).toEqual(["pro", "pro"]);
+    cleanup?.();
+  });
+
   it("returns null when the listener cannot be registered", async () => {
     // registerPlanChangeListener loads the module; with the mock present it
     // succeeds. Verify the contract by ensuring a function is returned above

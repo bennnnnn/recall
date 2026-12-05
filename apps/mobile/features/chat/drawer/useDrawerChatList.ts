@@ -49,6 +49,7 @@ import { isContextFresh } from "@/lib/cache/freshness";
 import { isExpectedReadFailure, type ResourceUpdate } from "@/lib/cache/sessionResource";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";
+import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { useOnForeground } from "@/lib/foregroundRefresh";
 import { useLatestRef } from "@/lib/latestRef";
@@ -254,8 +255,9 @@ type RereadDeps = {
  * When the drawer reads its list again, besides its own edits: its first open (with the
  * spinner), a later open once this phone changed a chat since the last read (a turn it
  * finished, a title, a pin or archive: `noteChatListChanged`) or once the rows are past their
- * stale window (`CHAT_LIST_STALE_MS`), each return from the background
- * once the rows are stale (another device may have started or renamed a chat), and the API back
+ * stale window (`CHAT_LIST_STALE_MS`), a return from the background once the rows are stale
+ * (another device may have started or renamed a chat) while the drawer or Home shows them,
+ * Home coming up after a return that skipped that read, and the API back
  * after an outage while it is open. A read behind the rows warns of nothing when it fails, as
  * the closed drawer's warm-up: the user did not ask for it, and the rows stay. Returns whether
  * the drawer is open, as a ref.
@@ -270,10 +272,22 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
       if (getChatListFetchedAt() === readAt) failedAt.current = Date.now();
     });
   }, [load]);
-  // Past FOREGROUND_STALE_MS.chatList; Home's last chat reads this list too.
+  const openRef = useLatestRef(isDrawerOpen);
+  // A return past FOREGROUND_STALE_MS.chatList reads the list only for a screen that shows it:
+  // the open drawer, or Home (its last chat). Otherwise the drawer's next open reads it (it is
+  // stale), and Home coming up reads it if nothing has since the return.
+  const skipped = useRef<{ readAt: number | undefined } | null>(null);
   const rereadStale = useCallback(() => {
-    if (!isChatListFresh()) readBehind(false);
-  }, [readBehind]);
+    if (isChatListFresh()) return;
+    if (openRef.current || homeOnScreen.get()) readBehind(false);
+    else skipped.current = { readAt: getChatListFetchedAt() };
+  }, [readBehind, openRef]);
+  useEffect(() => homeOnScreen.subscribe(() => {
+    const skip = skipped.current;
+    if (!homeOnScreen.get() || !skip) return;
+    skipped.current = null;
+    if (getChatListFetchedAt() === skip.readAt) readBehind(false);
+  }), [readBehind]);
   useEffect(() => {
     hydrateFromCache();
     // A list dropped since (an unarchive in Settings) is read again: it was never fetched.
@@ -291,7 +305,6 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
   }, [isDrawerOpen, account, load, readBehind, hydrateFromCache, hasLoadedOnceRef]);
   useOnForeground(rereadStale, Boolean(account));
   // The API back after an outage: the open drawer's chats, read as opening it reads them.
-  const openRef = useLatestRef(isDrawerOpen);
   useReconnectRefresh(() => void load(), { onScreen: () => openRef.current, readAt: getChatListFetchedAt });
   return openRef;
 }

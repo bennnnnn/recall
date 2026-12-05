@@ -21,12 +21,13 @@ export const FOREGROUND_STALE_MS = {
   usage: CONTEXT_REFRESH_STALE_MS,
   /** The signed-in user (`/auth/me`): another device, the store or a chat may have changed it. */
   profile: 30_000,
+  /** The model catalog: read on the Models screen's focus, not on a return. */
   models: 5 * 60_000,
   /** The device's push token at the server. */
   pushRegistration: 12 * 60 * 60_000,
   /** The account's saved place (a GPS fix and a reverse geocode): a turn trusts it this long. */
   location: 60 * 60_000,
-  /** The connection check runs on every return: it clears a stale "No internet". */
+  /** The connection check runs on every return while degraded: it clears a stale "No internet". */
   connectivity: 0,
 } as const;
 

@@ -118,6 +118,15 @@ it("a store plan change brings the plan's features with it", async () => {
   });
 });
 
+it("compares the store's plan with the plan the server holds now", async () => {
+  const rendered = await render(<Probe user={{ ...userA, timezone: userB.timezone, plan: "free" }} token="a" />);
+  await act(async () => {});
+  const serverPlan = (registerPlanChangeListener as jest.Mock).mock.calls[0][2] as () => string;
+  expect(serverPlan()).toBe("free");
+  await rendered.rerender(<Probe user={{ ...userA, timezone: userB.timezone, plan: "pro" }} token="a" />);
+  expect(serverPlan()).toBe("pro");
+});
+
 it("hands the store's trial to the trial reminder on each store update", async () => {
   await render(<Probe user={{ ...userA, timezone: userB.timezone }} token="a" />);
   await act(async () => {});

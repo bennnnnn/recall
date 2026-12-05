@@ -4,6 +4,7 @@ import NetInfo, { type NetInfoState } from "@react-native-community/netinfo";
 
 import { onConnectionAnswered, onConnectionFailure } from "@/lib/api/connectionFailures";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { useLatestRef } from "@/lib/latestRef";
 import { isNetworkOffline } from "@/lib/network/status";
 import { connectionLostAt, reportDisconnected, reportReconnected } from "@/lib/network/reconnectRefresh";
 import {
@@ -71,12 +72,29 @@ function useFailureChecks(
   }, [degraded, inBackground, runProbe]);
 }
 
+/**
+ * A request our API answered, sent after the outage was seen, is the API back (`clear`): the
+ * status cleared at the loop's next check, up to a minute later, over a reply that had landed. A
+ * check still on its way says nothing newer. One sent before the outage was seen proves nothing.
+ */
+function useAnswerClears(degraded: boolean, inBackground: boolean, clear: () => void): void {
+  const clearRef = useLatestRef(clear);
+  useEffect(() => {
+    if (!degraded || inBackground) return;
+    return onConnectionAnswered((sentAt) => {
+      if (sentAt > connectionLostAt()) clearRef.current();
+    });
+  }, [degraded, inBackground, clearRef]);
+}
+
 export function useNetworkStatus(): {
   isOffline: boolean;
   status: ConnectivityStatus;
   recheck: () => Promise<ConnectivityStatus>;
 } {
   const [status, setStatus] = useState<ConnectivityStatus>("online");
+  // The status a return reads (the AppState listener is set up once).
+  const statusRef = useLatestRef(status);
   // The degraded-state loop finds the connection back for the screen (a Retry, a
   // list read again); it pauses in the background and the return to "active" probes straight away. A launch in the
   // background (a push, a background task) starts there.
@@ -137,12 +155,13 @@ export function useNetworkStatus(): {
     void NetInfo.fetch().then(onNetInfo);
     const unsubscribe = NetInfo.addEventListener(onNetInfo);
 
-    // Every return probes (FOREGROUND_STALE_MS.connectivity is 0); an iOS "inactive" blip is no return.
+    // A return probes only while degraded (a stale "No internet" clears); online, its own reads
+    // find an outage (a failed one asks for a check, `useFailureChecks`). An iOS blip is no return.
     const onAppState = (next: AppStateStatus, returned: boolean) => {
       setInBackground(next === "background");
       if (returned) {
         setRetryEpoch((epoch) => epoch + 1);
-        runProbe(false);
+        if (statusRef.current !== "online") runProbe(false);
       }
     };
     const stopAppState = onAppStateChange(onAppState);
@@ -152,7 +171,7 @@ export function useNetworkStatus(): {
       unsubscribe();
       stopAppState();
     };
-  }, [runProbe]);
+  }, [runProbe, statusRef]);
 
   // While degraded, keep probing so a reconnect is seen even when NetInfo
   // never emits an "online" event, backing off between probes.
@@ -179,18 +198,11 @@ export function useNetworkStatus(): {
 
   useFailureChecks(degraded, inBackground, runProbe);
 
-  // A request our API answered, sent after the outage was seen, is the API back: the status
-  // cleared at the loop's next check, up to a minute later, over a reply that had landed. A
-  // check still on its way says nothing newer. One sent before the outage was seen proves nothing.
-  useEffect(() => {
-    if (!degraded || inBackground) return;
-    return onConnectionAnswered((sentAt) => {
-      if (sentAt <= connectionLostAt()) return;
-      probeGen.current += 1;
-      inFlight.current = null;
-      setStatus("online");
-    });
-  }, [degraded, inBackground]);
+  useAnswerClears(degraded, inBackground, () => {
+    probeGen.current += 1;
+    inFlight.current = null;
+    setStatus("online");
+  });
 
   // The API answering again: the list on screen is read again (lib/network/reconnectRefresh.ts). Back
   // while the app is in the background, the return reads what every return does.

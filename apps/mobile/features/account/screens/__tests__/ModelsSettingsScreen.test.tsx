@@ -10,6 +10,7 @@ let mockIsPro = true;
 let mockAutoEnabled = true;
 let mockEnabledModelIds = ["free-chat"];
 let mockUpgradeVisible = false;
+const mockRefreshIfStale = jest.fn();
 let mockModels = [
   {
     id: "free-chat",
@@ -44,6 +45,7 @@ jest.mock("@/hooks/useModels", () => ({
     isPaid: mockIsPro,
     autoEnabled: mockAutoEnabled,
     modelEnabledSet: new Set(mockEnabledModelIds),
+    refreshIfStale: mockRefreshIfStale,
   }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
@@ -60,6 +62,7 @@ describe("models settings", () => {
   beforeEach(() => {
     mockUpdateUser.mockReset().mockResolvedValue(undefined);
     mockBuildModelPreferences.mockClear();
+    mockRefreshIfStale.mockClear();
     mockIsPro = true;
     mockAutoEnabled = true;
     mockEnabledModelIds = ["free-chat"];
@@ -92,6 +95,11 @@ describe("models settings", () => {
     expect(queryByText("settings.usage_split")).toBeNull();
     expect(queryByText("settings.prompt_window")).toBeNull();
     expect(queryByText("settings.model_latency")).toBeNull();
+  });
+
+  it("reads the live catalog when the screen gains focus", async () => {
+    await render(<ModelsSettingsScreen />);
+    expect(mockRefreshIfStale).toHaveBeenCalled();
   });
 
   it("still saves model preferences when Auto is toggled", async () => {

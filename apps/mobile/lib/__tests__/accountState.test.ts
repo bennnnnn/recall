@@ -165,6 +165,8 @@ const IN_FLIGHT = [
 
 /** No account data: phone settings, native modules, players, listeners, counters, lookup tables. */
 const NO_ACCOUNT_DATA = [
+  // When this phone last changed Library: a time, read against the storage line's own read.
+  "features/attachments/model/libraryChanges.ts#changedAt",
   "features/speech/model/liveDictationView.ts#listeners",
   // A voice saying its name: the same clip for every account.
   "features/speech/model/voicePreview.ts#clips",

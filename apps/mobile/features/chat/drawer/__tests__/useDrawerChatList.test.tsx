@@ -2,6 +2,7 @@ import React from "react";
 import { Text } from "react-native";
 import { act, render } from "@testing-library/react-native";
 import { useDrawerChatList } from "@/features/chat/drawer/useDrawerChatList";
+import { homeOnScreen } from "@/features/home/model/homeOnScreen";
 import { useDrawerChatSelection } from "@/features/chat/drawer/useDrawerChatSelection";
 import { api, type Chat, type ChatList } from "@/lib/api";
 import {
@@ -201,7 +202,10 @@ it("reads the list on the next drawer open when the first read after a cold star
 describe("a chat started on another device", () => {
   const phone = { ...emptyChatList(), today: [{ ...chat, id: "phone", title: "Started on the phone" }], older: [chat] };
   const later = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    homeOnScreen.set(false);
+  });
 
   // 2026-11-08 feature test: every open read the list again, ten GET /chats in one run,
   // nearly all 304. An open within the list's stale window (20 s) shows the rows held.
@@ -313,12 +317,43 @@ describe("a chat started on another device", () => {
 
   it("shows after a return from the background, with the drawer closed (Home's last chat)", async () => {
     seedChatListCacheForTest(initial);
+    homeOnScreen.set(true);
     await render(<Probe open={false} />);
     (api.listChats as jest.Mock).mockResolvedValueOnce(phone);
     later(60_000);
     await act(async () => { mockForeground?.(); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
     expect(getCachedChatList()?.today.map((row) => row.id)).toEqual(["phone"]);
+  });
+
+  // Network audit 2026-12-05: every return read the list with nothing showing it.
+  it("is not read on a return with neither the drawer nor Home on screen, until Home comes up", async () => {
+    seedChatListCacheForTest(initial);
+    await render(<Probe open={false} />);
+    (api.listChats as jest.Mock).mockResolvedValueOnce(phone);
+    later(60_000);
+    await act(async () => { mockForeground?.(); });
+    expect(api.listChats).not.toHaveBeenCalled();
+    await act(async () => { homeOnScreen.set(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+    expect(getCachedChatList()?.today.map((row) => row.id)).toEqual(["phone"]);
+    // Home again with no return since reads nothing more.
+    await act(async () => { homeOnScreen.set(false); });
+    await act(async () => { homeOnScreen.set(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not read again by Home when the drawer read it after the return", async () => {
+    seedChatListCacheForTest(initial);
+    const view = await render(<Probe open={false} />);
+    (api.listChats as jest.Mock).mockResolvedValue(phone);
+    later(60_000);
+    await act(async () => { mockForeground?.(); });
+    await act(async () => { await view.rerender(<Probe open />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+    await act(async () => { homeOnScreen.set(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
   });
 
   // The re-read is the first page: it put the list back to it, under the user's thumb.

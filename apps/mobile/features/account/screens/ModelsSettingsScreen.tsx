@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { UpgradeSheet } from "@/features/billing/components/UpgradeSheet";
@@ -41,7 +42,7 @@ type DraftPrefs = {
 export default function ModelsSettingsScreen() {
   const { user, updateUser } = useAuth();
   const { t } = useTranslation();
-  const { models, isPaid, autoEnabled, modelEnabledSet } = useModels();
+  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale } = useModels();
   const [upgradeVisible, setUpgradeVisible] = useState(false);
   const [draft, setDraft] = useState<DraftPrefs | null>(null);
   const feedback = useActionFeedbackOptional();
@@ -50,6 +51,10 @@ export default function ModelsSettingsScreen() {
   const effectiveModels = draft?.models ?? modelEnabledSet;
   // Something must answer: Auto, or at least one model.
   const autoLocked = effectiveAuto && effectiveModels.size === 0;
+
+  // The live catalog (availability, a degraded model) is read here, the one screen that shows
+  // it, within the models freshness window; the disk copy paints until it lands.
+  useFocusEffect(useCallback(() => { refreshIfStale(); }, [refreshIfStale]));
 
   useEffect(() => {
     if (!draft) return;
