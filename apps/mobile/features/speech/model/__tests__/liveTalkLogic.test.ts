@@ -209,8 +209,11 @@ describe("liveTalkErrorGate", () => {
     const gates = ["limit", "rate_limited", "paused", "saves_used", "upgrade", "consent", "session_ended", "off",
       "outage", "unavailable", "connect_failed", "unconfigured"] as const;
     expect(gates.filter(liveTalkSaveEndsCall)).toEqual(
-      ["limit", "rate_limited", "paused", "saves_used", "upgrade", "consent", "session_ended", "off"],
+      ["limit", "rate_limited", "saves_used", "upgrade", "consent", "session_ended", "off"],
     );
+    // A spend limit never ends a running call: it finishes its lease (owner, 2026-12-05).
+    expect(liveTalkSaveEndsCall("paused")).toBe(false);
+    expect(liveTalkSaveEndsCall("spent")).toBe(false);
   });
 
   it("keys a save that names no live session on its code", () => {

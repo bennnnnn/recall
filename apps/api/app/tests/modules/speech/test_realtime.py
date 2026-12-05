@@ -353,9 +353,9 @@ def test_persist_stops_when_the_plan_no_longer_has_live_talk():
     persist.assert_not_awaited()
 
 
-def test_persist_rejects_when_global_spend_cap_is_hit():
-    from app.services.quota import VOICE_SPEND_CAP_MESSAGE
-
+def test_persist_saves_a_running_call_s_turn_past_the_global_spend_cap():
+    """A spend limit never ends a running call: it finishes its lease, saving each turn, and
+    the cap refuses the next call (owner, 2026-12-05). The save is never asked the cap."""
     user = api_user(plan="pro")
     settings = Settings(
         speech_live_talk_enabled=True,
@@ -363,12 +363,20 @@ def test_persist_rejects_when_global_spend_cap_is_hit():
         daily_global_spend_usd=1.0,
     )
     persist = AsyncMock(return_value=(None, None))
+    capped = AsyncMock(return_value=True)
+    chat_id = uuid4()
     client = TestClient(_realtime_app(user, settings))
     with (
         patch("app.modules.speech.realtime.get_redis_client", return_value=AsyncMock()),
+        patch("app.modules.speech.realtime.quota_service.global_spend_exceeded", capped),
         patch(
-            "app.modules.speech.realtime.quota_service.global_spend_exceeded",
-            AsyncMock(return_value=True),
+            "app.modules.speech.realtime.live_talk_service.realtime_session_bound_chat_id",
+            AsyncMock(return_value=chat_id),
+        ),
+        patch("app.modules.speech.realtime._take_persist_slot_or_raise", AsyncMock()),
+        patch(
+            "app.modules.speech.realtime.live_talk_service.load_live_talk_history",
+            AsyncMock(return_value=([], False)),
         ),
         patch("app.modules.speech.realtime.live_talk_service.persist_live_talk_turn", persist),
     ):
@@ -376,15 +384,15 @@ def test_persist_rejects_when_global_spend_cap_is_hit():
             "/speech/live/persist",
             headers={"Authorization": "Bearer tok"},
             json={
-                "chat_id": str(uuid4()),
+                "chat_id": str(chat_id),
                 "call_id": "issued-session",
                 "user_text": "hello",
                 "assistant_text": "hi",
             },
         )
-    assert response.status_code == 429
-    assert response.json()["detail"]["message"] == VOICE_SPEND_CAP_MESSAGE
-    persist.assert_not_awaited()
+    assert response.status_code == 204
+    persist.assert_awaited_once()
+    capped.assert_not_awaited()
 
 
 def test_persist_rejects_chat_id_that_is_not_bound_to_the_session():

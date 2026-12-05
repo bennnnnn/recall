@@ -1184,7 +1184,7 @@
   "upgrade.price_after_trial": "{{price}} après {{trial}}",
   "upgrade.trial_reminder": "Nous vous le rappellerons deux jours avant la fin de l'essai.",
   "notifications.trial_ends_title": "Votre essai gratuit se termine dans 2 jours",
-  "notifications.trial_ends_body": "Sauf résiliation, Recall Pro démarre ensuite à {{price}}. Pour résilier, ouvrez vos abonnements App Store ou Google Play.",
+  "notifications.trial_ends_body": "Sauf résiliation, Recall Pro se renouvelle ensuite à {{price}}. Pour résilier, ouvrez vos abonnements App Store ou Google Play.",
   "upgrade.see_all_benefits": "Voir tous les avantages {{plan}}",
   "share.link_creating": "Création du lien…",
   "share.link_failed": "Impossible de créer un lien vers cette discussion.",

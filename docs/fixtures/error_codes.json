@@ -296,13 +296,6 @@
    "message": "Too many live talk requests. Please wait a moment and try again."
   }
  },
- "live_talk_save_spend_cap": {
-  "status": 429,
-  "detail": {
-   "code": "voice_spend_cap",
-   "message": "Voice is temporarily unavailable. Try again later."
-  }
- },
  "live_talk_saves_used": {
   "status": 429,
   "detail": {

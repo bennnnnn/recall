@@ -667,7 +667,6 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "live_talk_save_rate_limited": _refusal(
             _live_talk("/speech/live/persist", rate_limited=True)
         ),
-        "live_talk_save_spend_cap": _refusal(_live_talk("/speech/live/persist", spend_capped=True)),
         "live_talk_saves_used": _refusal(_live_talk("/speech/live/persist", saves_used=True)),
         # A save the plan or the session no longer allows ends the call.
         "live_talk_save_not_in_plan": _refusal(_live_talk("/speech/live/persist", plan="free")),
