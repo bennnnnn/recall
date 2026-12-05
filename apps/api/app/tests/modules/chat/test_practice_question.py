@@ -81,24 +81,42 @@ def test_a_practice_reply_is_its_lead_and_its_cards() -> None:
     assert len(_cards(done)) == 1
 
 
-def test_a_message_with_other_requests_keeps_each_part() -> None:
-    """Review of #2836: "give me a similar one, and why did you use 9.8?" answers each request
-    under its own heading; the explanation was cut to one paragraph or dropped."""
-    card = f"```quiz\n{json.dumps(_CARD)}\n```"
-    reply = (
-        f"### A similar problem\n\nTry this one.\n\n{card}\n\n"
-        "### Why 9.8\n\nIt is g, the acceleration due to gravity near Earth, in m/s².\n\n"
-        "Rounded, it is often 10.\n"
-    )
-    asked = "give me a similar one, and why did you use 9.8?"
+@pytest.mark.parametrize(
+    "above",
+    [
+        # Review of #2836: "why did you use 9.8? and give me a similar one", one request to
+        # ``plan_of``, answered in two sections; the explanation was cut to a paragraph.
+        "### Why 9.8\n\nIt is g, the acceleration due to gravity, in m/s².\n\nRounded, it is often 10."
+        "\n\n### A similar problem\n\nTry this one.",
+        # "Solve 2x + 3 = 11, then give me one like it": its working and answer card went.
+        "**Given:** 2x + 3 = 11\n\n2x = 8\n\n```answer\nx = 4\n```\n\nNow one like it.",
+    ],
+)
+def test_a_reply_that_answers_more_than_the_practice_keeps_it(above: str) -> None:
+    reply = f"{above}\n\n```quiz\n{json.dumps(_CARD)}\n```\n"
     state = SimpleNamespace(
-        text=reply, ctx=SimpleNamespace(practising=True, user_message_content=asked)
+        text=reply, ctx=SimpleNamespace(practising=True, user_message_content="x")
     )
 
     done = practice_question(state)  # type: ignore[arg-type]
 
-    assert "### Why 9.8" in done and "Rounded, it is often 10." in done
+    assert done.startswith(above)
     assert [card["plain"] for card in _cards(done)] == [True]
+
+
+@pytest.mark.parametrize(
+    "reply_head",
+    ["### Your turn\nGive this one a go.", "**Your turn**\nGive this one a go."],
+)
+def test_a_heading_line_above_the_lead_goes_and_the_lead_stays(reply_head: str) -> None:
+    """Review of #2836: a heading with no blank line under it took its lead with it, or
+    stayed as part of it."""
+    reply = f"{reply_head}\n\n```quiz\n{json.dumps(_CARD)}\n```\n"
+    state = SimpleNamespace(text=reply, ctx=SimpleNamespace(practising=True))
+
+    done = practice_question(state)  # type: ignore[arg-type]
+
+    assert done.startswith("Give this one a go.\n\n```quiz\n")
 
 
 @pytest.mark.parametrize("heading", ["### Your turn", "**Your turn**"])

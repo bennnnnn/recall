@@ -57,10 +57,12 @@ def plain_questions(text: str) -> str:
 
 
 def lead_and_questions(text: str) -> str:
-    """A practice reply as its shape says: the first paragraph above its first card (the
-    model's lead), each card, one after another, and what follows the last (the server's
-    source chips). A reply with no card is left as it is, but one whose cards all went, which
-    is only the line saying so."""
+    """A practice reply as its shape says: its lead (the first paragraph above its first card,
+    headings aside), each card, one after another, and what follows the last (the server's
+    source chips). A reply that answers more above its card, a worked answer (a fence) or
+    sections of their own (two headings), is left whole: the message asked more than the
+    practice (review of #2836). A reply with no card is left as it is, but one whose cards
+    all went, which is only the line saying so."""
     blocks = [
         (fence.start, block_end(text, fence))
         for fence in iter_fences(text)
@@ -71,15 +73,14 @@ def lead_and_questions(text: str) -> str:
         # problem that is not there goes with it.
         left_out = next((line for line in LEFT_OUT.values() if line in text), None)
         return f"{left_out}\n" if left_out else text
+    above = text[: blocks[0][0]]
+    lines = above.splitlines()
+    headings = [line for line in lines if _HEADING.match(line.strip())]
+    if "```" in above or len(headings) > 1:
+        return text
     # A heading is no lead: the note asks for none, and a "### Your turn" is the lesson card's.
-    lead = next(
-        (
-            part.strip()
-            for part in text[: blocks[0][0]].split("\n\n")
-            if part.strip() and not _HEADING.match(part.strip())
-        ),
-        "",
-    )
+    prose = "\n".join(line for line in lines if not _HEADING.match(line.strip()))
+    lead = next((part.strip() for part in prose.split("\n\n") if part.strip()), "")
     cards = [text[start:end].strip() for start, end in blocks]
     after = text[blocks[-1][1] :].strip()
     return "\n\n".join(part for part in [lead, *cards, after] if part) + "\n"
