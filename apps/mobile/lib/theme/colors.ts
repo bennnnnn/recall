@@ -67,8 +67,14 @@ export type Theme = {
   textSecondary: string;
   /** Readable meta/captions — must pass WCAG AA (4.5:1) on `bg` and `surfaceAlt`. */
   textTertiary: string;
-  /** Placeholders and non-readable decoration only — not helper or metadata copy. */
+  /** Disabled labels and non-readable decoration only — not placeholders, helper or metadata copy. */
   textDisabled: string;
+  /**
+   * Every field's placeholder (WCAG 1.4.3 covers it): at least 4.5:1 on each plane a field
+   * sits on, the chat composer's pill included (lib/__tests__/placeholderContrast.test.tsx).
+   * Light is `textTertiary`; dark is a step lighter, since `textTertiary` is 3.7:1 on the pill.
+   */
+  placeholder: string;
 
   // Bubbles — user chip is a quiet tint of the accent, never success's own green.
   // Indigo = Recall / interactive by default; the user may pick another accent.
@@ -166,6 +172,7 @@ export const lightTheme: Theme = {
   textSecondary: "#5C5C64",
   textTertiary: "#67676F",
   textDisabled: "#8E8E96",
+  placeholder: "#67676F",
 
   userBubble: "#F0F1FF",
   userText: "#111113",
@@ -229,6 +236,7 @@ export const darkTheme: Theme = {
   textSecondary: "#A5A5AC",
   textTertiary: "#8A8A92",
   textDisabled: "#7B7B83",
+  placeholder: "#9E9EA6",
 
   userBubble: "#2A2D6A",
   userText: "#F5F5F6",

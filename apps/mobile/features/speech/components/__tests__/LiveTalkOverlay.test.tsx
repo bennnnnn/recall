@@ -34,17 +34,16 @@ describe("LiveTalkOverlay", () => {
   });
 
   it("leaves the header strip open, takes it while the drawer hides the header, and runs to the bottom", async () => {
-    const controls = { open: jest.fn(), close: jest.fn(), isOpenNow: () => false };
     const call = makeCall();
     const view = await render(
-      <DrawerProvider controls={controls} isOpen={false}>
+      <DrawerProvider isOpen={false}>
         <LiveTalkOverlay {...base} call={call} />
       </DrawerProvider>,
     );
     expect(view.getByTestId("live-talk-overlay")).toHaveStyle({ top: 96, bottom: 0 });
 
     await view.rerender(
-      <DrawerProvider controls={controls} isOpen>
+      <DrawerProvider isOpen>
         <LiveTalkOverlay {...base} call={call} />
       </DrawerProvider>,
     );

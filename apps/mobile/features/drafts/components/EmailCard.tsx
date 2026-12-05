@@ -159,7 +159,7 @@ export function EmailCard({ draft }: Props) {
                 });
               }}
               placeholder={t("chat.email_card_to_placeholder")}
-              placeholderTextColor={theme.textDisabled}
+              placeholderTextColor={theme.placeholder}
               autoCapitalize="none"
               keyboardType="email-address"
               autoCorrect={false} spellCheck={false}
@@ -176,7 +176,7 @@ export function EmailCard({ draft }: Props) {
                 });
               }}
               placeholder={t("chat.email_card_subject_placeholder")}
-              placeholderTextColor={theme.textDisabled}
+              placeholderTextColor={theme.placeholder}
             />
             <TextInput
               style={[s.input, s.bodyInput]}
@@ -191,7 +191,7 @@ export function EmailCard({ draft }: Props) {
               multiline
               textAlignVertical="top"
               placeholder={t("chat.email_card_body_placeholder")}
-              placeholderTextColor={theme.textDisabled}
+              placeholderTextColor={theme.placeholder}
             />
           </>
         ) : (

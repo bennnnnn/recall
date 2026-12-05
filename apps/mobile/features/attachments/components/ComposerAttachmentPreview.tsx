@@ -226,7 +226,7 @@ function ComposerImagePreview({
   };
   return (
     <View
-      style={[s.imageControls, { width: Math.max(size.width, 44), height: Math.max(size.height, 44) }]}
+      style={[s.imageControls, { width: Math.max(size.width, Space.minTouch), height: Math.max(size.height, Space.minTouch) }]}
       accessibilityLabel={uploading ? t("chat.sending") : undefined}
       accessibilityState={{ busy: Boolean(uploading) }}
       testID="composer-image-controls"
@@ -295,8 +295,8 @@ function makeStyles(C: Theme) {
       // (top/right 4 + 11) via the negative offsets.
       top: -7,
       right: -7,
-      width: 44,
-      height: 44,
+      width: Space.minTouch,
+      height: Space.minTouch,
       alignItems: "center",
       justifyContent: "center",
     },

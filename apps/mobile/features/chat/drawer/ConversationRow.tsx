@@ -149,7 +149,7 @@ export function makeConversationRowStyles(theme: Theme): ConversationRowStyles {
     row: {
       flexDirection: "row",
       alignItems: "center",
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingVertical: Space.sm,
       paddingHorizontal: Space.md,
       gap: Space.sm,

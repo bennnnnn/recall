@@ -76,7 +76,11 @@ describe("a turn's events re-render only the rows they change", () => {
     view = await render(<Thread {...turn} />);
     const sent = message("u6", "user");
 
-    expect(await rowsRenderedBy({ messages: [...HISTORY, sent], sendingMessageId: "u6" })).toEqual(["u6"]);
+    // The sent message, and the reply before it, which now has a message after it.
+    expect(await rowsRenderedBy({ messages: [...HISTORY, sent], sendingMessageId: "u6" })).toEqual(["a5", "u6"]);
+    // Each row read its neighbours from this list already: the next event re-renders none for them.
+    expect(await rowsRenderedBy({ sendingMessageId: null })).toEqual(["u6"]);
+    expect(await rowsRenderedBy({ sendingMessageId: "u6" })).toEqual(["u6"]);
 
     // The server's start frame: the reply's row arrives, the last reply moves from a5 to it and
     // the sent message is no longer sending.

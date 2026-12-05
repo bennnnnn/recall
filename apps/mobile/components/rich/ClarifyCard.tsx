@@ -181,7 +181,7 @@ function makeStyles(t: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: Space.sm,
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingVertical: Space.xxs,
     },
     pressed: { opacity: 0.6 },
