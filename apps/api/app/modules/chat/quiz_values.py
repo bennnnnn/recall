@@ -214,10 +214,11 @@ def verdict(canonical: str, options: list[str], key: int | None = None) -> Verdi
         # "Simplify 18/24" beside 3/4, 6/8 and 9/12: one exact value, and a key on the option
         # written as the server writes it (SymPy keeps a fraction in lowest terms) is confirmed
         # (live, 2026-12-04). The form only confirms, never picks against a key: "give it as
-        # a decimal" keys 0.75 beside 3/4 rightly (review of #2831). A measured value is
-        # rounded to its figures, so its form tells nothing ("54 g" beside 53.6 g and 54 g).
+        # a decimal" keys 0.75 beside 3/4 rightly (review of #2831). A rounded value, measured
+        # or a decimal (pH = 2.82), tells nothing by its form ("54 g" beside 53.6 g and 54 g).
         written = [i for i in holding if _form(read[i]) == _form(server)]
-        confirmed = not measured and written == [key]
+        exact = not measured and not any(_DECIMAL.search(w) for w in server.written)
+        confirmed = exact and written == [key]
         return Verdict(key) if confirmed and key is not None else None
     if holding:
         return Verdict(holding[0])

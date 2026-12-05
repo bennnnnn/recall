@@ -51,9 +51,12 @@ def _question(card: dict[str, Any] | None) -> str | None:
 
 
 async def _server_verdict(
-    card: dict[str, Any], question: str, settings: Settings
+    card: dict[str, Any], question: str, settings: Settings, *, confirm_key: bool
 ) -> Verdict | None:
-    """The server's word on one card, or None when no solver checked its question."""
+    """The server's word on one card, or None when no solver checked its question. With
+    ``confirm_key`` its key, one of several options holding the value, may be confirmed by
+    the server's written form: for holding a card, never for grading a pick, where 6/8 is as
+    right as 3/4 (review of #2831)."""
     with reads_aside():
         # Read in the pool, as every reading of a text is (``core/readings``).
         plan = await read_aside(
@@ -76,13 +79,16 @@ async def _server_verdict(
         return None
     options = [str(option) for option in card.get("options") or []]
     key = card.get("answer")
-    return verdict(solved.canonical_answer, options, key if isinstance(key, int) else None)
+    if not confirm_key or not isinstance(key, int) or isinstance(key, bool):
+        key = None
+    return verdict(solved.canonical_answer, options, key)
 
 
 async def server_verdicts(
-    cards: list[dict[str, Any] | None], settings: Settings
+    cards: list[dict[str, Any] | None], settings: Settings, *, confirm_keys: bool = False
 ) -> list[Verdict | None]:
-    """The server's word on each card, in order; None for a card it has none on in time."""
+    """The server's word on each card, in order; None for a card it has none on in time.
+    ``confirm_keys``: the finalize hold's reading (``_server_verdict``)."""
     # No model reads beside the solvers: maths' extract, physics' cross-check reader.
     quiet = settings.model_copy(
         update={"math_llm_extract_enabled": False, "physics_cross_check_enabled": False}
@@ -91,7 +97,9 @@ async def server_verdicts(
     for index, card in enumerate(cards[:_MAX_SOLVED]):
         question = _question(card)
         if card is not None and question is not None:
-            tasks[index] = asyncio.create_task(_server_verdict(card, question, quiet))
+            tasks[index] = asyncio.create_task(
+                _server_verdict(card, question, quiet, confirm_key=confirm_keys)
+            )
     if not tasks:
         return [None] * len(cards)
     done, pending = await asyncio.wait(tasks.values(), timeout=settings.quiz_check_wait_seconds)
@@ -126,7 +134,7 @@ async def hold_quiz_cards(state: FinalizeState) -> str:
         return without_cards(text)
     cards = closed_cards(text)
     if state.settings.quiz_check_enabled:
-        verdicts = await server_verdicts(cards, state.settings)
+        verdicts = await server_verdicts(cards, state.settings, confirm_keys=True)
     else:
         verdicts = [None] * len(cards)
     user = state.ctx.user
