@@ -231,5 +231,6 @@ async def test_creating_links_is_rate_limited(world: World) -> None:
     refused = await c.post(f"/chats/{data.chat_id}/share", headers=a.headers)
 
     assert refused.status_code == 429
-    assert refused.json()["detail"]["code"] == "rate_limited"
+    # Its own code: the phone says the hourly limit, with no Retry (#2834).
+    assert refused.json()["detail"]["code"] == "share_rate_limited"
     assert await _share_count(data.chat_id) == 0
