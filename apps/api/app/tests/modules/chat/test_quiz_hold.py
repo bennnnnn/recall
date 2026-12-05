@@ -442,6 +442,10 @@ async def test_the_pass_holds_the_cards_in_the_reply_language() -> None:
     # A card that goes says so in the reply's language; a stopped reply is left alone.
     assert LEFT_OUT["es"] in await hold_quiz_cards(state(_reply(_WATER), enabled=False))
     assert await hold_quiz_cards(state(_reply(_WATER), cancelled=True)) == _reply(_WATER)
+    # Its key confirmed by the server's form, the live Simplify 18/24 card stands, though
+    # its working never reaches 3/4 (review of #2831).
+    [kept] = practice_cards(await hold_quiz_cards(state(_reply(_SIMPLIFY_CARD))))
+    assert kept.question == _SIMPLIFY_CARD["question"]
 
 
 def test_a_card_whose_only_doubt_is_check_again_goes() -> None:
