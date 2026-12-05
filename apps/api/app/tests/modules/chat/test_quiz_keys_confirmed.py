@@ -465,3 +465,34 @@ def test_a_whole_number_key_is_no_rounding_of_a_finer_value() -> None:
         "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.5) = 3$ s",
     }
     assert judged(card, Verdict(0)) is None
+
+
+# Live, 2026-12-04: a practice "Simplify 18/24" card went, for three of its options are 0.75.
+_SIMPLIFY = ["$\\frac{3}{4}$", "$\\frac{2}{3}$", "$\\frac{6}{8}$", "$\\frac{9}{12}$"]
+
+
+@pytest.mark.parametrize(
+    ("canonical", "options", "key", "expected"),
+    [
+        # A key on the option written as the server writes it: a fraction in lowest terms.
+        ("\\frac{3}{4}", _SIMPLIFY, 0, Verdict(0)),
+        ("3/4", ["6/8", "2/3", "3/4", "9/12"], 2, Verdict(2)),
+        ("x = \\frac{3}{4}", _SIMPLIFY, 0, Verdict(0)),
+        # The form never picks against a key: "give it as a decimal" keys 0.75 rightly, and
+        # 6/8 is as right as 3/4 for "1/4 + 1/2" (review of #2831).
+        ("\\frac{3}{4}", ["0.75", "3/4", "4/3", "1"], 0, None),
+        ("\\frac{3}{4}", _SIMPLIFY, 2, None),
+        ("\\frac{3}{4}", _SIMPLIFY, None, None),
+        # Written as none of them, or as several: still no verdict.
+        ("0.75", _SIMPLIFY, 0, None),
+        ("\\frac{3}{4}", ["3/4", "$\\frac{3}{4}$", "2/3", "1/2"], 0, None),
+        # A measured answer is rounded: its form never picks between 53.6 g and 54 g.
+        ("54 g", ["53.6 g", "54 g", "27 g", "18 g"], 1, None),
+        # So is a decimal with no unit: pH 2.82 beside 2.824.
+        ("pH = 2.82", ["2.82", "2.8", "2.824", "3.82"], 0, None),
+    ],
+)
+def test_equal_options_are_told_apart_by_the_servers_form(
+    canonical: str, options: list[str], key: int | None, expected: Verdict | None
+) -> None:
+    assert verdict(canonical, options, key) == expected
