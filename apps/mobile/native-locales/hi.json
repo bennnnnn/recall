@@ -5,6 +5,6 @@
     "NSPhotoLibraryUsageDescription": "चैट में तस्वीरें जोड़ने के लिए Recall को आपकी फ़ोटो तक पहुँच चाहिए।",
     "NSPhotoLibraryAddUsageDescription": "जब आप डाउनलोड करें पर टैप करते हैं, तो Recall बनाई गई और चैट की तस्वीरें आपकी फ़ोटो लाइब्रेरी में सहेजता है।",
     "NSLocationWhenInUseUsageDescription": "Recall स्थानीय समय के लिए और आप कहाँ हैं इसका जवाब देने के लिए आपकी लोकेशन का इस्तेमाल करता है।",
-    "NSUserNotificationsUsageDescription": "Recall आपके टू-डू के लिए रिमाइंडर भेजता है।"
+    "NSUserNotificationsUsageDescription": "Recall आपके टू-डू के लिए रिमाइंडर भेजता है और कभी-कभी बताता है कि जवाब तैयार है।"
   }
 }

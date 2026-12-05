@@ -5,6 +5,6 @@
     "NSPhotoLibraryUsageDescription": "Recall нужен доступ к вашим фото, чтобы вы могли прикреплять изображения в чате.",
     "NSPhotoLibraryAddUsageDescription": "Recall сохраняет созданные изображения и изображения из чата в вашу медиатеку, когда вы нажимаете «Скачать».",
     "NSLocationWhenInUseUsageDescription": "Recall использует ваше местоположение для местного времени и чтобы ответить, где вы находитесь.",
-    "NSUserNotificationsUsageDescription": "Recall присылает напоминания о ваших задачах."
+    "NSUserNotificationsUsageDescription": "Recall присылает напоминания о ваших задачах, а иногда сообщает, что ответ готов."
   }
 }

@@ -62,6 +62,13 @@ export type ChatTurnState = {
   authFallback: AuthFallback | null;
   /** The attempt whose typing dots went up at the tap, before its send was dispatched. */
   earlyDots: number | null;
+  /**
+   * Chats where this view's own last turn ended with no reply (a Stop, an error frame): a
+   * page there that ends on its question is no turn still running (`follow_opened_turn`).
+   */
+  unanswered: ReadonlySet<string>;
+  /** The turn on screen is a chat opened mid-reply (`follow_opened_turn`): nothing this view sent. */
+  openedFollow: boolean;
 };
 
 /** What to do when a turn the server took is not found after its connection dropped. */
@@ -69,7 +76,9 @@ export type DroppedTurnFollow =
   | { via: "socket"; pending: PendingSend | null }
   /** The server answered `duplicate`: an earlier send of this message took the turn. */
   | { via: "duplicate"; pending: PendingSend | null }
-  | { via: "sse"; pending: PendingSend | null; error: unknown; ttftTurnId: string | null };
+  | { via: "sse"; pending: PendingSend | null; error: unknown; ttftTurnId: string | null }
+  /** A chat opened while its turn still ran on the server: the reply to `messageId`, on screen already. */
+  | { via: "opened"; messageId: string };
 
 export type ChatTurnEvent =
   | { type: "view_changed"; chatId: string | null; session: number }
@@ -82,6 +91,8 @@ export type ChatTurnEvent =
   | { type: "send_waiting"; messageId: string }
   /** A reply past `stream_end` whose `done` never came (its connection gone quiet). */
   | { type: "unconfirmed_reply" }
+  /** A page just read ends on the user's `messageId`, sent moments ago: its reply may still be coming. */
+  | { type: "follow_opened_turn"; messageId: string }
   | { type: "send_dispatched"; retrying?: RejectedSend }
   | { type: "fallback_armed"; fallback: AuthFallback }
   | { type: "regenerate_ui"; messages: Message[] }
@@ -159,8 +170,22 @@ export function initialChatTurnState(chatId: string | null, session: number): Ch
     chatId, session, heldEdits: new Map(), phase: "idle", sendingMessageId: null, attempt: 0, pending: null,
     rejected: new Map(),
     buffer: "", draft: null, retracted: "", stoppedStreamedId: null, regenerating: false, regenerateBackup: null,
-    ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null,
+    ttftTurnId: null, firstReply: false, authFallback: null, earlyDots: null, unanswered: new Set(), openedFollow: false,
   };
+}
+
+/** This view's turn in the open chat ended with no reply (`ChatTurnState.unanswered`). */
+export function markUnanswered(s: ChatTurnState): void {
+  if (!s.chatId || s.unanswered.has(s.chatId)) return;
+  s.unanswered = new Set(s.unanswered).add(s.chatId);
+}
+
+/** A new send in the open chat: its reply may be followed again. */
+export function clearUnanswered(s: ChatTurnState): void {
+  if (!s.chatId || !s.unanswered.has(s.chatId)) return;
+  const rest = new Set(s.unanswered);
+  rest.delete(s.chatId);
+  s.unanswered = rest;
 }
 
 /** At rest, or the regenerate `regenerate_ui` already opened (typing shows while the location is read). */

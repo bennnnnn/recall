@@ -11,6 +11,7 @@ import {
   DROPPED_TURN_PROBE_ROWS,
   DUPLICATE_TURN_POLLS,
   duplicateTurnPollMs,
+  OPENED_TURN_POLLS,
   SSE_DROPPED_TURN_POLLS,
 } from "@/features/chat/model/turnReconcile";
 import { WS_RETRY_BASE_MS } from "@/features/chat/model/wsBackoff";
@@ -2478,5 +2479,73 @@ describe("useChat keeps the screen on while the stream draws a picture", () => {
     expect(heldAwakeTags("picture:")).toHaveLength(1);
     await view.unmount();
     expect(heldAwakeTags("picture:")).toEqual([]);
+  });
+});
+
+describe("useChat follows the reply of a chat opened mid-turn", () => {
+  // The user sent, opened another chat while the reply streamed, and came back before the
+  // server saved it: the page read ends on their question (useOpenedTurnFollow).
+  const originalSocket = globalThis.WebSocket;
+  const question = { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" };
+  const reply = { id: SERVER_REPLY_ID, role: "assistant" as const, content: "whole reply", model: "free-chat", created_at: "t2" };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    listMessages.mockReset();
+    FakeSocket.instances = [];
+    mockSessionGeneration = 0;
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    resetStreamingDraftStoreForTest();
+  });
+  afterEach(async () => {
+    await cleanup();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    globalThis.WebSocket = originalSocket;
+  });
+
+  async function openOnQuestion() {
+    const view = await render(<Probe chatId="a" />);
+    await act(async () => { current.editThread([question], "opened_page"); });
+    await act(async () => { current.followOpenedTurn(SERVER_USER_ID); });
+    return view;
+  }
+
+  it("shows the typing bubble until the saved reply lands, then the server's page", async () => {
+    listMessages
+      .mockResolvedValueOnce({ messages: [question], has_more: false })
+      .mockResolvedValue({ messages: [question, reply], has_more: false });
+    await openOnQuestion();
+    expect(current.streaming).toBe(true);
+    expect(current.messages.map((message) => message.id)).toEqual([SERVER_USER_ID, "streaming"]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(0) * 1.25); });
+    expect(current.streaming).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(1) * 1.25); });
+    expect(current.streaming).toBe(false);
+    expect(current.messages).toEqual([question, reply]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("leaves the thread as it was, with no error, when the polls run out", async () => {
+    listMessages.mockResolvedValue({ messages: [question], has_more: false });
+    await openOnQuestion();
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(listMessages).toHaveBeenCalledTimes(OPENED_TURN_POLLS);
+    expect(current.streaming).toBe(false);
+    expect(current.messages).toEqual([question]);
+    expect(current.rejectedSend).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops reading at once when the user opens another chat", async () => {
+    listMessages.mockResolvedValue({ messages: [question], has_more: false });
+    const view = await openOnQuestion();
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(0) * 1.25); });
+    const reads = listMessages.mock.calls.length;
+    expect(reads).toBe(1);
+    await view.rerender(<Probe chatId="b" />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(listMessages).toHaveBeenCalledTimes(reads);
+    expect(current.streaming).toBe(false);
   });
 });

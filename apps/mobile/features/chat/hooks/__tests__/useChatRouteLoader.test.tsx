@@ -360,6 +360,57 @@ function RouteProbe({ routeId, token = "token", streaming = false }: {
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
+// Review of #2838: the wiring from a route open's page to the opened-turn follow had no test.
+describe("a chat opened while its reply is still coming", () => {
+  const recent = () => new Date(Date.now() - 5_000).toISOString();
+  const serverId = "0190a000-0000-7000-8000-000000000003";
+
+  function LiveProbe({ follow, streaming = false }: { follow: jest.Mock; streaming?: boolean }) {
+    const metadata = useChatMetadata(null);
+    const [chatId, setLiveChatId] = useState<string | null>(null);
+    const [messages, setLiveMessages] = useState<Message[]>([]);
+    const result = useChatRouteLoader({
+      token: "token", routeChatId: "chat-1", routeHighlightMessage: undefined,
+      router: { setParams: jest.fn() } as never,
+      draft: {
+        draftChatIdRef: { current: null }, draftProjectIdRef: { current: null }, draftQuizModeRef: { current: null },
+        skipLoadForChatIdRef: { current: null }, creatingRef: { current: false },
+        discardEmptyChat: jest.fn(), clearDraftChat: jest.fn(), prepareDraftChat: jest.fn(),
+      } as never,
+      chatId, setChatId: setLiveChatId as never, editThread: setLiveMessages as never, messages, streaming,
+      stopGeneration: jest.fn(), followOpenedTurn: follow, listRef: { current: null }, metadata,
+      showActionBanner: jest.fn(), t: (key) => key,
+    });
+    return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
+  }
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await clearAllCachedChatMessages();
+    (getCachedChat as jest.Mock).mockReturnValue({ id: "chat-1", title: "T", pinned: false, archived: false, project_id: null });
+    (readCachedChatMessages as jest.Mock).mockResolvedValue(null);
+    (api.listMessages as jest.Mock).mockResolvedValue({
+      messages: [{ id: serverId, role: "user", content: "Why is the sky blue?", model: null, created_at: recent() }],
+      has_more: false,
+    });
+  });
+
+  it("follows the reply once the page that ends on the user's question has loaded", async () => {
+    const follow = jest.fn();
+    await act(async () => { render(<LiveProbe follow={follow} />); });
+    await waitFor(() => expect(follow).toHaveBeenCalledWith(serverId));
+    expect(follow).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows nothing while a turn of this view is under way", async () => {
+    const follow = jest.fn();
+    await act(async () => { render(<LiveProbe follow={follow} streaming />); });
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    expect(follow).not.toHaveBeenCalled();
+  });
+});
+
 describe("chat history navigation races", () => {
   const current = message("11111111-1111-1111-1111-111111111111", "A current");
   beforeEach(async () => {

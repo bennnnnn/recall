@@ -5,6 +5,6 @@
     "NSPhotoLibraryUsageDescription": "Recall በውይይት ውስጥ ምስሎችን እንዲያያይዙ ፎቶዎችዎን ማግኘት ያስፈልገዋል።",
     "NSPhotoLibraryAddUsageDescription": "አውርድን ሲነኩ Recall የተፈጠሩ እና የውይይት ምስሎችን በፎቶ ቤተ-መጽሐፍትዎ ውስጥ ያስቀምጣል።",
     "NSLocationWhenInUseUsageDescription": "Recall ለአካባቢ ሰዓት እና የት እንዳሉ ለመመለስ አካባቢዎን ይጠቀማል።",
-    "NSUserNotificationsUsageDescription": "Recall ለተግባራትዎ ማስታወሻዎችን ይልካል።"
+    "NSUserNotificationsUsageDescription": "Recall ለተግባራትዎ ማስታወሻዎችን ይልካል፤ አልፎ አልፎም መልስ ዝግጁ ሲሆን ያሳውቅዎታል።"
   }
 }

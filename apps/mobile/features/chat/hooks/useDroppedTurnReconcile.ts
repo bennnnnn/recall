@@ -22,19 +22,27 @@ type Options = {
 /**
  * Follows a turn the server took after its connection dropped: reload the chat
  * until the reply lands. The streaming bubble stays up meanwhile; Stop, a new
- * send or leaving the chat ends the wait without a settle.
+ * send or leaving the chat ends the wait without a settle. `awaiting` names the user's
+ * message whose reply is followed when it is on screen already (a chat opened mid-turn).
  */
 export function useDroppedTurnReconcile({ token, chatId, isCurrentView, messages, attempt, streaming }: Options) {
   return useCallback(
-    (settle: (result: DroppedTurnResult) => void, polls?: number, pollMs?: (poll: number) => number) => {
+    (
+      settle: (result: DroppedTurnResult) => void,
+      polls?: number,
+      pollMs?: (poll: number) => number,
+      awaiting?: string,
+    ) => {
       if (!token || !chatId) {
         settle({ state: "unknown", page: null });
         return;
       }
       const followed = attempt();
+      const known = knownServerIds(messages());
+      if (awaiting) known.delete(awaiting);
       void pollDroppedTurn({
         fetchPage: async (limit) => (await api.listMessages(token, chatId, { limit })).messages,
-        known: knownServerIds(messages()),
+        known,
         stillWaiting: () => isCurrentView() && attempt() === followed && streaming(),
         polls,
         pollMs,
