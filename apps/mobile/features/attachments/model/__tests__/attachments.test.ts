@@ -29,6 +29,7 @@ import {
 import { IMAGE_JPEG_QUALITY, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
 import { UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
+import { CONFIRM_TRIES } from "@/features/attachments/model/confirmUpload";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import { ImageManipulator } from "expo-image-manipulator";
@@ -156,7 +157,10 @@ it("never adds Recall authorization to a storage URL sharing only the API host p
 
 describe("a file's upload to storage", () => {
   const storage = { attachment_id: "a1", upload_url: "https://r2.example/put", api_upload: false, headers: { "Content-Length": "3" } };
-  beforeEach(() => jest.mocked(api.presignAttachment).mockResolvedValue(storage));
+  beforeEach(() => {
+    jest.mocked(api.presignAttachment).mockResolvedValue(storage);
+    jest.mocked(api.confirmAttachment).mockReset();
+  });
 
   it("is the system's own upload of the file, with its progress, never one fetch of its bytes", async () => {
     const progress: number[] = [];
@@ -243,6 +247,52 @@ describe("a file's upload to storage", () => {
     controller.abort();
     confirmed();
     await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  });
+
+  // Review: the server's "still being checked" (409 `upload_verifying`, Retry-After 2) made the
+  // phone cancel and refund a file that was fine.
+  const verifying = () => new ApiRequestError(
+    409, JSON.stringify({ detail: { code: "upload_verifying", message: "Still checking." } }), 1,
+  );
+
+  it("asks the confirm again after the server's wait while the upload is still being checked", async () => {
+    jest.mocked(api.confirmAttachment)
+      .mockRejectedValueOnce(verifying())
+      .mockRejectedValueOnce(verifying())
+      .mockResolvedValueOnce(undefined);
+    await expect(uploadChatAttachment("token", pending)).resolves.toBe("a1");
+    expect(api.confirmAttachment).toHaveBeenCalledTimes(3);
+    expect(api.cancelAttachment).not.toHaveBeenCalled();
+  });
+
+  it("gives the upload up after a bounded number of confirms still being checked", async () => {
+    jest.mocked(api.confirmAttachment).mockRejectedValue(verifying());
+    await expect(uploadChatAttachment("token", pending)).rejects.toMatchObject({ code: "upload_verifying" });
+    expect(api.confirmAttachment).toHaveBeenCalledTimes(CONFIRM_TRIES);
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  });
+
+  it("stops waiting for the check on Cancel, refunding the upload", async () => {
+    const controller = new AbortController();
+    jest.mocked(api.confirmAttachment).mockRejectedValue(
+      new ApiRequestError(409, JSON.stringify({ detail: { code: "upload_verifying" } }), 60_000),
+    );
+    const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
+    expect(api.confirmAttachment).toHaveBeenCalledTimes(1);
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  });
+
+  it.each([
+    ["any other conflict", new ApiRequestError(409, JSON.stringify({ detail: { code: "conflict" } }))],
+    ["a failed check", new ApiRequestError(400, JSON.stringify({ detail: { code: "invalid" } }))],
+  ])("gives the upload up at once on %s", async (_case, error) => {
+    jest.mocked(api.confirmAttachment).mockRejectedValueOnce(error);
+    await expect(uploadChatAttachment("token", pending)).rejects.toBe(error);
+    expect(api.confirmAttachment).toHaveBeenCalledTimes(1);
     expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
   });
 
