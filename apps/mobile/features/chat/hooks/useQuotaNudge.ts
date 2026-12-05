@@ -139,7 +139,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   return { show: show || outOfMessages, usedPct, label, dismiss, applyTurnUsage, outOfMessages, markExhausted };
 }
 
-/** A refusal that spends no message count (`useQuotaNudge`'s `countSpent`). */
+/** A refusal that spends no message count (`useQuotaNudge`'s `onRefused`). */
 function noRefusalCount(): void {}
 
 /** Milliseconds from `now` to the next UTC midnight: when the server's day, and its count, turn. */

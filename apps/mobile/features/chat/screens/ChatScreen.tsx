@@ -153,7 +153,7 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
-  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, restore: send.restoreComposerDraft });
+  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

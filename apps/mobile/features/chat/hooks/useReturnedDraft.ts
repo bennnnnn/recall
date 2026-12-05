@@ -29,14 +29,14 @@ export function useDraftReturnSlot(): DraftReturnSlot {
  * refused message stayed as a bubble with no reply, and its text was gone). While the
  * composer holds newer text or a file it is kept, and comes back once that is sent or
  * cleared (`restore` says why it waits; review of #2835). Another chat opened meanwhile
- * drops it: it was that chat's.
+ * sends it to that chat's own composer slot, as a failed send's text goes (review of #2835).
  */
 export function useReturnedDraft({
   slot,
   chatId,
   settled,
   typing,
-  restore,
+  composer,
 }: {
   slot: DraftReturnSlot;
   chatId: string | null;
@@ -44,8 +44,13 @@ export function useReturnedDraft({
   settled: boolean;
   /** The composer holds text: a held draft is offered again when this changes. */
   typing: boolean;
-  restore: (draft: ComposerSendDraft) => boolean;
+  /** The composer: takes a draft now, or keeps it in its own chat's slot (`useChatSend`). */
+  composer: {
+    restoreComposerDraft: (draft: ComposerSendDraft) => boolean;
+    stashComposerDraft: (chatId: string | null, draft: ComposerSendDraft) => void;
+  };
 }) {
+  const { restoreComposerDraft: restore, stashComposerDraft: stash } = composer;
   const [returned, setReturned] = useState<{ chatId: string | null; draft: ComposerSendDraft } | null>(null);
 
   const onDraftReturned = useCallback((draft: ComposerSendDraft) => {
@@ -58,13 +63,14 @@ export function useReturnedDraft({
   useEffect(() => {
     if (!returned) return;
     if (returned.chatId !== chatId) {
+      stash(returned.chatId, returned.draft);
       setReturned(null);
       return;
     }
     if (!settled) return;
     if (restore(returned.draft)) setReturned(null);
     // `typing` only asks again: newer text sent or cleared, the composer takes it.
-  }, [returned, chatId, settled, typing, restore]);
+  }, [returned, chatId, settled, typing, restore, stash]);
 
   return onDraftReturned;
 }

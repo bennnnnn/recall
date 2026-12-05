@@ -282,6 +282,19 @@ describe("errors", () => {
     },
   );
 
+  // Review of #2835: returned, a picture's spend cap offered Retry, which redid the last answer.
+  it("a picture refused at its spend cap keeps its request, offered again", () => {
+    const user: Message = { id: "local-1", role: "user", content: "draw a cat", model: null, created_at: "t" };
+    const draft = { text: "draw a cat", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft } }) }),
+      [frame({ type: "error", code: "spend_cap", feature: "image_generation", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.of("return_draft")).toEqual([]);
+    expect(headRejectedSend(run.state)?.reason).toBe("send_rejected");
+  });
+
   it("a refused tapped line leaves the thread and puts nothing in the composer: it was never typed", () => {
     const user: Message = { id: "local-1", role: "user", content: "Tell me more", model: null, created_at: "t" };
     const draft = { text: "Tell me more", attachment: null };

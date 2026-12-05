@@ -45,6 +45,9 @@ const OWN_RECOVERY_CODES = new Set([
 /** A refusal Retry cannot mend, of a message the server did not save: the bubble goes and its
  * text returns to the composer, so nothing looks sent that never was and nothing is retyped. */
 function returnsDraft(payload: ChatSsePayload): boolean {
+  // A picture's cap is "try again later": its request stays, offered again (review of #2835:
+  // returned, its Retry redid the last saved answer instead).
+  if (isPictureCap(payload)) return false;
   return payload.user_message_saved === false && OWN_RECOVERY_CODES.has(payload.code ?? "");
 }
 
@@ -52,8 +55,12 @@ function returnsDraft(payload: ChatSsePayload): boolean {
 function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
   if (payload.code === "attachment_rejected") return "attachment_rejected";
   if (payload.code === "busy") return "send_rejected";
-  const ownRecovery = OWN_RECOVERY_CODES.has(payload.code ?? "");
+  const ownRecovery = OWN_RECOVERY_CODES.has(payload.code ?? "") && !isPictureCap(payload);
   return payload.user_message_saved === false && !ownRecovery ? "send_rejected" : null;
+}
+
+function isPictureCap(payload: ChatSsePayload): boolean {
+  return refusalCode(payload.code, payload.feature) === "image_spend_cap";
 }
 
 function returnUnsaved(out: Out, pending: PendingSend): void {
