@@ -239,6 +239,7 @@ const NO_ACCOUNT_DATA = [
   "lib/auth/apple.ts#appleModule",
   "lib/datetime/clockTick.ts#intervalId",
   "lib/datetime/clockTick.ts#listeners",
+  "lib/datetime/clockTick.ts#stopFollowingApp",
   "lib/datetime/format.ts#formatters",
   "lib/datetime/format.ts#phoneClock",
   "lib/datetime/format.ts#wallClockFormatters",
