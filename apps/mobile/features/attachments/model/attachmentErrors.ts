@@ -16,6 +16,7 @@ export type AttachmentFailure =
   | "messages_used"
   | "rate_limited"
   | "storage_full"
+  | "unavailable"
   | "paste_too_long"
   | "camera_permission";
 
@@ -52,6 +53,8 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
   // Over a request limit, or another upload of the account's still presigning.
   rate_limited: "chat.rate_limited",
   storage_full: "chat.attach_storage_full",
+  // Recall down at the presign (503 `unavailable`, or a gateway's codeless 502–504): the app's usual line.
+  unavailable: "common.service_unavailable",
   paste_too_long: "chat.paste_too_long",
   camera_permission: "chat.camera_permission",
 };
@@ -98,6 +101,14 @@ export function libraryActionMessage(error: unknown, fallbackKey: string, t: Tra
   return t(shareFailureKey(error, isServerUnreachable(error) ? "chat.error_unreachable" : fallbackKey));
 }
 
+/**
+ * Another request is still checking an upload's file (409 `upload_verifying`, apps/api
+ * modules/attachments/workflow.py): the file is fine and its confirm is asked again.
+ */
+export function isUploadStillVerifying(error: unknown): error is ApiRequestError {
+  return error instanceof ApiRequestError && error.status === 409 && error.code === "upload_verifying";
+}
+
 /** The fields FastAPI's validation refused: each error's `loc`, last part. */
 function refusedFields(error: ApiRequestError): string[] {
   const errors = error.fields.errors;
@@ -111,8 +122,8 @@ function refusedFields(error: ApiRequestError): string[] {
 /**
  * Presign refusals named by the API's codes (modules/attachments/upload.py,
  * docs/fixtures/error_codes.json); the schema's cap on `size_bytes` is FastAPI's 422.
- * Any other API refusal is a failed upload; a non-API error (session change,
- * network) passes through unchanged.
+ * Recall down is the app's usual line. Any other API refusal is a failed upload; a non-API
+ * error (session change, network) passes through unchanged.
  */
 export function presignFailure(error: unknown): unknown {
   if (!(error instanceof ApiRequestError)) return error;
@@ -120,6 +131,7 @@ export function presignFailure(error: unknown): unknown {
   if (error.code === "quota_exceeded") return new AttachmentError("messages_used");
   if (error.code === "rate_limited") return new AttachmentError("rate_limited");
   if (error.code === "storage_full") return new AttachmentError("storage_full");
+  if (isServiceUnavailable(error)) return new AttachmentError("unavailable");
   if (error.code === "unsupported_type") return new AttachmentError("unsupported_type");
   if (error.code === "paste_too_long") return new AttachmentError("paste_too_long");
   if (error.code === "invalid_size" || refusedFields(error).includes("size_bytes")) {

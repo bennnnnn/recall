@@ -4,7 +4,8 @@
  * so rewording the server's English changes nothing the phone does.
  */
 import fixture from "../../../../docs/fixtures/error_codes.json";
-import { AttachmentError, presignFailure } from "@/features/attachments/model/attachmentErrors";
+import { AttachmentError, isUploadStillVerifying, presignFailure } from "@/features/attachments/model/attachmentErrors";
+import { shareRefusal } from "@/features/sharing/model/shareRefusal";
 import { accountExistsProvider } from "@/features/auth/model/accountExists";
 import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/auth/accountDelete";
 import { signInRefusalKey } from "@/features/auth/model/signInRefusal";
@@ -89,6 +90,9 @@ it.each([
   ["presign_busy", "rate_limited"],
   ["presign_storage_full", "storage_full"],
   ["presign_paste_too_long", "paste_too_long"],
+  // Switched off or no storage: a failed upload. Recall down: the app's usual line.
+  ["presign_attachments_off", "upload_failed"],
+  ["service_unavailable", "unavailable"],
 ])("names a refused upload: %s", (name, reason) => {
   const failure = presignFailure(refused(name));
   expect(failure).toBeInstanceOf(AttachmentError);
@@ -224,4 +228,16 @@ it.each([
   ["rate_limited", "failed"],
 ])("words a refused account delete: %s", (name, failure) => {
   expect(accountDeleteFailure(refused(name))).toBe(failure);
+});
+
+// Review of #2834: the phone switches on these codes; a renamed one must fail here.
+it("asks an upload's confirm again while the server is still checking it, after its Retry-After", () => {
+  expect(isUploadStillVerifying(refused("upload_verifying"))).toBe(true);
+  expect((refusals.upload_verifying as Refusal & { retry_after: string }).retry_after).toBe("2");
+});
+
+it("says why a link was not made, with Retry only where asking again can work", () => {
+  expect(shareRefusal(refused("share_limit"))).toEqual({ key: "share.link_limit", retry: false });
+  expect(shareRefusal(refused("share_rate_limited"))).toEqual({ key: "share.link_rate_limited", retry: false });
+  expect(shareRefusal(refused("rate_limited"))).toEqual({ key: "chat.rate_limited", retry: true });
 });

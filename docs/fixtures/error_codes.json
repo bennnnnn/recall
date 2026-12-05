@@ -154,6 +154,35 @@
    "message": "Your Library is full. Delete files you no longer need, or upgrade for more room."
   }
  },
+ "presign_attachments_off": {
+  "status": 503,
+  "detail": {
+   "code": "attachments_off",
+   "message": "Attachments are disabled"
+  }
+ },
+ "upload_verifying": {
+  "status": 409,
+  "detail": {
+   "code": "upload_verifying",
+   "message": "The upload is still being checked. Try again shortly."
+  },
+  "retry_after": "2"
+ },
+ "share_limit": {
+  "status": 409,
+  "detail": {
+   "code": "share_limit",
+   "message": "You have too many shared links. Delete some in Settings → Data controls."
+  }
+ },
+ "share_rate_limited": {
+  "status": 429,
+  "detail": {
+   "code": "share_rate_limited",
+   "message": "Too many shared links. Try again later."
+  }
+ },
  "presign_paste_too_long": {
   "status": 400,
   "detail": {

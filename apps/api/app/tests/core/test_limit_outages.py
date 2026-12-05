@@ -131,7 +131,8 @@ LIMITS: dict[str, _Limit] = {
     ),
     "shared links": _Limit(
         send=lambda c: c.post(f"/chats/{_CHAT_ID}/share", headers=_AUTH),
-        over="rate_limited",
+        # The hour's links: its own code, so the phone offers no Retry (the minute's keeps one).
+        over="share_rate_limited",
     ),
     "product analytics": _Limit(
         send=lambda c: c.post(

@@ -86,17 +86,20 @@ type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
 /**
  * How a reading ended. `cut`: the cloud voice read part of the reply, then a later clip could
  * not be had or played; the reading stopped there, and `resume` goes on from that clip.
+ * `rate_limited`: the same, the clip refused for this minute (429 `speech_rate_limited` or the
+ * API's own rate limit; the day's natural voice used up is `device_voice`, never this), so a
+ * Retry a moment later goes on from it, never the whole reply again.
  */
 type SpeakResult =
   | PlayResult
-  | { ok: false; reason: "cut"; resume: ReadAloudResume }
-  /** A later clip the server refused: `limit`, today's read-aloud budget (429); `refused`, another 4xx. */
-  | { ok: false; reason: "limit" | "refused" };
+  | { ok: false; reason: "cut" | "rate_limited"; resume: ReadAloudResume }
+  /** A later clip the server refused for good (another 4xx): asking again gets the same answer. */
+  | { ok: false; reason: "refused" };
 /** A cloud reading that stopped short names its first unread clip. `device_voice`: the server
  * refused the natural voice for today (`deviceVoiceReads`), and the phone's own voice reads on. */
 type CloudReading =
   | { ok: true }
-  | { ok: false; reason: "unavailable" | "error" | "limit" | "refused" | "device_voice"; at: number };
+  | { ok: false; reason: "unavailable" | "error" | "rate_limited" | "refused" | "device_voice"; at: number };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -322,7 +325,8 @@ async function beginDeviceSpeech(
 /** A clip after the first, or null when it cannot be had: refused (a 429 or 502), or its download failed. */
 function laterClip(state: ReturnType<typeof ensurePrefetchState>, index: number, token: string, signal: AbortSignal) {
   return ensureChunk(state, index, token, signal).catch((error: unknown) => {
-    // A refusal is the server's answer, the same on every ask: no second try, no Retry.
+    // A refusal is the server's answer: asked again at once it is the same, so no second try
+    // here. The reading says why: a minute's limit offers Retry a moment later.
     if (error instanceof ClipRefusedError) throw error;
     logTtsLatency("clip_failed", { chunk: index, error: error instanceof Error ? error.name : typeof error });
     return null;
@@ -384,7 +388,7 @@ async function playChunkPipeline(
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
     if (deviceVoiceReads(error)) return { ok: false, reason: "device_voice", at };
-    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "limit" : "refused", at };
+    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "rate_limited" : "refused", at };
     return { ok: false, reason: "error", at };
   }
 }
@@ -447,8 +451,9 @@ export async function speakPlainText(
     // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
     // never the reply again from its start.
     if (played.at > 0) {
-      if (played.reason === "limit" || played.reason === "refused") return { ok: false, reason: played.reason };
-      return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
+      if (played.reason === "refused") return { ok: false, reason: "refused" };
+      const reason = played.reason === "rate_limited" ? "rate_limited" : "cut";
+      return { ok: false, reason, resume: resumePoint(state, played.at) };
     }
     // No cloud clip could play at all: the phone's voice reads the whole reply, once.
     if (!options?.preferCloud) return { ok: false, reason: played.reason === "unavailable" ? "unavailable" : "error" };

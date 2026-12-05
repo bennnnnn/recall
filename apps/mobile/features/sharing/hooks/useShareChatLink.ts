@@ -17,7 +17,7 @@ type Params = {
 /**
  * A chat menu's Share (the chat's ⋮ and the drawer row): makes the chat's public link and
  * opens the share sheet with it (`shareChatLink`). A link that could not be made is a toast
- * with Retry.
+ * saying why, with Retry only when asking again can work (`shareRefusal`).
  */
 export function useShareChatLink({ token, showBanner, dismissBanner, current }: Params) {
   const { t } = useTranslation();

@@ -1,12 +1,19 @@
 import { shareChatLink, type ShareLinkReport } from "@/features/sharing/model/shareChatLink";
+import { ApiRequestError } from "@/lib/api/errorBody";
 
 const mockCreate = jest.fn();
+const mockGetChat = jest.fn();
 const mockLinkSheet = jest.fn(async (_options: { url: string; title?: string | null }) => {});
 const mockConfirm = jest.fn(async (_options: { title: string; message?: string }) => true);
 let mockExplained: boolean | null = null;
 
 jest.mock("@/lib/i18n", () => ({ __esModule: true, default: { t: (key: string) => key } }));
-jest.mock("@/lib/api", () => ({ api: { createShareLink: (...args: unknown[]) => mockCreate(...args) } }));
+jest.mock("@/lib/api", () => ({
+  api: {
+    createShareLink: (...args: unknown[]) => mockCreate(...args),
+    getChat: (...args: unknown[]) => mockGetChat(...args),
+  },
+}));
 jest.mock("@/lib/share/text", () => ({
   presentLinkShareSheet: (options: { url: string; title?: string | null }) => mockLinkSheet(options),
 }));
@@ -40,6 +47,54 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockExplained = null;
   mockCreate.mockResolvedValue({ id: "aaaaaaaaaaaaaaaaaaaaaa", url: URL });
+  mockGetChat.mockResolvedValue({ id: "chat-1" });
+});
+
+const refused = (status: number, code: string) =>
+  new ApiRequestError(status, JSON.stringify({ detail: { code, message: "English" } }));
+
+// Review: the link limit, the hourly limit and sharing switched off each said "Couldn't create
+// a link" with a Retry that could never work, and switched off read as "This chat was deleted".
+it.each([
+  ["the account's links are at the limit", refused(409, "share_limit"), "share.link_limit"],
+  ["the hour's links were made", refused(429, "share_rate_limited"), "share.link_rate_limited"],
+  ["sharing is switched off (the chat still reads)", refused(404, "not_found"), "share.link_unavailable"],
+])("says why with no Retry when %s", async (_case, error, key) => {
+  mockExplained = true;
+  mockCreate.mockRejectedValueOnce(error);
+  const failing = report();
+  await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
+  expect(failing.failed).toHaveBeenCalledWith(key, null);
+  expect(mockLinkSheet).not.toHaveBeenCalled();
+});
+
+// Review of #2834: the request limiter's minute (429 `rate_limited`, Retry-After 60) read as
+// the hour's links made, with no Retry that would work a minute later.
+it("keeps Retry for the request limiter's minute, with the usual rate-limit line", async () => {
+  mockExplained = true;
+  mockCreate.mockRejectedValueOnce(refused(429, "rate_limited"));
+  const failing = report();
+  await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
+  expect(failing.failed).toHaveBeenCalledWith("chat.rate_limited", expect.any(Function));
+});
+
+it("says the chat is gone when its own read finds it gone too", async () => {
+  mockExplained = true;
+  mockCreate.mockRejectedValueOnce(refused(404, "not_found"));
+  mockGetChat.mockRejectedValueOnce(refused(404, "not_found"));
+  const failing = report();
+  await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
+  expect(mockGetChat).toHaveBeenCalledWith("tok", "chat-1");
+  expect(failing.failed).toHaveBeenCalledWith("chat.gone_toast", null);
+});
+
+it("offers Retry when the 404 could not be told apart (the chat's read failed too)", async () => {
+  mockExplained = true;
+  mockCreate.mockRejectedValueOnce(refused(404, "not_found"));
+  mockGetChat.mockRejectedValueOnce(new Error("offline"));
+  const failing = report();
+  await shareChatLink("tok", { id: "chat-1", title: "T" }, failing);
+  expect(failing.failed).toHaveBeenCalledWith("share.link_failed", expect.any(Function));
 });
 
 it("asks once what a link shows, then makes it and opens the share sheet with its title", async () => {

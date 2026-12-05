@@ -21,7 +21,7 @@ from app.modules.attachments.schemas import (
     LibraryStorageOut,
 )
 from app.modules.attachments.storage_quota import library_storage
-from app.modules.attachments.upload import create_presigned_upload
+from app.modules.attachments.upload import ATTACHMENTS_OFF_CODE, create_presigned_upload
 
 router = APIRouter(prefix="/attachments", tags=["attachments"])
 
@@ -35,7 +35,8 @@ async def require_attachments_enabled(
     if not settings.attachments_enabled:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Attachments are disabled",
+            # Its own code: no outage, so the phone does not say "try again in a moment".
+            detail={"code": ATTACHMENTS_OFF_CODE, "message": "Attachments are disabled"},
         )
 
 

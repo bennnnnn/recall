@@ -73,7 +73,9 @@ class DomainError(Exception):
 
 
 class RateLimitedError(DomainError):
-    """Over a request limit: 429 ``rate_limited``, with the wait in ``Retry-After``.
+    """Over a request limit: 429, with the wait in ``Retry-After``. The code is
+    ``rate_limited`` unless the caller passes its own (sharing's hourly limit sends
+    ``share_rate_limited``, which the phone offers no Retry for).
 
     A limit answered with an ``HTTPException`` sent English alone: a chat read it as
     "Couldn't reach the server", a scan or a dictation showed the English.
@@ -82,8 +84,8 @@ class RateLimitedError(DomainError):
     status_code = 429
     default_code = RATE_LIMITED_CODE
 
-    def __init__(self, message: str, *, retry_after_seconds: int) -> None:
-        super().__init__(message, headers={"Retry-After": str(retry_after_seconds)})
+    def __init__(self, message: str, *, retry_after_seconds: int, code: str | None = None) -> None:
+        super().__init__(message, code=code, headers={"Retry-After": str(retry_after_seconds)})
 
 
 class AuthenticationError(Exception):
