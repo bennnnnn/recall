@@ -68,24 +68,7 @@ export function Button({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const blocked = disabled || loading;
-  const ink =
-    variant === "primary" || variant === "destructive"
-      ? theme.onPrimary
-      : variant === "media"
-        ? theme.mediaScrim
-        : variant === "bubble"
-          ? theme.text
-          : variant === "ghost"
-            ? theme.primary
-            : theme.textSecondary;
-  const spinner =
-    variant === "primary" || variant === "destructive"
-      ? theme.onPrimary
-      : variant === "media"
-        ? theme.mediaScrim
-        : variant === "bubble"
-          ? theme.text
-          : theme.primary;
+  const { ink, spinner } = variantInks(variant, theme);
 
   return (
     <Pressable
@@ -154,6 +137,14 @@ export function Button({
       )}
     </Pressable>
   );
+}
+
+/** The icon's ink and the spinner's for a variant (the label's comes from its style). */
+function variantInks(variant: Variant, theme: Theme): { ink: string; spinner: string } {
+  if (variant === "primary" || variant === "destructive") return { ink: theme.onPrimary, spinner: theme.onPrimary };
+  if (variant === "media") return { ink: theme.mediaScrim, spinner: theme.mediaScrim };
+  if (variant === "bubble") return { ink: theme.text, spinner: theme.text };
+  return { ink: variant === "ghost" ? theme.primary : theme.textSecondary, spinner: theme.primary };
 }
 
 function makeStyles(theme: Theme) {
