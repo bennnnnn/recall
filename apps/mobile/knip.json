@@ -18,7 +18,6 @@
     "lib/easBuildConfig.js!"
   ],
   "project": ["**/*.{ts,tsx,js,cjs,mjs}!"],
-  "ignore": ["vendor/**", "lib/vendor/**"],
   "ignoreUnresolved": ["./jest.timeZoneEnvironment.js", "./jest.timeZoneEnvironment.js`."],
   "ignoreDependencies": [
     "@config-plugins/react-native-webrtc",
