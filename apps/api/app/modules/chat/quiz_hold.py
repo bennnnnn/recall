@@ -18,8 +18,8 @@ than none.
   it when the card's working, its second thoughts cut, writes that option, stays when right
   working writes its own key (two readings: the server's value never overrides working),
   and otherwise the card goes, as it does when no option is the server's. Several options
-  holding the server's value are no verdict, unless it is exact and one of them is written
-  as the server writes it (``quiz_values.verdict``).
+  holding the server's value are no verdict, unless it is exact and the card's key is the
+  one written as the server writes it (``quiz_values.verdict``).
 - With no such answer, a card goes that still thinks aloud, whose working ends on a value
   that is none of its options (``quiz_arithmetic.working_misses``), writes a wrong step or
   names another option by letter, or, asking for a value, never works its key out.

@@ -75,7 +75,8 @@ async def _server_verdict(
     if not answers_with(question, solved):
         return None
     options = [str(option) for option in card.get("options") or []]
-    return verdict(solved.canonical_answer, options)
+    key = card.get("answer")
+    return verdict(solved.canonical_answer, options, key if isinstance(key, int) else None)
 
 
 async def server_verdicts(
