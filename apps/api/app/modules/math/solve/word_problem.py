@@ -19,7 +19,7 @@ from app.modules.math.schemas.word_problem import WordProblemSetup
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.key_steps import KeyStep, equation_check_latex, equation_key_steps
 from app.modules.math.solve.traces import system_check_latex, system_key_steps
-from app.modules.math.solve.work_lines import exact, student_tex
+from app.modules.math.solve.work_lines import evaluated, exact, student_tex
 
 _RESERVED = frozenset("ei")
 
@@ -45,17 +45,11 @@ def _parse(text: str, names: list[str], *, evaluate: bool = True) -> Any | None:
     return exact(parsed) if evaluate else parsed
 
 
-def _rebuilt(expr: Any) -> Any:
-    if not getattr(expr, "args", ()):
-        return expr
-    return expr.func(*[_rebuilt(arg) for arg in expr.args])
-
-
 def _written_terms(expr: Any) -> set[Any]:
     """The terms as written, brackets of sums opened: ``n + (n + 1)`` → n, n, 1."""
     if isinstance(expr, Add):
         return {term for arg in expr.args for term in _written_terms(arg)}
-    return set(Add.make_args(exact(_rebuilt(expr))))
+    return set(Add.make_args(exact(evaluated(expr))))
 
 
 def _needs_simplify(text: str, value: Any, names: list[str]) -> bool:
