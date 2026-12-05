@@ -13,6 +13,7 @@ from app.modules.physics.scene_drawing.forces import described_forces
 from app.modules.physics.scene_drawing.illustration import described_wave, illustrated
 from app.modules.physics.scene_drawing.motion_graph import described_motion
 from app.modules.physics.scene_drawing.setup_motion import described_setup_motion
+from app.modules.physics.scene_drawing.standing import described_standing
 from app.modules.physics.scene_drawing.vectors import described_vectors
 from app.modules.physics.schemas import SimulationBlockSpec
 from app.services.stem.question_parts import statement_before_parts
@@ -62,6 +63,9 @@ def _setup_picture(
     specs = described_scene(body, texts, asked_to_see) or described_apparatus(body, texts)
     if not specs and asked:
         specs = described_vectors(body, texts) or described_wave(body, texts)
+    if not specs and asked_to_see:
+        # A standing wave's harmonics, only on the student's own request (``standing``).
+        specs = described_standing(body, texts)
     # The forces on a body and a bar's moments come from the figure read alone
     # (``figure_read``), whose own check of the read is the server's reading.
     return specs or described_forces(body, texts) or described_beam(body, texts)

@@ -99,6 +99,15 @@ def test_a_lens_scene_never_agrees_with_a_mirror_reading() -> None:
     assert not _claims_agree(mirror, {}, {"diverging": 1.0}, {})
 
 
+def _on_line(segment: list[list[float]], points: list[list[float]]) -> bool:
+    """Every one of ``points`` lies on the line through ``segment``."""
+    (ax, ay), (bx, by) = segment
+    return all(
+        (bx - ax) * (py - ay) - (by - ay) * (px - ax) == pytest.approx(0.0, abs=1e-6)
+        for px, py in points
+    )
+
+
 @pytest.mark.parametrize(
     ("question", "element", "image_x"),
     [
@@ -137,6 +146,9 @@ def test_an_object_inside_f_draws_its_virtual_upright_image(
     dashed = [ray["points"] for ray in rays if ray.get("virtual")]
     assert len(dashed) == 2
     assert all(points[-1] == pytest.approx([image["x"], image["height"]]) for points in dashed)
+    # Each along the line of the real ray it continues (review of #2782, round 5).
+    real = [ray["points"][-2:] for ray in rays if not ray.get("virtual")]
+    assert all(any(_on_line(segment, points) for segment in real) for points in dashed)
     # The ray in parallel to the axis leaves through the focus: +f past a lens, -f in front
     # of a mirror.
     (parallel,) = [
