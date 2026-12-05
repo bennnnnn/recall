@@ -88,7 +88,7 @@ type Options = {
   /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
   onOfflineBlocked?: (retry?: () => void) => void;
   isOffline: boolean;
-  /** A free plan's messages are used up for today: no send leaves (the banner says why). */
+  /** The day's limit is reached (any plan by a refusal, Free by its count): no send leaves (the banner says why). */
   quotaBlocked?: boolean;
   /** Runs before a send is painted (a window around a search hit goes to the newest page). */
   beforeSend?: () => Promise<void>;

@@ -265,7 +265,7 @@ describe("errors", () => {
 
   // Review 2026-12-04: a send refused for the day stayed as a bubble with no reply and its text
   // was gone; a spend cap or a picture's cap was offered as "wait, then retry" forever.
-  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked"])(
+  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked", "model_unavailable", "unknown_model"])(
     "an unsaved send refused with %s leaves the thread and its text returns to the composer",
     (code) => {
       const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
@@ -281,6 +281,18 @@ describe("errors", () => {
       expect(run.of("report_error")[0]).toMatchObject({ code });
     },
   );
+
+  it("a refused tapped line leaves the thread and puts nothing in the composer: it was never typed", () => {
+    const user: Message = { id: "local-1", role: "user", content: "Tell me more", model: null, created_at: "t" };
+    const draft = { text: "Tell me more", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft, leavesComposer: true } }) }),
+      [frame({ type: "error", code: "quota_exceeded", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.messages).toEqual([]);
+    expect(run.of("return_draft")).toEqual([]);
+  });
 
   it("a refusal of a saved message keeps its bubble and returns nothing", () => {
     const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };

@@ -92,8 +92,9 @@ export function resolveChatError(options: {
   const capKey = SPEND_CAP_KEYS[options.code ?? ""];
   // A spend cap is said, with nothing to retry (review, 2026-12-04: "wait a moment, then
   // retry" was refused again forever). The account's own ceiling lasts until the daily reset,
-  // so Send waits for the next day as at the day's messages. Every message's cap does not: an
-  // outage of the spend read is refused with it too, and must not turn a day's Send off.
+  // so Send waits for the next day as at the day's messages. Recall's own daily cap is no
+  // limit of the user's: it pauses Free, not Pro, and lifts the day the owner raises it, so
+  // Send stays and each refused send comes back to the composer with this notice.
   // A picture's cap keeps its Retry on the picture's card: it is "try again later".
   if (capKey) {
     if (options.code === "image_spend_cap") return { kind: "generic", message: options.t(capKey) };

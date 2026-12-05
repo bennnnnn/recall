@@ -138,7 +138,7 @@ function ChatScreen() {
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
   useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
-    rejectedReason: chat.rejectedSend?.reason ?? null, onRejectedSendChange: errors.handleRejectedSendChange });
+    rejected: chat.rejectedSend, onRejectedSendChange: errors.handleRejectedSendChange });
 
   const send = useChatSend({
     token, chatId, chatLoading: historyPending, routeChatId, setChatId, setChatTitle: metadata.setChatTitle, router,
@@ -153,7 +153,7 @@ function ChatScreen() {
     onGenerateImage: (request) => void imageGen.submitPrompt(request),
   });
   const { sendPhase, sendTappedLine } = send;
-  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", restore: send.restoreComposerDraft });
+  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, restore: send.restoreComposerDraft });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

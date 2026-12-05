@@ -136,7 +136,7 @@ describe("spend caps", () => {
   const t = (key: string) => key;
   it.each([
     ["user_spend_cap", "chat.user_spend_cap", true],
-    // An outage of the spend read is refused as spend_cap too: Send stays on.
+    // Recall's own daily cap pauses Free, no limit of the user's: Send stays on.
     ["spend_cap", "chat.spend_cap", undefined],
   ])("%s is a notice with nothing to retry; the account's own cap turns Send off", (code, key, out) => {
     const resolved = resolveChatError({ message: "server words", code, isPaid: false, t });

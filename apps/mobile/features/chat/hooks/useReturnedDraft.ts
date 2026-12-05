@@ -26,19 +26,24 @@ export function useDraftReturnSlot(): DraftReturnSlot {
  * A send the server refused before saving it, for a reason Retry cannot mend (the day's limit,
  * a spend cap, a picture's cap or wording): its text goes back into the composer once the turn
  * has settled, so the message is never lost and never looks sent (review, 2026-12-04: a
- * refused message stayed as a bubble with no reply, and its text was gone). Another chat
- * opened meanwhile drops it: it was that chat's.
+ * refused message stayed as a bubble with no reply, and its text was gone). While the
+ * composer holds newer text or a file it is kept, and comes back once that is sent or
+ * cleared (`restore` says why it waits; review of #2835). Another chat opened meanwhile
+ * drops it: it was that chat's.
  */
 export function useReturnedDraft({
   slot,
   chatId,
   settled,
+  typing,
   restore,
 }: {
   slot: DraftReturnSlot;
   chatId: string | null;
   /** No turn in flight: the composer takes a draft only then. */
   settled: boolean;
+  /** The composer holds text: a held draft is offered again when this changes. */
+  typing: boolean;
   restore: (draft: ComposerSendDraft) => boolean;
 }) {
   const [returned, setReturned] = useState<{ chatId: string | null; draft: ComposerSendDraft } | null>(null);
@@ -57,9 +62,9 @@ export function useReturnedDraft({
       return;
     }
     if (!settled) return;
-    restore(returned.draft);
-    setReturned(null);
-  }, [returned, chatId, settled, restore]);
+    if (restore(returned.draft)) setReturned(null);
+    // `typing` only asks again: newer text sent or cleared, the composer takes it.
+  }, [returned, chatId, settled, typing, restore]);
 
   return onDraftReturned;
 }

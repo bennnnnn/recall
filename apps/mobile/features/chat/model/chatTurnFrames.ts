@@ -59,6 +59,8 @@ function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
 function returnUnsaved(out: Out, pending: PendingSend): void {
   const id = pending.messageId;
   if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
+  // A tapped line was never typed: only its bubble goes (as `useRestoreFailedSend`'s).
+  if (pending.options.leavesComposer) return;
   out.push({ type: "return_draft", draft: pending.options.composerDraft ?? { text: pending.content, attachment: null } });
 }
 

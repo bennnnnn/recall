@@ -1,4 +1,4 @@
-import { Pressable, Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Animated, { type SharedValue } from "react-native-reanimated";
 import { Icon } from "@/ui/icons/Icon";
 import { useTranslation } from "react-i18next";
@@ -33,20 +33,23 @@ export function ChatQuotaNudge({
 }: Props) {
   const { t } = useTranslation();
   const liftStyle = useBottomLiftStyle(lift);
+  const body = (
+    <>
+      <Icon name="zap" size={IconSize.xs} color={theme.primary} style={s.quotaNudgeIcon} />
+      <Text style={s.quotaNudgeText}>{label}</Text>
+    </>
+  );
 
   return (
     <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
-      <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} disabled={!onUpgrade} accessibilityRole={onUpgrade ? "button" : "text"}>
-        <Icon
-          name="zap"
-          size={IconSize.xs}
-          color={theme.primary}
-          style={s.quotaNudgeIcon}
-        />
-        <Text style={s.quotaNudgeText}>
-          {label}
-        </Text>
-      </Pressable>
+      {onUpgrade ? (
+        <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button">
+          {body}
+        </Pressable>
+      ) : (
+        // A paid plan's banner only says why Send is off: text, never a dimmed control.
+        <View style={s.quotaNudgeBody} accessible accessibilityRole="text">{body}</View>
+      )}
       {onUpgrade ? (
         <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
           <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>

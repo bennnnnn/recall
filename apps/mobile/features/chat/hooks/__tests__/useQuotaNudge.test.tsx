@@ -168,16 +168,46 @@ describe("out of messages for today", () => {
     expect(view.result.current.label).toBe("chat.quota_exceeded_free");
   });
 
-  it("turns Send back on when the plan moves up to paid after a refusal", async () => {
+  it("turns Send back on when the plan moves up to paid after a refusal, and its banner goes", async () => {
     fetchUsage.mockResolvedValue(null);
+    const dismissChatError = jest.fn();
     const view = await renderHook(
-      ({ paid }: { paid: boolean }) => useQuotaNudge({ isPaid: paid, chatError: { outOfMessages: true } }),
+      ({ paid }: { paid: boolean }) =>
+        useQuotaNudge({ isPaid: paid, chatError: { kind: "quota", outOfMessages: true }, dismissChatError }),
       { initialProps: { paid: false } },
     );
     await act(async () => {});
     expect(view.result.current.outOfMessages).toBe(true);
     await act(async () => { view.rerender({ paid: true }); });
     expect(view.result.current.outOfMessages).toBe(false);
+    expect(dismissChatError).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #2835: an account's spend ceiling rewrote "6 of 10 left" as "0 of 10 left".
+  it("spends no message count on a refusal for the account's spend ceiling", async () => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const view = await renderHook(
+      ({ refused }: { refused: boolean }) =>
+        useQuotaNudge({ isPaid: false, chatError: refused ? { kind: "notice", outOfMessages: true } : null }),
+      { initialProps: { refused: false } },
+    );
+    await act(async () => {});
+    await act(async () => { view.rerender({ refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+    expect(view.result.current.label).not.toContain("quota_nudge_messages");
+  });
+
+  it("spends the count on Free's own refusal for its messages", async () => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const view = await renderHook(
+      ({ refused }: { refused: boolean }) =>
+        useQuotaNudge({ isPaid: false, chatError: refused ? { kind: "quota", outOfMessages: true } : null }),
+      { initialProps: { refused: false } },
+    );
+    await act(async () => {});
+    await act(async () => { view.rerender({ refused: true }); });
+    expect(view.result.current.label).toContain("chat.quota_nudge_messages");
   });
 
   // Review 2026-12-04: the refusal's error still up the next morning, and a token refresh

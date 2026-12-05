@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
@@ -46,6 +46,14 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
   useEffect(() => {
     setRaw(null);
   }, [openChatId]);
+  // An upgrade answers an error that offered it: read again as a paid plan's, "You've made
+  // all of today's pictures" would be false for a new Pro (review of #2835).
+  // The error as it was worded before this render's plan: the paid plan's words offer nothing.
+  const before = useRef({ isPaid, offeredUpgrade: chatError?.kind === "quota" });
+  useEffect(() => {
+    if (isPaid && !before.current.isPaid && before.current.offeredUpgrade) setRaw(null);
+    before.current = { isPaid, offeredUpgrade: chatError?.kind === "quota" };
+  }, [isPaid, chatError]);
 
   const handleChatError = useCallback(
     (message: string, code?: string, cause?: string) => {
@@ -120,9 +128,10 @@ type StreamLifecycleParams = {
   replySaving: boolean;
   dismissChatError: () => void;
   dismissBusyNotice: () => void;
-  /** Why the open chat's oldest unsent message was refused (none: null), and the handler that
-   * shows or clears its banner, once no turn is under way. */
-  rejectedReason?: RejectedSend["reason"] | null;
+  /** The open chat's oldest unsent, refused message (none: null), and the handler that shows or
+   * clears its banner, once no turn is under way. Its identity counts: another chat's has the
+   * same reason (review of #2835). */
+  rejected?: RejectedSend | null;
   onRejectedSendChange?: (reason: RejectedSend["reason"] | null) => void;
 };
 
@@ -133,12 +142,12 @@ export function useChatStreamLifecycle({
   replySaving,
   dismissChatError,
   dismissBusyNotice,
-  rejectedReason = null,
+  rejected = null,
   onRejectedSendChange,
 }: StreamLifecycleParams) {
   useEffect(() => {
-    if (!streamActive) onRejectedSendChange?.(rejectedReason);
-  }, [streamActive, rejectedReason, onRejectedSendChange]);
+    if (!streamActive) onRejectedSendChange?.(rejected?.reason ?? null);
+  }, [streamActive, rejected, onRejectedSendChange]);
 
   useEffect(() => {
     if (streamActive) dismissChatError();

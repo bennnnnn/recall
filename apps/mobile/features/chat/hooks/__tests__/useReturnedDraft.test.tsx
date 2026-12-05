@@ -20,7 +20,7 @@ it("returns a refused send's text to the composer once the turn has settled", as
   const restore = jest.fn(() => true);
   const returned = slot();
   const view = await renderHook(
-    ({ settled }: { settled: boolean }) => useReturnedDraft({ slot: returned, chatId: "a", settled, restore }),
+    ({ settled }: { settled: boolean }) => useReturnedDraft({ slot: returned, chatId: "a", settled, typing: false, restore }),
     { initialProps: { settled: false } },
   );
   await act(async () => { returned.current(draft); });
@@ -37,11 +37,31 @@ it("drops it when another chat opens first: it was that chat's", async () => {
   const returned = slot();
   const view = await renderHook(
     ({ chatId, settled }: { chatId: string; settled: boolean }) =>
-      useReturnedDraft({ slot: returned, chatId, settled, restore }),
+      useReturnedDraft({ slot: returned, chatId, settled, typing: false, restore }),
     { initialProps: { chatId: "a", settled: false } },
   );
   await act(async () => { returned.current(draft); });
   await act(async () => { view.rerender({ chatId: "b", settled: false }); });
   await act(async () => { view.rerender({ chatId: "b", settled: true }); });
   expect(restore).not.toHaveBeenCalled();
+});
+
+// Review of #2835: a draft the composer could not take (newer text typed while the send ran)
+// was dropped, and the refused message was gone.
+it("keeps a draft the composer cannot take yet, and returns it once the newer text is sent or cleared", async () => {
+  let composerFree = false;
+  const restore = jest.fn(() => composerFree);
+  const returned = slot();
+  const view = await renderHook(
+    ({ typing }: { typing: boolean }) => useReturnedDraft({ slot: returned, chatId: "a", settled: true, typing, restore }),
+    { initialProps: { typing: true } },
+  );
+  await act(async () => { returned.current(draft); });
+  expect(restore).toHaveBeenCalledTimes(1);
+  composerFree = true;
+  await act(async () => { view.rerender({ typing: false }); });
+  expect(restore).toHaveBeenCalledTimes(2);
+  expect(restore).toHaveBeenLastCalledWith(draft);
+  await act(async () => { view.rerender({ typing: true }); });
+  expect(restore).toHaveBeenCalledTimes(2);
 });

@@ -72,7 +72,7 @@ type Params = {
   isOffline: boolean;
   /** Offline, the mic and live talk say why (the composer's notice) instead of starting. */
   onOfflineBlocked?: () => void;
-  /** A free plan's messages are used up for today: Send is off. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off. */
   quotaBlocked?: boolean;
   streaming: boolean;
   replySaving: boolean;

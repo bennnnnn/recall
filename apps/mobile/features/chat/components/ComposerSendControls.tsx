@@ -18,7 +18,7 @@ type Props = {
   showSend: boolean;
   sendBusy: boolean;
   isOffline: boolean;
-  /** A free plan's messages are used up for today. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count). */
   quotaBlocked?: boolean;
   /** The draft is longer than a message may be: Send waits (the composer's note says why). */
   tooLong?: boolean;
