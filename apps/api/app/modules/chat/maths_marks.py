@@ -33,7 +33,7 @@ import re
 from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
 from app.modules.chat.math_padding import maths_span_end
-from app.services.text.md_fence_scan import fence_lang, read_fence_marker
+from app.services.text.md_fence_scan import FenceMarker, fence_lang, read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")
 # The words after a percent, to the maths' end: "per year", "p.a.".
@@ -176,28 +176,52 @@ def unglued_fence_closers(text: str) -> str:
 
 
 _MATHS_FENCES = frozenset({"math", "latex", "tex", "equation"})
-_DOLLAR_CLOSERS = frozenset({"$$", "\\]"})
+_DISPLAY_MARKS = frozenset({"$$", "\\[", "\\]"})
+_DISPLAY_OPENERS = frozenset({"\\["})
+
+
+def _own_closer_follows(lines: list[str], opener: FenceMarker) -> bool:
+    """Whether the fence's own closer comes before any other fence opens (or the reply ends)."""
+    for line in lines:
+        marker = read_fence_marker(line)
+        if marker is None or marker.char != opener.char:
+            continue
+        return not marker.info and marker.length >= opener.length
+    return False
 
 
 def dollar_closed_maths_fences(text: str) -> str:
     """``text`` with a maths fence closed by ``$$`` or ``\\]`` closed by its own run instead.
 
-    Inside a maths fence those lines are never maths: they are the closer of the display
-    block the model began in its mind, and left there the fence runs on to the next fence.
+    Only a fence with no closer of its own before the next fence opens: there the line is
+    the closer of the display block the model began in its mind, and left alone the fence
+    runs on into the next fence. A ``$$`` or ``\\[`` that opens a display block inside the
+    fence pairs with the next one, which then closes it, not the fence.
     """
+    lines = text.split("\n")
     out: list[str] = []
-    opener = None
-    for line in text.split("\n"):
+    opener: FenceMarker | None = None
+    display = body = False
+    for at, line in enumerate(lines):
         marker = read_fence_marker(line)
         if opener is None:
             if marker is not None and fence_lang(marker.info) in _MATHS_FENCES:
-                opener = marker
+                opener, display, body = marker, False, False
             out.append(line)
             continue
-        if line.strip() in _DOLLAR_CLOSERS:
-            out.append(opener.char * opener.length)
-            opener = None
-            continue
+        mark = line.strip()
+        closer = f"{opener.prefix}{opener.char * opener.length}"
+        if mark in _DISPLAY_MARKS and mark not in _DISPLAY_OPENERS and body:
+            if not _own_closer_follows(lines[at + 1 :], opener):
+                # A display block opened inside keeps its closing line; a lone one is the
+                # fence's closer itself.
+                out += [line, closer] if display else [closer]
+                opener = None
+                continue
+        if mark in _DISPLAY_MARKS:
+            # "$$" toggles; "\\[" opens and "\\]" closes.
+            display = (not display) if mark == "$$" else mark in _DISPLAY_OPENERS
+        body = body or bool(mark)
         closes = marker is not None and marker.char == opener.char and not marker.info
         if closes and marker is not None and marker.length >= opener.length:
             opener = None

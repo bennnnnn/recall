@@ -133,7 +133,22 @@ def test_a_maths_fence_closed_by_dollars_closes_there(closer: str) -> None:
         "```python\nprint('$$')\n$$\n```\n",  # code keeps its dollars
         "$$\nx = 1\n$$\n",
         "```latex\n\\frac{a}{b}\n```\n",
+        # A fence with its own closer keeps it (review of #2841): the phone unwraps the $$.
+        "```math\n$$\nA = \\pi r^2\n$$\n```\n\nNow try one.\n\n```quiz\n{}\n```\n",
+        "```math\nx\n\\]\n```\n",
+        "```math\nx\n$$\n```\n",
     ],
 )
 def test_other_fences_and_dollar_blocks_stay(text: str) -> None:
     assert dollar_closed_maths_fences(text) == text
+
+
+def test_a_display_block_inside_an_unclosed_fence_closes_it_after_its_own_closer() -> None:
+    text = "```math\n$$\nx^2\n$$\n\n```quiz\n{}\n```\n"
+    assert dollar_closed_maths_fences(text) == "```math\n$$\nx^2\n$$\n```\n\n```quiz\n{}\n```\n"
+
+
+def test_a_fence_in_a_list_item_is_closed_at_its_own_indent() -> None:
+    # Review of #2841: a closer at column 0 ends the item and opens a new fence.
+    text = "1. Step\n   ```math\n   x^2\n   $$\n\n2. Next\n"
+    assert dollar_closed_maths_fences(text) == "1. Step\n   ```math\n   x^2\n   ```\n\n2. Next\n"
