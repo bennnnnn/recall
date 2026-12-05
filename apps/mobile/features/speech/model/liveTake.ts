@@ -88,8 +88,11 @@ type TakeState = {
   gen: number;
   startedAt: number;
   callId: string | null;
-  /** The tap's recording heard speech and is sent under the take: it keeps its charge. */
-  recordingHeard: boolean;
+  /**
+   * This take's recording heard speech and is sent under it: the take keeps its charge.
+   * One box per take: a take's end may ask it after the next take has started.
+   */
+  heard: { value: boolean };
   /** The call is up and waits for a pause to take the mic. */
   connected: LiveDictation | null;
   /** The call has the mic. */
@@ -167,8 +170,12 @@ async function waitForSeam(host: LiveTakeHost, stillOwn: () => boolean): Promise
 /** One take's host and state: what every step below reads and moves on. */
 type Take = { host: LiveTakeHost; state: TakeState };
 
-function releaseWhenClosed({ host }: Take, call: LiveDictation): void {
-  void call.closed.then(() => host.releaseAudio());
+function releaseWhenClosed({ host, state }: Take, call: LiveDictation): void {
+  void call.closed.then(() => {
+    // A newer take's call has the mic (or is about to): playback mode would cut it.
+    if (state.connected || state.live) return;
+    host.releaseAudio();
+  });
 }
 
 function cancelTake(take: Take): void {
@@ -246,7 +253,7 @@ function handOff(take: Take, call: LiveDictation, token: string): void {
   state.live = call;
   call.unmute();
   const preRoll = host.handOff(HANDOFF_OVERLAP_MS);
-  state.recordingHeard = preRoll.heardSpeech;
+  state.heard.value = preRoll.heardSpeech;
   const abort = new AbortController();
   state.preRollAbort = abort;
   state.preRoll = transcribePreRoll(token, preRoll, call.callId, abort.signal);
@@ -291,7 +298,8 @@ async function startTake(take: Take): Promise<LiveTakeStart> {
   const own = state.gen;
   state.startedAt = Date.now();
   state.callId = null;
-  state.recordingHeard = false;
+  const heard = { value: false };
+  state.heard = heard;
   state.preRoll = NO_PRE_ROLL;
   state.preRollAbort = null;
   const dictation = await loadLiveDictation().catch((error: unknown) => {
@@ -311,7 +319,7 @@ async function startTake(take: Take): Promise<LiveTakeStart> {
         onMinted: (callId) => {
           if (own === state.gen) state.callId = callId;
         },
-        recordingHeard: () => state.recordingHeard,
+        recordingHeard: () => heard.value,
         onLevel: (level) => {
           if (own === state.gen && state.live) host.setLevel(level);
         },
@@ -347,7 +355,7 @@ export function createLiveTake(host: LiveTakeHost): LiveTake {
       gen: 0,
       startedAt: 0,
       callId: null,
-      recordingHeard: false,
+      heard: { value: false },
       connected: null,
       live: null,
       finishing: null,
@@ -363,7 +371,8 @@ export function createLiveTake(host: LiveTakeHost): LiveTake {
     finish: () => finishTake(take),
     abandon: (recordingHeard) => {
       const callId = state.callId;
-      state.recordingHeard = recordingHeard;
+      // Not minted yet: the clip pays for itself, and the mint, when it lands, is given back.
+      if (callId != null) state.heard.value = recordingHeard;
       cancelTake(take);
       logTake("abandoned", { minted: callId != null, atMs: Date.now() - state.startedAt });
       return callId;

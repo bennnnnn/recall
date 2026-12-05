@@ -303,6 +303,24 @@ describe("a take the call never takes over", () => {
     }
   });
 
+  it("gives back a take minted after the stop: its clip paid for itself", async () => {
+    let mint: (session: typeof SESSION) => void = () => undefined;
+    (speechApi.createDictationSession as jest.Mock).mockReturnValue(
+      new Promise((resolve) => {
+        mint = resolve;
+      }),
+    );
+    (transcribeSpeech as jest.Mock).mockResolvedValue("yes");
+    await startTake();
+    await waitFor(() => expect(speechApi.createDictationSession).toHaveBeenCalled());
+    await stop();
+    await waitFor(() => expect(input).toBe("yes"));
+    expect(transcribeSpeech).toHaveBeenCalledWith("tok", "file:///tap.m4a", expect.anything(), null);
+    await act(async () => mint(SESSION));
+    // Two voice inputs for one take otherwise: the clip reserved its own.
+    await waitFor(() => expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", false));
+  });
+
   it("goes on as the recording when the call cannot be made, losing nothing said", async () => {
     (speechApi.connectDictationSession as jest.Mock).mockRejectedValue(
       new ApiRequestError(502, JSON.stringify({ detail: { code: "upstream_failed", message: "x" } })),

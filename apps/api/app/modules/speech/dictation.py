@@ -2,8 +2,8 @@
 
 The recorded dictation waited for the whole clip: the phone recorded, uploaded it when
 the user stopped, and the words came back only then. Now the phone streams the mic to an
-OpenAI Realtime transcription session over WebRTC, as live talk does: the words show on
-the composer's row as they are spoken, and the whole take lands in the draft at the stop.
+OpenAI Realtime transcription session over WebRTC, as live talk does, and the whole take
+lands in the draft at the stop, about half a second after it.
 No model answers in that session; it only transcribes.
 
 As with live talk, the client secret never leaves the server. A mint (``open_session``)
@@ -18,7 +18,8 @@ The phone records from the tap, before the call is up, and sends that clip to
 ``/speech/transcribe`` with the take's id (owner, 2026-12-05: nothing said while the call
 connects is lost). The clip takes the take's slot (``claim_slot``) instead of a second one:
 once, and only while the take still holds it, so a take that was given its slot back pays for
-its clip as any upload does, and a take whose clip took the slot is never refunded.
+its clip as any upload does, and a take whose clip took the slot is never refunded. A capped
+refund the day has run out of leaves the slot where it is, for the take's clip to claim.
 """
 
 from __future__ import annotations
@@ -240,13 +241,26 @@ async def end(
         await _give_slot_back(redis, user_id, session_id, capped=refund_capped and bool(opened))
 
 
-async def claim_slot(redis: Redis, user_id: UUID, session_id: str) -> date | None:
-    """The take's slot for its recorded clip: the day it was charged to, taken from the take
-    at once (``GETDEL``), so its ``end`` and a failed ``connect`` find nothing to give back.
-    None when the take holds no slot (another user's id, a take already refunded or claimed,
-    or one past its hold): the clip then reserves its own, as any upload."""
-    raw = await redis.getdel(_slot_key(user_id, session_id.strip()))
-    return None if raw is None else date.fromisoformat(_text(raw))
+@dataclass(frozen=True)
+class ClaimedSlot:
+    """A take's slot its clip took: the day it was charged to, and whether the take's call
+    ever opened (then the call may have heard the rest, and the slot is never given back)."""
+
+    day: date
+    call_opened: bool
+
+
+async def claim_slot(redis: Redis, user_id: UUID, session_id: str) -> ClaimedSlot | None:
+    """The take's slot for its recorded clip, taken from the take at once (``GETDEL``), so its
+    ``end`` and a failed ``connect`` find nothing to give back. None when the take holds no
+    slot (another user's id, a take already refunded or claimed, or one past its hold): the
+    clip then reserves its own, as any upload."""
+    session_id = session_id.strip()
+    raw = await redis.getdel(_slot_key(user_id, session_id))
+    if raw is None:
+        return None
+    opened = bool(await redis.exists(_opened_key(user_id, session_id)))
+    return ClaimedSlot(day=date.fromisoformat(_text(raw)), call_opened=opened)
 
 
 async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: str) -> bool:
@@ -261,18 +275,22 @@ async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: 
 async def _give_slot_back(
     redis: Redis, user_id: UUID, session_id: str, *, capped: bool = False
 ) -> None:
-    """Refund the session's slot, once. ``capped``: only so many times a day."""
-    raw = await redis.getdel(_slot_key(user_id, session_id))
-    if raw is None:
-        return
-    day = date.fromisoformat(_text(raw))
+    """Refund the session's slot, once. ``capped``: only so many times a day; past them the
+    slot stays, so the take's recorded clip still takes it rather than a second one."""
+    slot = _slot_key(user_id, session_id)
     if capped:
+        if not await redis.exists(slot):
+            return
         key = _refunds_key(user_id, counters.utc_today())
         refunds = await redis.incr(key)
         if refunds == 1:
             await redis.expire(key, int(timedelta(days=2).total_seconds()))
         if refunds > EMPTY_REFUNDS_PER_DAY:
             return
+    raw = await redis.getdel(slot)
+    if raw is None:
+        return
+    day = date.fromisoformat(_text(raw))
     await counters.refund("speech_transcription", redis, user_id, day=day)
 
 

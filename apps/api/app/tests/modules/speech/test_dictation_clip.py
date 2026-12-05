@@ -17,6 +17,7 @@ import pytest
 
 from app.core.config import Settings
 from app.core.deps import get_current_user
+from app.modules.speech import dictation
 from app.services.quota import counters
 from app.tests.api_support import api_user
 from app.tests.modules.speech.test_dictation import _HEADERS, _SETTINGS, Dictation, _harness
@@ -83,11 +84,66 @@ def test_a_take_whose_clip_took_its_voice_input_is_never_refunded(dic):
 
 
 def test_a_short_take_stopped_while_its_call_connects_pays_once_for_its_clip(dic):
-    """Tap, "hi", stop: the call never opened, and the clip is the whole take."""
+    """Tap, "hi", stop: the call never opened, and the clip is the whole take. The phone ends
+    the take saying its recording heard speech, so the end gives nothing back."""
     session = dic.session()
 
     assert _clip(dic, session).status_code == 200
+    dic.end(session, heard=True)
+
+    assert dic.used() == 1
+
+
+def test_a_takes_clip_that_failed_before_any_transcriber_gives_the_take_back(dic):
+    """The call never opened and no transcriber was asked: the user heard nothing, pays nothing."""
+    session = dic.session()
+
+    with patch(
+        "app.modules.speech.api.speech_service.transcribe_audio", AsyncMock(return_value=None)
+    ):
+        assert _clip(dic, session).status_code == 502
+
+    assert dic.used() == 0
+
+
+def test_a_takes_clip_that_failed_after_its_call_opened_keeps_the_take(dic):
+    """The call may have heard the rest of the take: its voice input stays spent."""
+    session = dic.session()
+    dic.connect(session)
+
+    with patch(
+        "app.modules.speech.api.speech_service.transcribe_audio", AsyncMock(return_value=None)
+    ):
+        assert _clip(dic, session).status_code == 502
+
+    assert dic.used() == 1
+
+
+def test_the_takes_clip_still_meets_the_spend_gate_and_leaves_the_take_its_slot(dic):
+    session = dic.session()
+
+    with patch(
+        "app.modules.speech.gates.quota_service.global_spend_exceeded", AsyncMock(return_value=True)
+    ):
+        r = _clip(dic, session)
+
+    assert r.status_code == 429
+    assert r.json()["detail"]["code"] == "voice_spend_cap"
+    # Nothing was claimed: the take's stop still gives its voice input back.
     dic.end(session, heard=False)
+    assert dic.used() == 0
+
+
+def test_a_take_past_the_days_empty_refunds_keeps_its_slot_for_its_clip(dic):
+    """The call dropped before the handoff and the phone's word refunds nothing more today:
+    the take's slot stays, so its clip takes it instead of a second voice input."""
+    refunds = dictation._refunds_key(dic.user.id, counters.utc_today())
+    dic.run(dic.redis.set(refunds, dictation.EMPTY_REFUNDS_PER_DAY))
+    session = dic.session()
+    dic.connect(session)
+    dic.end(session, heard=False)
+
+    assert _clip(dic, session).status_code == 200
 
     assert dic.used() == 1
 

@@ -156,12 +156,6 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     // Stopped before the call took the mic: the recording is the whole take, charged to it.
     const callId = live.abandon(heardSpeech);
     const gen = captureGenRef.current;
-    // Stopped while the recorder was still starting: that start records nothing.
-    if (startingRef.current && !tap.active()) {
-      captureGenRef.current += 1;
-      setRecording(false);
-      return null;
-    }
     setTranscribing(true);
     const uri = await stopRecording();
     if (gen !== captureGenRef.current || !uri || !heardSpeech) void deleteVoiceRecording(uri);

@@ -48,12 +48,12 @@ describe("VoiceComposerWaveform", () => {
     ).toBe(true);
   });
 
-  // Owner, 2026-12-05: the words squeezed or hid the wave; they reach the draft at the stop.
+  // Owner, 2026-12-05: the wave has the whole row; the words reach the draft at the stop.
   it.each([
     ["listening", true, false, "chat.voice_listening"],
     ["transcribing", false, true, "chat.voice_transcribing"],
-  ])("draws the whole row of bars and no words while %s", async (_phase, recording, transcribing, label) => {
-    const { getAllByTestId, getByLabelText, queryByTestId } = await render(
+  ])("draws the whole row of bars while %s", async (_phase, recording, transcribing, label) => {
+    const { getAllByTestId, getByLabelText } = await render(
       <VoiceComposerWaveform
         recording={recording}
         transcribing={transcribing}
@@ -61,7 +61,6 @@ describe("VoiceComposerWaveform", () => {
       />,
     );
     expect(getAllByTestId("voice-waveform-bar")).toHaveLength(36);
-    expect(queryByTestId("voice-live-words")).toBeNull();
     // A screen reader hears what the row is doing.
     expect(getByLabelText(label)).toBeOnTheScreen();
   });
