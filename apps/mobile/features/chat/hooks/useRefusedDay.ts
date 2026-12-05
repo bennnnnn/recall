@@ -38,7 +38,7 @@ export function useRefusedDay({
     if (!fresh) return;
     setRefusedDay(utcDayKey(new Date()));
     onRefusedRef.current();
-    void refreshUserRef.current?.().catch((error: unknown) => reportFailure("purchase_sync", error));
+    void refreshUserRef.current?.().catch((error: unknown) => reportFailure("plan_reread", error));
   }, [refused, onRefusedRef, refreshUserRef]);
 
   const wasPaid = useRef(isPaid);
