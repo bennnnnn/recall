@@ -200,6 +200,7 @@ const NO_ACCOUNT_DATA = [
   "features/chat/hooks/useMathKeyboardInsert.ts#lastSystemKeyboardHeight",
   "features/chat/model/messageCache.ts#swept",
   "lib/api/validatorFiles.ts#swept",
+  "lib/api/validatorFiles.ts#following",
   // The disk store's module, loaded once.
   "lib/api/client.ts#validatorFilesLoad",
   "features/home/model/homeOnScreen.ts#homeOnScreen",

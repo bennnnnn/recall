@@ -37,6 +37,7 @@ function keptOnDisk(path: string): boolean {
 }
 
 let swept = false;
+let following = false;
 /** Each file's last change still running: a read waits only for its own file. */
 const pending = new Map<string, Promise<void>>();
 /** A sign-out's delete, or a deleted chat's: changes asked for after it wait for it. */
@@ -93,6 +94,7 @@ async function ensureDir(): Promise<void> {
 /** The body and ETag this account last read at `path`, or null. */
 export async function readHeldValidator(account: string, path: string): Promise<HeldValidator | null> {
   if (!cacheDirectory || !keptOnDisk(path)) return null;
+  followDeletes();
   const file = `${DIR}${fileName(path)}`;
   try {
     await Promise.all([pending.get(file), clearing]);
@@ -111,6 +113,7 @@ export async function readHeldValidator(account: string, path: string): Promise<
 /** Keep `held` for `path` (null: forget it, the server sent no ETag). Best effort, off the read's path. */
 export function writeHeldValidator(account: string, path: string, held: HeldValidator | null): void {
   if (!cacheDirectory || !keptOnDisk(path)) return;
+  followDeletes();
   const revision = clearRevision;
   const file = `${DIR}${fileName(path)}`;
   if (!swept) {
@@ -160,11 +163,16 @@ export function clearHeldValidators(): Promise<void> {
  * A deleted chat's page goes with it. "all" (Delete all chats) empties the folder: the list's
  * file has no chat in its name, and the to-do list's is read whole once more.
  */
-export function forgetDeletedChats(chatIds: readonly string[] | "all"): Promise<void> {
+function forgetDeletedChats(chatIds: readonly string[] | "all"): Promise<void> {
   if (!cacheDirectory) return Promise.resolve();
   if (chatIds === "all") return removeFiles(() => true);
   const prefixes = chatIds.map(chatPrefix);
   return removeFiles((name) => prefixes.some((prefix) => name.startsWith(prefix)));
 }
 
-onAppEvent("chatsDeleted", ({ chatIds }) => void forgetDeletedChats(chatIds));
+/** Chats deleted are followed from this run's first read or write (the store loads lazily). */
+function followDeletes(): void {
+  if (following) return;
+  following = true;
+  onAppEvent("chatsDeleted", ({ chatIds }) => void forgetDeletedChats(chatIds));
+}
