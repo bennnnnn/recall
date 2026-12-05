@@ -15,6 +15,8 @@ import { applyFrame } from "@/features/chat/model/chatTurnFrames";
 import {
   canRegenerate,
   clearStreamingBubble,
+  clearUnanswered,
+  markUnanswered,
   cue,
   dropUndispatchedRetry,
   keepStreamedBubble,
@@ -45,6 +47,7 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
   // The dots the composer raised at the tap are this send's: it takes them over.
   if (s.earlyDots !== null && s.earlyDots === s.attempt) s.earlyDots = null;
   const attempt = (s.attempt += 1);
+  clearUnanswered(s);
   leaveStoppedTurn(s, out);
   // Its own bubble, or the one painted at the tap again if a reload took it away.
   const bubbleId = options?.skipUserBubble ? options.trackSendingMessageId : `local-${now}-${attempt}`;
@@ -97,6 +100,11 @@ function onRegenerateUi(s: ChatTurnState, out: Out, current: Message[]): void {
 }
 
 function onStop(s: ChatTurnState, out: Out, now: number): void {
+  if (s.openedFollow) {
+    endOpenedFollow(s, out);
+    return;
+  }
+  if (s.phase !== "idle") markUnanswered(s);
   cue(out, "stopped");
   out.push({ type: "outcome", outcome: "report", completion: "stopped" });
   s.attempt += 1;
@@ -142,6 +150,7 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
 
 function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
+  s.openedFollow = false;
   s.attempt += 1;
   dropUndispatchedRetry(s, out);
   s.pending = null;
@@ -149,6 +158,7 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   if (session !== s.session) {
     s.rejected = new Map();
     s.heldEdits = new Map();
+    s.unanswered = new Set();
   }
   s.session = session;
   s.chatId = chatId;
@@ -395,7 +405,10 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
  */
 function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void {
   if (s.phase !== "idle" || s.pending) return;
+  // The question is this view's own, stopped or refused: no reply is coming.
+  if (s.chatId && s.unanswered.has(s.chatId)) return;
   s.attempt += 1;
+  s.openedFollow = true;
   leaveStoppedTurn(s, out);
   openStream(s, out);
   out.push({
@@ -406,9 +419,19 @@ function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void
   });
 }
 
+/** Stop while an opened chat's reply is followed: only the wait ends. This view sent nothing, so
+ * no stop is reported, no connection cancelled and no stopped bubble kept (review of #2838). */
+function endOpenedFollow(s: ChatTurnState, out: Out): void {
+  s.openedFollow = false;
+  s.attempt += 1;
+  clearStreamingBubble(s, out);
+  s.phase = "idle";
+}
+
 /** The follow of a turn this view lost sight of has its answer: the reply, or how it ended. */
 function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "dropped_turn" }>, now: number): void {
   const { follow, result } = event;
+  if (follow.via === "opened") s.openedFollow = false;
   if (result.state === "answered" && result.page) {
     settleWithServerPage(s, out, result.page);
     return;

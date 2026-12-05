@@ -78,3 +78,22 @@ it("follows one question once, however often the chat is read", async () => {
   expect(follow).toHaveBeenCalledTimes(2);
   expect(follow).toHaveBeenLastCalledWith(id(5));
 });
+
+// Review of #2838: the screen keeps this hook across chats, and a second return showed nothing.
+it("follows the same question again when its chat opens again after another", async () => {
+  const view = await render(<Probe messages={unanswered} />);
+  await act(async () => noteRead("c1"));
+  expect(follow).toHaveBeenCalledTimes(1);
+  await view.rerender(<Probe messages={earlier} chatId="c2" />);
+  await act(async () => noteRead("c2"));
+  await view.rerender(<Probe messages={unanswered} chatId="c1" />);
+  await act(async () => noteRead("c1"));
+  expect(follow).toHaveBeenCalledTimes(2);
+});
+
+it("follows a question once while its chat stays open", async () => {
+  await render(<Probe messages={unanswered} />);
+  await act(async () => noteRead("c1"));
+  await act(async () => noteRead("c1"));
+  expect(follow).toHaveBeenCalledTimes(1);
+});

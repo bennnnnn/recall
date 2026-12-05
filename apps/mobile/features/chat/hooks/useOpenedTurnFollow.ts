@@ -21,13 +21,17 @@ type Options = {
  * page read before that reply is saved ends on the user's own message, with no sign one is
  * coming. After each read of the open chat's page (`noteRead`), once nothing else is under
  * way, a page that ends on the user's message, sent moments ago (`awaitedReplyOf`), has its
- * reply followed: once per message, and only after a read, never for a row this view wrote.
+ * reply followed: once per message each time the chat opens, and only after a read, never for a
+ * turn this view sent itself (`ChatTurnState.unanswered`).
  */
 export function useOpenedTurnFollow({ chatId, messages, busy, follow }: Options): (readChatId: string) => void {
   const [read, setRead] = useState<{ chatId: string } | null>(null);
   const checked = useRef<{ chatId: string } | null>(null);
   const followed = useRef<string | null>(null);
   const noteRead = useCallback((readChatId: string) => setRead({ chatId: readChatId }), []);
+  // The screen keeps this hook across chats: back in a chat after another, its question may be
+  // followed again (review of #2838: the second return showed nothing).
+  useEffect(() => { followed.current = null; }, [chatId]);
 
   useEffect(() => {
     if (!read || busy || checked.current === read) return;

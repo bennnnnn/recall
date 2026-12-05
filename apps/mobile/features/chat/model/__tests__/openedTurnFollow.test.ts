@@ -108,6 +108,32 @@ describe("follow_opened_turn", () => {
     expect(stopped.messages).toEqual([...earlier, question]);
     expect(stopped.state.attempt).toBeGreaterThan(followed.state.attempt);
     expect(stopped.of("report_error")).toEqual([]);
+    // Review of #2838: this view sent nothing, so nothing of a live turn's Stop runs.
+    expect(stopped.of("cue")).toEqual([]);
+    expect(stopped.of("outcome")).toEqual([]);
+    expect(stopped.of("cancel_socket")).toEqual([]);
+    expect(stopped.of("stop_sse")).toEqual([]);
+    expect(stopped.state.stoppedStreamedId).toBeNull();
+    expect(stopped.state.openedFollow).toBe(false);
+  });
+
+  // Review of #2838: a question this view stopped, or the server refused, has no reply coming;
+  // reopened, it showed a typing bubble and Stop for a minute.
+  it.each([
+    ["stopped", { type: "stop" } as ChatTurnEvent],
+    ["ended by an error frame", { type: "frame", payload: { type: "error", code: "failed", message: "x" }, ttftTurnId: null } as ChatTurnEvent],
+  ])("follows nothing for a question this view %s", (_label, ending) => {
+    const ended = play(idle({ phase: "streaming" }), [ending], [...earlier, question]);
+    expect(ended.state.unanswered.has("chat-1")).toBe(true);
+    const reopened = play(ended.state, [{ type: "view_changed", chatId: "chat-2", session: 0 }, { type: "view_changed", chatId: "chat-1", session: 0 }, followOpened], [...earlier, question]);
+    expect(reopened.of("follow_dropped_turn")).toEqual([]);
+    expect(reopened.state.phase).toBe("idle");
+  });
+
+  it("follows again after this view's next send in that chat", () => {
+    const ended = play(idle({ phase: "streaming" }), [{ type: "stop" }], [...earlier, question]);
+    const sent = play(ended.state, [{ type: "send", content: "again", clientMessageId: "c-2" }], [...earlier, question]);
+    expect(sent.state.unanswered.has("chat-1")).toBe(false);
   });
 
   it("reads the question on screen as the one awaited, so its reply counts as answered", () => {
