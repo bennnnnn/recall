@@ -211,7 +211,11 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     measured = bool(server.unit)
     holding = [i for i, value in enumerate(read) if same_value(value, server, measured=measured)]
     if len(holding) > 1:
-        return None  # "Simplify 6/8" beside 3/4 and 6/8: two right options are no verdict
+        # "Simplify 18/24" beside 3/4, 6/8 and 9/12: one value, and the option written as the
+        # server writes it (SymPy keeps a fraction in lowest terms) is the answer; with none
+        # or several so written, two right options are no verdict (live, 2026-12-04).
+        written = [i for i in holding if _form(read[i]) == _form(server)]
+        return Verdict(written[0]) if len(written) == 1 else None
     if holding:
         return Verdict(holding[0])
     if measured and any(same_value(value, _negated(server)) for value in read):
@@ -221,6 +225,11 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     if any(_within(value, server) for value in read):
         return None  # the solver kept roots a condition drops ("x > 0")
     return Verdict(None)
+
+
+def _form(value: Value) -> tuple[str, ...]:
+    """How a value is written, brackets and spaces aside: "\\frac{3}{4}" and "3/4" alike."""
+    return tuple(re.sub(r"[()\s]", "", written) for written in value.written)
 
 
 def _near(option: Value, server: Value) -> bool:

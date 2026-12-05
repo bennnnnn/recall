@@ -465,3 +465,25 @@ def test_a_whole_number_key_is_no_rounding_of_a_finer_value() -> None:
         "explanation": "$T = 2\\pi\\sqrt{\\frac{2.0}{9.8}} = 2\\pi(0.5) = 3$ s",
     }
     assert judged(card, Verdict(0)) is None
+
+
+# Live, 2026-12-04: a practice "Simplify 18/24" card went, for three of its options are 0.75.
+_SIMPLIFY = ["$\\frac{3}{4}$", "$\\frac{2}{3}$", "$\\frac{6}{8}$", "$\\frac{9}{12}$"]
+
+
+@pytest.mark.parametrize(
+    ("canonical", "options", "expected"),
+    [
+        # The option written as the server writes it: a fraction in lowest terms.
+        ("\\frac{3}{4}", _SIMPLIFY, Verdict(0)),
+        ("3/4", ["6/8", "2/3", "3/4", "9/12"], Verdict(2)),
+        ("x = \\frac{3}{4}", _SIMPLIFY, Verdict(0)),
+        # Written as none of them, or as several: still no verdict.
+        ("0.75", _SIMPLIFY, None),
+        ("\\frac{3}{4}", ["3/4", "$\\frac{3}{4}$", "2/3", "1/2"], None),
+    ],
+)
+def test_equal_options_are_told_apart_by_the_servers_form(
+    canonical: str, options: list[str], expected: Verdict | None
+) -> None:
+    assert verdict(canonical, options) == expected
