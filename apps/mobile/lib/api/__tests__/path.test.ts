@@ -56,6 +56,10 @@ describe("withQuery", () => {
     expect(withQuery("/chats/archived", { cursor: "a&b=c" })).toBe("/chats/archived?cursor=a%26b%3Dc");
   });
 
+  it("repeats a list's name once per value, each encoded", () => {
+    expect(withQuery("/attachments/status", { ids: ["a", "b&c"] })).toBe("/attachments/status?ids=a&ids=b%26c");
+  });
+
   it("adds no ? for an empty query", () => {
     expect(withQuery("/attachments", { q: undefined })).toBe("/attachments");
   });

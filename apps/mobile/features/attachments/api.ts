@@ -64,10 +64,7 @@ export const attachmentsApi = {
    * (`attachmentStatusBatch.ts`). A file the account no longer has is left out.
    */
   getAttachmentStatuses: (token: string, attachmentIds: readonly string[]) =>
-    request<{ statuses: AttachmentIndexRow[] }>(
-      `/attachments/status?${attachmentIds.map((id) => `ids=${encodeURIComponent(id)}`).join("&")}`,
-      token,
-    ),
+    request<{ statuses: AttachmentIndexRow[] }>(withQuery("/attachments/status", { ids: attachmentIds }), token),
   listAttachments: (
     token: string,
     params: {
