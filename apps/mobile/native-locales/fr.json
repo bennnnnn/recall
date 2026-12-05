@@ -5,6 +5,6 @@
     "NSPhotoLibraryUsageDescription": "Recall a besoin d'accéder à vos photos pour que vous puissiez joindre des images dans le chat.",
     "NSPhotoLibraryAddUsageDescription": "Recall enregistre les images générées et celles du chat dans votre photothèque lorsque vous touchez Télécharger.",
     "NSLocationWhenInUseUsageDescription": "Recall utilise votre position pour l'heure locale et pour vous dire où vous êtes.",
-    "NSUserNotificationsUsageDescription": "Recall vous envoie des rappels pour vos tâches."
+    "NSUserNotificationsUsageDescription": "Recall vous envoie des rappels pour vos tâches et, de temps en temps, vous prévient quand une réponse est prête."
   }
 }
