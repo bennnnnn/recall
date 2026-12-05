@@ -8,6 +8,8 @@ import {
   writeAsStringAsync,
 } from "expo-file-system/legacy";
 
+import { reportFailure } from "@/lib/sentry";
+
 /**
  * The bodies `requestRevalidated` read with an ETag, kept on disk with their validator, so the
  * first read of a list after a launch sends `If-None-Match` and an unchanged list is a 304 (network
@@ -41,8 +43,13 @@ function fileName(path: string): string {
 }
 
 function queue(change: () => Promise<void>): Promise<void> {
-  writes = writes.then(change).catch(() => {});
+  writes = writes.then(change).catch((error: unknown) => reportFailure("validator_file", error));
   return writes;
+}
+
+/** This folder made, once: the first write of a run, or the first after a sign-out. */
+async function ensureDir(): Promise<void> {
+  if (!(await getInfoAsync(DIR)).exists) await makeDirectoryAsync(DIR, { intermediates: true });
 }
 
 /** The body and ETag this account last read at `path`, or null. */
@@ -56,7 +63,9 @@ export async function readHeldValidator(account: string, path: string): Promise<
     const stored = JSON.parse(await readAsStringAsync(file)) as Partial<StoredValidator>;
     if (stored.account !== account || stored.path !== path || typeof stored.etag !== "string") return null;
     return { etag: stored.etag, data: stored.data };
-  } catch {
+  } catch (error) {
+    // Unreadable (the OS purged it mid-read, a torn write): this read downloads the body.
+    reportFailure("validator_file", error);
     return null;
   }
 }
@@ -76,7 +85,7 @@ export function writeHeldValidator(account: string, path: string, held: HeldVali
       await deleteAsync(file, { idempotent: true });
       return;
     }
-    await makeDirectoryAsync(DIR, { intermediates: true }).catch(() => {});
+    await ensureDir();
     const stored: StoredValidator = { account, path, ...held };
     await writeAsStringAsync(file, JSON.stringify(stored));
   });
@@ -86,12 +95,13 @@ export function writeHeldValidator(account: string, path: string, held: HeldVali
 export function sweepHeldValidators(now: number = Date.now()): Promise<void> {
   if (!cacheDirectory) return Promise.resolve();
   return queue(async () => {
-    const names = await readDirectoryAsync(DIR).catch(() => [] as string[]);
+    if (!(await getInfoAsync(DIR)).exists) return;
+    const names = await readDirectoryAsync(DIR);
     const files = (await Promise.all(names.map(async (name) => {
       const file = `${DIR}${name}`;
-      const info = await getInfoAsync(file).catch(() => null);
+      const info = await getInfoAsync(file);
       // Legacy file info reports seconds.
-      return info?.exists ? { file, modifiedAt: (info.modificationTime ?? 0) * 1000 } : null;
+      return info.exists ? { file, modifiedAt: (info.modificationTime ?? 0) * 1000 } : null;
     }))).filter((entry): entry is { file: string; modifiedAt: number } => entry !== null)
       .sort((a, b) => b.modifiedAt - a.modifiedAt);
     const old = files.filter((entry, index) => index >= MAX_FILES || now - entry.modifiedAt > MAX_AGE_MS);

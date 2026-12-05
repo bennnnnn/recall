@@ -445,7 +445,10 @@ export async function requestRevalidated<T>(
 /** The disk store, loaded with the first read that has an account to keep it for. */
 let validatorFilesLoad: Promise<typeof import("@/lib/api/validatorFiles") | null> | null = null;
 function validatorFiles(): Promise<typeof import("@/lib/api/validatorFiles") | null> {
-  validatorFilesLoad ??= import("@/lib/api/validatorFiles").catch(() => null);
+  validatorFilesLoad ??= import("@/lib/api/validatorFiles").catch((error: unknown) => {
+    reportFailure("validator_file", error);
+    return null;
+  });
   return validatorFilesLoad;
 }
 

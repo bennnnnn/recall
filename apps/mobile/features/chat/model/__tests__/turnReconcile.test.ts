@@ -199,7 +199,7 @@ describe("following a turn the server reported as a duplicate", () => {
 
 describe("the dropped socket's follow", () => {
   it("polls six times on the backoff schedule, over a longer wait than fifteen polls 2 s apart", async () => {
-    const wait = jest.fn(async () => {});
+    const wait = jest.fn(async (_ms: number) => {});
     const fetchPage = jest.fn().mockResolvedValue([]);
     await pollDroppedTurn({ fetchPage, known: new Set(), stillWaiting: () => true, wait, random: () => 0.5 });
     const waits = wait.mock.calls.map(([ms]) => ms as number);

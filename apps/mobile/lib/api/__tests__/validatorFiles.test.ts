@@ -4,6 +4,8 @@ let mockNow = 1_000_000;
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   getInfoAsync: async (path: string) => {
+    // A folder exists while it holds a file.
+    if (path.endsWith("/")) return { exists: [...mockFiles.keys()].some((name) => name.startsWith(path)) };
     const file = mockFiles.get(path);
     return file ? { exists: true, modificationTime: file.modified / 1000 } : { exists: false };
   },
