@@ -62,10 +62,20 @@ _SOCKET_REFUSALS: dict[SocketRefusal, tuple[str, str]] = {
 }
 
 
-def socket_error_payload(refusal: SocketRefusal) -> dict[str, Any]:
-    """The error frame for a socket's refusal: its code and the English."""
+def socket_error_payload(refusal: SocketRefusal, *, during_turn: bool = False) -> dict[str, Any]:
+    """The error frame for a socket's refusal: its code and the English.
+
+    Outside a turn the refused frame, or the connection, never reached one: no message of
+    it is in the chat (``user_message_saved: False``), so the phone keeps a send refused at
+    connect as Retry. Without the field the bubble stayed as sent and the banner's Retry
+    answered the last message again. A frame refused while a turn runs says nothing of that
+    turn's message (``during_turn``): the turn may have saved it.
+    """
     code, message = _SOCKET_REFUSALS[refusal]
-    return {"type": "error", "code": code, "message": message}
+    payload: dict[str, Any] = {"type": "error", "code": code, "message": message}
+    if not during_turn:
+        payload["user_message_saved"] = False
+    return payload
 
 
 # Close codes the phone reads (features/chat/model/wsTransport.ts). No error

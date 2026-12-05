@@ -293,6 +293,12 @@ def _generate(code: str) -> Any:
         ),
         # The image service failed (generation.py's 502s): the code is the status's.
         "upstream_failed": ImageGenerationError("Could not generate image", status_code=502),
+        # Pictures switched off on this server, and a request it cannot use (its reference
+        # photos): asking again fails the same way.
+        "not_available": ImageGenerationError(
+            "Not available", status_code=404, code="not_available"
+        ),
+        "invalid": ImageGenerationError("Reference must be an image", status_code=400),
     }
     with (
         patch(
@@ -676,6 +682,8 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "image_content_blocked": _refusal(_generate("content_blocked")),
         "image_spend_cap": _refusal(_generate("spend_cap")),
         "image_upstream_failed": _refusal(_generate("upstream_failed")),
+        "image_not_available": _refusal(_generate("not_available")),
+        "image_invalid": _refusal(_generate("invalid")),
         **_sign_in_bodies(),
     }
 

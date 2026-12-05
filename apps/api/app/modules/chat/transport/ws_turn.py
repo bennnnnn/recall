@@ -276,7 +276,7 @@ class _TurnFrames:
                 # The producer drains on send failure; the reply is saved.
                 await close_flooding_socket(websocket)
                 return False
-            await safe_send_json(websocket, socket_error_payload("invalid_json"))
+            await safe_send_json(websocket, socket_error_payload("invalid_json", during_turn=True))
             return True
         if self.frame_budget is not None and not self.frame_budget.allow():
             await close_flooding_socket(websocket)

@@ -170,7 +170,14 @@ const mockErrorHandlers = {
   dismissChatError: mockNoop,
   handleRejectedSendChange: mockNoop,
 };
-const mockQuotaNudge = { show: false, usedPct: 0, dismiss: mockNoop, applyTurnUsage: mockNoop };
+const mockMarkRefusedDay = jest.fn();
+const mockQuotaNudge = {
+  show: false,
+  usedPct: 0,
+  dismiss: mockNoop,
+  applyTurnUsage: mockNoop,
+  markRefusedDay: mockMarkRefusedDay,
+};
 const mockImageGen = { generating: false, cancel: mockNoop, submitPrompt: mockAsyncNoop, retry: mockNoop };
 const mockDictation = {
   voiceInputAvailable: false,
@@ -259,7 +266,11 @@ jest.mock("@/features/chat/hooks/useChatErrorHandlers", () => ({
 }));
 jest.mock("@/features/chat/hooks/useQuotaNudge", () => ({ useQuotaNudge: () => mockQuotaNudge }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodosOptional: () => null }));
-const mockImageGenOptions: { onOpenUpgrade?: () => void; onOfflineBlocked?: () => void }[] = [];
+const mockImageGenOptions: {
+  onOpenUpgrade?: () => void;
+  onOfflineBlocked?: () => void;
+  onDayRefused?: () => void;
+}[] = [];
 jest.mock("@/features/chat/hooks/useChatImageGeneration", () => ({
   useChatImageGeneration: (options: (typeof mockImageGenOptions)[number]) => {
     mockImageGenOptions.push(options);
@@ -667,6 +678,12 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  it("marks the day refused when a picture is refused at the spend cap", async () => {
+    // Review of #2843: without this wiring a picture refused at user_spend_cap left Send on.
+    await render(<HomeScreen />);
+    expect(mockImageGenOptions.at(-1)?.onDayRefused).toBe(mockMarkRefusedDay);
   });
 
   it("opens the plans from a picture the plan cannot make", async () => {

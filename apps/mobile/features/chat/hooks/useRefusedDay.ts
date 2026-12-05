@@ -31,15 +31,21 @@ export function useRefusedDay({
   const refreshUserRef = useLatestRef(useAuthOptional()?.refreshUser);
   const onRefusedRef = useLatestRef(onRefused);
 
+  /** A refusal for the day's limit, the chat's or one said elsewhere (a picture's card refused
+   * for the account's own ceiling): Send waits for the next UTC day, and the account is read. */
+  const refuseDay = useCallback(() => {
+    setRefusedDay(utcDayKey(new Date()));
+    void refreshUserRef.current?.().catch((error: unknown) => reportFailure("plan_reread", error));
+  }, [refreshUserRef]);
+
   const wasRefused = useRef(false);
   useEffect(() => {
     const fresh = refused && !wasRefused.current;
     wasRefused.current = refused;
     if (!fresh) return;
-    setRefusedDay(utcDayKey(new Date()));
+    refuseDay();
     onRefusedRef.current();
-    void refreshUserRef.current?.().catch((error: unknown) => reportFailure("plan_reread", error));
-  }, [refused, onRefusedRef, refreshUserRef]);
+  }, [refused, onRefusedRef, refuseDay]);
 
   const wasPaid = useRef(isPaid);
   useEffect(() => {
@@ -48,7 +54,7 @@ export function useRefusedDay({
   }, [isPaid]);
 
   const clearRefusal = useCallback(() => setRefusedDay(null), []);
-  return { refusedDay, clearRefusal };
+  return { refusedDay, clearRefusal, refuseDay };
 }
 
 /** Send back on (the next day, an upgrade): the refusal's banner goes with the limit. A Pro

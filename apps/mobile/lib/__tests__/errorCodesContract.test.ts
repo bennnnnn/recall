@@ -11,7 +11,7 @@ import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/auth/accoun
 import { signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
-import { refusalCode, resolveChatError } from "@/features/chat/model/errorMessage";
+import { refusalCode, resolveChatError, resolvePictureRefusal } from "@/features/chat/model/errorMessage";
 import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import {
   liveTalkErrorGate,
@@ -112,6 +112,20 @@ it.each([
   // Every refusal from the picture endpoint is the picture's own (useChatImageGeneration).
   const code = refusalCode(error.code ?? undefined, "image_generation");
   expect(resolveChatError({ message: error.message, code, isPaid, t })).toEqual({ kind, message: words });
+});
+
+// What a picture card says, and whether its Retry could succeed (useChatImageGeneration).
+// Pictures switched off and a request the server cannot use showed the English with a Retry
+// that failed again; the account's own ceiling left Send on.
+it.each([
+  ["image_upstream_failed", { message: "chat.image_gen_failed", retryable: true }],
+  ["image_not_available", { message: "chat.image_gen_failed", retryable: false }],
+  ["image_invalid", { message: "chat.image_gen_failed", retryable: false }],
+  ["user_spend_cap", { message: "chat.user_spend_cap", retryable: false, outOfMessages: true }],
+])("words a refused picture card: %s", (name, expected) => {
+  const error = refused(name);
+  expect(resolvePictureRefusal({ message: error.message, code: error.code ?? undefined, isPaid: false, t }))
+    .toEqual(expected);
 });
 
 it.each([

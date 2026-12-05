@@ -389,6 +389,20 @@
    "message": "Could not generate image"
   }
  },
+ "image_not_available": {
+  "status": 404,
+  "detail": {
+   "code": "not_available",
+   "message": "Not available"
+  }
+ },
+ "image_invalid": {
+  "status": 400,
+  "detail": {
+   "code": "invalid",
+   "message": "Reference must be an image"
+  }
+ },
  "sign_in_rate_limited": {
   "status": 429,
   "detail": {
