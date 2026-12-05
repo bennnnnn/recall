@@ -129,6 +129,8 @@ const SCOPED_TO_SESSION = [
 
 /** Work in progress for one chat, request or clip, keyed by ids another account never has. */
 const IN_FLIGHT = [
+  // The file statuses asked for this tick, by the token they go out with; sent at once.
+  "features/attachments/model/attachmentStatusBatch.ts#queued",
   // What a reply's parsed markdown says about a node, kept with that parse's own nodes.
   "components/markdown/markdownAstHelpers.ts#OPEN_TASK_LISTS",
   "components/markdown/markdownAstHelpers.ts#SOURCES",
