@@ -294,6 +294,7 @@ def stream_context_from_bundle(
         history_size=bundle.stats.history_size,
         ordinary_prompt=bundle.stats.ordinary,
         steps_open=bundle.stats.steps_open,
+        play=bundle.stats.plays,
         instant_reply=bundle.instant_reply,
         skip_memory_jobs=skip_memory_jobs,
         prior_count=prior_count,

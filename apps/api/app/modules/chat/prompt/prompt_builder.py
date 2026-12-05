@@ -184,6 +184,8 @@ class PromptStats:
     ordinary: OrdinaryPrompt | None = None
     # The turn's words leave its layout open: the read may give it the ```steps card.
     steps_open: bool = False
+    # Small talk built as play (``PromptTurn.plays``): the read adds no card, links or notes.
+    plays: bool = False
 
 
 @dataclass(frozen=True)
@@ -337,6 +339,7 @@ def _assemble(
     if stats is not None:
         stats.ordinary = _ordinary_prompt(turn, "\n\n".join(rules), "\n\n".join(context))
         stats.steps_open = turn.steps_open
+        stats.plays = turn.plays
     messages = [
         *({"role": "system", "content": "\n\n".join(parts)} for parts in (stable, rules)),
         *history_messages(window, math_followup=math_followup),
@@ -351,22 +354,22 @@ def _assemble(
 def _ordinary_prompt(turn: PromptTurn, rules: str, context: str) -> OrdinaryPrompt | None:
     """The turn's rules message for ordinary chat beside ``rules``, the one built, and the
     turn as play beside ``rules`` and ``context`` (``play_turn``); None when the turn may not
-    take them or its words gave it a shape of its own (``prompt_format._plain``). Rendered
-    untraced: the trace names what the turn sends (``read.ordinary_prompt``,
-    ``read.play_prompt``)."""
+    take them; its ordinary rendering is None when its words gave it a shape of its own
+    (``prompt_format._plain``). Rendered untraced: the trace names what the turn sends
+    (``read.ordinary_prompt``, ``read.play_prompt``)."""
     if not may_be_ordinary(turn):
         return None
     played = replace(turn, play=True)
     with untraced():
         compact = "\n\n".join(render_rules(TURN_SECTIONS, replace(turn, ordinary=True)))
-        if compact == rules:
-            return None
+        # A turn whose words shaped its rules ("My wife is driving me crazy" takes the
+        # disclosure pack) has no ordinary rendering, but the read may still call it play.
         play = PlayPrompt(
             rules="\n\n".join(render_rules(TURN_SECTIONS, played)),
             context=context,
             play_context="\n\n".join(render_rules(CONTEXT_SECTIONS, played)),
         )
-    return OrdinaryPrompt(full=rules, compact=compact, play=play)
+    return OrdinaryPrompt(full=rules, compact=None if compact == rules else compact, play=play)
 
 
 async def _read_prompt_inputs(

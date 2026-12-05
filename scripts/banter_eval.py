@@ -35,7 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "apps" / "api"))
 
-from battery import Battery, delete_everything  # noqa: E402
+from battery import Battery  # noqa: E402
 
 from app.tests.behavior.banter_judge import (  # noqa: E402
     RUBRIC,
@@ -56,16 +56,9 @@ def _say(text: str) -> None:
         print(text, flush=True)
 
 
-def _clear_memory(battery: Battery, pro: bool) -> None:
-    """No saved fact from one chat reaches the next: "my girlfriend is cheating" would."""
-    for _ in range(10):
-        response = delete_everything(battery.client, "/memories", battery._headers(pro))
-        if response.status_code != 409:
-            return
-        time.sleep(1)
-
-
 def _input_tokens(battery: Battery, pro: bool) -> int | None:
+    """The day's input so far in quota units (tokens times the model's quota multiplier):
+    the same model on both sides of a comparison keeps it a token count."""
     try:
         response = battery.client.get("/chats/usage/today", headers=battery._headers(pro))
         response.raise_for_status()
@@ -83,7 +76,8 @@ def run_plan(
     battery.login(pro)
     rows = []
     for chat in chats:
-        _clear_memory(battery, pro)
+        # The last chat's memory job runs first, so its facts never reach this one.
+        battery._clear_memory(pro)
         created = battery.client.post("/chats", headers=battery._headers(pro), json={})
         created.raise_for_status()
         chat_id = created.json()["id"]
@@ -149,6 +143,9 @@ def judge_all(rows: list[dict[str, Any]], chats: dict[str, BanterChat]) -> None:
 
     with ThreadPoolExecutor(max_workers=6) as pool:
         list(pool.map(one, rows))
+    unjudged = [f"{row['plan']}:{row['id']}" for row in rows if row["judged"] is None]
+    if unjudged:
+        _say(f"The judge failed on {len(unjudged)} chats, scored 0: {', '.join(unjudged)}")
 
 
 def report(rows: list[dict[str, Any]], chats: dict[str, BanterChat]) -> dict[str, Any]:

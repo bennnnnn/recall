@@ -209,7 +209,9 @@ def verdicts(
     out = []
     for index, (turn, reply) in enumerate(zip(chat.turns, replies, strict=False)):
         entry = by_index.get(index, {})
-        flags = [flag for flag in entry.get("flags", []) if flag in FLAGS]
+        raw = entry.get("flags")
+        listed = raw if isinstance(raw, list) else [raw] if isinstance(raw, str) else []
+        flags = [flag for flag in listed if flag in FLAGS]
         flags += [
             flag for flag in word_checks(turn.text, reply, index, turn.expect) if flag not in flags
         ]
@@ -217,6 +219,7 @@ def verdicts(
             score = int(entry.get("score", 0))
         except (TypeError, ValueError):
             score = 0
+        score = min(max(score, 0), 5)
         out.append(TurnVerdict(score=score, flags=flags, why=str(entry.get("why", ""))))
     return out
 

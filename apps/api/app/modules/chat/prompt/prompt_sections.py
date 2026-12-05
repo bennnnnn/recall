@@ -85,6 +85,11 @@ from app.modules.chat.prompt_constants import (
 from app.modules.chat.prompt_constants.conversation import summary_lead
 from app.modules.chat.prompt_constants.multi_part import multi_part_contract
 from app.modules.chat.prompt_constants.practice import practice_asked_notes
+from app.modules.chat.prompt_constants.privacy import (
+    NO_INVENTED_FACTS_RULE,
+    NO_SENDING_RULE,
+    PRIVACY_CONTEXT_HINT,
+)
 from app.modules.chat.prompt_constants.reactions import clock_is_relevant
 from app.modules.chat.turn_prep.intents import asks_a_reminder, asks_a_setting
 from app.modules.chat.turn_prep.saved_place import profile_place
@@ -110,7 +115,7 @@ from app.modules.turn_reading.profile_ask import (
     is_profile_fact_question,
     is_profile_recall_pushback,
 )
-from app.modules.turn_reading.routing import is_short_reply
+from app.modules.turn_reading.routing import EMOJI, is_short_reply
 from app.modules.turn_reading.teaching import (
     is_learning_plan_request,
     is_standing_preference,
@@ -128,6 +133,7 @@ if TYPE_CHECKING:
 
 # A wave alone is a greeting: it keeps the greeting hint.
 _WAVE = "👋"
+_PLAY_PRIVACY = (NO_INVENTED_FACTS_RULE, NO_SENDING_RULE, PRIVACY_CONTEXT_HINT)
 
 
 @dataclass(frozen=True)
@@ -198,7 +204,8 @@ class PromptTurn:
             return True
         if not self.lightweight or self.holds_attachment or not self.query.strip():
             return False
-        if is_short_reply(self.query) or _WAVE in self.query:
+        # "no 🙄" answers the last reply as "no" does.
+        if is_short_reply(EMOJI.sub(" ", self.query)) or _WAVE in self.query:
             return False
         return greeting_run(self.query, exchange_pairs(self.exchange)) == 0
 
@@ -460,6 +467,13 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
             else [_social_hint(t), SHORT_RESPONSE_FORMAT_HINT, MATH_FENCE_SAFETY_HINT]
         ),
         name="lightweight_social",
+    ),
+    # Play the read called keeps what every ordinary turn keeps of the privacy rules (a roast
+    # with saved facts names none), and the maths fence's safety line small talk keeps.
+    PromptSection(
+        lambda t: t.play,
+        lambda _t: [*_PLAY_PRIVACY, MATH_FENCE_SAFETY_HINT],
+        name="play_privacy",
     ),
     PromptSection(lambda t: not t.chat_only, lambda t: t.style_hints, name="style_hints"),
     # A fact that may have changed is looked up or offered, never guessed.

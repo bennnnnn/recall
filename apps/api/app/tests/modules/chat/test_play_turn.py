@@ -15,6 +15,7 @@ from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.decision.turn_decision import TurnDecision
 from app.modules.chat.message_notes import message_notes
 from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
+from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
 from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.play import PLAY_HINT
@@ -107,6 +108,7 @@ def _ctx(read: TurnDecision | None) -> StreamContext:
     ctx.recent_messages = []
     ctx.live_read = _done(read)  # type: ignore[assignment]
     ctx.ordinary_prompt = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    ctx.steps_open = True
     return ctx
 
 
@@ -131,7 +133,7 @@ async def test_play_takes_no_steps_card_name_links_or_explain_note(play: bool) -
     ctx = _ctx(_read(play=play, steps=True, names=True, follow="explain"))
     await decide_from_the_read(ctx, _SETTINGS)
     added = {"read.steps", "read.names", "read.follow_explain"} & set(trace.prompt_rules)
-    assert (added == set()) is play
+    assert added == (set() if play else {"read.steps", "read.names", "read.follow_explain"})
 
 
 @pytest.mark.parametrize(
@@ -183,6 +185,14 @@ async def test_the_built_prompt_holds_plays_rendering() -> None:
             ],
             False,
         ),
+        (
+            [
+                ["user", "What's the capital of Australia?"],
+                ["assistant", "The capital of Australia is Sydney."],
+                ["user", "no 🙄"],
+            ],
+            False,
+        ),
     ],
 )
 @pytest.mark.asyncio
@@ -203,3 +213,31 @@ async def test_small_talk_that_is_no_greeting_is_answered_as_play(
     texts = "\n".join(m["content"] for m in messages if m["role"] == "system")
     assert (PLAY_HINT in texts) is plays
     assert DISTRESS_RULE in context
+
+
+@pytest.mark.asyncio
+async def test_a_line_its_words_shape_may_still_be_played() -> None:
+    """ "My wife is driving me crazy" takes the disclosure pack, so it has no ordinary
+    rendering; read as play it still gets play's prompt, which keeps the privacy floor
+    (review of #2859)."""
+    case = {
+        "id": "probe",
+        "history": [["user", "My wife is driving me crazy"]],
+        "kwargs": {"query_text": "My wife is driving me crazy", "current": 0},
+    }
+    _messages_built, out = await render(resolve(case, _DEFAULTS))
+    assert "ordinary" not in out
+    rules = str(out["play"])
+    assert all(rule in rules for rule in _PLAY_PRIVACY)
+    assert PLAY_HINT in str(out["play_context"])
+
+
+@pytest.mark.asyncio
+async def test_small_talk_built_as_play_tells_the_turn() -> None:
+    case = {
+        "id": "probe",
+        "history": [["user", "😂"]],
+        "kwargs": {"query_text": "😂", "current": 0, "lightweight": True},
+    }
+    _messages_built, out = await render(resolve(case, _DEFAULTS))
+    assert out.get("plays") is True

@@ -54,13 +54,14 @@ class OrdinaryPrompt:
     play (``play_turn``)."""
 
     full: str
-    compact: str
+    compact: str | None
     play: PlayPrompt | None = None
 
     def apply(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
         """``messages`` with the compact rules in place of the full ones; None when no system
-        message holds the full rules as built (something changed them since)."""
-        return _swapped(messages, self.full, self.compact)
+        message holds the full rules as built (something changed them since) or the turn has
+        no ordinary rendering."""
+        return None if self.compact is None else _swapped(messages, self.full, self.compact)
 
     def apply_play(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
         """``messages`` with play's rules in place of the full ones and play's context in

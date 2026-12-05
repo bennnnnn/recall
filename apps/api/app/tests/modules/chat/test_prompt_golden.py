@@ -169,7 +169,8 @@ async def render(case: Case) -> tuple[list[dict[str, str]], dict[str, object]]:
     out = {name: value for name, value in asdict(stats).items() if value}
     if ordinary is not None:
         assert ordinary.full == messages[1]["content"]
-        out["ordinary"] = ordinary.compact
+        if ordinary.compact is not None:
+            out["ordinary"] = ordinary.compact
         if ordinary.play is not None:
             assert any(m["content"] == ordinary.play.context for m in messages)
             out["play"] = ordinary.play.rules
