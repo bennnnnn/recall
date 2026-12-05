@@ -2,6 +2,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { ChatMessageRow } from "@/features/chat/components/ChatMessageRow";
 import type { Message } from "@/lib/api";
+import { reportBoundaryError } from "@/lib/sentry";
 
 let mockBubbleProps: {
   onRegenerate?: () => void;
@@ -32,6 +33,7 @@ jest.mock("@/features/chat/context/StreamingDraftContext", () => ({
   },
 }));
 jest.mock("@/lib/theme/colors", () => ({ useTheme: () => ({ textSecondary: "#666" }) }));
+jest.mock("@/lib/sentry", () => ({ reportBoundaryError: jest.fn() }));
 
 const message = (id: string, content: string): Message =>
   ({
@@ -184,6 +186,7 @@ describe("chat rows contain a render error", () => {
   beforeEach(() => {
     // React logs every caught render error; the assertions below are the point.
     consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.mocked(reportBoundaryError).mockClear();
   });
   afterEach(() => {
     consoleError.mockRestore();
@@ -200,6 +203,9 @@ describe("chat rows contain a render error", () => {
     expect(view.getByText("fine before")).toBeTruthy();
     expect(view.getByText("chat.message_render_failed")).toBeTruthy();
     expect(view.getByText("fine after")).toBeTruthy();
+    // Reported once, as the row's crash.
+    const reports = jest.mocked(reportBoundaryError).mock.calls;
+    expect(reports.map(([area, error]) => [area, error.message])).toEqual([["message_row", "cannot draw this block"]]);
   });
 
   it("draws the next reply when the list reuses a failed row", async () => {

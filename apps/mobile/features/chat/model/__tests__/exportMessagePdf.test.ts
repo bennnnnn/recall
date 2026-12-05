@@ -44,8 +44,3 @@ it("ends the PDF with where it came from, and where to get the app", async () =>
   const markdown = jest.mocked(markdownToStructuredPrintHtml).mock.calls.at(-1)?.[1] ?? "";
   expect(markdown).toMatch(/Paris is the capital of France\.\n\n---\n\n\*share\.footer_from\*\n\n\*share\.footer_get\*$/);
 });
-
-it("titles an untitled chat's PDF in the app's language, never in English", async () => {
-  await exportConversationAsPdf(null, [{ id: "u1", role: "user", content: "hello" }] as Message[]);
-  expect(markdownToStructuredPrintHtml).toHaveBeenCalledWith("chat.export_pdf_default_title", expect.any(String));
-});

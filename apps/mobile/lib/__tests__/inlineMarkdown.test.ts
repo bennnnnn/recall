@@ -27,6 +27,18 @@ describe("parseInlineMarkdown", () => {
     ]);
   });
 
+  it("reads code with the one code-span reader: a shorter run inside is code, a lone tick is text", () => {
+    expect(parseInlineMarkdown("Use `a``b` here")).toEqual([
+      { type: "text", value: "Use " },
+      { type: "code", value: "a``b" },
+      { type: "text", value: " here" },
+    ]);
+    expect(parseInlineMarkdown("Press ` then **go**")).toEqual([
+      { type: "text", value: "Press ` then " },
+      { type: "bold", value: "go" },
+    ]);
+  });
+
   it("parses inline code", () => {
     expect(parseInlineMarkdown("run `npm test` now")).toEqual([
       { type: "text", value: "run " },
