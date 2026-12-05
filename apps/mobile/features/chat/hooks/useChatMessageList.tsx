@@ -86,7 +86,7 @@ export function useChatMessageList({
   // Rows get strings, never the list: a reply's feedback, follow-ups or saved text changes
   // neither `neighbours` nor renderItem, so FlashList does not revisit every visible row.
   const renderItem = useCallback(
-    ({ item }: { item: Message }) => {
+    ({ item }: { item: Message; index: number }) => {
       const { prior: priorUserText, next: nextUserText } = neighbours.get(item.id) ?? NO_NEIGHBOURS;
       const imageGenPending = item.id === IMAGE_GEN_PENDING_ASSISTANT_ID;
       const live = item.id === "streaming" || imageGenPending;
