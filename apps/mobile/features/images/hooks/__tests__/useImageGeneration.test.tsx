@@ -312,12 +312,39 @@ describe("image generation submit steps", () => {
     expect(options.onScrollToLatest).toHaveBeenCalledTimes(1);
   });
 
-  it("opens the upgrade on a 403 (the server decides the plan)", async () => {
-    (api.generateImage as jest.Mock).mockRejectedValueOnce(new ApiRequestError(403, "Pro only"));
+  it("opens the upgrade on the plan's own refusal (the server decides the plan)", async () => {
+    (api.generateImage as jest.Mock).mockRejectedValueOnce(
+      new ApiRequestError(403, JSON.stringify({ detail: { code: "not_in_plan", message: "Pro only" } })),
+    );
     const { submit, replay, options } = await setup();
     await submit({ prompt: "cat", userMessage: "Draw a cat" });
     expect(options.onOpenUpgrade).toHaveBeenCalledTimes(1);
     expect(replay().at(-1)).toMatchObject({ id: "image-gen-failed", image_gen_failure: "failed", image_gen_error: undefined });
+  });
+
+  // Every 403 opened the plans, consent's too: an account that had not agreed was offered Pro
+  // on top of the consent step the API client opens.
+  it("offers no plan for a refused consent, and keeps Retry for after it", async () => {
+    (api.generateImage as jest.Mock).mockRejectedValueOnce(
+      new ApiRequestError(403, JSON.stringify({ detail: { code: "consent_required", message: "Consent required" } })),
+    );
+    const describeFailure = jest.fn(() => ({ message: "unused", retryable: true }));
+    const { submit, replay, options } = await setup({ describeFailure });
+    await submit({ prompt: "cat", userMessage: "Draw a cat" });
+    expect(options.onOpenUpgrade).not.toHaveBeenCalled();
+    expect(describeFailure).not.toHaveBeenCalled();
+    expect(replay().at(-1)).toMatchObject({ image_gen_failure: "failed", image_gen_error: undefined, image_gen_refused: undefined });
+  });
+
+  it("words any other 403 as a failure, with no plans page", async () => {
+    (api.generateImage as jest.Mock).mockRejectedValueOnce(
+      new ApiRequestError(403, JSON.stringify({ detail: { code: "forbidden", message: "No." } })),
+    );
+    const describeFailure = jest.fn(() => ({ message: "chat.error_generic", retryable: true }));
+    const { submit, replay, options } = await setup({ describeFailure });
+    await submit({ prompt: "cat", userMessage: "Draw a cat" });
+    expect(options.onOpenUpgrade).not.toHaveBeenCalled();
+    expect(replay().at(-1)).toMatchObject({ image_gen_error: "chat.error_generic" });
   });
 
   it("hands a refusal's code to the chat's wording when the quota runs out", async () => {
