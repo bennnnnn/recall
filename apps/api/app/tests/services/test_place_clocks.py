@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, tzinfo
 
 import pytest
 
@@ -51,7 +51,7 @@ def test_the_clock_line_carries_the_time_there(monkeypatch: pytest.MonkeyPatch) 
 
     class _Clock(datetime):
         @classmethod
-        def now(cls, tz=None):  # type: ignore[no-untyped-def, override]
+        def now(cls, tz: tzinfo | None = None) -> datetime:  # type: ignore[override]
             return _NOW.astimezone(tz) if tz else _NOW
 
     monkeypatch.setattr(time_context, "datetime", _Clock)
