@@ -1161,7 +1161,7 @@
   "upgrade.price_after_trial": "मुफ़्त ट्रायल ({{trial}}) के बाद {{price}}",
   "upgrade.trial_reminder": "ट्रायल खत्म होने से दो दिन पहले हम आपको याद दिलाएँगे।",
   "notifications.trial_ends_title": "आपका मुफ़्त ट्रायल 2 दिन में खत्म हो रहा है",
-  "notifications.trial_ends_body": "अगर आपने रद्द नहीं किया है, तो इसके बाद Recall Pro {{price}} पर शुरू होगा। रद्द करने के लिए App Store या Google Play की सदस्यताएँ खोलें।",
+  "notifications.trial_ends_body": "अगर आपने रद्द नहीं किया है, तो इसके बाद Recall Pro {{price}} पर रिन्यू होगा। रद्द करने के लिए App Store या Google Play की सदस्यताएँ खोलें।",
   "upgrade.see_all_benefits": "{{plan}} के सभी फ़ायदे देखें",
   "share.link_creating": "लिंक बनाया जा रहा है…",
   "share.link_failed": "इस चैट का लिंक नहीं बन सका।",

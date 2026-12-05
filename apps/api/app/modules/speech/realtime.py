@@ -341,9 +341,9 @@ async def persist_realtime_turn(
     _require_live_talk_plan(user, settings)
 
     redis = get_redis_client()
-    await require_live_talk_spend_ok(redis, settings)
-    # The session key lives for the reserved minutes (plus a short tail), so
-    # this also ends saving once the session's time is up.
+    # No spend limit stops a running call's saves: the call finishes its lease, and the cap
+    # refuses the next call (owner, 2026-12-05). The session key lives for the reserved
+    # minutes (plus a short tail), so this also ends saving once the session's time is up.
     bound_chat_id = await live_talk_service.realtime_session_bound_chat_id(
         redis, user.id, body.call_id
     )
