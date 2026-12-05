@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.maths_marks import tidied_maths_marks, unglued_fence_closers
+from app.modules.chat.maths_marks import (
+    dollar_closed_maths_fences,
+    tidied_maths_marks,
+    unglued_fence_closers,
+)
 
 
 @pytest.mark.parametrize(
@@ -110,3 +114,26 @@ def test_a_span_the_phone_shows_as_prose_is_left_and_words_join_after_upright() 
     state = SimpleNamespace(text="So $P(k+1) requires showing: 1$ here.")
     out = normalize_prose(cast(FinalizeState, state))
     assert "\\text{requires} \\text{showing}" not in out
+
+
+# A lesson (2026-12-05): its equation opened as ```math and closed with $$, so the fence ran
+# on to the practice card's opener, and the card showed as raw JSON.
+@pytest.mark.parametrize("closer", ["$$", "\\]", "  $$  "])
+def test_a_maths_fence_closed_by_dollars_closes_there(closer: str) -> None:
+    text = f"The reaction:\n\n```math\n6CO_2 + 6H_2O \\rightarrow C_6H_{{12}}O_6\n{closer}\n\nIn words.\n\n```quiz\n{{}}\n```\n"
+    fixed = dollar_closed_maths_fences(text)
+    assert "\n```\n\nIn words.\n\n```quiz\n{}\n```\n" in fixed
+    assert closer.strip() not in fixed.split("```math", 1)[1].split("```quiz")[0]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "```math\nx^2\n```\n$$\ny\n$$\n",  # a closed fence, then a $$ block of its own
+        "```python\nprint('$$')\n$$\n```\n",  # code keeps its dollars
+        "$$\nx = 1\n$$\n",
+        "```latex\n\\frac{a}{b}\n```\n",
+    ],
+)
+def test_other_fences_and_dollar_blocks_stay(text: str) -> None:
+    assert dollar_closed_maths_fences(text) == text

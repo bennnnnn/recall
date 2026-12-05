@@ -18,6 +18,10 @@ never a reading of the question:
   an open fence, a line that ends on the opener's own run, with something before it, is
   that line and then the closer on its own, and a bare ``` left opening nothing at the
   reply's end goes.
+- a ``math`` fence closed by ``$$``: a display equation opened as a fence and closed with
+  the dollars a ``$$`` block closes with (a lesson, 2026-12-05). The fence ran on to the next
+  ```, which was a practice card's opener, and the card showed as raw JSON. Inside a
+  maths fence, a line that is only ``$$`` or ``\]`` is its closer.
 
 Code and the inside of every fence are left alone for the first two.
 """
@@ -29,7 +33,7 @@ import re
 from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
 from app.modules.chat.math_padding import maths_span_end
-from app.services.text.md_fence_scan import read_fence_marker
+from app.services.text.md_fence_scan import fence_lang, read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")
 # The words after a percent, to the maths' end: "per year", "p.a.".
@@ -169,3 +173,33 @@ def unglued_fence_closers(text: str) -> str:
     ):
         out = out[:opened_at]
     return "\n".join(out).rstrip() + "\n" if split else "\n".join(out)
+
+
+_MATHS_FENCES = frozenset({"math", "latex", "tex", "equation"})
+_DOLLAR_CLOSERS = frozenset({"$$", "\\]"})
+
+
+def dollar_closed_maths_fences(text: str) -> str:
+    """``text`` with a maths fence closed by ``$$`` or ``\\]`` closed by its own run instead.
+
+    Inside a maths fence those lines are never maths: they are the closer of the display
+    block the model began in its mind, and left there the fence runs on to the next fence.
+    """
+    out: list[str] = []
+    opener = None
+    for line in text.split("\n"):
+        marker = read_fence_marker(line)
+        if opener is None:
+            if marker is not None and fence_lang(marker.info) in _MATHS_FENCES:
+                opener = marker
+            out.append(line)
+            continue
+        if line.strip() in _DOLLAR_CLOSERS:
+            out.append(opener.char * opener.length)
+            opener = None
+            continue
+        closes = marker is not None and marker.char == opener.char and not marker.info
+        if closes and marker is not None and marker.length >= opener.length:
+            opener = None
+        out.append(line)
+    return "\n".join(out)
