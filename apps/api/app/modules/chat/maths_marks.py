@@ -18,6 +18,11 @@ never a reading of the question:
   an open fence, a line that ends on the opener's own run, with something before it, is
   that line and then the closer on its own, and a bare ``` left opening nothing at the
   reply's end goes.
+- a ``math`` fence closed by ``$$``: a display equation opened as a fence and closed with
+  the dollars a ``$$`` block closes with (a lesson, 2026-12-05). The fence ran on to the next
+  ```, which was a practice card's opener, and the card showed as raw JSON. In a maths
+  fence with no closer of its own before the next labelled fence, a line that is only
+  ``$$`` or ``\]`` closing no display block of its own is the fence's closer.
 
 Code and the inside of every fence are left alone for the first two.
 """
@@ -29,7 +34,7 @@ import re
 from app.modules.chat.inline_code import read_inline_code_span
 from app.modules.chat.markdown_regions import leave_prose_line, rewrite_fenced
 from app.modules.chat.math_padding import maths_span_end
-from app.services.text.md_fence_scan import read_fence_marker
+from app.services.text.md_fence_scan import FenceMarker, fence_lang, read_fence_marker
 
 _PERCENT = re.compile(r"(?<!\\)%")
 # The words after a percent, to the maths' end: "per year", "p.a.".
@@ -169,3 +174,73 @@ def unglued_fence_closers(text: str) -> str:
     ):
         out = out[:opened_at]
     return "\n".join(out).rstrip() + "\n" if split else "\n".join(out)
+
+
+_MATHS_FENCES = frozenset({"math", "latex", "tex", "equation"})
+_DISPLAY_MARKS = frozenset({"$$", "\\[", "\\]"})
+_DISPLAY_OPENERS = frozenset({"\\["})
+
+
+def _own_closer_follows(lines: list[str], opener: FenceMarker) -> bool:
+    """Whether the fence's own closer comes before the next labelled fence opens (or the
+    reply ends): bare runs there pair among themselves, so an odd count leaves one that
+    closes this fence, and an even count is a code block of its own after it."""
+    bare = 0
+    for line in lines:
+        marker = read_fence_marker(line)
+        if marker is None or marker.char != opener.char or marker.length < opener.length:
+            continue
+        if marker.info:
+            break
+        bare += 1
+    return bare % 2 == 1
+
+
+def _pairs_ahead(lines: list[str]) -> bool:
+    """Whether another lone ``$$`` comes before the next fence marker: this one opens a block."""
+    for line in lines:
+        if read_fence_marker(line) is not None:
+            return False
+        if line.strip() == "$$":
+            return True
+    return False
+
+
+def dollar_closed_maths_fences(text: str) -> str:
+    """``text`` with a maths fence closed by ``$$`` or ``\\]`` closed by its own run instead.
+
+    Only a fence with no closer of its own before the next fence opens: there the line is
+    the closer of the display block the model began in its mind, and left alone the fence
+    runs on into the next fence. A ``$$`` or ``\\[`` that opens a display block inside the
+    fence pairs with the next one, which then closes it, not the fence.
+    """
+    lines = text.split("\n")
+    out: list[str] = []
+    opener: FenceMarker | None = None
+    display = body = False
+    for at, line in enumerate(lines):
+        marker = read_fence_marker(line)
+        if opener is None:
+            if marker is not None and fence_lang(marker.info) in _MATHS_FENCES:
+                opener, display, body = marker, False, False
+            out.append(line)
+            continue
+        mark = line.strip()
+        closer = f"{opener.prefix}{opener.char * opener.length}"
+        opens = mark == "$$" and not display and _pairs_ahead(lines[at + 1 :])
+        if mark in _DISPLAY_MARKS and mark not in _DISPLAY_OPENERS and body and not opens:
+            if not _own_closer_follows(lines[at + 1 :], opener):
+                # A display block opened inside keeps its closing line; a lone one is the
+                # fence's closer itself.
+                out += [line, closer] if display else [closer]
+                opener = None
+                continue
+        if mark in _DISPLAY_MARKS:
+            # "$$" toggles; "\\[" opens and "\\]" closes.
+            display = (not display) if mark == "$$" else mark in _DISPLAY_OPENERS
+        body = body or bool(mark)
+        closes = marker is not None and marker.char == opener.char and not marker.info
+        if closes and marker is not None and marker.length >= opener.length:
+            opener = None
+        out.append(line)
+    return "\n".join(out)
