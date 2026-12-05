@@ -34,6 +34,9 @@ type Options = {
  * waits for the server's word on the plan (`profileValidated`). Send goes off on any plan
  * the server refuses for the day's limit (`useRefusedDay`), and on Free by its count.
  *
+ * `markRefusedDay` marks the day for a refusal said outside the chat's error (a picture's card
+ * refused at the account's own ceiling); like a send refused there, it spends no message count.
+ *
  * Today's usage is read once per account; after that each finished turn reports
  * the day's usage on its `done` (`applyTurnUsage`), so a turn costs no extra
  * request (code-health audit NET-14).
@@ -92,7 +95,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
   // leaves "6 of 10 left" as it was (review of #2835).
   const refusedForMessages = chatError?.outOfMessages === true;
   const onRefused = !isPaid && chatError?.kind === "quota" ? markExhausted : noRefusalCount;
-  const { refusedDay, clearRefusal } = useRefusedDay({ isPaid, refused: refusedForMessages, onRefused });
+  const { refusedDay, clearRefusal, refuseDay: markRefusedDay } = useRefusedDay({ isPaid, refused: refusedForMessages, onRefused });
 
   // Out for the day: at the next UTC midnight Send comes back and the new day's count is read,
   // with the chat left open and nothing else re-rendering it.
@@ -136,7 +139,7 @@ export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Op
     : outOfMessages
       ? t(isPaid ? "chat.quota_exceeded_pro" : "chat.quota_exceeded_free")
       : t("chat.quota_nudge_body", { pct: usedPct });
-  return { show: show || outOfMessages, usedPct, label, dismiss, applyTurnUsage, outOfMessages, markExhausted };
+  return { show: show || outOfMessages, usedPct, label, dismiss, applyTurnUsage, outOfMessages, markExhausted, markRefusedDay };
 }
 
 /** A refusal that spends no message count (`useQuotaNudge`'s `onRefused`). */

@@ -118,8 +118,8 @@ function ChatScreen() {
   });
   const imageGen = useChatImageGeneration({
     token, ensureChatId, editThread, streaming: llmBusy, isPaid, isOffline, onOpenUpgrade: upgrade.open,
-    onOfflineBlocked: notifyOfflineBlocked, onScrollToLatest: scroll.scrollToLatest,
-    newMessageCountRef: scroll.newMessageCountRef, t,
+    onDayRefused: quotaNudge.markRefusedDay, onOfflineBlocked: notifyOfflineBlocked,
+    onScrollToLatest: scroll.scrollToLatest, newMessageCountRef: scroll.newMessageCountRef, t,
   });
   const streamActive = llmBusy || imageGen.generating;
   // Stop ends what is under way when it is tapped: a picture, the reply, and its error.

@@ -72,12 +72,17 @@ async def _empty_stream(*args, **kwargs):
 def test_ws_missing_token_closes():
     app = _app(None)
     client = TestClient(app)
-    with client.websocket_connect(f"/ws/chats/{uuid4()}") as ws:
+    stream = MagicMock()
+    with ws_streams(stream), client.websocket_connect(f"/ws/chats/{uuid4()}") as ws:
         ws.send_json({})
+        ws.send_json({"type": "message", "content": "hi"})
         msg = ws.receive_json()
+    stream.assert_not_called()
     assert msg["type"] == "error"
     assert "Missing token" in msg["message"]
     assert msg["code"] == "missing_token"
+    # The message frame a phone sends behind its auth frame was never read.
+    assert msg["user_message_saved"] is False
 
 
 @pytest.mark.asyncio
@@ -191,10 +196,10 @@ async def test_ws_invalid_frame_during_stream_keeps_producer_owned(invalid_frame
         " second",
     ]
     assert sum(frame["type"] == "done" for frame in frames) == 1
-    assert any(
-        frame.get("message") == "Invalid JSON" and frame.get("code") == "invalid"
-        for frame in frames
-    )
+    refused = [frame for frame in frames if frame.get("message") == "Invalid JSON"]
+    assert [frame.get("code") for frame in refused] == ["invalid"]
+    # The running turn may have saved its message: the refusal says nothing of it.
+    assert "user_message_saved" not in refused[0]
 
 
 @pytest.mark.asyncio
@@ -249,6 +254,7 @@ def test_ws_auth_timeout_closes():
         msg = ws.receive_json()
     assert msg["type"] == "error"
     assert "timeout" in msg["message"].lower()
+    assert (msg["code"], msg["user_message_saved"]) == ("auth_timeout", False)
 
 
 def test_ws_non_dict_frame_does_not_crash():
@@ -266,6 +272,8 @@ def test_ws_non_dict_frame_does_not_crash():
             err = ws.receive_json()
             assert err["type"] == "error"
             assert "Invalid" in err["message"]
+            # Between turns nothing of the refused frame was saved.
+            assert err["user_message_saved"] is False
             # Socket stays open for a valid follow-up.
             ws.send_json({"type": "cancel"})
 

@@ -235,6 +235,28 @@ describe("errors", () => {
     expect(run.of("report_error")[0]).toMatchObject({ code: "send_rejected", cause: "not_found" });
   });
 
+  // Audit 2026-12-04: a send tapped as the socket connected, refused before any turn read it
+  // (its sign-in, its connect limit, Redis down, a frame it could not read), stayed as sent with
+  // the server's English, and the banner's Retry answered the previous message again.
+  it.each([
+    ["unavailable", "Service temporarily unavailable. Please retry shortly."],
+    ["rate_limited", "Too many requests. Try again shortly."],
+    ["auth_timeout", "Auth timeout"],
+    ["missing_token", "Missing token"],
+    ["invalid", "Invalid JSON"],
+  ])("a send refused at connect with %s waits as Retry, in the phone's words", (code, english) => {
+    const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+    const run = play(streaming({ pending: pending() }), [
+      frame({ type: "error", code, message: english, user_message_saved: false }, "local-1"),
+    ], [user, bubble]);
+    expect(headRejectedSend(run.state)).toMatchObject({ messageId: "local-1", reason: "send_rejected" });
+    expect(run.messages).toEqual([]);
+    const lines = run.of("report_error").map((report) =>
+      resolveChatError({ message: report.message ?? report.key, code: report.code, isPaid: false, t: (key) => key }));
+    // Retry resends this message (`send_rejected`); it never regenerates the last answer.
+    expect(lines).toEqual([{ kind: "send_rejected", message: "chat.send_rejected" }]);
+  });
+
   it("a rejected attachment waits under its own reason", () => {
     const run = play(streaming({ pending: pending() }), [frame({ type: "error", code: "attachment_rejected", message: "Too big" }, "turn-1")], [bubble]);
     expect(run.of("clear_ttft")).toEqual([{ type: "clear_ttft", turnId: "turn-1" }]);
@@ -620,7 +642,9 @@ describe("dropped connections", () => {
 
     expect(line(regenerate({ type: "regenerate_failed", error: refused }))).toEqual(line(regenerate(refusal)));
     expect(line(send({ type: "send_failed", error: refused, ttftTurnId: null }))).toEqual(line(send(refusal)));
-    expect(line(regenerate(refusal))).toEqual([code === "unavailable" ? "common.service_unavailable" : words]);
+    // A coded refusal never shows the server's English (consent_required shows no banner at all).
+    expect(line(regenerate(refusal))).toEqual([code === "unavailable" ? "common.service_unavailable" : "chat.error_generic"]);
+    expect(words).not.toBe("chat.error_generic");
   });
 
   // The request limiter's 429, the chat stream's own and the socket's limit frame: each
