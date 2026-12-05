@@ -67,7 +67,8 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,
    * such as a subscription sync, passes itself and saves a second request. Resolves to the
-   * account the server sent (its plan is the server's), or null when the session changed. */
+   * account the server sent (its plan is the server's), or null when the session changed. A
+   * profile write made while it was out stays on screen; the account read is still returned. */
   refreshUser: (read?: (token: string) => Promise<User>) => Promise<User | null>;
   updateUser: (patch: Partial<User>) => Promise<void>;
   mergeUser: (patch: Partial<User>) => void;
@@ -366,11 +367,7 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
     const revision = updateUserGenRef.current;
     const me = await read(token);
     if (!isCurrent(sessionGeneration)) return null;
-    // A profile write since the read began keeps what it wrote on screen; the plan read is
-    // still the server's answer.
-    if (revision !== updateUserGenRef.current) return me;
-    setCurrentUser(me);
-    markRead();
+    if (revision === updateUserGenRef.current) { setCurrentUser(me); markRead(); }
     return me;
   }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead]);
 

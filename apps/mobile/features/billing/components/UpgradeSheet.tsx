@@ -23,6 +23,7 @@ import {
   trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
+import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { Button } from "@/ui/controls/Button";
@@ -84,7 +85,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { height } = useWindowDimensions();
   const insets = useWindowInsets();
-  const { token, user, syncSubscription, devUpgrade, setUpStore, readPlan } = useSubscriptionActions();
+  const { token, user, syncSubscription, devUpgrade, setUpStore } = useSubscriptionActions();
   const current = planOf(user);
   // The one paid plan, or none for an account already on it.
   const plan = upgradeTargets(current)[0] ?? null;
@@ -98,7 +99,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
   const { scroll, benefitsOpen, toggleBenefits } = useBenefitsOpen();
-  usePaywallViewed(visible, source, setError, readPlan);
+  usePaywallViewed(visible, source, setError);
 
   // An offer the user did not ask for says Free is a choice, and keeping it is one tap.
   const welcome = (source === "welcome" || source === "nudge") && current === "free";
@@ -227,21 +228,17 @@ function usePeriodChoice(packages: Partial<Record<BillingPeriod, PlanPackage>>) 
 /** Counts each opening of the page once, clears the last opening's error, and reads the
  * account again: a refusal from a plan the phone's copy no longer matches (a Pro that lapsed)
  * opened a page with nothing to buy. */
-function usePaywallViewed(
-  visible: boolean,
-  source: UpgradeSource,
-  setError: (error: string | null) => void,
-  readPlan: () => Promise<void>,
-) {
+function usePaywallViewed(visible: boolean, source: UpgradeSource, setError: (error: string | null) => void) {
+  const rereadProfile = useRereadProfile();
   const wasVisible = useRef(false);
   useEffect(() => {
     if (visible && !wasVisible.current) {
       trackProductEvent("paywall_viewed", { source });
       setError(null);
-      void readPlan();
+      rereadProfile(PLANS_PROFILE_STALE_MS);
     }
     wasVisible.current = visible;
-  }, [source, visible, setError, readPlan]);
+  }, [source, visible, setError, rereadProfile]);
 }
 
 /** Monthly | Yearly · Save 37%, on the page's tint. Still while a purchase runs. */

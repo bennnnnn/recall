@@ -2,7 +2,6 @@ import { renderHook } from "@testing-library/react-native";
 
 import { useSubscriptionActions } from "@/features/billing/hooks/useSubscriptionActions";
 import { configurePurchases } from "@/features/billing/model/purchases";
-import { reportFailure } from "@/lib/sentry";
 
 // The plans sheet's Retry when the store was never set up: an account the server never
 // confirmed (a launch offline) is read again; a confirmed one whose set-up hung is set up again.
@@ -14,7 +13,6 @@ jest.mock("@/contexts/AuthContext", () => ({
 }));
 jest.mock("@/features/billing/model/purchases", () => ({ configurePurchases: jest.fn(async () => undefined) }));
 jest.mock("@/lib/api", () => ({ api: { syncSubscription: jest.fn() } }));
-jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,13 +46,3 @@ it("says the plan the server holds after a sync, so the plans page closes only o
   await expect(result.current.syncSubscription()).resolves.toBeNull();
 });
 
-it("reads the account for the plans page, and keeps the page on a failed read", async () => {
-  mockAuth = { profileValidated: true, user: { id: "user-1" } };
-  const { result } = await renderHook(() => useSubscriptionActions());
-  await result.current.readPlan();
-  expect(mockRefreshUser).toHaveBeenCalledWith();
-  const failure = new Error("503");
-  mockRefreshUser.mockRejectedValueOnce(failure);
-  await expect(result.current.readPlan()).resolves.toBeUndefined();
-  expect(reportFailure).toHaveBeenCalledWith("paywall_load", failure);
-});

@@ -61,6 +61,11 @@ type Options = {
   editThread: (update: SetStateAction<Message[]>, source: "image_turn", chatId?: string) => boolean | void;
   streaming: boolean;
   isOffline: boolean;
+  /**
+   * Opens the plans page, for the plan's own refusal (403 `not_in_plan`) only: every 403 did,
+   * `consent_required` too. A refused consent says nothing of its own (the API client has
+   * opened the consent step, lib/api/client.ts) and keeps Retry for after it.
+   */
   onOpenUpgrade: () => void;
   /** Says why a picture stopped offline; `retry` asks for it again once the connection is back. */
   onOfflineBlocked?: (retry?: () => void) => void;
@@ -270,16 +275,9 @@ export function useImageGeneration({
           return;
         }
         const code = error instanceof ApiRequestError ? (error.code ?? undefined) : undefined;
-        // No consent on the account: the API client has already opened the consent step
-        // (lib/api/client.ts); the card says nothing of its own and keeps Retry for after it.
-        if (code === CONSENT_REQUIRED_CODE) {
+        if (code === NOT_IN_PLAN_CODE || code === CONSENT_REQUIRED_CODE) {
           edit((prev) => applyImageGenFailure(prev, "failed"));
-          return;
-        }
-        // Only the plan's own refusal opens the plans: every 403 did, consent's too.
-        if (code === NOT_IN_PLAN_CODE) {
-          edit((prev) => applyImageGenFailure(prev, "failed"));
-          onOpenUpgrade();
+          if (code === NOT_IN_PLAN_CODE) onOpenUpgrade();
           return;
         }
         const message = error instanceof Error ? error.message : t("common.error");

@@ -5,7 +5,11 @@ import { getPlanPackages } from "@/features/billing/model/purchases";
 import { reportFailure } from "@/lib/sentry";
 
 const mockSyncSubscription = jest.fn();
-const mockReadPlan = jest.fn(async () => undefined);
+const mockReadPlan = jest.fn((_maxAgeMs: number) => undefined);
+jest.mock("@/contexts/profileReread", () => ({
+  PLANS_PROFILE_STALE_MS: 5_000,
+  useRereadProfile: () => mockReadPlan,
+}));
 const mockSetUpStore = jest.fn(async () => undefined);
 const mockRecheck = jest.fn(async () => undefined);
 const mockPurchase = jest.fn();
@@ -41,7 +45,6 @@ jest.mock("@/features/billing/hooks/useSubscriptionActions", () => ({
     syncSubscription: mockSyncSubscription,
     devUpgrade: jest.fn(),
     setUpStore: mockSetUpStore,
-    readPlan: mockReadPlan,
   }),
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
@@ -317,13 +320,14 @@ it("closes once the server holds the plan the store sold", async () => {
 // with nothing to buy: each opening reads the account again, and the page follows it.
 it("reads the account again each time it opens, and offers Pro to a lapsed Pro", async () => {
   mockUser = { plan: "pro" };
-  mockReadPlan.mockImplementationOnce(async () => {
+  mockReadPlan.mockImplementationOnce(() => {
     mockUser = { plan: "free" };
   });
   const onClose = jest.fn();
   const screen = await render(<UpgradeSheet visible onClose={onClose} source="voice" />);
   await act(async () => {});
   expect(mockReadPlan).toHaveBeenCalledTimes(1);
+  expect(mockReadPlan).toHaveBeenCalledWith(5_000);
   // The hook re-renders with the account it read.
   await screen.rerender(<UpgradeSheet visible onClose={onClose} source="voice" />);
   expect(screen.getByTestId("upgrade-subscribe")).toBeOnTheScreen();

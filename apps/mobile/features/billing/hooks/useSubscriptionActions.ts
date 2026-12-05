@@ -1,10 +1,7 @@
-import { useCallback } from "react";
-
 import { useAuth } from "@/contexts/AuthContext";
 import { configurePurchases } from "@/features/billing/model/purchases";
 import { api } from "@/lib/api";
 import { type PaidPlanId, type PlanId, planOf } from "@/lib/plan";
-import { reportFailure } from "@/lib/sentry";
 
 export function useSubscriptionActions() {
   const { token, user, refreshUser, profileValidated } = useAuth();
@@ -35,17 +32,5 @@ export function useSubscriptionActions() {
     else await refreshUser();
   };
 
-  /** The plans page reads the account as it opens: a plan that lapsed or started since the
-   * phone last read it is offered as the server has it, never the cached copy's. A failed
-   * read keeps the page on the copy it has. */
-  const readPlan = useCallback(async (): Promise<void> => {
-    if (!token) return;
-    try {
-      await refreshUser();
-    } catch (error) {
-      reportFailure("paywall_load", error);
-    }
-  }, [refreshUser, token]);
-
-  return { token, user, syncSubscription, devUpgrade, setUpStore, readPlan };
+  return { token, user, syncSubscription, devUpgrade, setUpStore };
 }
