@@ -41,9 +41,9 @@ const DEFAULT_VOICE = "default";
  * the voice picked is the voice heard), and live talk's. A pick says "Hi, I'm …" in the voice
  * picked (`useVoicePreview`). Speed and the phone's voice are this phone's.
  *
- * The natural reply voices, the phone's-voice switch (the natural voice is what it turns off)
- * and the live talk voices are a paid plan's (`speech_tts`, `live_talk`): on a plan without
- * them a pick saves nothing and opens the plans page, where it was saved and said nothing.
+ * The natural reply voices (turning the phone's own voice off asks for them) and the live talk
+ * voices are a paid plan's (`speech_tts`, `live_talk`): on a plan without them a pick saves
+ * nothing and opens the plans page, where it was saved and said nothing.
  */
 export default function VoiceSettingsScreen() {
   const { user, updateUser } = useAuth();
@@ -114,7 +114,8 @@ export default function VoiceSettingsScreen() {
             subtitle={t("settings.voice_on_device_summary")}
             value={onDevice}
             onValueChange={(next) => {
-              if (!planAllows("speech_tts")) return;
+              // The phone's own voice is every plan's; turning it off asks for the natural one.
+              if (!next && !planAllows("speech_tts")) return;
               setOnDevice(next);
               void setTtsModel(next ? TTS_DEVICE_MODEL : TTS_QUALITY_MODEL);
             }}
