@@ -55,8 +55,9 @@ type Options = {
   t: (key: string) => string;
 };
 
-/** One open of the routed chat, for the steps below: each set is guarded by `isCurrent`. */
-type Open = { options: Options; chatId: string; token: string; isCurrent: () => boolean };
+/** One open of the routed chat, for the steps below: each set is guarded by `isCurrent`, and its
+ * reads carry `signal`, aborted when the view moves on (a chat switched past stops its read). */
+type Open = { options: Options; chatId: string; token: string; isCurrent: () => boolean; signal: AbortSignal };
 
 /**
  * Opens the chat the route names, once per route and account: the chat this view just made
@@ -95,6 +96,7 @@ export function useChatRouteOpen(options: Options): void {
     priorRouteChatIdRef.current = openChatId;
 
     let cancelled = false;
+    const reads = new AbortController();
     let opened: OpenedPageRead | null = null;
     const version = viewRef.current.version;
     const isCurrent = () => !cancelled && session === getSessionGeneration() && version === viewRef.current.version;
@@ -104,7 +106,7 @@ export function useChatRouteOpen(options: Options): void {
         if (!draft.creatingRef.current) options.clearView();
         return;
       }
-      const open: Open = { options, chatId: openChatId, token, isCurrent };
+      const open: Open = { options, chatId: openChatId, token, isCurrent, signal: reads.signal };
       if (openCreatedChat(open)) return;
       const kept = peekCachedChatPage(openChatId);
       if (openKeptPage(open, kept)) return;
@@ -117,6 +119,7 @@ export function useChatRouteOpen(options: Options): void {
     })();
     return () => {
       cancelled = true;
+      reads.abort();
       // Left before the page landed: a turn waiting for it goes back to this chat's composer (not past sign-out).
       opened?.cancel(session === getSessionGeneration() ? composer : null);
     };
@@ -171,7 +174,7 @@ async function readOpenedChat(
   kept: CachedChatPage | null,
   composer: Composer,
 ): Promise<void> {
-  const { options, chatId, token, isCurrent } = open;
+  const { options, chatId, token, isCurrent, signal } = open;
   try {
     // Stale-while-revalidate: keep the previous thread painted during the
     // (fast) cache read, then swap in one shot — no blank flash on open.
@@ -183,8 +186,8 @@ async function readOpenedChat(
     const painted = new Set(cached?.messages.map((m) => m.id));
     const revision = getChatMutationRevision(chatId);
     const [chat, page] = await Promise.all([
-      getFetchedChat(chatId) ?? api.getChat(token, chatId),
-      api.listMessages(token, chatId, { limit: MESSAGE_PAGE_SIZE }),
+      getFetchedChat(chatId) ?? api.getChat(token, chatId, { signal }),
+      api.listMessages(token, chatId, { limit: MESSAGE_PAGE_SIZE, signal }),
     ]);
     if (!isCurrent()) return;
     options.setChatId(chat.id);

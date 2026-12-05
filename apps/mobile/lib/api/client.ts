@@ -20,6 +20,8 @@ import { noteServerDateHeader, noteServerTime } from "@/lib/api/serverClock";
 import { CONSENT_REQUIRED_CODE, notifyConsentRequired } from "@/lib/api/consentRefusal";
 import type { AuthResult, User } from "@/lib/api/types";
 import { deviceSessionFields } from "@/lib/auth/deviceSession";
+import { tokenSubject } from "@/lib/auth/tokenSubject";
+import type { HeldValidator } from "@/lib/api/validatorFiles";
 import { noteApiFailure, reportFailure } from "@/lib/sentry";
 
 let onUnauthorized: (() => void) | null = null;
@@ -387,7 +389,9 @@ export async function request<T>(
  * Lists the server answers with an ETag (the to-do list, the chat list, a chat's
  * newest messages): the reply is kept, and the next read of the same path sends its
  * ETag back, so an unchanged list costs a 304 and no body (code-health audit NET-16).
- * Only this sign-in's replies are used.
+ * Only this sign-in's replies are used. Each is kept on disk too, for the account that
+ * read it (`validatorFiles.ts`): the first read of a path after a launch sends the ETag
+ * of the body it holds, so an unchanged list is a 304 then as well.
  */
 const MAX_REVALIDATED = 40;
 const revalidated = new Map<string, { generation: number; etag: string; data: unknown }>();
@@ -404,8 +408,8 @@ export async function requestRevalidated<T>(
   timeoutMs = 30_000,
 ): Promise<T> {
   const generation = getSessionGeneration();
-  const held = revalidated.get(path);
-  const kept = held?.generation === generation ? held : undefined;
+  const account = tokenSubject(token);
+  const kept = await heldFor(path, account, generation);
   return withDeadline(timeoutMs, init?.signal, async (signal) => {
     const response = await requestRaw(path, token, {
       ...init,
@@ -433,8 +437,30 @@ export async function requestRevalidated<T>(
         revalidated.delete(revalidated.keys().next().value as string);
       }
     }
+    if (account) void validatorFiles().then((files) => files?.writeHeldValidator(account, path, etag ? { etag, data } : null));
     return data;
   });
+}
+
+/** The disk store, loaded with the first read that has an account to keep it for. */
+let validatorFilesLoad: Promise<typeof import("@/lib/api/validatorFiles") | null> | null = null;
+function validatorFiles(): Promise<typeof import("@/lib/api/validatorFiles") | null> {
+  validatorFilesLoad ??= import("@/lib/api/validatorFiles").catch(() => null);
+  return validatorFilesLoad;
+}
+
+/** The body and ETag this sign-in holds for `path`: read this run, else kept on disk. */
+async function heldFor(
+  path: string,
+  account: string | null,
+  generation: number,
+): Promise<{ generation: number; etag: string; data: unknown } | undefined> {
+  const held = revalidated.get(path);
+  if (held?.generation === generation) return held;
+  if (!account) return undefined;
+  const files = await validatorFiles();
+  const disk: HeldValidator | null = files ? await files.readHeldValidator(account, path) : null;
+  return disk && generation === getSessionGeneration() ? { generation, ...disk } : undefined;
 }
 
 const EXPORT_TIMEOUT_MS = 120_000;

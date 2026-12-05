@@ -36,6 +36,16 @@ jest.mock("@/lib/auth/session", () => ({
 
 
 
+// The disk store of revalidated bodies, as a map: "<account> <path>" → its ETag and body.
+const mockHeld = new Map<string, { etag: string; data: unknown }>();
+jest.mock("@/lib/api/validatorFiles", () => ({
+  readHeldValidator: async (account: string, path: string) => mockHeld.get(`${account} ${path}`) ?? null,
+  writeHeldValidator: (account: string, path: string, held: { etag: string; data: unknown } | null) => {
+    if (held) mockHeld.set(`${account} ${path}`, held);
+    else mockHeld.delete(`${account} ${path}`);
+  },
+}));
+
 const mockFetch = jest.fn();
 globalThis.fetch = mockFetch as unknown as typeof fetch;
 
@@ -746,6 +756,55 @@ describe("revalidated reads (NET-16)", () => {
     mockFetch.mockResolvedValueOnce(withEtag({ items: ["b"] }, 'W/"b"'));
     await expect(requestRevalidated("/chats?who", "access")).resolves.toEqual({ items: ["b"] });
     expect(mockFetch.mock.calls[1][1].headers["If-None-Match"]).toBeUndefined();
+  });
+});
+
+describe("revalidated reads across a launch (network audit 2026-12-05)", () => {
+  /** An access token naming its account, as the server's do. */
+  const tokenOf = (sub: string) => `h.${btoa(JSON.stringify({ sub }))}.s`;
+  const withEtag = (body: unknown, etag: string) => ({
+    ok: true, status: 200, headers: { get: (name: string) => (name === "etag" ? etag : null) },
+    json: async () => body,
+  });
+  const relaunch = () => { mockSessionGeneration += 1; };
+  beforeEach(() => mockHeld.clear());
+
+  it("sends the ETag of the body kept on disk on the first read after a launch, and a 304 answers with it", async () => {
+    mockFetch
+      .mockResolvedValueOnce(withEtag({ items: [1] }, 'W/"one"'))
+      .mockResolvedValueOnce({ ok: false, status: 304, headers: { get: () => 'W/"one"' } })
+      .mockResolvedValueOnce({ ok: false, status: 304, headers: { get: () => 'W/"one"' } });
+    await requestRevalidated("/todos/page", tokenOf("ann"));
+    await jest.advanceTimersByTimeAsync(0);
+    relaunch();
+    await expect(requestRevalidated("/todos/page", tokenOf("ann"))).resolves.toEqual({ items: [1] });
+    expect(mockFetch.mock.calls[1][1].headers["If-None-Match"]).toBe('W/"one"');
+    // Kept in memory again: the next read sends it without the disk.
+    mockHeld.clear();
+    await expect(requestRevalidated("/todos/page", tokenOf("ann"))).resolves.toEqual({ items: [1] });
+    expect(mockFetch.mock.calls[2][1].headers["If-None-Match"]).toBe('W/"one"');
+  });
+
+  it("never offers another account's body kept on disk", async () => {
+    mockFetch.mockResolvedValueOnce(withEtag({ items: ["ann"] }, 'W/"ann"'));
+    await requestRevalidated("/chats", tokenOf("ann"));
+    await jest.advanceTimersByTimeAsync(0);
+    relaunch();
+    mockFetch.mockResolvedValueOnce(withEtag({ items: ["bo"] }, 'W/"bo"'));
+    await expect(requestRevalidated("/chats", tokenOf("bo"))).resolves.toEqual({ items: ["bo"] });
+    expect(mockFetch.mock.calls[1][1].headers["If-None-Match"]).toBeUndefined();
+  });
+
+  it("forgets the kept body when the server stops sending an ETag", async () => {
+    mockFetch
+      .mockResolvedValueOnce(withEtag({ items: [1] }, 'W/"one"'))
+      .mockResolvedValueOnce({ ok: true, status: 200, headers: { get: () => null }, json: async () => ({ items: [2] }) });
+    await requestRevalidated("/chats", tokenOf("ann"));
+    await jest.advanceTimersByTimeAsync(0);
+    relaunch();
+    await requestRevalidated("/chats", tokenOf("ann"));
+    await jest.advanceTimersByTimeAsync(0);
+    expect(mockHeld.size).toBe(0);
   });
 });
 

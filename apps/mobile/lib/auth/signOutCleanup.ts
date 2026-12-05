@@ -64,6 +64,8 @@ export async function clearSignedOutAccount(userId: string | undefined): Promise
     import("@/components/rich/mathColumn").then(({ clearFormulaWidthCache }) => clearFormulaWidthCache()),
     import("@/features/notifications/model/pushNotifications").then(({ clearPushSyncRecord }) => clearPushSyncRecord()),
     clearCachedModels(),
+    // The lists read with an ETag, kept on disk with it for the next launch's first read.
+    import("@/lib/api/validatorFiles").then(({ clearHeldValidators }) => clearHeldValidators()),
     // The account's photos and avatar, kept by expo-image in memory and on disk.
     clearImageCaches(),
     import("@/features/billing/model/purchases").then(({ signOutRevenueCat }) => signOutRevenueCat()),
