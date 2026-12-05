@@ -5,6 +5,7 @@ import { getPlanPackages } from "@/features/billing/model/purchases";
 import { reportFailure } from "@/lib/sentry";
 
 const mockSyncSubscription = jest.fn();
+const mockReadPlan = jest.fn(async () => undefined);
 const mockSetUpStore = jest.fn(async () => undefined);
 const mockRecheck = jest.fn(async () => undefined);
 const mockPurchase = jest.fn();
@@ -40,6 +41,7 @@ jest.mock("@/features/billing/hooks/useSubscriptionActions", () => ({
     syncSubscription: mockSyncSubscription,
     devUpgrade: jest.fn(),
     setUpStore: mockSetUpStore,
+    readPlan: mockReadPlan,
   }),
 }));
 jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
@@ -106,6 +108,7 @@ async function openSheet(source: "live_talk" | "welcome" | "nudge" | "settings" 
 
 beforeEach(() => {
   mockSyncSubscription.mockReset();
+  mockReadPlan.mockClear();
   mockPurchase.mockReset();
   mockRestore.mockReset();
   mockTrack.mockReset();
@@ -185,7 +188,7 @@ it("shows a subscriber their plan, with nothing to buy and no Continue with Free
 
 it("buys the picked period, then asks the server to re-read the store", async () => {
   mockPurchase.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
+  mockSyncSubscription.mockResolvedValue("pro");
   const screen = await openSheet();
   await pick(screen, "yearly");
   await buy(screen);
@@ -267,12 +270,67 @@ it("restore with nothing to restore says so and keeps the plan", async () => {
 
 it("restore that finds a plan refreshes the server plan", async () => {
   mockRestore.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
-  const screen = await openSheet();
+  mockSyncSubscription.mockResolvedValue("pro");
+  const onClose = jest.fn();
+  const screen = await openSheet("live_talk", onClose);
   await act(async () => {
     fireEvent.press(screen.getByText("upgrade.restore"));
   });
   expect(mockSyncSubscription).toHaveBeenCalledTimes(1);
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+// The store sold Pro but the server's read of it still says Free (its webhook behind, a sandbox
+// purchase on an account the store does not count): the page closed onto a Free account.
+it.each([
+  ["a purchase", "buy"],
+  ["a restore", "restore"],
+])("stays open and says the plan is on its way when the server has not seen %s yet", async (_label, how) => {
+  mockPurchase.mockResolvedValue("pro");
+  mockRestore.mockResolvedValue("pro");
+  mockSyncSubscription.mockResolvedValue("free");
+  const onClose = jest.fn();
+  const screen = await openSheet("live_talk", onClose);
+  if (how === "buy") await buy(screen);
+  else {
+    await act(async () => {
+      fireEvent.press(screen.getByText("upgrade.restore"));
+    });
+  }
+  expect(mockSyncSubscription).toHaveBeenCalledTimes(1);
+  expect(onClose).not.toHaveBeenCalled();
+  expect(screen.getByText("upgrade.sync_pending")).toBeOnTheScreen();
+  expect(reportFailure).not.toHaveBeenCalled();
+});
+
+it("closes once the server holds the plan the store sold", async () => {
+  mockPurchase.mockResolvedValue("pro");
+  mockSyncSubscription.mockResolvedValue("pro");
+  const onClose = jest.fn();
+  const screen = await openSheet("live_talk", onClose);
+  await buy(screen);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("upgrade.sync_pending")).toBeNull();
+});
+
+// A refusal from a plan the phone's copy no longer matches (a Pro that lapsed) opened a page
+// with nothing to buy: each opening reads the account again, and the page follows it.
+it("reads the account again each time it opens, and offers Pro to a lapsed Pro", async () => {
+  mockUser = { plan: "pro" };
+  mockReadPlan.mockImplementationOnce(async () => {
+    mockUser = { plan: "free" };
+  });
+  const onClose = jest.fn();
+  const screen = await render(<UpgradeSheet visible onClose={onClose} source="voice" />);
+  await act(async () => {});
+  expect(mockReadPlan).toHaveBeenCalledTimes(1);
+  // The hook re-renders with the account it read.
+  await screen.rerender(<UpgradeSheet visible onClose={onClose} source="voice" />);
+  expect(screen.getByTestId("upgrade-subscribe")).toBeOnTheScreen();
+  await screen.rerender(<UpgradeSheet visible={false} onClose={onClose} source="voice" />);
+  await screen.rerender(<UpgradeSheet visible onClose={onClose} source="voice" />);
+  await act(async () => {});
+  expect(mockReadPlan).toHaveBeenCalledTimes(2);
 });
 
 it("sells what Pro adds, never a count or a model's name: two lines, the rest from under the button", async () => {
@@ -484,7 +542,7 @@ it("promises no reminder where notifications are turned off", async () => {
 it("sets the reminder as a trial starts, for the end the store gives the trial", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockPurchase.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
+  mockSyncSubscription.mockResolvedValue("pro");
   // The store's expiry, not this phone's clock plus three days.
   const storeEnds = new Date(Date.UTC(2026, 11, 3, 15, 0));
   mockStoreTrial.mockResolvedValue({ ends: storeEnds });
@@ -498,7 +556,7 @@ it("sets the reminder as a trial starts, for the end the store gives the trial",
 it("sets no reminder when the store holds no trial for the purchase", async () => {
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockPurchase.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
+  mockSyncSubscription.mockResolvedValue("pro");
   const screen = await openSheet();
   await buy(screen);
   await act(async () => {});
@@ -514,7 +572,7 @@ it("sets no reminder it did not promise, where notifications cannot arrive", asy
   jest.mocked(getPlanPackages).mockResolvedValueOnce(TRIAL_YEAR);
   mockCanRemind.mockResolvedValue(false);
   mockPurchase.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
+  mockSyncSubscription.mockResolvedValue("pro");
   const screen = await openSheet();
   await buy(screen);
   expect(mockSyncSubscription).toHaveBeenCalledTimes(1);
@@ -523,7 +581,7 @@ it("sets no reminder it did not promise, where notifications cannot arrive", asy
 
 it("sets no reminder for a purchase with no trial", async () => {
   mockPurchase.mockResolvedValue("pro");
-  mockSyncSubscription.mockResolvedValue(true);
+  mockSyncSubscription.mockResolvedValue("pro");
   const screen = await openSheet();
   await buy(screen);
   expect(mockRemind).not.toHaveBeenCalled();

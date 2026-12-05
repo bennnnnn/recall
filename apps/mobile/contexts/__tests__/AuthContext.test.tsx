@@ -155,11 +155,14 @@ it("ignores a profile refresh belonging to a previous account", async () => {
   await mount();
   const me = deferred<User>();
   (api.me as jest.Mock).mockReturnValue(me.promise);
-  let pending!: Promise<void>;
+  let pending!: Promise<User | null>;
   await act(async () => { pending = current.refreshUser(); });
   await act(async () => { await current.signOut(); await current.signInWithDev(); });
   (writeCachedUser as jest.Mock).mockClear();
-  await act(async () => { me.resolve(userA); await pending; });
+  let read: User | null | undefined;
+  await act(async () => { me.resolve(userA); read = await pending; });
+  // The caller is told nothing of the account it no longer serves.
+  expect(read).toBeNull();
   expect(current.user?.id).toBe(userB.id);
   expect(writeCachedUser).not.toHaveBeenCalled();
 });
@@ -539,8 +542,11 @@ it("shows the account a sync returns without asking /auth/me again (NET-19)", as
   (api.me as jest.Mock).mockClear();
   const synced = { ...userA, plan: "pro" } as User;
   const read = jest.fn(async () => synced);
-  await act(async () => { await current.refreshUser(read); });
+  let returned: User | null = null;
+  await act(async () => { returned = await current.refreshUser(read); });
   expect(read).toHaveBeenCalledWith(current.token);
+  // The caller learns the plan the server holds (the plans page closes on it).
+  expect(returned).toEqual(synced);
   expect(api.me).not.toHaveBeenCalled();
   expect(current.user?.plan).toBe("pro");
 });

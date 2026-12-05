@@ -66,8 +66,9 @@ type AuthContextValue = {
   signInWithDev: () => Promise<void>;
   signOut: () => Promise<void>;
   /** Show the account `read` returns (`/auth/me` by default): a call that returns it,
-   * such as a subscription sync, passes itself and saves a second request. */
-  refreshUser: (read?: (token: string) => Promise<User>) => Promise<void>;
+   * such as a subscription sync, passes itself and saves a second request. Resolves to the
+   * account the server sent (its plan is the server's), or null when the session changed. */
+  refreshUser: (read?: (token: string) => Promise<User>) => Promise<User | null>;
   updateUser: (patch: Partial<User>) => Promise<void>;
   mergeUser: (patch: Partial<User>) => void;
   onboarded: boolean;
@@ -360,13 +361,17 @@ export function AuthProvider({ children, onRestored }: AuthProviderProps) {
   // Capturing the render's generation also fences callbacks retained by a
   // dismissed screen, including a fast account A → B → A transition.
   const sessionGeneration = getSessionGeneration();
-  const refreshUser = useCallback(async (read: (token: string) => Promise<User> = api.me) => {
-    if (!token || !isCurrent(sessionGeneration)) return;
+  const refreshUser = useCallback(async (read: (token: string) => Promise<User> = api.me): Promise<User | null> => {
+    if (!token || !isCurrent(sessionGeneration)) return null;
     const revision = updateUserGenRef.current;
     const me = await read(token);
-    if (!isCurrent(sessionGeneration) || revision !== updateUserGenRef.current) return;
+    if (!isCurrent(sessionGeneration)) return null;
+    // A profile write since the read began keeps what it wrote on screen; the plan read is
+    // still the server's answer.
+    if (revision !== updateUserGenRef.current) return me;
     setCurrentUser(me);
     markRead();
+    return me;
   }, [token, sessionGeneration, isCurrent, setCurrentUser, markRead]);
 
   const completeOnboarding = useCallback(async () => {

@@ -84,7 +84,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const s = useMemo(() => makeStyles(theme), [theme]);
   const { height } = useWindowDimensions();
   const insets = useWindowInsets();
-  const { token, user, syncSubscription, devUpgrade, setUpStore } = useSubscriptionActions();
+  const { token, user, syncSubscription, devUpgrade, setUpStore, readPlan } = useSubscriptionActions();
   const current = planOf(user);
   // The one paid plan, or none for an account already on it.
   const plan = upgradeTargets(current)[0] ?? null;
@@ -98,7 +98,7 @@ function PlansPage({ visible, onClose, source = "other" }: Props) {
   const { busy, error, setError, subscribe, restore } = usePlanPurchase({ token, pending, canRemind, syncSubscription, onClose, t });
   const { periods, period, setPicked } = usePeriodChoice(packages);
   const { scroll, benefitsOpen, toggleBenefits } = useBenefitsOpen();
-  usePaywallViewed(visible, source, setError);
+  usePaywallViewed(visible, source, setError, readPlan);
 
   // An offer the user did not ask for says Free is a choice, and keeping it is one tap.
   const welcome = (source === "welcome" || source === "nudge") && current === "free";
@@ -224,16 +224,24 @@ function usePeriodChoice(packages: Partial<Record<BillingPeriod, PlanPackage>>) 
   return { periods, period: periods.includes(picked) ? picked : periods[0], setPicked };
 }
 
-/** Counts each opening of the page once, and clears the last opening's error. */
-function usePaywallViewed(visible: boolean, source: UpgradeSource, setError: (error: string | null) => void) {
+/** Counts each opening of the page once, clears the last opening's error, and reads the
+ * account again: a refusal from a plan the phone's copy no longer matches (a Pro that lapsed)
+ * opened a page with nothing to buy. */
+function usePaywallViewed(
+  visible: boolean,
+  source: UpgradeSource,
+  setError: (error: string | null) => void,
+  readPlan: () => Promise<void>,
+) {
   const wasVisible = useRef(false);
   useEffect(() => {
     if (visible && !wasVisible.current) {
       trackProductEvent("paywall_viewed", { source });
       setError(null);
+      void readPlan();
     }
     wasVisible.current = visible;
-  }, [source, visible, setError]);
+  }, [source, visible, setError, readPlan]);
 }
 
 /** Monthly | Yearly · Save 37%, on the page's tint. Still while a purchase runs. */
