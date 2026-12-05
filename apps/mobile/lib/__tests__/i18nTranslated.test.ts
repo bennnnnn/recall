@@ -46,7 +46,6 @@ const KEPT_EVERYWHERE = new Set([
 /** Words each language spells as English does: a match is the translation. */
 const SAME_WORD: Record<Locale, readonly string[]> = {
   am: [
-    "settings.voice_reply", // TTS: Amharic has no usual word for text-to-speech
   ],
   es: [
     "chat.math_converter_cat_amount", // Moles
@@ -68,7 +67,6 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
     "chat.math_converter_cat_charge",
     "chat.math_converter_cat_force",
     "chat.math_converter_cat_volume",
-    "chat.math_scan_subject_math", // Maths
     "chat.sources_count_one",
     "chat.sources_count_other",
     "chat.sources_title",
