@@ -11,13 +11,14 @@ from app.modules.math.function_names import TRIG
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
 from app.modules.math.tools.school.trig_said import TRIG_NAME, says_more_than
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 

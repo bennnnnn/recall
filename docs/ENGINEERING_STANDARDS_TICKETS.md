@@ -1313,7 +1313,11 @@ Not exceptions:
 - 19 function-local imports closed a load-order cycle between files. Done (2026-12-04, #2823):
   ten of the eleven cycles are broken by moving the shared code below both sides
   (`gateways/provider_call.py`, `core/log_context.py`, `chemistry/formula_patterns.py`, ...).
-  Open: the math match/school cycle (46 modules), real recursion through the school extractor
-  registry, which needs that registry redesigned. Between modules every import that runs counts:
+  The last, the math match/school cycle (46 modules), was not recursion but three misplaced
+  files: the maths gate (`needs.py`) asked the extractors from inside `match`, so it moved up to
+  `tools/needs.py`; the school builders took `finish_with_answer` and `format_quantity` through
+  the `block` package, whose `__init__` dispatches to school, so `canonical.py` and
+  `answer_text.py` moved up beside it; and `direct_arithmetic` and `direct_counting` shared
+  `tools/work_specs.py`. `import_cycle_baseline.json` is empty. Between modules every import that runs counts:
   `architecture/test_module_direction.py` names each upward one (audit ARCH-11).
 - CLAUDE.md's size table (API ~44k, phone ~50k) is about 3.8× and 2× low.

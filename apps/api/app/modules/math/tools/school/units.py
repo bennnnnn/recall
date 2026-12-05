@@ -10,14 +10,15 @@ from app.core.config import Settings
 from app.modules.math.match.units import asked_conversion
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
-from app.modules.math.tools.block.answer_text import format_quantity
+from app.modules.math.tools.answer_text import format_quantity
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.extractors.readings import read
 from app.modules.math.tools.school.worded_units import (
     extract_quantity_sum,
     extract_worded_conversion,
 )
 from app.modules.math.unit_conversion import convert_unit
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import SIGNED_DECIMAL
 

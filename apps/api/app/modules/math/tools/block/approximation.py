@@ -29,7 +29,7 @@ from app.modules.math.solve.approximation import (
 )
 from app.modules.math.solve.declines import sympy_decline
 from app.modules.math.solve.parse import parse_expression
-from app.modules.math.tools.block.canonical import finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 
