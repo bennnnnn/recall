@@ -15,7 +15,7 @@ type LibraryStorage = { usedBytes: number; limitBytes: number };
 /**
  * What the account keeps in Library against its plan's total, read when the screen shows and
  * the last read is older than the context window (20 s) or older than a change: a file
- * uploaded or deleted (`libraryChanges`), a picture saved, chats deleted, or a plan bought
+ * uploaded or deleted (`libraryChanges`), a picture saved, or a plan bought
  * (another key), so each shows on the way back; and once when the API answers after an outage.
  * Coming back from each Settings sub-page within the window reads nothing. Keyed on the
  * account, never the token: the hourly token rotation reads nothing again (NET-11). Another
@@ -42,11 +42,8 @@ export function useLibraryStorage(): LibraryStorage | null {
     };
   }, []);
 
-  // A picture saved into a chat, or chats deleted with their files, changes the total too.
-  useEffect(() => {
-    const stops = [onAppEvent("attachmentAdded", noteLibraryChanged), onAppEvent("chatsDeleted", noteLibraryChanged)];
-    return () => stops.forEach((stop) => stop());
-  }, []);
+  // A picture saved into a chat changes the total too. A deleted chat's files stay in Library.
+  useEffect(() => onAppEvent("attachmentAdded", noteLibraryChanged), []);
 
   const load = useCallback(() => {
     const token = getToken();

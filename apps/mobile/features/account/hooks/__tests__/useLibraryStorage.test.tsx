@@ -127,7 +127,6 @@ describe("coming back to Settings", () => {
   it.each([
     ["a file uploaded or deleted", () => noteLibraryChanged()],
     ["a picture saved into a chat", () => emitAppEvent("attachmentAdded", { chatId: "c1" })],
-    ["chats deleted", () => emitAppEvent("chatsDeleted", { chatIds: "all" })],
   ])("reads again at once after %s", async (_case, change) => {
     mockGetStorage.mockResolvedValue({ used_bytes: 0, limit_bytes: 400 * MB });
     await renderHook(() => useLibraryStorage());

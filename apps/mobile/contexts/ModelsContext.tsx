@@ -105,11 +105,11 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
         const fetched = await api.listModels(token);
         // A list that lands after signout is neither shown nor kept.
         if (session !== getSessionGeneration()) return;
-        if (fetched.length > 0) {
+        if (fetched.length > 0) { // an empty answer is no catalog: the next focus asks again
           setCatalog({ userId, models: fetched });
           void writeCachedModels(userId, fetched);
+          lastFetchedRef.current = { userId, at: Date.now() };
         }
-        lastFetchedRef.current = { userId, at: Date.now() };
       } catch {
         /* keep the cached or fallback list */
       } finally {

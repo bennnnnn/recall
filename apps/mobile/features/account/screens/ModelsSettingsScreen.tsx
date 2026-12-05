@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { buildModelPreferences, useModels } from "@/hooks/useModels";
 import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
 import { planNameKey } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
@@ -41,17 +42,30 @@ type DraftPrefs = {
 };
 
 /**
- * No catalog of this account's yet (a fresh install, after a sign-out) and its read is out: the
- * fallback's one model would save in place of the plan's models, so no switch moves yet.
+ * No catalog of this account's yet (a fresh install, after a sign-out; its read out, failed or
+ * empty): the fallback's one model would save in place of the plan's models, so no switch moves.
  */
-function awaitingCatalog(loading: boolean, models: readonly unknown[]): boolean {
-  return loading && models === MODEL_CATALOG_FALLBACK;
+function awaitingCatalog(models: readonly unknown[]): boolean {
+  return models === MODEL_CATALOG_FALLBACK;
+}
+
+/**
+ * The live catalog is read here, the one screen that shows it (the disk copy paints until then):
+ * on focus, and on a return while it shows, for its availability and degraded notes.
+ */
+function useCatalogRead(refreshIfStale: () => void): void {
+  useFocusEffect(useCallback(() => {
+    refreshIfStale();
+    return onAppStateChange((_state, returned) => {
+      if (returned) refreshIfStale();
+    });
+  }, [refreshIfStale]));
 }
 
 export default function ModelsSettingsScreen() {
   const { user, updateUser } = useAuth();
   const { t } = useTranslation();
-  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale, loading } = useModels();
+  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale } = useModels();
   const [upgradeVisible, setUpgradeVisible] = useState(false);
   const [draft, setDraft] = useState<DraftPrefs | null>(null);
   const feedback = useActionFeedbackOptional();
@@ -60,10 +74,9 @@ export default function ModelsSettingsScreen() {
   const effectiveModels = draft?.models ?? modelEnabledSet;
   // Something must answer: Auto, or at least one model.
   const autoLocked = effectiveAuto && effectiveModels.size === 0;
-  const catalogPending = awaitingCatalog(loading, models);
+  const catalogPending = awaitingCatalog(models);
 
-  // The live catalog is read here, the one screen that shows it; the disk copy paints until then.
-  useFocusEffect(useCallback(() => { refreshIfStale(); }, [refreshIfStale]));
+  useCatalogRead(refreshIfStale);
 
   useEffect(() => {
     if (!draft) return;

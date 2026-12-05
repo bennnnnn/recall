@@ -918,6 +918,9 @@ it("keeps every step of an everyday session within its requests", async () => {
   // The account unchanged since the last read is a 304 (its ETag).
   expect(steps.find((s) => s.title === "return after a minute")?.requests).toContain("GET /auth/me (304)");
   expect(steps.find((s) => s.title === "open memory again")?.requests).toEqual(["GET /memories/documents (304)"]);
+  // The model catalog is read where it shows, the Models screen, and nowhere else (network audit
+  // 2026-12-05: every launch and return read it).
+  expect(steps.filter((s) => s.requests.some((r) => r.startsWith("GET /models"))).map((s) => s.title)).toEqual(["open models"]);
   expect(steps.find((s) => s.title === "open security again")?.requests).toEqual(["GET /auth/sessions (304)"]);
 });
 

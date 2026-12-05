@@ -151,7 +151,8 @@ it("does not fetch /models again when the access token rotates", async () => {
 
   mockToken = "token-a-refreshed";
   await ui.rerender(<Screen />);
-  await act(async () => {});
+  // The Models screen again within the window: the rotation alone reads nothing.
+  await focusModelsScreen();
   expect(api.listModels).toHaveBeenCalledTimes(1);
 
   await act(async () => {

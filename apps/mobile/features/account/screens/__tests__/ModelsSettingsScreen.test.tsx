@@ -105,12 +105,12 @@ describe("models settings", () => {
     expect(mockRefreshIfStale).toHaveBeenCalled();
   });
 
-  // Review of the network audit: with no catalog of this account's yet, Auto off saved the
-  // fallback's one model in place of the plan's models.
-  it("holds every switch while this account's first catalog is read", async () => {
+  // Review of the network audit: with no catalog of this account's yet (its read out, failed or
+  // empty), Auto off saved the fallback's one model in place of the plan's models.
+  it.each([true, false])("holds every switch while this account has no catalog (read out: %s)", async (loading) => {
     const { MODEL_CATALOG_FALLBACK } = jest.requireActual("@/lib/models/catalogFallback");
     mockModels = MODEL_CATALOG_FALLBACK;
-    mockLoading = true;
+    mockLoading = loading;
     const { getAllByRole, getByText } = await render(<ModelsSettingsScreen />);
     for (const row of getAllByRole("switch")) expect(row.props.accessibilityState.disabled).toBe(true);
     await fireEvent.press(getByText("settings.model_auto"));
