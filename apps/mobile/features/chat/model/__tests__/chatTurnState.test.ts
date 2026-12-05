@@ -644,7 +644,7 @@ describe("dropped connections", () => {
     expect(line(send({ type: "send_failed", error: refused, ttftTurnId: null }))).toEqual(line(send(refusal)));
     // A coded refusal never shows the server's English (consent_required shows no banner at all).
     expect(line(regenerate(refusal))).toEqual([code === "unavailable" ? "common.service_unavailable" : "chat.error_generic"]);
-    expect(words).not.toBe("chat.error_generic");
+    expect(line(regenerate(refusal)).join(" ")).not.toContain(words);
   });
 
   // The request limiter's 429, the chat stream's own and the socket's limit frame: each

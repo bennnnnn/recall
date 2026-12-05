@@ -119,7 +119,7 @@ export function resolveChatError(options: {
     };
   }
   // A coded refusal with no words of its own here (the socket's `auth_timeout`,
-  // `missing_token`, `invalid`; a picture's `not_available`): its English showed in every
+  // `missing_token`, `invalid`): its English showed in every
   // language. Only an uncoded message (the phone's own, already translated) is shown as it is.
   if (options.code || !text || text.startsWith("{") || text.startsWith("[")) {
     return { kind: "generic", message: options.t("chat.error_generic") };
