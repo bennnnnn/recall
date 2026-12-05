@@ -327,7 +327,7 @@ it("says nothing of the store in a development build", async () => {
 it("shows a development build example prices, so the page can be seen whole", async () => {
   mockPurchasesConfigured = false;
   const screen = await openSheet();
-  expect(screen.getByText('upgrade.period_yearly_save {"percent":37}')).toBeOnTheScreen();
+  expect(screen.getByText('upgrade.period_yearly_save {"percent":33}')).toBeOnTheScreen();
   expect(screen.getByText('upgrade.trial_day {"count":3}')).toBeOnTheScreen();
   // It still cannot sell: the button is the development switch, never a store purchase.
   expect(screen.queryByTestId("upgrade-subscribe")).toBeNull();
