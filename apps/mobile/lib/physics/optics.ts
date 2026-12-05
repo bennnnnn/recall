@@ -23,7 +23,7 @@ import {
   requirePoint,
   requireRecord,
 } from "@/lib/fence/validate";
-import { boxesOverlap, type Box } from "@/lib/physics/boxes";
+import { boxesOverlap, clipSegment, type Box, type Segment } from "@/lib/physics/boxes";
 import type { Translate } from "@/lib/i18n/translate";
 
 type OpticsElement =
@@ -245,41 +245,7 @@ export function toScreen(x: number, y: number, t: WorldTransform): ScreenPoint {
   return { px: x * t.scale + t.offsetX, py: t.offsetY - y * t.scale };
 }
 
-export type Segment = { x1: number; y1: number; x2: number; y2: number };
-
-/**
- * The part of a segment inside a rectangle (Liang–Barsky), or null when it
- * misses. A ray traced to a point far off the canvas gets its direction mark
- * in the middle of what is actually visible.
- */
-export function clipSegment(segment: Segment, rect: Box): Segment | null {
-  const dx = segment.x2 - segment.x1;
-  const dy = segment.y2 - segment.y1;
-  let t0 = 0;
-  let t1 = 1;
-  const edges: [number, number][] = [
-    [-dx, segment.x1 - rect.x],
-    [dx, rect.x + rect.width - segment.x1],
-    [-dy, segment.y1 - rect.y],
-    [dy, rect.y + rect.height - segment.y1],
-  ];
-  for (const [p, q] of edges) {
-    if (p === 0) {
-      if (q < 0) return null;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) t0 = Math.max(t0, r);
-    else t1 = Math.min(t1, r);
-    if (t0 > t1) return null;
-  }
-  return {
-    x1: segment.x1 + dx * t0,
-    y1: segment.y1 + dy * t0,
-    x2: segment.x1 + dx * t1,
-    y2: segment.y1 + dy * t1,
-  };
-}
+export type { Segment } from "@/lib/physics/boxes";
 
 // --- labels and measure lines (shared with the wave diagram) --------------------
 

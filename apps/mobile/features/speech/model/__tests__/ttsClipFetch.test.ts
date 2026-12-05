@@ -36,12 +36,26 @@ function freshReading() {
 const VOICE: ClipVoice = { model: "speech-tts-model", voice: null, language: "en-US" };
 const clip = (audio: string) => ({ ok: true, json: async () => ({ audio_base64: audio, content_type: "audio/mpeg" }) });
 
+/** The build flag React Native sets; this node project has none until a test sets it. */
+const build = globalThis as { __DEV__?: boolean };
+
 describe("a clip fetched ahead of the reading", () => {
   beforeEach(() => {
     requestRaw.mockReset();
     jest.spyOn(console, "info").mockImplementation(() => {});
+    build.__DEV__ = true;
   });
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+    delete build.__DEV__;
+  });
+
+  it("logs nothing in a release build when a download fails", async () => {
+    build.__DEV__ = false;
+    requestRaw.mockRejectedValueOnce(new TypeError("Network request failed"));
+    await expect(prefetchChunk(freshReading(), 1, "tok", new AbortController().signal)).resolves.toBeUndefined();
+    expect(console.info).not.toHaveBeenCalled();
+  });
 
   it("settles, unreported, when Stop cancels its download", async () => {
     const state = freshReading();

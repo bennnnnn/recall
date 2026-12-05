@@ -4,16 +4,13 @@
  * `min`, and are printed back to the step's own decimals so 0.1 + 0.2 never shows as
  * 0.30000000000000004.
  */
+import { clamp } from "@/lib/number";
 
 function decimals(value: number): number {
   const text = String(value);
   const exponent = /e-(\d+)$/.exec(text);
   if (exponent) return Number(exponent[1]);
   return (text.split(".")[1] ?? "").length;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 /** Where `value` sits on the track, from 0 at `min` to 1 at `max`. */

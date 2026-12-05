@@ -3,6 +3,7 @@
  * centered in the card so the margins match on every side; both the wave
  * shader and the dot game place dots with this one layout.
  */
+import { clamp } from "@/lib/number";
 
 /** One grid position: column `x`, row `y`. */
 export type Cell = { readonly x: number; readonly y: number };
@@ -74,8 +75,4 @@ export function dotHolesPath(grid: DotGrid, width: number, height: number, radiu
 /** Compact path number: at most two decimals, no trailing zeros. */
 function num(value: number): string {
   return String(Math.round(value * 100) / 100);
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }

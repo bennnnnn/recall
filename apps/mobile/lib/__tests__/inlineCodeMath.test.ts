@@ -2,6 +2,10 @@ import { preprocessMarkdown, splitInlineMath } from "@/lib/markdown/preprocess";
 import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
 import { markdownItInstance } from "@/lib/markdown/parser";
 import { restoreMathEscapes } from "@/lib/math/text";
+import { layoutCalculations } from "@/lib/markdown/calculationLayout";
+import { repairInlineTokenBoundaries } from "@/lib/markdown/inlineBoundaries";
+import { parseRichMathText } from "@/lib/markdown/richMathText";
+import { prepareStreamingMathText } from "@/lib/math/streaming";
 
 /**
  * What the reader sees once markdown-it and the renderer's `$...$` split
@@ -183,5 +187,37 @@ describe("code spans are never typeset as maths", () => {
     const view = seen(`Check: ${snippet}`);
     expect(view.code).toEqual([]);
     expect(view.math).toEqual([latex]);
+  });
+});
+
+// Every string pass reads a code span as markdown-it does (lib/markdown/inlineCode.ts): it
+// closes on a run of its own length, so `a``b` is one span. Four passes had copies that
+// closed on any longer run's first tick and read `a` and `b` as two.
+describe("one code-span reader for every pass", () => {
+  it("leaves `a``b` one span when repairing token boundaries", () => {
+    expect(repairInlineTokenBoundaries("`a``b` $x_1$")).toBe("`a``b` $x_1$");
+  });
+
+  it("reads `a``b` as one code part in a rich body", () => {
+    expect(parseRichMathText("`a``b` $x_1$")).toEqual([
+      { type: "code", value: "a``b" },
+      { type: "text", value: " " },
+      { type: "math", value: "x_1" },
+    ]);
+  });
+
+  it("protects the maths after `a``b`, and after a span a longer run does not close, in the live tail", () => {
+    for (const code of ["`a``b`", "`a```b`"]) {
+      const { text, pending } = prepareStreamingMathText(`${code} $x_1$`);
+      expect(pending).toBe(false);
+      expect(text.startsWith(`${code} $`)).toBe(true);
+      expect(text).not.toContain("x_1");
+    }
+  });
+
+  it("lays out the chain after `a``b`, and never folds \\(...\\) inside a span", () => {
+    expect(layoutCalculations("`a``b` $x = 2 = 2$")).toBe("`a``b`\n$x = 2$  \n$x = 2$");
+    const code = "Type a``b, then `\\(x\\)` stays code.";
+    expect(layoutCalculations(code)).toBe(code);
   });
 });

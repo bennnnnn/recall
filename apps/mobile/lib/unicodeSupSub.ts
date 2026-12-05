@@ -139,6 +139,15 @@ export function toSuperscript(value: string): string | null {
 }
 
 /**
+ * A signed whole number in script glyphs, as pasted text writes it (m₁, v², 10⁻¹⁹), or null
+ * for anything else (`_{max}` stays as it is). A minus sign (−) takes the hyphen's glyph.
+ */
+export function digitScript(value: string, kind: "sup" | "sub"): string | null {
+  if (!/^[+\-−]?\d+$/.test(value)) return null;
+  return toVerticalForm(value.replace("−", "-"), kind === "sup" ? SUPERSCRIPT : SUBSCRIPT);
+}
+
+/**
  * Raised letters read but never drawn: Unicode 14 added them (C, F, Q and a small q), and
  * the phone's faces have no glyph for them, so a script of those letters is drawn as styled
  * Text instead.

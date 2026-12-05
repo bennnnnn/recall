@@ -5,7 +5,6 @@
 import {
   angleArc,
   angleLabel,
-  clipSegment,
   describeOptics,
   DIAGRAM_MAX_HEIGHT,
   DIAGRAM_MIN_HEIGHT,
@@ -29,6 +28,7 @@ import {
   worldViewportHeight,
   type OpticsSpec,
 } from "@/lib/physics/optics";
+import { clipSegment } from "@/lib/physics/boxes";
 
 /** The server's lens example: an object 30 cm from a 10 cm converging lens. */
 const LENS = {

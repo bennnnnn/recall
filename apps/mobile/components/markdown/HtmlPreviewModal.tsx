@@ -1,11 +1,4 @@
-import {
-  Component,
-  useEffect,
-  useMemo,
-  useState,
-  type ErrorInfo,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -20,6 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import { Icon } from "@/ui/icons/Icon";
 import { CodeBlock } from "@/components/markdown/CodeBlock";
+import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import { PreviewLostNote } from "@/components/rich/PreviewLostNote";
 import { useWebViewRecovery } from "@/components/rich/useWebViewRecovery";
 import type { IconName } from "@/ui/icons/names";
@@ -52,51 +46,6 @@ const StaticHtmlPreview = __DEV__
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports -- development only, so production bundles leave it out
     (require("@/components/markdown/StaticHtmlPreview") as typeof import("@/components/markdown/StaticHtmlPreview")).StaticHtmlPreview
   : null;
-
-class PreviewRenderBoundary extends Component<
-  {
-    children: ReactNode;
-    resetKey: string;
-    errorColor: string;
-    errorMessage: string;
-  },
-  { hasError: boolean }
-> {
-  state: { hasError: boolean } = { hasError: false };
-
-  static getDerivedStateFromError(): { hasError: boolean } {
-    return { hasError: true };
-  }
-
-  componentDidUpdate(prevProps: { resetKey: string }): void {
-    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
-      this.setState({ hasError: false });
-    }
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.warn("HtmlPreviewModal render failed", error, info.componentStack);
-  }
-
-  render(): ReactNode {
-    if (this.state.hasError) {
-      return (
-        <View style={{ padding: Space.md }}>
-          <Text
-            style={{
-              ...Type.secondary,
-              color: this.props.errorColor,
-              lineHeight: 20,
-            }}
-          >
-            {this.props.errorMessage}
-          </Text>
-        </View>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 type Props = {
   visible: boolean;
@@ -317,13 +266,17 @@ export function HtmlPreviewModal({ visible, html, onClose }: Props) {
                 <CodeBlock code={html} lang="html" />
               </ScrollView>
             ) : canUseNativeWebView ? (
-              <PreviewRenderBoundary
+              <ResettableErrorBoundary
+                area="html_preview"
                 resetKey={html}
-                errorColor={theme.danger}
-                errorMessage={t("preview.render_failed")}
+                fallback={
+                  <View style={s.renderFailed}>
+                    <Text style={s.renderFailedText}>{t("preview.render_failed")}</Text>
+                  </View>
+                }
               >
                 <LiveWebPreview html={html} theme={theme} styles={s} />
-              </PreviewRenderBoundary>
+              </ResettableErrorBoundary>
             ) : StaticHtmlPreview ? (
               <StaticHtmlPreview html={html} contentWidth={contentWidth} theme={theme} styles={s} />
             ) : (
@@ -365,6 +318,8 @@ export function HtmlPreviewModal({ visible, html, onClose }: Props) {
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
+    renderFailed: { padding: Space.md },
+    renderFailedText: { ...Type.secondary, color: theme.danger, lineHeight: 20 },
     root: { flex: 1, backgroundColor: theme.bg },
     interactiveBanner: {
       flexDirection: "row",

@@ -10,6 +10,7 @@
  * it heads for the food; a tap sets a `target` it heads for first.
  */
 import type { Cell } from "@/features/images/model/dotGrid";
+import { clamp } from "@/lib/number";
 
 export type { Cell };
 
@@ -281,8 +282,4 @@ function key(cell: Cell): string {
 
 function mod(value: number, size: number): number {
   return ((value % size) + size) % size;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
