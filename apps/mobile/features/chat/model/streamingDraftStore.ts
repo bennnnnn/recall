@@ -14,6 +14,12 @@ export type StreamingDraft = {
    * `composing` status): the draft drops them as the saved reply will.
    */
   noEmoji?: boolean;
+  /**
+   * Every step the server reported this turn, in order. `status` holds only the latest, and
+   * the store publishes once a frame, so a step the next one replaced in the same frame is
+   * still here for a reader that waits on it (`useWarmRenderers`).
+   */
+  phases?: readonly string[];
 };
 
 let draft: StreamingDraft | null = null;

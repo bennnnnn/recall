@@ -60,31 +60,18 @@ export function useChatMessageList({
 
   const headerTitleLabel = null;
 
-  // `regenerating` is deliberately NOT here: it flips true→false once per
-  // regenerate and would change this object's identity, re-rendering every
-  // row. Only the last-assistant row consumes it, so it is passed per-row in
-  // renderItem instead.
+  // Only what every row reads alike. The last reply, the message being sent, the highlight
+  // and `regenerating` reach each row as its own boolean in renderItem: a turn that moves
+  // one of them re-renders the rows whose flag changed, never every visible row.
   const sharedRowProps = useMemo(
     () => ({
       emojiUse,
-      lastAssistantId,
       selectedModel,
-      highlightedMessageId,
-      sendingMessageId,
       onRegenerate: regenerateResponse,
       onFeedback: handleFeedback,
       onRetryImageGen,
     }),
-    [
-      emojiUse,
-      lastAssistantId,
-      selectedModel,
-      highlightedMessageId,
-      sendingMessageId,
-      regenerateResponse,
-      handleFeedback,
-      onRetryImageGen,
-    ],
+    [emojiUse, selectedModel, regenerateResponse, handleFeedback, onRetryImageGen],
   );
 
   // Read messages from a ref so feedback/refetch/done does not change
@@ -98,6 +85,7 @@ export function useChatMessageList({
       const streamVisualActive =
         imageGenPending ||
         streamVisualActiveForRow(item.role, item.id, lastAssistantId, streaming, finalizing);
+      const isLastAssistant = item.role === "assistant" && item.id === lastAssistantId;
       // The reply streaming in and the reply saved at `done` are one row: the
       // same elements, so the turn ending updates it instead of creating it again.
       const row = (
@@ -108,6 +96,9 @@ export function useChatMessageList({
           streamVisualActive={streamVisualActive}
           live={live}
           imageGenPending={imageGenPending}
+          isLastAssistant={isLastAssistant}
+          highlighted={item.id === highlightedMessageId}
+          isSending={item.id === sendingMessageId}
           regenerating={item.id === lastAssistantId ? regenerating : false}
           {...sharedRowProps}
         />
@@ -117,7 +108,7 @@ export function useChatMessageList({
       // after stream end (or lastAssistantId moving to a new reply) never
       // changes the root element type — that would remount the whole bubble.
       const relatedPrompts =
-        item.role === "assistant" && item.id === lastAssistantId && !asksWithCard(item.content)
+        isLastAssistant && !asksWithCard(item.content)
           ? (item.related_prompts ?? [])
           : [];
       const showRelated =
@@ -141,6 +132,8 @@ export function useChatMessageList({
       finalizing,
       imageGenerating,
       lastAssistantId,
+      highlightedMessageId,
+      sendingMessageId,
       regenerating,
       onSelectSuggestion,
       messagesRef,

@@ -11,6 +11,7 @@ import { FIGURE_TITLE_HEIGHT } from "@/components/rich/figure";
 import { graphPlaceholderHeight } from "@/components/rich/graphPlaceholder";
 import { diagramKind } from "@/lib/physics/diagramKind";
 import { SIMULATION_HEIGHT } from "@/lib/physics/simulation/viewport";
+import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
 import { SkeletonBlock } from "@/ui/feedback/SkeletonLoader";
@@ -159,9 +160,11 @@ function loadSimulationSizing(): Promise<SimulationSizing> {
 
 /**
  * Loads the figures' renderers and the scene sizing parsers ahead of the first answer that
- * draws one (the root layout calls this once the launch has settled). A picture then draws
- * as its reply settles, where it waited for its chunk behind a placeholder; on a
- * development build that chunk took Metro about 6 s to build the first time.
+ * draws one, so a picture draws as its reply settles instead of waiting behind a placeholder.
+ * The chat calls it once its thread holds a figure or a turn reads as maths or physics
+ * (`useWarmRenderers`): evaluating Skia and the figures is a long task no other chat pays.
+ * A development build also loads them once the launch has settled
+ * (`preloadFiguresInDevelopment`).
  */
 export function preloadFigures(): void {
   Promise.all([
@@ -170,6 +173,17 @@ export function preloadFigures(): void {
     loadPhysicsDiagram(),
     loadFunctionGraphBlock(),
   ]).catch(() => {});
+}
+
+/**
+ * The root layout's launch: a development build loads the figures once the launch has
+ * settled, since Metro builds their chunk on first use (about 6 s the first time). A release
+ * build has them in its bundle and leaves them to the chat (`useWarmRenderers`), so no
+ * launch evaluates Skia for nothing. Returns the cancel.
+ */
+export function preloadFiguresInDevelopment(): () => void {
+  if (!__DEV__) return () => {};
+  return scheduleIdleTask(preloadFigures);
 }
 
 /** The sizing module once loaded; the first scene of a session asks for it. */
