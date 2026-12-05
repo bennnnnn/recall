@@ -27,8 +27,6 @@ describe("a live talk call's lease", () => {
 
   it.each<[Error, LiveTalkGate]>([
     [refusal(403, "live_talk_session_ended"), "session_ended"],
-    [refusal(429, "user_spend_cap"), "spent"],
-    [refusal(429, "voice_spend_cap"), "paused"],
     [refusal(403, "not_in_plan"), "upgrade"],
   ])("ends the call once on a refusal no renewal gets past (%s)", async (error, gate) => {
     const renew = jest.fn(async () => {
@@ -47,19 +45,22 @@ describe("a live talk call's lease", () => {
     expect(liveTalkCallEnds({ type: "error" as const, fatal: true, gate })).toBe(true);
   });
 
-  it("keeps the call on a rate limit or a network failure: the next renewal tries again", async () => {
+  it("keeps the call on a rate limit, a spend limit or a network failure: the next renewal tries again", async () => {
+    // A spend limit never ends a running call: it finishes its lease (owner, 2026-12-05).
     const renew = jest
       .fn<Promise<unknown>, []>()
       .mockRejectedValueOnce(refusal(429, "speech_rate_limited"))
       .mockRejectedValueOnce(new TypeError("Network request failed"))
+      .mockRejectedValueOnce(refusal(429, "voice_spend_cap"))
+      .mockRejectedValueOnce(refusal(429, "user_spend_cap"))
       .mockResolvedValue({ seconds_left: 150 });
     const onEnded = jest.fn();
     keepLeaseRenewed(renew, onEnded);
-    for (let i = 0; i < 3; i += 1) {
+    for (let i = 0; i < 5; i += 1) {
       jest.advanceTimersByTime(LIVE_TALK_RENEW_EVERY_MS);
       await flush();
     }
-    expect(renew).toHaveBeenCalledTimes(3);
+    expect(renew).toHaveBeenCalledTimes(5);
     expect(onEnded).not.toHaveBeenCalled();
   });
 });

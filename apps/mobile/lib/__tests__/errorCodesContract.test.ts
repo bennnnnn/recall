@@ -193,7 +193,6 @@ it.each([
   ["live_talk_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
   ["live_talk_spend_cap", "paused", "chat.live_talk_paused"],
   ["live_talk_save_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
-  ["live_talk_save_spend_cap", "paused", "chat.live_talk_paused"],
   ["live_talk_saves_used", "saves_used", "chat.live_talk_saves_used"],
   // The request limiter's 429: too many requests, as when it named no code.
   ["rate_limited", "rate_limited", "chat.live_talk_rate_limited"],

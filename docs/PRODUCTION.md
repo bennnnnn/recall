@@ -512,7 +512,7 @@ server meters at its own edges, in **leases**: a mint reserves one lease of
 LIVE_TALK_MAX_SESSION_SECONDS)`), and keeps the session's OpenAI client secret; while the
 call runs the phone renews the lease every 60 s (`POST /speech/live/renew`), each renewal
 topping it back up to 150 s from now within the cap and the month's minutes, and moving
-the hang-up job to the new end. A refused renewal (the plan ended, a spend limit) ends the
+the hang-up job to the new end. A refused renewal (the plan ended) ends the
 call when its lease runs out. A phone that never reports its end (killed, out of signal)
 therefore costs at most one lease, not the whole 15-minute session it reserved before; the phone sends its WebRTC offer
 to `POST /speech/live/connect`, and the server opens the call and keeps its id
@@ -1147,8 +1147,9 @@ Live talk adds to neither (owner, 2026-12-01): its only limit is its minutes, 60
 billing month and 10 for a trial ([§4b](#live-talk-minutes)). Its estimate, by time (each
 lease as it is reserved, settled at `POST /speech/live/end`), goes to a counter of its own,
 `spend_live_musd:<date>`, for the numbers: no limit reads it, so a call never ends for the
-user's ceiling and never stops their chat, pictures or voice. A new call or a saved turn is
-still refused while everyone's spend is at the plan's cap; a running call's renewal is not.
+user's ceiling and never stops their chat, pictures or voice. Only a new call is refused
+while everyone's spend is at the plan's cap; a running call's saves and renewals are not, and it
+finishes its lease (owner, 2026-12-05).
 
 **Alerts.** When everyone's spend reaches 50, 80 and 100 % of Free's cap and of Pro's
 hard cap, the API logs a warning and sends a Sentry event ("Spend alert: free cap at
