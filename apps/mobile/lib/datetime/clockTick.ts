@@ -1,3 +1,7 @@
+import { AppState, type AppStateStatus } from "react-native";
+
+import { onAppStateChange } from "@/lib/foregroundRefresh";
+
 /**
  * Shared once-per-second tick broadcaster.
  *
@@ -10,6 +14,10 @@
  * tick out to every subscriber. Same house pattern as
  * `features/chat/model/streamingDraftStore.ts`: module-level state + a `Set<Listener>` +
  * subscribe/publish.
+ *
+ * Nobody sees a clock while the app is in the background, so the interval stops then; on
+ * return every clock ticks at once, showing the right time before the next second. iOS's
+ * `inactive` (Control Centre, a system prompt, Face ID) leaves the app on screen: it ticks on.
  */
 
 type ClockTickListener = () => void;
@@ -18,21 +26,36 @@ const TICK_INTERVAL_MS = 1000;
 
 const listeners = new Set<ClockTickListener>();
 let intervalId: ReturnType<typeof setInterval> | null = null;
+let stopFollowingApp: (() => void) | null = null;
 
 function broadcastTick(): void {
   listeners.forEach((listener) => listener());
 }
 
-function ensureIntervalStarted(): void {
+/** Anything but the background counts as on screen: "unknown" (before the first report) too. */
+function appOnScreen(state: string | null | undefined): boolean {
+  return state !== "background";
+}
+
+function startInterval(): void {
   if (intervalId != null) return;
   intervalId = setInterval(broadcastTick, TICK_INTERVAL_MS);
 }
 
-function stopIntervalIfNoSubscribers(): void {
-  if (listeners.size > 0) return;
+function stopInterval(): void {
   if (intervalId == null) return;
   clearInterval(intervalId);
   intervalId = null;
+}
+
+function followAppState(state: AppStateStatus): void {
+  if (!appOnScreen(state)) {
+    stopInterval();
+    return;
+  }
+  if (intervalId != null) return;
+  broadcastTick();
+  startInterval();
 }
 
 /**
@@ -42,10 +65,16 @@ function stopIntervalIfNoSubscribers(): void {
  */
 export function subscribeClockTick(listener: ClockTickListener): () => void {
   listeners.add(listener);
-  ensureIntervalStarted();
+  if (!stopFollowingApp) {
+    stopFollowingApp = onAppStateChange(followAppState);
+    if (appOnScreen(AppState.currentState)) startInterval();
+  }
 
   return () => {
     listeners.delete(listener);
-    stopIntervalIfNoSubscribers();
+    if (listeners.size > 0) return;
+    stopInterval();
+    stopFollowingApp?.();
+    stopFollowingApp = null;
   };
 }
