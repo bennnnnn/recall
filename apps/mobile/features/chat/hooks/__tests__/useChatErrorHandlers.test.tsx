@@ -181,3 +181,18 @@ it("words a refusal by the plan as it is now, not as it was when refused", async
   await rerender({ paid: false });
   expect(result.current.chatError).toMatchObject({ kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true });
 });
+
+// Review 2026-12-04: an error left up followed the user into another chat, where its
+// Regenerate redid that chat's last answer.
+it("an error goes when another chat opens", async () => {
+  const { result, rerender } = await renderHook(
+    ({ chatId }: { chatId: string }) => useChatErrorHandlers(false, { token: "t", chatId }),
+    { initialProps: { chatId: "a" } },
+  );
+  await act(async () => { result.current.handleChatError("Connection lost"); });
+  expect(result.current.chatError).not.toBeNull();
+  await rerender({ chatId: "a" });
+  expect(result.current.chatError).not.toBeNull();
+  await rerender({ chatId: "b" });
+  expect(result.current.chatError).toBeNull();
+});

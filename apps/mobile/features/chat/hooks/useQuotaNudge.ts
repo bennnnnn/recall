@@ -11,6 +11,7 @@ import {
   quotaNudgeDismissedToday,
 } from "@/features/chat/model/quotaNudgeDismissal";
 import { utcDayKey } from "@/lib/datetime/dayKey";
+import { useLatestRef } from "@/lib/latestRef";
 
 // Show the upgrade nudge once the free user has used this much of today's quota.
 const QUOTA_NUDGE_THRESHOLD_PCT = 80;
@@ -21,6 +22,8 @@ type Options = {
   isPaid: boolean;
   /** The chat's error: one for the day's messages turns Send off until tomorrow. */
   chatError?: { outOfMessages?: boolean } | null;
+  /** Takes that error down once Send is back (the next day, an upgrade): it no longer holds. */
+  dismissChatError?: () => void;
 };
 
 /**
@@ -34,7 +37,7 @@ type Options = {
  * the day's usage on its `done` (`applyTurnUsage`), so a turn costs no extra
  * request (code-health audit NET-14).
  */
-export function useQuotaNudge({ isPaid, chatError = null }: Options) {
+export function useQuotaNudge({ isPaid, chatError = null, dismissChatError }: Options) {
   const { account, getToken } = useAccountSession();
   // The launch cache's plan is the last one seen: an upgrade or a lapse since shows after /auth/me.
   const auth = useAuthOptional();
@@ -123,12 +126,18 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
   // A send the server refused for the day's messages: Send waits for tomorrow from then on.
   const refusedForMessages = chatError?.outOfMessages === true;
   // The plan is read again too: a refusal says the plan this phone holds may be stale, and the
-  // banner, its wording and the upgrade offer follow the server's.
+  // banner, its wording and the upgrade offer follow the server's. Only a new refusal counts:
+  // the same error still up the next day, or a token refresh renewing `refreshUser`, must not
+  // turn a fresh day's Send off (review, 2026-12-04).
+  const refreshUserRef = useLatestRef(refreshUser);
+  const wasRefused = useRef(false);
   useEffect(() => {
-    if (!refusedForMessages) return;
+    const fresh = refusedForMessages && !wasRefused.current;
+    wasRefused.current = refusedForMessages;
+    if (!fresh) return;
     markExhausted();
-    void refreshUser?.().catch(() => {});
-  }, [refusedForMessages, markExhausted, refreshUser]);
+    void refreshUserRef.current?.().catch(() => {});
+  }, [refusedForMessages, markExhausted, refreshUserRef]);
 
   const dismiss = useCallback(() => {
     dismissQuotaNudgeToday();
@@ -141,6 +150,14 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
   const today = utcDayKey(new Date());
   const refused = refusedDay === today;
   const outOfMessages = refused || (!isPaid && planKnown && exhaustedDay === today);
+  // Send back on: the refusal's banner goes with the limit (a Pro bought after running out
+  // still read "resets at…", review 2026-12-04).
+  const dismissRef = useLatestRef(dismissChatError);
+  const wasOut = useRef(outOfMessages);
+  useEffect(() => {
+    if (wasOut.current && !outOfMessages && refusedForMessages) dismissRef.current?.();
+    wasOut.current = outOfMessages;
+  }, [outOfMessages, refusedForMessages, dismissRef]);
   const label = dayCount
     ? t("chat.quota_nudge_messages", { left: dayCount.total - dayCount.used, total: dayCount.total })
     : outOfMessages

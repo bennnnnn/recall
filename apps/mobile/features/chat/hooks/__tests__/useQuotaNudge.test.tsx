@@ -19,8 +19,10 @@ jest.mock("@/contexts/accountSession", () => ({
 // The launch cache paints every plan as free until /auth/me answers.
 let mockProfileValidated = true;
 const mockRefreshUser = jest.fn(() => Promise.resolve());
+// A token refresh renews AuthContext's refreshUser: each render may hand a new one.
+let mockRefreshFn: () => Promise<void> = mockRefreshUser;
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ profileValidated: mockProfileValidated, refreshUser: mockRefreshUser }),
+  useAuthOptional: () => ({ profileValidated: mockProfileValidated, refreshUser: mockRefreshFn }),
 }));
 
 const fetchUsage = fetchTodayUsage as jest.Mock;
@@ -48,6 +50,7 @@ beforeEach(() => {
   mockSession = mockSessions.a;
   mockProfileValidated = true;
   mockRefreshUser.mockClear();
+  mockRefreshFn = mockRefreshUser;
   resetQuotaNudgeDismissal();
 });
 
@@ -175,6 +178,37 @@ describe("out of messages for today", () => {
     expect(view.result.current.outOfMessages).toBe(true);
     await act(async () => { view.rerender({ paid: true }); });
     expect(view.result.current.outOfMessages).toBe(false);
+  });
+
+  // Review 2026-12-04: the refusal's error still up the next morning, and a token refresh
+  // renewing refreshUser, marked the fresh day out: Send stayed off with 10 messages left.
+  it("counts a refusal once: the same error still up the next day leaves that day's Send on", async () => {
+    jest.useFakeTimers({ now: new Date("2026-11-24T23:00:00Z") });
+    try {
+      fetchUsage.mockResolvedValue(null);
+      const dismiss = jest.fn();
+      const view = await renderHook(
+        ({ paid }: { paid: boolean }) =>
+          useQuotaNudge({ isPaid: paid, chatError: { outOfMessages: true }, dismissChatError: dismiss }),
+        { initialProps: { paid: false } },
+      );
+      await act(async () => {});
+      expect(view.result.current.outOfMessages).toBe(true);
+      expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+
+      // Past midnight: Send is back, and the refusal's banner goes with the limit.
+      await act(async () => { jest.advanceTimersByTime(2 * 60 * 60_000); });
+      expect(view.result.current.outOfMessages).toBe(false);
+      expect(dismiss).toHaveBeenCalled();
+
+      // A token refresh hands a new refreshUser while the same error is still up: nothing.
+      mockRefreshFn = jest.fn(() => Promise.resolve());
+      await act(async () => { view.rerender({ paid: false }); });
+      expect(view.result.current.outOfMessages).toBe(false);
+      expect(mockRefreshFn).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("turns Send back on at the next UTC midnight with the chat left open, and reads the new day", async () => {

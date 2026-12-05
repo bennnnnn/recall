@@ -39,6 +39,13 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
     [raw, isPaid, t],
   );
   const openRef = useLatestRef(open);
+  // An error is its chat's: one left up when another chat opens was worded for it, and its
+  // Regenerate redid the new chat's last answer (review, 2026-12-04). The day's limits stay
+  // in force without it (`useQuotaNudge` keeps them).
+  const openChatId = open?.chatId ?? null;
+  useEffect(() => {
+    setRaw(null);
+  }, [openChatId]);
 
   const handleChatError = useCallback(
     (message: string, code?: string, cause?: string) => {

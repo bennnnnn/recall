@@ -184,7 +184,8 @@ function useChromeProps(p: Params): ChatScreenChromeProps {
   return useMemo(
     () => ({
       actionBanner, onDismissActionBanner: dismissActionBanner, showScrollToBottom, scrollAwayCount,
-      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel, onQuotaUpgrade,
+      onScrollToLatest: scrollToLatest, quotaNudgeVisible, quotaLabel,
+      onQuotaUpgrade: isPaid ? undefined : onQuotaUpgrade,
       onQuotaDismiss: outOfMessages ? undefined : quotaDismiss,
       chatError, isPaid, onUpgrade, onRetryChatError: retryChatError, onChangeModel, onDismissChatError: dismissChatError,
     }),

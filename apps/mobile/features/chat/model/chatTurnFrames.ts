@@ -1,7 +1,7 @@
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { phaseStartedAt } from "@/lib/streamStatusLabel";
 import { withStreamingPlaceholder } from "@/features/chat/model/partialStream";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import type { PendingSend, RejectedSend } from "@/features/chat/model/sendLogic";
 import type { ChatSsePayload } from "@/features/chat/model/sse";
 import type { StreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import {
@@ -31,8 +31,22 @@ import {
   type Out,
 } from "@/features/chat/model/chatTurnCore";
 
-/** Errors whose own action (upgrade, change model) stands in for Retry. */
-const OWN_RECOVERY_CODES = new Set(["quota_exceeded", "model_unavailable", "unknown_model"]);
+/**
+ * Errors whose own action (upgrade, wait for tomorrow, change model, reword) stands in for
+ * Retry: a resend is refused the same way. The day's limits and spend caps, a picture's cap
+ * and a picture refused for its wording were offered as "wait a moment, then retry" forever
+ * (review, 2026-12-04).
+ */
+const OWN_RECOVERY_CODES = new Set([
+  "quota_exceeded", "model_unavailable", "unknown_model",
+  "user_spend_cap", "spend_cap", "daily_limit", "content_blocked",
+]);
+
+/** A refusal Retry cannot mend, of a message the server did not save: the bubble goes and its
+ * text returns to the composer, so nothing looks sent that never was and nothing is retyped. */
+function returnsDraft(payload: ChatSsePayload): boolean {
+  return payload.user_message_saved === false && OWN_RECOVERY_CODES.has(payload.code ?? "");
+}
 
 /** Why a failed send can be offered again: the server says its message is not in the chat. */
 function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
@@ -40,6 +54,12 @@ function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
   if (payload.code === "busy") return "send_rejected";
   const ownRecovery = OWN_RECOVERY_CODES.has(payload.code ?? "");
   return payload.user_message_saved === false && !ownRecovery ? "send_rejected" : null;
+}
+
+function returnUnsaved(out: Out, pending: PendingSend): void {
+  const id = pending.messageId;
+  if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
+  out.push({ type: "return_draft", draft: pending.options.composerDraft ?? { text: pending.content, attachment: null } });
 }
 
 function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number): void {
@@ -90,6 +110,7 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
   s.ttftTurnId = null;
   const reason = unsavedReason(payload);
   if (pending && reason) queueUnsaved(s, out, pending, reason);
+  else if (pending && returnsDraft(payload)) returnUnsaved(out, pending);
   s.regenerating = false;
   s.authFallback = null;
   s.stoppedStreamedId = null;

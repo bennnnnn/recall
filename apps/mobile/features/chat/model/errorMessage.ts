@@ -46,7 +46,8 @@ const TURN_FAILURE_KEYS: Readonly<Record<string, string>> = {
 export type ResolvedChatError = {
   kind: ChatErrorKind;
   message: string;
-  /** The day's messages are used up (not a picture's limit): Send waits for the next day. */
+  /** The day's messages, or the day's spend, are used up (not a picture's limit): Send waits
+   * for the next day. */
   outOfMessages?: boolean;
 };
 
@@ -86,8 +87,20 @@ export function resolveChatError(options: {
     return { kind: "generic", message: options.t("chat.rate_limited") };
   }
   // The turn's own failures (modules/chat/transport/stream_events.py): their English showed.
-  const ownKey = TURN_FAILURE_KEYS[options.code ?? ""] ?? SPEND_CAP_KEYS[options.code ?? ""];
-  if (ownKey) return { kind: "generic", message: options.t(ownKey) };
+  const failureKey = TURN_FAILURE_KEYS[options.code ?? ""];
+  if (failureKey) return { kind: "generic", message: options.t(failureKey) };
+  const capKey = SPEND_CAP_KEYS[options.code ?? ""];
+  // A spend cap is said, with nothing to retry (review, 2026-12-04: "wait a moment, then
+  // retry" was refused again forever). The account's own ceiling lasts until the daily reset,
+  // so Send waits for the next day as at the day's messages. Every message's cap does not: an
+  // outage of the spend read is refused with it too, and must not turn a day's Send off.
+  // A picture's cap keeps its Retry on the picture's card: it is "try again later".
+  if (capKey) {
+    if (options.code === "image_spend_cap") return { kind: "generic", message: options.t(capKey) };
+    return options.code === "user_spend_cap"
+      ? { kind: "notice", message: options.t(capKey), outOfMessages: true }
+      : { kind: "notice", message: options.t(capKey) };
+  }
   if (options.code === "image_daily_limit") {
     // A free plan can buy more pictures; a paid one waits for tomorrow.
     return options.isPaid

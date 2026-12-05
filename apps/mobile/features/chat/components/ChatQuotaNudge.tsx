@@ -16,7 +16,8 @@ type Props = {
   lift?: SharedValue<number>;
   /** "3 of 10 free messages left today. Upgrade for more." */
   label: string;
-  onUpgrade: () => void;
+  /** None on a paid plan: it has nothing to upgrade to, and the banner only says why Send is off. */
+  onUpgrade?: () => void;
   /** None while the day's messages are used up: the banner then stays, to say why Send is off. */
   onDismiss?: () => void;
 };
@@ -35,7 +36,7 @@ export function ChatQuotaNudge({
 
   return (
     <Animated.View style={[s.quotaNudge, { bottom: bottomOffset }, lift ? liftStyle : null]}>
-      <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} accessibilityRole="button">
+      <Pressable style={s.quotaNudgeBody} onPress={onUpgrade} disabled={!onUpgrade} accessibilityRole={onUpgrade ? "button" : "text"}>
         <Icon
           name="zap"
           size={IconSize.xs}
@@ -46,9 +47,11 @@ export function ChatQuotaNudge({
           {label}
         </Text>
       </Pressable>
-      <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
-        <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>
-      </Pressable>
+      {onUpgrade ? (
+        <Pressable style={s.quotaNudgeCta} onPress={onUpgrade} hitSlop={{ top: 10, bottom: 10 }} accessibilityRole="button">
+          <Text style={s.quotaNudgeCtaText}>{t("chat.quota_nudge_cta")}</Text>
+        </Pressable>
+      ) : null}
       {onDismiss ? (
         <Pressable onPress={onDismiss} hitSlop={{ top: 10, bottom: 10, left: 8, right: 10 }} style={s.quotaNudgeClose} accessibilityRole="button" accessibilityLabel={t("common.cancel")}>
           <Icon name="close" size={IconSize.xs} color={theme.textTertiary} />
