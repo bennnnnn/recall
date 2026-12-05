@@ -13,7 +13,12 @@ import {
 import { notifySuccess, notifyWarning, selection } from "@/lib/haptics";
 import i18n from "@/lib/i18n";
 import { quizBody } from "@/lib/lesson/cardBody";
-import { explanationParts, type LooseQuiz, optionLetter } from "@/lib/lesson/lessonFences";
+import {
+  explanationParts,
+  type LooseQuiz,
+  optionLetter,
+  type QuizFence,
+} from "@/lib/lesson/lessonFences";
 import { type QuizAttempt, quizAttempt, saveQuizAttempt } from "@/lib/lesson/quizAttempts";
 import { Radius } from "@/lib/theme/radius";
 import { Space } from "@/lib/theme/space";
@@ -54,6 +59,8 @@ export function QuizCard({ content }: Props) {
     }
     return body?.kind === "loose" ? <LooseQuizCard quiz={body.loose} s={s} /> : null;
   }
+
+  if (quiz.plain) return <PlainQuestion quiz={quiz} s={s} />;
 
   const save = (next: QuizAttempt) => {
     saveQuizAttempt(content, next);
@@ -141,6 +148,27 @@ function QuizResult({
     >
       <Text style={s.verdict}>{correct ? i18n.t("rich.quiz_correct") : i18n.t("rich.quiz_wrong")}</Text>
       <Explanation text={explanation} s={s} />
+    </View>
+  );
+}
+
+/**
+ * A problem to try, answered in the chat: the question in bold and each option on a line of
+ * its own, lettered as the user may name it. No badge, no Check answer, and never the
+ * explanation, which gives the answer away.
+ */
+function PlainQuestion({ quiz, s }: { quiz: QuizFence; s: Styles }) {
+  return (
+    <View style={s.plainQuestion} testID="quiz-question">
+      <ChipText style={s.plainQuestionText} chip={s.chip}>
+        {quiz.question}
+      </ChipText>
+      {quiz.code ? <CodeBlock code={quiz.code} lang={quiz.codeLang} /> : null}
+      {quiz.options.map((option, index) => (
+        <ChipText key={`${index}:${option}`} style={s.optionText} chip={s.chip}>
+          {`${optionLetter(index)} ${option}`}
+        </ChipText>
+      ))}
     </View>
   );
 }
@@ -246,7 +274,7 @@ function makeStyles(t: Theme) {
       flexDirection: "row",
       alignItems: "center",
       gap: Space.sm,
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingVertical: Space.xxs,
     },
     pressed: { opacity: 0.6 },
@@ -281,5 +309,8 @@ function makeStyles(t: Theme) {
     verdict: { ...Type.body, ...Weight.bold, color: t.text },
     explanation: { ...Type.body, color: t.text },
     plain: { marginBottom: PARAGRAPH_GAP },
+    // A problem to try: prose in the reply, not a card.
+    plainQuestion: { marginBottom: PARAGRAPH_GAP, gap: Space.xs },
+    plainQuestionText: { ...Type.body, ...Weight.bold, color: t.text, marginBottom: Space.xxs },
   });
 }

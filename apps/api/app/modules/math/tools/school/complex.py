@@ -10,7 +10,8 @@ from app.modules.math import match as mtm
 from app.modules.math.function_names import variable_letters
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
+from app.services.solving import VerifiedMathBlock
 from app.services.text.text_match import word_index
 
 # ``i^23`` is a power of the imaginary unit, as in ``(1 + i)/(1 - i)``; read as a

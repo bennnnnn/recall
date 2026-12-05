@@ -150,6 +150,7 @@ function Probe({
   updateUser = jest.fn(),
   locationSwitch,
   beforeSend,
+  reportUploadFailure,
 }: {
   offline?: boolean;
   chatLoading?: boolean;
@@ -167,6 +168,7 @@ function Probe({
   updateUser?: jest.Mock;
   locationSwitch?: LocationSwitch;
   beforeSend?: () => Promise<void>;
+  reportUploadFailure?: (error: unknown) => void;
 }) {
   const result = useChatSend({
     token,
@@ -200,6 +202,7 @@ function Probe({
     onGenerateImage,
     imageGenerating,
     beforeSend,
+    reportUploadFailure,
   });
   useLayoutEffect(() => { current = result; });
   return <Text>send</Text>;
@@ -1556,6 +1559,23 @@ describe("useChatSend send steps", () => {
     expect(setMessages).toHaveBeenCalledTimes(2);
     expect(sendMessage).not.toHaveBeenCalled();
     expect(current.sendPhase).toBe("idle");
+  });
+
+  // A presign refused for the day's messages is the chat's quota banner, not a toast: the
+  // screen's reporter (useUploadFailureReport) hears it, with the draft and its file kept.
+  it("hands a failed upload to the screen's reporter, with the draft and file back", async () => {
+    const refusal = new AttachmentError("messages_used");
+    uploadAttachment.mockRejectedValueOnce(refusal);
+    const reportUploadFailure = jest.fn();
+    const sendMessage = sent();
+    await render(<Probe chatId="chat-1" sendMessage={sendMessage} reportUploadFailure={reportUploadFailure} />);
+    await act(async () => { current.setPendingAttachment(file); });
+    await send();
+    expect(reportUploadFailure).toHaveBeenCalledWith(refusal);
+    expect(mockFeedbackError).not.toHaveBeenCalled();
+    expect(mockSetInput).toHaveBeenLastCalledWith("hello");
+    expect(current.pendingAttachment).toEqual(file);
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 
   it("shows the upload's progress with Cancel, and a cancelled one gives the draft back unsaid", async () => {

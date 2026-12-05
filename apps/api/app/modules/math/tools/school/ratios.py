@@ -6,10 +6,11 @@ import re
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school._parse import (
     _colon_ratio_parts,
 )
+from app.services.solving import VerifiedMathBlock
 from app.services.text.number_text import DECIMAL_LITERAL
 
 # A letter beside a number is a term ("3n", "2(m"), never a quantity in a ratio.

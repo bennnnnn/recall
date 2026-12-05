@@ -1,5 +1,5 @@
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
-import { isServiceUnavailable } from "@/lib/api/errorBody";
+import { isServiceUnavailable, NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 
 /**
  * A transcription the server refused, in the words for that refusal: the day's voice
@@ -17,6 +17,9 @@ const VOICE_REFUSALS: Readonly<Record<string, string>> = {
   // not transcribe your recording", and a retry within the minute failed too. Not the
   // recordings' own limit, so not "Too many recordings".
   rate_limited: "chat.rate_limited",
+  // Voice input switched off on the server (the mint's and the upload's 404): said at the mint,
+  // before a whole clip is recorded for an upload refused the same way.
+  not_available: "chat.voice_input_off",
 };
 
 /** The refusal's code, read off any error that carries one. */
@@ -33,7 +36,7 @@ export function voiceRefusalKey(error: unknown): string | undefined {
 
 /** The plan has no voice input (403 `not_in_plan`): the plans open instead of a message. */
 export function dictationNeedsPlan(error: unknown): boolean {
-  return errorCode(error) === "not_in_plan";
+  return errorCode(error) === NOT_IN_PLAN_CODE;
 }
 
 const NETWORK_FAILED = /network request failed|failed to fetch|timeout|timed out|could not reach/i;
@@ -56,19 +59,19 @@ export function dictationFailureKey(error: unknown): string | null {
 
 /**
  * Whether a live dictation that could not start records the clip instead. A server without
- * live dictation (`not_available`, `not_configured`: a dev server's mock still answers an
- * upload) or a call that could not be made does; a refusal the upload would meet too (the
- * plan, consent, the day's cap, a limit) does not, and is said as it always was.
+ * live dictation (`not_configured`: no key, or live dictation off; a dev server's mock still
+ * answers an upload) or a call that could not be made does; a refusal the upload would meet
+ * too (voice input off, the plan, consent, the day's cap, a limit) does not, and is said.
  */
 export function liveDictationFallsBack(error: unknown): boolean {
   const code = errorCode(error);
-  if (code === "not_available" || code === "not_configured") return true;
-  if (code === "not_in_plan" || code === CONSENT_REQUIRED_CODE) return false;
+  if (code === "not_configured") return true;
+  if (code === NOT_IN_PLAN_CODE || code === CONSENT_REQUIRED_CODE) return false;
   return VOICE_REFUSALS[code] === undefined && !isServiceUnavailable(error);
 }
 
 /** A server that has no live dictation: expected, so the fallback reports nothing. */
 export function liveDictationUnavailable(error: unknown): boolean {
   const code = errorCode(error);
-  return code === "not_available" || code === "not_configured" || (error instanceof Error && error.message === "webrtc_unavailable");
+  return code === "not_configured" || (error instanceof Error && error.message === "webrtc_unavailable");
 }

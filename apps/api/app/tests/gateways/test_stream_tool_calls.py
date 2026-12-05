@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.stream_signals import StreamAttempt
 from app.gateways.stream_tool_calls import StreamedToolCalls, ToolOffer
 from app.tests.fakes import isolated_settings
@@ -109,7 +109,7 @@ async def test_stream_a_reply_that_only_calls_a_tool_has_answered() -> None:
     calls: list[dict[str, Any]] = []
     meta: dict[str, str] = {}
     attempts: list[StreamAttempt] = []
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -148,7 +148,7 @@ async def test_stream_without_tools_sends_none() -> None:
         sent.append(kwargs)
         return _chunks(_chunk(content="Nairobi."))
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -174,7 +174,7 @@ async def test_stream_without_tools_reads_no_stray_call() -> None:
         return next(replies)
 
     calls: list[dict[str, Any]] = []
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         tokens = [
             token
             async for token in litellm_gateway.stream_chat_completion(
@@ -193,15 +193,15 @@ async def test_stream_without_tools_reads_no_stray_call() -> None:
 @pytest.mark.asyncio
 async def test_stream_gives_no_tools_to_a_model_that_takes_none() -> None:
     sent: list[dict[str, Any]] = []
-    route = replace(litellm_gateway.resolve_route("free-chat"), supports_tools=False)
+    route = replace(provider_call.resolve_route("free-chat"), supports_tools=False)
 
     async def fake_acompletion(**kwargs: Any) -> AsyncIterator[Any]:
         sent.append(kwargs)
         return _chunks(_chunk(content="Nairobi."))
 
     with (
-        patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)),
-        patch.object(litellm_gateway, "resolve_route", return_value=route),
+        patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)),
+        patch.object(provider_call, "resolve_route", return_value=route),
     ):
         tokens = [
             token
@@ -227,7 +227,7 @@ async def test_stream_counts_a_tool_call_as_the_first_content() -> None:
         pause_after_first=0.3,
     )
     calls: list[dict[str, Any]] = []
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(return_value=stream)):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=stream)):
         tokens = [
             token
             async for token in litellm_gateway._stream_chat_once(

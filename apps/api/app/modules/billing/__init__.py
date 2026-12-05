@@ -5,8 +5,9 @@ The package stays lazy so importing it does not load RevenueCat or the webhook.
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import TYPE_CHECKING, Any
+
+from app.core.lazy_exports import load_export
 
 if TYPE_CHECKING:
     from app.modules.billing.entitlements import (
@@ -34,14 +35,4 @@ __all__ = list(_EXPORTS) + list(_MODULE_EXPORTS)
 
 
 def __getattr__(name: str) -> Any:
-    if name in _MODULE_EXPORTS:
-        value = import_module(f"app.modules.billing.{name}")
-        globals()[name] = value
-        return value
-    target = _EXPORTS.get(name)
-    if target is None:
-        raise AttributeError(name)
-    module_name, attribute = target
-    value = getattr(import_module(f"app.modules.billing.{module_name}"), attribute)
-    globals()[name] = value
-    return value
+    return load_export(__name__, name, _EXPORTS, globals(), modules=_MODULE_EXPORTS)

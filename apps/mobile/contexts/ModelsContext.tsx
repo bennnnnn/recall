@@ -17,7 +17,6 @@ import { readCachedModels, writeCachedModels } from "@/lib/models/cache";
 import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
 import { shouldRefreshModels } from "@/lib/models/refresh";
 import { FOREGROUND_STALE_MS } from "@/lib/cache/freshness";
-import { useOnForeground } from "@/lib/foregroundRefresh";
 import { hasPlanFeature } from "@/lib/plan";
 
 const AUTO_MODEL_ID = "auto";
@@ -46,7 +45,9 @@ type ModelsContextValue = {
   models: ModelInfo[];
   loading: boolean;
   refresh: () => Promise<void>;
-  labelFor: (id: string | null | undefined) => string;
+  /** Read /models again when this account's copy is older than the window: the Models
+   * screen calls it on focus, the one place the live catalog is shown. */
+  refreshIfStale: () => void;
   isPaid: boolean;
   autoEnabled: boolean;
   modelEnabledSet: Set<string>;
@@ -71,8 +72,9 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
   const models =
     catalog && catalog.userId === userId ? catalog.models : MODEL_CATALOG_FALLBACK;
   const [loading, setLoading] = useState(false);
-  const inflightRef = useRef<Promise<void> | null>(null);
-  const lastFetchedAtRef = useRef<number>(0);
+  const inflightRef = useRef<{ userId: string; task: Promise<void> } | null>(null);
+  // When this account's catalog was last read (an account switch reads its own).
+  const lastFetchedRef = useRef<{ userId: string; at: number } | null>(null);
 
   // Paint the last catalog this account fetched, unless /models already answered.
   useEffect(() => {
@@ -92,10 +94,8 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const token = getToken();
     if (!account || !token || !userId) return;
-    if (inflightRef.current) {
-      await inflightRef.current;
-      return;
-    }
+    // Another account's read still out is not this one's: its answer is dropped at the session check.
+    if (inflightRef.current?.userId === userId) return inflightRef.current.task;
     setLoading(true);
     const session = getSessionGeneration();
     const task = (async () => {
@@ -103,32 +103,34 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
         const fetched = await api.listModels(token);
         // A list that lands after signout is neither shown nor kept.
         if (session !== getSessionGeneration()) return;
-        if (fetched.length > 0) {
+        if (fetched.length > 0) { // an empty answer is no catalog: the next focus asks again
           setCatalog({ userId, models: fetched });
           void writeCachedModels(userId, fetched);
+          lastFetchedRef.current = { userId, at: Date.now() };
         }
-        lastFetchedAtRef.current = Date.now();
       } catch {
         /* keep the cached or fallback list */
       } finally {
         setLoading(false);
       }
     })();
-    inflightRef.current = task;
+    const entry = { userId, task };
+    inflightRef.current = entry;
     try {
       await task;
     } finally {
-      inflightRef.current = null;
+      if (inflightRef.current === entry) inflightRef.current = null;
     }
   }, [account, getToken, userId]);
 
-  useEffect(() => {
-    void refresh();
-  }, [refresh]);
-
-  useOnForeground(() => {
-    if (shouldRefreshModels(lastFetchedAtRef.current, Date.now(), MODEL_REFRESH_TTL_MS)) void refresh();
-  }, Boolean(account));
+  // No read at launch or on a return: the chat sends Auto or the user's own saved models, and
+  // the disk copy (or the fallback) paints the rest. Only the Models screen shows the live
+  // catalog, so it asks on focus.
+  const refreshIfStale = useCallback(() => {
+    const last = lastFetchedRef.current;
+    const at = last && last.userId === userId ? last.at : 0;
+    if (shouldRefreshModels(at, Date.now(), MODEL_REFRESH_TTL_MS)) void refresh();
+  }, [refresh, userId]);
 
   // Paid plans (Plus and Pro) unlock every model; the server enforces it.
   const isPaid = hasPlanFeature(user, "all_models");
@@ -150,20 +152,12 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
     return new Set(ids);
   }, [preferences, models, isPaid]);
 
-  const labelFor = useCallback(
-    (id: string | null | undefined) => {
-      if (!id) return "";
-      return models.find((model) => model.id === id)?.label ?? id;
-    },
-    [models],
-  );
-
   const value = useMemo(
     () => ({
       models,
       loading,
       refresh,
-      labelFor,
+      refreshIfStale,
       isPaid,
       autoEnabled,
       modelEnabledSet,
@@ -175,7 +169,7 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
       models,
       loading,
       refresh,
-      labelFor,
+      refreshIfStale,
       isPaid,
       autoEnabled,
       modelEnabledSet,

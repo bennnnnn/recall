@@ -2,6 +2,11 @@ import { preprocessMarkdown, splitInlineMath } from "@/lib/markdown/preprocess";
 import { preprocessMarkdownForStream } from "@/lib/markdown/preprocessStream";
 import { markdownItInstance } from "@/lib/markdown/parser";
 import { restoreMathEscapes } from "@/lib/math/text";
+import { layoutCalculations } from "@/lib/markdown/calculationLayout";
+import { codeSpanMayStillClose, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+import { repairInlineTokenBoundaries } from "@/lib/markdown/inlineBoundaries";
+import { parseRichMathText } from "@/lib/markdown/richMathText";
+import { prepareStreamingMathText } from "@/lib/math/streaming";
 
 /**
  * What the reader sees once markdown-it and the renderer's `$...$` split
@@ -183,5 +188,98 @@ describe("code spans are never typeset as maths", () => {
     const view = seen(`Check: ${snippet}`);
     expect(view.code).toEqual([]);
     expect(view.math).toEqual([latex]);
+  });
+});
+
+// Every string pass reads a code span as markdown-it does (lib/markdown/inlineCode.ts): it
+// closes on a run of its own length, so `a``b` is one span. Four passes had copies that
+// closed on any longer run's first tick and read `a` and `b` as two.
+describe("one code-span reader for every pass", () => {
+  it("leaves `a``b` one span when repairing token boundaries", () => {
+    expect(repairInlineTokenBoundaries("`a``b` $x_1$")).toBe("`a``b` $x_1$");
+  });
+
+  it("reads `a``b` as one code part in a rich body", () => {
+    expect(parseRichMathText("`a``b` $x_1$")).toEqual([
+      { type: "code", value: "a``b" },
+      { type: "text", value: " " },
+      { type: "math", value: "x_1" },
+    ]);
+  });
+
+  it("protects the maths after a span a longer run does not close, in the live tail", () => {
+    const { text, pending } = prepareStreamingMathText("`a```b` $x_1$");
+    expect(pending).toBe(false);
+    expect(text.startsWith("`a```b` $")).toBe(true);
+    expect(text).not.toContain("x_1");
+  });
+
+  it.each([
+    ["a later list item", "- Press the ` key\n- $x_1$"],
+    ["a blank line", "Press the `\n\n$x_1$"],
+    ["an escape", "Type \\` then $x_1$"],
+  ])("draws the maths after a lone tick that %s keeps from closing, in the live tail", (_why, tail) => {
+    const { text, pending } = prepareStreamingMathText(tail);
+    expect(pending).toBe(false);
+    expect(text).not.toContain("x_1");
+  });
+
+  it("holds the live tail as typed while a tick may still close", () => {
+    expect(prepareStreamingMathText("Press the ` key then $x_1$").text).toContain("x_1");
+  });
+
+  it("never folds \\(...\\) inside a span, folds it after an escaped tick, and stops a span at a list item", () => {
+    const code = "Type a``b, then `\\(x\\)` stays code.";
+    expect(layoutCalculations(code)).toBe(code);
+    expect(layoutCalculations("Type \\` then \\(x = 2 = 2\\) and `y`")).toBe("Type \\` then $x = 2 = 2$ and `y`");
+    expect(layoutCalculations("- Press the ` key\n- \\(F = ma = 2 \\cdot 3 = 6\\)\n- Type `y` next")).toBe(
+      "- Press the ` key\n- $F = ma$  \n  $F = 2 \\cdot 3$  \n  $F = 6$\n- Type `y` next",
+    );
+  });
+});
+
+describe("where a code span may close", () => {
+  /** Every complete code span the reader finds, in order. */
+  function spans(text: string): string[] {
+    const found: string[] = [];
+    for (let i = 0; i < text.length; i += 1) {
+      const end = readInlineCodeSpan(text, i);
+      if (end != null) {
+        found.push(text.slice(i, end));
+        i = end - 1;
+      }
+    }
+    return found;
+  }
+
+  /** The code spans markdown-it draws, as their source would read them. */
+  function markdownItSpans(text: string): number {
+    let count = 0;
+    for (const token of markdownItInstance.parse(text, {})) {
+      for (const child of token.children ?? []) if (child.type === "code_inline") count += 1;
+    }
+    return count;
+  }
+
+  it.each([
+    ["a plain next line", "Press `a\nb` now", ["`a\nb`"]],
+    ["a later list item", "- Press the ` key\n- Type `y` next", ["`y`"]],
+    ["a later numbered item", "1. Press the ` key\n2. Type `y` next", ["`y`"]],
+    ["a heading below", "Press the ` key\n## Type `y` next", ["`y`"]],
+    ["a heading's own line", "## Press the ` key\nType `y` next", ["`y`"]],
+    ["a table row", "| ` | tick |\n| `y` | code |", ["`y`"]],
+    ["a blank line", "Press the ` key\n\nType `y` next", ["`y`"]],
+  ])("crosses %s as markdown-it does", (_where, text, expected) => {
+    expect(spans(text)).toEqual(expected);
+    expect(markdownItSpans(text)).toBe(expected.length);
+  });
+
+  it("may still close while its paragraph runs to the end of what has streamed", () => {
+    expect(codeSpanMayStillClose("Press the ` key", 10)).toBe(true);
+    expect(codeSpanMayStillClose("Press the ` key\n", 10)).toBe(true);
+    expect(codeSpanMayStillClose("Press the ` key\n- next", 10)).toBe(false);
+    expect(codeSpanMayStillClose("Press the ` key\n\nnext", 10)).toBe(false);
+    expect(codeSpanMayStillClose("Press the \\` key", 11)).toBe(false);
+    expect(codeSpanMayStillClose("Press `y` now", 6)).toBe(false);
   });
 });

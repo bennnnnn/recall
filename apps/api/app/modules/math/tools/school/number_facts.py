@@ -14,8 +14,10 @@ from fractions import Fraction
 from math import isqrt
 
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tex_numbers import has_terminating_decimal
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school._parse import request_body
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 
 NUMBER_FACT_OPS = frozenset(
@@ -183,7 +185,7 @@ def _to_percent(intent: MathIntent) -> tuple[str, str] | None:
     except (ValueError, ZeroDivisionError):
         return None
     percent = value * 100
-    exact = _terminates(percent)
+    exact = has_terminating_decimal(percent)
     if percent.denominator == 1:
         shown = f"{percent.numerator}\\%"
     elif exact:
@@ -230,14 +232,6 @@ def _factor_count(intent: MathIntent) -> tuple[str, str] | None:
     products = " = ".join(rf"{small} \times {large}" for small, large in pairs)
     listed = ", ".join(str(value) for value in factors)
     return rf"{number} = {products}|factors: {listed}", str(len(factors))
-
-
-def _terminates(value: Fraction) -> bool:
-    denominator = value.denominator
-    for prime in (2, 5):
-        while denominator % prime == 0:
-            denominator //= prime
-    return denominator == 1
 
 
 def _decimal_text(value: Fraction) -> str:

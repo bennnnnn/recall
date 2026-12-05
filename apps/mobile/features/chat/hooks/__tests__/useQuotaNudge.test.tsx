@@ -18,8 +18,11 @@ jest.mock("@/contexts/accountSession", () => ({
 }));
 // The launch cache paints every plan as free until /auth/me answers.
 let mockProfileValidated = true;
+const mockRefreshUser = jest.fn(() => Promise.resolve());
+// A token refresh renews AuthContext's refreshUser: each render may hand a new one.
+let mockRefreshFn: () => Promise<void> = mockRefreshUser;
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ profileValidated: mockProfileValidated }),
+  useAuthOptional: () => ({ profileValidated: mockProfileValidated, refreshUser: mockRefreshFn }),
 }));
 
 const fetchUsage = fetchTodayUsage as jest.Mock;
@@ -46,6 +49,8 @@ beforeEach(() => {
   fetchUsage.mockResolvedValue(usage(50_000));
   mockSession = mockSessions.a;
   mockProfileValidated = true;
+  mockRefreshUser.mockClear();
+  mockRefreshFn = mockRefreshUser;
   resetQuotaNudgeDismissal();
 });
 
@@ -138,6 +143,122 @@ describe("out of messages for today", () => {
     await act(async () => { result.current.markExhausted(); });
     expect(result.current.outOfMessages).toBe(true);
     expect(result.current.label).toBe("chat.quota_exceeded_free");
+  });
+
+  it("turns Send off after a refusal on a plan the phone holds as paid, and reads the plan again", async () => {
+    // Live, 2026-12-04: a Pro that lapsed on another device stayed Pro here, and every send
+    // went into a refusal with no reply.
+    const view = await renderHook(
+      ({ paid, refused }: { paid: boolean; refused: boolean }) =>
+        useQuotaNudge({ isPaid: paid, chatError: refused ? { outOfMessages: true } : null }),
+      { initialProps: { paid: true, refused: false } },
+    );
+    await act(async () => {});
+    expect(view.result.current.outOfMessages).toBe(false);
+
+    await act(async () => { view.rerender({ paid: true, refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_pro");
+    expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+
+    // The server's plan read back as Free: still off, and in Free's words.
+    fetchUsage.mockResolvedValue(null);
+    await act(async () => { view.rerender({ paid: false, refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+  });
+
+  it("turns Send back on when the plan moves up to paid after a refusal, and its banner goes", async () => {
+    fetchUsage.mockResolvedValue(null);
+    const dismissChatError = jest.fn();
+    const view = await renderHook(
+      ({ paid }: { paid: boolean }) =>
+        useQuotaNudge({ isPaid: paid, chatError: { kind: "quota", outOfMessages: true }, dismissChatError }),
+      { initialProps: { paid: false } },
+    );
+    await act(async () => {});
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.rerender({ paid: true }); });
+    expect(view.result.current.outOfMessages).toBe(false);
+    expect(dismissChatError).toHaveBeenCalledTimes(1);
+  });
+
+  // Review of #2835: an account's spend ceiling rewrote "6 of 10 left" as "0 of 10 left".
+  it("spends no message count on a refusal for the account's spend ceiling", async () => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const view = await renderHook(
+      ({ refused }: { refused: boolean }) =>
+        useQuotaNudge({ isPaid: false, chatError: refused ? { kind: "notice", outOfMessages: true } : null }),
+      { initialProps: { refused: false } },
+    );
+    await act(async () => {});
+    await act(async () => { view.rerender({ refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+    expect(view.result.current.label).not.toContain("quota_nudge_messages");
+  });
+
+  // A picture's card refused for the account's own ceiling left Send on: each send after it
+  // was refused again. It marks the day as a send refused there does, with the same count.
+  it.each([false, true])("turns Send off for a refusal said outside the chat's error (paid %p)", async (isPaid) => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const marked = await setup(isPaid);
+    const refused = await renderHook(
+      ({ out }: { out: boolean }) =>
+        useQuotaNudge({ isPaid, chatError: out ? { kind: "notice", outOfMessages: true } : null }),
+      { initialProps: { out: false } },
+    );
+    await act(async () => {});
+    mockRefreshUser.mockClear();
+    await act(async () => { marked.result.current.markRefusedDay(); });
+    await act(async () => { refused.rerender({ out: true }); });
+    expect(marked.result.current.outOfMessages).toBe(true);
+    expect(mockRefreshUser).toHaveBeenCalledTimes(2);
+    expect(marked.result.current.label).toBe(refused.result.current.label);
+    expect(marked.result.current.show).toBe(true);
+  });
+
+  it("spends the count on Free's own refusal for its messages", async () => {
+    fetchUsage.mockResolvedValue(messages(4));
+    const view = await renderHook(
+      ({ refused }: { refused: boolean }) =>
+        useQuotaNudge({ isPaid: false, chatError: refused ? { kind: "quota", outOfMessages: true } : null }),
+      { initialProps: { refused: false } },
+    );
+    await act(async () => {});
+    await act(async () => { view.rerender({ refused: true }); });
+    expect(view.result.current.label).toContain("chat.quota_nudge_messages");
+  });
+
+  // Review 2026-12-04: the refusal's error still up the next morning, and a token refresh
+  // renewing refreshUser, marked the fresh day out: Send stayed off with 10 messages left.
+  it("counts a refusal once: the same error still up the next day leaves that day's Send on", async () => {
+    jest.useFakeTimers({ now: new Date("2026-11-24T23:00:00Z") });
+    try {
+      fetchUsage.mockResolvedValue(null);
+      const dismiss = jest.fn();
+      const view = await renderHook(
+        ({ paid }: { paid: boolean }) =>
+          useQuotaNudge({ isPaid: paid, chatError: { outOfMessages: true }, dismissChatError: dismiss }),
+        { initialProps: { paid: false } },
+      );
+      await act(async () => {});
+      expect(view.result.current.outOfMessages).toBe(true);
+      expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+
+      // Past midnight: Send is back, and the refusal's banner goes with the limit.
+      await act(async () => { jest.advanceTimersByTime(2 * 60 * 60_000); });
+      expect(view.result.current.outOfMessages).toBe(false);
+      expect(dismiss).toHaveBeenCalled();
+
+      // A token refresh hands a new refreshUser while the same error is still up: nothing.
+      mockRefreshFn = jest.fn(() => Promise.resolve());
+      await act(async () => { view.rerender({ paid: false }); });
+      expect(view.result.current.outOfMessages).toBe(false);
+      expect(mockRefreshFn).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("turns Send back on at the next UTC midnight with the chat left open, and reads the new day", async () => {

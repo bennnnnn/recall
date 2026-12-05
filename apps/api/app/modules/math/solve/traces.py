@@ -15,7 +15,8 @@ from sympy import Eq, Expr, Poly, S, Symbol, expand, factor, ilcm, latex, simpli
 from sympy.core.relational import Ge, Gt, Le, Lt
 
 from app.modules.math.solve.declines import declines, sympy_decline
-from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex, label_tex
+from app.modules.math.solve.key_step import label_tex
+from app.modules.math.solve.key_steps import KeyStep, equation_key_steps, equation_tex
 
 _RELATIONS = {"<": Lt, ">": Gt, "<=": Le, ">=": Ge}
 _COMPARATOR_TEX = {"<": "<", ">": ">", "<=": r"\le", ">=": r"\ge"}
@@ -41,16 +42,10 @@ def _split(expr: Any, var: Any) -> tuple[Any, Any]:
     return expr.as_independent(var, as_Add=True)
 
 
-def _move_label(term: Any) -> str:
+def _move_label(term: Any, where: str = "both sides") -> str:
     if term.could_extract_minus_sign():
-        return f"Add {label_tex(-term)} to both sides"
-    return f"Subtract {label_tex(term)} from both sides"
-
-
-def _move_all_label(term: Any) -> str:
-    if term.could_extract_minus_sign():
-        return f"Add {label_tex(-term)} to all three parts"
-    return f"Subtract {label_tex(term)} from all three parts"
+        return f"Add {label_tex(-term)} to {where}"
+    return f"Subtract {label_tex(term)} from {where}"
 
 
 @declines(None)
@@ -235,7 +230,7 @@ def compound_inequality_key_steps(
     constant, _ = _split(mid, var)
     if constant != 0:
         if not record(
-            _move_all_label(constant),
+            _move_label(constant, "all three parts"),
             [simplify(lo - constant), op1, simplify(mid - constant), op2, simplify(hi - constant)],
             "the same amount on every part keeps both inequalities true",
         ):

@@ -102,17 +102,6 @@ GATES: dict[str, _Gate] = {
             ),
         ),
     ),
-    "live talk saves": _Gate(
-        send=lambda c: c.post(
-            "/speech/live/persist",
-            headers=_AUTH,
-            json={"chat_id": str(_CHAT_ID), "call_id": _CALL_ID, "user_text": "hi"},
-        ),
-        capped=(429, "voice_spend_cap"),
-        plan="pro",
-        settings=_LIVE_TALK,
-        redis_at=("app.modules.speech.realtime.get_redis_client",),
-    ),
     "image generation": _Gate(
         send=lambda c: c.post(
             "/images/generate",

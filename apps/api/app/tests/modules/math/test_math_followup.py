@@ -9,18 +9,18 @@ import pytest
 from app.core.config import Settings
 from app.models.orm import User
 from app.modules.chat.prompt.prompt_builder import build_prompt_messages
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt.prompt_inject import conversation_turns
 from app.modules.math.followup import (
     MATH_FOLLOWUP_HINT,
     is_math_followup,
     math_working_followup_problem,
     offered_equation_problem,
-    open_math_problem,
     readable_standalone_answer,
     restated_math_problem,
 )
 from app.modules.math.reply_policy import MATH_REPLY_POLICY
+from app.modules.math.tools.prompt import open_math_problem
 from app.tests.modules.chat.chat_test_support import system_prompt
 
 _EQUATION_ASK = "Solve 2x + 7 = 19"
@@ -239,7 +239,7 @@ async def _prompt(
         locale="en",
         timezone="UTC",
     )
-    blocks = _PromptContextBlocks(
+    blocks = PromptContextBlocks(
         memory_block="",
         todos_section=None,
         recent_all=recent,

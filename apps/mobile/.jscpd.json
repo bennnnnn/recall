@@ -1,0 +1,19 @@
+{
+  "path": ["app", "components", "ui", "features", "hooks", "lib", "contexts"],
+  "format": ["typescript", "tsx"],
+  "minLines": 8,
+  "minTokens": 60,
+  "threshold": 0.17,
+  "ignore": [
+    "**/__tests__/**",
+    "**/*.test.*",
+    "**/lib/i18n/**",
+    "**/vendor/**",
+    "**/*.generated.*",
+    "**/node_modules/**",
+    "**/*.json"
+  ],
+  "reporters": ["console"],
+  "absolute": false,
+  "gitignore": false
+}

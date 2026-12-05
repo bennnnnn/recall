@@ -5,6 +5,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
+import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
 import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
@@ -169,7 +170,14 @@ const mockErrorHandlers = {
   dismissChatError: mockNoop,
   handleRejectedSendChange: mockNoop,
 };
-const mockQuotaNudge = { show: false, usedPct: 0, dismiss: mockNoop, applyTurnUsage: mockNoop };
+const mockMarkRefusedDay = jest.fn();
+const mockQuotaNudge = {
+  show: false,
+  usedPct: 0,
+  dismiss: mockNoop,
+  applyTurnUsage: mockNoop,
+  markRefusedDay: mockMarkRefusedDay,
+};
 const mockImageGen = { generating: false, cancel: mockNoop, submitPrompt: mockAsyncNoop, retry: mockNoop };
 const mockDictation = {
   voiceInputAvailable: false,
@@ -238,9 +246,10 @@ jest.mock("@/features/chat/hooks/useChatRouteLoader", () => ({
     return mockRouteLoader;
   },
 }));
-const mockSendOptions: { beforeSend?: () => Promise<void> }[] = [];
+type MockSendOptions = { beforeSend?: () => Promise<void>; reportUploadFailure?: (error: unknown) => void };
+const mockSendOptions: MockSendOptions[] = [];
 jest.mock("@/features/chat/hooks/useChatSend", () => ({
-  useChatSend: (options: { beforeSend?: () => Promise<void> }) => {
+  useChatSend: (options: MockSendOptions) => {
     mockSendOptions.push(options);
     return mockSend;
   },
@@ -257,7 +266,11 @@ jest.mock("@/features/chat/hooks/useChatErrorHandlers", () => ({
 }));
 jest.mock("@/features/chat/hooks/useQuotaNudge", () => ({ useQuotaNudge: () => mockQuotaNudge }));
 jest.mock("@/features/todos/context/TodosContext", () => ({ useTodosOptional: () => null }));
-const mockImageGenOptions: { onOpenUpgrade?: () => void; onOfflineBlocked?: () => void }[] = [];
+const mockImageGenOptions: {
+  onOpenUpgrade?: () => void;
+  onOfflineBlocked?: () => void;
+  onDayRefused?: () => void;
+}[] = [];
 jest.mock("@/features/chat/hooks/useChatImageGeneration", () => ({
   useChatImageGeneration: (options: (typeof mockImageGenOptions)[number]) => {
     mockImageGenOptions.push(options);
@@ -653,6 +666,24 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
     } finally {
       jest.restoreAllMocks();
     }
+  });
+
+  it("sends an upload refused for the day's messages to the chat's quota banner", async () => {
+    // Review of #2845: without this wiring the refusal fell back to a toast with Send still on.
+    const handleChatError = jest.spyOn(mockErrorHandlers, "handleChatError");
+    try {
+      await render(<HomeScreen />);
+      await act(async () => mockSendOptions.at(-1)?.reportUploadFailure?.(new AttachmentError("messages_used")));
+      expect(handleChatError).toHaveBeenCalledWith("", "quota_exceeded");
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it("marks the day refused when a picture is refused at the spend cap", async () => {
+    // Review of #2843: without this wiring a picture refused at user_spend_cap left Send on.
+    await render(<HomeScreen />);
+    expect(mockImageGenOptions.at(-1)?.onDayRefused).toBe(mockMarkRefusedDay);
   });
 
   it("opens the plans from a picture the plan cannot make", async () => {

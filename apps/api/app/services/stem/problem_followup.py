@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -93,6 +93,19 @@ def message_role_content(message: Any) -> tuple[str | None, str | None]:
     if not isinstance(role, str) or not isinstance(content, str):
         return None, None
     return role, content
+
+
+def latest_user_lines(recent: Sequence[Any], most: int) -> Iterator[str]:
+    """The user's earlier lines with words in them, latest first, at most ``most``."""
+    seen = 0
+    for message in reversed(recent):
+        role, content = message_role_content(message)
+        if role != "user" or not content or not content.strip():
+            continue
+        yield content
+        seen += 1
+        if seen == most:
+            return
 
 
 def adjacent_problem(recent: Sequence[Any], is_subject: Callable[[str], bool]) -> str | None:

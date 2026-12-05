@@ -2,32 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import replace
-
 from app.modules.physics.constants import EPSILON_0
 from app.modules.physics.display import latex_given, latex_unit
 from app.modules.physics.schemas import PhysicsIntent
 from app.modules.physics.solvers.arithmetic import latex_num
+from app.modules.physics.solvers.by_operation import OperationSolver, solve_by_operation
 from app.modules.physics.solvers.circuit_scenes import circuit_scene
 from app.modules.physics.solvers.resistor_network import RESISTOR_KEY_RE
 from app.modules.physics.solvers.results import PhysicsResult, QuantityResult
-from app.modules.physics.solvers.si import params_in_si
 from app.services.solving import SolveServiceError
 
 
 def solve_circuit(intent: PhysicsIntent) -> PhysicsResult:
-    p = params_in_si(intent)
-    op = intent.physics_op or "current"
-    solver = _OPERATIONS.get(op)
-    if solver is None:
-        raise SolveServiceError(f"unsupported circuit op: {op}")
-    result = solver(intent, p)
-    if result.quantities and not result.simulation_specs:
-        scene = circuit_scene(op, p, result.quantities[0].value)
-        if scene:
-            result = replace(result, simulation_specs=scene)
-    return result
+    return solve_by_operation(
+        intent, _OPERATIONS, "circuit", default_op="current", scene=circuit_scene
+    )
 
 
 def _parallel_plate_capacitance(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
@@ -319,7 +308,7 @@ def _resistance(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
     )
 
 
-_OPERATIONS: dict[str, Callable[[PhysicsIntent, dict[str, float]], PhysicsResult]] = {
+_OPERATIONS: dict[str, OperationSolver] = {
     "parallel_plate_capacitance": _parallel_plate_capacitance,
     "capacitor_energy": _capacitor_energy,
     "rc_time_constant": _rc_time_constant,

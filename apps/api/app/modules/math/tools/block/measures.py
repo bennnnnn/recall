@@ -20,7 +20,7 @@ from typing import Any
 from app.modules.math.match.asked_quantities import asked_quantities
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve.geometry import format_geometry_decimal
-from app.modules.math.tools.block.answer_text import format_quantity
+from app.modules.math.tools.answer_text import format_quantity
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.question_parts import labelled_parts
 

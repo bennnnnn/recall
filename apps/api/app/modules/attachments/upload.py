@@ -39,6 +39,9 @@ from app.services.quota import counters
 from app.services.quota.chat_messages import has_message_left
 from app.services.quota.messages import quota_exceeded_message
 
+# Uploads switched off or with no storage behind them: no outage waiting clears.
+ATTACHMENTS_OFF_CODE = "attachments_off"
+
 
 class AttachmentUploadError(DomainError):
     """An upload refusal; the phone names the type, size and daily limit by code."""
@@ -113,6 +116,7 @@ async def create_presigned_upload(
             raise AttachmentUploadError(
                 "Attachment storage is not configured",
                 status_code=503,
+                code=ATTACHMENTS_OFF_CODE,
             )
 
         counter = upload_counter(normalized)

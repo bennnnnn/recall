@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from contextlib import suppress
 from dataclasses import dataclass, replace
 
@@ -23,14 +24,13 @@ from app.modules.math.schemas import (
     MathIntent,
 )
 from app.modules.math.tools.bare_answer import BARE_ANSWER_NOTE, bare_answer
-from app.modules.math.tools.block import VerifiedMathBlock
+from app.modules.math.tools.block import VerifiedMathBlock, _build_verified_block
 from app.modules.math.tools.extract import (
     extract_math_intent,
-    is_graph_followup,
-    resolve_graph_followup,
     trig_domain_would_be_dropped,
 )
 from app.modules.math.tools.function_def import has_assignment_evaluation_request
+from app.modules.math.tools.graph_followup import is_graph_followup, resolve_graph_followup
 from app.modules.math.tools.image_intent import intent_from_image_extract
 from app.modules.math.tools.llm_extract import llm_extract_math_intent
 from app.modules.math.tools.model_readings import image_intent_on_the_page, unchecked_setup
@@ -119,9 +119,9 @@ def _withhold_hint_answer(
 
 @reading(declined=False)
 def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> bool:
-    from app.modules.math import match as math_match
     from app.modules.math.tools.keyboard_notation import keyboard_math_to_plain
     from app.modules.math.tools.lesson import strip_lesson_prefixes
+    from app.modules.math.tools.needs import needs_symbolic
 
     # Match scanning rejects normalized inputs above this bound. Reject the
     # raw message before repeatedly stripping lesson phrases too; otherwise a
@@ -148,28 +148,62 @@ def needs_symbolic_math(text: str, *, has_image_attachment: bool = False) -> boo
     # gate must inspect the same underlying math or it will skip SymPy before
     # extraction ever runs (for example, ``Show steps: 2x+3=11``).
     math_text = strip_lesson_prefixes(text)
-    if math_match.needs_symbolic(math_text, has_image_attachment=has_image_attachment):
+    if needs_symbolic(math_text, has_image_attachment=has_image_attachment):
         return True
     # The math keyboard's LaTeX (``$\int_{0}^{1}…$``, ``$\binom{5}{2}$``) reads
     # as math once it is in the notation the extractors know.
     plain = keyboard_math_to_plain(math_text)
-    if plain != math_text and math_match.needs_symbolic(
-        plain, has_image_attachment=has_image_attachment
-    ):
+    if plain != math_text and needs_symbolic(plain, has_image_attachment=has_image_attachment):
         return True
     # Maths said in words ("what is 3 squared"), in its symbols (match/spoken.py).
     from app.modules.math.match.spoken import spoken_math_to_plain
 
     spoken = spoken_math_to_plain(math_text)
-    if spoken != math_text and math_match.needs_symbolic(
-        spoken, has_image_attachment=has_image_attachment
-    ):
+    if spoken != math_text and needs_symbolic(spoken, has_image_attachment=has_image_attachment):
         return True
     # An algebra word problem states no equation; the translation is tried
     # only after every extractor has passed on it.
     if has_image_attachment:
         return False
     return word_problem_candidate(text)
+
+
+# A lone unknown or value: ``x``, ``$\theta$``, ``5``, ``-2.5``, ``for y``.
+_FRAGMENT_RE = re.compile(
+    r"(?:for\s+)?(?:[a-z\u03b1-\u03c9]|\\[a-z]+|[-+\u2212]?\d+(?:\.\d+)?)\s*[.?!]?",
+    re.IGNORECASE,
+)
+_RELATION_RE = re.compile(r"[=<>≤≥≠]|\\(?:leq|geq|le|ge|lt|gt|neq|ne)(?![a-z])", re.IGNORECASE)
+
+
+def is_fragment(text: str) -> bool:
+    """A lone number or letter (``5``, ``x``, ``for x``): part of the open problem, not one."""
+    cleaned = " ".join(text.strip().strip("$").split())
+    return bool(_FRAGMENT_RE.fullmatch(cleaned))
+
+
+def open_math_problem(text: str, prior_user_messages: list[str] | None) -> str | None:
+    """The equation still in progress when this message is only a fragment.
+
+    ``5`` or ``x`` after ``3x^2 + 3 = 5`` is the same problem, not a new chat.
+    Anything else is a message of its own: ``What?`` asks about the last reply
+    and ``[4,4]`` is new input, and re-solving ``convert 1 m to cm`` answered
+    neither. Earlier fragments on the same equation are walked past; any
+    other message ends it.
+    """
+    if not prior_user_messages or not is_fragment(text):
+        return None
+    from app.modules.turn_reading.routing import is_lightweight_chat_turn
+
+    if is_lightweight_chat_turn(" ".join(text.split())):
+        return None
+    for prior in reversed(prior_user_messages):
+        if not prior or not prior.strip() or is_fragment(prior):
+            continue
+        if _RELATION_RE.search(prior) and needs_symbolic_math(prior):
+            return prior
+        return None
+    return None
 
 
 @dataclass(frozen=True)
@@ -191,8 +225,6 @@ def borrows_earlier_lines(text: str) -> bool:
     """Whether ``read_math_request`` may solve ``text`` from the user's earlier lines:
     "graph it" plots the last plottable one, and a fragment ("5", "x") continues the open
     equation. A gate on what the readers read holds those lines to it too."""
-    from app.modules.math.followup import is_fragment
-
     return is_graph_followup(text) or is_fragment(text)
 
 
@@ -216,8 +248,6 @@ def read_math_request(
     if needs_math is None:
         needs_math = needs_symbolic_math(user_content, has_image_attachment=has_image_attachment)
     if not needs_math and image_math_extract is None:
-        from app.modules.math.followup import open_math_problem
-
         opened = open_math_problem(user_content, prior_user_messages)
         if opened:
             user_content = opened
@@ -343,9 +373,7 @@ async def build_math_augmentation(
         unverified = _unverified_math_note("word_problem")
         return (f"{note}\n\n{unverified}" if note else unverified), None
 
-    from app.modules.math import tools as mt
-
-    verified = await mt._build_verified_block_async(intent, settings)
+    verified = await _build_verified_block_async(intent, settings)
     if not verified:
         # Intent matched but SymPy timed out / rejected / had no builder result.
         # Inject honesty so the model does not reuse the same "verified" UX.
@@ -484,11 +512,10 @@ async def _build_verified_block_async(
     process slots can be hard-killed on timeout without terminating siblings.
     """
     from app.core.sympy_executor import run_sympy
-    from app.modules.math import tools as mt
 
     try:
         return await run_sympy(
-            mt._build_verified_block,
+            _build_verified_block,
             intent,
             settings,
             timeout=settings.stem_solve_timeout_seconds,

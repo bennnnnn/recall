@@ -29,10 +29,9 @@ def scene_fences(
     messages, the last first); none when none does. One setup, one scene: a question in
     parts gets one picture of what it is about. A motion's graphs, and the question's own
     arrows, only when their contracts were given (``asked``, review). ``asked_to_see``: the
-    student asked to see the picture (``asked`` when not given), the one case a setup the
-    readers read as no scene of its kind (it asks no quantity, or one they decline) is read
-    with its scene's question (``describe._kind_readings``); a teaching picture is drawn
-    under the asked contracts but was never asked for."""
+    student asked to see the picture (``asked`` when not given), the one case a setup that
+    asks no quantity is read with its scene's question (``describe._kind_readings``); a
+    teaching picture is drawn under the asked contracts but was never asked for."""
     to_see = asked if asked_to_see is None else asked_to_see
     fences: list[str] = []
     # A question in parts is about what it sets out before its first part: the readers read
@@ -61,12 +60,11 @@ def _setup_picture(
     body: str, texts: Sequence[str], asked: bool, asked_to_see: bool
 ) -> list[SimulationBlockSpec]:
     """The scene, apparatus, arrows, forces or bar one description draws of ``texts``."""
-    specs = described_scene(body, texts, asked_to_see) or described_apparatus(
-        body, texts, asked_to_see
-    )
+    specs = described_scene(body, texts, asked_to_see) or described_apparatus(body, texts)
     if not specs and asked:
         specs = described_vectors(body, texts) or described_wave(body, texts)
     if not specs and asked_to_see:
+        # A standing wave's harmonics, only on the student's own request (``standing``).
         specs = described_standing(body, texts)
     # The forces on a body and a bar's moments come from the figure read alone
     # (``figure_read``), whose own check of the read is the server's reading.

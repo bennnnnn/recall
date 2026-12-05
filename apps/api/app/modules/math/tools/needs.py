@@ -1,4 +1,8 @@
-"""When a chat turn should hit pre-stream SymPy."""
+"""When a chat turn should hit pre-stream SymPy: the lexical signals, then the extractors.
+
+It lives in ``tools`` and not ``match`` because its last step asks the extractors, which
+are built on ``match``; ``match`` asks nothing of ``tools``.
+"""
 
 from __future__ import annotations
 
@@ -6,6 +10,8 @@ import app.modules.math.match.homework_cues as cues
 import app.modules.math.match.need_signals as signals
 from app.modules.math.match.need_signals import NeedSignal
 from app.modules.math.match.scan import has_math_keyword, prepare
+from app.modules.math.tools.extractors.detection import an_extractor_reads
+from app.services.subject_scan import scanner_camera_subject
 
 # Cheap lexical signals, asked before any extractor runs. The order is only
 # speed: the line is maths when any one of them fires.
@@ -44,8 +50,6 @@ def needs_symbolic(text: str, *, has_image_attachment: bool = False) -> bool:
         return False
     if not cleaned and not has_image_attachment:
         return False
-    from app.services.subject_scan import scanner_camera_subject
-
     if has_image_attachment and scanner_camera_subject(cleaned) == "math":
         return True
     # The raw text: prepare() folds the newline that ends a camera caption.
@@ -57,6 +61,4 @@ def needs_symbolic(text: str, *, has_image_attachment: bool = False) -> bool:
     if any(signal(cleaned, lower) for signal in NEED_SIGNALS):
         return True
     # Last, the requests only a grammar can read. Extraction reuses these reads.
-    from app.modules.math.tools.extractors.detection import an_extractor_reads
-
     return an_extractor_reads(cleaned, lower)

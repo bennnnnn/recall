@@ -234,10 +234,19 @@ def _graded(body: str, above: str, checked: Precision) -> Precision | None:
         return None
     each = unrounded_each(numbers, above)
     figures = min(
-        _no_padding(checked, worked or number).figures
+        checked.figures
+        if _exact_whole(worked or number)
+        else _no_padding(checked, worked or number).figures
         for number, worked in zip(numbers, each, strict=True)
     )
     return replace(checked, figures=max(figures, 1))
+
+
+def _exact_whole(number: Number) -> bool:
+    """A checked whole number written bare: the rule writes a value it rounded with its places
+    ("3.00") and only an exact one bare ("3"), so it knows every figure the data's ask (2.0 L
+    at 300 K to 450 K is 3.0 L, live QA 2026-12-05)."""
+    return number.places == 0 and number.value.denominator == 1
 
 
 def _own_precision(body: str, above: str, own: OwnPrecision) -> Precision | None:

@@ -50,7 +50,9 @@ _ONE_END_OPEN = re.compile(
     re.IGNORECASE,
 )
 # A pipe closed at both ends: no pipe this draws.
-_BOTH_CLOSED = re.compile(r"\bclosed\s+(?:at|on)\s+both\b|\bboth\s+ends\s+closed\b", re.I)
+_BOTH_CLOSED = re.compile(
+    r"\bclosed\s+(?:at|on)\s+both\b|\bboth\s+ends\s+closed\b|\bclosed[-\u2013\s]closed\b", re.I
+)
 # A string free at one end: no string this draws. Any "free" a few words from "end": "free
 # at the other end", "the other end free", "one free end" (review of #2782).
 _FREE_END = re.compile(
@@ -74,6 +76,8 @@ _COUNTS = {"two": 2, "three": 3, "four": 4, "five": 5, "six": 6}
 # An overtone is numbered from the harmonic after the fundamental, and a closed pipe's from
 # its odd ones: not a number the block's harmonics are (review of #2782).
 _OVERTONE = re.compile(r"\bovertones?\b", re.IGNORECASE)
+# A harmonic's ordinal: "the 2nd and 3rd harmonics" states no value (review of #2782).
+_ORDINAL_NUMBER = re.compile(r"\b\d+(?:st|nd|rd|th)\b", re.IGNORECASE)
 # The illustration's own length, when the words give none.
 _TYPICAL_LENGTH = 1.0
 
@@ -175,7 +179,7 @@ def described_standing(body: str, texts: Sequence[str]) -> list[SimulationBlockS
         logger.info("described standing wave not drawn: its harmonics")
         return []
     length = _length(described, Stated.of(words))
-    if length == 0.0 and states_values(texts):
+    if length == 0.0 and states_values([_ORDINAL_NUMBER.sub(" ", text or "") for text in texts]):
         # Typical values never stand in for a problem's own (review of #2782: a 1 m string
         # under the 1.2 m one, and under "a guitar string vibrates at 440 Hz").
         length = None

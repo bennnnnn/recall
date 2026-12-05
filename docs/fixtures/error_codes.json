@@ -154,6 +154,35 @@
    "message": "Your Library is full. Delete files you no longer need, or upgrade for more room."
   }
  },
+ "presign_attachments_off": {
+  "status": 503,
+  "detail": {
+   "code": "attachments_off",
+   "message": "Attachments are disabled"
+  }
+ },
+ "upload_verifying": {
+  "status": 409,
+  "detail": {
+   "code": "upload_verifying",
+   "message": "The upload is still being checked. Try again shortly."
+  },
+  "retry_after": "2"
+ },
+ "share_limit": {
+  "status": 409,
+  "detail": {
+   "code": "share_limit",
+   "message": "You have too many shared links. Delete some in Settings → Data controls."
+  }
+ },
+ "share_rate_limited": {
+  "status": 429,
+  "detail": {
+   "code": "share_rate_limited",
+   "message": "Too many shared links. Try again later."
+  }
+ },
  "presign_paste_too_long": {
   "status": 400,
   "detail": {
@@ -188,6 +217,20 @@
   "detail": {
    "code": "user_spend_cap",
    "message": "You've reached today's usage limit for your account. It resets after midnight UTC."
+  }
+ },
+ "dictation_not_available": {
+  "status": 404,
+  "detail": {
+   "code": "not_available",
+   "message": "Not available"
+  }
+ },
+ "dictation_upstream_failed": {
+  "status": 502,
+  "detail": {
+   "code": "upstream_failed",
+   "message": "Could not transcribe audio"
   }
  },
  "live_talk_not_configured": {
@@ -253,13 +296,6 @@
    "message": "Too many live talk requests. Please wait a moment and try again."
   }
  },
- "live_talk_save_spend_cap": {
-  "status": 429,
-  "detail": {
-   "code": "voice_spend_cap",
-   "message": "Voice is temporarily unavailable. Try again later."
-  }
- },
  "live_talk_saves_used": {
   "status": 429,
   "detail": {
@@ -302,6 +338,13 @@
    "message": "Too many memory edits — try again later."
   }
  },
+ "memory_empty": {
+  "status": 400,
+  "detail": {
+   "code": "memory_empty",
+   "message": "Memory text cannot be empty"
+  }
+ },
  "export_busy": {
   "status": 429,
   "detail": {
@@ -337,6 +380,20 @@
   "detail": {
    "code": "upstream_failed",
    "message": "Could not generate image"
+  }
+ },
+ "image_not_available": {
+  "status": 404,
+  "detail": {
+   "code": "not_available",
+   "message": "Not available"
+  }
+ },
+ "image_invalid": {
+  "status": 400,
+  "detail": {
+   "code": "invalid",
+   "message": "Reference must be an image"
   }
  },
  "sign_in_rate_limited": {

@@ -14,8 +14,9 @@ names below; what a message says is ``modules/turn_reading``'s (structure ticket
 
 from __future__ import annotations
 
-from importlib import import_module
 from typing import TYPE_CHECKING, Any
+
+from app.core.lazy_exports import load_export
 
 if TYPE_CHECKING:
     from app.modules.chat.post_turn import (
@@ -78,13 +79,4 @@ __all__ = [*_EXPORTS, *_MODULE_EXPORTS]
 
 
 def __getattr__(name: str) -> Any:
-    if name in _MODULE_EXPORTS:
-        value = import_module(f"app.modules.chat.{name}")
-    else:
-        target = _EXPORTS.get(name)
-        if target is None:
-            raise AttributeError(name)
-        module_name, attribute = target
-        value = getattr(import_module(f"app.modules.chat.{module_name}"), attribute)
-    globals()[name] = value
-    return value
+    return load_export(__name__, name, _EXPORTS, globals(), modules=_MODULE_EXPORTS)

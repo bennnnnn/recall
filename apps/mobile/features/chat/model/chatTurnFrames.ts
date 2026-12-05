@@ -1,7 +1,7 @@
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { phaseStartedAt } from "@/lib/streamStatusLabel";
 import { withStreamingPlaceholder } from "@/features/chat/model/partialStream";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import type { PendingSend, RejectedSend } from "@/features/chat/model/sendLogic";
 import type { ChatSsePayload } from "@/features/chat/model/sse";
 import type { StreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import {
@@ -23,6 +23,7 @@ import {
   cue,
   headRejectedSend,
   keepStreamedBubble,
+  markUnanswered,
   messages,
   queueUnsaved,
   reportError,
@@ -31,15 +32,44 @@ import {
   type Out,
 } from "@/features/chat/model/chatTurnCore";
 
-/** Errors whose own action (upgrade, change model) stands in for Retry. */
-const OWN_RECOVERY_CODES = new Set(["quota_exceeded", "model_unavailable", "unknown_model"]);
+/**
+ * Errors whose own action (upgrade, wait for tomorrow, change model, reword) stands in for
+ * Retry: a resend is refused the same way. The day's limits and spend caps, a picture's cap
+ * and a picture refused for its wording were offered as "wait a moment, then retry" forever
+ * (review, 2026-12-04).
+ */
+const OWN_RECOVERY_CODES = new Set([
+  "quota_exceeded", "model_unavailable", "unknown_model",
+  "user_spend_cap", "spend_cap", "daily_limit", "content_blocked",
+]);
+
+/** A refusal Retry cannot mend, of a message the server did not save: the bubble goes and its
+ * text returns to the composer, so nothing looks sent that never was and nothing is retyped. */
+function returnsDraft(payload: ChatSsePayload): boolean {
+  // A picture's cap is "try again later": its request stays, offered again (review of #2835:
+  // returned, its Retry redid the last saved answer instead).
+  if (isPictureCap(payload)) return false;
+  return payload.user_message_saved === false && OWN_RECOVERY_CODES.has(payload.code ?? "");
+}
 
 /** Why a failed send can be offered again: the server says its message is not in the chat. */
 function unsavedReason(payload: ChatSsePayload): RejectedSend["reason"] | null {
   if (payload.code === "attachment_rejected") return "attachment_rejected";
   if (payload.code === "busy") return "send_rejected";
-  const ownRecovery = OWN_RECOVERY_CODES.has(payload.code ?? "");
+  const ownRecovery = OWN_RECOVERY_CODES.has(payload.code ?? "") && !isPictureCap(payload);
   return payload.user_message_saved === false && !ownRecovery ? "send_rejected" : null;
+}
+
+function isPictureCap(payload: ChatSsePayload): boolean {
+  return refusalCode(payload.code, payload.feature) === "image_spend_cap";
+}
+
+function returnUnsaved(out: Out, pending: PendingSend): void {
+  const id = pending.messageId;
+  if (id) messages(out, (previous) => previous.filter((message) => message.id !== id || message.role !== "user"));
+  // A tapped line was never typed: only its bubble goes (as `useRestoreFailedSend`'s).
+  if (pending.options.leavesComposer) return;
+  out.push({ type: "return_draft", draft: pending.options.composerDraft ?? { text: pending.content, attachment: null } });
 }
 
 function onDone(s: ChatTurnState, out: Out, payload: ChatSsePayload, now: number): void {
@@ -81,6 +111,8 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
   const code = frameCode === undefined ? undefined : refusalCode(frameCode, payload.feature);
   // The event counts the server's own code: a picture's `daily_limit`, not the phone's wording.
   out.push({ type: "outcome", outcome: "report", completion: "error", code: frameCode });
+  // The server ended this turn: a page that ends on its question has no reply coming.
+  markUnanswered(s);
   // No consent to outside AI: the consent screen opens, the unsaved message waits as Retry.
   if (payload.code === CONSENT_REQUIRED_CODE) out.push({ type: "consent_required" });
   // Only an unsaved message is offered as Retry (resend); a saved one keeps Regenerate.
@@ -90,6 +122,7 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
   s.ttftTurnId = null;
   const reason = unsavedReason(payload);
   if (pending && reason) queueUnsaved(s, out, pending, reason);
+  else if (pending && returnsDraft(payload)) returnUnsaved(out, pending);
   s.regenerating = false;
   s.authFallback = null;
   s.stoppedStreamedId = null;
@@ -142,8 +175,13 @@ function onDuplicate(s: ChatTurnState, out: Out): void {
  * What a turn's draft keeps from frame to frame: its search sources, and the server's word
  * that the reply takes no emoji (the `composing` status's `emoji: "none"`).
  */
-function turnDraft(draft: StreamingDraft | null): Pick<StreamingDraft, "search_sources" | "noEmoji"> {
-  return { search_sources: draft?.search_sources, noEmoji: draft?.noEmoji };
+function turnDraft(draft: StreamingDraft | null): Pick<StreamingDraft, "search_sources" | "noEmoji" | "phases"> {
+  return { search_sources: draft?.search_sources, noEmoji: draft?.noEmoji, phases: draft?.phases };
+}
+
+/** The turn's steps so far, with `phase` once. */
+function withPhase(phases: readonly string[] | undefined, phase: string): readonly string[] {
+  return phases?.includes(phase) ? phases : [...(phases ?? []), phase];
 }
 
 /** Applies one socket or SSE frame; late deltas after Stop and unknown types change nothing. */
@@ -172,6 +210,7 @@ export function applyFrame(
         status: s.draft?.status,
         statusDetail: s.draft?.statusDetail,
         statusStartedAt: s.draft?.statusStartedAt,
+        phases: s.draft?.phases,
       };
       messages(out, (previous) => withStreamingPlaceholder(previous));
       return;
@@ -195,6 +234,7 @@ export function applyFrame(
         statusStartedAt: phaseStartedAt(s.draft, payload.phase, payload.elapsed_ms, now),
         // The server's word that this reply takes no emoji holds for the rest of the turn.
         noEmoji: payload.emoji === "none" || s.draft?.noEmoji || undefined,
+        phases: withPhase(s.draft?.phases, payload.phase),
       };
       return;
     case "token":

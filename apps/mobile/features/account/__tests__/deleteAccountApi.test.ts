@@ -5,7 +5,7 @@
  */
 import { accountApi } from "@/features/account/api";
 import { DELETE_CONFIRMATION } from "@/lib/api/confirmedDelete";
-import { request } from "@/lib/api/client";
+import { request, requestRevalidated } from "@/lib/api/client";
 
 jest.mock("@/lib/api/client", () => ({
   request: jest.fn(async () => undefined),
@@ -18,6 +18,13 @@ const { readFileSync } = jest.requireActual<{
   readFileSync(path: string, encoding: "utf8"): string;
 }>("node:fs");
 const { join } = jest.requireActual<{ join(...parts: string[]): string }>("node:path");
+
+// Network audit 2026-12-05: the profile is read on every return and Settings page; unchanged,
+// its ETag makes it a 304.
+it("reads the profile with its ETag", async () => {
+  await accountApi.me("token");
+  expect(requestRevalidated).toHaveBeenCalledWith("/auth/me", "token");
+});
 
 function sentBody(): unknown {
   const init = jest.mocked(request).mock.calls.at(-1)?.[2] as { method: string; body: string };

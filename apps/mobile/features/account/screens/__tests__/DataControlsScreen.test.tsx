@@ -4,7 +4,7 @@ import { fireEvent, render, waitFor } from "@testing-library/react-native";
 import DataControlsScreen from "@/features/account/screens/DataControlsScreen";
 import fixture from "../../../../../../docs/fixtures/error_codes.json";
 import { SharingUnavailableError } from "@/lib/share/unavailable";
-import { invalidateChatListCache } from "@/features/chat/model/chatListCache";
+import { forgetAllChats, invalidateChatListCache } from "@/features/chat/model/chatListCache";
 
 const mockUpdateUser = jest.fn();
 const mockLocationLabel = jest.fn();
@@ -47,7 +47,10 @@ jest.mock("@/ui/overlay/dialogs", () => ({
   confirmDialog: (...args: unknown[]) => mockConfirm(...args),
   alertDialog: jest.fn(),
 }));
-jest.mock("@/features/chat/model/chatListCache", () => ({ invalidateChatListCache: jest.fn() }));
+jest.mock("@/features/chat/model/chatListCache", () => ({
+  invalidateChatListCache: jest.fn(),
+  forgetAllChats: jest.fn(() => Promise.resolve()),
+}));
 jest.mock("@/lib/reportRecoverableError", () => ({
   reportRecoverableError: (...args: unknown[]) => mockReportError(...args),
 }));
@@ -129,8 +132,8 @@ it("clears all chats only after a confirmation that says what stays", async () =
       destructive: true,
     }),
   );
-  // The drawer drops the deleted chats with the list, so no later edit brings one back.
-  await waitFor(() => expect(invalidateChatListCache).toHaveBeenCalledWith({ rowsRemoved: true }));
+  // As the drawer's delete: the open chat, threads and files go with the list (forgetAllChats).
+  await waitFor(() => expect(forgetAllChats).toHaveBeenCalledTimes(1));
 });
 
 it("archives every chat and drops the rows the drawer shows with the list", async () => {

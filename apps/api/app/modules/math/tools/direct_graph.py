@@ -188,80 +188,49 @@ def _literal_vertical(
     )
 
 
-def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
-    """Match the whole plot request, not an expression extracted from one clause."""
-    from app.modules.math.match import graph_domain, prepare
-    from app.modules.math.match.graph import _GRAPH_PAIR_TRAILING_FILLER
-
-    if len(user_text) > 1000 or verified.canonical_answer:
-        return False
-    fences = solver_fences(verified)
-    if len(fences) != 1 or fences[0].get("type") not in {"function", "inequality"}:
-        return False
-    graph = fences[0]
-    points, expr = graph.get("points"), graph.get("expr")
-    expr2, points2 = graph.get("expr2"), graph.get("points2")
-    paired = bool(expr2 or points2)
-    if not isinstance(expr, str) or not expr.strip() or graph.get("variable", "x") != "x":
-        return False
-    if graph.get("type") == "function" and (not isinstance(points, list) or len(points) < 2):
-        return False
-    if paired and (
-        graph.get("type") != "function"
-        or not isinstance(expr2, str)
-        or not expr2.strip()
-        or not isinstance(points2, list)
-        or len(points2) < 2
-        or graph.get("variable2") != "x"
-    ):
-        return False
-    request = prepare(user_text)
-    if not request:
-        return False
-    from app.modules.math.tools.extract import is_graph_followup
-
-    # Follow-ups ("Plot", "graph it", "show it") reuse the verified samples from a prior
-    # message; the current line has no f(x) to string-match. A bare "Plot" has
-    # no "plot " prefix, and fell to the model, which wrote out its reasoning.
-    if is_graph_followup(user_text) or asks_to_see(user_text):
-        return True
+def _plotted_text(request: str) -> str | None:
+    """What follows "graph", "plot", "draw" ... (after an optional "please"); None when the
+    request does not open with one of them."""
     if request.lower().startswith("please "):
         request = request[7:].lstrip()
     for prefix in ("graph ", "plot ", "draw ", "sketch ", "visualize ", "visualise "):
         if request.lower().startswith(prefix):
             # Keep !: it may be a factorial that extraction did not preserve.
-            request = request[len(prefix) :].strip().rstrip(".?")
+            return request[len(prefix) :].strip().rstrip(".?")
+    return None
+
+
+def _paired_request_matches(request: str, sampled: tuple[object, object]) -> bool:
+    """``f and g`` (each optionally ``y = ...``) names exactly the two sampled curves."""
+    from app.modules.math.match.graph import _GRAPH_PAIR_TRAILING_FILLER
+
+    for suffix in _GRAPH_PAIR_TRAILING_FILLER:
+        if request.lower().endswith(suffix):
+            request = request[: -len(suffix)].rstrip()
             break
-    else:
+    split_at = request.lower().find(" and ")
+    if split_at < 0:
         return False
-    request = _strip_graph_interaction_tail(request)
-    domain = graph_domain(request)
-    if domain is not None:
-        lo, hi, request = domain
-        # A range ignored by extraction or narrowed by sampling needs language.
-        if graph.get("x_min") != lo or graph.get("x_max") != hi:
-            return False
-    if paired:
-        for suffix in _GRAPH_PAIR_TRAILING_FILLER:
-            if request.lower().endswith(suffix):
-                request = request[: -len(suffix)].rstrip()
-                break
-        split_at = request.lower().find(" and ")
-        if split_at < 0:
-            return False
-        clauses = (request[:split_at].strip(), request[split_at + 5 :].strip())
-        for clause, sampled_expr in zip(clauses, (expr, expr2), strict=True):
-            if "=" in clause:
-                lhs, _, clause = clause.partition("=")
-                if lhs.strip().lower() != "y":
-                    return False
-            # Reuse the exact sampled expressions, preserving any extra
-            # request, third curve, factorial, or ignored domain as a mismatch.
-            if clause.replace(" ", "").replace("^", "**") != str(sampled_expr).replace(
-                " ", ""
-            ).replace("^", "**"):
+    clauses = (request[:split_at].strip(), request[split_at + 5 :].strip())
+    for clause, sampled_expr in zip(clauses, sampled, strict=True):
+        if "=" in clause:
+            lhs, _, clause = clause.partition("=")
+            if lhs.strip().lower() != "y":
                 return False
-        return True
+        # Reuse the exact sampled expressions, preserving any extra
+        # request, third curve, factorial, or ignored domain as a mismatch.
+        if clause.replace(" ", "").replace("^", "**") != str(sampled_expr).replace(" ", "").replace(
+            "^", "**"
+        ):
+            return False
+    return True
+
+
+def _single_curve_matches(
+    graph: dict[str, object], request: str, expr: str, points: object
+) -> bool:
+    """The request is the one sampled expression, a relation the sampler closed, or
+    ``y = f``, ``f = 0`` or ``0 = f`` for it."""
     if (
         graph.get("type") == "function"
         and "=" in expr
@@ -290,6 +259,57 @@ def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
     # remaining request to match it keeps "and solve/explain/tell me..." and
     # additional formulas on the model path, without another SymPy parse.
     return request.replace(" ", "").replace("^", "**") == expr.replace(" ", "").replace("^", "**")
+
+
+def can_direct_graph(verified: VerifiedMathBlock, user_text: str) -> bool:
+    """Match the whole plot request, not an expression extracted from one clause."""
+    from app.modules.math.match import graph_domain, prepare
+
+    if len(user_text) > 1000 or verified.canonical_answer:
+        return False
+    fences = solver_fences(verified)
+    if len(fences) != 1 or fences[0].get("type") not in {"function", "inequality"}:
+        return False
+    graph = fences[0]
+    points, expr = graph.get("points"), graph.get("expr")
+    expr2, points2 = graph.get("expr2"), graph.get("points2")
+    paired = bool(expr2 or points2)
+    if not isinstance(expr, str) or not expr.strip() or graph.get("variable", "x") != "x":
+        return False
+    if graph.get("type") == "function" and (not isinstance(points, list) or len(points) < 2):
+        return False
+    if paired and (
+        graph.get("type") != "function"
+        or not isinstance(expr2, str)
+        or not expr2.strip()
+        or not isinstance(points2, list)
+        or len(points2) < 2
+        or graph.get("variable2") != "x"
+    ):
+        return False
+    request = prepare(user_text)
+    if not request:
+        return False
+    from app.modules.math.tools.graph_followup import is_graph_followup
+
+    # Follow-ups ("Plot", "graph it", "show it") reuse the verified samples from a prior
+    # message; the current line has no f(x) to string-match. A bare "Plot" has
+    # no "plot " prefix, and fell to the model, which wrote out its reasoning.
+    if is_graph_followup(user_text) or asks_to_see(user_text):
+        return True
+    plotted = _plotted_text(request)
+    if plotted is None:
+        return False
+    request = _strip_graph_interaction_tail(plotted)
+    domain = graph_domain(request)
+    if domain is not None:
+        lo, hi, request = domain
+        # A range ignored by extraction or narrowed by sampling needs language.
+        if graph.get("x_min") != lo or graph.get("x_max") != hi:
+            return False
+    if paired:
+        return _paired_request_matches(request, (expr, expr2))
+    return _single_curve_matches(graph, request, expr, points)
 
 
 def can_direct_number_line(

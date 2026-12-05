@@ -10,6 +10,7 @@ import {
   PLAYBACK_STATUS_MS,
   playbackStatusFinished,
 } from "@/features/speech/model/cloudPlayback";
+import { NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 import { markdownToSpeechText } from "@/lib/markdown/plain";
 import { readAloudPart } from "@/features/speech/model/readAloudLength";
 import {
@@ -58,8 +59,9 @@ function ttsElapsedMs(): number {
   return ttsTapAt > 0 ? Date.now() - ttsTapAt : 0;
 }
 
+/** Each read-aloud's timings, in a development build only: a release logs nothing per play. */
 function logTtsLatency(stage: string, extra?: Record<string, string | number | boolean>): void {
-  console.info("[tts-latency]", { ms: ttsElapsedMs(), stage, ...extra });
+  if (typeof __DEV__ !== "undefined" && __DEV__) console.info("[tts-latency]", { ms: ttsElapsedMs(), stage, ...extra });
 }
 
 function logTtsSpeechStarted(): void {
@@ -86,17 +88,26 @@ type PlayResult = { ok: true } | { ok: false; reason: "unavailable" | "error" };
 /**
  * How a reading ended. `cut`: the cloud voice read part of the reply, then a later clip could
  * not be had or played; the reading stopped there, and `resume` goes on from that clip.
+ * `rate_limited`: the same, the clip refused for this minute (429 `speech_rate_limited` or the
+ * API's own rate limit; the day's natural voice used up is `device_voice`, never this), so a
+ * Retry a moment later goes on from it, never the whole reply again.
  */
 type SpeakResult =
   | PlayResult
-  | { ok: false; reason: "cut"; resume: ReadAloudResume }
-  /** A later clip the server refused: `limit`, today's read-aloud budget (429); `refused`, another 4xx. */
-  | { ok: false; reason: "limit" | "refused" };
+  | { ok: false; reason: "cut" | "rate_limited"; resume: ReadAloudResume }
+  /** A later clip the server refused for good (another 4xx): asking again gets the same answer. */
+  | { ok: false; reason: "refused" };
 /** A cloud reading that stopped short names its first unread clip. `device_voice`: the server
  * refused the natural voice for today (`deviceVoiceReads`), and the phone's own voice reads on. */
 type CloudReading =
   | { ok: true }
-  | { ok: false; reason: "unavailable" | "error" | "limit" | "refused" | "device_voice"; at: number };
+  | {
+    ok: false;
+    reason: "unavailable" | "error" | "rate_limited" | "refused" | "device_voice";
+    at: number;
+    /** The server's 403 `not_in_plan`: the phone's copy of the plan is stale (`onPlanRefused`). */
+    planRefused?: boolean;
+  };
 
 function isCurrentSpeak(generation: number): boolean {
   return generation === speakGeneration;
@@ -322,7 +333,8 @@ async function beginDeviceSpeech(
 /** A clip after the first, or null when it cannot be had: refused (a 429 or 502), or its download failed. */
 function laterClip(state: ReturnType<typeof ensurePrefetchState>, index: number, token: string, signal: AbortSignal) {
   return ensureChunk(state, index, token, signal).catch((error: unknown) => {
-    // A refusal is the server's answer, the same on every ask: no second try, no Retry.
+    // A refusal is the server's answer: asked again at once it is the same, so no second try
+    // here. The reading says why: a minute's limit offers Retry a moment later.
     if (error instanceof ClipRefusedError) throw error;
     logTtsLatency("clip_failed", { chunk: index, error: error instanceof Error ? error.name : typeof error });
     return null;
@@ -384,7 +396,10 @@ async function playChunkPipeline(
     if (!isCurrentSpeak(generation)) return { ok: true };
     logTtsLatency("cloud_failed", { chunk: at, error: error instanceof Error ? error.name : typeof error });
     if (deviceVoiceReads(error)) return { ok: false, reason: "device_voice", at };
-    if (error instanceof ClipRefusedError) return { ok: false, reason: error.status === 429 ? "limit" : "refused", at };
+    if (error instanceof ClipRefusedError) {
+      const planRefused = error.code === NOT_IN_PLAN_CODE;
+      return { ok: false, reason: error.status === 429 ? "rate_limited" : "refused", at, planRefused };
+    }
     return { ok: false, reason: "error", at };
   }
 }
@@ -398,6 +413,9 @@ type SpeakOptions = {
   resume?: ReadAloudResume;
   /** The natural voice is done for today and the phone's own voice reads (once, as it starts). */
   onDeviceVoice?: () => void;
+  /** The server says the plan has no natural voice (403 `not_in_plan`): the phone's copy of the
+   * plan is stale (a Pro that lapsed elsewhere), so the account is read again. */
+  onPlanRefused?: () => void;
 };
 
 /**
@@ -438,6 +456,7 @@ export async function speakPlainText(
     if (resume) restoreReading(state, resume);
     const played = await playChunkPipeline(token, state, resume?.chunk ?? 0, generation, ac.signal);
     if (played.ok || !isCurrentSpeak(generation)) return { ok: true };
+    if (played.planRefused) options?.onPlanRefused?.();
     // Past the day's natural voice the phone's own voice reads what is left (owner, 2026-11-30).
     if (played.reason === "device_voice") {
       options?.onDeviceVoice?.();
@@ -447,8 +466,9 @@ export async function speakPlainText(
     // on from. Never the phone's voice for the rest (another voice and speed mid-reply), and
     // never the reply again from its start.
     if (played.at > 0) {
-      if (played.reason === "limit" || played.reason === "refused") return { ok: false, reason: played.reason };
-      return { ok: false, reason: "cut", resume: resumePoint(state, played.at) };
+      if (played.reason === "refused") return { ok: false, reason: "refused" };
+      const reason = played.reason === "rate_limited" ? "rate_limited" : "cut";
+      return { ok: false, reason, resume: resumePoint(state, played.at) };
     }
     // No cloud clip could play at all: the phone's voice reads the whole reply, once.
     if (!options?.preferCloud) return { ok: false, reason: played.reason === "unavailable" ? "unavailable" : "error" };

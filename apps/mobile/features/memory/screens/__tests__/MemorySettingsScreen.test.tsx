@@ -6,7 +6,6 @@ let mockSession = 1;
 let mockToken: string | null = "token-a";
 let mockFocused = true;
 const mockFetch = jest.fn();
-const mockPrefetch = jest.fn();
 const mockUpdate = jest.fn();
 const mockFeedback = { error: jest.fn() };
 const mockRouter = { push: jest.fn() };
@@ -42,7 +41,7 @@ jest.mock("@/features/account/components/settingsUi", () => ({
   },
 }));
 jest.mock("@/features/memory/model/memoryListCache", () => ({
-  fetchMemories: (...args: unknown[]) => mockFetch(...args), prefetchMemories: (...args: unknown[]) => mockPrefetch(...args),
+  fetchMemories: (...args: unknown[]) => mockFetch(...args),
   getCachedMemories: () => mockCached,
   subscribeMemoriesCache: (listener: () => void) => { mockCacheListeners.add(listener); return () => mockCacheListeners.delete(listener); },
 }));
@@ -82,7 +81,6 @@ it.each(["account", "blur-refocus", "unmount"])("rejects old toggle/navigation c
   await act(() => { toggle(false); navigate(); });
   expect(mockUpdate).not.toHaveBeenCalled();
   expect(mockRouter.push).not.toHaveBeenCalled();
-  expect(mockPrefetch).not.toHaveBeenCalled();
 });
 
 it("hides a previous account's failed toggle", async () => {
@@ -159,4 +157,25 @@ it("reads the count again once the API answers after an outage, only while the p
   } finally {
     jest.useRealTimers();
   }
+});
+
+// Review: an edit on a Memory page dropped the list, the count read none and hid, and the
+// page on screen never read it again.
+it("reads the count again when an edit drops the list, keeping it shown meanwhile", async () => {
+  let resolve!: (result: ReturnType<typeof loaded>) => void;
+  mockFetch.mockResolvedValueOnce(loaded([{}, {}])).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  await render(<MemorySettingsScreen />);
+  expect(mockLink.value).toBe("2 saved");
+  await act(async () => { mockCached = undefined; mockCacheListeners.forEach((notify) => notify()); });
+  expect(mockFetch).toHaveBeenCalledTimes(2);
+  // The read is on its way: the count stays shown, never hidden as none.
+  expect(mockLink.value).toBe("2 saved");
+  await act(async () => { resolve(loaded([{}])); });
+  expect(mockLink.value).toBe("1 saved");
+});
+
+it("counts the facts in use, as the cap does, not muted ones", async () => {
+  mockFetch.mockResolvedValueOnce(loaded([{ status: "active" }, { status: "muted" }, {}]));
+  await render(<MemorySettingsScreen />);
+  expect(mockLink.value).toBe("2 saved");
 });

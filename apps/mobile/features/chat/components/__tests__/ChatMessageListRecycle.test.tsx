@@ -14,6 +14,10 @@ jest.mock("@shopify/flash-list", () => ({
 }));
 jest.mock("@/features/home/components/HomeContent", () => ({ HomeContent: () => null }));
 jest.mock("@/features/chat/components/LastChatCard", () => ({ LastChatCard: () => null }));
+const mockWarm = jest.fn();
+jest.mock("@/features/chat/hooks/useWarmRenderers", () => ({
+  useWarmRenderers: (messages: unknown) => mockWarm(messages),
+}));
 
 const message: Message = { id: "m1", role: "assistant", content: "a graph", model: null, created_at: "t" };
 
@@ -39,4 +43,6 @@ it("keeps only a few rows mounted off screen for reuse", async () => {
   const props = mockListProps.mock.lastCall?.[0] as { maxItemsInRecyclePool?: number };
   expect(props.maxItemsInRecyclePool).toBe(CHAT_RECYCLE_POOL);
   expect(CHAT_RECYCLE_POOL).toBeLessThanOrEqual(4);
+  // The open thread decides which heavy renderers (MathJax, the figures) load ahead.
+  expect(mockWarm).toHaveBeenLastCalledWith([message]);
 });

@@ -106,6 +106,46 @@ function bodies(requestRaw: jest.Mock): Record<string, unknown>[] {
   return requestRaw.mock.calls.map((call) => JSON.parse((call[2] as RequestInit).body as string) as Record<string, unknown>);
 }
 
+describe("the read-aloud latency log", () => {
+  const build = globalThis as { __DEV__?: boolean };
+  let info: jest.SpyInstance;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    mockPlayers.length = 0;
+    mockTtsModel = "speech-tts-model";
+    info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    stopSpeaking();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    info.mockRestore();
+    delete build.__DEV__;
+  });
+
+  async function playOneClip(): Promise<void> {
+    const speaking = speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ playing: true });
+    mockPlayers[0].emit({ didJustFinish: true });
+    await speaking;
+  }
+
+  it("logs each stage in a development build", async () => {
+    build.__DEV__ = true;
+    await playOneClip();
+    const stages = info.mock.calls.filter(([tag]) => tag === "[tts-latency]").map(([, entry]) => entry.stage);
+    expect(stages).toEqual(expect.arrayContaining(["tap", "lead_request", "speech_started"]));
+  });
+
+  it("logs nothing in a release build", async () => {
+    build.__DEV__ = false;
+    await playOneClip();
+    expect(info).not.toHaveBeenCalled();
+  });
+});
+
 describe("cloud read-aloud lifetime", () => {
   beforeEach(() => {
     jest.useFakeTimers();
@@ -342,20 +382,24 @@ describe("the read-aloud player", () => {
     await expect(reading).resolves.toEqual({ ok: true });
   });
 
-  // The day's read-aloud budget ran out mid-reply: asking again gets the same 429.
+  // Too many clips this minute (`speech_rate_limited`, server modules/speech/gates.py) is a
+  // wait-a-moment refusal, never the day's budget (that one is `device_voice`, below): the
+  // reading stops at the clip, and Retry goes on from it (review of #2834: Listen again read,
+  // and billed, the whole reply). Another refusal is the same on every ask: no Retry.
   it.each([
-    [429, "limit"],
-    [403, "refused"],
-  ])("stops at a later clip the server refused (%i), asked once, with no Retry", async (status, reason) => {
+    [429, '{"detail":{"code":"speech_rate_limited"}}', { ok: false, reason: "rate_limited", resume: expect.objectContaining({ chunk: 1 }) }],
+    [429, "{}", { ok: false, reason: "rate_limited", resume: expect.objectContaining({ chunk: 1 }) }],
+    [403, "{}", { ok: false, reason: "refused" }],
+  ])("stops at a later clip the server refused (%i %s), asked once", async (status, body, outcome) => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     requestRaw
       .mockImplementationOnce(async () => ok("QUJD"))
-      .mockImplementation(async () => ({ ok: false, status, text: async () => "{}", json: async () => ({}) }));
-    const rest = `refused rest ${status}`;
+      .mockImplementation(async () => ({ ok: false, status, text: async () => body, json: async () => JSON.parse(body) }));
+    const rest = `refused rest ${status} ${outcome.reason} ${body.length}`;
     const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
     await flush();
     mockPlayers[0].emit({ didJustFinish: true });
-    await expect(reading).resolves.toEqual({ ok: false, reason });
+    await expect(reading).resolves.toEqual(outcome);
     expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(1);
   });
 
@@ -407,6 +451,26 @@ describe("the read-aloud player", () => {
     expect(speak).toHaveBeenCalledTimes(1);
     expect(speak).toHaveBeenCalledWith("lead never came|rest", expect.anything());
     expect(mockPlayers).toHaveLength(0);
+  });
+
+  // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads, and the account is
+  // read again. It fell back silently and kept asking for a voice the plan lacks.
+  it("reads in the phone's voice and asks for the account again when the plan has no natural voice", async () => {
+    const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
+    const { speak } = jest.requireMock<{ speak: jest.Mock }>("expo-speech");
+    speak.mockImplementationOnce((_text: string, options: { onDone: () => void }) => options.onDone());
+    requestRaw.mockImplementation(async () => ({
+      ok: false,
+      status: 403,
+      text: async () => JSON.stringify({ detail: { code: "not_in_plan", message: "Not in your plan" } }),
+      json: async () => ({ detail: { code: "not_in_plan", message: "Not in your plan" } }),
+    }));
+    const onPlanRefused = jest.fn();
+    const reading = readReplyAloud("m1", "lapsed plan lead|rest", "en-US", { token: "tok", preferCloud: true, onPlanRefused });
+    await flush();
+    await expect(reading).resolves.toEqual({ ok: true });
+    expect(onPlanRefused).toHaveBeenCalledTimes(1);
+    expect(speak).toHaveBeenCalledWith("lapsed plan lead|rest", expect.anything());
   });
 
   it("sends the lead's voice with every later clip, and a backup the server names", async () => {

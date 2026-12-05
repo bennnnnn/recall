@@ -2,13 +2,14 @@
  * Share in a chat's menu (the chat's ⋮ and the drawer row): a public link to the chat as it
  * is now, handed to the OS share sheet with the chat's title. The first time on this phone it
  * says what a link shows (anyone holding it reads the chat; memory, files and other chats
- * stay private), and the answer is kept. A link that could not be made says so with Retry; a
- * closed share sheet is not a failure. The chat as a PDF is Export as PDF
- * (features/chat/model/chatExport.ts).
+ * stay private), and the answer is kept. A link that could not be made says so, with Retry only
+ * when asking again can work (`shareRefusal`); a closed share sheet is not a failure. The chat
+ * as a PDF is Export as PDF (features/chat/model/chatExport.ts).
  */
 import i18n from "@/lib/i18n";
 import { api } from "@/lib/api";
 import { isGone } from "@/lib/api/gone";
+import { SHARE_RETRYABLE, shareRefusal, type ShareRefusal } from "@/features/sharing/model/shareRefusal";
 import { createFilePref } from "@/lib/storage/filePrefs";
 import { isShareCancelled } from "@/lib/share/cancelled";
 import { shareOneAtATime } from "@/lib/share/file";
@@ -48,6 +49,19 @@ async function linkSharingConfirmed(): Promise<boolean> {
   return confirmed;
 }
 
+/** Why the link was not made; a 404 reads the chat to tell a deleted chat from sharing off. */
+async function refusalOf(token: string, chatId: string, error: unknown): Promise<ShareRefusal> {
+  const refusal = shareRefusal(error);
+  if (refusal !== "check_chat") return refusal ?? SHARE_RETRYABLE;
+  try {
+    await api.getChat(token, chatId);
+    return { key: "share.link_unavailable", retry: false };
+  } catch (readError) {
+    // A chat deleted on another device has nothing to link to.
+    return isGone(readError) ? { key: "chat.gone_toast", retry: false } : SHARE_RETRYABLE;
+  }
+}
+
 export async function shareChatLink(
   token: string,
   chat: { id: string; title: string | null },
@@ -60,11 +74,10 @@ export async function shareChatLink(
     try {
       url = (await api.createShareLink(token, chat.id)).url;
     } catch (error) {
+      const refusal = await refusalOf(token, chat.id, error);
       report.settled();
       if (!report.current()) return;
-      // A chat deleted on another device has nothing to link to: no Retry.
-      if (isGone(error)) report.failed("chat.gone_toast", null);
-      else report.failed("share.link_failed", () => void attempt());
+      report.failed(refusal.key, refusal.retry ? () => void attempt() : null);
       return;
     }
     report.settled();

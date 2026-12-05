@@ -52,6 +52,13 @@ describe("a turn refused as not found", () => {
   });
 });
 
+// A regenerate refused for consent showed the server's English behind the consent screen.
+it("shows nothing for a refusal the consent screen answers", async () => {
+  const { result } = await renderHook(() => useChatErrorHandlers(false, { token: "token", chatId: "c" }));
+  await act(async () => { result.current.handleChatError("Agree to outside AI services first.", "consent_required"); });
+  expect(result.current.chatError).toBeNull();
+});
+
 it("clears the previous chat's rejection while preserving unrelated errors", async () => {
   const { result } = await renderHook(() => useChatErrorHandlers(false));
   await act(async () => { result.current.handleRejectedSendChange("send_rejected"); });
@@ -168,4 +175,64 @@ describe("the busy notice and its Stop", () => {
     await rerender({ streamActive: true, replySaving: true });
     expect(result.current.chatError).toEqual({ kind: "generic", message: "Connection lost" });
   });
+});
+
+// Live, 2026-12-04: a Pro that lapsed on another device read "resets at…" with no upgrade
+// offer; once the plan is read again the refusal speaks as Free's.
+it("words a refusal by the plan as it is now, not as it was when refused", async () => {
+  const { result, rerender } = await renderHook(({ paid }: { paid: boolean }) => useChatErrorHandlers(paid), {
+    initialProps: { paid: true },
+  });
+  await act(async () => { result.current.handleChatError("limit", "quota_exceeded"); });
+  expect(result.current.chatError).toMatchObject({ kind: "quota", message: "chat.quota_exceeded_pro", outOfMessages: true });
+  await rerender({ paid: false });
+  expect(result.current.chatError).toMatchObject({ kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true });
+});
+
+// Review of #2835: a Free picture limit read again as a paid plan's ("You've made all of today's
+// pictures") after an upgrade from it, false for a new Pro.
+it("an error that offered the upgrade goes once the plan is paid", async () => {
+  const { result, rerender } = await renderHook(({ paid }: { paid: boolean }) => useChatErrorHandlers(paid), {
+    initialProps: { paid: false },
+  });
+  await act(async () => { result.current.handleChatError("No more pictures", "image_daily_limit"); });
+  expect(result.current.chatError?.kind).toBe("quota");
+  await rerender({ paid: true });
+  expect(result.current.chatError).toBeNull();
+});
+
+// Review of #2835: chats A and B each held a refused unsent message; opening B cleared A's
+// banner and, its reason the same, B's never showed.
+it("shows the newly opened chat's refused send, whose reason is the same as the last one's", async () => {
+  const first = { reason: "send_rejected" as const } as never;
+  const second = { reason: "send_rejected" as const } as never;
+  const { result, rerender } = await renderHook(
+    ({ chatId, rejected }: { chatId: string; rejected: never }) => {
+      const errors = useChatErrorHandlers(false, { token: "t", chatId });
+      useChatStreamLifecycle({
+        streamActive: false, replySaving: false, dismissChatError: errors.dismissChatError,
+        dismissBusyNotice: errors.dismissBusyNotice, rejected, onRejectedSendChange: errors.handleRejectedSendChange,
+      });
+      return errors;
+    },
+    { initialProps: { chatId: "a", rejected: first } },
+  );
+  expect(result.current.chatError?.kind).toBe("send_rejected");
+  await rerender({ chatId: "b", rejected: second });
+  expect(result.current.chatError?.kind).toBe("send_rejected");
+});
+
+// Review 2026-12-04: an error left up followed the user into another chat, where its
+// Regenerate redid that chat's last answer.
+it("an error goes when another chat opens", async () => {
+  const { result, rerender } = await renderHook(
+    ({ chatId }: { chatId: string }) => useChatErrorHandlers(false, { token: "t", chatId }),
+    { initialProps: { chatId: "a" } },
+  );
+  await act(async () => { result.current.handleChatError("Connection lost"); });
+  expect(result.current.chatError).not.toBeNull();
+  await rerender({ chatId: "a" });
+  expect(result.current.chatError).not.toBeNull();
+  await rerender({ chatId: "b" });
+  expect(result.current.chatError).toBeNull();
 });

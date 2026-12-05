@@ -19,7 +19,7 @@ from app.core.config import Settings
 from app.models.orm import Chat, User
 from app.modules.chat.prompt import prompt_memory
 from app.modules.chat.prompt.prompt_builder import _context_plan, build_prompt_messages
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt_constants import BROAD_SELF_ANSWER_HINT, PROFILE_FACT_HINT
 from app.modules.memory.chat_command import ChatMemoryDone
 from app.modules.memory.switch import memory_switch_on
@@ -153,7 +153,7 @@ async def _system_prompt(
     chat = Chat(id=uuid4(), user_id=user.id, title=None)
 
     async def blocks(*_args, **_kwargs):
-        return _PromptContextBlocks(
+        return PromptContextBlocks(
             memory_block=block,
             todos_section=None,
             recent_all=recent or [],
@@ -317,7 +317,7 @@ async def test_remember_while_saving_is_paused_says_so(spend: str, paused: bool)
     redis.set = AsyncMock(return_value=True)
 
     async def blocks(*_args, **_kwargs):
-        return _PromptContextBlocks("", None, [], "", chat)
+        return PromptContextBlocks("", None, [], "", chat)
 
     with (
         patch("app.modules.chat.prompt.prompt_builder._load_context_blocks", blocks),

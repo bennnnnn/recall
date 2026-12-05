@@ -11,6 +11,7 @@ import {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
+import { useLatestRef } from "@/lib/latestRef";
 import { Radius } from "@/lib/theme/radius";
 import { shadowRaised } from "@/lib/theme/shadow";
 import { Space } from "@/lib/theme/space";
@@ -73,10 +74,7 @@ export function Slider({
   const usableWidth = useSharedValue(usable);
   const dragging = useRef(false);
   // The gesture is built once; its callbacks read the newest props from here.
-  const latest = useRef({ value, min, max, step, onChange });
-  useEffect(() => {
-    latest.current = { value, min, max, step, onChange };
-  });
+  const latest = useLatestRef({ value, min, max, step, onChange });
 
   useEffect(() => {
     usableWidth.value = usable;
@@ -87,7 +85,7 @@ export function Slider({
     dragging.current = true;
     const next = sliderValueAt(fraction, current.min, current.max, current.step);
     if (next !== current.value) current.onChange(next);
-  }, []);
+  }, [latest]);
 
   const release = useCallback(() => {
     dragging.current = false;
@@ -102,7 +100,7 @@ export function Slider({
   const jump = useCallback((next: number) => {
     const current = latest.current;
     if (next !== current.value) current.onChange(next);
-  }, []);
+  }, [latest]);
 
   /* eslint-disable react-hooks/refs -- the gesture callbacks read refs on touch, not in render */
   const gesture = useMemo(() => {

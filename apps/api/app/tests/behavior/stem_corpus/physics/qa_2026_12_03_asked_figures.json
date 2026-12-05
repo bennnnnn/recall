@@ -1,20 +1,24 @@
 [
   {
-    "id": "qa1203-fig-series-circuit",
-    "area": "qa_2026_12_03",
-    "prompt": "draw the circuit: a 6 V battery with a 2 Ω and a 4 Ω resistor in series. Find the current and the voltage across each resistor.",
-    "expect": "explain",
-    "visual": "circuit",
-    "figure": {"physics": [{"kind": "circuit", "arrangement": "series", "supply": "6 V", "resistors": ["2 Ω", "4 Ω"]}]},
-    "note": "STEM round p-b#14: asks two things the readers do not read together, so no reading and no circuit ('I couldn't draw this diagram'). Read as its statement with the current asked: 6 V / (2 + 4) Ω = 1 A, 2 V and 4 V."
-  },
-  {
     "id": "qa1203-fig-mixed-circuit",
     "area": "qa_2026_12_03",
     "prompt": "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? (b) What is the current from the battery? (c) What is the current through the 3 Ω resistor?",
     "expect": "explain",
     "visual": "circuit",
-    "figure": {"physics": [{"kind": "circuit", "arrangement": "series_parallel", "supply": "12 V", "resistors": ["6 Ω", "3 Ω", "4 Ω"]}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "circuit",
+          "arrangement": "series_parallel",
+          "supply": "12 V",
+          "resistors": [
+            "6 Ω",
+            "3 Ω",
+            "4 Ω"
+          ]
+        }
+      ]
+    },
     "note": "p-b#4: a pair in parallel (6·3/9 = 2 Ω) in series with 4 Ω: 6 Ω, 2 A, 4 V / 3 Ω = 1.33 A. The block had only series or parallel."
   },
   {
@@ -24,10 +28,29 @@
     "expect": "explain",
     "visual": "circuit",
     "history": [
-      ["user", "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? (b) What is the current from the battery? (c) What is the current through the 3 Ω resistor?"],
-      ["assistant", "**Answer (a)** 6 Ω\n\n**Answer (b)** 2 A\n\n**Answer (c)** 1.33 A"]
+      [
+        "user",
+        "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? (b) What is the current from the battery? (c) What is the current through the 3 Ω resistor?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 6 Ω\n\n**Answer (b)** 2 A\n\n**Answer (c)** 1.33 A"
+      ]
     ],
-    "figure": {"physics": [{"kind": "circuit", "arrangement": "series_parallel", "supply": "12 V", "resistors": ["4 Ω", "6 Ω", "3 Ω"]}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "circuit",
+          "arrangement": "series_parallel",
+          "supply": "12 V",
+          "resistors": [
+            "4 Ω",
+            "6 Ω",
+            "3 Ω"
+          ]
+        }
+      ]
+    },
     "note": "p-b#5."
   },
   {
@@ -37,10 +60,25 @@
     "expect": "explain",
     "visual": "rays",
     "history": [
-      ["user", "A converging lens has a focal length of 10 cm. A 4 cm tall object is placed 30 cm from it. (a) Where is the image? (b) What is the magnification? (c) How tall is the image?"],
-      ["assistant", "**Answer (a)** 15 cm\n\n**Answer (b)** −0.50\n\n**Answer (c)** −2 cm"]
+      [
+        "user",
+        "A converging lens has a focal length of 10 cm. A 4 cm tall object is placed 30 cm from it. (a) Where is the image? (b) What is the magnification? (c) How tall is the image?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 15 cm\n\n**Answer (b)** −0.50\n\n**Answer (c)** −2 cm"
+      ]
     ],
-    "figure": {"physics": [{"kind": "lens", "focal_length": "10 cm", "object_distance": "30 cm", "object_height": "4 cm"}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "lens",
+          "focal_length": "10 cm",
+          "object_distance": "30 cm",
+          "object_height": "4 cm"
+        }
+      ]
+    },
     "note": "p-b#35: the problem reads as its image's height, which the lens scene did not take. 1/v = 1/10 − 1/30: v = 15 cm."
   },
   {
@@ -50,10 +88,24 @@
     "expect": "explain",
     "visual": "rays",
     "history": [
-      ["user", "An object is placed 25 cm in front of a concave mirror of focal length 15 cm. (a) Find the image distance. (b) Find the magnification. (c) Is the image real or virtual, upright or inverted?"],
-      ["assistant", "**Answer (a)** 37.50 cm\n\n**Answer (b)** −1.50\n\n**Answer (c)** real and inverted"]
+      [
+        "user",
+        "An object is placed 25 cm in front of a concave mirror of focal length 15 cm. (a) Find the image distance. (b) Find the magnification. (c) Is the image real or virtual, upright or inverted?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 37.50 cm\n\n**Answer (b)** −1.50\n\n**Answer (c)** real and inverted"
+      ]
     ],
-    "figure": {"physics": [{"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "concave_mirror",
+          "focal_length": "15 cm",
+          "object_distance": "25 cm"
+        }
+      ]
+    },
     "note": "p-b#16: no scene for a concave mirror with values. 1/v = 1/15 − 1/25: v = 37.5 cm, real."
   },
   {
@@ -61,7 +113,10 @@
     "area": "qa_2026_12_03",
     "prompt": "Show the ray diagram for an object 8 cm from a converging lens of focal length 12 cm, and find where the image is.",
     "expect": "answer",
-    "answer": [24, "cm"],
+    "answer": [
+      24,
+      "cm"
+    ],
     "visual": "rays",
     "note": "p-b#23: an object inside F: 1/v = 1/12 − 1/8 = −1/24, a virtual image 24 cm from the lens on the object's side. Only real images were drawn."
   },
@@ -70,7 +125,10 @@
     "area": "qa_2026_12_03",
     "prompt": "An object is placed 10 cm in front of a concave mirror of focal length 15 cm. Find the image distance.",
     "expect": "answer",
-    "answer": [30, "cm"],
+    "answer": [
+      30,
+      "cm"
+    ],
     "visual": "rays",
     "note": "1/v = 1/15 − 1/10 = −1/30: a virtual image 30 cm behind the mirror, drawn with its rays traced back."
   },
@@ -80,12 +138,35 @@
     "prompt": "no i meant a new ball, 25 m/s at 60 degrees. range and max height pls, and draw it",
     "expect": "explain",
     "history": [
-      ["user", "A stone is thrown horizontally at 12 m/s from the top of a 30 m cliff. How long is it in the air, how far from the base does it land, and how fast is it going when it lands?"],
-      ["assistant", "**Answer (a)** 2.47 s\n\n**Answer (b)** 29.68 m\n\n**Answer (c)** 26.94 m/s"],
-      ["user", "Show me the path of a ball launched at 25 m/s at 60° above level ground — draw it and give the range and max height."],
-      ["assistant", "The stone leaves the cliff top moving horizontally at 12 m/s."]
+      [
+        "user",
+        "A stone is thrown horizontally at 12 m/s from the top of a 30 m cliff. How long is it in the air, how far from the base does it land, and how fast is it going when it lands?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 2.47 s\n\n**Answer (b)** 29.68 m\n\n**Answer (c)** 26.94 m/s"
+      ],
+      [
+        "user",
+        "Show me the path of a ball launched at 25 m/s at 60° above level ground — draw it and give the range and max height."
+      ],
+      [
+        "assistant",
+        "The stone leaves the cliff top moving horizontally at 12 m/s."
+      ]
     ],
-    "figure": {"physics": [{"kind": "scene", "scene": "projectile", "values": {"speed": "25 m/s", "angle": "60°"}}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "scene",
+          "scene": "projectile",
+          "values": {
+            "speed": "25 m/s",
+            "angle": "60°"
+          }
+        }
+      ]
+    },
     "note": "p-a#13: the earlier messages hold the cliff's 12 m/s and 30 m. An earlier problem is never left out of the picture (it may hold a condition the later lines leave unsaid, review of #2782), so this draws nothing: a refusal, never a wrong picture. R = 25² sin 120°/9.81 = 55.18 m, H = 23.89 m."
   },
   {
@@ -94,26 +175,32 @@
     "prompt": "can you animate it though? the pendulum",
     "expect": "explain",
     "history": [
-      ["user", "for the exercise i got 0.314 s, option b. but it says the check step is wrong?? confused"],
-      ["assistant", "Not quite."],
-      ["user", "Show me a pendulum swinging: 0.8 m long, released from 10°. What's its period and its maximum speed?"],
-      ["assistant", "**Answer** T = 1.79 s, v = 0.49 m/s"]
+      [
+        "user",
+        "for the exercise i got 0.314 s, option b. but it says the check step is wrong?? confused"
+      ],
+      [
+        "assistant",
+        "Not quite."
+      ],
+      [
+        "user",
+        "Show me a pendulum swinging: 0.8 m long, released from 10°. What's its period and its maximum speed?"
+      ],
+      [
+        "assistant",
+        "**Answer** T = 1.79 s, v = 0.49 m/s"
+      ]
     ],
-    "figure": {"physics": [{"kind": "pendulum", "length": "0.8 m"}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "pendulum",
+          "length": "0.8 m"
+        }
+      ]
+    },
     "note": "p-a#80: the quiz's 0.314 s beside the pendulum draws nothing: no earlier line is left out of the picture, as any may set the problem's world (review of #2782; the owner accepted the loss). T = 2π√(0.8/9.81) = 1.79 s."
-  },
-  {
-    "id": "qa1203-fig-floating-ship",
-    "area": "qa_2026_12_03",
-    "prompt": "can you draw the forces on the floating ship",
-    "expect": "explain",
-    "visual": "free_body",
-    "history": [
-      ["user", "Why does a steel ship float when a steel bolt sinks?"],
-      ["assistant", "A steel ship floats because its hollow shape lets it displace enough water to support its weight."]
-    ],
-    "figure": {"physics": [{"kind": "forces", "body": "ship", "forces": ["weight", "upthrust"]}]},
-    "note": "p-a#96: weight down, upthrust up, equal: no force word named the water's push."
   },
   {
     "id": "qa1203-fig-third-harmonic",
@@ -122,11 +209,31 @@
     "expect": "explain",
     "visual": "wave",
     "history": [
-      ["user", "A guitar string 1.2 m long is fixed at both ends and the wave speed on it is 180 m/s. (a) What is the fundamental frequency? (b) What is the frequency of the third harmonic? (c) What is the wavelength of the third harmonic?"],
-      ["assistant", "**Answer (a)** 75 Hz\n\n**Answer (b)** 225 Hz\n\n**Answer (c)** 0.80 m"]
+      [
+        "user",
+        "A guitar string 1.2 m long is fixed at both ends and the wave speed on it is 180 m/s. (a) What is the fundamental frequency? (b) What is the frequency of the third harmonic? (c) What is the wavelength of the third harmonic?"
+      ],
+      [
+        "assistant",
+        "**Answer (a)** 75 Hz\n\n**Answer (b)** 225 Hz\n\n**Answer (c)** 0.80 m"
+      ]
     ],
-    "figure": {"physics": [{"kind": "standing_wave", "holder": "string", "length": "1.2 m", "harmonics": [3]}]},
-    "picture": ["L = 1.2 m", "= 0.80 m"],
+    "figure": {
+      "physics": [
+        {
+          "kind": "standing_wave",
+          "holder": "string",
+          "length": "1.2 m",
+          "harmonics": [
+            3
+          ]
+        }
+      ]
+    },
+    "picture": [
+      "L = 1.2 m",
+      "= 0.80 m"
+    ],
     "note": "p-b#13: λ₃ = 2L/3 = 0.80 m, three loops, four nodes."
   },
   {
@@ -136,10 +243,28 @@
     "expect": "explain",
     "visual": "wave",
     "history": [
-      ["user", "Why can a guitar string only form standing waves at certain frequencies?"],
-      ["assistant", "A guitar string is fixed at both ends, so its ends must be nodes."]
+      [
+        "user",
+        "Why can a guitar string only form standing waves at certain frequencies?"
+      ],
+      [
+        "assistant",
+        "A guitar string is fixed at both ends, so its ends must be nodes."
+      ]
     ],
-    "figure": {"physics": [{"kind": "standing_wave", "holder": "string", "harmonics": [1, 2, 3]}]},
+    "figure": {
+      "physics": [
+        {
+          "kind": "standing_wave",
+          "holder": "string",
+          "harmonics": [
+            1,
+            2,
+            3
+          ]
+        }
+      ]
+    },
     "note": "p-b#53: no values, so the harmonics on a typical string, titled an illustration."
   }
 ]

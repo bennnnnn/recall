@@ -19,6 +19,7 @@ from app.main import app
 # GET path -> why its rows are not a Page.
 _NOT_PAGED = {
     "/admin/dlq": "an operator's look at failed jobs, newest first up to `count`",
+    "/attachments/status": "the statuses of the files a chat page names, at most 50 ids",
     "/auth/sessions": "the user's signed-in devices",
     "/chats": "the drawer's groups by recency; `next_cursor` pages the dated chats",
     "/chats/{chat_id}/messages": "a window around one message, read older and newer by id",

@@ -20,11 +20,14 @@ function normalizeMessagePage(data: MessagePage | Message[]): MessagePage {
   return data;
 }
 
-/** The newest page, or the page `before` or `after` a message, or the window `around` one. */
+/**
+ * The newest page, or the page `before` or `after` a message, or the window `around` one. A read
+ * tied to a view carries its `signal`: a chat left before its page landed stops its read.
+ */
 async function listMessages(
   token: string,
   chatId: string,
-  opts?: { limit?: number; before?: string; after?: string; around?: string },
+  opts?: { limit?: number; before?: string; after?: string; around?: string; signal?: AbortSignal },
 ): Promise<MessagePage> {
   const params = new URLSearchParams();
   if (opts?.limit != null) params.set("limit", String(opts.limit));
@@ -35,9 +38,10 @@ async function listMessages(
   const messages = apiPath`/chats/${chatId}/messages`;
   const path = qs ? `${messages}?${qs}` : messages;
   // The newest page is read again on every visit; another, seldom.
+  const init = opts?.signal ? { signal: opts.signal } : undefined;
   const data = opts?.before || opts?.after || opts?.around
-    ? await request<MessagePage | Message[]>(path, token)
-    : await requestRevalidated<MessagePage | Message[]>(path, token);
+    ? await request<MessagePage | Message[]>(path, token, init)
+    : await requestRevalidated<MessagePage | Message[]>(path, token, init);
   return normalizeMessagePage(data);
 }
 
@@ -90,9 +94,14 @@ export const chatsApi = {
       method: "POST",
       body: JSON.stringify({ model }),
     }),
-  /** `waitForTitle`: a new chat's title, which the server waits a few seconds for (one read, no poll). */
-  getChat: (token: string, chatId: string, opts?: { waitForTitle?: boolean }) =>
-    request<Chat>(withQuery(apiPath`/chats/${chatId}`, { wait_for_title: opts?.waitForTitle || undefined }), token),
+  /** `waitForTitle`: a new chat's title, which the server waits a few seconds for (one read, no poll).
+   * `signal`: the view the read is for, which stops it when it moves on. */
+  getChat: (token: string, chatId: string, opts?: { waitForTitle?: boolean; signal?: AbortSignal }) =>
+    request<Chat>(
+      withQuery(apiPath`/chats/${chatId}`, { wait_for_title: opts?.waitForTitle || undefined }),
+      token,
+      opts?.signal ? { signal: opts.signal } : undefined,
+    ),
   renameChat: (token: string, chatId: string, title: string) =>
     request<Chat>(apiPath`/chats/${chatId}`, token, {
       method: "PATCH",

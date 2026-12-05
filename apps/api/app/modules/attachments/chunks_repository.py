@@ -47,6 +47,27 @@ async def has_chunks_for_attachment(
     return result.scalar_one_or_none() is not None
 
 
+async def attachments_with_chunks(
+    session: AsyncSession,
+    user_id: UUID,
+    attachment_ids: list[UUID],
+) -> set[UUID]:
+    """Which of ``attachment_ids`` have a chunk with a retrieval embedding: one query for a
+    page of files (``has_chunks_for_attachment`` asks of one)."""
+    if not attachment_ids:
+        return set()
+    result = await session.execute(
+        select(AttachmentChunk.attachment_id)
+        .where(
+            AttachmentChunk.user_id == user_id,
+            AttachmentChunk.attachment_id.in_(attachment_ids),
+            AttachmentChunk.embedding.isnot(None),
+        )
+        .distinct()
+    )
+    return {row for row in result.scalars().all() if row is not None}
+
+
 async def replace_chunks(
     session: AsyncSession,
     *,

@@ -1,9 +1,11 @@
-"""Weak ETags for the lists the phone reads again (code-health audit NET-16).
+"""Weak ETags for the reads the phone makes again (code-health audit NET-16).
 
 The phone downloaded its whole to-do list, chat list and the open chat's newest
 messages on every return to the app, whether or not anything had changed. Such a
 reply now carries a weak ETag, a hash of its body; a request that sends it back in
-``If-None-Match`` is answered ``304 Not Modified``, with no body.
+``If-None-Match`` is answered ``304 Not Modified``, with no body. The profile
+(``GET /auth/me``, read on each return and Settings page) is answered the same way
+(network audit 2026-12-05).
 """
 
 from __future__ import annotations

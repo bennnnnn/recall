@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
 import { useTranslation } from "react-i18next";
 
 import { UpgradeSheet } from "@/features/billing/components/UpgradeSheet";
@@ -10,6 +11,9 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { buildModelPreferences, useModels } from "@/hooks/useModels";
+import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
+import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { planNameKey } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
@@ -38,10 +42,33 @@ type DraftPrefs = {
   models: Set<string>;
 };
 
+/**
+ * No catalog of this account's yet (a fresh install, after a sign-out; its read out, failed or
+ * empty): the fallback's one model would save in place of the plan's models, so no switch moves.
+ */
+function awaitingCatalog(models: readonly unknown[]): boolean {
+  return models === MODEL_CATALOG_FALLBACK;
+}
+
+/**
+ * The live catalog is read here, the one screen that shows it (the disk copy paints until then):
+ * on focus, and on a return while it shows, for its availability and degraded notes.
+ */
+function useCatalogRead(refreshIfStale: () => void): void {
+  // No catalog yet because the phone was offline: the API answering again reads it.
+  useReconnectRefresh(refreshIfStale);
+  useFocusEffect(useCallback(() => {
+    refreshIfStale();
+    return onAppStateChange((_state, returned) => {
+      if (returned) refreshIfStale();
+    });
+  }, [refreshIfStale]));
+}
+
 export default function ModelsSettingsScreen() {
   const { user, updateUser } = useAuth();
   const { t } = useTranslation();
-  const { models, isPaid, autoEnabled, modelEnabledSet } = useModels();
+  const { models, isPaid, autoEnabled, modelEnabledSet, refreshIfStale } = useModels();
   const [upgradeVisible, setUpgradeVisible] = useState(false);
   const [draft, setDraft] = useState<DraftPrefs | null>(null);
   const feedback = useActionFeedbackOptional();
@@ -50,6 +77,9 @@ export default function ModelsSettingsScreen() {
   const effectiveModels = draft?.models ?? modelEnabledSet;
   // Something must answer: Auto, or at least one model.
   const autoLocked = effectiveAuto && effectiveModels.size === 0;
+  const catalogPending = awaitingCatalog(models);
+
+  useCatalogRead(refreshIfStale);
 
   useEffect(() => {
     if (!draft) return;
@@ -98,9 +128,9 @@ export default function ModelsSettingsScreen() {
           <SettingsSwitchRow
             title={t("settings.model_auto")}
             // A switch that cannot move says why, not only by looking pale.
-            subtitle={t(autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
+            subtitle={t(catalogPending ? "common.loading" : autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
             value={effectiveAuto}
-            disabled={autoLocked}
+            disabled={autoLocked || catalogPending}
             onValueChange={toggleAuto}
           />
         </SettingsGroup>
@@ -119,7 +149,7 @@ export default function ModelsSettingsScreen() {
                 title={option.label}
                 subtitle={modelRowNote(t, { proLocked, isLastModel, degraded: option.healthy === false })}
                 value={enabled}
-                disabled={switchDisabled}
+                disabled={switchDisabled || catalogPending}
                 onValueChange={(value) => toggleModel(option.id, value)}
               />
             );

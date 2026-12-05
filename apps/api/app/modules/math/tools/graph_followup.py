@@ -2,7 +2,7 @@
 
 ``resolve_graph_followup`` rewrites "plot it" from the prior user messages: the one a
 model read as "it" (``chat.decision.referent_read``) when the turn has that read, else each one
-back to the first plottable; the public surface stays ``app.modules.math.tools.extract``.
+back to the first plottable.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import re
 from typing import TYPE_CHECKING
 
 from app.modules.math.solve.declines import sympy_decline
+from app.modules.math.tools.extract import extract_math_intent
 from app.modules.math.tools.extractors.geometry_request import FIGURE_KINDS
 from app.modules.turn_reading.see_request import see_request_object
 
@@ -125,8 +126,6 @@ def _bare_function_of_x(text: str) -> str | None:
 def drawing_of(text: str) -> str | None:
     """What "draw it" draws of ``text``: ``graph <curve>``, or the shape the geometry solver
     builds from it ("Triangle are with sides 5, 4, 3"), whose figure is the reply."""
-    from app.modules.math.tools.extract import extract_math_intent
-
     intent = extract_math_intent(text)
     if intent is not None and intent.kind in FIGURE_KINDS:
         return text
@@ -189,8 +188,6 @@ def resolve_graph_followup(text: str, prior_user_messages: list[str] | None) -> 
     """
     if not is_graph_followup(text):
         return text, False
-    from app.modules.math.tools.extract import extract_math_intent
-
     for prior in reversed(prior_user_messages or []):
         drawn = _graph_of(prior, extract_math_intent(prior))
         if drawn:

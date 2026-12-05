@@ -677,3 +677,52 @@ def test_a_gas_law_s_checked_card_is_never_padded_nor_a_celsius_reading_rounded(
     assert format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block))).endswith(
         _card(shown, "true")
     )
+
+
+@pytest.mark.parametrize(
+    ("card", "figures", "shown"),
+    [
+        # The rule writes only an exact value bare: 2.0 L at 300 K to 450 K is 3.0 L.
+        ("3\\,\\mathrm{L}", 2, "3.0\\,\\mathrm{L}"),
+        ("12\\,\\mathrm{L}", 3, "12.0\\,\\mathrm{L}"),
+        # Already as many figures as the data: as written.
+        ("300\\,\\mathrm{K}", 2, "300\\,\\mathrm{K}"),
+    ],
+)
+def test_a_gas_law_s_exact_whole_card_shows_the_data_s_figures(
+    card: str, figures: int, shown: str
+) -> None:
+    from typing import cast
+
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.services.solving import VerifiedPhysicsBlock
+
+    block = VerifiedPhysicsBlock(
+        text="", subject="physics", data_figures=figures, figures_graded=True
+    )
+    reply = "$V_2 = 3\\,\\mathrm{L}$\n\n**Answer**\n\n" + _card(card, "true")
+    assert format_card_numbers(cast(FinalizeState, _state(reply, "A gas ...", block))).endswith(
+        _card(shown, "true")
+    )
+
+
+def test_a_real_charles_law_solve_shows_3_0_litres() -> None:
+    """Live QA, 2026-12-05: "2.0 L at 300 K ... at 450 K" showed 3 L, the data's ".0" lost."""
+    from typing import cast
+
+    from app.core.config import get_settings
+    from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.modules.chat.worked.card_numbers import format_card_numbers
+    from app.modules.physics.prompt import solve_physics_request
+
+    question = (
+        "A gas occupies 2.0 L at 300 K. What volume does it occupy at 450 K at constant pressure?"
+    )
+    outcome, block = solve_physics_request(question, get_settings(), True)
+    assert outcome == "verified" and block is not None and block.graded_figures == 2
+    reply = "$V_2 = 0.003\\,\\mathrm{m^3} = 3\\,\\mathrm{L}$\n\n**Answer**\n\n" + _card(
+        block.display_answer or "", "true"
+    )
+    shown = format_card_numbers(cast(FinalizeState, _state(reply, question, block)))
+    assert shown.endswith(_card("3.0\\,\\mathrm{L}", "true"))

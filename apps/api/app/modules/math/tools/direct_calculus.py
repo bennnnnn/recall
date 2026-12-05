@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from functools import partial
 
 from app.modules.math.function_names import MATH_FUNCTION_NAMES
 from app.modules.math.match import calc_op
@@ -131,73 +133,26 @@ def _limit_request(request: str, actual: MathIntent) -> bool:
     )
 
 
-def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | None:
-    """None is another family; False blocks partial asks from generic fallback.
-
-    The complete expression and every operation parameter must agree with the
-    existing extractor. Domains, evaluation points, and extra asks cannot be
-    dropped through its trailing-clause cleanup.
-    """
-    if len(text) > 1000:
-        return False
-    request = " ".join(text.split()).replace("\u2212", "-")
-    lower = request.lower()
-    recognized = calc_op(request) in {
-        "differentiate",
-        "derivative",
-        "integrate",
-        "integral",
-        "partial",
-        "taylor",
-    }
-    recognized = recognized or any(
-        word in lower.split() for word in ("limit", "sum", "series", "maclaurin")
-    )
-    recognized = recognized or bool(re.search(r"\bd\^?\d+[a-zA-Z]/d[a-zA-Z]\^?\d+\b", request))
-    if not recognized:
-        return None
-    # The extractor already distinguishes the calculation from a trailing
-    # presentation request ("Show the substitution", "State the domain").
-    # Apply the same boundary to the strict whole-query guard. Without this,
-    # a complete verified worked solution was discarded solely because the
-    # learner explicitly asked to see its working.
-    request = _split_response_instruction_sentence(request).rstrip(".?").rstrip()
-    if request.lower().startswith("please "):
-        request = request[7:]
-    for prefix in (
-        "find ",
-        "calculate ",
-        "compute ",
-        "evaluate ",
-        "determine ",
-        "what is ",
-        "what's ",
-    ):
-        if request.lower().startswith(prefix):
-            request = request[len(prefix) :]
-            break
-    if request.lower().startswith("the "):
-        request = request[4:]
-    actual = extract_math_intent(text)
-    if actual is None:
-        # The math extractor declined the complete request, so the direct
-        # renderer must not reinterpret only a calculus-looking fragment.
-        return False
-    if actual.operation == "dsolve":
-        return None
-    lower = request.lower()
+def _unicode_integral_request(request: str, actual: MathIntent) -> bool | None:
+    """``∫[a,b] f dx``: the bounds, integrand and variable all agree with the extractor."""
     unicode_integral = _UNICODE_INTEGRAL.fullmatch(request)
-    if unicode_integral:
-        low, high, expr, explicit_variable = unicode_integral.groups()
-        variable = explicit_variable or _variable(expr, None)
-        return bool(
-            actual.kind == "calculus"
-            and actual.operation == "integrate"
-            and _matches_expression(actual, expr)
-            and actual.variable == variable
-            and _point(actual.integral_lower) == _point(low)
-            and _point(actual.integral_upper) == _point(high)
-        )
+    if not unicode_integral:
+        return None
+    low, high, expr, explicit_variable = unicode_integral.groups()
+    variable = explicit_variable or _variable(expr, None)
+    return bool(
+        actual.kind == "calculus"
+        and actual.operation == "integrate"
+        and _matches_expression(actual, expr)
+        and actual.variable == variable
+        and _point(actual.integral_lower) == _point(low)
+        and _point(actual.integral_upper) == _point(high)
+    )
+
+
+def _derivative_request(request: str, actual: MathIntent) -> bool | None:
+    """``derivative of f``, ``second derivative of y = f wrt x`` or ``... at x = a``."""
+    lower = request.lower()
     for prefix, order in _ORDERS.items():
         if not lower.startswith(prefix):
             continue
@@ -226,26 +181,42 @@ def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | N
                 )
             )
         )
-    if lower.startswith("partial derivative of "):
-        match = _WRT.fullmatch(request[len("partial derivative of ") :])
-        return bool(
-            match
-            and actual.kind == "calculus"
-            and actual.operation == "partial"
-            and actual.variable == match[2]
-            and _matches_expression(actual, match[1])
-        )
+    return None
+
+
+def _partial_request(request: str, actual: MathIntent) -> bool | None:
+    """``partial derivative of f with respect to x``."""
+    if not request.lower().startswith("partial derivative of "):
+        return None
+    match = _WRT.fullmatch(request[len("partial derivative of ") :])
+    return bool(
+        match
+        and actual.kind == "calculus"
+        and actual.operation == "partial"
+        and actual.variable == match[2]
+        and _matches_expression(actual, match[1])
+    )
+
+
+def _leibniz_request(request: str, actual: MathIntent) -> bool | None:
+    """``d^2y/dx^2 if y = f``: the same order on top and below."""
     leibniz = _LEIBNIZ_DERIVATIVE.fullmatch(request)
-    if leibniz:
-        order = int(leibniz[1])
-        return bool(
-            order == int(leibniz[4])
-            and actual.kind == "calculus"
-            and actual.operation == "differentiate"
-            and actual.derivative_order == order
-            and actual.variable == leibniz[3]
-            and _matches_expression(actual, leibniz[5])
-        )
+    if not leibniz:
+        return None
+    order = int(leibniz[1])
+    return bool(
+        order == int(leibniz[4])
+        and actual.kind == "calculus"
+        and actual.operation == "differentiate"
+        and actual.derivative_order == order
+        and actual.variable == leibniz[3]
+        and _matches_expression(actual, leibniz[5])
+    )
+
+
+def _integral_request(request: str, actual: MathIntent, *, answer: str | None) -> bool | None:
+    """``integrate f``, ``(in)definite integral of f from a to b dx``, read whole."""
+    lower = request.lower()
     for prefix in (
         "integrate ",
         "integral of ",
@@ -289,23 +260,39 @@ def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | N
                 else _point(actual.integral_upper) == _point(high)
             )
         )
+    return None
+
+
+def _bounds_first_integral_request(request: str, actual: MathIntent) -> bool | None:
+    """``integral from a to b of f dx``: the bounds named before the integrand."""
     bounds_first = _INTEGRAL_BOUNDS_FIRST.fullmatch(request)
-    if bounds_first:
-        low, high, expr = bounds_first[1], bounds_first[2], bounds_first[3]
-        differential = re.fullmatch(r"(.+) d\s*([a-zA-Z])", expr)
-        variable = None
-        if differential:
-            expr, variable = differential[1], differential[2]
-        return bool(
-            actual.kind == "calculus"
-            and actual.operation == "integrate"
-            and _matches_expression(actual, expr)
-            and actual.variable == _variable(expr, variable)
-            and _point(actual.integral_lower) == _point(low)
-            and _point(actual.integral_upper) == _point(high)
-        )
-    if lower.startswith(("limit of ", "limit as ")):
-        return _limit_request(request, actual)
+    if not bounds_first:
+        return None
+    low, high, expr = bounds_first[1], bounds_first[2], bounds_first[3]
+    differential = re.fullmatch(r"(.+) d\s*([a-zA-Z])", expr)
+    variable = None
+    if differential:
+        expr, variable = differential[1], differential[2]
+    return bool(
+        actual.kind == "calculus"
+        and actual.operation == "integrate"
+        and _matches_expression(actual, expr)
+        and actual.variable == _variable(expr, variable)
+        and _point(actual.integral_lower) == _point(low)
+        and _point(actual.integral_upper) == _point(high)
+    )
+
+
+def _limit_shaped_request(request: str, actual: MathIntent) -> bool | None:
+    """A request that opens ``limit of`` or ``limit as``."""
+    if not request.lower().startswith(("limit of ", "limit as ")):
+        return None
+    return _limit_request(request, actual)
+
+
+def _sum_request(request: str, actual: MathIntent, *, answer: str | None) -> bool | None:
+    """``sum of f from n = a to b``: a series with its index and both ends."""
+    lower = request.lower()
     for prefix in ("sum of ", "sum "):
         if not lower.startswith(prefix):
             continue
@@ -322,6 +309,12 @@ def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | N
             and _point(actual.series_start) == _point(match[3])
             and _point(actual.series_end) == _point(match[4])
         )
+    return None
+
+
+def _series_request(request: str, actual: MathIntent) -> bool | None:
+    """``taylor series of f at a order n`` or ``maclaurin series of f order n``."""
+    lower = request.lower()
     for prefix, pattern in (("taylor series of ", _TAYLOR), ("maclaurin series of ", _MACLAURIN)):
         if not lower.startswith(prefix):
             continue
@@ -339,4 +332,86 @@ def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | N
             and _point(actual.limit_point) == _point(center)
             and actual.taylor_n == int(taylor_order)
         )
+    return None
+
+
+def _names_calculus(request: str) -> bool:
+    """Whether the request names a calculus operation at all."""
+    lower = request.lower()
+    recognized = calc_op(request) in {
+        "differentiate",
+        "derivative",
+        "integrate",
+        "integral",
+        "partial",
+        "taylor",
+    }
+    recognized = recognized or any(
+        word in lower.split() for word in ("limit", "sum", "series", "maclaurin")
+    )
+    return recognized or bool(re.search(r"\bd\^?\d+[a-zA-Z]/d[a-zA-Z]\^?\d+\b", request))
+
+
+def _calculation_text(request: str) -> str:
+    """The calculation alone: no trailing presentation ask, no "please", "find the"."""
+    # The extractor already distinguishes the calculation from a trailing
+    # presentation request ("Show the substitution", "State the domain").
+    # Apply the same boundary to the strict whole-query guard. Without this,
+    # a complete verified worked solution was discarded solely because the
+    # learner explicitly asked to see its working.
+    request = _split_response_instruction_sentence(request).rstrip(".?").rstrip()
+    if request.lower().startswith("please "):
+        request = request[7:]
+    for prefix in (
+        "find ",
+        "calculate ",
+        "compute ",
+        "evaluate ",
+        "determine ",
+        "what is ",
+        "what's ",
+    ):
+        if request.lower().startswith(prefix):
+            request = request[len(prefix) :]
+            break
+    if request.lower().startswith("the "):
+        request = request[4:]
+    return request
+
+
+def calculus_direct_request(text: str, *, answer: str | None = None) -> bool | None:
+    """None is another family; False blocks partial asks from generic fallback.
+
+    The complete expression and every operation parameter must agree with the
+    existing extractor. Domains, evaluation points, and extra asks cannot be
+    dropped through its trailing-clause cleanup.
+    """
+    if len(text) > 1000:
+        return False
+    request = " ".join(text.split()).replace("\u2212", "-")
+    if not _names_calculus(request):
+        return None
+    request = _calculation_text(request)
+    actual = extract_math_intent(text)
+    if actual is None:
+        # The math extractor declined the complete request, so the direct
+        # renderer must not reinterpret only a calculus-looking fragment.
+        return False
+    if actual.operation == "dsolve":
+        return None
+    readers: tuple[Callable[[str, MathIntent], bool | None], ...] = (
+        _unicode_integral_request,
+        _derivative_request,
+        _partial_request,
+        _leibniz_request,
+        partial(_integral_request, answer=answer),
+        _bounds_first_integral_request,
+        _limit_shaped_request,
+        partial(_sum_request, answer=answer),
+        _series_request,
+    )
+    for reader in readers:
+        verdict = reader(request, actual)
+        if verdict is not None:
+            return verdict
     return False

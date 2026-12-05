@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from app.modules.math.followup_what_if import is_part_change
 from app.modules.math.match.leftover_words import leftover_non_math_request
@@ -87,49 +88,9 @@ def _closed_school_request(user_text: str, calculus_text: str) -> bool:
     )
 
 
-def can_direct_verified_math_reply(
-    verified: VerifiedMathBlock,
-    user_text: str,
-    *,
-    has_image_attachment: bool = False,
-    verified_request_text: str | None = None,
-) -> bool:
-    """Skip the LLM for a short closed answer or an explicit verified function plot.
-
-    Geometry, camera homework, mixed leftover requests, and explanations that
-    have no verified trace keep the inject+stream path. Detailed / "show steps"
-    take the direct path when ``key_steps`` exist so the lesson cannot drift
-    from the chip.
-    """
-    from app.modules.math.response_intent import classify_math_response_intent
-
-    response_intent = verified.response_intent or classify_math_response_intent(user_text)
-    if not response_intent.reveal_answer and verified.canonical_answer is not None:
-        return False
-    if has_image_attachment:
-        return False
-    if nonmeasurement_geometry_reply(verified, user_text) is not None:
-        return True
-    from app.modules.math.tools.direct_arithmetic import (
-        arithmetic_work_spec,
-        can_direct_fraction,
-        can_direct_written_arithmetic,
-        fraction_work_spec,
-    )
-
-    written_arithmetic = arithmetic_work_spec(verified)
-    if written_arithmetic is not None:
-        guard_text = verified_request_text or user_text
-        return can_direct_written_arithmetic(verified, guard_text, written_arithmetic)
-    fraction_work = fraction_work_spec(verified)
-    if fraction_work is not None:
-        guard_text = verified_request_text or user_text
-        return can_direct_fraction(verified, guard_text, fraction_work)
-    lesson = should_render_equation_lesson(verified, user_text)
-    if wants_math_explanation(user_text) and not lesson:
-        return False
-    if not verified.allow_direct:
-        return False
+def _shaped_direct_reply(verified: VerifiedMathBlock, user_text: str, lesson: bool) -> bool | None:
+    """Newton's method, a triangle, a plane shape, a point, a graph or a number line read
+    whole; None when the request is none of them."""
     from app.modules.math.tools.direct_newton import can_direct_newton, has_newton_request
 
     if verified.newton_input is not None or has_newton_request(user_text):
@@ -167,12 +128,45 @@ def can_direct_verified_math_reply(
         verified, lesson_math_text(user_text), require_solve=False
     ):
         return True
-    # Prime factorization has two operation words the prose counter rejects: match the
-    # whole request ("factorize 60 and 2+2" keeps the model). A rebuilt "what if" passes.
-    from app.modules.math.match.coordinate_vector import (
-        has_coordinate_vector_request,
-        is_closed_coordinate_vector_request,
-    )
+    return None
+
+
+@dataclass(frozen=True)
+class _GrammarReads:
+    """What the closed school grammars made of the whole request.
+
+    Each subject grammar answers True (read whole), False (read only part) or None
+    (another family).
+    """
+
+    trials: bool
+    closed: bool
+    statistics: bool | None
+    unit: bool | None
+    solid: bool | None
+    calculus: bool | None
+
+    def any_partial(self) -> bool:
+        """Whether a subject grammar read only part of the request."""
+        return (
+            self.statistics is False
+            or self.unit is False
+            or self.solid is False
+            or self.calculus is False
+        )
+
+    def any_subject(self) -> bool:
+        """Whether a statistics, unit, solid or calculus grammar read the whole request."""
+        return bool(self.statistics or self.unit or self.solid or self.calculus)
+
+    def any_whole(self) -> bool:
+        """Whether any closed grammar read the whole request."""
+        return bool(self.trials or self.closed or self.any_subject())
+
+
+def _read_grammars(verified: VerifiedMathBlock, user_text: str, lesson: bool) -> _GrammarReads:
+    """Ask each closed grammar about the whole request; a closed school grammar's read
+    stands for the other subjects'."""
     from app.modules.math.tools.direct_calculus import calculus_direct_request
     from app.modules.math.tools.direct_solids import solid_direct_request
     from app.modules.math.tools.direct_statistics import statistics_direct_request
@@ -194,25 +188,87 @@ def can_direct_verified_math_reply(
         if closed_request
         else calculus_direct_request(calculus_text, answer=verified.canonical_answer)
     )
-    if (
-        statistics_request is False
-        or unit_request is False
-        or solid_request is False
-        or calculus_request is False
-    ):
-        return False
-    if statistics_request or unit_request or solid_request or calculus_request:
-        from app.modules.math.schemas.teaching import TEACHING_TYPES
+    return _GrammarReads(
+        trials=trials_request,
+        closed=closed_request,
+        statistics=statistics_request,
+        unit=unit_request,
+        solid=solid_request,
+        calculus=calculus_request,
+    )
 
-        fences = solver_fences(verified)
-        answers = [fence for fence in fences if fence.get("type") == "answer"]
-        pictures = [fence for fence in fences if fence.get("type") in TEACHING_TYPES]
-        if (
-            len(answers) != 1
-            or answers[0].get("content") != verified.canonical_answer
-            or len(fences) != len(answers) + len(pictures)
-        ):
-            return False
+
+def _one_answer_card(verified: VerifiedMathBlock) -> bool:
+    """One answer card holding the canonical answer, and nothing beside it but pictures."""
+    from app.modules.math.schemas.teaching import TEACHING_TYPES
+
+    fences = solver_fences(verified)
+    answers = [fence for fence in fences if fence.get("type") == "answer"]
+    pictures = [fence for fence in fences if fence.get("type") in TEACHING_TYPES]
+    return not (
+        len(answers) != 1
+        or answers[0].get("content") != verified.canonical_answer
+        or len(fences) != len(answers) + len(pictures)
+    )
+
+
+def can_direct_verified_math_reply(
+    verified: VerifiedMathBlock,
+    user_text: str,
+    *,
+    has_image_attachment: bool = False,
+    verified_request_text: str | None = None,
+) -> bool:
+    """Skip the LLM for a short closed answer or an explicit verified function plot.
+
+    Geometry, camera homework, mixed leftover requests, and explanations that
+    have no verified trace keep the inject+stream path. Detailed / "show steps"
+    take the direct path when ``key_steps`` exist so the lesson cannot drift
+    from the chip.
+    """
+    from app.modules.math.response_intent import classify_math_response_intent
+
+    response_intent = verified.response_intent or classify_math_response_intent(user_text)
+    if not response_intent.reveal_answer and verified.canonical_answer is not None:
+        return False
+    if has_image_attachment:
+        return False
+    if nonmeasurement_geometry_reply(verified, user_text) is not None:
+        return True
+    from app.modules.math.tools.direct_arithmetic import (
+        can_direct_fraction,
+        can_direct_written_arithmetic,
+    )
+    from app.modules.math.tools.work_specs import arithmetic_work_spec, fraction_work_spec
+
+    written_arithmetic = arithmetic_work_spec(verified)
+    if written_arithmetic is not None:
+        guard_text = verified_request_text or user_text
+        return can_direct_written_arithmetic(verified, guard_text, written_arithmetic)
+    fraction_work = fraction_work_spec(verified)
+    if fraction_work is not None:
+        guard_text = verified_request_text or user_text
+        return can_direct_fraction(verified, guard_text, fraction_work)
+    lesson = should_render_equation_lesson(verified, user_text)
+    if wants_math_explanation(user_text) and not lesson:
+        return False
+    if not verified.allow_direct:
+        return False
+    shaped = _shaped_direct_reply(verified, user_text, lesson)
+    if shaped is not None:
+        return shaped
+    reads = _read_grammars(verified, user_text, lesson)
+    if reads.any_partial():
+        return False
+    if reads.any_subject() and not _one_answer_card(verified):
+        return False
+    # Prime factorization has two operation words the prose counter rejects: match the
+    # whole request ("factorize 60 and 2+2" keeps the model). A rebuilt "what if" passes.
+    from app.modules.math.match.coordinate_vector import (
+        has_coordinate_vector_request,
+        is_closed_coordinate_vector_request,
+    )
+
     lower = user_text.lower()
     coordinate_vector_request = has_coordinate_vector_request(user_text)
     if coordinate_vector_request and not is_closed_coordinate_vector_request(user_text):
@@ -221,19 +277,12 @@ def can_direct_verified_math_reply(
     if factorization_request and not _plain_prime_factorization_request(user_text):
         return False
     if not (
-        factorization_request
-        or coordinate_vector_request
-        or trials_request
-        or closed_request
-        or statistics_request
-        or unit_request
-        or solid_request
-        or calculus_request
+        factorization_request or coordinate_vector_request or reads.any_whole()
     ) and leftover_non_math_request(strip_teaching_signals(without_form_clause(user_text))):
         if not (verified_request_text and is_part_change(user_text)):
             return False
     answer = (verified.canonical_answer or "").strip()
-    if calculus_request and any(
+    if reads.calculus and any(
         token in answer
         for token in (r"\lim", r"\int", r"\sum", r"\frac{d}{d", r"\langle", "Derivative", "NaN")
     ):
@@ -255,11 +304,10 @@ def _carried_by_a_direct_reply(verified: VerifiedMathBlock, fence: dict[str, obj
 def format_direct_math_reply(verified: VerifiedMathBlock, user_text: str = "") -> str:
     """Display a verified value, diagram, or the missing scale for an AAA request."""
     from app.modules.math.tools.direct_arithmetic import (
-        arithmetic_work_spec,
         format_direct_fraction,
         format_direct_written_arithmetic,
-        fraction_work_spec,
     )
+    from app.modules.math.tools.work_specs import arithmetic_work_spec, fraction_work_spec
 
     written_arithmetic = arithmetic_work_spec(verified)
     if written_arithmetic is not None:

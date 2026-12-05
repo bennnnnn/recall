@@ -267,7 +267,7 @@ export function liveTalkGateMessageKey(gate: LiveTalkGate): string {
 }
 
 /** What a call says from inside it that may end it: an error, or the phone taking its audio. */
-type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
+export type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate } | { type: "interrupted" };
 
 /**
  * An error during a call, in the phone's words: it showed the provider's English ("Realtime
@@ -276,8 +276,7 @@ type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveTalkGate
  */
 export function liveTalkCallErrorKey(trouble: LiveTalkCallTrouble): string {
   if (trouble.type === "interrupted") return "chat.live_talk_interrupted";
-  // The server would not renew the call's lease: why, in that refusal's own words.
-  if (trouble.gate) return liveTalkGateMessageKey(trouble.gate);
+  // A refused renewal (a gate) never reaches here: the call's own trouble handler ends it.
   return trouble.fatal ? liveTalkGateMessageKey("connect_failed") : "chat.error_generic";
 }
 
@@ -292,10 +291,11 @@ export function liveTalkCallEnds(trouble: LiveTalkCallTrouble): boolean {
 /**
  * A save refused with a 429, or because the plan, the session or the server no longer
  * allows the call, ends it in that refusal's own words. Left open, the voice provider kept
- * running (and charging) until the reserved minutes ran out, while no turn saved.
+ * running (and charging) until the reserved minutes ran out, while no turn saved. A spend
+ * limit is not one: a running call finishes its lease (owner, 2026-12-05).
  */
 const SAVE_ENDS_CALL: ReadonlySet<LiveTalkGate> = new Set<LiveTalkGate>([
-  "limit", "rate_limited", "paused", "spent", "saves_used", "upgrade", "consent", "session_ended", "off",
+  "limit", "rate_limited", "saves_used", "upgrade", "consent", "session_ended", "off",
 ]);
 
 export function liveTalkSaveEndsCall(gate: LiveTalkGate): boolean {

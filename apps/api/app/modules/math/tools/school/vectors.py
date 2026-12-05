@@ -10,7 +10,8 @@ from app.modules.math.match.coordinate_vector import literal_math_tuples
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.tex_numbers import short_number as _number
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
+from app.services.solving import VerifiedMathBlock
 from app.services.text.text_match import word_index
 
 _ANGLE_BETWEEN_VECTORS = re.compile(

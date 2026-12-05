@@ -70,10 +70,24 @@ describe("frames", () => {
     ]);
     expect(run.state.draft).toEqual({
       content: "so far", search_sources: sources, status: "searching", statusDetail: "weather", statusStartedAt: NOW,
+      phases: ["searching"],
     });
     const blank = play(run.state, [frame({ type: "status", phase: "thinking", detail: "" }), frame({ type: "status" })]);
     expect(blank.state.draft).toMatchObject({ status: "thinking", statusDetail: undefined });
     expect(cues(blank.commands)).toEqual(["activity", "activity"]);
+  });
+
+  it("keeps every step of the turn on the draft, after a later step or the first token replaced it", () => {
+    // The store publishes once a frame: a maths step the composing one replaced in the same
+    // frame still tells the chat the reply may draw a figure (useWarmRenderers).
+    const run = play(streaming({ draft: { content: "", status: "preparing", phases: ["preparing"] } }), [
+      frame({ type: "start" }),
+      frame({ type: "status", phase: "calculating" }),
+      frame({ type: "status", phase: "composing" }),
+      frame({ type: "status", phase: "calculating" }),
+      frame({ type: "token", content: "x = 2" }),
+    ]);
+    expect(run.state.draft).toMatchObject({ status: undefined, phases: ["preparing", "calculating", "composing"] });
   });
 
   it("a composing status that says the reply takes no emoji holds for the turn's draft", () => {
@@ -235,6 +249,28 @@ describe("errors", () => {
     expect(run.of("report_error")[0]).toMatchObject({ code: "send_rejected", cause: "not_found" });
   });
 
+  // Audit 2026-12-04: a send tapped as the socket connected, refused before any turn read it
+  // (its sign-in, its connect limit, Redis down, a frame it could not read), stayed as sent with
+  // the server's English, and the banner's Retry answered the previous message again.
+  it.each([
+    ["unavailable", "Service temporarily unavailable. Please retry shortly."],
+    ["rate_limited", "Too many requests. Try again shortly."],
+    ["auth_timeout", "Auth timeout"],
+    ["missing_token", "Missing token"],
+    ["invalid", "Invalid JSON"],
+  ])("a send refused at connect with %s waits as Retry, in the phone's words", (code, english) => {
+    const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+    const run = play(streaming({ pending: pending() }), [
+      frame({ type: "error", code, message: english, user_message_saved: false }, "local-1"),
+    ], [user, bubble]);
+    expect(headRejectedSend(run.state)).toMatchObject({ messageId: "local-1", reason: "send_rejected" });
+    expect(run.messages).toEqual([]);
+    const lines = run.of("report_error").map((report) =>
+      resolveChatError({ message: report.message ?? report.key, code: report.code, isPaid: false, t: (key) => key }));
+    // Retry resends this message (`send_rejected`); it never regenerates the last answer.
+    expect(lines).toEqual([{ kind: "send_rejected", message: "chat.send_rejected" }]);
+  });
+
   it("a rejected attachment waits under its own reason", () => {
     const run = play(streaming({ pending: pending() }), [frame({ type: "error", code: "attachment_rejected", message: "Too big" }, "turn-1")], [bubble]);
     expect(run.of("clear_ttft")).toEqual([{ type: "clear_ttft", turnId: "turn-1" }]);
@@ -261,6 +297,59 @@ describe("errors", () => {
   it("a picture's daily limit is reported as the picture's, not the chat quota", () => {
     const run = play(streaming({ pending: pending() }), [frame({ type: "error", code: "daily_limit", feature: "image_generation", user_message_saved: true, message: "No more pictures" })], [bubble]);
     expect(run.of("report_error")[0]).toMatchObject({ message: "No more pictures", code: "image_daily_limit" });
+  });
+
+  // Review 2026-12-04: a send refused for the day stayed as a bubble with no reply and its text
+  // was gone; a spend cap or a picture's cap was offered as "wait, then retry" forever.
+  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked", "model_unavailable", "unknown_model"])(
+    "an unsaved send refused with %s leaves the thread and its text returns to the composer",
+    (code) => {
+      const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+      const draft = { text: "hello", attachment: null };
+      const run = play(
+        streaming({ pending: pending({ options: { composerDraft: draft } }) }),
+        [frame({ type: "error", code, user_message_saved: false, message: "No" })],
+        [user, bubble],
+      );
+      expect(headRejectedSend(run.state)).toBeNull();
+      expect(run.messages).toEqual([]);
+      expect(run.of("return_draft")).toEqual([{ type: "return_draft", draft }]);
+      expect(run.of("report_error")[0]).toMatchObject({ code });
+    },
+  );
+
+  // Review of #2835: returned, a picture's spend cap offered Retry, which redid the last answer.
+  it("a picture refused at its spend cap keeps its request, offered again", () => {
+    const user: Message = { id: "local-1", role: "user", content: "draw a cat", model: null, created_at: "t" };
+    const draft = { text: "draw a cat", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft } }) }),
+      [frame({ type: "error", code: "spend_cap", feature: "image_generation", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.of("return_draft")).toEqual([]);
+    expect(headRejectedSend(run.state)?.reason).toBe("send_rejected");
+  });
+
+  it("a refused tapped line leaves the thread and puts nothing in the composer: it was never typed", () => {
+    const user: Message = { id: "local-1", role: "user", content: "Tell me more", model: null, created_at: "t" };
+    const draft = { text: "Tell me more", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft, leavesComposer: true } }) }),
+      [frame({ type: "error", code: "quota_exceeded", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.messages).toEqual([]);
+    expect(run.of("return_draft")).toEqual([]);
+  });
+
+  it("a refusal of a saved message keeps its bubble and returns nothing", () => {
+    const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+    const run = play(streaming({ pending: pending() }), [
+      frame({ type: "error", code: "quota_exceeded", user_message_saved: true, message: "No" }),
+    ], [user, bubble]);
+    expect(run.messages).toEqual([user]);
+    expect(run.of("return_draft")).toEqual([]);
   });
 
   it("consent_required opens the consent screen and keeps the message to resend", () => {
@@ -567,7 +656,9 @@ describe("dropped connections", () => {
 
     expect(line(regenerate({ type: "regenerate_failed", error: refused }))).toEqual(line(regenerate(refusal)));
     expect(line(send({ type: "send_failed", error: refused, ttftTurnId: null }))).toEqual(line(send(refusal)));
-    expect(line(regenerate(refusal))).toEqual([code === "unavailable" ? "common.service_unavailable" : words]);
+    // A coded refusal never shows the server's English (consent_required shows no banner at all).
+    expect(line(regenerate(refusal))).toEqual([code === "unavailable" ? "common.service_unavailable" : "chat.error_generic"]);
+    expect(line(regenerate(refusal)).join(" ")).not.toContain(words);
   });
 
   // The request limiter's 429, the chat stream's own and the socket's limit frame: each

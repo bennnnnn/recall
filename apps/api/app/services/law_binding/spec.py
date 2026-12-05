@@ -39,6 +39,10 @@ class VariableSpec:
     # the normal" measures the angle from the normal, though "to the face" follows
     # (``words.word_pattern``: "re:" phrases tie it to the number).
     implied_unless: tuple[str, ...] = ()
+    # A reader of the whole lowered question that gives the implied value in place of
+    # ``implied``'s phrases: one rule a subject keeps for both its extractor and its law
+    # (physics' standing-wave ends, ``catalog.waves.standing_mode_factor``).
+    implied_by: Callable[[str], float | None] | None = None
     # Words before the value that make it negative: "decelerates at 2 m/s²".
     negating: tuple[str, ...] = ()
     # A subject's reader of the whole lowered question that says the value at
@@ -182,6 +186,7 @@ def var(
     words: tuple[str, ...] = (),
     implied: tuple[tuple[str, float], ...] = (),
     implied_unless: tuple[str, ...] = (),
+    implied_by: Callable[[str], float | None] | None = None,
     negating: tuple[str, ...] = (),
     negated: Callable[[str, int, int], bool] | None = None,
     fallback: str | None = None,
@@ -197,6 +202,7 @@ def var(
         words=words,
         implied=implied,
         implied_unless=implied_unless,
+        implied_by=implied_by,
         negating=negating,
         negated=negated,
         fallback=fallback,

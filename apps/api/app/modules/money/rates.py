@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from redis.asyncio import Redis
 
 from app.core.config import Settings
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES
 from app.gateways import litellm_gateway
 from app.gateways.mcp.base import TavilyBudget
 from app.gateways.web_search_gateway import WebSearchHit
@@ -34,6 +35,13 @@ from app.modules.web_search import run_cached_search
 from app.services.time.calendar_dates import MONTHS
 
 logger = logging.getLogger(__name__)
+
+# A cached rate unreadable: Redis down, or an entry that is not the JSON record written.
+_CACHE_READ_FAILURES: tuple[type[Exception], ...] = (
+    *REDIS_OR_DECODE_FAILURES,
+    KeyError,
+    TypeError,
+)
 
 # "v2": a rate kept before its date was held to its page (``stated_by``) is never read again.
 _CACHE_PREFIX = "money:average:v2:"
@@ -350,7 +358,7 @@ async def _cached(redis: Redis | None, key: str) -> MarketRate | object | None:
             name=str(data["name"]),
             country=str(data["country"]),
         )
-    except Exception:
+    except _CACHE_READ_FAILURES:
         logger.debug("money rate cache read failed for %s", key, exc_info=True)
         return None
 
@@ -368,7 +376,7 @@ async def _store(redis: Redis | None, key: str, rate: MarketRate, seconds: int) 
     }
     try:
         await redis.set(key, json.dumps(payload), ex=seconds)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("money rate cache write failed for %s", key, exc_info=True)
 
 

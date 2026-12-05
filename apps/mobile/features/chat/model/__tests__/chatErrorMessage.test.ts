@@ -1,4 +1,4 @@
-import { refusalCode, resolveChatError } from "@/features/chat/model/errorMessage";
+import { refusalCode, resolveChatError, resolvePictureRefusal } from "@/features/chat/model/errorMessage";
 import i18n, { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
 
@@ -74,7 +74,7 @@ describe("chatErrorMessage", () => {
   it("says the day's spend cap in the phone's language, and an outage as Recall unavailable", () => {
     const capacity = "Recall is at capacity for today, so new messages are paused for everyone.";
     expect(resolveChatError({ message: capacity, code: "spend_cap", isPaid: false, t })).toEqual({
-      kind: "generic",
+      kind: "notice",
       message: "chat.spend_cap",
     });
     // A picture turn's cap names its feature: the picture is paused, not every message.
@@ -121,10 +121,66 @@ describe("chatErrorMessage", () => {
     });
   });
 
+  // Audit 2026-12-04: a refusal coded with nothing of its own here showed the server's English
+  // in every language ("Auth timeout", "Missing token", "Invalid JSON", "Not available").
+  it.each([
+    ["auth_timeout", "Auth timeout"],
+    ["missing_token", "Missing token"],
+    ["invalid", "Invalid regenerate request"],
+    ["not_available", "Not available"],
+    ["unauthorized", "Unauthorized"],
+  ])("never shows the English of a coded refusal it has no words for: %s", (code, english) => {
+    expect(resolveChatError({ message: english, code, isPaid: false, t })).toEqual({
+      kind: "generic",
+      message: "chat.error_generic",
+    });
+  });
+
+  it("shows an uncoded message as it is: the phone's own, already translated", () => {
+    expect(resolveChatError({ message: "Keine Verbindung.", isPaid: false, t })).toEqual({
+      kind: "generic",
+      message: "Keine Verbindung.",
+    });
+  });
+
   it("falls back for an empty message", () => {
     expect(resolveChatError({ message: "", isPaid: false, t })).toEqual({
       kind: "generic",
       message: "chat.error_generic",
     });
+  });
+});
+
+
+// Review 2026-12-04: a day's spend cap was a generic error; Send stayed on and each send was
+// refused again.
+describe("spend caps", () => {
+  const t = (key: string) => key;
+  it.each([
+    ["user_spend_cap", "chat.user_spend_cap", true],
+    // Recall's own daily cap pauses Free, no limit of the user's: Send stays on.
+    ["spend_cap", "chat.spend_cap", undefined],
+  ])("%s is a notice with nothing to retry; the account's own cap turns Send off", (code, key, out) => {
+    const resolved = resolveChatError({ message: "server words", code, isPaid: false, t });
+    expect(resolved).toEqual(out ? { kind: "notice", message: key, outOfMessages: true } : { kind: "notice", message: key });
+  });
+});
+
+// A refusal of POST /images/generate: what the card says, and whether its Retry could succeed.
+describe("picture refusals", () => {
+  const t = (key: string) => key;
+  it.each([
+    // The image service failed: asking again may work.
+    ["upstream_failed", { message: "chat.image_gen_failed", retryable: true }],
+    // Pictures switched off on the server, a request it cannot use: Retry failed the same way.
+    ["not_available", { message: "chat.image_gen_failed", retryable: false }],
+    ["invalid", { message: "chat.image_gen_failed", retryable: false }],
+    ["content_blocked", { message: "chat.image_content_blocked", retryable: false }],
+    ["spend_cap", { message: "chat.image_spend_cap", retryable: true }],
+    // The account's own ceiling: the day is used up, as for a send.
+    ["user_spend_cap", { message: "chat.user_spend_cap", retryable: false, outOfMessages: true }],
+    ["daily_limit", { message: "chat.image_daily_limit_free", retryable: false }],
+  ])("%s", (code, expected) => {
+    expect(resolvePictureRefusal({ message: "server words", code, isPaid: false, t })).toEqual(expected);
   });
 });

@@ -97,14 +97,18 @@ PHYSICS_VECTORS = (
 
 # The symbols the server's own working shows (``notation`` and the catalog), so a reply the
 # model writes reads the same as one the server writes: one letter for one quantity in an
-# answer.
+# answer. And the g they take (``bodies.SCHOOL_GRAVITY``): a picture drawn with 9.81 under a
+# card worked with 9.8 labelled R = 48.33 m beside 48.37 m, and g flipped between replies of
+# one chat (STEM round, 2026-12-03).
 PHYSICS_SYMBOLS = (
     "Physics notation: write a body's initial and final velocity as $v_i$ and $v_f$ "
     "($v_f = v_i + at$, $v_f^2 = v_i^2 + 2as$), never u and v. In a collision, "
     "$v_{1i}$ and $v_{2i}$ before, $v_{1f}$ and $v_{2f}$ after. A displacement is $s$ "
     "and a distance $d$ (a speed is $v = \\frac{d}{t}$). Kinetic energy $E_k$, potential "
     "energy $E_p$, work $W = Fs$, impulse $I$, pressure $P$. Never use one letter for two "
-    "quantities in one answer: beside work $W$, write a weight as $mg$."
+    "quantities in one answer: beside work $W$, write a weight as $mg$. Take "
+    "$g = 9.81\\,\\mathrm{m/s^2}$ unless the question gives its own value, in every reply of "
+    "the chat: the app's checks and pictures use it."
 )
 
 

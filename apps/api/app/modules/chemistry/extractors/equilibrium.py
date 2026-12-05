@@ -10,7 +10,7 @@ from app.modules.chemistry.extractors.parsing import (
     _pressure_species,
     _search,
 )
-from app.modules.chemistry.request import CHEMICAL_FORMULA, EQUATION_RE
+from app.modules.chemistry.formula_patterns import CHEMICAL_FORMULA, EQUATION_RE
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species_facts import dissolution_equation, named_species
 from app.modules.chemistry.temperature import stated_temperature

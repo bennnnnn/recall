@@ -27,7 +27,18 @@ jest.mock("@/lib/auth/session", () => ({
 }));
 jest.mock("@/lib/api", () => ({ api: { listChats: jest.fn(), listOlderChats: jest.fn() } }));
 // The read after an outage needs the screen's focus (requestCensus covers it).
-jest.mock("expo-router", () => ({ useFocusEffect: () => undefined }));
+/** The chat screen's focus: `mockFocus(false)` covers it (To-do, Settings), `mockFocus(true)` shows it again. */
+const mockFocusEffects = new Set<() => void | (() => void)>();
+let mockBlurs: (void | (() => void))[] = [];
+function mockFocus(inView: boolean): void {
+  if (inView) mockBlurs = [...mockFocusEffects].map((effect) => effect());
+  else mockBlurs.forEach((blur) => blur?.());
+}
+jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    mockFocusEffects.add(effect);
+  },
+}));
 jest.mock("@/features/chat/model/chatListFile", () => ({
   readStoredChatList: jest.fn(async () => null),
   writeStoredChatList: jest.fn(async () => undefined),
@@ -62,6 +73,7 @@ function Probe({ open = true }: { open?: boolean }) {
   return <Text>{result.allChats.map((row) => row.title).join(",")}</Text>;
 }
 beforeEach(() => {
+  mockFocusEffects.clear(); mockBlurs = [];
   jest.clearAllMocks(); mockSession = 0; mockToken = "token"; mockIdle.length = 0; invalidateChatListCache();
 });
 
@@ -201,7 +213,9 @@ it("reads the list on the next drawer open when the first read after a cold star
 describe("a chat started on another device", () => {
   const phone = { ...emptyChatList(), today: [{ ...chat, id: "phone", title: "Started on the phone" }], older: [chat] };
   const later = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
-  afterEach(() => jest.restoreAllMocks());
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   // 2026-11-08 feature test: every open read the list again, ten GET /chats in one run,
   // nearly all 304. An open within the list's stale window (20 s) shows the rows held.
@@ -319,6 +333,42 @@ describe("a chat started on another device", () => {
     await act(async () => { mockForeground?.(); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
     expect(getCachedChatList()?.today.map((row) => row.id)).toEqual(["phone"]);
+  });
+
+  // Network audit 2026-12-05: every return read the list with nothing showing it.
+  it("is not read on a return under another screen, until the chat screen comes back", async () => {
+    seedChatListCacheForTest(initial);
+    await render(<Probe open={false} />);
+    mockFocus(true);
+    mockFocus(false);
+    (api.listChats as jest.Mock).mockResolvedValueOnce(phone);
+    later(60_000);
+    await act(async () => { mockForeground?.(); });
+    expect(api.listChats).not.toHaveBeenCalled();
+    await act(async () => { mockFocus(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+    expect(getCachedChatList()?.today.map((row) => row.id)).toEqual(["phone"]);
+    // Back again with no return since reads nothing more.
+    await act(async () => { mockFocus(false); });
+    await act(async () => { mockFocus(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+  });
+
+  it("is not read again when the chat screen comes back after the drawer read it", async () => {
+    seedChatListCacheForTest(initial);
+    const view = await render(<Probe open={false} />);
+    mockFocus(true);
+    mockFocus(false);
+    (api.listChats as jest.Mock).mockResolvedValue(phone);
+    later(60_000);
+    await act(async () => { mockForeground?.(); });
+    await act(async () => { await view.rerender(<Probe open />); });
+    await act(async () => { await Promise.resolve(); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
+    // Past the list's freshness: only the skip's own guard keeps the focus from reading again.
+    later(90_000);
+    await act(async () => { mockFocus(true); });
+    expect(api.listChats).toHaveBeenCalledTimes(1);
   });
 
   // The re-read is the first page: it put the list back to it, under the user's thumb.

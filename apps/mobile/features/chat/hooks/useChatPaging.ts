@@ -13,13 +13,12 @@ import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { reportFailure } from "@/lib/sentry";
+import { isServerId } from "@/lib/serverId";
 import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { writeCachedChatMessages } from "@/features/chat/model/messageCache";
 import { mergeLocalAttachmentUris } from "@/features/chat/model/messageMerge";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
-
-const SERVER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Options = {
   token: string | null;
@@ -122,7 +121,7 @@ export function useChatPaging({
 
   const loadOlderMessages = useCallback(async () => {
     const oldest = messages[0];
-    if (chatLoading || !hasMoreOlder || !oldest || !SERVER_ID.test(oldest.id)) return;
+    if (chatLoading || !hasMoreOlder || !oldest || !isServerId(oldest.id)) return;
     const read = begin();
     if (!read) return;
     setLoadingOlder(true);
@@ -149,7 +148,7 @@ export function useChatPaging({
 
   const loadNewerMessages = useCallback(async () => {
     const newest = messages.at(-1);
-    if (chatLoading || !hasMoreNewer || !newest || !SERVER_ID.test(newest.id)) return;
+    if (chatLoading || !hasMoreNewer || !newest || !isServerId(newest.id)) return;
     const read = begin();
     if (!read) return;
     setLoadingNewer(true);

@@ -20,7 +20,8 @@ type Options = {
   pending: unknown;
   /** The page promised the trial reminder (notifications can arrive): only then is it set. */
   canRemind: boolean;
-  syncSubscription: () => Promise<unknown>;
+  /** The server reads the store again; resolves to the plan it now holds. */
+  syncSubscription: () => Promise<PlanId | null>;
   onClose: () => void;
   t: Translate;
 };
@@ -35,12 +36,19 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
   const [error, setError] = useState<string | null>(null);
 
   /** The server reads the store again. The store took the payment, so a failure here says
-   * "pending", never that it failed: the plan listener and the webhook still land it. */
-  const syncAfterStore = async () => {
+   * "pending", never that it failed: the plan listener and the webhook still land it. The
+   * page closes only once the server holds the plan the store sold (`bought`); a server that
+   * has not seen it yet (the store's webhook behind, a sandbox purchase) keeps the page open
+   * on the same "pending" line, never a silent close onto a Free account. */
+  const syncAfterStore = async (bought: PlanId) => {
     if (!token) return;
     try {
-      await syncSubscription();
-      onClose();
+      const synced = await syncSubscription();
+      if (synced === bought) {
+        onClose();
+        return;
+      }
+      setError(t("upgrade.sync_pending"));
     } catch (error) {
       reportFailure("purchase_sync", error);
       setError(t("upgrade.sync_pending"));
@@ -76,7 +84,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
       return;
     }
     trackProductEvent("purchase_succeeded", { plan });
-    await syncAfterStore();
+    await syncAfterStore(plan);
     setBusy(null);
     // The page promised a reminder two days before the trial ends: set as the trial starts,
     // after the plan lands, so the notifications prompt it may show never holds the purchase
@@ -97,7 +105,7 @@ export function usePlanPurchase({ token, pending, canRemind, syncSubscription, o
         setError(t("upgrade.restore_empty"));
         return;
       }
-      await syncAfterStore();
+      await syncAfterStore(restored);
     } catch (error) {
       reportFailure("purchase_restore", error);
       setError(t("upgrade.purchase_failed"));

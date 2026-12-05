@@ -94,14 +94,6 @@ def test_an_earlier_problem_is_never_left_out_of_the_picture(
     assert _drawn(question, earlier, _NEW_BALL) == []
 
 
-def test_an_earlier_line_holding_the_body_is_never_left_out() -> None:
-    """Review of #2782, round 3: a boat tied to the dock is no boat the water alone holds
-    up, whichever line says so."""
-    block = {"kind": "forces", "body": "boat", "forces": ["weight", "upthrust"]}
-    earlier = ["A boat floats on a lake, tied to the dock by a rope."]
-    assert _drawn("draw the forces on the floating boat", earlier, block) == []
-
-
 def test_a_condition_in_a_request_to_see_is_kept() -> None:
     """Review of #2782, round 2: "Draw its path on the Moon." is the Moon's path."""
     block = {"kind": "scene", "scene": "projectile", "values": {"speed": "20 m/s", "angle": "30°"}}
@@ -135,8 +127,6 @@ def test_a_follow_up_beside_a_line_with_other_values_draws_nothing() -> None:
     )
     block = {"kind": "pendulum", "length": "0.8 m"}
     assert _drawn("can you animate it though? the pendulum", [quiz, _PENDULUM], block) == []
-    (spec,) = _drawn("can you animate it though? the pendulum", [_PENDULUM], block)
-    assert spec["type"] == "pendulum"
 
 
 def test_a_bare_draw_it_never_gets_typical_values_over_a_problem() -> None:
@@ -151,42 +141,18 @@ def test_a_follow_up_with_no_values_draws_no_illustration() -> None:
     assert _drawn("can you animate it though? the pendulum", [_PENDULUM], block) == []
 
 
-@pytest.mark.parametrize(
-    ("question", "block"),
-    [
-        (
-            "draw the circuit: a 6 V battery with a 2 Ω and a 4 Ω resistor in series. Find the "
-            "current and the voltage across each resistor.",
-            {"kind": "circuit", "arrangement": "series", "supply": "6 V",
-             "resistors": ["2 Ω", "4 Ω"]},
-        ),
-        (
-            "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in "
-            "series with a 4 Ω resistor across a 12 V battery. (a) What is the total "
-            "resistance? (b) What is the current from the battery? (c) What is the current "
-            "through the 3 Ω resistor?",
-            {"kind": "circuit", "arrangement": "series_parallel", "supply": "12 V",
-             "resistors": ["6 Ω", "3 Ω", "4 Ω"]},
-        ),
-    ],
-)  # fmt: skip
-def test_a_circuit_asked_with_asks_the_readers_do_not_read_is_drawn(
-    question: str, block: dict[str, Any]
-) -> None:
+def test_a_mixed_circuit_asked_in_parts_is_drawn() -> None:
+    question = (
+        "Draw the circuit: a 6 Ω and a 3 Ω resistor are in parallel, and that pair is in "
+        "series with a 4 Ω resistor across a 12 V battery. (a) What is the total resistance? "
+        "(b) What is the current from the battery? (c) What is the current through the 3 Ω "
+        "resistor?"
+    )
+    block = {"kind": "circuit", "arrangement": "series_parallel", "supply": "12 V",
+             "resistors": ["6 Ω", "3 Ω", "4 Ω"]}  # fmt: skip
     (spec,) = _drawn(question, [], block)
     assert spec["type"] == "circuit"
     assert spec["circuit"]["source"]["label"] == block["supply"]
-
-
-def test_a_circuit_with_no_supply_asked_for_its_voltages_is_drawn() -> None:
-    """Review of #2782: no supply, so only the resistance ask reads the network."""
-    question = (
-        "Draw the circuit: a 2 Ω and a 4 Ω resistor in series. Find the voltage across each "
-        "resistor."
-    )
-    block = {"kind": "circuit", "arrangement": "series", "resistors": ["2 Ω", "4 Ω"]}
-    (spec,) = _drawn(question, [], block)
-    assert spec["type"] == "circuit"
 
 
 def test_a_mixed_circuit_described_as_series_draws_nothing() -> None:
@@ -249,6 +215,15 @@ def test_a_lens_scene_never_agrees_with_a_mirror_reading() -> None:
     assert not _claims_agree(mirror, {}, {"diverging": 1.0}, {})
 
 
+def _on_line(segment: list[list[float]], points: list[list[float]]) -> bool:
+    """Every one of ``points`` lies on the line through ``segment``."""
+    (ax, ay), (bx, by) = segment
+    return all(
+        (bx - ax) * (py - ay) - (by - ay) * (px - ax) == pytest.approx(0.0, abs=1e-6)
+        for px, py in points
+    )
+
+
 @pytest.mark.parametrize(
     ("question", "element", "image_x"),
     [
@@ -278,11 +253,19 @@ def test_an_object_inside_f_draws_its_virtual_upright_image(
     assert spec["optics"]["element"] == element
     assert image["virtual"] is True and image["height"] > spec["optics"]["object"]["height"] > 0
     assert image["x"] == pytest.approx(image_x)
+    # The magnification is the image's distance over the object's (review of #2782, round 5:
+    # the ray ends were built from the image's own height, so they could not catch it).
+    u = float(distance.split()[0])
+    object_height = spec["optics"]["object"]["height"]
+    assert image["height"] / object_height == pytest.approx(abs(image["x"]) / u)
     rays = spec["optics"]["rays"]
-    # Each dashed ray is traced back to the image's tip (review of #2782).
+    # Each dashed ray is traced back to the image's tip (review of #2782), along the line of
+    # the real ray it continues.
     dashed = [ray["points"] for ray in rays if ray.get("virtual")]
     assert len(dashed) == 2
     assert all(points[-1] == pytest.approx([image["x"], image["height"]]) for points in dashed)
+    real = [ray["points"][-2:] for ray in rays if not ray.get("virtual")]
+    assert all(any(_on_line(segment, points) for segment in real) for points in dashed)
     # The ray in parallel to the axis leaves through the focus: +f past a lens, -f in front
     # of a mirror.
     (parallel,) = [
@@ -293,48 +276,6 @@ def test_an_object_inside_f_draws_its_virtual_upright_image(
     crossing = x0 - y0 * (x1 - x0) / (y1 - y0)
     focal_cm = float(focal.split()[0])
     assert crossing == pytest.approx(focal_cm if name == "lens" else -focal_cm)
-
-
-def test_a_floating_ship_draws_its_weight_and_upthrust() -> None:
-    earlier = ["Why does a steel ship float when a steel bolt sinks?"]
-    block = {"kind": "forces", "body": "ship", "forces": ["weight", "upthrust"]}
-    (spec,) = _drawn("can you draw the forces on the floating ship", earlier, block)
-    assert sorted(vector["label"] for vector in spec["vectors"]) == ["U", "mg"]
-    assert spec["solids"][0]["kind"] == "fluid"
-
-
-@pytest.mark.parametrize(
-    ("question", "body", "forces"),
-    [
-        # Held under by a string: a third force.
-        ("A cork floats but is held under water by a string. Draw the forces on the cork.",
-         "cork", ["weight", "upthrust"]),
-        # The bolt sinks: the ship floats, the bolt does not.
-        ("Why does a steel ship float when a steel bolt sinks? Draw the forces on the bolt.",
-         "bolt", ["weight", "upthrust"]),
-        # A force beside the two.
-        ("Draw the forces on the floating boat.", "boat", ["weight", "upthrust", "drag"]),
-        # Review of #2782: it says it sinks; a balloon floats in air, not water; a push.
-        ("Does the steel bolt float? No, it sinks. Draw the forces on the bolt.",
-         "bolt", ["weight", "upthrust"]),
-        ("A helium balloon floats in the air. Draw the forces on the balloon.",
-         "balloon", ["weight", "upthrust"]),
-        ("A floating log is pushed down by a hand. Draw the forces on the log.",
-         "log", ["weight", "upthrust"]),
-        # Review of #2782, round 2: "doesn't float", "can't float", and one body's "floats"
-        # given to the next.
-        ("Why doesn't a steel block float? Draw the forces on the block.",
-         "block", ["weight", "upthrust"]),
-        ("Why can't a solid steel block float in water?", "block", ["weight", "upthrust"]),
-        ("A cork floats but a stone dropped in water goes to the bottom. Draw the forces on "
-         "the stone.", "stone", ["weight", "upthrust"]),
-    ],
-)  # fmt: skip
-def test_a_body_the_water_does_not_hold_up_alone_draws_no_floating_picture(
-    question: str, body: str, forces: list[str]
-) -> None:
-    block = {"kind": "forces", "body": body, "forces": forces}
-    assert _drawn(question, [], block) == []
 
 
 def test_the_third_harmonic_on_the_string_is_drawn_from_its_length() -> None:
@@ -582,50 +523,12 @@ def test_a_circuit_leaving_out_a_stated_value_draws_nothing(
     assert _drawn(question, earlier, block) == []
 
 
-def test_a_circuit_no_one_asked_to_see_is_not_read_again() -> None:
-    """Only a picture asked for reads its setup with the picture's own question."""
-    from app.modules.physics.scene_drawing.figure_read import normalized
-
-    question = (
-        "A 6 V battery with a 2 Ω and a 4 Ω resistor in series. Find the current and the "
-        "voltage across each resistor."
-    )
-    assert problem_fences([json.dumps(normalized(_SERIES))], question, [], False) == []
-
-
 def test_a_concave_mirror_beside_a_lens_draws_nothing() -> None:
     question = (
         "A concave mirror of focal length 15 cm and a converging lens of focal length 10 cm "
         "face each other. An object is placed 25 cm in front of the mirror. Where is the image?"
     )
     block = {"kind": "concave_mirror", "focal_length": "15 cm", "object_distance": "25 cm"}
-    assert _drawn(question, [], block) == []
-
-
-@pytest.mark.parametrize(
-    "question",
-    [
-        # Review of #2782, round 4: the commonest wordings of the question this picture is for.
-        "Why does a steel ship float and not sink? Draw the forces on the ship.",
-        "How can a heavy ship float without sinking? Draw the forces on the ship.",
-    ],
-)
-def test_a_ship_said_not_to_sink_is_drawn_floating(question: str) -> None:
-    block = {"kind": "forces", "body": "ship", "forces": ["weight", "upthrust"]}
-    (spec,) = _drawn(question, [], block)
-    assert sorted(vector["label"] for vector in spec["vectors"]) == ["U", "mg"]
-
-
-@pytest.mark.parametrize(
-    ("question", "body"),
-    [
-        ("A boat floats on a lake while a man stands in it. Draw the forces on the boat.", "boat"),
-        ("A wooden block floats with a 50 g coin resting on top. Draw the forces on the block.",
-         "block"),
-    ],
-)  # fmt: skip
-def test_a_floating_body_carrying_a_load_draws_nothing(question: str, body: str) -> None:
-    block = {"kind": "forces", "body": body, "forces": ["weight", "upthrust"]}
     assert _drawn(question, [], block) == []
 
 

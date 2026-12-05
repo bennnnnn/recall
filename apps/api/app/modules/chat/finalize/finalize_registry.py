@@ -26,7 +26,6 @@ the machine.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import time
 from collections.abc import Callable
@@ -35,6 +34,7 @@ from uuid import UUID
 from redis.asyncio import Redis
 
 from app.core.log_text import log_safe
+from app.core.redis import REDIS_FAILURES
 from app.exceptions import ChatBusyError, RedisUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -70,8 +70,9 @@ async def _await_bounded(task: asyncio.Task[None], *, timeout_log: str) -> None:
     except TimeoutError:
         logger.warning(timeout_log)
     except Exception:
-        with contextlib.suppress(Exception):
-            logger.debug("In-flight chat task failed", exc_info=True)
+        # The task's owner reports its failure (``log_background_task_failure``, the
+        # transport); this only waits it out.
+        logger.debug("In-flight chat task failed", exc_info=True)
 
 
 def register_pending_finalize(chat_id: UUID, task: asyncio.Task[None]) -> None:
@@ -121,7 +122,7 @@ async def mark_pending_finalize(redis: Redis, chat_id: UUID) -> None:
     """Publish a cross-process "finalize in flight" marker for ``chat_id``."""
     try:
         await redis.set(_marker_key(chat_id), "1", ex=_FINALIZE_MARKER_TTL_SECONDS)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Failed to mark pending finalize chat_id=%s", chat_id, exc_info=True)
 
 
@@ -129,7 +130,7 @@ async def clear_pending_finalize(redis: Redis, chat_id: UUID) -> None:
     """Clear the cross-process finalize marker after commit attempt finishes."""
     try:
         await redis.delete(_marker_key(chat_id))
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Failed to clear pending finalize chat_id=%s", chat_id, exc_info=True)
 
 

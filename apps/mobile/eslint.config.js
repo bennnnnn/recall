@@ -31,6 +31,19 @@ const POPUPS_OWNED_BY_UI_KIT = [
   },
 ];
 
+/**
+ * Android Back goes through useAndroidBack (ui/overlay), which adds one listener when a thing
+ * opens, keeps it however often its caller renders, and answers only while the screen is on
+ * top. A listener of a feature's own re-registered on every keystroke or skipped that check.
+ */
+const BACK_OWNED_BY_UI_KIT = [
+  {
+    name: "react-native",
+    importNames: ["BackHandler"],
+    message: "Use useAndroidBack(open, close) from @/ui/overlay/useAndroidBack.",
+  },
+];
+
 /** Controls the kit draws itself. ui/ may use them to build its rows. */
 const CONTROLS_OWNED_BY_UI_KIT = [
   {
@@ -141,6 +154,10 @@ const DESIGN_TOKEN_RULES = [
     selector:
       "JSXOpeningElement[name.name=/Icon$/] > JSXAttribute[name.name='size'] > JSXExpressionContainer > Literal",
     message: "Use an IconSize from ui/icons/sizes.ts.",
+  },
+  {
+    selector: "Property[key.name=/^(minHeight|minWidth|width|height)$/][value.raw='44']",
+    message: "A 44pt touch target is Space.minTouch from lib/theme/space.ts.",
   },
 ];
 
@@ -323,6 +340,7 @@ module.exports = defineConfig([
           paths: [
             ...REPLACED_BY_UI_KIT,
             ...POPUPS_OWNED_BY_UI_KIT,
+            ...BACK_OWNED_BY_UI_KIT,
             ...CONTROLS_OWNED_BY_UI_KIT,
             ...CLIPBOARD_OWNED_BY_LIB,
             ...SECURE_STORE_OWNED_BY_LIB,
@@ -362,14 +380,17 @@ module.exports = defineConfig([
       "no-restricted-imports": [
         "error",
         {
-          paths: [...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...CLIPBOARD_OWNED_BY_LIB, ...SECURE_STORE_OWNED_BY_LIB],
+          paths: [
+            ...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...BACK_OWNED_BY_UI_KIT, ...CLIPBOARD_OWNED_BY_LIB,
+            ...SECURE_STORE_OWNED_BY_LIB,
+          ],
           patterns: [UI_LEAF],
         },
       ],
     },
   },
   {
-    // The one place that may open a native Modal or Alert.
+    // The one place that may open a native Modal or Alert, or listen for Android Back.
     files: ["ui/overlay/**/*.{ts,tsx}"],
     ignores: TEST_FILES,
     rules: {
@@ -387,7 +408,8 @@ module.exports = defineConfig([
         "error",
         {
           paths: [
-            ...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...CONTROLS_OWNED_BY_UI_KIT, ...SECURE_STORE_OWNED_BY_LIB,
+            ...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...BACK_OWNED_BY_UI_KIT, ...CONTROLS_OWNED_BY_UI_KIT,
+            ...SECURE_STORE_OWNED_BY_LIB,
           ],
         },
       ],
@@ -400,7 +422,10 @@ module.exports = defineConfig([
       "no-restricted-imports": [
         "error",
         {
-          paths: [...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...CONTROLS_OWNED_BY_UI_KIT, ...CLIPBOARD_OWNED_BY_LIB],
+          paths: [
+            ...REPLACED_BY_UI_KIT, ...POPUPS_OWNED_BY_UI_KIT, ...BACK_OWNED_BY_UI_KIT, ...CONTROLS_OWNED_BY_UI_KIT,
+            ...CLIPBOARD_OWNED_BY_LIB,
+          ],
         },
       ],
     },

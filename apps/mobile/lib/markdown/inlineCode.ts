@@ -15,13 +15,34 @@ export function escapedAt(text: string, at: number): boolean {
   return slashes % 2 === 1;
 }
 
-/** Start of the first blank line after `from`: a paragraph, and any code
- * span in it, ends there. */
+/** A line that opens a block of its own: a list item, a heading or a table row. */
+const BLOCK_START = /(?:[-*+][ \t]|[0-9]{1,9}[.)][ \t]|#{1,6}(?:[ \t\n]|$)|\|)/y;
+/** A block that is one line only: a heading or a table row. */
+const ONE_LINE_BLOCK = /(?:#{1,6}(?:[ \t\n]|$)|\|)/y;
+
+/** The first non-blank, non-tab index at or after `at`: where a line's text starts. */
+function lineTextStart(text: string, at: number): number {
+  while (text[at] === " " || text[at] === "\t") at += 1;
+  return at;
+}
+
+/** True when the sticky `pattern` matches at `at`. */
+function opensAt(pattern: RegExp, text: string, at: number): boolean {
+  pattern.lastIndex = at;
+  return pattern.test(text);
+}
+
+/** Where the inline content holding `from` ends: the line's end in a heading or table row;
+ * otherwise the first blank line, or line opening a list item, heading or table row
+ * (markdown-it reads each of those as its own block, so no code span crosses into one). */
 function paragraphEnd(text: string, from: number): number {
-  for (let nl = text.indexOf("\n", from); nl >= 0; nl = text.indexOf("\n", nl + 1)) {
-    let next = nl + 1;
-    while (text[next] === " " || text[next] === "\t") next += 1;
-    if (text[next] === "\n") return nl;
+  const lineEnd = text.indexOf("\n", from);
+  if (opensAt(ONE_LINE_BLOCK, text, lineTextStart(text, text.lastIndexOf("\n", from - 1) + 1))) {
+    return lineEnd < 0 ? text.length : lineEnd;
+  }
+  for (let nl = lineEnd; nl >= 0; nl = text.indexOf("\n", nl + 1)) {
+    const next = lineTextStart(text, nl + 1);
+    if (text[next] === "\n" || opensAt(BLOCK_START, text, next)) return nl;
   }
   return text.length;
 }
@@ -44,6 +65,19 @@ export function readInlineCodeSpan(text: string, start: number): number | null {
     tick = text.indexOf("`", runEnd);
   }
   return null;
+}
+
+/**
+ * True while the backtick run at `start` may still become a code span as more text streams
+ * in: it opens (not escaped, not mid-run), no closer has arrived, and its paragraph has not
+ * ended. A run whose paragraph a blank or block line has ended is literal ticks.
+ */
+export function codeSpanMayStillClose(text: string, start: number): boolean {
+  if (text[start] !== "`" || text[start - 1] === "`" || escapedAt(text, start)) return false;
+  if (readInlineCodeSpan(text, start) != null) return false;
+  let openerEnd = start + 1;
+  while (text[openerEnd] === "`") openerEnd += 1;
+  return paragraphEnd(text, openerEnd) === text.length;
 }
 
 /** True when a complete code span opens anywhere in `[from, to)`. */

@@ -628,6 +628,9 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     if in_a_lesson and (not shows_it(read) or read.goes_on):
         return
     note_prompt_rule(f"read.follow_{read.follow}")
+    # The reply is set as a plain question only where the practice note asks for one: in a
+    # lesson or after a clarify card the reply is theirs (review of #2836).
+    ctx.practising = follow == "practice"
     messages = ctx.prompt_messages
     if read.follow == "change" and (fence := _last_reply_draft(ctx)):
         # "In Amharic" after a draft: that draft again in Amharic, never a refusal.

@@ -203,4 +203,7 @@ def test_a_failed_preview_is_a_502() -> None:
         patch("app.modules.speech.api.get_redis_client", return_value=redis),
         patch(_KOKORO, AsyncMock(return_value=None)),
     ):
-        assert _post(client, voice="af_heart", kind="reply").status_code == 502
+        failed = _post(client, voice="af_heart", kind="reply")
+    assert failed.status_code == 502
+    # The voice provider's failure, not Recall down (a codeless 502 reads as ``unavailable``).
+    assert failed.json()["detail"] == {"code": "upstream_failed", "message": "No preview"}

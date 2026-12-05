@@ -6,6 +6,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { IconButton } from "@/ui/controls/IconButton";
 import { useTheme } from "@/lib/theme/colors";
+import { Space } from "@/lib/theme/space";
 import { IconSize } from "@/ui/icons/sizes";
 import { useCopyText } from "@/ui/share/useCopyText";
 
@@ -50,8 +51,8 @@ function makeStyles() {
     btn: {
       // 44×44 touch target; negative margins keep the visual footprint at the
       // old 32×32 so card headers don't grow.
-      width: 44,
-      height: 44,
+      width: Space.minTouch,
+      height: Space.minTouch,
       margin: -6,
     },
   });

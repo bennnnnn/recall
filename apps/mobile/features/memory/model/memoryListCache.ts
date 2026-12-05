@@ -43,8 +43,3 @@ export function fetchMemories(
 ): Promise<ResourceResult<Memory[]>> {
   return resource.fetch(LIST, token, () => api.listMemories(token), opts);
 }
-
-/** Warm the list so /memory can paint without a skeleton. */
-export function prefetchMemories(token: string): void {
-  void fetchMemories(token);
-}

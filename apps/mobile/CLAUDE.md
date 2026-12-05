@@ -112,6 +112,6 @@ reinstall clears the session), never `expo-secure-store`.
 
 ## Checks
 
-`pnpm typecheck`, `pnpm lint`, `npx jest <paths>`, and from the repo root
+`pnpm typecheck`, `pnpm lint`, `pnpm duplication`, `pnpm unused`, `npx jest <paths>`, and from the repo root
 `python3 scripts/check_file_sizes.py mobile` (a file over 700 lines needs a recorded reason
 and may only shrink).

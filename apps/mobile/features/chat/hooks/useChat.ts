@@ -10,12 +10,14 @@ import { useStreamingDraftPublisher } from "@/features/chat/hooks/useStreamingDr
 import { useThreadEdits } from "@/features/chat/hooks/useThreadEdits";
 import { useTurnStart } from "@/features/chat/hooks/useTurnStart";
 import { useUnsentOfDeletedChats } from "@/features/chat/hooks/useUnsentOfDeletedChats";
-import { headRejectedSend, initialChatTurnState, type ChatTurnEvent, type FirstReply } from "@/features/chat/model/chatTurnCore";
+import {
+  headRejectedSend, initialChatTurnState, type ChatTurnEvent, type DroppedTurnFollow, type FirstReply,
+} from "@/features/chat/model/chatTurnCore";
 import { runChatTurnCommands, type ChatTurnEffects } from "@/features/chat/model/chatTurnEffects";
 import { createTurnEffectsSlot } from "@/features/chat/model/turnEffectsSlot";
 import { reduceChatTurn } from "@/features/chat/model/chatTurnState";
 import { popLastAssistantMessage } from "@/features/chat/model/regenerateLogic";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
 import { createStreamCueGate } from "@/features/chat/model/streamFeedback";
 
@@ -26,7 +28,14 @@ type UseChatOptions = {
   onError?: (message: string, code?: string, cause?: string) => void;
   /** The day's usage a finished turn reports. */
   onUsage?: (usage: TurnUsage) => void;
+  /** A refused send's text, back for the composer. */
+  onDraftReturned?: (draft: ComposerSendDraft) => void;
 };
+
+/** The user's message an opened chat's follow waits on the reply to; none for other follows. */
+function awaitedOf(follow: DroppedTurnFollow): string | undefined {
+  return follow.via === "opened" ? follow.messageId : undefined;
+}
 
 /**
  * The chat on screen and its turn. The turn is the state machine in chatTurnState.ts;
@@ -119,17 +128,14 @@ export function useChat(token: string | null, chatId: string | null, options: Us
       setMessages,
       popForRegenerate,
       cue,
-      onError: options.onError,
-      onFirstReply: options.onFirstReply,
-      onUsage: options.onUsage,
-      dropSocket: transport.dropSocket,
-      abortSse: transport.abortSse,
-      cancelSocket: transport.cancelSocket,
+      onError: options.onError, onFirstReply: options.onFirstReply,
+      onUsage: options.onUsage, onDraftReturned: options.onDraftReturned,
+      dropSocket: transport.dropSocket, abortSse: transport.abortSse, cancelSocket: transport.cancelSocket,
       followDroppedTurn: (follow, polls, pollMs) =>
-        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs),
+        followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs, awaitedOf(follow)),
     });
   }, [
-    t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage,
+    t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage, options.onDraftReturned,
     transport.dropSocket, transport.abortSse, transport.cancelSocket, followDroppedTurn, step, effects,
   ]);
 
@@ -149,7 +155,9 @@ export function useChat(token: string | null, chatId: string | null, options: Us
   const actions = useChatTurnActions({
     token, chatId, isCurrentView, turn, step, messagesRef, transport: { connect, sendViaSse, regenerateViaSse, currentSocket }, onUnreachable,
   });
+  /** A page just read ends on the user's message, sent moments ago: follow its reply (chatTurnState). */
+  const followOpenedTurn = useCallback((messageId: string) => step({ type: "follow_opened_turn", messageId }), [step]);
   const sendStart = useTurnStart({ canStart: Boolean(token && chatId), isCurrentView, turn, step, streaming, finalizing });
 
-  return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect };
+  return { messages, editThread, streaming, finalizing, sendingMessageId, rejectedSend, ...actions, sendStart, connect, followOpenedTurn };
 }

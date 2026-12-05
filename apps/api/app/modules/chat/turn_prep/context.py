@@ -13,6 +13,7 @@ from redis.asyncio import Redis
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.core.db import SessionLocal
+from app.core.redis import REDIS_FAILURES
 from app.exceptions import ChatNotFoundError
 from app.gateways.web_search_gateway import WebSearchHit
 from app.models import model_catalog
@@ -188,6 +189,9 @@ class StreamContext:
     denial_retry_tools: list[dict[str, Any]] = field(default_factory=list)
     # The last reply asked with a clarify card: this reply may not ask again.
     after_card: bool = False
+    # The read says the message asks for a problem to try (``practice_offer.practises``): its
+    # card is a plain question, not the lesson's checked card (``practice_question``).
+    practising: bool = False
     # A loan, card or savings question: finalize adds its note and calculator card.
     money: MoneyTurn | None = None
     # A calculation nothing verified: its ```worked block is laid out as it streams.
@@ -395,7 +399,7 @@ async def _fallback_models(
             aliases += [model_catalog.vision_alias(), model_catalog.vision_backup_alias()]
             health = await model_health_service.read_breakers(redis, settings, aliases)
             unhealthy, half_open = health.cooling, health.half_open
-        except Exception:
+        except REDIS_FAILURES:
             logger.debug("model health read failed during fallback selection", exc_info=True)
     fallbacks = plan_service.chat_fallback_models(
         user, settings, model, unhealthy=unhealthy, needs_vision=needs_vision

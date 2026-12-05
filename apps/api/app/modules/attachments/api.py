@@ -1,9 +1,11 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from pydantic import StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -14,14 +16,16 @@ from app.models.orm import User
 from app.models.schemas.page import Page
 from app.modules.attachments import workflow as attachment_workflow
 from app.modules.attachments.schemas import (
+    STATUS_IDS_MAX,
     AttachmentListItemOut,
     AttachmentOut,
     AttachmentPresignIn,
     AttachmentPresignOut,
+    AttachmentStatusesOut,
     LibraryStorageOut,
 )
 from app.modules.attachments.storage_quota import library_storage
-from app.modules.attachments.upload import create_presigned_upload
+from app.modules.attachments.upload import ATTACHMENTS_OFF_CODE, create_presigned_upload
 
 router = APIRouter(prefix="/attachments", tags=["attachments"])
 
@@ -35,7 +39,8 @@ async def require_attachments_enabled(
     if not settings.attachments_enabled:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Attachments are disabled",
+            # Its own code: no outage, so the phone does not say "try again in a moment".
+            detail={"code": ATTACHMENTS_OFF_CODE, "message": "Attachments are disabled"},
         )
 
 
@@ -103,6 +108,31 @@ async def get_library_storage(
     """How much the user keeps in Library and their plan's total, as the presign counts it."""
     used, limit = await library_storage(session, settings, user)
     return LibraryStorageOut(used_bytes=used, limit_bytes=limit)
+
+
+@router.get("/status", response_model=AttachmentStatusesOut)
+async def index_statuses(
+    ids: list[Annotated[str, StringConstraints(max_length=64)]] = Query(
+        min_length=1, max_length=STATUS_IDS_MAX
+    ),
+    user: User = Depends(get_current_user),
+    session: AsyncSession = Depends(get_db),
+) -> AttachmentStatusesOut:
+    """Whether each of the user's files ``ids`` names is indexed for chat, in one request: the
+    phone's status line under each document on a chat page. No download link is made. An id
+    that is no file id names no file and is left out, as a gone file is: one bad reference in a
+    message fails none of the page's other files."""
+    return await attachment_workflow.index_statuses(session, user, _file_ids(ids))
+
+
+def _file_ids(values: list[str]) -> list[UUID]:
+    ids: list[UUID] = []
+    for value in values:
+        try:
+            ids.append(UUID(value))
+        except ValueError:
+            continue
+    return ids
 
 
 @router.post(

@@ -7,6 +7,8 @@
  * an inert string in Jest / Node.
  */
 
+import { Space } from "@/lib/theme/space";
+
 /** Fractions of the screen's width/height, 0..1, top-left origin. */
 export type ScanRegion = {
   x: number;
@@ -37,8 +39,8 @@ export const MAX_REGION_RATIO = 0.92;
 export const DEFAULT_REGION_WIDTH = 0.82;
 export const DEFAULT_REGION_HEIGHT = 0.3;
 
-/** Pixel chrome used to derive `ScanChromeInset` (matches MathScannerChrome). */
-export const SCANNER_TOP_CONTROL_PX = 44;
+/** Pixel chrome used to derive `ScanChromeInset` (matches MathScannerChrome); the top button is a full touch target. */
+export const SCANNER_TOP_CONTROL_PX = Space.minTouch;
 export const SCANNER_SHUTTER_PX = 76;
 /** A subject tab's pill at the default text size, and the room above and below it in its row. */
 export const SCANNER_SUBJECT_TAB_PX = 36;

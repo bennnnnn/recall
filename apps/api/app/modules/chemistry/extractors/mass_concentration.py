@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.chemistry.request import FORMULA_END, SAMPLE_FORMULA
+from app.modules.chemistry.formula_patterns import FORMULA_END, SAMPLE_FORMULA
 from app.modules.chemistry.schemas import ChemistryIntent
 from app.modules.chemistry.species_facts import is_formula, without_formulas
 from app.modules.chemistry.stoichiometry import molar_mass

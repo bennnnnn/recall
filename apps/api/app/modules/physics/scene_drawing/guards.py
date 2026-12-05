@@ -169,34 +169,16 @@ def _none(stated: Stated, held: Mapping[str, Given]) -> bool:
     return False
 
 
-# A setup in a frame that is speeding up: a lift, a car or train accelerating, falling
-# freely. Every scene is drawn on the ground at rest, so its g would be the wrong one ("A
-# 0.8 m pendulum is released from 10° in a lift falling freely" drew a swing every 1.79 s;
-# review of #2782).
-_OTHER_FRAME = re.compile(
-    r"\b(?:lifts?|elevators?)\b|\bfalling\s+freely\b|\bweightless\w*|"
-    r"\b(?:car|train|bus|truck|van|rocket|spaceship|spacecraft)\b[^.?!]{0,30}?\baccelerat\w*",
-    re.IGNORECASE,
-)
-
-
-def _framed(guard: Guard) -> Guard:
-    def refuses(stated: Stated, held: Mapping[str, Given]) -> bool:
-        return _OTHER_FRAME.search(stated.text) is not None or guard(stated, held)
-
-    return refuses
-
-
 GUARDS: dict[str, Guard] = {
-    "projectile": _framed(_projectile),
-    "incline": _framed(_incline),
-    "collision": _framed(_collision),
+    "projectile": _projectile,
+    "incline": _incline,
+    "collision": _collision,
     "refraction": _refraction,
     "lens": _lens,
     "concave_mirror": _concave_mirror,
-    "pendulum": _framed(_pendulum),
-    "atwood": _framed(_atwood),
+    "pendulum": _pendulum,
+    "atwood": _atwood,
     "orbit": _none,
-    "banked_curve": _framed(_none),
-    "table_pulley": _framed(_table_pulley),
+    "banked_curve": _none,
+    "table_pulley": _table_pulley,
 }

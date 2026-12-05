@@ -10,6 +10,7 @@
  */
 import { type AstNode, astSource, astText } from "@/components/markdown/markdownAstHelpers";
 import { Space } from "@/lib/theme/space";
+import { clamp } from "@/lib/number";
 
 /**
  * What one column holds, in Latin letters' widths: a Latin letter is 1, a CJK or
@@ -93,10 +94,6 @@ export function tableColumnText(node: AstNode): TableColumnText[] {
 export function tableRowSource(row: AstNode, parents: AstNode[]): string | null {
   if (parents.some((parent) => parent.type === "blockquote")) return null;
   return `${parents.map((parent) => parent.type).join(">")}|${astSource(row)}`;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
 }
 
 /**

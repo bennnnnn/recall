@@ -101,7 +101,7 @@ type Props = {
   onSend: (text?: string) => void;
   onStop: () => void;
   isOffline: boolean;
-  /** A free plan's messages are used up for today: Send is off (the banner above says why). */
+  /** The day's limit is reached (any plan by a refusal, Free by its count): Send is off (the banner above says why). */
   quotaBlocked?: boolean;
   voiceAvailable?: boolean;
   voiceRecording?: boolean;

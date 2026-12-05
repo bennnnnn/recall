@@ -28,11 +28,11 @@ export const BILLING_PERIODS: readonly BillingPeriod[] = ["monthly", "yearly"];
 export type PlanPackage = {
   plan: PaidPlanId;
   period: BillingPeriod;
-  /** Localized by the store ("$7.99", "7,99 €"); never hardcoded. */
+  /** Localized by the store ("$9.99", "9,99 €"); never hardcoded. */
   priceString: string;
   /** The same price as a number, in the store's currency: only to compare the periods. */
   price: number;
-  /** The store's own per-month figure for the price ("$5.00" for $59.99 a year). */
+  /** The store's own per-month figure for the price ("$6.67" for $79.99 a year). */
   pricePerMonth?: string | null;
   productId: string;
   native: PurchasesPackage;
@@ -413,17 +413,20 @@ export async function signOutRevenueCat(): Promise<void> {
 }
 
 /**
- * Register a listener that fires when the store plan changes (free / pro). RevenueCat calls customerInfoUpdateListener on purchase/restore/expiry
- * and on app foreground; we de-dupe to only invoke `onChange` when the plan
- * actually changes, so callers don't spam a backend sync on every foreground.
- * The listener also fires once on registration with the current state —
- * that's intentional (gives a launch-time sync).
+ * Register a listener that fires when the store's plan differs from the server's (free / pro).
+ * RevenueCat calls customerInfoUpdateListener on purchase/restore/expiry, on app foreground and
+ * once at registration with the current state. `onChange` runs only when the store's plan is
+ * not the plan the server holds now (`serverPlan`, read at each update), and at most once per
+ * store plan: a launch whose store agrees with `/auth/me` asks the server nothing, and a
+ * disagreement is synced once, not on every foreground. A purchase, restore or expiry moves the
+ * store's plan, so it still syncs when the server has not heard of it yet.
  *
  * Returns a cleanup that removes the listener, or null when Purchases isn't
  * available (Expo Go / web / no API key). */
 export async function registerPlanChangeListener(
   onChange: (plan: PlanId) => void,
   onTrial?: (trial: StoreTrialEnd | null) => void,
+  serverPlan?: () => PlanId | null | undefined,
 ): Promise<(() => void) | null> {
   const mod = await loadPurchases();
   if (!mod) return null;
@@ -438,6 +441,8 @@ export async function registerPlanChangeListener(
     settleHeldPurchase(plan);
     if (plan === lastPlan) return;
     lastPlan = plan;
+    // The server already holds this plan: nothing to confirm.
+    if (serverPlan?.() === plan) return;
     onChange(plan);
   };
   mod.default.addCustomerInfoUpdateListener(listener);

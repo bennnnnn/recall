@@ -8,12 +8,13 @@ from fractions import Fraction
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school._parse import (
     _count_char,
     _exactly_n_numbers,
 )
 from app.modules.math.tools.school.percent_terms import leading_addend
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 from app.services.text.number_text import (
     DECIMAL,

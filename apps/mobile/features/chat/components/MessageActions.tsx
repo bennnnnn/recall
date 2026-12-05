@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { useAuthToken, useAuthUserReader } from "@/contexts/AuthContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
+import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
 import {
   readAloudIsCut,
   readReplyAloud,
@@ -25,7 +26,7 @@ import { IconSize } from "@/ui/icons/sizes";
 import { useCopyText } from "@/ui/share/useCopyText";
 
 /** Each action's touch target (the platform minimum). */
-const ACTION_SIZE = 44;
+const ACTION_SIZE = Space.minTouch;
 
 type Feedback = "up" | "down" | null;
 
@@ -122,6 +123,7 @@ function useReadAloud(messageId: string, markdown: string) {
   // Read on press, not subscribed: a profile or quota patch must not re-render every reply's row.
   const readUser = useAuthUserReader();
   const token = useAuthToken();
+  const rereadProfile = useRereadProfile();
   const feedbackApi = useActionFeedbackOptional();
   const speaking = useSyncExternalStore(
     readAloudSession.subscribe,
@@ -151,26 +153,26 @@ function useReadAloud(messageId: string, markdown: string) {
       voice: listenVoiceKey(user),
       resume,
       onDeviceVoice: () => feedbackApi?.info(t("chat.read_aloud_device_voice")),
+      // A stale plan (a Pro that lapsed elsewhere): the phone's voice still reads; the account is
+      // read again, so the next reading asks for no voice the plan lacks.
+      onPlanRefused: () => rereadProfile(PLANS_PROFILE_STALE_MS),
     });
     if (result.ok) return;
-    if (result.reason === "cut") {
-      // Part of the reply was read: Retry goes on from the first clip not heard.
+    if (result.reason === "cut" || result.reason === "rate_limited") {
+      // Part of the reply was read: Retry goes on from the first clip not heard (after a
+      // minute's limit too: never the whole reply again, read and billed twice).
       const retry = () => {
         tap();
         void read(result.resume);
       };
-      const message = t("chat.read_aloud_rest_failed");
+      const message = t(result.reason === "rate_limited" ? "chat.rate_limited" : "chat.read_aloud_rest_failed");
       if (feedbackApi) feedbackApi.error(message, { action: { label: t("common.retry"), onPress: retry } });
       else reportRecoverableError(null, message);
       return;
     }
     reportRecoverableError(
       feedbackApi,
-      result.reason === "unavailable"
-        ? t("chat.read_aloud_unavailable_body")
-        : result.reason === "limit"
-          ? t("chat.read_aloud_limit")
-          : t("chat.read_aloud_failed_body"),
+      result.reason === "unavailable" ? t("chat.read_aloud_unavailable_body") : t("chat.read_aloud_failed_body"),
     );
   };
 

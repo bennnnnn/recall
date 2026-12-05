@@ -11,13 +11,14 @@ from app.modules.math.function_names import TRIG
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.expr_rewrite import math_expr_or_none
 from app.modules.math.tools.school.coordinate import extract_sas_area, sas_area_block
 from app.modules.math.tools.school.teaching import _attach_picture
 from app.modules.math.tools.school.trig_degrees import degree_expression_intent
 from app.modules.math.tools.school.trig_equations import bounded_equation_block
 from app.modules.math.tools.school.trig_said import TRIG_NAME, says_more_than
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout
 from app.services.text.number_text import DECIMAL, DECIMAL_LITERAL, SIGNED_DECIMAL
 
@@ -192,65 +193,72 @@ def _without(text: str, domain: re.Match[str]) -> str:
     return f"{text[: domain.start()]} {text[domain.end() :]}".strip()
 
 
-def _extract_trig_intent(cleaned: str) -> MathIntent | None:
-    sas = extract_sas_area(cleaned)
-    if sas is not None:
-        return sas
+def _bounded_degree_intent(cleaned: str) -> MathIntent | None:
+    """One trig equation on a degree interval ("for 0 <= x <= 360 degrees")."""
     domain = _BOUNDED_DEGREE_DOMAIN.search(cleaned)
-    if domain is not None and any(name in cleaned.lower() for name in TRIG):
-        from app.modules.math import solve as math_solve
+    if domain is None or not any(name in cleaned.lower() for name in TRIG):
+        return None
+    from app.modules.math import solve as math_solve
 
-        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
-        if len(pairs) == 1:
-            lhs, rhs = pairs[0]
-            return MathIntent(
-                kind="trig",
-                school_op="bounded_degree_equation",
-                lhs=lhs,
-                rhs=rhs,
-                variable=domain.group(3),
-                comparator="<=" if domain.group(2) in {"<=", "≤"} else "<",
-                comparator_upper="<=" if domain.group(4) in {"<=", "≤"} else "<",
-                integral_lower=domain.group(1),
-                integral_upper=domain.group(5),
-                operation="solve",
-            )
+    pairs = math_solve.try_extract_equations_from_text(_without(cleaned, domain))
+    if len(pairs) != 1:
+        return None
+    lhs, rhs = pairs[0]
+    return MathIntent(
+        kind="trig",
+        school_op="bounded_degree_equation",
+        lhs=lhs,
+        rhs=rhs,
+        variable=domain.group(3),
+        comparator="<=" if domain.group(2) in {"<=", "≤"} else "<",
+        comparator_upper="<=" if domain.group(4) in {"<=", "≤"} else "<",
+        integral_lower=domain.group(1),
+        integral_upper=domain.group(5),
+        operation="solve",
+    )
+
+
+def _bounded_radian_intent(cleaned: str) -> MathIntent | None:
+    """One trig equation on a radian interval ("on 0 <= x < 2pi"); an unmarked interval
+    that reads as degrees is solved in degrees."""
     radian_domain = _BOUNDED_RADIAN_DOMAIN.search(cleaned)
-    if radian_domain is not None and any(
+    if radian_domain is None or not any(
         name in cleaned.lower() for name in ("sin", "cos", "tan", "sec", "csc", "cot")
     ):
-        from app.modules.math import solve as math_solve
-
-        variable = radian_domain.group(3)
-        pairs = math_solve.try_extract_equations_from_text(_without(cleaned, radian_domain))
-        if len(pairs) == 1:
-            lhs, rhs = pairs[0]
-        elif "sec" in cleaned.lower() and "undefined" in cleaned.lower():
-            lhs, rhs = f"cos({variable})", "0"
-        else:
-            lhs = rhs = ""
-        if lhs and rhs:
-            bounds = (radian_domain.group(1), radian_domain.group(5))
-            return MathIntent(
-                kind="trig",
-                school_op=(
-                    "bounded_degree_equation"
-                    if _unmarked_degree_bounds(*bounds)
-                    else "bounded_radian_equation"
-                ),
-                lhs=lhs,
-                rhs=rhs,
-                variable=variable,
-                comparator="<=" if radian_domain.group(2) in {"<=", "≤"} else "<",
-                comparator_upper=("<=" if radian_domain.group(4) in {"<=", "≤"} else "<"),
-                integral_lower=_bound(radian_domain.group(1)),
-                integral_upper=_bound(radian_domain.group(5)),
-                operation="solve",
-            )
-    if mtm.has_equation(cleaned):
-        return _loose_domain_intent(cleaned)
-    if mtm.calc_op(cleaned) is not None:
         return None
+    from app.modules.math import solve as math_solve
+
+    variable = radian_domain.group(3)
+    pairs = math_solve.try_extract_equations_from_text(_without(cleaned, radian_domain))
+    if len(pairs) == 1:
+        lhs, rhs = pairs[0]
+    elif "sec" in cleaned.lower() and "undefined" in cleaned.lower():
+        lhs, rhs = f"cos({variable})", "0"
+    else:
+        lhs = rhs = ""
+    if not (lhs and rhs):
+        return None
+    bounds = (radian_domain.group(1), radian_domain.group(5))
+    return MathIntent(
+        kind="trig",
+        school_op=(
+            "bounded_degree_equation"
+            if _unmarked_degree_bounds(*bounds)
+            else "bounded_radian_equation"
+        ),
+        lhs=lhs,
+        rhs=rhs,
+        variable=variable,
+        comparator="<=" if radian_domain.group(2) in {"<=", "≤"} else "<",
+        comparator_upper=("<=" if radian_domain.group(4) in {"<=", "≤"} else "<"),
+        integral_lower=_bound(radian_domain.group(1)),
+        integral_upper=_bound(radian_domain.group(5)),
+        operation="solve",
+    )
+
+
+def _whole_expression_intent(cleaned: str) -> MathIntent | None:
+    """The whole request as one expression: degree calls, or two or more calls on pi."""
     expression = cleaned.strip().rstrip(".?!")
     for prefix in _TRIG_PREFIXES:
         if expression.lower().startswith(prefix + " "):
@@ -275,6 +283,12 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
                 expr=parsed,
                 operation="solve",
             )
+    return None
+
+
+def _called_function(cleaned: str) -> tuple[str, int] | None:
+    """The one trig function the request asks about and where it starts, with nothing but
+    a question cue before it; None for identities and the law of sines."""
     lower = cleaned.lower()
     padded = f" {lower} "
     func = None
@@ -307,7 +321,12 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
             break
     if prefix:
         return None
-    rest = cleaned[idx + len(func) :].strip().rstrip(".?!")
+    return func, idx
+
+
+def _call_argument(rest: str) -> tuple[str, str | None] | None:
+    """The angle after the function name and its unit ("degrees", "radians" or None);
+    None when anything follows the call."""
     # "sin of 30 degrees" / "sine of 30" — English, not sin(30).
     if rest.lower().startswith("of"):
         rest = rest[2:].lstrip()
@@ -340,6 +359,20 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
             angle_unit = "degrees" if unit in {"degrees", "degree", "deg", "°"} else "radians"
             rest = rest[: -len(unit)].strip()
             break
+    return rest, angle_unit
+
+
+def _single_call_intent(cleaned: str) -> MathIntent | None:
+    """One trig function of one angle: ``sin 30``, ``cos(pi/3)``, ``tan of 45 degrees``."""
+    called = _called_function(cleaned)
+    if called is None:
+        return None
+    func, idx = called
+    rest = cleaned[idx + len(func) :].strip().rstrip(".?!")
+    argument = _call_argument(rest)
+    if argument is None:
+        return None
+    rest, angle_unit = argument
     if "°" in rest:  # "sin(30° + 15°)": a mark left inside, never converted twice
         return None
     arg = math_expr_or_none(rest)
@@ -364,6 +397,24 @@ def _extract_trig_intent(cleaned: str) -> MathIntent | None:
         expr=f"{canon}({arg})",
         operation="solve",
     )
+
+
+def _extract_trig_intent(cleaned: str) -> MathIntent | None:
+    sas = extract_sas_area(cleaned)
+    if sas is not None:
+        return sas
+    for bounded_reader in (_bounded_degree_intent, _bounded_radian_intent):
+        bounded = bounded_reader(cleaned)
+        if bounded is not None:
+            return bounded
+    if mtm.has_equation(cleaned):
+        return _loose_domain_intent(cleaned)
+    if mtm.calc_op(cleaned) is not None:
+        return None
+    whole = _whole_expression_intent(cleaned)
+    if whole is not None:
+        return whole
+    return _single_call_intent(cleaned)
 
 
 def _verified_block_trig(

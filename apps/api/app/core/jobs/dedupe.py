@@ -8,6 +8,7 @@ from uuid import uuid4
 from redis.asyncio import Redis
 
 from app.core.jobs.queue import JOBS_GROUP, JOBS_STREAM
+from app.core.redis import redis_failure_level
 from app.core.redis_lock import refresh_lock
 
 logger = logging.getLogger("app.core.jobs")
@@ -92,8 +93,10 @@ async def _extend_dedupe(redis: Redis, dedupe_key: str | None, ttl_seconds: int)
         return
     try:
         await redis.set(job_done_key(dedupe_key), _DEDUPE_DONE, ex=ttl_seconds)
-    except Exception:
-        logger.debug("job dedupe extend failed key=%s", dedupe_key, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc), "job dedupe extend failed key=%s", dedupe_key, exc_info=True
+        )
 
 
 async def _refresh_running_claim(redis: Redis, dedupe_key: str | None) -> None:
@@ -108,8 +111,10 @@ async def _refresh_running_claim(redis: Redis, dedupe_key: str | None) -> None:
         await refresh_lock(
             redis, job_done_key(dedupe_key), _DEDUPE_RUNNING, _JOB_DONE_CLAIM_TTL_SECONDS
         )
-    except Exception:
-        logger.debug("job dedupe refresh failed key=%s", dedupe_key, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc), "job dedupe refresh failed key=%s", dedupe_key, exc_info=True
+        )
 
 
 async def _refresh_running_claim_loop(redis: Redis, dedupe_key: str) -> None:
@@ -124,8 +129,10 @@ async def _release_dedupe(redis: Redis, dedupe_key: str | None) -> None:
         return
     try:
         await redis.delete(job_done_key(dedupe_key))
-    except Exception:
-        logger.debug("job dedupe release failed key=%s", dedupe_key, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc), "job dedupe release failed key=%s", dedupe_key, exc_info=True
+        )
 
 
 async def _give_back_delivery(redis: Redis, entry_id: str) -> None:
@@ -154,5 +161,7 @@ async def _give_back_delivery(redis: Redis, entry_id: str) -> None:
             retrycount=max(delivered - 1, 0),
             justid=True,
         )
-    except Exception:
-        logger.debug("job delivery give-back failed id=%s", entry_id, exc_info=True)
+    except Exception as exc:
+        logger.log(
+            redis_failure_level(exc), "job delivery give-back failed id=%s", entry_id, exc_info=True
+        )

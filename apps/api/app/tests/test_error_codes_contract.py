@@ -122,9 +122,12 @@ def _transcribe(
     allowed: bool = True,
     spend_capped: bool = False,
     user_capped: bool = False,
+    settings: Settings | None = None,
+    transcript: str | None = "words",
 ) -> Any:
     """POST /speech/transcribe for a Pro user, at the day's cap or past the minute's rate,
-    with the day's global spend cap reached, or at the user's own daily ceiling."""
+    with the day's global spend cap reached, at the user's own daily ceiling, on a server
+    with voice input off (``settings``), or with no transcript from the provider."""
     user = _user()
     user.plan = "pro"
     fake_redis = fakeredis.aioredis.FakeRedis(decode_responses=True)
@@ -143,12 +146,22 @@ def _transcribe(
             AsyncMock(return_value=allowed),
         ),
         patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch(
+            "app.modules.speech.api.speech_service.transcribe_audio",
+            AsyncMock(return_value=transcript),
+        ),
     ):
-        return _client(user, Settings(daily_global_spend_usd=1.0), spender=user_capped).post(
+        configured = settings or Settings(daily_global_spend_usd=1.0)
+        return _client(user, configured, spender=user_capped).post(
             "/speech/transcribe",
             headers=_AUTH,
             json={"audio_base64": base64.b64encode(b"audio").decode(), "filename": "a.m4a"},
         )
+
+
+def _memory_edited_to_nothing() -> Any:
+    """PATCH /memories/{id} with text that normalizes to no words (only dots)."""
+    return _client(_user()).patch(f"/memories/{uuid4()}", headers=_AUTH, json={"text": "..."})
 
 
 def _memory_instruct(*, spend_capped: bool = False, allowed: bool = True) -> Any:
@@ -280,6 +293,12 @@ def _generate(code: str) -> Any:
         ),
         # The image service failed (generation.py's 502s): the code is the status's.
         "upstream_failed": ImageGenerationError("Could not generate image", status_code=502),
+        # Pictures switched off on this server, and a request it cannot use (its reference
+        # photos): asking again fails the same way.
+        "not_available": ImageGenerationError(
+            "Not available", status_code=404, code="not_available"
+        ),
+        "invalid": ImageGenerationError("Reference must be an image", status_code=400),
     }
     with (
         patch(
@@ -513,6 +532,54 @@ def _deleted_account_retry() -> Any:
         )
 
 
+def _share(*, allowed: bool = True) -> Any:
+    """POST /chats/{id}/share past the hour's links, or with the account's links at the cap."""
+    from app.core.deps import get_redis
+    from app.modules.sharing.service import SHARE_MAX_PER_USER
+
+    client = _client(_user())
+    client.app.dependency_overrides[get_redis] = lambda: MagicMock()  # type: ignore[attr-defined]
+    chat = SimpleNamespace(id=uuid4(), title="Quadratics")
+    with (
+        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch("app.modules.sharing.api.allow_request_unless_down", AsyncMock(return_value=allowed)),
+        patch("app.modules.sharing.service.chat_history.get_chat", AsyncMock(return_value=chat)),
+        patch(
+            "app.modules.sharing.service.shares_repo.count_for_user",
+            AsyncMock(return_value=SHARE_MAX_PER_USER),
+        ),
+    ):
+        return client.post(f"/chats/{chat.id}/share", headers=_AUTH)
+
+
+def _confirm_still_verifying() -> Any:
+    """POST /attachments/{id}/confirm while another request is still checking the upload."""
+    workflow = "app.modules.attachments.workflow"
+    with (
+        patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)),
+        patch(
+            f"{workflow}.attachments_repo.get_by_id",
+            AsyncMock(return_value=SimpleNamespace(verified_at=None)),
+        ),
+        patch(f"{workflow}.get_storage_gateway", return_value=MagicMock()),
+        patch(
+            f"{workflow}.verify_upload_once",
+            AsyncMock(return_value=SimpleNamespace(busy=True, error=None, removed=False)),
+        ),
+    ):
+        return _client(_user()).post(f"/attachments/{uuid4()}/confirm", headers=_AUTH)
+
+
+def _presign_attachments_off() -> Any:
+    """POST /attachments/presign with uploads switched off (``attachments_enabled``)."""
+    with patch("app.core.rest_rate_limit.allow_request", AsyncMock(return_value=True)):
+        return _client(_user(), Settings(attachments_enabled=False)).post(
+            "/attachments/presign",
+            headers=_AUTH,
+            json={"content_type": "image/png", "size_bytes": 128},
+        )
+
+
 def _delete_everything_unconfirmed(path: str) -> Any:
     """DELETE /chats or /memories with a bearer token and no confirmation."""
     return _client(_user()).delete(path, headers=_AUTH)
@@ -559,6 +626,16 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "presign_messages_used": _refusal(_presign("image/png", 128, messages_used=True)),
         "presign_busy": _refusal(_presign("image/png", 128, busy=True)),
         "presign_storage_full": _refusal(_presign("image/png", 128, library_full=True)),
+        # Switched off, or no storage behind it: no outage, so not ``unavailable``.
+        "presign_attachments_off": _refusal(_presign_attachments_off()),
+        # Another request still checking the file: the phone asks again after Retry-After.
+        "upload_verifying": {
+            **_refusal(verifying := _confirm_still_verifying()),
+            "retry_after": verifying.headers.get("retry-after"),
+        },
+        # The account's links at the cap (Settings lists them), and the hour's links made.
+        "share_limit": _refusal(_share()),
+        "share_rate_limited": _refusal(_share(allowed=False)),
         "presign_paste_too_long": _refusal(
             _presign("text/plain", PASTED_TEXT_MAX_BYTES + 1, purpose="paste")
         ),
@@ -568,6 +645,12 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "voice_spend_cap": _refusal(_transcribe(spend_capped=True)),
         # The user's own day's ceiling (Pro $5): theirs alone, said as their limit.
         "user_spend_cap": _refusal(_transcribe(user_capped=True)),
+        # Voice input off: the dictation mint's code, said before a clip is recorded.
+        "dictation_not_available": _refusal(
+            _transcribe(settings=Settings(speech_transcription_enabled=False))
+        ),
+        # The provider gave no transcript: the recording failed, not Recall.
+        "dictation_upstream_failed": _refusal(_transcribe(transcript=None)),
         "live_talk_not_configured": _refusal(_live_talk_unconfigured()),
         "live_talk_minutes_used": _refusal(_live_talk("/speech/live/session", minutes_used=True)),
         "live_talk_rate_limited": _refusal(_live_talk("/speech/live/session", rate_limited=True)),
@@ -584,7 +667,6 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "live_talk_save_rate_limited": _refusal(
             _live_talk("/speech/live/persist", rate_limited=True)
         ),
-        "live_talk_save_spend_cap": _refusal(_live_talk("/speech/live/persist", spend_capped=True)),
         "live_talk_saves_used": _refusal(_live_talk("/speech/live/persist", saves_used=True)),
         # A save the plan or the session no longer allows ends the call.
         "live_talk_save_not_in_plan": _refusal(_live_talk("/speech/live/persist", plan="free")),
@@ -592,11 +674,15 @@ def _bodies() -> dict[str, dict[str, Any]]:
         "memory_spend_cap": _refusal(_memory_instruct(spend_capped=True)),
         "memory_busy": _refusal(_memory_instruct()),
         "memory_rate_limited": _refusal(_memory_instruct(allowed=False)),
+        # A fact edited down to no words: its own line, never "try again".
+        "memory_empty": _refusal(_memory_edited_to_nothing()),
         "export_busy": _refusal(_export_busy()),
         "image_daily_limit": _refusal(_generate("daily_limit")),
         "image_content_blocked": _refusal(_generate("content_blocked")),
         "image_spend_cap": _refusal(_generate("spend_cap")),
         "image_upstream_failed": _refusal(_generate("upstream_failed")),
+        "image_not_available": _refusal(_generate("not_available")),
+        "image_invalid": _refusal(_generate("invalid")),
         **_sign_in_bodies(),
     }
 

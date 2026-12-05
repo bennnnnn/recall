@@ -46,7 +46,7 @@ from app.modules.chat.json_output import JSON_OUTPUT_HINT
 from app.modules.chat.model_routing import choice as model_choice
 from app.modules.chat.model_routing.route import last_user_turn
 from app.modules.chat.prompt import prompt_memory
-from app.modules.chat.prompt.prompt_context import _PromptContextBlocks
+from app.modules.chat.prompt.prompt_context import PromptContextBlocks
 from app.modules.chat.prompt_constants.clarify import CLARIFY_PICKS_HINT, CLARIFY_UNANSWERED_HINT
 from app.modules.chat.prompt_constants.coding import (
     CODE_DEBUG_HINT,
@@ -513,9 +513,9 @@ async def route_case(case: Case, settings: Settings | None = None) -> Route:
     # What the prompt builder asked to load: the memory scope, and earlier chats.
     loaded: dict[str, Any] = {}
 
-    async def context_blocks(*_args: Any, **kwargs: Any) -> _PromptContextBlocks:
+    async def context_blocks(*_args: Any, **kwargs: Any) -> PromptContextBlocks:
         loaded.update(kwargs)
-        return _PromptContextBlocks(
+        return PromptContextBlocks(
             memory_block="",
             todos_section=None,
             recent_all=list(rows),

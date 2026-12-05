@@ -17,7 +17,8 @@ type SettingsConfirmResult = {
 };
 
 export const accountApi = {
-  me: (token: string) => request<User>("/auth/me", token),
+  /** Read at launch, on returns and on Settings focus: an unchanged account is a 304 by its ETag. */
+  me: (token: string) => requestRevalidated<User>("/auth/me", token),
   updateMe: (token: string, body: Partial<User>) =>
     request<User>("/auth/me", token, {
       method: "PATCH",

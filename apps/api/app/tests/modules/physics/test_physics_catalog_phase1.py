@@ -56,7 +56,7 @@ CASES: list[tuple[str, str, str, str, str]] = [
         "Standing-wave resonance:",
     ),
     (
-        "A 0.5 m closed pipe has sound speed 340 m/s. Find its fundamental "
+        "A 0.5 m pipe closed at one end has sound speed 340 m/s. Find its fundamental "
         "standing-wave frequency.",
         "waves",
         "resonance_frequency",

@@ -18,7 +18,7 @@ type Props = {
   showSend: boolean;
   sendBusy: boolean;
   isOffline: boolean;
-  /** A free plan's messages are used up for today. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count). */
   quotaBlocked?: boolean;
   /** The draft is longer than a message may be: Send waits (the composer's note says why). */
   tooLong?: boolean;
@@ -110,7 +110,8 @@ export function ComposerSendControls({
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={sendBusy ? t("chat.sending") : t("chat.send_a11y")}
-          accessibilityHint={isOffline ? t("chat.offline_body") : quotaBlocked ? t("chat.quota_exceeded_free") : undefined}
+          // The day's limit on any plan: Free's words offered an upgrade to a Pro at its own stop.
+          accessibilityHint={isOffline ? t("chat.offline_body") : quotaBlocked ? t("chat.quota_exceeded_pro") : undefined}
           accessibilityState={{ disabled: sendDisabled, busy: sendBusy }}
         >
           {sendBusy ? (

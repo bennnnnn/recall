@@ -9,6 +9,7 @@ from app.services.text.number_text import count_word_pattern, number_word_value
 from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 from app.services.time.calendar_facts import calendar_lines
 from app.services.time.calendar_facts import correct_weekday_dates as correct_weekday_dates
+from app.services.time.place_clocks import place_clock_lines
 
 __all__ = ["DEFAULT_TIMEZONE", "resolve_timezone"]
 
@@ -462,20 +463,26 @@ def format_location_answer(location: str | None, timezone: str | None) -> str:
     )
 
 
+def _clock_text(when: datetime, locale: str | None) -> str:
+    """The clock as the user reads it, with no leading zero ("2:14:51 PM")."""
+    clock = format_digital_clock(when, locale)
+    return clock[1:] if clock.startswith("0") else clock
+
+
 def format_now_awareness(
     timezone: str | None, locale: str | None = None, message: str | None = None
 ) -> str:
     """Facts every reply can use, with the calendar for the dates *message* names."""
     tz = resolve_timezone(timezone)
     now = datetime.now(tz)
-    clock = format_digital_clock(now, locale)
-    if clock.startswith("0"):
-        clock = clock[1:]
+    clock = _clock_text(now, locale)
     month = now.strftime("%B")
     tzname = now.tzname() or ""
+    places = place_clock_lines(now, message, lambda there: _clock_text(there, locale))
     return (
         f"Current local time: {now.strftime('%A')}, {month} {now.day}, {now.year}, "
         f"{clock} {tzname}. "
+        f"{places + ' ' if places else ''}"
         "Name a date only when asked or when it changes the answer, never as filler or an "
         "opener. Never say you lack a clock; told today is another day, give today's date "
         "once, no apology. "
@@ -524,7 +531,8 @@ def format_time_context(
         "When they ask the time in another city or place, do NOT use an empty clock "
         "fence (that would show the user's local time). Put the place's IANA timezone "
         "alone inside the fence, e.g. ```clock\\nAmerica/New_York\\n``` for Washington "
-        "DC / US Eastern, or answer in short prose with the local time there. "
+        "DC / US Eastern, or answer in short prose with the time there the clock line "
+        "gives; never work an hour out from another zone yourself. "
         "When they ask where they are, use the location above if set. "
         "Use this when answering questions about today, deadlines, overdue reminders, "
         "or how long until something is due. "

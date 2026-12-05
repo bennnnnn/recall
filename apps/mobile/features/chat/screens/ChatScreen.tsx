@@ -37,6 +37,7 @@ import { useChatRegenerate } from "@/features/chat/hooks/useChatRegenerate";
 import { useChatRouteLoader } from "@/features/chat/hooks/useChatRouteLoader";
 import { useChatScroll, useScrollHoldForHighlight } from "@/features/chat/hooks/useChatScroll";
 import { useChatSend } from "@/features/chat/hooks/useChatSend";
+import { useDraftReturnSlot, useReturnedDraft } from "@/features/chat/hooks/useReturnedDraft";
 import { useDraftChat } from "@/features/chat/hooks/useDraftChat";
 import { useOfflineRetry } from "@/features/chat/hooks/useOfflineRetry";
 import { useUpgradeSheet } from "@/features/chat/hooks/useUpgradeSheet";
@@ -44,6 +45,7 @@ import { useModels } from "@/hooks/useModels";
 import { useNetwork } from "@/contexts/NetworkContext";
 import { useChatErrorHandlers, useChatErrorRecovery, useChatStreamLifecycle } from "@/features/chat/hooks/useChatErrorHandlers";
 import { useQuotaNudge } from "@/features/chat/hooks/useQuotaNudge";
+import { useUploadFailureReport } from "@/features/chat/hooks/useUploadFailureReport";
 import { useChatScreenBodyProps } from "@/features/chat/hooks/useChatScreenBodyProps";
 import { useWelcomePlans } from "@/features/billing/hooks/useWelcomePlans";
 import { isComposerMenuOverlayOpen, CHAT_COMPOSER_MIN_BOTTOM_PAD } from "@/features/chat/model/composerLogic";
@@ -85,14 +87,16 @@ function ChatScreen() {
   const { isPaid, autoEnabled, modelEnabledSet, AUTO_MODEL_ID } = useModels();
   const errors = useChatErrorHandlers(isPaid, { token, chatId });
   const { chatError, dismissChatError } = errors;
-  const quotaNudge = useQuotaNudge({ isPaid, chatError });
+  const quotaNudge = useQuotaNudge({ isPaid, chatError, dismissChatError });
   // The one hook cycle left: useChat calls it on the first reply, and the title poll that
   // answers it (the route loader's) reads the thread useChat holds. Bound once the render commits.
   const onFirstReplyRef = useRef<(id?: string | null, reply?: FirstReply) => Promise<void>>(async () => {});
+  const draftReturn = useDraftReturnSlot(); // bound to the composer by useReturnedDraft, below
   const chat = useChat(token, draft.activeChatId, {
     onFirstReply: (reply) => onFirstReplyRef.current(undefined, reply),
     onError: errors.handleChatError,
     onUsage: quotaNudge.applyTurnUsage,
+    onDraftReturned: draftReturn.forward,
   });
   const { messages, editThread, streaming, finalizing, stopGeneration } = chat;
   useChatDraftWarmup({ chatId: draft.activeChatId, composing: composerActive, connect: chat.connect });
@@ -107,16 +111,16 @@ function ChatScreen() {
   const chatActions = useChatActions({ token, chatId, messages, editThread, t, ...metadata });
   const { showActionBanner } = chatActions;
   const { selectedModel } = useChatComposerState({ autoEnabled, modelEnabledSet, autoModelId: AUTO_MODEL_ID });
-  const { isOffline } = useNetwork();
-  const upgrade = useUpgradeSheet();
+  const { isOffline } = useNetwork(), upgrade = useUpgradeSheet();
+  const reportUploadFailure = useUploadFailureReport({ isPaid, onChatError: errors.handleChatError, openUpgrade: upgrade.open });
   const { notifyOfflineBlocked } = useOfflineRetry(showActionBanner, chatActions.dismissActionBanner, t, chatId);
   const ensureChatId = useEnsureChatId({
     chatId, selectedModel, draft, setChatId, setChatTitle: metadata.setChatTitle, router,
   });
   const imageGen = useChatImageGeneration({
     token, ensureChatId, editThread, streaming: llmBusy, isPaid, isOffline, onOpenUpgrade: upgrade.open,
-    onOfflineBlocked: notifyOfflineBlocked, onScrollToLatest: scroll.scrollToLatest,
-    newMessageCountRef: scroll.newMessageCountRef, t,
+    onDayRefused: quotaNudge.markRefusedDay, onOfflineBlocked: notifyOfflineBlocked,
+    onScrollToLatest: scroll.scrollToLatest, newMessageCountRef: scroll.newMessageCountRef, t,
   });
   const streamActive = llmBusy || imageGen.generating;
   // Stop ends what is under way when it is tapped: a picture, the reply, and its error.
@@ -126,7 +130,7 @@ function ChatScreen() {
   const routeLoader = useChatRouteLoader({
     token, routeChatId, routeHighlightMessage, router, draft, chatId, setChatId, editThread, messages,
     streaming: llmBusy, imageGenerating: imageGen.generating, stopGeneration: stopTurn, listRef: scroll.listRef,
-    metadata, showActionBanner, t,
+    metadata, showActionBanner, t, followOpenedTurn: chat.followOpenedTurn,
   });
   const { historyPending, newerPage, jumpToLatest, highlightedMessageId, startNewChat } = routeLoader;
   useLayoutEffect(() => {
@@ -134,12 +138,8 @@ function ChatScreen() {
   });
   useScrollHoldForHighlight(scroll.holdForHighlight, highlightedMessageId !== null && !llmBusy);
 
-  const { rejectedSend } = chat;
-  const { handleRejectedSendChange } = errors;
-  useEffect(() => {
-    if (!streamActive) handleRejectedSendChange(rejectedSend?.reason ?? null);
-  }, [streamActive, rejectedSend, handleRejectedSendChange]);
-  useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice });
+  useChatStreamLifecycle({ streamActive, replySaving: finalizing, dismissChatError, dismissBusyNotice: errors.dismissBusyNotice,
+    rejected: chat.rejectedSend, onRejectedSendChange: errors.handleRejectedSendChange });
 
   const send = useChatSend({
     token, chatId, chatLoading: historyPending, routeChatId, setChatId, setChatTitle: metadata.setChatTitle, router,
@@ -151,9 +151,10 @@ function ChatScreen() {
     // A send shows the newest message, scrolled up or not; from an old search hit's window, the newest page first.
     beforeSend: newerPage ? () => jumpToLatest().then(scroll.scrollToLatest) : async () => scroll.scrollToLatest(),
     imageGenerating: imageGen.generating,
-    onGenerateImage: (request) => void imageGen.submitPrompt(request),
+    onGenerateImage: (request) => void imageGen.submitPrompt(request), reportUploadFailure,
   });
   const { sendPhase, sendTappedLine } = send;
+  useReturnedDraft({ slot: draftReturn, chatId, settled: !streamActive && sendPhase === "idle", typing: composerActive, composer: send });
   const upload = useSendUpload();
   const composerWiring = useChatComposerWiring({
     token, user, routeChatId, chatId, send, scroll, ensureChatId, editThread, isOffline,

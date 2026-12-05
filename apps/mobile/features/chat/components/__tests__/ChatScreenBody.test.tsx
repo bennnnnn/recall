@@ -111,7 +111,6 @@ const onScroll = jest.fn();
 const onScrollEnd = jest.fn();
 const onLoadOlder = jest.fn();
 const keyboardLift = { value: 0 } as never;
-const drawerControls = { open: noop, close: noop, isOpenNow: () => false };
 
 const baseProps: ChatScreenBodyProps = {
   layout: {
@@ -293,7 +292,7 @@ describe("ChatScreenBody", () => {
       sheets: { ...baseProps.sheets, attachSheetOpen: true },
     };
     const view = await render(
-      <DrawerProvider controls={drawerControls} isOpen={false}>
+      <DrawerProvider isOpen={false}>
         <ChatScreenBody {...props} />
       </DrawerProvider>,
     );
@@ -304,7 +303,7 @@ describe("ChatScreenBody", () => {
     const listRenders = mockChatMessageList.mock.calls.length;
 
     await view.rerender(
-      <DrawerProvider controls={drawerControls} isOpen>
+      <DrawerProvider isOpen>
         <ChatScreenBody {...props} />
       </DrawerProvider>,
     );
@@ -336,14 +335,14 @@ describe("ChatScreenBody", () => {
     const onCloseMathScanner = jest.fn();
     const props = { ...baseProps, sheets: { ...baseProps.sheets, mathScannerOpen: true, onCloseMathScanner } };
     const view = await render(
-      <DrawerProvider controls={drawerControls} isOpen={false}>
+      <DrawerProvider isOpen={false}>
         <ChatScreenBody {...props} />
       </DrawerProvider>,
     );
     expect(onCloseMathScanner).not.toHaveBeenCalled();
 
     await view.rerender(
-      <DrawerProvider controls={drawerControls} isOpen>
+      <DrawerProvider isOpen>
         <ChatScreenBody {...props} />
       </DrawerProvider>,
     );

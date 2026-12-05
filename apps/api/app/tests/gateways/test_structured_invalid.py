@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.core.background_tasks import drain_background_tasks
 from app.core.config import Settings
-from app.gateways import litellm_gateway
+from app.gateways import litellm_gateway, provider_call
 from app.gateways.structured_completion import invalid_output_key
 from app.modules.memory.schemas import MemoryFactUpdateResult
 
@@ -53,7 +53,7 @@ async def _ask(
             raise reply
         return _completion(str(reply))
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=_SETTINGS,
             model_alias="memory-model",
@@ -155,3 +155,24 @@ async def test_a_salvaged_reply_logs_how_many_items_it_dropped(
     assert any("kept part of a reply" in w and "dropped=1" in w for w in warnings)
     # The count only: the dropped op's text never reaches the log.
     assert not any("Private words" in w for w in warnings)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "failure, level",
+    [(ConnectionError("redis down"), logging.DEBUG), (TypeError("a bug"), logging.WARNING)],
+)
+async def test_a_count_that_fails_never_raises_and_a_bug_is_a_warning(
+    structured_invalid_redis, caplog: pytest.LogCaptureFixture, failure: Exception, level: int
+) -> None:
+    """The counter runs in the background: an outage is quiet, anything else is reported."""
+    from app.gateways import structured_completion
+
+    with (
+        patch.object(structured_completion, "hincr_with_ttl", AsyncMock(side_effect=failure)),
+        caplog.at_level(logging.DEBUG, logger=structured_completion.logger.name),
+    ):
+        await structured_completion._count_invalid("memory-model:Title")
+
+    (record,) = [r for r in caplog.records if "invalid count not recorded" in r.getMessage()]
+    assert record.levelno == level

@@ -32,13 +32,30 @@ function tokenFor(account: string): string {
   return `h.${btoa(JSON.stringify({ sub: account }))}.s`;
 }
 
-const mockGetAttachmentUrl = jest.fn();
+/** One file's status, as each case's server answers it (a 404: the file is gone). */
+const mockFileStatus = jest.fn();
+/** The status reads sent: many files in one (`GET /attachments/status`). */
+const mockGetStatuses = jest.fn();
 
 jest.mock("@/lib/api", () => ({
   api: {
-    getAttachmentUrl: (...args: unknown[]) => mockGetAttachmentUrl(...args),
+    getAttachmentStatuses: (token: string, ids: string[]) => mockGetStatuses(token, ids),
   },
 }));
+
+/** The status read answers each file as the case's per-file answer says; a gone file is left out. */
+async function statusesFromFiles(token: string, ids: string[]) {
+  const { isGone } = jest.requireActual("@/lib/api/gone") as typeof import("@/lib/api/gone");
+  const rows = await Promise.all(ids.map(async (id) => {
+    try {
+      return { ...(await mockFileStatus(token, id)), id };
+    } catch (error) {
+      if (isGone(error)) return null;
+      throw error;
+    }
+  }));
+  return { statuses: rows.filter((row) => row !== null) };
+}
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 0 }));
 
@@ -58,8 +75,12 @@ function setConnected(isConnected: boolean) {
   mockNetListeners.forEach((listener) => listener({ isConnected, isInternetReachable: isConnected }));
 }
 
+/** Past the status reads' gather window: the asks so far have gone out together. */
+const GATHERED = 100;
+
 beforeEach(() => {
-  mockGetAttachmentUrl.mockReset();
+  mockFileStatus.mockReset();
+  mockGetStatuses.mockReset().mockImplementation(statusesFromFiles);
   resetAttachmentIndexStatusForTest();
   mockNetListeners.clear();
   mockFiles.clear();
@@ -82,7 +103,7 @@ function Probe({ attachmentId }: { attachmentId?: string }) {
 
 describe("useAttachmentIndexed", () => {
   beforeEach(() => {
-    mockGetAttachmentUrl.mockReset();
+    mockFileStatus.mockReset();
     indexed = false;
     failed = false;
   });
@@ -93,21 +114,21 @@ describe("useAttachmentIndexed", () => {
     });
     expect(indexed).toBe(true);
     expect(failed).toBe(false);
-    expect(mockGetAttachmentUrl).not.toHaveBeenCalled();
+    expect(mockFileStatus).not.toHaveBeenCalled();
   });
 
   it("stays unindexed while the url payload says indexed false", async () => {
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: false });
+    mockFileStatus.mockResolvedValue({ indexed: false });
     await act(async () => {
       render(<Probe attachmentId="att-1" />);
     });
-    await waitFor(() => expect(mockGetAttachmentUrl).toHaveBeenCalled());
+    await waitFor(() => expect(mockFileStatus).toHaveBeenCalled());
     expect(indexed).toBe(false);
     expect(failed).toBe(false);
   });
 
   it("becomes indexed when the url payload says indexed true", async () => {
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true });
+    mockFileStatus.mockResolvedValue({ indexed: true });
     await act(async () => {
       render(<Probe attachmentId="att-1" />);
     });
@@ -120,7 +141,7 @@ describe("useAttachmentIndexed", () => {
     // A file with no extractable text stays `indexed: false` forever. Old
     // chats with one polled every 2 seconds for 6 minutes, again on every
     // visit and every time the list reused the row.
-    mockGetAttachmentUrl.mockResolvedValue({
+    mockFileStatus.mockResolvedValue({
       indexed: false,
       created_at: new Date(Date.now() - 60 * 60_000).toISOString(),
     });
@@ -130,9 +151,9 @@ describe("useAttachmentIndexed", () => {
       });
       await waitFor(() => expect(failed).toBe(true));
       await act(async () => {
-        jest.advanceTimersByTime(60_000);
+        await jest.advanceTimersByTimeAsync(60_000);
       });
-      expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+      expect(mockFileStatus).toHaveBeenCalledTimes(1);
       expect(indexed).toBe(false);
     } finally {
       jest.useRealTimers();
@@ -141,7 +162,7 @@ describe("useAttachmentIndexed", () => {
 
   it("keeps polling a just-uploaded attachment", async () => {
     jest.useFakeTimers();
-    mockGetAttachmentUrl.mockResolvedValue({
+    mockFileStatus.mockResolvedValue({
       indexed: false,
       created_at: new Date().toISOString(),
     });
@@ -150,9 +171,9 @@ describe("useAttachmentIndexed", () => {
         render(<Probe attachmentId="fresh" />);
       });
       await act(async () => {
-        jest.advanceTimersByTime(10_000);
+        await jest.advanceTimersByTimeAsync(10_000);
       });
-      expect(mockGetAttachmentUrl.mock.calls.length).toBeGreaterThan(1);
+      expect(mockFileStatus.mock.calls.length).toBeGreaterThan(1);
       expect(failed).toBe(false);
     } finally {
       jest.useRealTimers();
@@ -161,18 +182,18 @@ describe("useAttachmentIndexed", () => {
 
   it("keeps indexing through the job claim TTL, then marks failed", async () => {
     jest.useFakeTimers();
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: false });
+    mockFileStatus.mockResolvedValue({ indexed: false });
     try {
       await act(async () => {
         render(<Probe attachmentId="att-1" />);
       });
-      await waitFor(() => expect(mockGetAttachmentUrl).toHaveBeenCalled());
+      await waitFor(() => expect(mockFileStatus).toHaveBeenCalled());
       await act(async () => {
-        jest.advanceTimersByTime(60_000);
+        await jest.advanceTimersByTimeAsync(60_000);
       });
       expect(failed).toBe(false);
       await act(async () => {
-        jest.advanceTimersByTime(INDEX_POLL_MAX_MS);
+        await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS);
       });
       expect(indexed).toBe(false);
       expect(failed).toBe(true);
@@ -184,14 +205,14 @@ describe("useAttachmentIndexed", () => {
 
 it("stops asking about a file the server no longer has, and never says it failed", async () => {
   jest.useFakeTimers();
-  mockGetAttachmentUrl.mockRejectedValue(new ApiRequestError(404, '{"detail":"Not found"}'));
+  mockFileStatus.mockRejectedValue(new ApiRequestError(404, '{"detail":"Not found"}'));
   try {
     await render(<Probe attachmentId="deleted" />);
-    await waitFor(() => expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFileStatus).toHaveBeenCalledTimes(1));
     await act(async () => {
-      jest.advanceTimersByTime(INDEX_POLL_MAX_MS * 2);
+      await jest.advanceTimersByTimeAsync(INDEX_POLL_MAX_MS * 2);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
     expect(failed).toBe(false);
     // No "Indexing…" either: there is nothing left to index.
     expect(indexed).toBe(true);
@@ -202,17 +223,17 @@ it("stops asking about a file the server no longer has, and never says it failed
 
 it("keeps polling through a failure that is not a 404", async () => {
   jest.useFakeTimers();
-  mockGetAttachmentUrl
+  mockFileStatus
     .mockRejectedValueOnce(new ApiRequestError(503, ""))
     .mockResolvedValue({ indexed: true });
   try {
     await render(<Probe attachmentId="busy" />);
-    await waitFor(() => expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFileStatus).toHaveBeenCalledTimes(1));
     expect(indexed).toBe(false);
     await act(async () => {
-      jest.advanceTimersByTime(5_000);
+      await jest.advanceTimersByTimeAsync(5_000);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(2);
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
     expect(indexed).toBe(true);
   } finally {
     jest.useRealTimers();
@@ -220,17 +241,17 @@ it("keeps polling through a failure that is not a 404", async () => {
 });
 
 it("does not report the next attachment ready while its status request is pending", async () => {
-  mockGetAttachmentUrl.mockResolvedValueOnce({ indexed: true });
+  mockFileStatus.mockResolvedValueOnce({ indexed: true });
   const view = await render(<Probe attachmentId="ready" />);
-  expect(indexed).toBe(true);
-  mockGetAttachmentUrl.mockReturnValueOnce(new Promise(() => {}));
+  await waitFor(() => expect(indexed).toBe(true));
+  mockFileStatus.mockReturnValueOnce(new Promise(() => {}));
   await view.rerender(<Probe attachmentId="pending" />);
   expect(indexed).toBe(false);
   expect(failed).toBe(false);
 });
 
 it("shares one poller between rows showing the same attachment and remembers a settled answer", async () => {
-  mockGetAttachmentUrl.mockResolvedValue({ indexed: true });
+  mockFileStatus.mockResolvedValue({ indexed: true });
   const view = await render(
     <>
       <Probe attachmentId="shared" />
@@ -238,19 +259,77 @@ it("shares one poller between rows showing the same attachment and remembers a s
     </>,
   );
   await waitFor(() => expect(indexed).toBe(true));
-  expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+  expect(mockFileStatus).toHaveBeenCalledTimes(1);
   // A FlashList remount reads the remembered answer instead of asking again.
   await view.unmount();
   await render(<Probe attachmentId="shared" />);
   expect(indexed).toBe(true);
-  expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+  expect(mockFileStatus).toHaveBeenCalledTimes(1);
+});
+
+// Network audit 2026-12-05: a chat page with three documents sent three reads, each presigning
+// a download link the phone threw away.
+it("reads every file a page shows in one status request", async () => {
+  mockFileStatus.mockResolvedValue({ indexed: true });
+  await render(
+    <>
+      <Probe attachmentId="a" />
+      <Probe attachmentId="b" />
+      <Probe attachmentId="c" />
+    </>,
+  );
+  await waitFor(() => expect(indexed).toBe(true));
+  expect(mockGetStatuses).toHaveBeenCalledTimes(1);
+  expect(mockGetStatuses).toHaveBeenCalledWith("token", ["a", "b", "c"]);
+});
+
+// Review of #2853: on React Native each timer is its own task, so the later polls, each on its
+// own timer, sent one read per file. Node's real timers run so too (microtasks drain after each
+// one; Jest's fake timers run every due timer first), so this waits out the first poll (2 s).
+it("reads files still indexing together on every later poll too", async () => {
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  await render(
+    <>
+      <Probe attachmentId="a" />
+      <Probe attachmentId="b" />
+      <Probe attachmentId="c" />
+    </>,
+  );
+  await waitFor(() => expect(mockGetStatuses).toHaveBeenCalledTimes(2), { timeout: 4_000 });
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, GATHERED));
+  });
+  expect(mockGetStatuses.mock.calls.map(([, sent]) => sent)).toEqual([["a", "b", "c"], ["a", "b", "c"]]);
+}, 10_000);
+
+it("splits a page of more files than one read names, and finds a file under its lower-case id", async () => {
+  const { STATUS_BATCH_MAX } = jest.requireActual("@/features/attachments/model/attachmentStatusBatch") as {
+    STATUS_BATCH_MAX: number;
+  };
+  // The server answers each file under its lower-case id: still indexing, just sent, named. A
+  // missed lookup reads as gone (ready, no name), so the name proves the row was found.
+  mockGetStatuses.mockImplementation(async (_token: string, ids: string[]) => ({
+    statuses: ids.map((id) => ({
+      id: id.toLowerCase(),
+      indexed: false,
+      created_at: new Date().toISOString(),
+      original_filename: `${id}.pdf`, // the id as sent: lower-case
+    })),
+  }));
+  const ids = Array.from({ length: STATUS_BATCH_MAX + 1 }, (_, n) => `F-${n}`);
+  await render(<>{ids.map((id) => <Probe key={id} attachmentId={id} />)}</>);
+  await waitFor(() => expect(mockGetStatuses).toHaveBeenCalledTimes(2));
+  expect(mockGetStatuses.mock.calls.map(([, sent]) => sent.length)).toEqual([STATUS_BATCH_MAX, 1]);
+  await waitFor(() => expect(fileName).toBe(`f-${STATUS_BATCH_MAX}.pdf`));
+  expect(indexed).toBe(false);
+  expect(failed).toBe(false);
 });
 
 it("names the file from the server, before it is indexed and after", async () => {
   // A reopened message links only the file; without this its card said "document.pdf".
   jest.useFakeTimers();
   fileName = undefined;
-  mockGetAttachmentUrl.mockResolvedValue({
+  mockFileStatus.mockResolvedValue({
     indexed: false,
     created_at: new Date().toISOString(),
     original_filename: "lease-notes.pdf",
@@ -259,11 +338,14 @@ it("names the file from the server, before it is indexed and after", async () =>
     await act(async () => {
       render(<Probe attachmentId="named" />);
     });
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
     expect(fileName).toBe("lease-notes.pdf");
     expect(indexed).toBe(false);
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true });
+    mockFileStatus.mockResolvedValue({ indexed: true });
     await act(async () => {
-      jest.advanceTimersByTime(60_000);
+      await jest.advanceTimersByTimeAsync(60_000);
     });
     expect(indexed).toBe(true);
     expect(fileName).toBe("lease-notes.pdf");
@@ -274,16 +356,16 @@ it("names the file from the server, before it is indexed and after", async () =>
 
 it("backs off between polls", async () => {
   jest.useFakeTimers();
-  mockGetAttachmentUrl.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
   try {
     await act(async () => {
       render(<Probe attachmentId="slow" />);
     });
     await act(async () => {
-      jest.advanceTimersByTime(60_000);
+      await jest.advanceTimersByTimeAsync(60_000);
     });
     // A fixed 2 s poll would ask 31 times in a minute.
-    expect(mockGetAttachmentUrl.mock.calls.length).toBeLessThan(12);
+    expect(mockFileStatus.mock.calls.length).toBeLessThan(12);
   } finally {
     jest.useRealTimers();
   }
@@ -291,26 +373,30 @@ it("backs off between polls", async () => {
 
 it("pauses while offline and resumes on reconnect", async () => {
   jest.useFakeTimers();
-  mockGetAttachmentUrl.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
   try {
     await act(async () => {
       render(<Probe attachmentId="offline" />);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(GATHERED);
+    });
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
     await act(async () => {
       setConnected(false);
-      jest.advanceTimersByTime(60_000);
+      await jest.advanceTimersByTimeAsync(60_000);
     });
-    const whileOffline = mockGetAttachmentUrl.mock.calls.length;
+    const whileOffline = mockFileStatus.mock.calls.length;
     await act(async () => {
-      jest.advanceTimersByTime(60_000);
+      await jest.advanceTimersByTimeAsync(60_000);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(whileOffline);
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true });
+    expect(mockFileStatus).toHaveBeenCalledTimes(whileOffline);
+    mockFileStatus.mockResolvedValue({ indexed: true });
     await act(async () => {
       setConnected(true);
+      await jest.advanceTimersByTimeAsync(GATHERED);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(whileOffline + 1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(whileOffline + 1);
     expect(indexed).toBe(true);
   } finally {
     jest.useRealTimers();
@@ -319,14 +405,14 @@ it("pauses while offline and resumes on reconnect", async () => {
 
 it("stops polling when no row shows the attachment", async () => {
   jest.useFakeTimers();
-  mockGetAttachmentUrl.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
+  mockFileStatus.mockResolvedValue({ indexed: false, created_at: new Date().toISOString() });
   try {
     const view = await render(<Probe attachmentId="gone" />);
     await view.unmount();
     await act(async () => {
-      jest.advanceTimersByTime(60_000);
+      await jest.advanceTimersByTimeAsync(60_000);
     });
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
   } finally {
     jest.useRealTimers();
   }
@@ -345,36 +431,36 @@ describe("settled statuses across app runs", () => {
 
   it("shows a file the server settled in an earlier run without asking again", async () => {
     mockToken = tokenFor("user-a");
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true, original_filename: "lease.pdf" });
+    mockFileStatus.mockResolvedValue({ indexed: true, original_filename: "lease.pdf" });
     const first = await showInNewRun("old-file");
     await waitFor(() => expect(fileName).toBe("lease.pdf"));
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
     await first.unmount();
 
     await showInNewRun("old-file");
     expect(indexed).toBe(true);
     expect(fileName).toBe("lease.pdf");
     // One request the first run, none after (it used to be one per file per launch).
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
   });
 
   it("never reads another account's statuses", async () => {
     mockToken = tokenFor("user-a");
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true, original_filename: "a.pdf" });
+    mockFileStatus.mockResolvedValue({ indexed: true, original_filename: "a.pdf" });
     const first = await showInNewRun("file");
     await waitFor(() => expect(fileName).toBe("a.pdf"));
     await first.unmount();
 
     mockToken = tokenFor("user-b");
-    mockGetAttachmentUrl.mockResolvedValue({ indexed: true, original_filename: "b.pdf" });
+    mockFileStatus.mockResolvedValue({ indexed: true, original_filename: "b.pdf" });
     await showInNewRun("file");
     await waitFor(() => expect(fileName).toBe("b.pdf"));
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(2);
+    expect(mockFileStatus).toHaveBeenCalledTimes(2);
   });
 
   it("does not ask again in a later run about a file the server no longer has", async () => {
     mockToken = tokenFor("user-a");
-    mockGetAttachmentUrl.mockRejectedValue(new ApiRequestError(404, ""));
+    mockFileStatus.mockRejectedValue(new ApiRequestError(404, ""));
     const first = await showInNewRun("deleted");
     await waitFor(() => expect(indexed).toBe(true));
     await first.unmount();
@@ -382,19 +468,19 @@ describe("settled statuses across app runs", () => {
     await showInNewRun("deleted");
     expect(indexed).toBe(true);
     expect(failed).toBe(false);
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1);
+    expect(mockFileStatus).toHaveBeenCalledTimes(1);
   });
 
   it("keeps only the server's final word, not a file still indexing", async () => {
     mockToken = tokenFor("user-a");
-    mockGetAttachmentUrl.mockReturnValue(new Promise(() => {}));
-    mockGetAttachmentUrl.mockResolvedValueOnce({ indexed: false, created_at: new Date().toISOString() });
+    mockFileStatus.mockReturnValue(new Promise(() => {}));
+    mockFileStatus.mockResolvedValueOnce({ indexed: false, created_at: new Date().toISOString() });
     const first = await showInNewRun("fresh");
-    await waitFor(() => expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockFileStatus).toHaveBeenCalledTimes(1));
     await first.unmount();
 
     await showInNewRun("fresh");
     expect(indexed).toBe(false);
-    expect(mockGetAttachmentUrl).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(mockFileStatus).toHaveBeenCalledTimes(2));
   });
 });

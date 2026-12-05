@@ -36,7 +36,7 @@ type ProfileReread = {
  * on another device, a plan the store renewed or ended, a setting a chat message changed)
  * showed only after a restart, and every Settings row read the old one. This reads it again
  * on a return to the foreground and when a Settings page gains focus, at most once per
- * `maxAgeMs` (any answer with the whole user counts as a read; /auth/me sends no ETag).
+ * `maxAgeMs` (any answer with the whole user counts as a read; an unchanged one is a 304).
  *
  * It never overwrites a local edit: with a save waiting it does not read (the save's answer
  * is the newer read), and an answer that lands after any change to the user here (a save,

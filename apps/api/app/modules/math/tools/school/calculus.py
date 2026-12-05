@@ -12,7 +12,8 @@ from app.modules.math.ode import solve_ode
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import school_ops as math_school
 from app.modules.math.solve.declines import sympy_decline
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, note_from_label, render_workout, text_line
 from app.services.text.number_text import SIGNED_DECIMAL
 
@@ -48,118 +49,133 @@ def _ode_equation(cleaned: str) -> str | None:
     return strip_trailing_filler(rest)
 
 
+def _taylor_intent(cleaned: str, lower: str) -> MathIntent | None:
+    """A Taylor or Maclaurin series: the function, its order or term count, and its centre."""
+    expr = mtm.graph_expr(cleaned) or cleaned
+    n = mtm.number_after(cleaned, "order") or mtm.number_after(cleaned, "degree") or 5
+    # "up to x^3" is order 3; "the first 4 terms" is order 3.
+    power = re.search(
+        r"\b(?:up\s+to|through|as\s+far\s+as)\s+(?:and\s+including\s+)?(?:the\s+)?"
+        r"x\s*\^\s*\{?(\d+)\}?",
+        lower,
+    )
+    terms = re.search(r"\b(?:first\s+|to\s+)?(\d+)\s+(?:non-?zero\s+)?terms\b", lower)
+    term_count: int | None = None
+    if power is not None:
+        n = int(power.group(1))
+    elif terms is not None and 1 <= int(terms.group(1)) <= 12:
+        term_count = int(terms.group(1))
+    point = "0"
+    if "maclaurin" not in lower and "at " in lower:
+        pt = mtm.number_after(cleaned, "at")
+        if pt is not None:
+            point = f"{pt:g}"
+    # pull expr after "of "
+    idx = lower.find(" of ")
+    if idx != -1:
+        rest = cleaned[idx + 4 :]
+        for stop in (
+            " at ",
+            " order",
+            " degree",
+            " around",
+            " up to",
+            " through ",
+            " as far as",
+            " to ",
+            ",",
+            " first ",
+        ):
+            sidx = rest.lower().find(stop)
+            if sidx != -1:
+                rest = rest[:sidx]
+        expr = rest.strip()
+    from app.modules.math.tools.expr_rewrite import math_expr_or_none
+
+    # Leftover words ("up to") would become variables in the series.
+    if math_expr_or_none(expr) is None:
+        return None
+    return MathIntent(
+        kind="calculus",
+        operation="taylor",
+        expr=expr,
+        taylor_n=int(n),
+        # "to 4 terms": four non-zero terms, however high the order.
+        combo_n=term_count,
+        limit_point=point,
+        variable="x",
+    )
+
+
+def _partial_intent(cleaned: str, lower: str) -> MathIntent:
+    """A partial derivative: the function after "of" and the variable after "wrt"."""
+    var = "x"
+    if "wrt" in lower:
+        after = cleaned.lower().find("wrt")
+        rest = cleaned[after + 3 :].strip()
+        if rest:
+            var = rest[0]
+    elif "with respect to" in lower:
+        after = lower.find("with respect to")
+        rest = cleaned[after + len("with respect to") :].strip()
+        if rest:
+            var = rest[0]
+    idx = lower.find(" of ")
+    expr = cleaned[idx + 4 :] if idx != -1 else cleaned
+    for stop in (" wrt", " with respect"):
+        sidx = expr.lower().find(stop)
+        if sidx != -1:
+            expr = expr[:sidx]
+    return MathIntent(
+        kind="calculus",
+        operation="partial",
+        expr=expr.strip(),
+        variable=var,
+    )
+
+
+def _ode_intent(cleaned: str) -> MathIntent | None:
+    """A differential equation, with its initial value when one is given."""
+    initial = _ODE_INITIAL_RE.search(cleaned)
+    ode_source = cleaned
+    initial_x: str | None = None
+    initial_y: str | None = None
+    if initial is not None:
+        initial_x, initial_y = initial.group(2), initial.group(3)
+        ode_source = cleaned[: initial.start()].rstrip(" ,;.")
+        for suffix in (" with", " where", " and"):
+            if ode_source.lower().endswith(suffix):
+                ode_source = ode_source[: -len(suffix)].rstrip()
+                break
+    ode_eq = _ode_equation(ode_source)
+    if ode_eq is None:
+        return None
+    return MathIntent(
+        kind="calculus",
+        operation="dsolve",
+        expr=ode_eq,
+        variable="x",
+        initial_x=initial_x,
+        initial_y=initial_y,
+    )
+
+
 def _extract_taylor_or_ode(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
     taylor_ok = (
         "taylor of " in lower or "maclaurin" in lower or ("taylor" in lower and "series" in lower)
     )
     if taylor_ok:
-        expr = mtm.graph_expr(cleaned) or cleaned
-        n = mtm.number_after(cleaned, "order") or mtm.number_after(cleaned, "degree") or 5
-        # "up to x^3" is order 3; "the first 4 terms" is order 3.
-        power = re.search(
-            r"\b(?:up\s+to|through|as\s+far\s+as)\s+(?:and\s+including\s+)?(?:the\s+)?"
-            r"x\s*\^\s*\{?(\d+)\}?",
-            lower,
-        )
-        terms = re.search(r"\b(?:first\s+|to\s+)?(\d+)\s+(?:non-?zero\s+)?terms\b", lower)
-        term_count: int | None = None
-        if power is not None:
-            n = int(power.group(1))
-        elif terms is not None and 1 <= int(terms.group(1)) <= 12:
-            term_count = int(terms.group(1))
-        point = "0"
-        if "maclaurin" not in lower and "at " in lower:
-            pt = mtm.number_after(cleaned, "at")
-            if pt is not None:
-                point = f"{pt:g}"
-        # pull expr after "of "
-        idx = lower.find(" of ")
-        if idx != -1:
-            rest = cleaned[idx + 4 :]
-            for stop in (
-                " at ",
-                " order",
-                " degree",
-                " around",
-                " up to",
-                " through ",
-                " as far as",
-                " to ",
-                ",",
-                " first ",
-            ):
-                sidx = rest.lower().find(stop)
-                if sidx != -1:
-                    rest = rest[:sidx]
-            expr = rest.strip()
-        from app.modules.math.tools.expr_rewrite import math_expr_or_none
-
-        # Leftover words ("up to") would become variables in the series.
-        if math_expr_or_none(expr) is None:
-            return None
-        return MathIntent(
-            kind="calculus",
-            operation="taylor",
-            expr=expr,
-            taylor_n=int(n),
-            # "to 4 terms": four non-zero terms, however high the order.
-            combo_n=term_count,
-            limit_point=point,
-            variable="x",
-        )
+        return _taylor_intent(cleaned, lower)
     if "partial" in lower and (
         "partial of " in lower
         or "partial derivative" in lower
         or " wrt" in lower
         or "with respect to" in lower
     ):
-        var = "x"
-        if "wrt" in lower:
-            after = cleaned.lower().find("wrt")
-            rest = cleaned[after + 3 :].strip()
-            if rest:
-                var = rest[0]
-        elif "with respect to" in lower:
-            after = lower.find("with respect to")
-            rest = cleaned[after + len("with respect to") :].strip()
-            if rest:
-                var = rest[0]
-        idx = lower.find(" of ")
-        expr = cleaned[idx + 4 :] if idx != -1 else cleaned
-        for stop in (" wrt", " with respect"):
-            sidx = expr.lower().find(stop)
-            if sidx != -1:
-                expr = expr[:sidx]
-        return MathIntent(
-            kind="calculus",
-            operation="partial",
-            expr=expr.strip(),
-            variable=var,
-        )
+        return _partial_intent(cleaned, lower)
     if "dy/dx" in lower or "'" in cleaned or "dsolve" in lower:
-        initial = _ODE_INITIAL_RE.search(cleaned)
-        ode_source = cleaned
-        initial_x: str | None = None
-        initial_y: str | None = None
-        if initial is not None:
-            initial_x, initial_y = initial.group(2), initial.group(3)
-            ode_source = cleaned[: initial.start()].rstrip(" ,;.")
-            for suffix in (" with", " where", " and"):
-                if ode_source.lower().endswith(suffix):
-                    ode_source = ode_source[: -len(suffix)].rstrip()
-                    break
-        ode_eq = _ode_equation(ode_source)
-        if ode_eq is None:
-            return None
-        return MathIntent(
-            kind="calculus",
-            operation="dsolve",
-            expr=ode_eq,
-            variable="x",
-            initial_x=initial_x,
-            initial_y=initial_y,
-        )
+        return _ode_intent(cleaned)
     return None
 
 
@@ -262,6 +278,142 @@ def _direct_integration_working(intent: MathIntent) -> tuple[str, str] | None:
     return working, answer
 
 
+def _ode_block(intent: MathIntent, expr: str, lines: list[str]) -> VerifiedMathBlock:
+    """A solved differential equation, with its working when SymPy's steps or a plain
+    integration give one."""
+    out = solve_ode(
+        expr,
+        intent.variable,
+        initial_x=intent.initial_x,
+        initial_y=intent.initial_y,
+    )
+    lines.append(f"ODE: {out.latex}")
+    block = finish_with_answer(lines, out.latex)
+    if not out.steps:
+        integrated = _direct_integration_working(intent)
+        if integrated is None:
+            return block
+        working, answer = integrated
+        return replace(finish_with_answer(lines, answer), direct_reply=working)
+    labels = ["Separate variables", "Integrate both sides", "Write the general solution"]
+    if len(out.steps) == 4:
+        labels.append("Use the initial condition")
+    steps = tuple(
+        math_line(formula, note_from_label(label))
+        for label, formula in zip(labels, out.steps, strict=True)
+    )
+    given_ode = re.sub(r"\bdy\s*/\s*dx\b", r"\\frac{dy}{dx}", intent.expr or "")
+    direct = render_workout(
+        Workout(given=(math_line(given_ode),), find=(math_line("y"),), steps=steps),
+        out.latex,
+    )
+    return replace(block, direct_reply=direct)
+
+
+def _identity_block(lhs: str, rhs: str, lines: list[str]) -> VerifiedMathBlock:
+    """Whether ``lhs = rhs`` holds for every value, with the set and a counterexample
+    when it does not."""
+    holds, condition, counterexample = math_school.analyze_identity(lhs, rhs)
+    if holds:
+        lines.append("Identity holds for every real value in its domain.")
+        return finish_with_answer(lines, "true")
+    lines.append("The equality is not an identity over the real numbers.")
+    details: list[str] = []
+    if condition:
+        lines.append(f"Equality set: {condition}")
+        details.append(f"It holds only for ${condition}$.")
+    if counterexample:
+        lines.append(f"Counterexample: {counterexample}")
+        details.append(f"For example, ${counterexample}$.")
+    answer = r"\text{false}"
+    direct = render_workout(
+        Workout(
+            given=(math_line(f"{lhs} = {rhs}"),),
+            steps=(text_line("Not an identity: it is not true for every value."), *details),
+        ),
+        answer,
+    )
+    return replace(
+        finish_with_answer(lines, answer),
+        direct_reply=direct,
+        direct_answer_binding=answer,
+    )
+
+
+def _average_value_block(
+    intent: MathIntent, expr: str, lower: str, lines: list[str]
+) -> VerifiedMathBlock | None:
+    """The function's average value over ``[a, b]``, with its working."""
+    from app.modules.math import formulas as math_formulas
+
+    if intent.integral_upper is None:
+        return None
+    answer = math_formulas.average_value(expr, intent.variable, lower, intent.integral_upper)
+    lines.append(f"Average value: {answer}")
+    block = finish_with_answer(lines, answer)
+    average_working = _average_value_working(intent, answer)
+    return replace(block, worked_reply=average_working) if average_working else block
+
+
+def _implicit_block(intent: MathIntent, lhs: str, rhs: str, lines: list[str]) -> VerifiedMathBlock:
+    """``dy/dx`` by implicit differentiation, both sides differentiated in the working."""
+    from app.modules.math import formulas as math_formulas
+    from app.modules.math import solve as math_solve
+
+    answer = math_formulas.implicit_derivative(lhs, rhs)
+    lines.append(f"dy/dx = {answer}")
+    block = finish_with_answer(lines, answer)
+    with sympy_decline():
+        from sympy import Derivative, Expr, Function, Symbol, diff, latex
+
+        independent = Symbol(intent.variable or "x", real=True)
+        dependent = Symbol("y", real=True)
+        dependent_fn = Function("y")(independent)
+        sides = [
+            math_solve.parse_expression(side, [str(independent), "y"], real=True)
+            for side in (lhs, rhs)
+        ]
+        if not all(isinstance(side, Expr) for side in sides):
+            return block  # ``x == 1`` parses to False: no side to differentiate
+        left, right = (side.xreplace({dependent: dependent_fn}) for side in sides)
+        marker = Symbol("DERIVATIVE_MARKER")
+        left_d = diff(left, independent).xreplace(
+            {Derivative(dependent_fn, independent): marker, dependent_fn: dependent}
+        )
+        right_d = diff(right, independent).xreplace(
+            {Derivative(dependent_fn, independent): marker, dependent_fn: dependent}
+        )
+
+        def _derivative_tex(value: Any) -> str:
+            return (
+                latex(value)
+                .replace("DERIVATIVE_{MARKER}", r"\frac{dy}{dx}")
+                .replace("DERIVATIVE\\_MARKER", r"\frac{dy}{dx}")
+            )
+
+        differentiated = f"{_derivative_tex(left_d)} = {_derivative_tex(right_d)}"
+        given_eq = (
+            f"{latex(left.xreplace({dependent_fn: dependent}))} = "
+            f"{latex(right.xreplace({dependent_fn: dependent}))}"
+        )
+        direct = render_workout(
+            Workout(
+                given=(math_line(given_eq),),
+                find=(math_line(r"\frac{dy}{dx}"),),
+                steps=(
+                    math_line(differentiated, "differentiate both sides with respect to $x$"),
+                    math_line(
+                        f"\\frac{{dy}}{{dx}} = {answer}",
+                        "collect the $\\frac{dy}{dx}$ terms and solve",
+                    ),
+                ),
+            ),
+            f"\\frac{{dy}}{{dx}} = {answer}",
+        )
+        return replace(block, direct_reply=direct)
+    return block
+
+
 def apply_calculus_extension(
     intent: MathIntent, settings: Settings, lines: list[str]
 ) -> VerifiedMathBlock | None:
@@ -290,75 +442,17 @@ def apply_calculus_extension(
         lines.append(f"Partial: {out.latex}")
         return finish_with_answer(lines, out.latex)
     if intent.operation == "dsolve" and intent.expr:
-        out = solve_ode(
-            intent.expr,
-            intent.variable,
-            initial_x=intent.initial_x,
-            initial_y=intent.initial_y,
-        )
-        lines.append(f"ODE: {out.latex}")
-        block = finish_with_answer(lines, out.latex)
-        if not out.steps:
-            integrated = _direct_integration_working(intent)
-            if integrated is None:
-                return block
-            working, answer = integrated
-            return replace(finish_with_answer(lines, answer), direct_reply=working)
-        labels = ["Separate variables", "Integrate both sides", "Write the general solution"]
-        if len(out.steps) == 4:
-            labels.append("Use the initial condition")
-        steps = tuple(
-            math_line(formula, note_from_label(label))
-            for label, formula in zip(labels, out.steps, strict=True)
-        )
-        given_ode = re.sub(r"\bdy\s*/\s*dx\b", r"\\frac{dy}{dx}", intent.expr or "")
-        direct = render_workout(
-            Workout(given=(math_line(given_ode),), find=(math_line("y"),), steps=steps),
-            out.latex,
-        )
-        return replace(block, direct_reply=direct)
+        return _ode_block(intent, intent.expr, lines)
     if intent.operation == "critical_points" and intent.expr:
         out = math_school.critical_points(intent.expr, intent.variable)
         lines.append(f"Critical points: {out.latex}")
         return finish_with_answer(lines, out.latex)
     if intent.school_op == "identity" and intent.lhs and intent.rhs:
-        holds, condition, counterexample = math_school.analyze_identity(intent.lhs, intent.rhs)
-        if holds:
-            lines.append("Identity holds for every real value in its domain.")
-            return finish_with_answer(lines, "true")
-        lines.append("The equality is not an identity over the real numbers.")
-        details: list[str] = []
-        if condition:
-            lines.append(f"Equality set: {condition}")
-            details.append(f"It holds only for ${condition}$.")
-        if counterexample:
-            lines.append(f"Counterexample: {counterexample}")
-            details.append(f"For example, ${counterexample}$.")
-        answer = r"\text{false}"
-        direct = render_workout(
-            Workout(
-                given=(math_line(f"{intent.lhs} = {intent.rhs}"),),
-                steps=(text_line("Not an identity: it is not true for every value."), *details),
-            ),
-            answer,
-        )
-        return replace(
-            finish_with_answer(lines, answer),
-            direct_reply=direct,
-            direct_answer_binding=answer,
-        )
+        return _identity_block(intent.lhs, intent.rhs, lines)
     from app.modules.math import formulas as math_formulas
 
     if intent.school_op == "average_value" and intent.expr and intent.integral_lower is not None:
-        if intent.integral_upper is None:
-            return None
-        answer = math_formulas.average_value(
-            intent.expr, intent.variable, intent.integral_lower, intent.integral_upper
-        )
-        lines.append(f"Average value: {answer}")
-        block = finish_with_answer(lines, answer)
-        average_working = _average_value_working(intent, answer)
-        return replace(block, worked_reply=average_working) if average_working else block
+        return _average_value_block(intent, intent.expr, intent.integral_lower, lines)
     if intent.school_op == "linear_approx" and intent.expr and intent.limit_point is not None:
         answer = math_formulas.linear_approximation(
             intent.expr, intent.variable, intent.limit_point
@@ -384,58 +478,5 @@ def apply_calculus_extension(
         lines.append(f"Curl: {answer}")
         return finish_with_answer(lines, answer)
     if intent.school_op == "implicit" and intent.lhs and intent.rhs:
-        from app.modules.math import solve as math_solve
-
-        answer = math_formulas.implicit_derivative(intent.lhs, intent.rhs)
-        lines.append(f"dy/dx = {answer}")
-        block = finish_with_answer(lines, answer)
-        with sympy_decline():
-            from sympy import Derivative, Expr, Function, Symbol, diff, latex
-
-            independent = Symbol(intent.variable or "x", real=True)
-            dependent = Symbol("y", real=True)
-            dependent_fn = Function("y")(independent)
-            sides = [
-                math_solve.parse_expression(side, [str(independent), "y"], real=True)
-                for side in (intent.lhs, intent.rhs)
-            ]
-            if not all(isinstance(side, Expr) for side in sides):
-                return block  # ``x == 1`` parses to False: no side to differentiate
-            left, right = (side.xreplace({dependent: dependent_fn}) for side in sides)
-            marker = Symbol("DERIVATIVE_MARKER")
-            left_d = diff(left, independent).xreplace(
-                {Derivative(dependent_fn, independent): marker, dependent_fn: dependent}
-            )
-            right_d = diff(right, independent).xreplace(
-                {Derivative(dependent_fn, independent): marker, dependent_fn: dependent}
-            )
-
-            def _derivative_tex(value: Any) -> str:
-                return (
-                    latex(value)
-                    .replace("DERIVATIVE_{MARKER}", r"\frac{dy}{dx}")
-                    .replace("DERIVATIVE\\_MARKER", r"\frac{dy}{dx}")
-                )
-
-            differentiated = f"{_derivative_tex(left_d)} = {_derivative_tex(right_d)}"
-            given_eq = (
-                f"{latex(left.xreplace({dependent_fn: dependent}))} = "
-                f"{latex(right.xreplace({dependent_fn: dependent}))}"
-            )
-            direct = render_workout(
-                Workout(
-                    given=(math_line(given_eq),),
-                    find=(math_line(r"\frac{dy}{dx}"),),
-                    steps=(
-                        math_line(differentiated, "differentiate both sides with respect to $x$"),
-                        math_line(
-                            f"\\frac{{dy}}{{dx}} = {answer}",
-                            "collect the $\\frac{dy}{dx}$ terms and solve",
-                        ),
-                    ),
-                ),
-                f"\\frac{{dy}}{{dx}} = {answer}",
-            )
-            return replace(block, direct_reply=direct)
-        return block
+        return _implicit_block(intent, intent.lhs, intent.rhs, lines)
     return None

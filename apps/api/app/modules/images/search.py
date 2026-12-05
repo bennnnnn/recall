@@ -241,6 +241,43 @@ async def _add_photo_rows(
     )
 
 
+async def _add_lookup_turn(
+    session: AsyncSession,
+    user: User,
+    chat_id: UUID,
+    stored: list[StoredImage],
+    *,
+    label: str,
+    create_user_message: bool,
+    user_message_content: str | None,
+) -> tuple[Message, Message]:
+    """The lookup turn's rows, no commit: the user's message (its bubble, else the lookup's
+    own words; without ``create_user_message``, the chat's last user message), the reply
+    holding the photos' markers, and the photos' rows linked to it."""
+    if create_user_message:
+        bubble = (user_message_content or "").strip() or f"{_USER_MESSAGE_PREFIX}{label}"
+        user_message = await turn_record.add_turn_message(
+            session, chat_id=chat_id, user_id=user.id, role="user", content=bubble
+        )
+    else:
+        existing = await chat_history.last_user_message(session, chat_id)
+        if existing is None:
+            raise ImageSearchError("No user message to attach image to", status_code=404)
+        user_message = existing
+
+    markers = "\n".join(image_marker(photo.attachment_id) for photo in stored)
+    assistant_message = await turn_record.add_turn_message(
+        session,
+        chat_id=chat_id,
+        user_id=user.id,
+        role="assistant",
+        content=markers,
+        model=PHOTO_LOOKUP_MODEL,
+    )
+    await _add_photo_rows(session, user, stored, label=label, message_id=assistant_message.id)
+    return user_message, assistant_message
+
+
 async def _take_lookup(
     redis: Redis, user: User, settings: Settings, *, takes_message: bool
 ) -> Callable[[], Awaitable[None]]:
@@ -336,28 +373,14 @@ async def search_and_attach_for_chat(
         stored = await _upload_photos(gateway, user, fetched, written_keys=written_keys)
         async with SessionLocal() as session:
             prior_count = await chat_history.message_count(session, chat_id)
-            if create_user_message:
-                bubble = (user_message_content or "").strip() or f"{_USER_MESSAGE_PREFIX}{cleaned}"
-                user_message = await turn_record.add_turn_message(
-                    session, chat_id=chat_id, user_id=user.id, role="user", content=bubble
-                )
-            else:
-                existing = await chat_history.last_user_message(session, chat_id)
-                if existing is None:
-                    raise ImageSearchError("No user message to attach image to", status_code=404)
-                user_message = existing
-
-            markers = "\n".join(image_marker(photo.attachment_id) for photo in stored)
-            assistant_message = await turn_record.add_turn_message(
+            user_message, assistant_message = await _add_lookup_turn(
                 session,
-                chat_id=chat_id,
-                user_id=user.id,
-                role="assistant",
-                content=markers,
-                model=PHOTO_LOOKUP_MODEL,
-            )
-            await _add_photo_rows(
-                session, user, stored, label=cleaned, message_id=assistant_message.id
+                user,
+                chat_id,
+                stored,
+                label=cleaned,
+                create_user_message=create_user_message,
+                user_message_content=user_message_content,
             )
             # Persist the turn atomically. If a write fails, session close rolls
             # back rows before byte cleanup.

@@ -107,6 +107,7 @@ from app.modules.chat.option_letters import plain_options_pass
 from app.modules.chat.owed_picture import settle_owed_picture
 from app.modules.chat.practice_asked import hold_new_practice
 from app.modules.chat.practice_offer import offer_practice
+from app.modules.chat.practice_question import practice_question
 from app.modules.chat.praise_opener import strip_praise_opener
 from app.modules.chat.prompt.prompt_leaks import drop_prompt_leaks_pass, drop_prompt_lines
 from app.modules.chat.quiz_check import hold_quiz_cards
@@ -445,6 +446,10 @@ FINALIZE_PASSES: tuple[FinalizePass, ...] = (
         OnError(log_as="quiz_cards"),
         kind=EFFECT,
         after=frozenset({"new_practice", "lesson_shape", "chart_and_mermaid"}),
+    ),
+    # A practice turn's cards, held, are plain questions to answer in the chat.
+    FinalizePass(
+        "practice_question", practice_question, kind=TEXT, after=frozenset({"quiz_cards"})
     ),
     FinalizePass("proper_case", restore_case, kind=TEXT),
     FinalizePass("presentation", present_markdown, kind=TEXT),

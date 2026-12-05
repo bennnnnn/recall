@@ -1,6 +1,6 @@
 import { isFresh } from "@/lib/cache/freshness";
 
-/** Gate for re-fetching the model catalog on app foreground. */
+/** Gate for re-fetching the model catalog when the Models screen gains focus. */
 export function shouldRefreshModels(
   lastFetchedAt: number,
   now: number,

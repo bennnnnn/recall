@@ -34,8 +34,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.givens import PHYSICS_UNITS
 from app.modules.physics.numbers import normalize_physics_units
-from app.modules.physics.scene_drawing.setup import asked_setup_readings, setup_readings
-from app.modules.physics.scene_drawing.values import Stated
+from app.modules.physics.scene_drawing.setup import setup_readings
+from app.modules.physics.scene_drawing.values import Stated, dimension_of
 from app.modules.physics.schemas import (
     OpticsArrow,
     OpticsRay,
@@ -59,11 +59,6 @@ _READS: dict[str, tuple[str, ...]] = {
     "parallel": ("parallel_current", "parallel_resistance"),
     "series_parallel": ("series_parallel_current", "series_parallel_resistance"),
 }
-# The question a circuit's setup is read with when the user's own asks are none the readers
-# read ("Find the current and the voltage across each resistor"): its supply's current, or,
-# with no supply, its total resistance.
-_CURRENT_ASK = "What is the current from the supply?"
-_RESISTANCE_ASK = "What is the total resistance?"
 _PLANE_MIRROR = re.compile(r"\bplane\s+mirrors?\b", re.IGNORECASE)
 _CURVED = re.compile(
     r"\b(?:concave|convex|curved|spherical|parabolic)\b|\bfocal\b|\blens(?:es)?\b",
@@ -87,13 +82,9 @@ class _Mirror(BaseModel):
     object_distance: str | None = None
 
 
-def described_apparatus(
-    body: str, texts: Sequence[str], asked: bool = False
-) -> list[SimulationBlockSpec]:
+def described_apparatus(body: str, texts: Sequence[str]) -> list[SimulationBlockSpec]:
     """The circuit or plane mirror one ```draw block describes, of the first of ``texts``
-    it checks against; none when it is neither or checks against none. ``asked``: the
-    student asked to see it, so a circuit whose asks the readers do not read is read as its
-    statement with a question of its own (``asked_setup_readings``)."""
+    it checks against; none when it is neither or checks against none."""
     try:
         data = json.loads(body)
     except ValueError:
@@ -110,7 +101,7 @@ def described_apparatus(
         return []
     for text in [t for t in texts if t and t.strip()][:_MAX_TEXTS]:
         drawn = (
-            _circuit(described, text, asked)
+            _circuit(described, text)
             if isinstance(described, _Circuit)
             else _mirror(described, text)
         )
@@ -120,13 +111,8 @@ def described_apparatus(
     return []
 
 
-def _kind(sample: str) -> str | None:
-    read = read_givens(f"1 {sample}", PHYSICS_UNITS)
-    return read[0].dimension if read else None
-
-
 # The kinds of value a circuit's network carries: its resistances and its supply's voltage.
-_CIRCUIT_KINDS = frozenset(kind for kind in (_kind("Ω"), _kind("V")) if kind is not None)
+_CIRCUIT_KINDS = frozenset(kind for kind in (dimension_of("Ω"), dimension_of("V")) if kind)
 
 
 def _quantity(written: str, sample: str) -> Given | None:
@@ -151,7 +137,7 @@ def _stated(given: Given, stated: Stated) -> bool:
     )
 
 
-def _circuit(described: _Circuit, text: str, asked: bool = False) -> list[SimulationBlockSpec]:
+def _circuit(described: _Circuit, text: str) -> list[SimulationBlockSpec]:
     """The network the readers read in ``text`` with the described resistors, supply and
     wiring: two readings that agree (a pair in parallel in series with a third resistor is
     ``series_parallel``, never three in series)."""
@@ -170,23 +156,18 @@ def _circuit(described: _Circuit, text: str, asked: bool = False) -> list[Simula
         return []
     ohms = sorted(_si(r) for r in resistors if r is not None)
     found = _network_reading(setup_readings(stated.text), described.arrangement, ohms, supply)
-    if found is None and asked:
-        ask = _CURRENT_ASK if supply is not None else _RESISTANCE_ASK
-        readings = asked_setup_readings(stated.text, ask)
-        found = _network_reading(readings, described.arrangement, ohms, supply)
     return _drawn(found) if found is not None else []
 
 
 def _all_stated_named(stated: Stated, named: Sequence[Given]) -> bool:
     """Each resistance and voltage ``stated`` holds is one of ``named``."""
-    kinds = {given.dimension for given in named} | _CIRCUIT_KINDS
     return all(
         any(
             one.dimension == given.dimension and math.isclose(_si(one), _si(given), rel_tol=1e-9)
             for given in named
         )
         for one in stated.left
-        if one.dimension in kinds
+        if one.dimension in _CIRCUIT_KINDS
     )
 
 
@@ -210,9 +191,13 @@ def _same_network(reading: PhysicsIntent, ohms: list[float], supply: Given | Non
         math.isclose(a, b, rel_tol=1e-9) for a, b in zip(read, ohms, strict=True)
     ):
         return False
-    if supply is None:
-        return reading.physics_op is not None and reading.physics_op.endswith("_resistance")
-    return "V" in params and math.isclose(params["V"], _si(supply), rel_tol=1e-9)
+    resistance = reading.physics_op is not None and reading.physics_op.endswith("_resistance")
+    if supply is None or "V" not in params:
+        # A total resistance's reading carries no supply: the block's, stated in the words
+        # (``_circuit``), labels the battery ("(a) Find the total resistance. (b) Find the
+        # current in each resistor."; review of #2820).
+        return resistance
+    return math.isclose(params["V"], _si(supply), rel_tol=1e-9)
 
 
 def _drawn(reading: PhysicsIntent) -> list[SimulationBlockSpec]:

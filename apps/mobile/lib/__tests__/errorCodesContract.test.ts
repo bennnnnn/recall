@@ -4,13 +4,14 @@
  * so rewording the server's English changes nothing the phone does.
  */
 import fixture from "../../../../docs/fixtures/error_codes.json";
-import { AttachmentError, presignFailure } from "@/features/attachments/model/attachmentErrors";
+import { AttachmentError, isUploadStillVerifying, presignFailure } from "@/features/attachments/model/attachmentErrors";
+import { shareRefusal } from "@/features/sharing/model/shareRefusal";
 import { accountExistsProvider } from "@/features/auth/model/accountExists";
 import { accountDeleteFailure, isAccountDeleteComplete } from "@/lib/auth/accountDelete";
 import { signInRefusalKey } from "@/features/auth/model/signInRefusal";
 import { ApiRequestError } from "@/lib/api/client";
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
-import { refusalCode, resolveChatError } from "@/features/chat/model/errorMessage";
+import { refusalCode, resolveChatError, resolvePictureRefusal } from "@/features/chat/model/errorMessage";
 import { memoryFailure, memoryFailureKey } from "@/features/memory/model/memoryFailure";
 import {
   liveTalkErrorGate,
@@ -89,6 +90,9 @@ it.each([
   ["presign_busy", "rate_limited"],
   ["presign_storage_full", "storage_full"],
   ["presign_paste_too_long", "paste_too_long"],
+  // Switched off or no storage: its own line, no retry. Recall down: the app's usual line.
+  ["presign_attachments_off", "attachments_off"],
+  ["service_unavailable", "unavailable"],
 ])("names a refused upload: %s", (name, reason) => {
   const failure = presignFailure(refused(name));
   expect(failure).toBeInstanceOf(AttachmentError);
@@ -110,6 +114,20 @@ it.each([
   expect(resolveChatError({ message: error.message, code, isPaid, t })).toEqual({ kind, message: words });
 });
 
+// What a picture card says, and whether its Retry could succeed (useChatImageGeneration).
+// Pictures switched off and a request the server cannot use showed the English with a Retry
+// that failed again; the account's own ceiling left Send on.
+it.each([
+  ["image_upstream_failed", { message: "chat.image_gen_failed", retryable: true }],
+  ["image_not_available", { message: "chat.image_gen_failed", retryable: false }],
+  ["image_invalid", { message: "chat.image_gen_failed", retryable: false }],
+  ["user_spend_cap", { message: "chat.user_spend_cap", retryable: false, outOfMessages: true }],
+])("words a refused picture card: %s", (name, expected) => {
+  const error = refused(name);
+  expect(resolvePictureRefusal({ message: error.message, code: error.code ?? undefined, isPaid: false, t }))
+    .toEqual(expected);
+});
+
 it.each([
   ["dictation_daily_limit", "chat.voice_daily_limit"],
   ["dictation_rate_limited", "chat.voice_rate_limited"],
@@ -120,8 +138,16 @@ it.each([
   // recording": a retry within the minute failed too.
   ["rate_limited", "chat.rate_limited"],
   ["refresh_rate_limited", "chat.rate_limited"],
+  // Voice input off: a codeless 404 the phone said as a failed recording.
+  ["dictation_not_available", "chat.voice_input_off"],
 ])("words a refused dictation: %s", (name, words) => {
   expect(voiceRefusalKey(refused(name))).toBe(words);
+});
+
+// The provider gave no transcript: a codeless 502 said "Recall is unavailable".
+it("says a recording the provider could not transcribe as a failed recording", () => {
+  expect(voiceRefusalKey(refused("dictation_upstream_failed"))).toBeUndefined();
+  expect(dictationFailureKey(refused("dictation_upstream_failed"))).toBe("chat.voice_transcribe_failed");
 });
 
 // Every 403 opened the plans, consent_required too, on top of the consent step: a refused
@@ -167,7 +193,6 @@ it.each([
   ["live_talk_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
   ["live_talk_spend_cap", "paused", "chat.live_talk_paused"],
   ["live_talk_save_rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
-  ["live_talk_save_spend_cap", "paused", "chat.live_talk_paused"],
   ["live_talk_saves_used", "saves_used", "chat.live_talk_saves_used"],
   // The request limiter's 429: too many requests, as when it named no code.
   ["rate_limited", "rate_limited", "chat.live_talk_rate_limited"],
@@ -187,16 +212,16 @@ it.each([
 });
 
 it.each([
-  // Redis down at the write lock or the spend read: it said "Memory is being updated" or
-  // "Memory couldn't be updated. Try again." (the cap's "paused" refusal).
+  // Redis down at the write lock: it said "Memory is being updated".
   ["service_unavailable", "unavailable", "common.service_unavailable"],
   ["memory_busy", "busy", "memory.busy"],
-  ["memory_spend_cap", "paused", "memory.paused"],
   // The request limiter's 429 says wait, as the memory routes' own limit does; it said the
   // action failed ("Couldn't save. Try again."), and a retry within the minute failed too.
   ["rate_limited", "limited", "memory.limited"],
   // The memory routes' own hourly limit.
   ["memory_rate_limited", "limited", "memory.limited"],
+  // A fact edited down to no words: it said "Could not save memory. Try again." forever.
+  ["memory_empty", "empty", "memory.edit_empty"],
 ])("words a refused memory edit: %s", (name, failure, words) => {
   expect(memoryFailure(refused(name))).toBe(failure);
   expect(memoryFailureKey(memoryFailure(refused(name)), "memory.edit_failed")).toBe(words);
@@ -224,4 +249,16 @@ it.each([
   ["rate_limited", "failed"],
 ])("words a refused account delete: %s", (name, failure) => {
   expect(accountDeleteFailure(refused(name))).toBe(failure);
+});
+
+// Review of #2834: the phone switches on these codes; a renamed one must fail here.
+it("asks an upload's confirm again while the server is still checking it, after its Retry-After", () => {
+  expect(isUploadStillVerifying(refused("upload_verifying"))).toBe(true);
+  expect((refusals.upload_verifying as Refusal & { retry_after: string }).retry_after).toBe("2");
+});
+
+it("says why a link was not made, with Retry only where asking again can work", () => {
+  expect(shareRefusal(refused("share_limit"))).toEqual({ key: "share.link_limit", retry: false });
+  expect(shareRefusal(refused("share_rate_limited"))).toEqual({ key: "share.link_rate_limited", retry: false });
+  expect(shareRefusal(refused("rate_limited"))).toEqual({ key: "chat.rate_limited", retry: true });
 });

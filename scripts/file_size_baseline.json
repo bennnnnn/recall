@@ -2,7 +2,7 @@
   "_doc": "Files over 700 lines (docs/ENGINEERING_STANDARDS.md). 'lines' is a ceiling: the file may shrink, never grow. Tickets are in docs/ENGINEERING_STANDARDS_TICKETS.md. After a split, run scripts/check_file_sizes.py --update.",
   "files": {
     "apps/api/app/modules/chemistry/formula_laws.py": {
-      "lines": 754,
+      "lines": 727,
       "why": "Exception: One row per one-line law, by design (\"a new law of this kind is one entry\")"
     }
   }

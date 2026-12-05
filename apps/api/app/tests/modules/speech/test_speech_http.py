@@ -163,6 +163,11 @@ def test_speech_transcribe_provider_failure_is_502():
             files={"file": ("speech.m4a", b"fake-audio", "audio/m4a")},
         )
     assert r.status_code == 502
+    # The provider's failure, not Recall down: the phone says the recording failed.
+    assert r.json()["detail"] == {
+        "code": "upstream_failed",
+        "message": "Could not transcribe audio",
+    }
 
 
 def test_speech_transcribe_daily_cap():
@@ -278,6 +283,8 @@ def test_speech_transcribe_disabled():
         files={"file": ("speech.m4a", b"fake-audio", "audio/m4a")},
     )
     assert r.status_code == 404
+    # The mint's code: the phone says voice input is not available.
+    assert r.json()["detail"]["code"] == "not_available"
 
 
 def test_speech_transcribe_rejects_oversized_multipart_content_length():

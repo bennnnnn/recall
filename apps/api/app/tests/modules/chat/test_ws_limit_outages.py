@@ -93,9 +93,18 @@ def test_ws_limit_with_redis_down_says_unavailable_and_closes_1013(
     limit: str, frame: dict[str, Any] | None
 ) -> None:
     received = _connect(limit, down=True, frame=frame)
-    # A message frame was not taken: the phone offers it again once Redis is back.
-    unsaved = {"user_message_saved": False} if limit == "message" else {}
-    assert received == [{**_UNAVAILABLE, **unsaved}, 1013]
+    # No frame was taken, at connect or at the message's limit: the phone offers the send
+    # again once Redis is back (a send tapped as the socket connected stayed as sent).
+    assert received == [{**_UNAVAILABLE, "user_message_saved": False}, 1013]
+
+
+@pytest.mark.parametrize("down", [True, False])
+def test_ws_connect_refusal_reads_no_message_sent_behind_the_auth(down: bool) -> None:
+    # The phone sends its message right after the auth frame. ``_chat_socket`` holds that no
+    # turn ran: the refused connect never read it, so nothing of it is in the chat.
+    received = _connect("connect", down=down, frame=_MESSAGE)
+    assert received[0]["user_message_saved"] is False
+    assert len(received) == 2
 
 
 def test_ws_handshake_over_its_limit_is_refused_1008() -> None:
@@ -104,10 +113,12 @@ def test_ws_handshake_over_its_limit_is_refused_1008() -> None:
 
 def test_ws_connect_over_its_limit_says_too_many_requests() -> None:
     received = _connect("connect", down=False, frame=None)
+    # Refused before any frame of a turn was read: a send tapped as it connected is unsaved.
     assert received[0] == {
         "type": "error",
         "code": "rate_limited",
         "message": "Too many requests. Try again shortly.",
+        "user_message_saved": False,
     }
     assert received[1] != 1013
 

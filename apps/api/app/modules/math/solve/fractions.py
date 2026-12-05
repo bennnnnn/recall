@@ -157,170 +157,197 @@ def _binary(intent: MathIntent) -> FractionWorkSpec | None:
     return None
 
 
+def _simplify(operands: list[str]) -> FractionWorkSpec | None:
+    """Divide both parts by their greatest common divisor."""
+    parts = _parse_fraction(operands[0])
+    if parts is None:
+        return None
+    numerator, denominator = parts
+    divisor = gcd(numerator, denominator)
+    value = Fraction(numerator, denominator)
+    return _finish(
+        "simplify",
+        operands,
+        value,
+        [
+            FractionStep(
+                kind="gcd",
+                explanation=(f"The greatest common divisor is {divisor}; divide both parts by it."),
+                expression=(
+                    rf"\frac{{{numerator}\div {divisor}}}"
+                    rf"{{{denominator}\div {divisor}}}"
+                ),
+                result=_latex(value.numerator, value.denominator),
+            )
+        ],
+    )
+
+
+def _equivalent(operands: list[str], target: int) -> FractionWorkSpec | None:
+    """The equivalent fraction over ``target``, by one factor on both parts."""
+    parts = _parse_fraction(operands[0])
+    if parts is None:
+        return None
+    numerator, denominator = parts
+    if target <= 0 or target % denominator:
+        return None
+    factor = target // denominator
+    result_numerator = numerator * factor
+    value = Fraction(result_numerator, target)
+    return _finish(
+        "equivalent",
+        [*operands, str(target)],
+        value,
+        [
+            FractionStep(
+                kind="equivalent",
+                explanation=f"Multiply numerator and denominator by {factor}.",
+                expression=(
+                    rf"\frac{{{numerator}\times {factor}}}"
+                    rf"{{{denominator}\times {factor}}}"
+                ),
+                result=rf"\frac{{{result_numerator}}}{{{target}}}",
+            )
+        ],
+        answer=rf"\frac{{{result_numerator}}}{{{target}}}",
+    )
+
+
+def _mixed_to_improper(operands: list[str]) -> FractionWorkSpec | None:
+    """A mixed number as one fraction: whole times denominator, plus the numerator."""
+    parts = _parse_fraction(operands[1])
+    if parts is None:
+        return None
+    whole, (numerator, denominator) = int(operands[0]), parts
+    improper = whole * denominator + numerator
+    value = Fraction(improper, denominator)
+    return _finish(
+        "mixed_to_improper",
+        operands,
+        value,
+        [
+            FractionStep(
+                kind="convert",
+                explanation="Multiply the whole number by the denominator.",
+                expression=rf"{whole}\times {denominator}",
+                result=str(whole * denominator),
+            ),
+            FractionStep(
+                kind="convert",
+                explanation=("Add the old numerator, then keep the original denominator."),
+                expression=rf"\frac{{{whole * denominator}+{numerator}}}{{{denominator}}}",
+                result=rf"\frac{{{improper}}}{{{denominator}}}",
+            ),
+        ],
+        answer=rf"\frac{{{improper}}}{{{denominator}}}",
+    )
+
+
+def _improper_to_mixed(operands: list[str]) -> FractionWorkSpec | None:
+    """An improper fraction as a whole number and a remainder over the same denominator."""
+    parts = _parse_fraction(operands[0])
+    if parts is None:
+        return None
+    numerator, denominator = parts
+    whole, remainder = divmod(numerator, denominator)
+    value = Fraction(numerator, denominator)
+    answer = str(whole) if not remainder else rf"{whole}\frac{{{remainder}}}{{{denominator}}}"
+    return _finish(
+        "improper_to_mixed",
+        operands,
+        value,
+        [
+            FractionStep(
+                kind="convert",
+                explanation=(
+                    f"{denominator} goes into {numerator} exactly {whole} whole times, "
+                    f"with {remainder} left over."
+                ),
+                expression=str(numerator),
+                result=rf"{denominator}\times {whole}+{remainder}",
+            ),
+            FractionStep(
+                kind="convert",
+                explanation=(
+                    "Keep the quotient as the whole number and put the remainder over "
+                    "the original denominator."
+                ),
+                expression=rf"\frac{{{numerator}}}{{{denominator}}}",
+                result=rf"{whole}+\frac{{{remainder}}}{{{denominator}}}",
+            ),
+        ],
+        answer=answer,
+    )
+
+
+def _of_quantity(operands: list[str]) -> FractionWorkSpec | None:
+    """A fraction of a quantity: "of" means multiply."""
+    parts = _parse_fraction(operands[0])
+    if parts is None:
+        return None
+    try:
+        quantity = Fraction(operands[1])
+    except ValueError:
+        return None
+    numerator, denominator = parts
+    value = Fraction(numerator, denominator) * quantity
+    return _finish(
+        "of_quantity",
+        operands,
+        value,
+        [
+            FractionStep(
+                kind="quantity",
+                explanation="'Of' means multiply.",
+                expression=rf"\frac{{{numerator}}}{{{denominator}}}\times {operands[1]}",
+                result=_latex(value.numerator, value.denominator),
+            )
+        ],
+    )
+
+
+def _compare(operands: list[str]) -> FractionWorkSpec | None:
+    """Which of two fractions is larger, by cross-multiplying."""
+    left_parts, right_parts = _parse_fraction(operands[0]), _parse_fraction(operands[1])
+    if left_parts is None or right_parts is None:
+        return None
+    a, b = left_parts
+    c, d = right_parts
+    left_cross, right_cross = a * d, c * b
+    symbol = ">" if left_cross > right_cross else "<" if left_cross < right_cross else "="
+    answer = rf"\frac{{{a}}}{{{b}}} {symbol} \frac{{{c}}}{{{d}}}"
+    return FractionWorkSpec(
+        operation="compare",
+        operands=operands,
+        answer=answer,
+        steps=[
+            FractionStep(
+                kind="compare",
+                explanation="Cross-multiply; both products use the same positive denominator.",
+                expression=rf"{a}\times {d}\ ?\ {c}\times {b}",
+                result=f"{left_cross} {symbol} {right_cross}",
+            )
+        ],
+    )
+
+
 def build_fraction_work(intent: MathIntent) -> FractionWorkSpec | None:
     operands = intent.fraction_operands or []
     op = intent.school_op
     if op in {"fraction_add", "fraction_subtract", "fraction_multiply", "fraction_divide"}:
         return _binary(intent)
     if op == "fraction_simplify" and len(operands) == 1:
-        parts = _parse_fraction(operands[0])
-        if parts is None:
-            return None
-        numerator, denominator = parts
-        divisor = gcd(numerator, denominator)
-        value = Fraction(numerator, denominator)
-        return _finish(
-            "simplify",
-            operands,
-            value,
-            [
-                FractionStep(
-                    kind="gcd",
-                    explanation=(
-                        f"The greatest common divisor is {divisor}; divide both parts by it."
-                    ),
-                    expression=(
-                        rf"\frac{{{numerator}\div {divisor}}}"
-                        rf"{{{denominator}\div {divisor}}}"
-                    ),
-                    result=_latex(value.numerator, value.denominator),
-                )
-            ],
-        )
+        return _simplify(operands)
     if op == "fraction_equivalent" and len(operands) == 1 and intent.fraction_target:
-        parts = _parse_fraction(operands[0])
-        if parts is None:
-            return None
-        numerator, denominator = parts
-        target = intent.fraction_target
-        if target <= 0 or target % denominator:
-            return None
-        factor = target // denominator
-        result_numerator = numerator * factor
-        value = Fraction(result_numerator, target)
-        return _finish(
-            "equivalent",
-            [*operands, str(target)],
-            value,
-            [
-                FractionStep(
-                    kind="equivalent",
-                    explanation=f"Multiply numerator and denominator by {factor}.",
-                    expression=(
-                        rf"\frac{{{numerator}\times {factor}}}"
-                        rf"{{{denominator}\times {factor}}}"
-                    ),
-                    result=rf"\frac{{{result_numerator}}}{{{target}}}",
-                )
-            ],
-            answer=rf"\frac{{{result_numerator}}}{{{target}}}",
-        )
+        return _equivalent(operands, intent.fraction_target)
     if op == "fraction_mixed_to_improper" and len(operands) == 2:
-        parts = _parse_fraction(operands[1])
-        if parts is None:
-            return None
-        whole, (numerator, denominator) = int(operands[0]), parts
-        improper = whole * denominator + numerator
-        value = Fraction(improper, denominator)
-        return _finish(
-            "mixed_to_improper",
-            operands,
-            value,
-            [
-                FractionStep(
-                    kind="convert",
-                    explanation="Multiply the whole number by the denominator.",
-                    expression=rf"{whole}\times {denominator}",
-                    result=str(whole * denominator),
-                ),
-                FractionStep(
-                    kind="convert",
-                    explanation=("Add the old numerator, then keep the original denominator."),
-                    expression=rf"\frac{{{whole * denominator}+{numerator}}}{{{denominator}}}",
-                    result=rf"\frac{{{improper}}}{{{denominator}}}",
-                ),
-            ],
-            answer=rf"\frac{{{improper}}}{{{denominator}}}",
-        )
+        return _mixed_to_improper(operands)
     if op == "fraction_improper_to_mixed" and len(operands) == 1:
-        parts = _parse_fraction(operands[0])
-        if parts is None:
-            return None
-        numerator, denominator = parts
-        whole, remainder = divmod(numerator, denominator)
-        value = Fraction(numerator, denominator)
-        answer = str(whole) if not remainder else rf"{whole}\frac{{{remainder}}}{{{denominator}}}"
-        return _finish(
-            "improper_to_mixed",
-            operands,
-            value,
-            [
-                FractionStep(
-                    kind="convert",
-                    explanation=(
-                        f"{denominator} goes into {numerator} exactly {whole} whole times, "
-                        f"with {remainder} left over."
-                    ),
-                    expression=str(numerator),
-                    result=rf"{denominator}\times {whole}+{remainder}",
-                ),
-                FractionStep(
-                    kind="convert",
-                    explanation=(
-                        "Keep the quotient as the whole number and put the remainder over "
-                        "the original denominator."
-                    ),
-                    expression=rf"\frac{{{numerator}}}{{{denominator}}}",
-                    result=rf"{whole}+\frac{{{remainder}}}{{{denominator}}}",
-                ),
-            ],
-            answer=answer,
-        )
+        return _improper_to_mixed(operands)
     if op == "fraction_of_quantity" and len(operands) == 2:
-        parts = _parse_fraction(operands[0])
-        if parts is None:
-            return None
-        try:
-            quantity = Fraction(operands[1])
-        except ValueError:
-            return None
-        numerator, denominator = parts
-        value = Fraction(numerator, denominator) * quantity
-        return _finish(
-            "of_quantity",
-            operands,
-            value,
-            [
-                FractionStep(
-                    kind="quantity",
-                    explanation="'Of' means multiply.",
-                    expression=rf"\frac{{{numerator}}}{{{denominator}}}\times {operands[1]}",
-                    result=_latex(value.numerator, value.denominator),
-                )
-            ],
-        )
+        return _of_quantity(operands)
     if op == "fraction_compare" and len(operands) == 2:
-        left_parts, right_parts = _parse_fraction(operands[0]), _parse_fraction(operands[1])
-        if left_parts is None or right_parts is None:
-            return None
-        a, b = left_parts
-        c, d = right_parts
-        left_cross, right_cross = a * d, c * b
-        symbol = ">" if left_cross > right_cross else "<" if left_cross < right_cross else "="
-        answer = rf"\frac{{{a}}}{{{b}}} {symbol} \frac{{{c}}}{{{d}}}"
-        return FractionWorkSpec(
-            operation="compare",
-            operands=operands,
-            answer=answer,
-            steps=[
-                FractionStep(
-                    kind="compare",
-                    explanation="Cross-multiply; both products use the same positive denominator.",
-                    expression=rf"{a}\times {d}\ ?\ {c}\times {b}",
-                    result=f"{left_cross} {symbol} {right_cross}",
-                )
-            ],
-        )
+        return _compare(operands)
     return None
 
 

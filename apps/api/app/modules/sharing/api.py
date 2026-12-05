@@ -69,8 +69,11 @@ async def create_share(
         window_seconds=_HOUR_SECONDS,
     )
     if not allowed:
+        # Its own code: an hour's wait, unlike the request limiter's minute (``rate_limited``).
         raise RateLimitedError(
-            "Too many shared links. Try again later.", retry_after_seconds=_HOUR_SECONDS
+            "Too many shared links. Try again later.",
+            retry_after_seconds=_HOUR_SECONDS,
+            code=sharing_service.SHARE_RATE_LIMIT_CODE,
         )
     share = await sharing_service.create_share(session, user, chat_id)
     row = ShareRow(share.id, share.chat_id, share.title, share.created_at)

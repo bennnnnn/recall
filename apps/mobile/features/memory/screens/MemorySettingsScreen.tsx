@@ -12,14 +12,22 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { StateView } from "@/ui/feedback/StateView";
 import { useAccountViewOwner } from "@/hooks/useAccountViewOwner";
+import type { Memory } from "@/lib/api";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import {
   fetchMemories,
   getCachedMemories,
   memoriesReadAt,
-  prefetchMemories,
   subscribeMemoriesCache,
 } from "@/features/memory/model/memoryListCache";
+
+/**
+ * The facts Recall uses, as the memory cap counts them (`memory_active_fact_cap`): a muted
+ * fact is listed (the Memory page can turn it back on) but neither used nor counted.
+ */
+function activeCount(memories: readonly Memory[]): number {
+  return memories.filter((memory) => (memory.status ?? "active") === "active").length;
+}
 
 export default function MemorySettingsScreen() {
   const view = useAccountViewOwner();
@@ -42,12 +50,17 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
     const result = await fetchMemories(token, { force });
     if (!isCurrentView() || request !== requestRef.current) return;
     if (result.error) setLoadError(true);
-    else setMemCount((getCachedMemories() ?? result.data).length);
+    else setMemCount(activeCount(getCachedMemories() ?? result.data));
   }, [token, isCurrentView]);
 
+  // An edit on a Memory page drops the list (`invalidateMemoriesCache`): the count is read
+  // again rather than shown as none, which hid it until the page was opened again.
   useEffect(() => subscribeMemoriesCache(() => {
-    if (isCurrentView()) setMemCount(getCachedMemories()?.length ?? 0);
-  }), [isCurrentView]);
+    if (!isCurrentView()) return;
+    const cached = getCachedMemories();
+    if (cached) setMemCount(activeCount(cached));
+    else void loadMemories();
+  }), [isCurrentView, loadMemories]);
 
   useEffect(() => {
     void loadMemories();
@@ -92,9 +105,8 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
           }
           chevron
           onPress={() => {
-            if (!isCurrentView()) return;
-            if (token) prefetchMemories(token);
-            router.push("/memory");
+            // The Memory page reads its own pages (`/memories/documents`), never this list.
+            if (isCurrentView()) router.push("/memory");
           }}
         />
       </SettingsGroup>

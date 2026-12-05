@@ -25,7 +25,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school.geometry_measures.circles import (
     _circle_from_area,
     _circle_from_area_pi,
@@ -63,6 +63,7 @@ from app.modules.math.tools.school.geometry_measures.triangle_trig import (
     _sine_rule,
 )
 from app.modules.math.tools.school.geometry_measures.working import _Solved
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, render_workout
 
 __all__ = [

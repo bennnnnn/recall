@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from "react";
 
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { getDeviceTimezone } from "@/lib/datetime/deviceTimezone";
@@ -53,6 +53,8 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
   // sync reads the newest one from this ref (code-health audit NET-11). On the token,
   // the location sync took a GPS fix and a reverse geocode every hour.
   const tokenRef = useLatestRef(token);
+  // The plan the server holds now (`/auth/me`, or a sync's answer).
+  const serverPlanRef = useLatestRef(user?.plan);
   const signedIn = Boolean(token);
   // The zone the server has: the profile's, or the one its last answer gave.
   const serverZone = useRef(timezone);
@@ -145,7 +147,20 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
     };
   }, [signedIn, userId, pushEnabled, feedback, tokenRef]);
 
-  // RevenueCat is set up once per signed-in user; the plan sync reads the newest token.
+  useStorePlanSync({ signedIn, userId, setUser, tokenRef, serverPlanRef });
+}
+
+type StorePlanSync = {
+  signedIn: boolean;
+  userId: string | undefined;
+  setUser: Dispatch<SetStateAction<User | null>>;
+  tokenRef: RefObject<string | null>;
+  /** The plan the server holds now: the store's is sent only when it differs. */
+  serverPlanRef: RefObject<User["plan"] | undefined>;
+};
+
+/** RevenueCat is set up once per signed-in user; the plan sync reads the newest token. */
+function useStorePlanSync({ signedIn, userId, setUser, tokenRef, serverPlanRef }: StorePlanSync): void {
   useEffect(() => {
     if (!signedIn || !userId) return;
     const generation = getSessionGeneration();
@@ -156,11 +171,12 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
       if (!active() || !isPurchasesConfigured()) return;
       await configurePurchases(userId);
       if (!active()) return;
-      // Keep the backend plan in sync when the entitlement changes
-      // (purchase / restore / expiry). The webhook may fail or lag; this
-      // listener closes the gap without relying on a manual sync. The REST
-      // call auto-refreshes the access token on 401, so a stale token is
-      // fine.
+      // Keep the backend plan in sync when the store's entitlement differs
+      // from the server's (a purchase / restore / expiry it has not heard of).
+      // The webhook may fail or lag; this listener closes the gap without
+      // relying on a manual sync. A launch whose store agrees with /auth/me
+      // sends nothing. The REST call auto-refreshes the access token on 401,
+      // so a stale token is fine.
       cleanup =
         (await registerPlanChangeListener(() => {
           if (!active()) return;
@@ -180,7 +196,7 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
                 ? { ...prev, plan: updated.plan, features: updated.features } : prev);
             })
             .catch(() => {});
-        }, followTrial)) ?? undefined;
+        }, followTrial, () => serverPlanRef.current)) ?? undefined;
       if (!active()) {
         cleanup?.();
         cleanup = undefined;
@@ -190,5 +206,5 @@ export function useBootstrapSync({ token, user, setUser }: Options): void {
       cancelled = true;
       cleanup?.();
     };
-  }, [signedIn, userId, setUser, tokenRef]);
+  }, [signedIn, userId, setUser, tokenRef, serverPlanRef]);
 }

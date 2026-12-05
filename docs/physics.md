@@ -208,10 +208,17 @@ flowchart LR
      result is read so. A law solved by hand is not: resonance (n·v/2L) keeps its
      whole-number and odd-harmonic checks in its solver, so "third harmonic at 150 Hz:
      the wave speed?" is still the model's. Its ends are read once, for the law and the
-     waves extractor alike (`catalog/waves.STANDING_ENDS`): closed or open at one end,
-     half-open, or a string free at one end is n·v/4L with odd harmonics only; both ends
-     alike n·v/2L; ends the words do not say, no answer (a pipe "closed at one end" was
-     283 Hz for 141.7 Hz when only "closed pipe" counted). A law the question's own words rule out (its
+     waves extractor alike (`catalog/waves.STANDING_ENDS`), and checked only when they are
+     unmistakable: a pipe or tube closed or open at one end, closed-open, a stopped pipe or a
+     bare "closed pipe" (right after an article or a length, "a closed organ pipe" too) is
+     n·v/4L with odd harmonics only; a pipe open or closed at both ends, open-open,
+     closed-closed, "an open pipe" or "an open organ pipe", a string or wire fixed or clamped at both ends or
+     said no more of, and a rod free at both ends or with free ends, n·v/2L. Any other
+     wording of an end ("one of its ends", "the other end being free", "stopped at a fret",
+     a pulley at one end) gets no checked answer, and the model's own answer stands: every
+     round of phrases found a new wording (a pipe "closed at one end" was 283 Hz for
+     141.7 Hz when only "closed pipe" counted; reviews of #2782 and #2819).
+     A law the question's own words rule out (its
      cues unsaid, a word it excludes said) owns no direction: capacitors in series say
      nothing about two in parallel. Inputs that play the same part (two lenses in contact)
      are one unknown, solved for once.
@@ -696,7 +703,11 @@ question exactly as it holds a reply's block (`scene_drawing/build.py`), and `ch
 adds it under the reply once the reply is done, waiting at most `figure_wait_seconds`, so a
 picture never delays the first word. A solve that drew its own picture keeps it, and a reply
 gets no second picture of a kind it already holds (a solve's scene still gets the motion
-graphs asked for). With teaching figures on, a physics
+graphs asked for). A message about the last reply's practice card (an answer to it, a pick of
+its options, a question about it), in every subject, gets no picture: the card's problem is the
+reply's, which the read never sees, and the student's own earlier problem was drawn beside it
+(STEM round, 2026-12-03). A new problem posed after the card keeps its picture only when the read calls it a new question, or the server solved it. With teaching
+figures on, a physics
 question that asks to see nothing gets no setup contract in the reply's prompt: the read draws
 its setup. Three blocks are the read's own:
 - `forces` (`scene_drawing/forces.py`): the body and the forces on it, one word each. The server
@@ -767,7 +778,8 @@ same way, its wiring and never its values. It is drawn only on the student's own
 only when the question states no quantity (a lens's "2F" mark aside): a value stated has its
 own picture or none, never defaults drawn over it. A collision of no type, an object at or
 inside F or put nowhere, a longitudinal wave, refraction, a diverging lens, a convex mirror
-and a throw straight up draw nothing (a standing wave's harmonics are their own block, below). The asked read also takes a transverse wave
+and a throw straight up draw nothing (a standing wave's harmonics are their own block, below).
+The asked read also takes a transverse wave
 by the values the question states (`{"kind":"wave","wavelength":"2 m","amplitude":"0.5 m"}`,
 every stated length used, one left out marked by its letter). A description the reply writes
 in another fence than ```draw (```json, ```circuit) is tried as one and never shown, on a turn
@@ -811,50 +823,32 @@ answer. A follow-up's picture ("What if the mass is 5 kg?") is held to the whole
 follows and the message, never the message alone. The figure read's block is held to the
 whole problem, from its oldest message on (`figure_read.problem_fences`), and no earlier line is
 ever left out: any may set the problem's world or a condition the later lines leave unsaid
-("Imagine we're on Jupiter.", "tied to the dock by a rope", "from the top of a 45 m cliff"). So
+("Imagine we're on Jupiter.", "from the top of a 45 m cliff"). So
 a line with a value no part uses ("animate the pendulum" after a quiz answer of 0.314 s) draws
 nothing rather than a picture of another setting (review of #2782). An illustration with
 typical values is drawn only when the whole problem states no value, so a bare "draw it" never
 gets one over a problem that states its values.
 
-A picture asked for whose question asks something the readers do not read ("Find the current
-and the voltage across each resistor", "range and max height pls, and draw it", a pendulum
-"released from 10°" whose period the reader declines for its unused angle) is read again as its
-statement, every sentence but one that asks for a quantity (any other may hold a condition:
-"Draw its path on the Moon."; a statement that leaves the question's world behind is not read),
-with the scene's own question after it (`scene_drawing/setup.asked_setup_readings`;
-a pendulum tries its period, then its speed at the bottom); a circuit is read with its supply's
-current, or its total resistance. Its values are still held to the block, and the block's
-wiring to the reader's: a pair in parallel in series with a third resistor is
-`"arrangement": "series_parallel"`, never three in series.
+Asked to see, a standing wave's harmonics are the read's own block, on a string, an open pipe
+or a closed one (`{"kind":"standing_wave","holder":"string","length":"1.2 m","harmonics":[3]}`,
+`scene_drawing/standing.py`). The holder is the one the words name, drawn only when the solver
+reads the same words' ends alike (`catalog/waves.standing_mode_factor`, the narrow table the
+resonance law is checked by, and the law's `pipe`); the length is the one length they state;
+the harmonics are the ones the message names or counts ("the first three"), else the
+problem's, a closed pipe's odd ones only, never an overtone. With no length stated ("the 2nd
+and 3rd harmonics" state none), each harmonic is drawn on a typical 1 m string titled an
+illustration, only when the words, the parts included, state no value at all. "Open at one
+end" is a pipe closed at the other. A pipe closed at both ends (no ends the picture draws), a
+rod, a rope, a string free at one end, or ends the solver gives no checked answer ("one open
+end", "half-open", a "tube") draw nothing.
 
-One rule holds this fallback: the picture carries every condition and value the message
-states, or nothing is drawn, as before it. A dropped sentence must ask and say nothing else
-the statement does not: no value ("what if the battery were 12 V?"), no world ("What is its
-period on Jupiter?"), no condition ("What is the drag force on it?", "... if the battery has
-internal resistance?"; `setup._only_asks`). A circuit draws only when every resistance and
-voltage the words state is in its network (an 8 Ω replacing the 4 Ω, a 12 V supply the block
-leaves out). And no scene is drawn in a frame that speeds up: a lift, an accelerating car or
-train, falling freely (`guards._OTHER_FRAME`; review of #2782).
-
-Three more pictures are the read's: a floating body's forces, asked for or not (`{"kind":
-"forces","body":"ship","forces":["weight","upthrust"]}`, `scene_drawing/floating.py`: drawn
-only when the words say that body floats, never that it sinks or cannot float ("float and
-not sink" is floating), in water, not air, and nothing holds it, no string, no push, no load
-on it, no third force: its weight mg down and the
-upthrust U up, the water's surface through it); asked to see, a standing wave's
-harmonics on a string, an open pipe or a closed one (`{"kind":"standing_wave","holder":
-"string","length":"1.2 m","harmonics":[3]}`, `scene_drawing/standing.py`: the holder the words
-name, drawn only when the solver reads the same words' ends alike (`catalog/waves.standing_mode_factor`, which the solver reads them by, and the law's `pipe`),
-the one length they state, the harmonics the message names or counts ("the first three"),
-else the problem's, a closed pipe's odd harmonics, never an overtone; with no length stated
-("the 2nd and 3rd harmonics" state none), each
-harmonic on a typical 1 m string titled an illustration, only when the words, the parts
-included, state no value at all; "open at one end" is a pipe closed at the other, and a pipe
-closed at both ends, a string free at one end, or ends the solver reads otherwise ("one open
-end", "half-open", a "tube") draws nothing); and a concave mirror's image
-(the
-`concave_mirror` scene, below).
+A setup whose asks the readers decline ("Find the current and the voltage across each
+resistor", a pendulum "released from 10°" asked its period) is not read again without its
+asks: the readers leave out conditions they do not read (a pendulum in water, a damped one, a
+capacitor or an open switch in the circuit), so a statement read alone drew a swing on the
+ground or a steady current (review of #2782). Such a picture draws nothing. A floating body's
+forces have no block either: read from words, they drew "floats at rest" for a body that
+sinks.
 
 A request to see the forces on a body ("draw the forces on a box sliding down a 30°
 incline with friction", "show the forces on a hanging mass") needs no number: when nothing
@@ -898,14 +892,21 @@ values through the kind's own solver or the builder it draws with (`scene_drawin
 projectile, incline with friction, Atwood machine, 1-D collision, pendulum, orbit, refraction,
 lens, concave mirror and banked curve. A lens's or a mirror's scene is any reading of its image
 (where it is, how tall), the reader's lens for a lens and, for a mirror, any reading the
-concave-mirror words hold (an image's height is read with no mirror flag; the scene sets it); an
-object inside F gets the virtual image (`solvers/optics_virtual.py`): the rays spread from the
-lens or mirror and are traced back, dashed, to the upright image on the object's side of a lens
-or behind a mirror, a solve's picture too. A spring and a standing wave are not scenes: no
-reader says whether a spring hangs or lies flat, or tells a string from a pipe (a standing
-wave asked to be seen is the read's own block, above). A solve's own scene wins; a question
-gets one picture of its setup. A block on a level table pulled over a pulley by a hanging mass
+concave-mirror words hold, with no lens, convex or plane mirror beside it (an image's height is
+read with no mirror flag; the scene sets it). An object inside F gets the virtual image
+(`solvers/optics_virtual.py`): the rays spread from the lens or mirror and are traced back,
+dashed, to the upright image on the object's side of a lens or behind a mirror, a solve's
+picture too. A spring and a standing wave are not scenes: no reader says whether a spring hangs
+or lies flat, or tells a string from a pipe (a standing wave asked to be seen is the read's own
+block, above). A solve's own scene wins; a question gets one picture of its setup. A block on
+a level table pulled over a pulley by a hanging mass
 (`table_pulley`) is drawn from the reader's two masses with the rig `force_rigs.py` draws.
+
+A circuit block's wiring is the reader's: a pair in parallel in series with a third resistor is
+`"arrangement": "series_parallel"`, never three in series, and a circuit is drawn only when
+every resistance and voltage the words state is in its network ("what if the battery were
+12 V?" beside a 6 V block, an 8 Ω replacing the 4 Ω, a 12 V supply the block leaves out, are
+other circuits).
 
 A picture made only of the question's own arrows has no scene: two cars meeting at a junction,
 two balls about to collide head-on, forces on one point, a walk in legs, a boat and the current

@@ -133,6 +133,15 @@ describe("chatMessageCache", () => {
     expect(deleteAsync).toHaveBeenNthCalledWith(2, `/mock-cache/chat-pages/${CHAT_2}.json`, { idempotent: true });
   });
 
+  it("forgets every saved thread when every chat is deleted (Settings' Delete all chats)", async () => {
+    (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
+    keepCachedChatPage(CHAT_1, messages, false, Date.now());
+    emitAppEvent("chatsDeleted", { chatIds: "all" });
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(peekCachedChatPage(CHAT_1)).toBeNull();
+    expect(deleteAsync).toHaveBeenCalledWith("/mock-cache/chat-pages/", { idempotent: true });
+  });
+
   it("patches one cached message without dropping has_more", async () => {
     (getInfoAsync as jest.Mock).mockResolvedValue({ exists: true });
     (readAsStringAsync as jest.Mock).mockResolvedValue(

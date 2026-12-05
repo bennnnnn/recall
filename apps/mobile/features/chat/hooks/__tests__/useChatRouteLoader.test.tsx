@@ -154,7 +154,7 @@ describe("useChatRouteLoader", () => {
       render(<Probe />);
     });
     await waitFor(() => {
-      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
     });
     expect(api.getChat).not.toHaveBeenCalled();
   });
@@ -179,7 +179,7 @@ describe("useChatRouteLoader", () => {
       expect(setChatId).toHaveBeenCalledWith("chat-1");
     });
     expect(api.getChat).not.toHaveBeenCalled();
-    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
   });
 
   it("loads chat metadata and messages together for the route", async () => {
@@ -188,8 +188,8 @@ describe("useChatRouteLoader", () => {
     });
 
     await waitFor(() => {
-      expect(api.getChat).toHaveBeenCalledWith("token", "chat-1");
-      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+      expect(api.getChat).toHaveBeenCalledWith("token", "chat-1", { signal: expect.any(AbortSignal) });
+      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
       expect(setChatId).toHaveBeenCalledWith("chat-1");
     });
   });
@@ -360,6 +360,57 @@ function RouteProbe({ routeId, token = "token", streaming = false }: {
   return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
 }
 
+// Review of #2838: the wiring from a route open's page to the opened-turn follow had no test.
+describe("a chat opened while its reply is still coming", () => {
+  const recent = () => new Date(Date.now() - 5_000).toISOString();
+  const serverId = "0190a000-0000-7000-8000-000000000003";
+
+  function LiveProbe({ follow, streaming = false }: { follow: jest.Mock; streaming?: boolean }) {
+    const metadata = useChatMetadata(null);
+    const [chatId, setLiveChatId] = useState<string | null>(null);
+    const [messages, setLiveMessages] = useState<Message[]>([]);
+    const result = useChatRouteLoader({
+      token: "token", routeChatId: "chat-1", routeHighlightMessage: undefined,
+      router: { setParams: jest.fn() } as never,
+      draft: {
+        draftChatIdRef: { current: null }, draftProjectIdRef: { current: null }, draftQuizModeRef: { current: null },
+        skipLoadForChatIdRef: { current: null }, creatingRef: { current: false },
+        discardEmptyChat: jest.fn(), clearDraftChat: jest.fn(), prepareDraftChat: jest.fn(),
+      } as never,
+      chatId, setChatId: setLiveChatId as never, editThread: setLiveMessages as never, messages, streaming,
+      stopGeneration: jest.fn(), followOpenedTurn: follow, listRef: { current: null }, metadata,
+      showActionBanner: jest.fn(), t: (key) => key,
+    });
+    return <Text>{result.chatLoading ? "loading" : "ready"}</Text>;
+  }
+
+  beforeEach(async () => {
+    jest.clearAllMocks();
+    await clearAllCachedChatMessages();
+    (getCachedChat as jest.Mock).mockReturnValue({ id: "chat-1", title: "T", pinned: false, archived: false, project_id: null });
+    (readCachedChatMessages as jest.Mock).mockResolvedValue(null);
+    (api.listMessages as jest.Mock).mockResolvedValue({
+      messages: [{ id: serverId, role: "user", content: "Why is the sky blue?", model: null, created_at: recent() }],
+      has_more: false,
+    });
+  });
+
+  it("follows the reply once the page that ends on the user's question has loaded", async () => {
+    const follow = jest.fn();
+    await act(async () => { render(<LiveProbe follow={follow} />); });
+    await waitFor(() => expect(follow).toHaveBeenCalledWith(serverId));
+    expect(follow).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows nothing while a turn of this view is under way", async () => {
+    const follow = jest.fn();
+    await act(async () => { render(<LiveProbe follow={follow} streaming />); });
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalled());
+    await act(async () => { await Promise.resolve(); });
+    expect(follow).not.toHaveBeenCalled();
+  });
+});
+
 describe("chat history navigation races", () => {
   const current = message("11111111-1111-1111-1111-111111111111", "A current");
   beforeEach(async () => {
@@ -396,6 +447,19 @@ describe("chat history navigation races", () => {
     });
     expect(visibleMessages).toEqual([other]);
     expect(routeState.hasMoreOlder).toBe(false);
+  });
+
+  // Network audit 2026-12-05: switching through chats left each one's page read running.
+  it("stops the read of a chat switched past before its page landed", async () => {
+    const page = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(1));
+    const signal = (api.listMessages as jest.Mock).mock.calls[0][2].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await view.rerender(<RouteProbe routeId="chat-b" />);
+    expect(signal.aborted).toBe(true);
+    await act(async () => { page.resolve({ messages: [], has_more: false }); });
   });
 
   it("rejects a retained pagination callback from a previous route", async () => {
@@ -889,7 +953,7 @@ describe("opening a chat", () => {
     (getCachedChat as jest.Mock).mockImplementation((id: string) =>
       listedChat(id, id === "chat-a" ? "2026-01-02T00:00:00Z" : undefined));
     await view.rerender(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 }));
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) }));
   });
 
   it("reads the chat again after the app was in the background", async () => {
@@ -900,7 +964,7 @@ describe("opening a chat", () => {
     // Painted from memory at once, and read again.
     expect(visibleMessages).toEqual([hello, answer]);
     expect(routeState.historyPending).toBe(false);
-    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 });
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) });
     expect(readCachedChatMessages).not.toHaveBeenCalled();
   });
 
@@ -928,7 +992,7 @@ describe("opening a chat", () => {
       (api.listMessages as jest.Mock).mockClear();
       await view.rerender(<RouteProbe routeId="chat-a" />);
       await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
-      await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 }));
+      await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) }));
     } finally {
       subscribe.mockRestore();
     }

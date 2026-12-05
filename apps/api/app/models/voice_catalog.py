@@ -2,7 +2,7 @@
 what they hear.
 
 Settings → Voice has two pickers. "Live talk" (``users.tts_voice``) is a voice of the
-realtime model. "TTS" (``users.reply_voice``) lists the voices of the model that plays
+realtime model. "Listen" (``users.reply_voice``) lists the voices of the model that plays
 replies in the app's language (``picker_voices``): Kokoro's for English, Spanish, French,
 Hindi and Portuguese, and tts-1's for Russian, Turkish and Amharic. A reply in that language
 plays in exactly the voice picked; never picked (null), the list's first voice.
@@ -90,7 +90,7 @@ def voices_of(alias: str, language: str | None) -> tuple[Voice, ...]:
 
 
 def picker_voices(language: str) -> tuple[Voice, ...]:
-    """The TTS picker's list for an app language: the voices of the model that
+    """The Listen picker's list for an app language: the voices of the model that
     plays replies in it."""
     return voices_of(read_aloud_aliases(language)[0], language)
 

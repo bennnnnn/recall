@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 from app.modules.physics.bodies import named_particle_mass
 from app.modules.physics.constants import ELEMENTARY_CHARGE
@@ -61,21 +62,25 @@ _MAGNETISM_CUE_RES: tuple[re.Pattern[str], ...] = (
 )
 
 
-def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
-    # The tesla signature is case-sensitive (a bare lowercase t is a tonne), so
-    # this gate reads the original casing the way the pre-filter now does.
-    if not _has_cue_either_case(cleaned, _MAGNETISM_CUES, _MAGNETISM_CUE_RES):
-        return None
-    # Hall voltage uses the same current, field, and thickness as F = BIL.
-    # The catalog law owns it; this extractor must not answer first.
-    if re.search(r"\bhall\b", cleaned, re.IGNORECASE):
-        return None
-    if blocks_field(cleaned):
-        return None
-    if has_equation(strip_param_assignments(cleaned)):
-        return None
+_Value = tuple[float, str]
 
-    lower = cleaned.lower()
+
+@dataclass(frozen=True)
+class _MagnetismGivens:
+    """The values a magnetism question states, each read once by its unit and keywords."""
+
+    field: _Value | None
+    current: _Value | None
+    charge: _Value | None
+    speed: _Value | None
+    mass: _Value | None
+    length: _Value | None
+    area: _Value | None
+    radius: _Value | None
+
+
+def _magnetism_givens(cleaned: str, lower: str) -> _MagnetismGivens:
+    """The stated values; a named proton or electron states its charge and mass."""
     field = find_value_with_specific_unit(cleaned, TESLA_PATTERN)
     current = find_value_with_specific_unit(cleaned, AMP_PATTERN)
     charge = find_value_with_specific_unit(cleaned, _COULOMB_PATTERN)
@@ -96,11 +101,31 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
     if mass is None and (particle := named_particle_mass(lower)) is not None:
         # "a proton travels at 3e6 m/s": the particle names its mass.
         mass = (particle, "kg")
+    return _MagnetismGivens(field, current, charge, speed, mass, length, area, radius)
+
+
+def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
+    # The tesla signature is case-sensitive (a bare lowercase t is a tonne), so
+    # this gate reads the original casing the way the pre-filter now does.
+    if not _has_cue_either_case(cleaned, _MAGNETISM_CUES, _MAGNETISM_CUE_RES):
+        return None
+    # Hall voltage uses the same current, field, and thickness as F = BIL.
+    # The catalog law owns it; this extractor must not answer first.
+    if re.search(r"\bhall\b", cleaned, re.IGNORECASE):
+        return None
+    if blocks_field(cleaned):
+        return None
+    if has_equation(strip_param_assignments(cleaned)):
+        return None
+
+    lower = cleaned.lower()
+    givens = _magnetism_givens(cleaned, lower)
+    current, radius = givens.current, givens.radius
 
     # "2000 turns per meter" is n = N/L. One metre of that winding is the
     # catalog's N and L, so B = μ0 n I. This has to run before the wire
     # branch, which declines any other "magnetic field" that also has a length.
-    if field is None and "solenoid" in lower and current is not None:
+    if givens.field is None and "solenoid" in lower and current is not None:
         density = re.search(
             rf"({NUMBER})\s*turns?\s+per\s+met(?:er|re)\b",
             cleaned,
@@ -116,7 +141,12 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
             )
 
     # Field around a long straight wire: B = mu0 I / (2 pi r).
-    if field is None and "magnetic field" in lower and current is not None and radius is not None:
+    if (
+        givens.field is None
+        and "magnetic field" in lower
+        and current is not None
+        and radius is not None
+    ):
         if not any(word in lower for word in ("straight wire", "long wire", "from a wire")):
             return None
         return PhysicsIntent(
@@ -127,9 +157,18 @@ def _extract_magnetism_intent(cleaned: str) -> PhysicsIntent | None:
             operation="solve",
         )
 
-    if field is None:
+    if givens.field is None:
         return None
+    return _stated_field_intent(cleaned, lower, givens, givens.field)
 
+
+def _stated_field_intent(
+    cleaned: str, lower: str, givens: _MagnetismGivens, field: _Value
+) -> PhysicsIntent | None:
+    """A law that takes the stated field: a particle's path radius, a rod's motional emf,
+    the force on a moving charge or on a current, or the flux through an area."""
+    charge, speed, mass = givens.charge, givens.speed, givens.mass
+    current, length, area = givens.current, givens.length, givens.area
     # Radius of a charged particle's circular path in a perpendicular field.
     if "radius" in lower and charge is not None and speed is not None and mass is not None:
         return PhysicsIntent(

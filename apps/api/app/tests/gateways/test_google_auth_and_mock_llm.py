@@ -15,7 +15,13 @@ from app.core.access_tokens import (
     decode_access_token,
 )
 from app.core.config import Settings
-from app.gateways import litellm_gateway, stream_usage, text_completion, think_stripper
+from app.gateways import (
+    litellm_gateway,
+    provider_call,
+    stream_usage,
+    text_completion,
+    think_stripper,
+)
 from app.gateways.google_auth import GoogleAuthError
 from app.gateways.mock_llm import (
     mock_stream,
@@ -144,7 +150,7 @@ async def test_stream_chat_once_does_not_forward_reasoning_content() -> None:
         called.append(chunk)
 
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=OneChunk()),
     ):
         tokens = [
@@ -168,7 +174,7 @@ async def test_stream_chat_completion_wraps_acompletion_failure():
     async def fail(**_kwargs):
         raise RuntimeError("network down")
 
-    with patch("app.gateways.litellm_gateway.acompletion", fail):
+    with patch("app.gateways.provider_call.acompletion", fail):
         with pytest.raises(litellm_gateway.ModelUnavailableError, match="isn't responding"):
             async for _ in litellm_gateway.stream_chat_completion(
                 settings=settings,
@@ -247,9 +253,7 @@ async def test_complete_structured_wraps_bare_empty_list():
     """Model returning `[]` for a single-list schema should validate to an empty
     result, not raise (regression for the noisy todo-extraction traceback)."""
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
-    with patch.object(
-        litellm_gateway, "acompletion", AsyncMock(return_value=_fake_completion("[]"))
-    ):
+    with patch.object(provider_call, "acompletion", AsyncMock(return_value=_fake_completion("[]"))):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",
@@ -266,7 +270,7 @@ async def test_complete_structured_wraps_bare_list_with_items():
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
     payload = '[{"action": "add", "topic": "Shopping", "content": "Buy milk"}]'
     with patch.object(
-        litellm_gateway, "acompletion", AsyncMock(return_value=_fake_completion(payload))
+        provider_call, "acompletion", AsyncMock(return_value=_fake_completion(payload))
     ):
         result = await litellm_gateway.complete_structured(
             settings=settings,
@@ -285,7 +289,7 @@ async def test_complete_structured_accepts_object_form():
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
     payload = '{"actions": []}'
     with patch.object(
-        litellm_gateway, "acompletion", AsyncMock(return_value=_fake_completion(payload))
+        provider_call, "acompletion", AsyncMock(return_value=_fake_completion(payload))
     ):
         result = await litellm_gateway.complete_structured(
             settings=settings,
@@ -314,7 +318,7 @@ async def test_complete_structured_retries_fallback_on_provider_outage():
             raise RuntimeError("deepseek down")
         return _fake_completion(payload)
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",
@@ -339,7 +343,7 @@ async def test_complete_structured_no_retry_on_bad_output():
         calls.append(kwargs["model"])
         return _fake_completion("not valid json {{{")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",
@@ -361,7 +365,7 @@ async def test_complete_structured_can_retry_invalid_output_for_verified_paths()
         calls.append(kwargs["model"])
         return _fake_completion("not valid json {{{" if len(calls) == 1 else payload)
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="title-model",
@@ -384,7 +388,7 @@ async def test_complete_structured_returns_none_when_both_fail():
         calls.append(kwargs["model"])
         raise RuntimeError("all providers down")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",
@@ -406,7 +410,7 @@ async def test_generate_title_retries_fallback_on_outage():
             raise RuntimeError("title model down")
         return _fake_completion("My Cool Chat")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         title = await chat_titles.generate_title(settings, "I love building AI apps", "hi there")
     assert title is not None
     assert title.text == "My Cool Chat"
@@ -527,11 +531,10 @@ async def test_verify_google_id_token_runs_on_sign_ins_own_threads():
 
 
 def test_litellm_kwargs_use_openrouter_key():
-    from app.gateways import litellm_gateway
 
     settings = Settings(openrouter_api_key="sk-or")
-    route = litellm_gateway.resolve_route("free-chat")
-    kwargs = litellm_gateway._litellm_kwargs(settings, route)
+    route = provider_call.resolve_route("free-chat")
+    kwargs = provider_call.litellm_kwargs(settings, route)
     assert kwargs["api_key"] == "sk-or"
     assert "api_base" not in kwargs
     assert route.model == "openrouter/anthropic/claude-haiku-5.5"
@@ -809,7 +812,7 @@ async def test_stream_chat_once_lets_a_model_streaming_its_reasoning_think():
     """Reasoning that streams ends the first-reply cap; the answer comes after it."""
     settings = Settings(mock_llm_enabled=False, openrouter_api_key="sk-or-test")
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_HiddenReasoningStream(answer_after=20)),
     ):
         tokens = [
@@ -831,7 +834,7 @@ async def test_stream_chat_once_still_bounds_endless_reasoning_by_the_wall_clock
         mock_llm_enabled=False, openrouter_api_key="sk-or-test", chat_stream_max_seconds=1
     )
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=_HiddenReasoningStream()),
     ):
         with pytest.raises(litellm_gateway.ModelUnavailableError) as raised:
@@ -901,7 +904,7 @@ async def test_stream_chat_once_records_finish_reason_length():
 
         return _Resp()
 
-    with patch.object(litellm_gateway, "acompletion", fake_acompletion):
+    with patch.object(provider_call, "acompletion", fake_acompletion):
         tokens = [
             t
             async for t in litellm_gateway._stream_chat_once(
@@ -1075,7 +1078,7 @@ async def test_stream_chat_once_times_out_hung_provider():
             raise StopAsyncIteration
 
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=HungStream()),
     ):
         with pytest.raises(ModelUnavailableError) as exc_info:
@@ -1121,7 +1124,7 @@ async def test_stream_chat_once_idle_timeout_allows_long_active_stream():
             return chunk
 
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=SlowButActiveStream()),
     ):
         tokens = [
@@ -1167,7 +1170,7 @@ async def test_stream_chat_once_wall_clock_stops_slow_drip():
             return chunk
 
     with patch(
-        "app.gateways.litellm_gateway.acompletion",
+        "app.gateways.provider_call.acompletion",
         AsyncMock(return_value=DripStream()),
     ):
         with pytest.raises(litellm_gateway.ModelUnavailableError) as exc_info:
@@ -1198,7 +1201,7 @@ async def test_acompletion_with_fallback_times_out_hung_provider():
         await asyncio.sleep(2)  # exceed the 1s timeout
         return _fake_completion("{}")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await text_completion.acompletion_with_fallback(
             settings,
             "memory-model",
@@ -1228,7 +1231,7 @@ async def test_complete_structured_times_out_hung_provider():
         await asyncio.sleep(2)  # exceed the 1s timeout
         return _fake_completion("{}")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",
@@ -1257,7 +1260,7 @@ async def test_complete_structured_no_fallback_when_disabled():
         await asyncio.sleep(1)
         return _fake_completion("{}")
 
-    with patch.object(litellm_gateway, "acompletion", AsyncMock(side_effect=fake_acompletion)):
+    with patch.object(provider_call, "acompletion", AsyncMock(side_effect=fake_acompletion)):
         result = await litellm_gateway.complete_structured(
             settings=settings,
             model_alias="memory-model",

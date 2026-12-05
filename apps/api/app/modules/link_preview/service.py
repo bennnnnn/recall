@@ -27,6 +27,7 @@ from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.log_text import log_safe
+from app.core.redis import REDIS_FAILURES, REDIS_OR_DECODE_FAILURES, redis_failure_level
 from app.gateways.safe_fetch import fetch_client, fetch_safely
 
 logger = logging.getLogger(__name__)
@@ -183,8 +184,8 @@ async def _in_flight_slot(redis: Redis, user_id: UUID) -> AsyncIterator[None]:
     finally:
         try:
             await redis.zrem(key, member)
-        except Exception:
-            logger.debug("Link preview slot release failed", exc_info=True)
+        except Exception as exc:  # a finally: raising here would hide the fetch's own result
+            logger.log(redis_failure_level(exc), "Link preview slot release failed", exc_info=True)
 
 
 async def fetch_link_preview_cached(
@@ -204,7 +205,7 @@ async def fetch_link_preview_cached(
                     "description": payload.get("description"),
                     "domain": str(payload.get("domain") or urlparse(url).netloc or url),
                 }
-    except Exception:
+    except REDIS_OR_DECODE_FAILURES:
         logger.debug("Link preview cache read failed", exc_info=True)
 
     async with _in_flight_slot(redis, user_id):
@@ -213,6 +214,6 @@ async def fetch_link_preview_cached(
     ttl = max(60, settings.link_preview_cache_ttl) if found else _EMPTY_CARD_TTL_SECONDS
     try:
         await redis.set(cache_key, json.dumps(result), ex=ttl)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Link preview cache write failed", exc_info=True)
     return result

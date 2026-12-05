@@ -11,6 +11,7 @@ import {
   DROPPED_TURN_PROBE_ROWS,
   DUPLICATE_TURN_POLLS,
   duplicateTurnPollMs,
+  OPENED_TURN_POLLS,
   SSE_DROPPED_TURN_POLLS,
 } from "@/features/chat/model/turnReconcile";
 import { WS_RETRY_BASE_MS } from "@/features/chat/model/wsBackoff";
@@ -36,10 +37,10 @@ const SERVER_REPLY_ID = "0190a000-0000-7000-8000-000000000002";
 /** The longest one reload waits: the poll spread by its 25% jitter (`droppedTurnWaitMs`). */
 const DROPPED_TURN_MAX_WAIT_MS = DROPPED_TURN_POLL_MS * 1.25;
 
-/** Let a dropped turn's reloads run out (each waits at most DROPPED_TURN_MAX_WAIT_MS). */
+/** Let a dropped turn's reloads run out (each waits at most its schedule's wait, spread 25%). */
 async function waitOutReconcile(polls = DROPPED_TURN_POLLS) {
   for (let poll = 0; poll < polls; poll += 1) {
-    await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(poll) * 1.25); });
   }
 }
 
@@ -114,6 +115,7 @@ class FakeSocket {
 
 let current: ReturnType<typeof useChat>;
 const onError = jest.fn();
+const onDraftReturned = jest.fn();
 let mockSessionGeneration = 0;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSessionGeneration }));
 // One object, as the provider keeps it.
@@ -124,7 +126,7 @@ jest.mock("@/contexts/accountSession", () => ({
   useAccountSession: () => mockAccountSession,
 }));
 function Probe({ chatId, token = "token" }: { chatId: string; token?: string }) {
-  const chat = useChat(token, chatId, { onError });
+  const chat = useChat(token, chatId, { onError, onDraftReturned });
   React.useLayoutEffect(() => { current = chat; });
   return null;
 }
@@ -165,6 +167,21 @@ describe("useChat transport lifecycle", () => {
     jest.clearAllTimers();
     jest.useRealTimers();
     globalThis.WebSocket = originalSocket;
+  });
+
+  // Review of #2835: nothing tested that a refused send's text reaches the screen's composer.
+  it("hands a refused, unsaved send's draft to the screen and takes its bubble back", async () => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    const draft = { text: "question as typed ", attachment: null };
+    await act(async () => {
+      await current.sendMessage("question", { composerDraft: draft });
+      socket.emit({ type: "start" });
+      socket.emit({ type: "error", code: "quota_exceeded", user_message_saved: false, message: "No" });
+      jest.advanceTimersByTime(20);
+    });
+    expect(onDraftReturned).toHaveBeenCalledWith(draft);
+    expect(current.messages.filter((message) => message.role === "user")).toEqual([]);
   });
 
   it("surfaces an SSE transport AbortError without replaying uncertain delivery", async () => {
@@ -2462,5 +2479,73 @@ describe("useChat keeps the screen on while the stream draws a picture", () => {
     expect(heldAwakeTags("picture:")).toHaveLength(1);
     await view.unmount();
     expect(heldAwakeTags("picture:")).toEqual([]);
+  });
+});
+
+describe("useChat follows the reply of a chat opened mid-turn", () => {
+  // The user sent, opened another chat while the reply streamed, and came back before the
+  // server saved it: the page read ends on their question (useOpenedTurnFollow).
+  const originalSocket = globalThis.WebSocket;
+  const question = { id: SERVER_USER_ID, role: "user" as const, content: "question", model: null, created_at: "t1" };
+  const reply = { id: SERVER_REPLY_ID, role: "assistant" as const, content: "whole reply", model: "free-chat", created_at: "t2" };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    listMessages.mockReset();
+    FakeSocket.instances = [];
+    mockSessionGeneration = 0;
+    globalThis.WebSocket = FakeSocket as unknown as typeof WebSocket;
+    resetStreamingDraftStoreForTest();
+  });
+  afterEach(async () => {
+    await cleanup();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    globalThis.WebSocket = originalSocket;
+  });
+
+  async function openOnQuestion() {
+    const view = await render(<Probe chatId="a" />);
+    await act(async () => { current.editThread([question], "opened_page"); });
+    await act(async () => { current.followOpenedTurn(SERVER_USER_ID); });
+    return view;
+  }
+
+  it("shows the typing bubble until the saved reply lands, then the server's page", async () => {
+    listMessages
+      .mockResolvedValueOnce({ messages: [question], has_more: false })
+      .mockResolvedValue({ messages: [question, reply], has_more: false });
+    await openOnQuestion();
+    expect(current.streaming).toBe(true);
+    expect(current.messages.map((message) => message.id)).toEqual([SERVER_USER_ID, "streaming"]);
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(0) * 1.25); });
+    expect(current.streaming).toBe(true);
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(1) * 1.25); });
+    expect(current.streaming).toBe(false);
+    expect(current.messages).toEqual([question, reply]);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("leaves the thread as it was, with no error, when the polls run out", async () => {
+    listMessages.mockResolvedValue({ messages: [question], has_more: false });
+    await openOnQuestion();
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(listMessages).toHaveBeenCalledTimes(OPENED_TURN_POLLS);
+    expect(current.streaming).toBe(false);
+    expect(current.messages).toEqual([question]);
+    expect(current.rejectedSend).toBeNull();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("stops reading at once when the user opens another chat", async () => {
+    listMessages.mockResolvedValue({ messages: [question], has_more: false });
+    const view = await openOnQuestion();
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(0) * 1.25); });
+    const reads = listMessages.mock.calls.length;
+    expect(reads).toBe(1);
+    await view.rerender(<Probe chatId="b" />);
+    await act(async () => { await jest.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(listMessages).toHaveBeenCalledTimes(reads);
+    expect(current.streaming).toBe(false);
   });
 });

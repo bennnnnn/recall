@@ -21,6 +21,8 @@ export type SendMessageOptions = {
   clientGeo?: ClientGeo | null;
   /** Original composer data, retained only for definitely-unsaved recovery. */
   composerDraft?: ComposerSendDraft;
+  /** A tapped line (a follow-up, a card's picks): nothing of the composer's went with it. */
+  leavesComposer?: boolean;
 };
 
 export type PendingSend = {
@@ -33,6 +35,8 @@ export type PendingSend = {
   accepted?: boolean;
   /** The message's name on every send of it (a replay, Retry): the server runs one turn per name. */
   clientMessageId?: string;
+  /** When this send was made (ms): unsent turns of several chats go back newest last. */
+  sentAt?: number;
   /**
    * Taken back before it went out: by the opened chat's page read (`page`; its chat is gone or the
    * view left, and the read returned the draft) or by Stop (`stop`; its sender returns the draft).
@@ -97,9 +101,11 @@ export function buildPendingSendAfterCreate(options: {
   optimisticId: string;
   clientGeo?: ClientGeo | null;
   model: string;
+  leavesComposer?: boolean;
 }): {
   text: string;
   composerDraft: ComposerSendDraft;
+  leavesComposer?: boolean;
   skipUserBubble: true;
   trackSendingMessageId: string;
   attachmentIds?: string[];
@@ -114,6 +120,7 @@ export function buildPendingSendAfterCreate(options: {
   return {
     text: sendText,
     composerDraft: { text: options.composerText ?? options.text, attachment: options.attached ? { ...options.attached } : null },
+    ...(options.leavesComposer ? { leavesComposer: true } : {}),
     skipUserBubble: true,
     trackSendingMessageId: options.optimisticId,
     attachmentIds: options.attachmentIds,

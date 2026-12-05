@@ -442,6 +442,10 @@ async def test_the_pass_holds_the_cards_in_the_reply_language() -> None:
     # A card that goes says so in the reply's language; a stopped reply is left alone.
     assert LEFT_OUT["es"] in await hold_quiz_cards(state(_reply(_WATER), enabled=False))
     assert await hold_quiz_cards(state(_reply(_WATER), cancelled=True)) == _reply(_WATER)
+    # Its key confirmed by the server's form, the live Simplify 18/24 card stands, though
+    # its working never reaches 3/4 (review of #2831).
+    [kept] = practice_cards(await hold_quiz_cards(state(_reply(_SIMPLIFY_CARD))))
+    assert kept.question == _SIMPLIFY_CARD["question"]
 
 
 def test_a_card_whose_only_doubt_is_check_again_goes() -> None:
@@ -518,3 +522,21 @@ def test_a_letter_in_any_language_keeps_the_order(explanation: str) -> None:
 def test_an_article_a_is_no_letter() -> None:
     card = {**_numbered(2), "explanation": "A sum of two twos is 4."}
     assert shuffled(card) != card
+
+
+# Live, 2026-12-04: "Simplify 18/24" offered 3/4, 2/3, 6/8 and 9/12, three of them 0.75.
+_SIMPLIFY_CARD: dict[str, Any] = {
+    "question": "Simplify 18/24",
+    "options": ["3/4", "2/3", "6/8", "9/12"],
+    "answer": 0,
+    "explanation": "Divide top and bottom by 6.",
+}
+
+
+async def test_the_hold_confirms_a_key_written_as_the_server_writes_it() -> None:
+    """The hold's reading confirms the key 3/4; grading's gives no word, for a pick of 6/8
+    is as right (review of #2831)."""
+    held = await server_verdicts([_SIMPLIFY_CARD], _settings(), confirm_keys=True)
+    graded = await server_verdicts([_SIMPLIFY_CARD], _settings())
+    assert held == [Verdict(0)]
+    assert graded == [None]

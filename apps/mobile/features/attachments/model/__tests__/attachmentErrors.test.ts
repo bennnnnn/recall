@@ -2,6 +2,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import {
   AttachmentError,
   attachmentErrorMessage,
+  profilePhotoFailureMessage,
   presignFailure,
   type AttachmentFailure,
 } from "@/features/attachments/model/attachmentErrors";
@@ -31,7 +32,12 @@ describe("presignFailure", () => {
     [refused(429, { code: "rate_limited", message: "Reworded busy." }), "rate_limited"],
     [refused(409, { code: "storage_full", message: "Reworded full." }), "storage_full"],
     [refused(400, "Unsupported content type"), "upload_failed"],
-    [refused(503, { code: "unavailable", message: "Attachment storage is not configured" }), "upload_failed"],
+    // Recall or its storage down: the app's usual unavailable line, not "Could not upload".
+    [refused(503, { code: "unavailable", message: "Attachment storage is temporarily unavailable." }), "unavailable"],
+    [new ApiRequestError(502, "Bad Gateway"), "unavailable"],
+    // Uploads switched off, or no storage behind them: no outage, so no "try again in a moment",
+    // and never "check your connection" (it was a failed upload's line).
+    [refused(503, { code: "attachments_off", message: "Attachments are disabled" }), "attachments_off"],
     [refused(422, [{ loc: ["body", "filename"], msg: "String should have at most 255 characters" }]), "upload_failed"],
     [new ApiRequestError(500, "Internal Server Error"), "upload_failed"],
   ])("names the API's refusal %#", (error, reason) => {
@@ -50,6 +56,8 @@ describe("attachmentErrorMessage", () => {
     [new AttachmentError("unsupported_type"), "chat.attach_unsupported_type:10"],
     [new AttachmentError("camera_permission"), "chat.camera_permission:10"],
     [new AttachmentError("messages_used"), "chat.quota_exceeded_free:10"],
+    [new AttachmentError("unavailable"), "common.service_unavailable:10"],
+    [new AttachmentError("attachments_off"), "chat.attach_off:10"],
     [new Error("{\"detail\":\"Invalid file size\"}"), "chat.attach_failed"],
     ["not an error", "chat.attach_failed"],
     // Offline at the presign: no answer from Recall, said as everywhere else.
@@ -61,10 +69,20 @@ describe("attachmentErrorMessage", () => {
   it("has an English message for every reason", () => {
     const reasons: AttachmentFailure[] = [
       "too_large", "unsupported_type", "unreadable", "changed", "upload_failed", "daily_limit", "storage_full",
-      "camera_permission", "messages_used", "rate_limited",
+      "camera_permission", "messages_used", "rate_limited", "unavailable",
     ];
     const keys = reasons.map((reason) => attachmentErrorMessage(new AttachmentError(reason), (key) => key));
     for (const key of keys) expect(en).toHaveProperty([key]);
     expect(en["chat.attach_too_large"]).toContain("{{limit}}");
+  });
+
+  it("says a full Library on Free offers more room, the chat and the profile photo alike", () => {
+    // Review of #2845: the profile photo said the paid line while the chat offered the upgrade.
+    const full = new AttachmentError("storage_full");
+    const key = (key: string) => key;
+    expect(attachmentErrorMessage(full, key, { isPaid: false })).toBe("chat.attach_storage_full_free");
+    expect(profilePhotoFailureMessage(full, key, { isPaid: false })).toBe("chat.attach_storage_full_free");
+    expect(profilePhotoFailureMessage(full, key, { isPaid: true })).toBe("chat.attach_storage_full");
+    expect(attachmentErrorMessage(full, key)).toBe("chat.attach_storage_full");
   });
 });

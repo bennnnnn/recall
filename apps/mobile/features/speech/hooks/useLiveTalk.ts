@@ -7,9 +7,8 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from "react";
-import { AppState, BackHandler } from "react-native";
+import { AppState } from "react-native";
 
-import { useDrawerControls } from "@/contexts/DrawerContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api } from "@/lib/api";
@@ -29,6 +28,7 @@ import {
   liveTalkShouldCloseOnAppState,
   liveTalkShouldCloseOnChatChange,
   liveTalkTimeUpKey,
+  type LiveTalkCallTrouble,
   type LiveTalkGate,
   type LiveTalkPhase,
   type LiveTalkStatus,
@@ -37,6 +37,7 @@ import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import type { RealtimeVoiceEvent, RealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 /**
  * What live talk takes from the chat screen it runs on: the chat a turn lands in and
@@ -113,6 +114,31 @@ function showLiveTalkGate(
   reportRecoverableError(feedback, t(liveTalkGateMessageKey(gate)));
 }
 
+/**
+ * An error or interruption inside a call. A renewal the server refused for good ends the call
+ * as a refused save does: a lapsed plan opens the plans (which read the account again), any
+ * other refusal its own words; it said "Could not start live talk." with no
+ * plans. Anything else is said, and a lost connection or the phone taking the audio hangs up.
+ */
+function onCallTrouble(
+  trouble: LiveTalkCallTrouble,
+  { close, alertForGate, feedback, t }: {
+    close: () => void;
+    alertForGate: (gate: LiveTalkGate) => void;
+    feedback: ReturnType<typeof useActionFeedbackOptional>;
+    t: (key: string) => string;
+  },
+): void {
+  if (trouble.type === "error" && trouble.gate) {
+    close();
+    alertForGate(trouble.gate);
+    return;
+  }
+  reportRecoverableError(feedback, t(liveTalkCallErrorKey(trouble)));
+  // The same hang-up as the user's: the turn so far is saved and the call ended once.
+  if (liveTalkCallEnds(trouble)) close();
+}
+
 export function useLiveTalk({
   token,
   chatId,
@@ -126,8 +152,6 @@ export function useLiveTalk({
   t,
 }: Options) {
   const feedback = useActionFeedbackOptional();
-  // Read when Back is pressed, not subscribed: the chat screen must not render on every drawer move.
-  const drawer = useDrawerControls();
   const [visible, setVisible] = useState(false);
   useKeepAwakeWhile("live-talk", visible);
   const [phase, setPhase] = useState<LiveTalkPhase>("idle");
@@ -270,13 +294,11 @@ export function useLiveTalk({
         return;
       }
       if (event.type === "error" || event.type === "interrupted") {
-        reportRecoverableError(feedback, t(liveTalkCallErrorKey(event)));
         setPhase("idle");
-        // The same hang-up as the user's: the turn so far is saved and the call ended once.
-        if (liveTalkCallEnds(event)) closeRef.current();
+        onCallTrouble(event, { close: () => closeRef.current(), alertForGate, feedback, t });
       }
     },
-    [applyEvent, feedback, t, turns],
+    [alertForGate, applyEvent, feedback, t, turns],
   );
 
   const close = useCallback(() => {
@@ -402,15 +424,9 @@ export function useLiveTalk({
     }
   }, [phase]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (drawer.isOpenNow()) return false;
-      close();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, drawer, close]);
+  // Added once when the call opens, so the drawer, opened over it later, hears Back first; and
+  // asked only while the chat is the screen on top (AndroidBackScreen).
+  useAndroidBack(visible, close);
 
   useEffect(() => {
     if (!liveTalkShouldCloseOnChatChange(turnChatIdRef.current, chatId)) return;

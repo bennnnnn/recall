@@ -302,12 +302,6 @@ def test_givens_in_different_units_answer_in_si() -> None:
 @pytest.mark.parametrize(
     ("text", "answer"),
     [
-        # One free end is a quarter-wave resonator: v/4L, not v/2L (was 150 Hz).
-        (
-            "A string fixed at one end and free at the other is 0.5 m long. "
-            "Waves travel along it at 150 m/s. Find the fundamental frequency.",
-            "75 Hz",
-        ),
         (
             "A pipe open at one end is 0.5 m long. Sound travels at 340 m/s. "
             "Find the fundamental frequency.",
@@ -324,6 +318,17 @@ def test_givens_in_different_units_answer_in_si() -> None:
 )
 def test_review_cases_answer_the_question_asked(text: str, answer: str) -> None:
     assert _answer(text) == answer
+
+
+def test_a_string_free_at_one_end_gets_no_checked_answer() -> None:
+    """Its free end is a quarter-wave resonator (v/4L, 75 Hz here), but a free end's wordings
+    are too many to read for sure: the ends are checked only when they are unmistakable
+    (``catalog.waves.STANDING_ENDS``; review of #2819), and the model's own answer stands."""
+    text = (
+        "A string fixed at one end and free at the other is 0.5 m long. "
+        "Waves travel along it at 150 m/s. Find the fundamental frequency."
+    )
+    assert _answer(text) is None
 
 
 def test_bragg_uses_the_stated_order_and_angle() -> None:

@@ -34,6 +34,8 @@ from sympy import (
     together,
 )
 
+from app.modules.math.solve.work_lines import evaluated
+
 logger = logging.getLogger(__name__)
 
 _SAMPLES = (-2.37, -1.29, -0.61, 0.47, 1.73, 3.11)
@@ -183,18 +185,12 @@ def real_odd_roots(expr: Any) -> Any:
 
 def read_written(written: Any) -> Any:
     """An expression parsed unevaluated, read with real odd roots, then evaluated."""
-    return _evaluated(real_odd_roots(written))
-
-
-def _evaluated(expr: Any) -> Any:
-    if not expr.args:
-        return expr
-    return expr.func(*(_evaluated(arg) for arg in expr.args))
+    return evaluated(real_odd_roots(written))
 
 
 def _odd_root_exponent(exponent: Any) -> Any:
     """The exponent p/q of an odd root (q odd, p/q not whole), or None."""
-    rational = exponent if exponent.is_Rational else _evaluated(exponent)
+    rational = exponent if exponent.is_Rational else evaluated(exponent)
     if rational.is_Rational and not rational.is_Integer and rational.q % 2 == 1:
         return rational
     return None
@@ -239,7 +235,7 @@ def _real_sign(number: Any) -> int | None:
 
 def _powers(written: Any) -> list[tuple[Any, Any]]:
     """Each power's base and exponent as numbers where they are numbers."""
-    return [(node.base, _evaluated(node.exp)) for node in written.atoms(Pow) if node.base.is_number]
+    return [(node.base, evaluated(node.exp)) for node in written.atoms(Pow) if node.base.is_number]
 
 
 def odd_root_of_a_negative_number(written: Any) -> bool:

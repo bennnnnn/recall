@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Awaitable, Callable
 
-from app.core.redis import get_redis_client
+from app.core.redis import REDIS_FAILURES, get_redis_client
 
 logger = logging.getLogger(__name__)
 
@@ -35,14 +35,14 @@ async def cached_presence(key: str, probe: Callable[[], Awaitable[bool]]) -> boo
         known = await redis.get(key)
         if known is not None:
             return bool(known == "1")
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Chunk presence read failed key=%s", key, exc_info=True)
     present = await probe()
     try:
         await redis.set(
             key, "1" if present else "0", ex=PRESENT_TTL_SECONDS if present else ABSENT_TTL_SECONDS
         )
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Chunk presence write failed key=%s", key, exc_info=True)
     return present
 
@@ -51,7 +51,7 @@ async def mark_present(key: str) -> None:
     """Chunks were just written under ``key``."""
     try:
         await get_redis_client().set(key, "1", ex=PRESENT_TTL_SECONDS)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Chunk presence mark failed key=%s", key, exc_info=True)
 
 
@@ -59,5 +59,5 @@ async def forget_presence(key: str) -> None:
     """The chunks under ``key`` were deleted: the next probe asks Postgres."""
     try:
         await get_redis_client().delete(key)
-    except Exception:
+    except REDIS_FAILURES:
         logger.debug("Chunk presence forget failed key=%s", key, exc_info=True)

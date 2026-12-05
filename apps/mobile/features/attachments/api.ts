@@ -4,18 +4,30 @@ import type { AttachmentListResponse } from "@/features/attachments/types";
 import { getSessionGeneration, requireTokenSession, SessionChangedError } from "@/lib/auth/session";
 import { AttachmentError, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
 import { isGone } from "@/lib/api/gone";
+import { noteLibraryChanged } from "@/features/attachments/model/libraryChanges";
+
+export { libraryChangedAt, noteLibraryChanged } from "@/features/attachments/model/libraryChanges";
 
 async function deleteAttachment(token: string, attachmentId: string): Promise<void> {
   const generation = getSessionGeneration();
   await request<void>(apiPath`/attachments/${attachmentId}`, token, {
     method: "DELETE",
   });
+  noteLibraryChanged();
   try {
     const { removeCachedAttachmentFiles } = await import("@/features/attachments/model/downloadChatAttachment");
     if (generation === getSessionGeneration()) await removeCachedAttachmentFiles(attachmentId);
   } catch {
     // Remote deletion already succeeded; a device cache failure must not undo it.
   }
+}
+
+/** A write that changes what Library holds, stamped once the server took it. */
+function stampLibraryChange<T>(write: Promise<T>): Promise<T> {
+  return write.then((result) => {
+    noteLibraryChanged();
+    return result;
+  });
 }
 
 /**
@@ -27,12 +39,20 @@ async function deleteAttachment(token: string, attachmentId: string): Promise<vo
  */
 export type UploadPurpose = "chat" | "paste" | "avatar" | "reference";
 
+/** A file's indexing status, as the status read gives it. */
+export type AttachmentIndexRow = {
+  id: string;
+  indexed?: boolean;
+  created_at: string;
+  original_filename?: string | null;
+};
+
 export const attachmentsApi = {
   presignAttachment: (
     token: string,
     body: { content_type: string; size_bytes: number; filename?: string; purpose?: UploadPurpose },
   ) =>
-    request<{
+    stampLibraryChange(request<{
       attachment_id: string;
       upload_url: string;
       headers: Record<string, string>;
@@ -40,7 +60,7 @@ export const attachmentsApi = {
     }>("/attachments/presign", token, {
       method: "POST",
       body: JSON.stringify(body),
-    }),
+    })),
   deleteAttachment,
   /** What the account keeps in Library and its plan's total (Settings → Storage). */
   getLibraryStorage: (token: string) =>
@@ -48,19 +68,15 @@ export const attachmentsApi = {
   /** Composer cancel of an unlinked upload — same DELETE as Library delete. */
   cancelAttachment: deleteAttachment,
   confirmAttachment: (token: string, attachmentId: string) =>
-    request<void>(apiPath`/attachments/${attachmentId}/confirm`, token, {
+    stampLibraryChange(request<void>(apiPath`/attachments/${attachmentId}/confirm`, token, {
       method: "POST",
-    }),
-  getAttachmentUrl: (token: string, attachmentId: string) =>
-    request<{
-      id: string;
-      content_type: string;
-      size_bytes: number;
-      download_url: string;
-      created_at: string;
-      indexed?: boolean;
-      original_filename?: string | null;
-    }>(apiPath`/attachments/${attachmentId}/url`, token),
+    })),
+  /**
+   * Whether each file is indexed for chat, many in one request and with no download link
+   * (`attachmentStatusBatch.ts`). A file the account no longer has is left out.
+   */
+  getAttachmentStatuses: (token: string, attachmentIds: readonly string[]) =>
+    request<{ statuses: AttachmentIndexRow[] }>(withQuery("/attachments/status", { ids: attachmentIds }), token),
   listAttachments: (
     token: string,
     params: {

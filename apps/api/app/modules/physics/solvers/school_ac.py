@@ -3,29 +3,24 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
+from functools import partial
 
 from app.modules.physics.solvers.results import PhysicsResult
 from app.modules.physics.solvers.school_common import positive, result
 
 
-def _rms_voltage(params: dict[str, float]) -> PhysicsResult:
-    given = params["V"]
+def _rms(symbol: str, unit: str, params: dict[str, float]) -> PhysicsResult:
+    """An AC voltage (``V``) or current (``I``): peak to RMS, or back with ``to_peak``."""
+    given = params[symbol]
     if params.get("to_peak"):
         value = given * math.sqrt(2)
-        return result("V_0", r"V_{\mathrm{rms}}\sqrt{2}", rf"{given:g}\sqrt{{2}}", value, "V")
+        formula = symbol + r"_{\mathrm{rms}}\sqrt{2}"
+        return result(f"{symbol}_0", formula, rf"{given:g}\sqrt{{2}}", value, unit)
     value = given / math.sqrt(2)
     numeric = rf"\frac{{{given:g}}}{{\sqrt{{2}}}}"
-    return result("V_{rms}", r"\frac{V_0}{\sqrt{2}}", numeric, value, "V")
-
-
-def _rms_current(params: dict[str, float]) -> PhysicsResult:
-    given = params["I"]
-    if params.get("to_peak"):
-        value = given * math.sqrt(2)
-        return result("I_0", r"I_{\mathrm{rms}}\sqrt{2}", rf"{given:g}\sqrt{{2}}", value, "A")
-    value = given / math.sqrt(2)
-    numeric = rf"\frac{{{given:g}}}{{\sqrt{{2}}}}"
-    return result("I_{rms}", r"\frac{I_0}{\sqrt{2}}", numeric, value, "A")
+    formula = r"\frac{" + symbol + r"_0}{\sqrt{2}}"
+    return result(symbol + "_{rms}", formula, numeric, value, unit)
 
 
 def _xl(params: dict[str, float]) -> PhysicsResult:
@@ -80,9 +75,9 @@ def _ac_power(params: dict[str, float]) -> PhysicsResult:
     return result("P", "I^2 R", rf"{params['I']:g}^2\cdot {params['R']:g}", value, "W")
 
 
-AC_SOLVERS = {
-    "rms_voltage": _rms_voltage,
-    "rms_current": _rms_current,
+AC_SOLVERS: dict[str, Callable[[dict[str, float]], PhysicsResult]] = {
+    "rms_voltage": partial(_rms, "V", "V"),
+    "rms_current": partial(_rms, "I", "A"),
     "inductive_reactance": _xl,
     "capacitive_reactance": _xc,
     "series_impedance": _impedance,

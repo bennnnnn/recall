@@ -11,7 +11,6 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
 from typing import Any
 from uuid import UUID
 
@@ -35,6 +34,7 @@ from app.modules.chat.transport.stream_events import (
     StreamEndEvent,
     after_done_events,
     await_finalize_commit,
+    await_settled_turn_event,
     build_keepalive_event,
     build_pong_event,
     build_start_event,
@@ -43,7 +43,6 @@ from app.modules.chat.transport.stream_events import (
     finish_open_stream,
     pop_finalize_tasks,
     settle_after_transport,
-    settled_turn_event,
     turn_error_payload,
 )
 from app.modules.chat.transport.ws_limits import (
@@ -121,8 +120,8 @@ async def _run_stream(
         # refunded, but don't send events the client doesn't expect.
         finalize_db_task = pop_finalize_tasks(outcome)
         if finalize_db_task is not None:
-            with suppress(Exception):
-                await await_finalize_commit(finalize_db_task)
+            # Never raises: a failed commit is logged there, and by the task's own callback.
+            await await_finalize_commit(finalize_db_task)
         return
 
     # Set before sending: the client's next message can only answer this frame.
@@ -138,8 +137,8 @@ async def _run_stream(
     # On TIMEOUT we send `done` without `message_id` so
     # the client keeps the local bubble and refetches instead of trusting
     # a row that may never persist if the shielded task later fails.
-    commit = await await_finalize_commit(pop_finalize_tasks(outcome))
-    if await safe_send_json(websocket, settled_turn_event(outcome, commit, title_follows=True)):
+    commit, settled = await await_settled_turn_event(outcome, title_follows=True)
+    if await safe_send_json(websocket, settled):
         outcome.done_reached_client(commit)
     if commit == "committed":
         schedule_after_done(websocket, outcome)
@@ -165,15 +164,7 @@ async def stream_over_ws(
     producer = asyncio.create_task(
         _run_stream(websocket, stream, cancel_event, outcome, text_complete)
     )
-
-    async def keep_alive() -> None:
-        """A frame every so often until the turn ends: the phone's idle deadline."""
-        while True:
-            await asyncio.sleep(TURN_KEEPALIVE_SECONDS)
-            if producer.done() or not await safe_send_json(websocket, build_keepalive_event()):
-                return
-
-    heartbeat = asyncio.create_task(keep_alive())
+    heartbeat = asyncio.create_task(_keep_alive(websocket, producer))
 
     def stop() -> None:
         """The user's Stop (a server shutdown runs the same one): it cuts an in-flight
@@ -188,7 +179,13 @@ async def stream_over_ws(
         # map — stream_chat_response gather-waits that map as a child Task
         # and would deadlock 10s on itself.
         register_inflight_stream(chat_id, producer, stop=stop)
-    next_turn: dict[str, Any] | None = None
+    frames = _TurnFrames(
+        websocket,
+        outcome,
+        frame_budget,
+        stop=stop,
+        next_turn_open=lambda: text_complete.is_set() or producer.done(),
+    )
     receiver: asyncio.Task[Any] | None = None
     left: asyncio.Task[Any] | None = None
     try:
@@ -200,46 +197,8 @@ async def stream_over_ws(
             )
             if receiver in done:
                 read, receiver = receiver, None
-                try:
-                    msg = read.result()
-                except WebSocketDisconnect:
-                    # Navigate-away: finish the producer (it drains on send
-                    # failure). Do not cancel — Stop is the only hard stop.
+                if not await frames.take(read):
                     break
-                except (json.JSONDecodeError, KeyError, TypeError):
-                    # Keep ownership of the active producer when a bad JSON
-                    # or binary frame arrives, just as the idle loop does.
-                    if frame_budget is not None and not frame_budget.allow():
-                        # The producer drains on send failure; the reply is saved.
-                        await close_flooding_socket(websocket)
-                        break
-                    await safe_send_json(websocket, socket_error_payload("invalid_json"))
-                    continue
-                if frame_budget is not None and not frame_budget.allow():
-                    await close_flooding_socket(websocket)
-                    break
-                # Non-dict JSON (array/primitive) must not AttributeError the
-                # dispatch loop while the producer is still streaming.
-                if not isinstance(msg, dict):
-                    continue
-                if msg.get("type") == "cancel":
-                    outcome.client_shown_chars = client_shown_chars(msg)
-                    stop()
-                elif await _control_frame(websocket, msg, outcome):
-                    continue
-                elif msg.get("type") in TURN_FRAME_TYPES and (
-                    text_complete.is_set() or producer.done()
-                ):
-                    # Bounded: the producer only waits out the commit
-                    # (DONE_COMMIT_WAIT_SECONDS), and frames after this one
-                    # (its own Stop) stay unread until that turn reads them.
-                    next_turn = msg
-                    break
-                else:
-                    await safe_send_json(
-                        websocket,
-                        turn_error_payload(ChatBusyError(), user_message_saved=False),
-                    )
         # Stop already cancelled the producer once. Cancelling again
         # aborts the save of the partial reply.
         try:
@@ -267,7 +226,82 @@ async def stream_over_ws(
             if left is not None:
                 left.cancel()
             raise
-    return next_turn if next_turn is not None else left
+    return frames.next_turn if frames.next_turn is not None else left
+
+
+async def _keep_alive(websocket: WebSocket, producer: asyncio.Task[None]) -> None:
+    """A frame every so often until the turn ends: the phone's idle deadline."""
+    while True:
+        await asyncio.sleep(TURN_KEEPALIVE_SECONDS)
+        if producer.done() or not await safe_send_json(websocket, build_keepalive_event()):
+            return
+
+
+class _TurnFrames:
+    """The frames a socket sends while its turn runs: the user's Stop, a ``ping`` or
+    ``app_state``, the next turn's frame once the reply's text is complete, else busy."""
+
+    def __init__(
+        self,
+        websocket: WebSocket,
+        outcome: TurnOutcome,
+        frame_budget: FrameBudget | None,
+        *,
+        stop: Callable[[], None],
+        next_turn_open: Callable[[], bool],
+    ) -> None:
+        self.websocket = websocket
+        self.outcome = outcome
+        self.frame_budget = frame_budget
+        self.stop = stop
+        # Whether a turn's frame now waits as the next turn (the text is complete).
+        self.next_turn_open = next_turn_open
+        # The next turn's frame, sent once this turn's text was complete.
+        self.next_turn: dict[str, Any] | None = None
+
+    async def take(self, read: asyncio.Task[Any]) -> bool:
+        """Answer one frame the socket read; False when the turn reads no more frames: the
+        client left, it flooded the socket, or it sent the next turn (``next_turn``)."""
+        websocket = self.websocket
+        try:
+            msg = read.result()
+        except WebSocketDisconnect:
+            # Navigate-away: finish the producer (it drains on send
+            # failure). Do not cancel — Stop is the only hard stop.
+            return False
+        except (json.JSONDecodeError, KeyError, TypeError):
+            # Keep ownership of the active producer when a bad JSON
+            # or binary frame arrives, just as the idle loop does.
+            if self.frame_budget is not None and not self.frame_budget.allow():
+                # The producer drains on send failure; the reply is saved.
+                await close_flooding_socket(websocket)
+                return False
+            await safe_send_json(websocket, socket_error_payload("invalid_json", during_turn=True))
+            return True
+        if self.frame_budget is not None and not self.frame_budget.allow():
+            await close_flooding_socket(websocket)
+            return False
+        # Non-dict JSON (array/primitive) must not AttributeError the
+        # dispatch loop while the producer is still streaming.
+        if not isinstance(msg, dict):
+            return True
+        if msg.get("type") == "cancel":
+            self.outcome.client_shown_chars = client_shown_chars(msg)
+            self.stop()
+        elif await _control_frame(websocket, msg, self.outcome):
+            return True
+        elif msg.get("type") in TURN_FRAME_TYPES and self.next_turn_open():
+            # Bounded: the producer only waits out the commit
+            # (DONE_COMMIT_WAIT_SECONDS), and frames after this one
+            # (its own Stop) stay unread until that turn reads them.
+            self.next_turn = msg
+            return False
+        else:
+            await safe_send_json(
+                websocket,
+                turn_error_payload(ChatBusyError(), user_message_saved=False),
+            )
+        return True
 
 
 async def _control_frame(websocket: WebSocket, msg: dict[str, Any], outcome: TurnOutcome) -> bool:

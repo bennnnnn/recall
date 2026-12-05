@@ -194,6 +194,12 @@ export function initMobileSentry(): void {
 }
 
 /**
+ * Where a boundary sits: a reply's markdown, its plain-text last resort, a chat row, a route,
+ * the HTML preview, or one block of a reply (reported by `reportFenceCrash`).
+ */
+export type BoundaryArea = "markdown" | "markdown_fallback" | "message_row" | "screen" | "html_preview" | "fence";
+
+/**
  * A render crash an error boundary kept inside one message or one screen (one
  * block of a reply is `reportFenceCrash`). The boundary shows its fallback either way;
  * this only reports it, and only when Sentry is configured (before the SDK is
@@ -202,7 +208,7 @@ export function initMobileSentry(): void {
  * values.
  */
 export function reportBoundaryError(
-  boundary: "markdown" | "message_row" | "screen",
+  boundary: BoundaryArea,
   error: Error,
   componentStack?: string | null,
   screen?: string,
@@ -413,6 +419,8 @@ export type FailureArea =
   | "purchase"
   | "purchase_restore"
   | "purchase_sync"
+  /** The account read again after a refusal for a limit, to word it by the server's plan. */
+  | "plan_reread"
   /** The reminder a day before a free trial ends could not be set. */
   | "trial_reminder"
   /** Settings could not read how much the Library keeps; the Storage row shows no value. */
@@ -459,7 +467,12 @@ export type FailureArea =
   /** The screen could not be kept on (or let sleep) for a call, a take or a picture. */
   | "keep_awake"
   /** The live talk screen's code could not load ahead of a tap; the tap loads it again. */
-  | "live_talk_load";
+  | "live_talk_load"
+  /**
+   * A list's body and ETag kept on disk for the next launch (`lib/api/validatorFiles.ts`) could
+   * not be read or written; that read downloads the whole body, as before there were any.
+   */
+  | "validator_file";
 
 /** A handled failure reports once per area and kind every ten minutes, twenty an hour in all. */
 const failureAllowed = reportLimit(10 * 60_000, 20);

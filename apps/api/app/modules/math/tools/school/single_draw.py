@@ -13,7 +13,7 @@ from fractions import Fraction
 
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tex_numbers import fraction_tex
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school.single_draw_events import (
     DrawEvent,
     card_event,
@@ -21,6 +21,7 @@ from app.modules.math.tools.school.single_draw_events import (
     one_die_event,
     two_dice_event,
 )
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 
 _CHANCE = re.compile(r"\b(?:probability|chance|likelihood)\b", re.IGNORECASE)

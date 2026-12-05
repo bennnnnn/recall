@@ -46,7 +46,8 @@ const TURN_FAILURE_KEYS: Readonly<Record<string, string>> = {
 export type ResolvedChatError = {
   kind: ChatErrorKind;
   message: string;
-  /** The day's messages are used up (not a picture's limit): Send waits for the next day. */
+  /** The day's messages, or the day's spend, are used up (not a picture's limit): Send waits
+   * for the next day. */
   outOfMessages?: boolean;
 };
 
@@ -86,8 +87,21 @@ export function resolveChatError(options: {
     return { kind: "generic", message: options.t("chat.rate_limited") };
   }
   // The turn's own failures (modules/chat/transport/stream_events.py): their English showed.
-  const ownKey = TURN_FAILURE_KEYS[options.code ?? ""] ?? SPEND_CAP_KEYS[options.code ?? ""];
-  if (ownKey) return { kind: "generic", message: options.t(ownKey) };
+  const failureKey = TURN_FAILURE_KEYS[options.code ?? ""];
+  if (failureKey) return { kind: "generic", message: options.t(failureKey) };
+  const capKey = SPEND_CAP_KEYS[options.code ?? ""];
+  // A spend cap is said, with nothing to retry (review, 2026-12-04: "wait a moment, then
+  // retry" was refused again forever). The account's own ceiling lasts until the daily reset,
+  // so Send waits for the next day as at the day's messages. Recall's own daily cap is no
+  // limit of the user's: it pauses Free, not Pro, and lifts the day the owner raises it, so
+  // Send stays and each refused send comes back to the composer with this notice.
+  // A picture's cap keeps its Retry on the picture's card: it is "try again later".
+  if (capKey) {
+    if (options.code === "image_spend_cap") return { kind: "generic", message: options.t(capKey) };
+    return options.code === "user_spend_cap"
+      ? { kind: "notice", message: options.t(capKey), outOfMessages: true }
+      : { kind: "notice", message: options.t(capKey) };
+  }
   if (options.code === "image_daily_limit") {
     // A free plan can buy more pictures; a paid one waits for tomorrow.
     return options.isPaid
@@ -104,8 +118,49 @@ export function resolveChatError(options: {
       outOfMessages: true,
     };
   }
-  if (!text || text.startsWith("{") || text.startsWith("[")) {
+  // A coded refusal with no words of its own here (the socket's `auth_timeout`,
+  // `missing_token`, `invalid`): its English showed in every
+  // language. Only an uncoded message (the phone's own, already translated) is shown as it is.
+  if (options.code || !text || text.startsWith("{") || text.startsWith("[")) {
     return { kind: "generic", message: options.t("chat.error_generic") };
   }
   return { kind: "generic", message: text };
+}
+
+/** A picture refusal and whether asking again could go differently (`resolvePictureRefusal`). */
+type PictureRefusal = {
+  message: string;
+  retryable: boolean;
+  /** The account's own day is used up (`user_spend_cap`): Send waits for tomorrow, as after a
+   * send refused the same way. */
+  outOfMessages?: boolean;
+};
+
+/**
+ * Refusals of POST /images/generate (modules/images/generation.py) that a retry meets the same
+ * way, with no words of their own: pictures switched off on the server (`not_available`) and a
+ * request it cannot use, such as its reference photos (`invalid`). They showed the English with
+ * a Retry that failed again.
+ */
+const PICTURE_UNUSABLE_CODES = new Set(["not_available", "invalid"]);
+
+/** A refusal of POST /images/generate in the phone's words. Every one is the picture's own:
+ * its `daily_limit` and `spend_cap` are the picture's caps (`refusalCode`). */
+export function resolvePictureRefusal(options: {
+  message: string;
+  code?: string;
+  isPaid: boolean;
+  t: (key: string) => string;
+}): PictureRefusal {
+  // The image service failed (its 502): the picture's own line, where its English showed.
+  if (options.code === "upstream_failed") return { message: options.t("chat.image_gen_failed"), retryable: true };
+  if (PICTURE_UNUSABLE_CODES.has(options.code ?? "")) {
+    return { message: options.t("chat.image_gen_failed"), retryable: false };
+  }
+  const resolved = resolveChatError({ ...options, code: refusalCode(options.code, "image_generation") });
+  // A spent allowance or a refused picture (the chat's quota and notice kinds) fails again.
+  const retryable = resolved.kind !== "quota" && resolved.kind !== "notice";
+  return resolved.outOfMessages
+    ? { message: resolved.message, retryable, outOfMessages: true }
+    : { message: resolved.message, retryable };
 }

@@ -14,6 +14,7 @@ from app.modules.math.tools.extractors.stated import (
     one_of_several_answers,
 )
 from app.modules.math.tools.function_def import substituted_eval_expr
+from app.modules.math.tools.newton_request import parse_newton_guess, strip_newton_leadin
 from app.modules.turn_reading.solution_asks import asks_more_than_the_unknowns
 
 _SOLVE_FOR_VAR_RE = re.compile(
@@ -281,20 +282,37 @@ def _one_real_root(expr: str, variable: str) -> bool | None:
     return len(poly.real_roots()) == 1
 
 
+@declines(False)
+def _repeated_root(expr: str, variable: str) -> bool:
+    """``expr`` is a polynomial with a repeated root: it shares one with its derivative (their
+    gcd is no constant). A power past the counted degree, or no polynomial, is not known to."""
+    from sympy import Poly, Pow, Symbol, gcd
+
+    from app.modules.math.solve.parse import parse_expression
+
+    symbol = Symbol(variable)
+    parsed = parse_expression(expr, [variable])
+    if any(
+        power.exp.is_Number and abs(power.exp) > _MAX_COUNTED_DEGREE for power in parsed.atoms(Pow)
+    ):
+        return False
+    poly = Poly(parsed, symbol)
+    if poly.degree() > _MAX_COUNTED_DEGREE:
+        return False
+    return bool(gcd(poly, poly.diff(symbol)).degree() > 0)
+
+
 def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     lower = cleaned.lower()
     root_of = _EQUATION_ROOT.search(lower) is not None and _RADICAL.search(lower) is None
     if not ("newton" in lower or "numerically" in lower or root_of):
         return None
-    # Deferred: direct_newton loads direct_calculus, which loads extract, which loads this.
-    from app.modules.math.tools.direct_newton import _parse_newton_guess, _strip_newton_leadin
-
-    guess, text_for_eq = _parse_newton_guess(cleaned)
+    guess, text_for_eq = parse_newton_guess(cleaned)
     # A start the message writes ("starting at 3"), read before the lead-in is stripped:
     # stripping "use Newton's method on" is no start (review of #2779, fifth pass).
     started = text_for_eq != cleaned
     named = "newton" in lower or "numerically" in lower or started
-    text_for_eq = _strip_newton_leadin(text_for_eq)
+    text_for_eq = strip_newton_leadin(text_for_eq)
     newton_pairs = math_solve.try_extract_equations_from_text(text_for_eq)
     if not newton_pairs:
         return None
@@ -313,12 +331,20 @@ def _extract_numerical_method_intent(cleaned: str) -> MathIntent | None:
     # "the larger root of x^2 - 5x + 6 = 0" was a checked "x ≈ 2" (live, 2026-12-03). A
     # count not known (no polynomial: "cos(x) = x") declines too; with no method named
     # the exact reader may still solve it ("the root of e^x = 3" is ln 3).
+    # The card is the root: a message that asks more of it ("and square it", "then add 3")
+    # wants another answer, and the model's card stands (as for a solve, #2816).
+    if asks_more_than_the_unknowns(cleaned, {var}, picks=False):
+        return declined_reading("more_asked_of_the_root")
     if not started or asks_more_than_the_unknowns(cleaned, {var}):
         one_root = _one_real_root(expr, var)
         if one_root is None and not named:
             return None
         if one_root is not True:
             return declined_reading("root_of_several")
+    elif _repeated_root(expr, var):
+        # From a written start Newton only nears a repeated root: x^3 = 0 from 1 stopped at
+        # 0.0077, x^2 - 4x + 4 at 1.99902, each a checked card over the model's exact one.
+        return declined_reading("repeated_root")
     return MathIntent(
         kind="numerical_method",
         expr=expr,

@@ -59,7 +59,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   `[photo]` / `[file]` line) with the title and the sharer's language (`modules/sharing/`).
   The link opens in the OS share sheet; the first share on a phone says "Anyone with the link
   can read this chat. Your memory, files and other chats are not included." A link that
-  cannot be made is a toast with Retry. Anyone holding the link reads it without signing in:
+  cannot be made is a toast saying why, with Retry only when asking again can work (not at
+  the 200 links' cap, past the hour's links, for a deleted chat or with sharing off). Anyone holding the link reads it without signing in:
   in a browser as a server-rendered page (`GET /s/{id}`: markdown, tables, code and KaTeX
   maths; a card the page cannot draw, such as a chart, graph, simulation, molecule, calculator
   or quiz, says "Open in Recall to see this"; a sticky **Get Recall** button to the App Store
@@ -1238,7 +1239,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (it was refused), else the chat is read again when that turn is over. A chat reopened within
   20 s of this phone keeping its page is not read again, unless the app went to the background
   since or the drawer's last read of the chat list (its first open, an open past its 20 s stale
-  window or after this phone changed a chat, a return from the background, or a pull) shows
+  window or after this phone changed a chat, a return from the background while the chat screen
+  is in view, or a pull) shows
   the chat changed; rows the server's page left unchanged are not redrawn.
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).
