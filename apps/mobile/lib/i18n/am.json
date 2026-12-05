@@ -1161,7 +1161,7 @@
   "upgrade.price_after_trial": "ከነፃ ሙከራው ({{trial}}) በኋላ {{price}}",
   "upgrade.trial_reminder": "ሙከራው ከማለቁ ሁለት ቀን በፊት እናስታውስዎታለን።",
   "notifications.trial_ends_title": "ነፃ ሙከራዎ በ2 ቀናት ውስጥ ያበቃል",
-  "notifications.trial_ends_body": "ካልሰረዙት በቀር ከዚያ Recall Pro በ{{price}} ይጀምራል። ለመሰረዝ የApp Store ወይም የGoogle Play ምዝገባዎችዎን ይክፈቱ።",
+  "notifications.trial_ends_body": "ካልሰረዙት በቀር ከዚያ Recall Pro በ{{price}} ይታደሳል። ለመሰረዝ የApp Store ወይም የGoogle Play ምዝገባዎችዎን ይክፈቱ።",
   "upgrade.see_all_benefits": "ሁሉንም የ{{plan}} ጥቅሞች ይመልከቱ",
   "share.link_creating": "ሊንክ በመፍጠር ላይ…",
   "share.link_failed": "ለዚህ ውይይት ሊንክ መፍጠር አልተቻለም።",

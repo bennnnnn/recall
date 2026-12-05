@@ -10,10 +10,11 @@ import { liveTalkErrorGate, type LiveTalkGate } from "@/features/speech/model/li
  * (a slow network) still leaves time before the server hangs up. */
 export const LIVE_TALK_RENEW_EVERY_MS = 60_000;
 
-/** Refusals after which no renewal can succeed: the call is over, its plan or a spend limit no
- * longer allows it. A rate limit or a network failure is tried again at the next turn. */
+/** Refusals after which no renewal can succeed: the call is over, or its plan no longer allows
+ * it. A rate limit or a network failure is tried again at the next turn. A spend limit never
+ * ends a running call: it finishes its lease (owner, 2026-12-05). */
 const ENDS_THE_CALL: ReadonlySet<LiveTalkGate> = new Set<LiveTalkGate>([
-  "session_ended", "spent", "paused", "upgrade", "off",
+  "session_ended", "upgrade", "off",
 ]);
 
 /**
