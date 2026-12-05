@@ -1,16 +1,14 @@
+import { transcribeSpeech } from "@/lib/api";
 import { reportFailure } from "@/lib/sentry";
-import { VOICE_MAX_RECORDING_MS } from "@/lib/speech/voiceAudio";
+import { deleteVoiceRecording, VOICE_MAX_RECORDING_MS } from "@/lib/speech/voiceAudio";
 import type { LiveDictation } from "@/features/speech/model/liveDictation";
-import {
-  hideLiveDictation,
-  showLiveDictation,
-  showLiveDictationFinishing,
-} from "@/features/speech/model/liveDictationView";
-import { liveTalkErrorGate } from "@/features/speech/model/liveTalkLogic";
 import { liveDictationFallsBack, liveDictationUnavailable } from "@/features/speech/model/voiceRefusal";
 
-/** What a live take tells the composer mic (`useVoiceInput`) it holds. */
-type LiveTakeHost = {
+/** The tap's recording at the handoff: whether it heard speech, and its file once stopped. */
+export type PreRoll = { heardSpeech: boolean; file: Promise<string | null> };
+
+/** What a live take asks of the composer mic (`useVoiceInput`), which records from the tap. */
+export type LiveTakeHost = {
   token: () => string | null;
   setRecording: (on: boolean) => void;
   setTranscribing: (on: boolean) => void;
@@ -20,36 +18,87 @@ type LiveTakeHost = {
   say: (key: string) => void;
   /** A refusal the upload would meet too (the plan, the day's cap), said as it always was. */
   sayRefusal: (error: unknown) => void;
-  /** The phone refused the microphone: only Settings can turn it back on. */
-  micDenied: () => void;
+  /** The server refused the take: the tap's recording is dropped, sent nowhere. */
+  dropRecording: () => void;
+  /** What the recorder hears now: `quiet` when no speech (a seam there splits no word). */
+  meter: () => { quiet: boolean; db: number | undefined };
+  /**
+   * The call has the mic: the recorder leaves the composer now (its level, its time limit)
+   * and stops `afterMs` later, leaving the audio session as the call needs it.
+   */
+  handOff: (afterMs: number) => PreRoll;
+  /** The call has let the mic go: the audio session may go back to playback. */
+  releaseAudio: () => void;
 };
 
-/** How a start ended: the take runs, the clip is recorded instead, or neither. */
-type LiveTakeStart = "live" | "fallback" | "stopped";
+/**
+ * How a start ended: the call has the mic ("live"), the recording is the whole take
+ * ("fallback": no WebRTC, no live dictation, a call that could not be made), the server
+ * refused the take ("refused"), or the take was stopped or cancelled first ("stopped").
+ */
+type LiveTakeStart = "live" | "fallback" | "refused" | "stopped";
 
 export type LiveTake = {
+  /** Opens the call beside the tap's recording, and hands the mic over once it is up. */
   start: () => Promise<LiveTakeStart>;
-  /** The stop: the last words land; while the call still connects, the take is dropped. */
+  /** The stop of a take the call has: the recording's words, then the call's. */
   finish: () => Promise<string | null>;
+  /**
+   * Stops a call still connecting: the recording is the whole take. The take's id when the
+   * server minted one, so the clip is charged to it (one take, one voice input).
+   * `recordingHeard`: the clip is sent, so the take keeps its charge for it.
+   */
+  abandon: (recordingHeard: boolean) => string | null;
   cancel: () => void;
-  /** A take connecting or running. */
+  /** The call has the mic, or its last words are landing. */
   busy: () => boolean;
 };
 
 const METER_REST = 0.12;
+// The seam waits this long at most for a pause, so it splits no word.
+const SEAM_WAIT_MS = 1_200;
+const SEAM_POLL_MS = 50;
+/**
+ * The recorder runs on this long after the call's mic goes live. Both are capturing then, so
+ * the seam has no gap: the call's mic turns on within a frame (10 ms) of its call, the
+ * recorder's stop reaches the native side a few ms after its own, and a recorder may drop the
+ * last buffer it had not encoded (tens of ms). 100 ms is shorter than any spoken word, so at
+ * most part of one sound is heard by both, never a word twice.
+ */
+const HANDOFF_OVERLAP_MS = 100;
 
 // The WebRTC call loads on the first mic tap, never with the chat screen (as live talk's).
 function loadLiveDictation() {
   return import("@/features/speech/model/liveDictation");
 }
 
+/** Where the take is, for the phone's log (dev builds only): enough to see the seam. */
+function logTake(stage: string, detail?: Record<string, unknown>): void {
+  if (!__DEV__) return;
+  console.info(`[Dictation] ${stage}`, detail ?? "");
+}
+
+/** The tap's recording's words; `error` when its upload failed (the words are then lost). */
+type PreRollText = { text: string; error?: unknown };
+
+const NO_PRE_ROLL: Promise<PreRollText> = Promise.resolve({ text: "" });
+
 /** The take in progress. `gen` moves on at every start, stop and cancel. */
 type TakeState = {
   gen: number;
+  startedAt: number;
+  callId: string | null;
+  /** The tap's recording heard speech and is sent under the take: it keeps its charge. */
+  recordingHeard: boolean;
+  /** The call is up and waits for a pause to take the mic. */
+  connected: LiveDictation | null;
+  /** The call has the mic. */
   live: LiveDictation | null;
   /** A stopped take whose last words are still landing: a cancel hangs it up too. */
   finishing: LiveDictation | null;
   starting: AbortController | null;
+  preRoll: Promise<PreRollText>;
+  preRollAbort: AbortController | null;
   timer: ReturnType<typeof setTimeout> | null;
 };
 
@@ -58,143 +107,268 @@ function clearTimer(state: TakeState): void {
   state.timer = null;
 }
 
-/** The call dropped mid-take: what was heard lands, and the take is over. */
-function onDropped(host: LiveTakeHost, state: TakeState, own: number, error: Error, text: string): void {
+/** The recording's words and the call's, in the order they were said. */
+function takeText(preRoll: string, live: string): string {
+  return [preRoll.trim(), live.trim()].filter(Boolean).join(" ");
+}
+
+function isEmptyTranscript(error: unknown): boolean {
+  return error instanceof Error && (error.message === "transcribe_empty" || error.message === "recording_empty");
+}
+
+/** Sends the tap's recording to be transcribed under the take; its file is deleted after. */
+async function transcribePreRoll(
+  token: string,
+  { heardSpeech, file }: PreRoll,
+  callId: string,
+  signal: AbortSignal,
+): Promise<PreRollText> {
+  const uri = await file;
+  try {
+    // Quiet until the call was up (the user waited for the wave): nothing to send.
+    if (!uri || !heardSpeech || signal.aborted) return { text: "" };
+    const text = await transcribeSpeech(token, uri, signal, callId);
+    logTake("preroll-text", { text });
+    return { text };
+  } catch (error) {
+    if (isEmptyTranscript(error)) return { text: "" };
+    return { text: "", error };
+  } finally {
+    void deleteVoiceRecording(uri);
+  }
+}
+
+/** The take's whole text lands, or what it heard is said to be nothing (or why). */
+function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string): string | null {
+  logTake("take-text", { preRoll: preRoll.text, live: liveText });
+  const text = takeText(preRoll.text, liveText);
+  if (preRoll.error && text) reportFailure("live_dictation", preRoll.error);
+  if (!text) {
+    if (preRoll.error) host.sayRefusal(preRoll.error);
+    else host.say("chat.voice_transcribe_empty");
+    return null;
+  }
+  host.onTranscript(text);
+  return text;
+}
+
+/** Waits for a pause in what the recorder hears, at most `SEAM_WAIT_MS`; the levels it read. */
+async function waitForSeam(host: LiveTakeHost, stillOwn: () => boolean): Promise<(number | null)[]> {
+  const heard: (number | null)[] = [];
+  for (let waited = 0; waited < SEAM_WAIT_MS && stillOwn(); waited += SEAM_POLL_MS) {
+    const { quiet, db } = host.meter();
+    heard.push(db == null ? null : Math.round(db));
+    if (quiet) break;
+    await new Promise((resolve) => setTimeout(resolve, SEAM_POLL_MS));
+  }
+  return heard;
+}
+
+/** One take's host and state: what every step below reads and moves on. */
+type Take = { host: LiveTakeHost; state: TakeState };
+
+function releaseWhenClosed({ host }: Take, call: LiveDictation): void {
+  void call.closed.then(() => host.releaseAudio());
+}
+
+function cancelTake(take: Take): void {
+  const { state } = take;
+  state.gen += 1;
+  state.starting?.abort();
+  state.starting = null;
+  for (const call of [state.connected, state.live, state.finishing]) {
+    if (!call) continue;
+    call.cancel();
+    releaseWhenClosed(take, call);
+  }
+  state.connected = null;
+  state.live = null;
+  state.finishing = null;
+  state.preRollAbort?.abort();
+  state.preRollAbort = null;
+  state.preRoll = NO_PRE_ROLL;
+  clearTimer(state);
+}
+
+/** The call dropped: before the handoff the recording runs on as the take; after it, what
+ *  the call heard lands after the recording's words. */
+async function onDropped(take: Take, own: number, error: Error, text: string): Promise<void> {
+  const { host, state } = take;
   if (own !== state.gen) return;
   reportFailure("live_dictation", error);
+  if (state.connected) {
+    releaseWhenClosed(take, state.connected);
+    state.connected = null;
+    return;
+  }
+  const call = state.live;
+  if (!call) return;
   state.live = null;
   clearTimer(state);
+  releaseWhenClosed(take, call);
   host.setRecording(false);
   host.setLevel(METER_REST);
-  hideLiveDictation();
-  if (text) host.onTranscript(text);
+  host.setTranscribing(true);
+  const preRoll = await state.preRoll;
+  if (own !== state.gen) return;
+  host.setTranscribing(false);
+  if (takeText(preRoll.text, text) || preRoll.error) landTake(host, preRoll, text);
   else host.say("chat.voice_transcribe_failed");
 }
 
-function takeHandlers(host: LiveTakeHost, state: TakeState, own: number) {
-  return {
-    onText: (text: string) => {
-      if (own !== state.gen) return;
-      showLiveDictation({ phase: state.live ? "live" : "finishing", text });
-    },
-    onLevel: (level: number) => {
-      if (own === state.gen && state.live) host.setLevel(level);
-    },
-    onDropped: (error: Error, text: string) => onDropped(host, state, own, error, text),
-  };
-}
-
-/** A start that failed: the clip is recorded instead, or the refusal is said. */
-function startFailed(host: LiveTakeHost, error: unknown): LiveTakeStart {
-  hideLiveDictation();
-  if (liveTalkErrorGate(error) === "mic_permission") {
-    host.setRecording(false);
-    host.micDenied();
-    return "stopped";
-  }
-  if (liveDictationFallsBack(error)) {
-    if (!liveDictationUnavailable(error)) reportFailure("live_dictation", error);
-    return "fallback";
-  }
-  host.setRecording(false);
-  host.sayRefusal(error);
-  return "stopped";
-}
-
-/** The stop of a running take: its last words land within about a second. */
-async function finishTake(host: LiveTakeHost, state: TakeState, take: LiveDictation): Promise<string | null> {
+/** The stop of a take the call has: its last words land within about a second. */
+async function finishTake(take: Take): Promise<string | null> {
+  const { host, state } = take;
+  const call = state.live;
+  if (!call) return null;
   const own = state.gen;
   state.live = null;
-  state.finishing = take;
+  state.finishing = call;
   clearTimer(state);
   host.setRecording(false);
   host.setTranscribing(true);
   host.setLevel(METER_REST);
-  showLiveDictationFinishing();
   try {
-    const text = await take.finish();
+    const [liveText, preRoll] = await Promise.all([call.finish(), state.preRoll]);
     if (own !== state.gen) return null;
-    if (!text) {
-      host.say("chat.voice_transcribe_empty");
-      return null;
-    }
-    host.onTranscript(text);
-    return text;
+    return landTake(host, preRoll, liveText);
   } finally {
-    if (state.finishing === take) state.finishing = null;
-    if (own === state.gen) {
-      host.setTranscribing(false);
-      hideLiveDictation();
-    }
+    if (state.finishing === call) state.finishing = null;
+    releaseWhenClosed(take, call);
+    if (own === state.gen) host.setTranscribing(false);
+  }
+}
+
+/** The call has the mic: the recording stops a moment later and goes to be transcribed. */
+function handOff(take: Take, call: LiveDictation, token: string): void {
+  const { host, state } = take;
+  state.connected = null;
+  state.live = call;
+  call.unmute();
+  const preRoll = host.handOff(HANDOFF_OVERLAP_MS);
+  state.recordingHeard = preRoll.heardSpeech;
+  const abort = new AbortController();
+  state.preRollAbort = abort;
+  state.preRoll = transcribePreRoll(token, preRoll, call.callId, abort.signal);
+  // The take's time limit runs from the tap; the server's from the connect, later.
+  const left = VOICE_MAX_RECORDING_MS - (Date.now() - state.startedAt);
+  state.timer = setTimeout(() => void finishTake(take), Math.max(0, Math.min(left, call.maxMs)));
+  logTake("handoff", { atMs: Date.now() - state.startedAt });
+}
+
+/** A start that failed: the recording is the whole take, or the refusal is said. */
+function startFailed({ host }: Take, error: unknown): LiveTakeStart {
+  if (liveDictationFallsBack(error)) {
+    if (!liveDictationUnavailable(error)) reportFailure("live_dictation", error);
+    logTake("fallback", { error: error instanceof Error ? error.message : typeof error });
+    return "fallback";
+  }
+  host.dropRecording();
+  host.sayRefusal(error);
+  return "refused";
+}
+
+/** The call is up: at a pause it takes the mic, unless the take ended meanwhile. */
+async function takeOver(take: Take, own: number, call: LiveDictation, token: string): Promise<LiveTakeStart> {
+  const { host, state } = take;
+  state.starting = null;
+  state.connected = call;
+  logTake("call-ready", { atMs: Date.now() - state.startedAt });
+  const heard = await waitForSeam(host, () => own === state.gen);
+  // The levels the recorder read while the call's mic was open: -160 throughout means the
+  // phone gave the recording silence while the call captured.
+  logTake("seam", { waitedMs: heard.length * SEAM_POLL_MS, recorderDb: heard });
+  if (own !== state.gen || state.connected !== call) return "stopped";
+  handOff(take, call, token);
+  return "live";
+}
+
+async function startTake(take: Take): Promise<LiveTakeStart> {
+  const { host, state } = take;
+  const token = host.token();
+  if (!token) return "fallback";
+  state.gen += 1;
+  const own = state.gen;
+  state.startedAt = Date.now();
+  state.callId = null;
+  state.recordingHeard = false;
+  state.preRoll = NO_PRE_ROLL;
+  state.preRollAbort = null;
+  const dictation = await loadLiveDictation().catch((error: unknown) => {
+    reportFailure("live_dictation", error); // the recording is the take
+    return null;
+  });
+  if (own !== state.gen) return "stopped";
+  // Expo Go has no WebRTC: the recording is the take.
+  if (!dictation?.isLiveDictationAvailable()) return "fallback";
+  const controller = new AbortController();
+  state.starting = controller;
+  try {
+    const call = await dictation.startLiveDictation({
+      token,
+      signal: controller.signal,
+      handlers: {
+        onMinted: (callId) => {
+          if (own === state.gen) state.callId = callId;
+        },
+        recordingHeard: () => state.recordingHeard,
+        onLevel: (level) => {
+          if (own === state.gen && state.live) host.setLevel(level);
+        },
+        onDropped: (error, text) => void onDropped(take, own, error, text),
+      },
+    });
+    if (own === state.gen) return await takeOver(take, own, call, token);
+    call.cancel();
+    releaseWhenClosed(take, call);
+    return "stopped";
+  } catch (error) {
+    // Only the take's own cancel stops quietly: a request that hit its deadline rejects
+    // with an AbortError too, and falls back to the recording like any failed call.
+    if (own !== state.gen || controller.signal.aborted) return "stopped";
+    return startFailed(take, error);
+  } finally {
+    if (state.starting === controller) state.starting = null;
   }
 }
 
 /**
- * One live take at a time for the composer mic: start it, show its words as they arrive, and
- * land the whole text at the stop, at the time limit, or when the call drops. A call that
- * answers after a stop or cancel lands nothing.
+ * One live take at a time for the composer mic (owner, 2026-12-05: no "Starting…", nothing
+ * lost). The composer records from the tap; this opens the call beside it, with its mic
+ * muted. Once the call is up, at a pause, the call's mic goes live and the recorder stops
+ * `HANDOFF_OVERLAP_MS` later; the recording is transcribed under the take, and its words go
+ * before the call's at the stop, whichever came back first. A call that cannot be made leaves
+ * the recording as the whole take, and a stop before the call is up does too.
  */
 export function createLiveTake(host: LiveTakeHost): LiveTake {
-  const state: TakeState = { gen: 0, live: null, finishing: null, starting: null, timer: null };
-
-  const cancel = () => {
-    state.gen += 1;
-    state.starting?.abort();
-    state.starting = null;
-    state.live?.cancel();
-    state.live = null;
-    state.finishing?.cancel();
-    state.finishing = null;
-    clearTimer(state);
-    hideLiveDictation();
+  const take: Take = {
+    host,
+    state: {
+      gen: 0,
+      startedAt: 0,
+      callId: null,
+      recordingHeard: false,
+      connected: null,
+      live: null,
+      finishing: null,
+      starting: null,
+      preRoll: NO_PRE_ROLL,
+      preRollAbort: null,
+      timer: null,
+    },
   };
-
-  const finish = async (): Promise<string | null> => {
-    const take = state.live;
-    if (take) return finishTake(host, state, take);
-    // Stopped while the call was still connecting: nothing was heard yet.
-    cancel();
-    host.setRecording(false);
-    return null;
+  const { state } = take;
+  return {
+    start: () => startTake(take),
+    finish: () => finishTake(take),
+    abandon: (recordingHeard) => {
+      const callId = state.callId;
+      state.recordingHeard = recordingHeard;
+      cancelTake(take);
+      logTake("abandoned", { minted: callId != null, atMs: Date.now() - state.startedAt });
+      return callId;
+    },
+    cancel: () => cancelTake(take),
+    busy: () => state.live != null || state.finishing != null,
   };
-
-  const start = async (): Promise<LiveTakeStart> => {
-    const token = host.token();
-    if (!token) return "stopped";
-    state.gen += 1;
-    const own = state.gen;
-    const dictation = await loadLiveDictation().catch((error: unknown) => {
-      reportFailure("live_dictation", error); // the mic records the clip instead
-      return null;
-    });
-    if (own !== state.gen) return "stopped";
-    // Expo Go has no WebRTC: the mic records the clip.
-    if (!dictation?.isLiveDictationAvailable()) return "fallback";
-    const controller = new AbortController();
-    state.starting = controller;
-    // The waveform shows at once and says it is starting: the first words wait for the call.
-    host.setRecording(true);
-    showLiveDictation({ phase: "starting", text: "" });
-    try {
-      const handlers = takeHandlers(host, state, own);
-      const take = await dictation.startLiveDictation({ token, signal: controller.signal, handlers });
-      if (own !== state.gen) {
-        take.cancel();
-        return "stopped";
-      }
-      state.live = take;
-      showLiveDictation({ phase: "live", text: "" });
-      state.timer = setTimeout(() => void finish(), Math.min(VOICE_MAX_RECORDING_MS, take.maxMs));
-      return "live";
-    } catch (error) {
-      // Only the take's own cancel stops quietly: a request that hit its deadline rejects
-      // with an AbortError too, and falls back to the recorder like any failed call.
-      if (own !== state.gen || controller.signal.aborted) return "stopped";
-      return startFailed(host, error);
-    } finally {
-      if (state.starting === controller) state.starting = null;
-    }
-  };
-
-  return { start, finish, cancel, busy: () => state.live != null || state.starting != null };
 }

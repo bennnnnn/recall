@@ -7,14 +7,15 @@ import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import { sayDictationFailure, useLiveTake } from "@/features/speech/hooks/useLiveTake";
+import { createTapRecorder } from "@/features/speech/model/tapRecorder";
 import {
   deleteVoiceRecording,
   isVoiceInputAvailable,
   loadExpoAudio,
+  preparePlaybackAudioMode,
   requestVoicePermission,
   startVoiceRecording,
   VOICE_MAX_RECORDING_MS,
-  type VoiceRecorder,
 } from "@/lib/speech/voiceAudio";
 import { offerSettings } from "@/ui/overlay/dialogs";
 
@@ -27,24 +28,21 @@ type Options = {
   onPlanRequired?: () => void;
 };
 
-const VOICE_SPEECH_LEVEL = 0.28;
-const VOICE_MIN_SPEECH_SAMPLES = 2;
-
 /**
- * The composer mic. Where the app has WebRTC (a dev build) the take is live and its words
- * arrive while the user speaks (`useLiveTake`); elsewhere, or when that call cannot be made,
- * it records a clip and uploads it on the stop.
+ * The composer mic. It records from the tap (owner, 2026-12-05: no "Starting…", and nothing
+ * said while a call connects is lost). Where the app has WebRTC (a dev build) a live call
+ * opens beside the recording and takes the mic once it is up (`useLiveTake`), and the
+ * recording's words go before the call's; elsewhere, when that call cannot be made, or when
+ * the stop comes before it is up, the recording is the take and is uploaded at the stop.
  */
 export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Options) {
   const feedback = useActionFeedbackOptional();
-  const recordingRef = useRef<VoiceRecorder | null>(null);
-  const meterUnsubRef = useRef<(() => void) | null>(null);
-  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const finishRecordingRef = useRef<() => Promise<string | null>>(async () => null);
-  const speechSamplesRef = useRef(0);
+  const [tap] = useState(createTapRecorder);
   const captureGenRef = useRef(0);
   /** A start is awaiting permission or the native recorder. */
   const startingRef = useRef(false);
+  const maxTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const finishRecordingRef = useRef<() => Promise<string | null>>(async () => null);
   const transcribeAbortRef = useRef<AbortController | null>(null);
   const [recording, setRecording] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -53,8 +51,43 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
   // As state it re-rendered the whole chat screen 16 times a second.
   const meterLevel = useSharedValue(0.12);
   const [voiceInputAvailable, setVoiceInputAvailable] = useState(false);
+  const clearMaxTimer = useCallback(() => {
+    if (maxTimerRef.current != null) clearTimeout(maxTimerRef.current);
+    maxTimerRef.current = null;
+  }, []);
+
+  const stopRecording = useCallback(async (): Promise<string | null> => {
+    clearMaxTimer();
+    const active = tap.detach();
+    setRecording(false);
+    meterLevel.set(0.12);
+    if (!active) return null;
+    try {
+      return await active.stop();
+    } catch {
+      return null;
+    }
+  }, [tap, meterLevel, clearMaxTimer]);
+
+  const recorder = useCallback(() => ({
+    handOff: (afterMs: number) => {
+      clearMaxTimer(); // the take keeps its own time limit now
+      return tap.handOff(afterMs);
+    },
+    meter: () => tap.meter(),
+    // The server refused the take (the plan, the day's cap): the recording goes, unsent.
+    dropRecording: () => {
+      captureGenRef.current += 1;
+      void stopRecording().then(deleteVoiceRecording);
+    },
+    // A recorder handed over left the session in record mode for the call; once the call has
+    // let the mic go, read-aloud must not play through the earpiece. Not while a new take records.
+    releaseAudio: () => {
+      if (!tap.active() && !startingRef.current) void preparePlaybackAudioMode();
+    },
+  }), [tap, stopRecording, clearMaxTimer]);
   const live = useLiveTake({
-    token, meterLevel, setRecording, setTranscribing, onTranscript, onPlanRequired, feedback, t,
+    token, meterLevel, setRecording, setTranscribing, onTranscript, onPlanRequired, feedback, t, recorder,
   });
 
   useEffect(() => {
@@ -64,25 +97,6 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
   const showUnavailable = useCallback(() => {
     reportRecoverableError(feedback, t("chat.voice_unavailable_body"));
   }, [feedback, t]);
-
-  const stopRecording = useCallback(async (): Promise<string | null> => {
-    if (maxTimerRef.current != null) {
-      clearTimeout(maxTimerRef.current);
-      maxTimerRef.current = null;
-    }
-    const active = recordingRef.current;
-    recordingRef.current = null;
-    meterUnsubRef.current?.();
-    meterUnsubRef.current = null;
-    setRecording(false);
-    meterLevel.set(0.12);
-    if (!active) return null;
-    try {
-      return await active.stop();
-    } catch {
-      return null;
-    }
-  }, [meterLevel]);
 
   const startRecording = useCallback(async (): Promise<boolean> => {
     // `recording` turns true once the recorder runs: a second tap before then opened a second.
@@ -99,14 +113,9 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       }
       // A reply read aloud stops first: the mic took down Recall's own voice as the message.
       stopReadAloud();
-      // A live take asks for the mic through WebRTC, as live talk does: on the iOS Simulator
-      // expo-audio touching the session first stalled CoreAudio and aborted the app.
-      const outcome = await live.start();
-      if (outcome !== "fallback") return outcome === "live";
       const permission = await requestVoicePermission(mod);
       if (gen !== captureGenRef.current) return false;
       if (!permission.granted) {
-        setRecording(false); // a live start that fell back showed the waveform
         // The OS asks only once; after a denial only Settings can turn it on.
         void offerSettings("microphone");
         return false;
@@ -117,22 +126,17 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
         return false;
       }
       if (!next) {
-        setRecording(false);
         showUnavailable();
         return false;
       }
-      speechSamplesRef.current = 0;
-      recordingRef.current = next;
-      meterUnsubRef.current?.();
-      meterUnsubRef.current = next.subscribeMetering((level) => {
-        meterLevel.set(level);
-        if (level >= VOICE_SPEECH_LEVEL) speechSamplesRef.current += 1;
-      });
+      tap.attach(next, (level) => meterLevel.set(level));
       setRecording(true);
-      if (maxTimerRef.current != null) clearTimeout(maxTimerRef.current);
+      clearMaxTimer();
       maxTimerRef.current = setTimeout(() => {
         void finishRecordingRef.current();
       }, VOICE_MAX_RECORDING_MS);
+      // The call opens beside the recording, and takes the mic once it is up.
+      void live.start();
       return true;
     } catch {
       if (gen === captureGenRef.current) {
@@ -143,20 +147,22 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     } finally {
       startingRef.current = false;
     }
-  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live]);
+  }, [token, recording, transcribing, t, showUnavailable, feedback, meterLevel, live, clearMaxTimer, tap]);
 
   const finishRecording = useCallback(async (): Promise<string | null> => {
     if (!token) return null;
     if (live.busy()) return live.finish();
+    const heardSpeech = tap.heardSpeech();
+    // Stopped before the call took the mic: the recording is the whole take, charged to it.
+    const callId = live.abandon(heardSpeech);
     const gen = captureGenRef.current;
-    // Stopped while a failed live start hands over to the recorder: that start records nothing.
-    if (startingRef.current && !recordingRef.current) {
+    // Stopped while the recorder was still starting: that start records nothing.
+    if (startingRef.current && !tap.active()) {
       captureGenRef.current += 1;
       setRecording(false);
       return null;
     }
     setTranscribing(true);
-    const heardSpeech = speechSamplesRef.current >= VOICE_MIN_SPEECH_SAMPLES;
     const uri = await stopRecording();
     if (gen !== captureGenRef.current || !uri || !heardSpeech) void deleteVoiceRecording(uri);
     if (gen !== captureGenRef.current) return null;
@@ -168,7 +174,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
     const controller = new AbortController();
     transcribeAbortRef.current = controller;
     try {
-      const text = await transcribeSpeech(token, uri, controller.signal);
+      const text = await transcribeSpeech(token, uri, controller.signal, callId);
       if (gen !== captureGenRef.current) return null;
       onTranscript(text);
       return text;
@@ -181,7 +187,7 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       if (transcribeAbortRef.current === controller) transcribeAbortRef.current = null;
       if (gen === captureGenRef.current) setTranscribing(false);
     }
-  }, [token, live, stopRecording, onTranscript, onPlanRequired, feedback, t]);
+  }, [token, live, stopRecording, onTranscript, onPlanRequired, feedback, t, tap]);
 
   useLayoutEffect(() => { finishRecordingRef.current = finishRecording; }); // the time limit calls it
 
@@ -213,19 +219,13 @@ export function useVoiceInput({ token, onTranscript, t, onPlanRequired }: Option
       captureGenRef.current += 1;
       transcribeAbortRef.current?.abort();
       transcribeAbortRef.current = null;
-      if (maxTimerRef.current != null) {
-        clearTimeout(maxTimerRef.current);
-        maxTimerRef.current = null;
-      }
-      meterUnsubRef.current?.();
-      meterUnsubRef.current = null;
-      const active = recordingRef.current;
-      recordingRef.current = null;
+      clearMaxTimer();
+      const active = tap.detach();
       if (active) {
         void active.stop().then(deleteVoiceRecording).catch(() => undefined);
       }
     };
-  }, []);
+  }, [clearMaxTimer, tap]);
 
   return {
     voiceInputAvailable,

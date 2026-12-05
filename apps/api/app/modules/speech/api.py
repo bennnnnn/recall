@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from redis.asyncio import Redis
 
 from app.core.config import Settings
 from app.core.consent import get_consented_user
@@ -13,10 +14,11 @@ from app.core.request_limits import reject_oversized
 from app.core.validation import normalize_locale_code
 from app.models.orm import User
 from app.modules.billing.entitlements import Feature
+from app.modules.speech import dictation, voice_preview
 from app.modules.speech import live_talk as live_talk_service
 from app.modules.speech import service as speech_service
-from app.modules.speech import voice_preview
 from app.modules.speech.gates import (
+    RefundOnFailure,
     SpeechRefusedError,
     charge_tts_characters,
     refund_day_on_failure,
@@ -195,6 +197,26 @@ async def preview_voice(
     )
 
 
+async def _charge_clip(
+    redis: Redis, user: User, settings: Settings, dictation_call_id: str | None
+) -> RefundOnFailure:
+    """What a clip costs: the live dictation's own voice input when it is that take's clip
+    (``dictation.claim_slot``), else one of today's, past the spend, rate and day gates.
+
+    A take's clip was admitted with its take, so no gate refuses it (as a live call finishes
+    its lease past a spend cap, owner 2026-12-05), and nothing gives that slot back: the take's
+    call may have heard the rest. A slot of its own is given back if the clip fails before the
+    provider is asked; once the audio is sent the provider may bill it, so it is kept."""
+    if dictation_call_id and await dictation.claim_slot(redis, user.id, dictation_call_id):
+        return RefundOnFailure(None)
+    await require_voice_spend_ok(redis, settings)
+    await require_speech_rate(
+        redis, settings, f"speech_rl:{user.id}", quota_service.SPEECH_RATE_LIMIT_MESSAGE
+    )
+    day = await reserve_day_or_raise("speech_transcription", redis, user, settings)
+    return refund_day_on_failure("speech_transcription", redis, user.id, day)
+
+
 @router.post("/transcribe", response_model=SpeechTranscriptionOut)
 async def transcribe_speech(
     request: Request,
@@ -212,6 +234,7 @@ async def transcribe_speech(
     # then fail as 502 when the service rejected at 5MB.
     content_type = request.headers.get("content-type", "")
     language: str | None = None
+    dictation_call_id: str | None = None
     if "application/json" in content_type:
         reject_oversized(request, b"", SPEECH_MAX_REQUEST_BYTES, "Audio payload too large")
         try:
@@ -227,6 +250,7 @@ async def transcribe_speech(
         _reject_oversized_audio(data)
         filename = payload.filename
         language = payload.language
+        dictation_call_id = payload.dictation_call_id
     else:
         # Multipart: check Content-Length BEFORE request.form() parses the body.
         reject_oversized(request, b"", SPEECH_MAX_REQUEST_BYTES, "Audio payload too large")
@@ -248,18 +272,12 @@ async def transcribe_speech(
         filename = getattr(upload, "filename", None) or "speech.m4a"
 
     redis = get_redis_client()
-    await require_voice_spend_ok(redis, settings)
-    await require_speech_rate(
-        redis, settings, f"speech_rl:{user.id}", quota_service.SPEECH_RATE_LIMIT_MESSAGE
-    )
-    day = await reserve_day_or_raise("speech_transcription", redis, user, settings)
+    charge = await _charge_clip(redis, user, settings, dictation_call_id)
 
-    # Once the audio is sent the provider may bill it, so a 502 or a hang-up after
-    # that keeps the slot; only a failure before the call gives it back.
     # Each transcriber asked adds its estimate: a Whisper failure retried on OpenAI is both.
     spent: list[float] = []
     # Recorded whatever the outcome: a 502 after both failed, or a hang-up, may still be billed.
-    async with refund_day_on_failure("speech_transcription", redis, user.id, day) as refund:
+    async with charge as refund:
         try:
             return await _transcribe_bytes(
                 settings, data, filename, language, refund.spend, spent.append

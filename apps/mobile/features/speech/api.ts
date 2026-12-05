@@ -140,10 +140,16 @@ export function speechLanguageHint(): string | undefined {
   return language.split("-")[0] || undefined;
 }
 
+/**
+ * A recorded clip's words. `dictationCallId`: the live dictation the clip belongs to (what was
+ * said from the tap while its call connected, or the whole take when the call never came up);
+ * the server charges it to that take's voice input instead of another.
+ */
 export async function transcribeSpeech(
   token: string,
   fileUri: string,
   signal?: AbortSignal,
+  dictationCallId?: string | null,
 ): Promise<string> {
   const upload = speechUploadFromUri(fileUri);
   const audioBase64 = await readRecordingBase64(fileUri);
@@ -161,6 +167,7 @@ export async function transcribeSpeech(
           audio_base64: audioBase64,
           filename: upload.name,
           language: speechLanguageHint(),
+          ...(dictationCallId ? { dictation_call_id: dictationCallId } : {}),
         }),
       },
       true,

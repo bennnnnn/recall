@@ -3,7 +3,6 @@ import { StyleSheet } from "react-native";
 import { render } from "@testing-library/react-native";
 
 import { VoiceComposerWaveform } from "@/features/speech/components/VoiceComposerWaveform";
-import { hideLiveDictation, showLiveDictation } from "@/features/speech/model/liveDictationView";
 import { lightTheme } from "@/lib/theme/colors";
 
 jest.mock("react-native-reanimated", () => {
@@ -49,15 +48,21 @@ describe("VoiceComposerWaveform", () => {
     ).toBe(true);
   });
 
-  it("keeps a live take's words up while its last ones land, and says it is transcribing", async () => {
-    showLiveDictation({ phase: "finishing", text: "see you at noon" });
-    const { getByTestId, getByLabelText, getAllByTestId } = await render(
-      <VoiceComposerWaveform recording={false} transcribing meterLevel={{ value: 0.2 } as SharedValue<number>} />,
+  // Owner, 2026-12-05: the words squeezed or hid the wave; they reach the draft at the stop.
+  it.each([
+    ["listening", true, false, "chat.voice_listening"],
+    ["transcribing", false, true, "chat.voice_transcribing"],
+  ])("draws the whole row of bars and no words while %s", async (_phase, recording, transcribing, label) => {
+    const { getAllByTestId, getByLabelText, queryByTestId } = await render(
+      <VoiceComposerWaveform
+        recording={recording}
+        transcribing={transcribing}
+        meterLevel={{ value: 0.2 } as SharedValue<number>}
+      />,
     );
-    expect(getByTestId("voice-live-words")).toHaveTextContent("see you at noon");
-    // A screen reader heard "Listening" on a row marked busy.
-    expect(getByLabelText("chat.voice_transcribing")).toBeOnTheScreen();
-    expect(getAllByTestId("voice-waveform-bar")).toHaveLength(12);
-    hideLiveDictation();
+    expect(getAllByTestId("voice-waveform-bar")).toHaveLength(36);
+    expect(queryByTestId("voice-live-words")).toBeNull();
+    // A screen reader hears what the row is doing.
+    expect(getByLabelText(label)).toBeOnTheScreen();
   });
 });

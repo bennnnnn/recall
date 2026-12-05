@@ -161,9 +161,6 @@ const IN_FLIGHT = [
   "features/speech/model/pronunciation.ts#ttsStartLoggedFor",
   "features/speech/model/pronunciation.ts#ttsTapAt",
   "features/speech/model/ttsClipFetch.ts#prefetch",
-  // The live dictation's words on the waveform, for the take in progress; every end of a
-  // take (stop, cancel, unmount with the chat screen at sign-out) clears it.
-  "features/speech/model/liveDictationView.ts#view",
   // An ended session's logout still owed to the server, keyed by its own tokens; the next
   // account never reads it, and it must outlive the sign-out that wrote it.
   "lib/auth/pendingLogout.ts#hasPending",
@@ -175,7 +172,6 @@ const IN_FLIGHT = [
 const NO_ACCOUNT_DATA = [
   // When this phone last changed Library: a time, read against the storage line's own read.
   "features/attachments/model/libraryChanges.ts#changedAt",
-  "features/speech/model/liveDictationView.ts#listeners",
   // A voice saying its name: the same clip for every account.
   "features/speech/model/voicePreview.ts#clips",
   // A pattern per fence language, and an id per maths formatter function.

@@ -13,6 +13,12 @@ hang-up for ``speech_dictation_max_seconds`` (45 s) + 15 s later, so a mic left 
 cannot run up cost. The phone's stop (``end``) hangs the call up at once, and gives the
 slot back when nothing was heard. That last part is the phone's word, so it is honoured only
 ``EMPTY_REFUNDS_PER_DAY`` times a day.
+
+The phone records from the tap, before the call is up, and sends that clip to
+``/speech/transcribe`` with the take's id (owner, 2026-12-05: nothing said while the call
+connects is lost). The clip takes the take's slot (``claim_slot``) instead of a second one:
+once, and only while the take still holds it, so a take that was given its slot back pays for
+its clip as any upload does, and a take whose clip took the slot is never refunded.
 """
 
 from __future__ import annotations
@@ -177,8 +183,8 @@ async def connect(
     await redis.set(_call_key(user_id, session_id), call.call_id, ex=_hold_seconds(settings))
     await redis.set(_opened_key(user_id, session_id), "1", ex=_hold_seconds(settings))
     if await redis.exists(_ended_key(user_id, session_id)):
-        # The phone stopped while OpenAI was opening the call (a tap during "Starting…"):
-        # its end found no call, so this one is hung up here and nothing is charged for it.
+        # The phone stopped while OpenAI was opening the call: its end found no call,
+        # so this one is hung up here and nothing is charged for it.
         if not await _hang_up(redis, settings, user_id, session_id):
             await jobs.enqueue_later(
                 redis, HANGUP_JOB, _hangup_payload(user_id, session_id), delay_s=0
@@ -227,10 +233,20 @@ async def end(
     if not await _hang_up(redis, settings, user_id, session_id):
         await jobs.enqueue_later(redis, HANGUP_JOB, _hangup_payload(user_id, session_id), delay_s=0)
     if not heard:
-        # A take whose call never opened heard nothing for certain (a stop during
-        # "Starting…", a connect that failed): only the phone's word is capped.
+        # A take whose call never opened heard nothing for certain (a stop while it
+        # connects, a connect that failed): only the phone's word is capped. A take whose
+        # clip claimed the slot (``claim_slot``) has nothing left to give back.
         opened = await redis.exists(_opened_key(user_id, session_id))
         await _give_slot_back(redis, user_id, session_id, capped=refund_capped and bool(opened))
+
+
+async def claim_slot(redis: Redis, user_id: UUID, session_id: str) -> date | None:
+    """The take's slot for its recorded clip: the day it was charged to, taken from the take
+    at once (``GETDEL``), so its ``end`` and a failed ``connect`` find nothing to give back.
+    None when the take holds no slot (another user's id, a take already refunded or claimed,
+    or one past its hold): the clip then reserves its own, as any upload."""
+    raw = await redis.getdel(_slot_key(user_id, session_id.strip()))
+    return None if raw is None else date.fromisoformat(_text(raw))
 
 
 async def _hang_up(redis: Redis, settings: Settings, user_id: UUID, session_id: str) -> bool:

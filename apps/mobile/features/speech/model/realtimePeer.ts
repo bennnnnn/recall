@@ -225,12 +225,15 @@ export function closeRealtimeMicrophone(stream: WebRtcStream): void {
 /**
  * Hands the mic from expo-audio to WebRTC; throws microphone_unavailable without an audio
  * track. That is the device (the mic in use or missing), not an app without WebRTC.
+ * `keepRecorder`: the composer's recording runs on beside the call until the take hands the
+ * mic over itself (`liveTake.ts`), so nothing said while the call connects is lost.
  */
 export async function openRealtimeMicrophone(
   webrtc: NativeWebRtc,
   audio: object,
+  options: { keepRecorder?: boolean } = {},
 ): Promise<{ stream: WebRtcStream; audioTracks: WebRtcTrack[] }> {
-  await yieldMicToWebRtc();
+  if (!options.keepRecorder) await yieldMicToWebRtc();
   debugRealtime("requesting-microphone", { platform: Platform.OS });
   const stream = await webrtc.mediaDevices.getUserMedia({ audio, video: false });
   const audioTracks = stream.getAudioTracks();

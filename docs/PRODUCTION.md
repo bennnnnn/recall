@@ -541,7 +541,10 @@ recorded path's Whisper Large V3 Turbo on OpenRouter, $0.0002-0.0007 a minute, o
 `speech_transcription` slots and keeps the secret, `/dictation/connect` opens the call and
 schedules a `dictation_hangup` job for `SPEECH_DICTATION_MAX_SECONDS` (45) plus 15 s, and
 `/dictation/end` hangs up at once (`modules/speech/dictation.py`). A take that heard nothing
-gets its slot back, at most 10 a day. `SPEECH_LIVE_DICTATION_ENABLED=false` sends every
+gets its slot back, at most 10 a day. The phone records from the tap while the call connects
+and sends that clip to `/speech/transcribe` with `dictation_call_id`: it takes the take's own
+slot (once, while the take holds it), so a take costs one voice input, and its spend is
+recorded as any clip's. `SPEECH_LIVE_DICTATION_ENABLED=false` sends every
 phone to the recorded upload; `SPEECH_DICTATION_MODEL=gpt-4o-mini-transcribe` keeps it live
 at the cheaper price, with words arriving per phrase (after each pause) rather than per word.
 

@@ -191,7 +191,7 @@ describe("useVoiceInput permission and transcription errors (F8.2)", () => {
     await render(<Probe />);
     await act(async () => { await voice.startRecording(); });
     await act(async () => { await voice.finishRecording(); });
-    expect(transcribeSpeech).toHaveBeenCalledWith("tok", "file:///rec.m4a", expect.anything());
+    expect(transcribeSpeech).toHaveBeenCalledWith("tok", "file:///rec.m4a", expect.anything(), null);
     expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///rec.m4a");
   });
 

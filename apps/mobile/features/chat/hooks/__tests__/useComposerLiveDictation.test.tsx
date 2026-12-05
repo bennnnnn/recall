@@ -12,11 +12,12 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { reportFailure } from "@/lib/sentry";
 import { heldAwakeTags } from "@/lib/__tests__/support/screenAwake";
-import { startVoiceRecording } from "@/lib/speech/voiceAudio";
+import { deleteVoiceRecording, startVoiceRecording } from "@/lib/speech/voiceAudio";
 
-// The composer mic on a build with WebRTC: the words show on the composer's row while the
-// user speaks, and the whole take lands in the draft at the stop. The call is a fake whose
-// data channel delivers OpenAI's transcription events.
+// The composer mic on a build with WebRTC: it records from the tap, a live call takes the mic
+// once it is up, and the whole take lands in the draft at the stop; the composer's row shows
+// the wave, never the words. The call is a fake whose data channel delivers OpenAI's
+// transcription events. The recording made while the call connects: useComposerDictationPreRoll.test.tsx.
 
 jest.mock("react-native-reanimated", () => {
   const { View } = jest.requireActual("react-native");
@@ -52,8 +53,9 @@ jest.mock("@/lib/speech/voiceAudio", () => ({
   isVoiceInputAvailable: () => true,
   loadExpoAudio: () => ({}),
   requestVoicePermission: jest.fn(async () => ({ granted: true })),
-  startVoiceRecording: jest.fn(async () => ({ stop: async () => null, subscribeMetering: () => () => {} })),
+  startVoiceRecording: jest.fn(),
   deleteVoiceRecording: jest.fn(async () => undefined),
+  preparePlaybackAudioMode: jest.fn(async () => undefined),
   yieldMicToWebRtc: jest.fn(async () => undefined),
   meteringLevel: () => 0.12,
 }));
@@ -80,8 +82,21 @@ type Channel = {
 };
 
 const proUser = { plan: "pro", features: ["speech_transcription"] } as unknown as User;
-const track = { kind: "audio", enabled: true, stop: jest.fn() };
+/** Every on and off of the call's mic, in order. */
+let micLog: boolean[] = [];
+const track = {
+  kind: "audio",
+  stop: jest.fn(),
+  get enabled(): boolean {
+    return micLog.at(-1) ?? true;
+  },
+  set enabled(on: boolean) {
+    micLog.push(on);
+  },
+};
 const peerClose = jest.fn();
+/** The tap's recorder: it heard nothing before the call took the mic. */
+const recorder = { stop: jest.fn(async () => "file:///tap.m4a"), subscribeMetering: jest.fn(() => () => {}) };
 let channel: Channel;
 let input = "";
 const setInput = jest.fn((next: string | ((prev: string) => string)) => {
@@ -123,6 +138,9 @@ const sent = () => channel.send.mock.calls.map(([value]) => JSON.parse(value as 
 const refusal = (status: number, code: string) =>
   new ApiRequestError(status, JSON.stringify({ detail: { code, message: code } }));
 
+/** The call is up and has taken the mic from the tap's recording. */
+const handedOff = () => waitFor(() => expect(micLog).toEqual([false, true]));
+
 async function startTake(caret: { start: number; end: number } | null = null) {
   await render(<Probe />);
   await act(async () => { current.toggleVoiceInput(caret); });
@@ -133,7 +151,8 @@ beforeEach(() => {
   (NativeModules as Record<string, unknown>).WebRTCModule = {};
   (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
   input = "";
-  track.enabled = true;
+  micLog = [];
+  (startVoiceRecording as jest.Mock).mockResolvedValue(recorder);
   channel = { readyState: "open", send: jest.fn(), close: jest.fn() };
   (webrtc.mediaDevices.getUserMedia as jest.Mock).mockResolvedValue({
     getAudioTracks: () => [track],
@@ -161,7 +180,7 @@ afterEach(() => {
   delete (NativeModules as Record<string, unknown>).WebRTCModule;
 });
 
-it("shows the words as they are spoken, and the stop lands the whole take in the draft at the caret", async () => {
+it("lands the whole take in the draft at the caret at the stop, showing the wave and never the words", async () => {
   input = "Dear Sam,Thanks.";
   await startTake({ start: 9, end: 9 });
   await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
@@ -172,17 +191,18 @@ it("shows the words as they are spoken, and the stop lands the whole take in the
   });
   expect(speechApi.createDictationSession).toHaveBeenCalledWith("tok", { language: "am" });
   expect(current.voiceRecording).toBe(true);
+  // The call took the mic, and the tap's recording stopped without leaving record mode.
+  await waitFor(() => expect(recorder.stop).toHaveBeenCalledWith({ keepAudioMode: true }));
+  expect(micLog).toEqual([false, true]);
 
-  const words = () => screen.getByTestId("voice-live-words");
   await delta("i1", " see");
-  expect(words()).toHaveTextContent("see");
   await delta("i1", " you");
-  expect(words()).toHaveTextContent("see you");
-  // The stretch's final text replaces its words.
   await completed("i1", "See you");
-  expect(words()).toHaveTextContent("See you");
   await delta("i2", " at noon");
-  expect(words()).toHaveTextContent("See you at noon");
+  // Owner, 2026-12-05: the words squeezed the wave; the row is the whole wave, listening.
+  expect(screen.queryByTestId("voice-live-words")).toBeNull();
+  expect(screen.getAllByTestId("voice-waveform-bar")).toHaveLength(36);
+  expect(screen.getByLabelText("chat.voice_listening")).toBeOnTheScreen();
   // The draft holds no half-heard words while the take runs (the field is hidden meanwhile).
   expect(input).toBe("Dear Sam,Thanks.");
 
@@ -190,9 +210,7 @@ it("shows the words as they are spoken, and the stop lands the whole take in the
   await act(async () => { current.toggleVoiceInput(); });
   await waitFor(() => expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" }));
   expect(current.voiceTranscribing).toBe(true);
-  // The words stay up while the last ones land; no "Transcribing…" wait.
-  expect(screen.getByTestId("voice-live-words")).toHaveTextContent("See you at noon");
-  expect(screen.queryByText("chat.voice_transcribing")).toBeNull();
+  expect(screen.getByLabelText("chat.voice_transcribing")).toBeOnTheScreen();
   expect(track.enabled).toBe(false);
 
   await emit({ type: "input_audio_buffer.committed", item_id: "i2", previous_item_id: "i1" });
@@ -201,15 +219,16 @@ it("shows the words as they are spoken, and the stop lands the whole take in the
   expect(input).toBe("Dear Sam, See you at noon. Thanks.");
   expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
   expect(peerClose).toHaveBeenCalled();
+  // The recording heard no speech before the handoff: nothing was uploaded, and it is gone.
   expect(transcribeSpeech).not.toHaveBeenCalled();
-  expect(startVoiceRecording).not.toHaveBeenCalled();
+  expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///tap.m4a");
   expect(screen.getByText("field")).toBeOnTheScreen();
 });
 
 it("follows the draft with the words when the field was not being edited", async () => {
   input = "Typed first";
   await startTake(null);
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await delta("i1", " then spoken");
   await act(async () => { current.toggleVoiceInput(); });
   await waitFor(() => expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" }));
@@ -219,20 +238,23 @@ it("follows the draft with the words when the field was not being edited", async
   expect(input).toBe("Typed first then spoken");
 });
 
-it("says it is starting while the call connects", async () => {
+it("listens from the tap while the call connects, never saying it is starting", async () => {
   (speechApi.createDictationSession as jest.Mock).mockReturnValue(new Promise(() => undefined));
   await startTake();
-  expect(screen.getByText("chat.voice_starting")).toBeOnTheScreen();
-  // A stop before the call connects drops the take: nothing was heard yet.
-  await act(async () => { current.toggleVoiceInput(); });
-  expect(current.voiceRecording).toBe(false);
-  expect(screen.getByText("field")).toBeOnTheScreen();
+  expect(startVoiceRecording).toHaveBeenCalled();
+  expect(current.voiceRecording).toBe(true);
+  expect(screen.getByLabelText("chat.voice_listening")).toBeOnTheScreen();
+  expect(screen.getAllByTestId("voice-waveform-bar")).toHaveLength(36);
+  expect(screen.queryByText(/starting/i)).toBeNull();
+  // The call's mic is muted until it takes over: the recording holds what is said meanwhile.
+  await waitFor(() => expect(webrtc.mediaDevices.getUserMedia).toHaveBeenCalled());
+  expect(track.enabled).toBe(false);
 });
 
 it("leaves the draft as it was and says so when nothing was heard", async () => {
   input = "draft";
   await startTake();
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await act(async () => { current.toggleVoiceInput(); });
   await waitFor(() => expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" }));
   await emit({ type: "error", error: { code: "input_audio_buffer_commit_empty" } });
@@ -245,7 +267,7 @@ it("leaves the draft as it was and says so when nothing was heard", async () => 
 
 it("waits for a stretch still being written when the stop has nothing left to commit", async () => {
   await startTake();
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await delta("a", " last phrase");
   await act(async () => { current.toggleVoiceInput(); });
   await waitFor(() => expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" }));
@@ -259,7 +281,7 @@ it("waits for a stretch still being written when the stop has nothing left to co
 
 it("keeps what was heard when the call drops mid-take", async () => {
   await startTake();
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await delta("i1", " half a thought");
   const pc = (webrtc.RTCPeerConnection as unknown as jest.Mock).mock.results[0].value as {
     connectionState?: string;
@@ -269,8 +291,9 @@ it("keeps what was heard when the call drops mid-take", async () => {
     pc.connectionState = "failed";
     pc.onconnectionstatechange?.();
   });
-  expect(input).toBe("half a thought");
   expect(current.voiceRecording).toBe(false);
+  // It lands once the tap's recording (here silent) is accounted for.
+  await waitFor(() => expect(input).toBe("half a thought"));
   expect(reportFailure).toHaveBeenCalledWith("live_dictation", expect.any(Error));
   expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
 });
@@ -278,7 +301,7 @@ it("keeps what was heard when the call drops mid-take", async () => {
 it("leaves the draft as it was when the take is cancelled", async () => {
   input = "draft";
   await startTake();
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await delta("i1", " never mind");
   await act(async () => { current.cancelVoiceInput(); });
   expect(input).toBe("draft");
@@ -290,7 +313,7 @@ it("leaves no half-heard words in the chat the user leaves mid-take", async () =
   input = "draft for chat one";
   const view = await render(<Probe />);
   await act(async () => { current.toggleVoiceInput(null); });
-  await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+  await handedOff();
   await delta("i1", " I was thinking we sho");
   // The drawer opens chat two: the take ends, and chat one's draft is what the user typed.
   await view.rerender(<Probe routeChatId="chat-2" />);
@@ -311,14 +334,14 @@ describe("the live take keeps the screen on", () => {
       new Promise((resolve) => { connect = resolve; }),
     );
     await startTake();
-    expect(screen.getByText("chat.voice_starting")).toBeOnTheScreen();
+    expect(screen.getByLabelText("chat.voice_listening")).toBeOnTheScreen();
     expect(held()).toHaveLength(1);
     const [tag] = held();
 
     await act(async () => {
       connect({ call_id: "dict-1", expires_at: 1, model: "gpt-live-transcribe", max_duration_seconds: 45 });
     });
-    await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+    await handedOff();
     await delta("i1", " see you");
     expect(held()).toEqual([tag]);
 
@@ -335,7 +358,7 @@ describe("the live take keeps the screen on", () => {
 
   it("lets it sleep when the call drops mid-take", async () => {
     await startTake();
-    await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+    await handedOff();
     expect(held()).toHaveLength(1);
     const pc = (webrtc.RTCPeerConnection as unknown as jest.Mock).mock.results[0].value as {
       connectionState?: string;
@@ -346,12 +369,12 @@ describe("the live take keeps the screen on", () => {
       pc.onconnectionstatechange?.();
     });
     expect(current.voiceRecording).toBe(false);
-    expect(held()).toEqual([]);
+    await waitFor(() => expect(held()).toEqual([]));
   });
 
   it("lets it sleep when the take is cancelled", async () => {
     await startTake();
-    await waitFor(() => expect(speechApi.connectDictationSession).toHaveBeenCalled());
+    await handedOff();
     expect(held()).toHaveLength(1);
     await act(async () => { current.cancelVoiceInput(); });
     expect(held()).toEqual([]);
@@ -363,11 +386,10 @@ describe("the take's timers", () => {
     await act(async () => { await jest.advanceTimersByTimeAsync(ms); });
   };
   const connected = async () => {
-    for (let i = 0; i < 20 && !(speechApi.connectDictationSession as jest.Mock).mock.calls.length; i += 1) {
+    for (let i = 0; i < 40 && micLog.length < 2; i += 1) {
       await advance(0);
     }
-    await advance(0);
-    expect(speechApi.connectDictationSession).toHaveBeenCalled();
+    expect(micLog).toEqual([false, true]);
   };
 
   beforeEach(() => jest.useFakeTimers());
@@ -423,6 +445,14 @@ describe("the take's timers", () => {
   });
 });
 
+/** The tap's recording went, sent nowhere: the server refused the take. */
+async function expectRecordingDropped() {
+  await waitFor(() => expect(current.voiceRecording).toBe(false));
+  expect(recorder.stop).toHaveBeenCalled();
+  await waitFor(() => expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///tap.m4a"));
+  expect(transcribeSpeech).not.toHaveBeenCalled();
+}
+
 describe("the recorded fallback", () => {
   it("records the clip in Expo Go, which has no WebRTC", async () => {
     delete (NativeModules as Record<string, unknown>).WebRTCModule;
@@ -442,12 +472,11 @@ describe("the recorded fallback", () => {
 
   // Voice input off on the server: the clip's upload is refused the same way, so the mint's
   // refusal is said at once rather than after a whole clip was recorded for nothing.
-  it("records nothing and says so when the server has voice input off", async () => {
+  it("drops the recording and says so when the server has voice input off", async () => {
     (speechApi.createDictationSession as jest.Mock).mockRejectedValue(refusal(404, "not_available"));
     await startTake();
     await waitFor(() => expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_input_off"));
-    expect(startVoiceRecording).not.toHaveBeenCalled();
-    expect(current.voiceRecording).toBe(false);
+    await expectRecordingDropped();
     expect(reportFailure).not.toHaveBeenCalled();
   });
 
@@ -461,21 +490,9 @@ describe("the recorded fallback", () => {
       expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", false),
     );
     expect(peerClose).toHaveBeenCalled();
-  });
-
-  it("records nothing when the stop comes while a failed call hands over to the recorder", async () => {
-    (speechApi.connectDictationSession as jest.Mock).mockRejectedValue(refusal(502, "upstream_failed"));
-    let opened!: (recorder: { stop: () => Promise<null>; subscribeMetering: () => () => void }) => void;
-    const recorder = { stop: jest.fn(async () => null), subscribeMetering: () => () => {} };
-    (startVoiceRecording as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { opened = resolve; }));
-    await startTake();
-    await waitFor(() => expect(startVoiceRecording).toHaveBeenCalled());
-    await act(async () => { current.toggleVoiceInput(); });
-    expect(current.voiceRecording).toBe(false);
-    await act(async () => { opened(recorder); });
-    // The recorder that arrived after the stop is stopped at once, not left recording.
-    expect(recorder.stop).toHaveBeenCalled();
-    expect(current.voiceRecording).toBe(false);
+    // The recording runs on: it is the take.
+    expect(current.voiceRecording).toBe(true);
+    expect(recorder.stop).not.toHaveBeenCalled();
   });
 
   it("records the clip when the connect runs past its deadline", async () => {
@@ -484,25 +501,23 @@ describe("the recorded fallback", () => {
     (speechApi.connectDictationSession as jest.Mock).mockRejectedValue(timedOut);
     await startTake();
     await waitFor(() => expect(startVoiceRecording).toHaveBeenCalled());
+    await waitFor(() => expect(reportFailure).toHaveBeenCalledWith("live_dictation", timedOut));
     expect(current.voiceRecording).toBe(true);
-    expect(screen.queryByText("chat.voice_starting")).toBeNull();
-    expect(reportFailure).toHaveBeenCalledWith("live_dictation", timedOut);
   });
 
-  it("opens the plans, recording nothing, when the plan has no voice input", async () => {
+  it("opens the plans, dropping the recording, when the plan has no voice input", async () => {
     (speechApi.createDictationSession as jest.Mock).mockRejectedValue(refusal(403, "not_in_plan"));
     await startTake();
     await waitFor(() => expect(openUpgrade).toHaveBeenCalledWith("voice"));
-    expect(startVoiceRecording).not.toHaveBeenCalled();
-    expect(current.voiceRecording).toBe(false);
+    await expectRecordingDropped();
   });
 
-  it("says the day's voice input is used, recording nothing", async () => {
+  it("says the day's voice input is used, dropping the recording", async () => {
     (speechApi.createDictationSession as jest.Mock).mockRejectedValue(refusal(429, "daily_limit"));
     await startTake();
     await waitFor(() =>
       expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_daily_limit"),
     );
-    expect(startVoiceRecording).not.toHaveBeenCalled();
+    await expectRecordingDropped();
   });
 });
