@@ -48,7 +48,7 @@ describe("when the daily limits renew", () => {
     // Read as each string is formatted: a new zone says its own time at once.
     setZone("Europe/Paris", "h23");
     expect(plain(i18n.t("settings.usage_exhausted_paid"))).toBe(
-      "No messages left today — try again after Tue 01:00.",
+      "You've reached today's usage limit — it resets at Tue 01:00.",
     );
   });
 
