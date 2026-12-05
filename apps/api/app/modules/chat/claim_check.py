@@ -35,7 +35,6 @@ import logging
 import re
 import string
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Literal
 
 from pydantic import BaseModel, Field
@@ -48,8 +47,7 @@ from app.modules.chat.claim_sources import SOURCES_USED_RULE, PagesUsed, pages_u
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.transport.stream_status import announced_if_slow
 from app.services.text.text_normalize import collapse_ws
-from app.services.time.place_clocks import place_clock_lines
-from app.services.time.time_context import format_digital_clock
+from app.services.time.place_clocks import place_clock_line_in
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
@@ -82,7 +80,8 @@ _SYSTEM = (
     "to a named source or authority.\n\n"
     "Evidence is ONLY the web results (each one's title, address and text all count; "
     + HEADLINE_IS_EVIDENCE
-    + ") and the user's own messages and saved memory. "
+    + "), the user's own messages and saved memory, and THE SERVER'S CLOCK when given (the "
+    "time now in a place). "
     "Earlier assistant replies are NOT evidence. A figure within rounding of one in the evidence is "
     "supported, and so is arithmetic done on supported or user-given figures.\n\n"
     "Not a claim to list: advice, opinions, definitions, general explanations of how "
@@ -125,12 +124,15 @@ def _evidence(state: FinalizeState) -> str:
     said = [*earlier, (ctx.user_message_content or "")[:_USER_CHARS]]
     remembered = "\n".join(f"- {hint[:_USER_CHARS]}" for hint in ctx.memory_hints[:_MAX_MEMORY])
     memory = f"\n\nWHAT THE USER ASKED US TO REMEMBER:\n{remembered}" if remembered else ""
-    # The time now in a place the message names is the server's own fact, as in the prompt.
-    locale = ctx.user.locale if ctx.user is not None else None
-    places = place_clock_lines(
-        datetime.now(UTC),
-        ctx.user_message_content,
-        lambda there: format_digital_clock(there, locale),
+    # The time now in a place the message names is the server's own fact, the line the prompt
+    # gave the reply (never one built again a minute later).
+    places = next(
+        (
+            line
+            for m in ctx.prompt_messages
+            if isinstance(m.get("content"), str) and (line := place_clock_line_in(m["content"]))
+        ),
+        "",
     )
     clock = f"\n\nTHE SERVER'S CLOCK:\n{places}" if places else ""
     return (
