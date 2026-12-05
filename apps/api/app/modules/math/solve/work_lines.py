@@ -126,6 +126,14 @@ def exact(expr: Any) -> Any:
     return expr.xreplace({f: Rational(str(f)) for f in floats})
 
 
+def evaluated(expr: Any) -> Any:
+    """An as-written tree (``evaluate=False``) rebuilt node by node, so SymPy evaluates
+    it: ``3x + 2x`` becomes ``5x``."""
+    if not getattr(expr, "args", ()):
+        return expr
+    return expr.func(*[evaluated(arg) for arg in expr.args])
+
+
 @declines(False)
 def _polynomial(expr: Any, var: Any) -> bool:
     return bool(expr.is_polynomial(var)) and Poly(expr, var).degree() <= _MAX_DEGREE
