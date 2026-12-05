@@ -20,8 +20,18 @@ const POLL_JITTER = 0.25;
  * read once, when the reply has landed (code-health audit NET-14).
  */
 export const DROPPED_TURN_PROBE_ROWS = 4;
-/** A dropped socket: the server is still writing the reply. */
-export const DROPPED_TURN_POLLS = 15;
+/**
+ * A dropped socket: the server is still writing the reply. Six polls on the one schedule
+ * (`duplicateTurnPollMs`: 2, 3, 4.5, 6.75, 10 and 15 s) follow it about 41 s, past the 30 s that
+ * fifteen polls 2 s apart did, with six reads instead of fifteen (network audit 2026-12-05).
+ */
+export const DROPPED_TURN_POLLS = 6;
+/**
+ * Polls the server refused with a `Retry-After` (a deploy's 503s) count apart from those: each
+ * waits as long as it asks, and a turn saved after a minute of 503s is still found (review of
+ * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
+ */
+const REFUSED_POLLS_MAX = 15;
 /** A dropped SSE stream: the server stopped the turn and saved what it had at once. */
 export const SSE_DROPPED_TURN_POLLS = 3;
 /**
@@ -32,7 +42,11 @@ export const SSE_DROPPED_TURN_POLLS = 3;
 export const DUPLICATE_TURN_POLLS = 24;
 const DUPLICATE_TURN_POLL_MAX_MS = 15_000;
 
-/** The wait before poll `poll` (from 0) of a turn followed after `duplicate`. */
+/**
+ * The wait before poll `poll` (from 0) of every followed turn (a dropped socket or stream, a
+ * `duplicate`, a chat opened mid-reply): 2 s, growing by half each time to 15 s. A short reply
+ * lands at the first or second poll; a long one is not read every 2 s while it is written.
+ */
 export function duplicateTurnPollMs(poll: number): number {
   return Math.min(DROPPED_TURN_POLL_MS * 1.5 ** poll, DUPLICATE_TURN_POLL_MAX_MS);
 }
@@ -129,7 +143,7 @@ export async function pollDroppedTurn({
   known,
   stillWaiting,
   polls = DROPPED_TURN_POLLS,
-  pollMs = () => DROPPED_TURN_POLL_MS,
+  pollMs = duplicateTurnPollMs,
   wait = sleep,
   random = Math.random,
 }: {
@@ -144,6 +158,7 @@ export async function pollDroppedTurn({
 }): Promise<DroppedTurnResult | null> {
   let last: DroppedTurnResult = { state: "unknown", page: null };
   let asked = 0;
+  let refused = 0;
   for (let poll = 0; poll < polls; poll += 1) {
     await wait(Math.max(droppedTurnWaitMs(random, pollMs(poll)), asked));
     asked = 0;
@@ -161,6 +176,11 @@ export async function pollDroppedTurn({
     } catch (error) {
       // The network that dropped the socket may be coming back; poll again, when the server asks.
       asked = askedWaitMs(error, random);
+      // A poll the server asked to wait out is not one of the turn's.
+      if (asked && refused < REFUSED_POLLS_MAX) {
+        refused += 1;
+        poll -= 1;
+      }
     }
   }
   return last;

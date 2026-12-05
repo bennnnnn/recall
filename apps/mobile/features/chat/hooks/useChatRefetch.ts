@@ -14,8 +14,13 @@ import { MESSAGE_PAGE_SIZE } from "@/features/chat/model/constants";
 import { getChatMutationRevision } from "@/features/chat/drawer/drawer";
 import type { EditThread } from "@/features/chat/model/threadEdit";
 
-/** `silentRefetchChat`: the open chat's newest page, merged into the thread without a spinner. */
-type Refetch = (openChatId: string, cancelled: () => boolean, opts?: { force?: boolean }) => Promise<void>;
+/** `silentRefetchChat`: the open chat's newest page, merged into the thread without a spinner.
+ * `signal`: the caller's view, which stops the read when it moves on. */
+type Refetch = (
+  openChatId: string,
+  cancelled: () => boolean,
+  opts?: { force?: boolean; signal?: AbortSignal },
+) => Promise<void>;
 
 type RefetchOptions = {
   token: string | null;
@@ -59,8 +64,8 @@ export function useSilentRefetchChat({
       try {
         const revision = getChatMutationRevision(openChatId);
         const [chat, page] = await Promise.all([
-          getFetchedChat(openChatId) ?? api.getChat(token, openChatId),
-          api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE }),
+          getFetchedChat(openChatId) ?? api.getChat(token, openChatId, { signal: opts?.signal }),
+          api.listMessages(token, openChatId, { limit: MESSAGE_PAGE_SIZE, signal: opts?.signal }),
         ]);
         if (stale()) return;
         setChatId(chat.id);
@@ -105,6 +110,8 @@ export function useForegroundRefetch({
   const wasStreamingWhenBackgroundedRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    // The chat or account moving on stops a read still out for the last one.
+    const reads = new AbortController();
     const onAppState = (state: AppStateStatus, returned: boolean) => {
       if (session !== getSessionGeneration()) return;
       if (state === "background" || state === "inactive") {
@@ -139,11 +146,12 @@ export function useForegroundRefetch({
         wasStreamingWhenBackgrounded: wasStreamingWhenBackgroundedRef.current,
       });
       wasStreamingWhenBackgroundedRef.current = false;
-      void refetch(openChatId, () => cancelled, { force });
+      void refetch(openChatId, () => cancelled, { force, signal: reads.signal });
     };
     const stopAppState = onAppStateChange(onAppState);
     return () => {
       cancelled = true;
+      reads.abort();
       stopAppState();
     };
   }, [chatId, routeChatId, token, refetch, session, imageGeneratingRef, chatLoadingRef, streamingRef]);

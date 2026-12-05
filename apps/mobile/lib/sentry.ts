@@ -467,7 +467,12 @@ export type FailureArea =
   /** The screen could not be kept on (or let sleep) for a call, a take or a picture. */
   | "keep_awake"
   /** The live talk screen's code could not load ahead of a tap; the tap loads it again. */
-  | "live_talk_load";
+  | "live_talk_load"
+  /**
+   * A list's body and ETag kept on disk for the next launch (`lib/api/validatorFiles.ts`) could
+   * not be read or written; that read downloads the whole body, as before there were any.
+   */
+  | "validator_file";
 
 /** A handled failure reports once per area and kind every ten minutes, twenty an hour in all. */
 const failureAllowed = reportLimit(10 * 60_000, 20);
