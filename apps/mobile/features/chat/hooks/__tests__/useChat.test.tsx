@@ -115,6 +115,7 @@ class FakeSocket {
 
 let current: ReturnType<typeof useChat>;
 const onError = jest.fn();
+const onDraftReturned = jest.fn();
 let mockSessionGeneration = 0;
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => mockSessionGeneration }));
 // One object, as the provider keeps it.
@@ -125,7 +126,7 @@ jest.mock("@/contexts/accountSession", () => ({
   useAccountSession: () => mockAccountSession,
 }));
 function Probe({ chatId, token = "token" }: { chatId: string; token?: string }) {
-  const chat = useChat(token, chatId, { onError });
+  const chat = useChat(token, chatId, { onError, onDraftReturned });
   React.useLayoutEffect(() => { current = chat; });
   return null;
 }
@@ -166,6 +167,21 @@ describe("useChat transport lifecycle", () => {
     jest.clearAllTimers();
     jest.useRealTimers();
     globalThis.WebSocket = originalSocket;
+  });
+
+  // Review of #2835: nothing tested that a refused send's text reaches the screen's composer.
+  it("hands a refused, unsaved send's draft to the screen and takes its bubble back", async () => {
+    await render(<Probe chatId="a" />);
+    const socket = await openSocket();
+    const draft = { text: "question as typed ", attachment: null };
+    await act(async () => {
+      await current.sendMessage("question", { composerDraft: draft });
+      socket.emit({ type: "start" });
+      socket.emit({ type: "error", code: "quota_exceeded", user_message_saved: false, message: "No" });
+      jest.advanceTimersByTime(20);
+    });
+    expect(onDraftReturned).toHaveBeenCalledWith(draft);
+    expect(current.messages.filter((message) => message.role === "user")).toEqual([]);
   });
 
   it("surfaces an SSE transport AbortError without replaying uncertain delivery", async () => {

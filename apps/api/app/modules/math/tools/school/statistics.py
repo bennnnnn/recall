@@ -6,7 +6,7 @@ import math
 import re
 
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock
+from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout, text_line
 from app.services.text.number_text import SIGNED_DECIMAL
 

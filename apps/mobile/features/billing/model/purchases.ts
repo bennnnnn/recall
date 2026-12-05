@@ -28,11 +28,11 @@ export const BILLING_PERIODS: readonly BillingPeriod[] = ["monthly", "yearly"];
 export type PlanPackage = {
   plan: PaidPlanId;
   period: BillingPeriod;
-  /** Localized by the store ("$7.99", "7,99 €"); never hardcoded. */
+  /** Localized by the store ("$9.99", "9,99 €"); never hardcoded. */
   priceString: string;
   /** The same price as a number, in the store's currency: only to compare the periods. */
   price: number;
-  /** The store's own per-month figure for the price ("$5.00" for $59.99 a year). */
+  /** The store's own per-month figure for the price ("$6.67" for $79.99 a year). */
   pricePerMonth?: string | null;
   productId: string;
   native: PurchasesPackage;

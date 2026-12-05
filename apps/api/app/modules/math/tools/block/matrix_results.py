@@ -14,7 +14,7 @@ from typing import Any
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent, MatrixInput
 from app.modules.math.schemas.operations import MatrixOp
-from app.modules.math.tools.block.canonical import finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import Workout, math_line, render_workout, text_line
 

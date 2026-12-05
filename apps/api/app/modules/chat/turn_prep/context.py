@@ -189,6 +189,9 @@ class StreamContext:
     denial_retry_tools: list[dict[str, Any]] = field(default_factory=list)
     # The last reply asked with a clarify card: this reply may not ask again.
     after_card: bool = False
+    # The read says the message asks for a problem to try (``practice_offer.practises``): its
+    # card is a plain question, not the lesson's checked card (``practice_question``).
+    practising: bool = False
     # A loan, card or savings question: finalize adds its note and calculator card.
     money: MoneyTurn | None = None
     # A calculation nothing verified: its ```worked block is laid out as it streams.

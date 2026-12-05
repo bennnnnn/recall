@@ -12,7 +12,7 @@ from app.modules.math.schemas import (
     NumberTheoryInput,
     NumberTheoryResult,
 )
-from app.modules.math.tools.block.canonical import finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.workout import math_line
 

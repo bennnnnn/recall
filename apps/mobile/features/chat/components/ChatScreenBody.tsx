@@ -111,7 +111,8 @@ export interface ChatScreenChromeProps {
   onScrollToLatest: () => void;
   quotaNudgeVisible: boolean;
   quotaLabel: string;
-  onQuotaUpgrade: () => void;
+  /** None on a paid plan: nothing to upgrade to. */
+  onQuotaUpgrade?: () => void;
   /** None while the day's messages are used up: the banner stays. */
   onQuotaDismiss?: () => void;
   chatError: ResolvedChatError | null;

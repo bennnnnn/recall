@@ -26,7 +26,13 @@ describe("parseQuizFence", () => {
       label: null,
       code: null,
       codeLang: "python",
+      plain: false,
     });
+  });
+
+  it("reads a problem to try, marked plain by the server, and nothing else as plain", () => {
+    expect(parseQuizFence(JSON.stringify({ ...QUIZ, plain: true }))?.plain).toBe(true);
+    expect(parseQuizFence(JSON.stringify({ ...QUIZ, plain: "true" }))?.plain).toBe(false);
   });
 
   it("reads the label and the code drawn inside the card", () => {

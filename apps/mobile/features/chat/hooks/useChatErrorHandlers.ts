@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
+import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
 import { resolveChatError, type ResolvedChatError } from "@/features/chat/model/errorMessage";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { api } from "@/lib/api";
@@ -25,33 +25,58 @@ async function checkChatGone(token: string, chatId: string): Promise<void> {
   }
 }
 
+/** An error as the server sent it: its words follow the plan as it is now (`useChatErrorHandlers`). */
+type RawChatError = { message: string; code?: string };
+
 export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | null; chatId: string | null }) {
   const { t } = useTranslation();
-  const [chatError, setChatError] = useState<ResolvedChatError | null>(null);
+  // The server's error, resolved on each render: a refusal re-reads a stale plan, and the
+  // banner's words and its upgrade offer follow the plan read (a lapsed Pro read "resets at…"
+  // with no way to upgrade, 2026-12-04).
+  const [raw, setRaw] = useState<RawChatError | null>(null);
+  const chatError = useMemo(
+    () => (raw ? resolveChatError({ ...raw, isPaid, t }) : null),
+    [raw, isPaid, t],
+  );
   const openRef = useLatestRef(open);
+  // An error is its chat's: one left up when another chat opens was worded for it, and its
+  // Regenerate redid the new chat's last answer (review, 2026-12-04). The day's limits stay
+  // in force without it (`useQuotaNudge` keeps them).
+  const openChatId = open?.chatId ?? null;
+  useEffect(() => {
+    setRaw(null);
+  }, [openChatId]);
+  // An upgrade answers an error that offered it: read again as a paid plan's, "You've made
+  // all of today's pictures" would be false for a new Pro (review of #2835).
+  // The error as it was worded before this render's plan: the paid plan's words offer nothing.
+  const before = useRef({ isPaid, offeredUpgrade: chatError?.kind === "quota" });
+  useEffect(() => {
+    if (isPaid && !before.current.isPaid && before.current.offeredUpgrade) setRaw(null);
+    before.current = { isPaid, offeredUpgrade: chatError?.kind === "quota" };
+  }, [isPaid, chatError]);
 
   const handleChatError = useCallback(
     (message: string, code?: string, cause?: string) => {
-      setChatError(resolveChatError({ message, code, isPaid, t }));
+      setRaw({ message, code });
       const { token, chatId } = openRef.current ?? {};
       // An unsaved send is reported as its retry; `cause` is the server's own code.
       if ((cause ?? code) === NOT_FOUND_CODE && token && chatId) void checkChatGone(token, chatId);
     },
-    [isPaid, t, openRef],
+    [openRef],
   );
 
   const handleStreamBusy = useCallback(() => {
-    setChatError(resolveChatError({ message: "", code: "busy", isPaid, t }));
-  }, [isPaid, t]);
+    setRaw({ message: "", code: "busy" });
+  }, []);
 
-  const dismissChatError = useCallback(() => setChatError(null), []);
+  const dismissChatError = useCallback(() => setRaw(null), []);
   /** "Still generating — tap Stop" is over once the reply's text is all in. */
   const dismissBusyNotice = useCallback(() => {
-    setChatError((current) => (current?.kind === "busy" ? null : current));
+    setRaw((current) => (current?.code === "busy" ? null : current));
   }, []);
   const handleRejectedSendChange = useCallback((reason: "send_rejected" | "attachment_rejected" | null) => {
     if (reason) handleChatError("", reason);
-    else setChatError((current) => current?.kind === "send_rejected" || current?.kind === "attachment_rejected" ? null : current);
+    else setRaw((current) => current?.code === "send_rejected" || current?.code === "attachment_rejected" ? null : current);
   }, [handleChatError]);
 
   return {
@@ -103,15 +128,27 @@ type StreamLifecycleParams = {
   replySaving: boolean;
   dismissChatError: () => void;
   dismissBusyNotice: () => void;
+  /** The open chat's oldest unsent, refused message (none: null), and the handler that shows or
+   * clears its banner, once no turn is under way. Its identity counts: another chat's has the
+   * same reason (review of #2835). */
+  rejected?: RejectedSend | null;
+  onRejectedSendChange?: (reason: RejectedSend["reason"] | null) => void;
 };
 
-/** Clear the inline error once a reply starts streaming, and the busy notice once only its save is left. */
+/** Clear the inline error once a reply starts streaming, and the busy notice once only its save is
+ * left; show a refused unsent message's banner once the turn is over. */
 export function useChatStreamLifecycle({
   streamActive,
   replySaving,
   dismissChatError,
   dismissBusyNotice,
+  rejected = null,
+  onRejectedSendChange,
 }: StreamLifecycleParams) {
+  useEffect(() => {
+    if (!streamActive) onRejectedSendChange?.(rejected?.reason ?? null);
+  }, [streamActive, rejected, onRejectedSendChange]);
+
   useEffect(() => {
     if (streamActive) dismissChatError();
   }, [streamActive, dismissChatError]);

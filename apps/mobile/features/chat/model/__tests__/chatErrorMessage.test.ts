@@ -74,7 +74,7 @@ describe("chatErrorMessage", () => {
   it("says the day's spend cap in the phone's language, and an outage as Recall unavailable", () => {
     const capacity = "Recall is at capacity for today, so new messages are paused for everyone.";
     expect(resolveChatError({ message: capacity, code: "spend_cap", isPaid: false, t })).toEqual({
-      kind: "generic",
+      kind: "notice",
       message: "chat.spend_cap",
     });
     // A picture turn's cap names its feature: the picture is paused, not every message.
@@ -126,5 +126,20 @@ describe("chatErrorMessage", () => {
       kind: "generic",
       message: "chat.error_generic",
     });
+  });
+});
+
+
+// Review 2026-12-04: a day's spend cap was a generic error; Send stayed on and each send was
+// refused again.
+describe("spend caps", () => {
+  const t = (key: string) => key;
+  it.each([
+    ["user_spend_cap", "chat.user_spend_cap", true],
+    // Recall's own daily cap pauses Free, no limit of the user's: Send stays on.
+    ["spend_cap", "chat.spend_cap", undefined],
+  ])("%s is a notice with nothing to retry; the account's own cap turns Send off", (code, key, out) => {
+    const resolved = resolveChatError({ message: "server words", code, isPaid: false, t });
+    expect(resolved).toEqual(out ? { kind: "notice", message: key, outOfMessages: true } : { kind: "notice", message: key });
   });
 });

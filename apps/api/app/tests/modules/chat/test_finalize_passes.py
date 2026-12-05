@@ -134,6 +134,7 @@ def test_the_passes_run_in_one_declared_order() -> None:
         "prose",
         "chart_and_mermaid",
         "quiz_cards",
+        "practice_question",
         "proper_case",
         "presentation",
         "clock",

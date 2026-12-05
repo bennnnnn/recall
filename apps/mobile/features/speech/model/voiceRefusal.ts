@@ -1,5 +1,5 @@
 import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
-import { isServiceUnavailable } from "@/lib/api/errorBody";
+import { isServiceUnavailable, NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 
 /**
  * A transcription the server refused, in the words for that refusal: the day's voice
@@ -33,7 +33,7 @@ export function voiceRefusalKey(error: unknown): string | undefined {
 
 /** The plan has no voice input (403 `not_in_plan`): the plans open instead of a message. */
 export function dictationNeedsPlan(error: unknown): boolean {
-  return errorCode(error) === "not_in_plan";
+  return errorCode(error) === NOT_IN_PLAN_CODE;
 }
 
 const NETWORK_FAILED = /network request failed|failed to fetch|timeout|timed out|could not reach/i;
@@ -63,7 +63,7 @@ export function dictationFailureKey(error: unknown): string | null {
 export function liveDictationFallsBack(error: unknown): boolean {
   const code = errorCode(error);
   if (code === "not_available" || code === "not_configured") return true;
-  if (code === "not_in_plan" || code === CONSENT_REQUIRED_CODE) return false;
+  if (code === NOT_IN_PLAN_CODE || code === CONSENT_REQUIRED_CODE) return false;
   return VOICE_REFUSALS[code] === undefined && !isServiceUnavailable(error);
 }
 

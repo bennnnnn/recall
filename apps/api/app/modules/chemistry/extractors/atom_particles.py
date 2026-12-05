@@ -16,7 +16,7 @@ import re
 from app.modules.chemistry.binding import bind_chemistry_intent
 from app.modules.chemistry.elements import BY_SYMBOL
 from app.modules.chemistry.schemas import ChemistryIntent
-from app.modules.chemistry.species_facts import ELEMENT_NAMES
+from app.modules.chemistry.species_facts import ELEMENT_NAMES, element_symbol
 
 _N = r"(\d{1,3})"
 _LINK = r"\s*(?:of\s+(?:an?\s+|the\s+)?(?:[a-z]+\s+)?|is\s+|=|:|equal\s+to\s+|as\s+)?\s*"
@@ -155,12 +155,6 @@ def _one_law_reads(text: str) -> bool:
     return bound is not None and bound.chemistry_op in _ONE_LAWS
 
 
-def _element(word: str) -> str | None:
-    if word in BY_SYMBOL:
-        return word
-    return ELEMENT_NAMES.get(word.lower())
-
-
 def _charge(text: str) -> int | None:
     if not text:
         return None
@@ -272,7 +266,7 @@ def extract_atom_particles(text: str) -> ChemistryIntent | None:
         if params.get("mass_number", mass) != mass:
             return None
         params["mass_number"] = float(mass)
-        symbol = _element(written)
+        symbol = element_symbol(written)
         if symbol is None and not re.fullmatch(r"[A-Z]", written):
             return None
         if written in _UNIT_LETTERS and not _ABOUT_ATOMS.search(text):
@@ -290,10 +284,10 @@ def extract_atom_particles(text: str) -> ChemistryIntent | None:
     ions = [
         match
         for match in _ION.finditer(text)
-        if _element(match.group("symbol")) or _placeholder(match.group("symbol"), text)
+        if element_symbol(match.group("symbol")) or _placeholder(match.group("symbol"), text)
     ]
     if not nuclides and len(ions) == 1:
-        symbol = _element(ions[0].group("symbol"))
+        symbol = element_symbol(ions[0].group("symbol"))
         params["charge"] = float(_charge(ions[0].group("charge")) or 0)
     worded = _CHARGE_WORDS.search(text)
     if worded and "charge" not in params:

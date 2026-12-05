@@ -26,6 +26,9 @@ PURE_PACKAGES: tuple[str, ...] = (
     "app.modules.chemistry.solvers",
     "app.services.law_binding",
 )
+# Single pure modules in a package that also holds edges: the maths gate runs in the SymPy
+# pool as a reading, beside ``tools/prompt.py``, which is no reading (review of #2833).
+PURE_MODULES: tuple[str, ...] = ("app.modules.math.tools.needs",)
 # Every registered subject (``SubjectName``).
 SUBJECTS: frozenset[str] = frozenset(get_args(SubjectName))
 # Besides the package itself, whose exported names the module-boundary test checks.
@@ -40,7 +43,9 @@ def test_infrastructure_check_finds_the_chemistry_cache_and_gateway_edge() -> No
 def test_pure_calculation_packages_reach_no_infrastructure() -> None:
     for package in PURE_PACKAGES:
         assert (APP_ROOT.parent / package.replace(".", "/") / "__init__.py").is_file(), package
-    violations = _infrastructure_reached(PURE_PACKAGES)
+    for module in PURE_MODULES:
+        assert (APP_ROOT.parent / f"{module.replace('.', '/')}.py").is_file(), module
+    violations = _infrastructure_reached(PURE_PACKAGES + PURE_MODULES)
     assert not violations, "\n".join(violations)
 
 

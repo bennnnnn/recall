@@ -6,8 +6,9 @@ The value to round rides in ``percent_base`` and the places in ``combo_n``.
 from __future__ import annotations
 
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock, finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.modules.math.tools.school._parse import _exactly_n_numbers
+from app.services.solving import VerifiedMathBlock
 from app.services.text.text_match import word_index
 
 ROUNDING_OPS = frozenset({"round_decimal", "round_sigfigs"})

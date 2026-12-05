@@ -413,6 +413,8 @@ export type FailureArea =
   | "purchase"
   | "purchase_restore"
   | "purchase_sync"
+  /** The account read again after a refusal for a limit, to word it by the server's plan. */
+  | "plan_reread"
   /** The reminder a day before a free trial ends could not be set. */
   | "trial_reminder"
   /** Settings could not read how much the Library keeps; the Storage row shows no value. */

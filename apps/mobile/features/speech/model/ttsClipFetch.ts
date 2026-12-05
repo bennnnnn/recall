@@ -19,8 +19,10 @@ const TTS_JSON_TIMEOUT_MS = 60_000;
 
 /**
  * The server refused the clip (4xx): the day's natural voice is used or paused (429, its
- * `code` says which: `deviceVoiceReads`) or the plan has no cloud voice (403). Asking again
- * gets the same answer, so the reading says why, or the phone's own voice reads.
+ * `code` says which: `deviceVoiceReads`), too many clips this minute (429
+ * `speech_rate_limited`), or the plan has no cloud voice (403). Asking again at once gets the
+ * same answer, so the reading says why: the phone's own voice reads, or (the minute's limit)
+ * Retry goes on a moment later.
  */
 export class ClipRefusedError extends Error {
   constructor(

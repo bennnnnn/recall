@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { type AttachmentTransfer, uploadAttachmentBytes, type UploadPurpose } from "@/features/attachments/api";
 import { uploadAttachmentFile } from "@/features/attachments/model/uploadTransfer";
 import { AttachmentError, presignFailure, UploadCancelledError } from "@/features/attachments/model/attachmentErrors";
+import { confirmUpload } from "@/features/attachments/model/confirmUpload";
 import { DOCUMENT_MIME_TYPES, MAX_ATTACHMENT_BYTES } from "@/features/attachments/model/attachmentLimits";
 import { localFileSize, preparePickedAsset, type PickedAsset } from "@/features/attachments/model/attachmentPrep";
 import { adoptLocalCopy, discardLocalCopy } from "@/features/attachments/model/localAttachmentFile";
@@ -370,7 +371,7 @@ export async function uploadChatAttachment(
     requireCurrent();
 
     if (!presign.api_upload) {
-      await api.confirmAttachment(token, presign.attachment_id);
+      await confirmUpload(token, presign.attachment_id, requireCurrent, transfer.signal);
       requireCurrent();
     }
 

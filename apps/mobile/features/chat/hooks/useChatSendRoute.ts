@@ -211,7 +211,7 @@ export function useChatSendRoute({
 
       const pending = buildPendingSendAfterCreate({
         text: send.text,
-        composerText: send.composerText,
+        composerText: send.composerText, leavesComposer: send.leavesComposer,
         attached,
         attachmentIds,
         optimisticId: send.optimisticId,

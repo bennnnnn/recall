@@ -86,17 +86,17 @@ export function getActiveChatIdGlobal(): string | null {
   return activeChatIds.top() ?? null;
 }
 
-/** True when a delete batch includes the chat currently open on the home screen. */
+/** True when a delete batch (`"all"`: every chat) includes the chat currently open on the home screen. */
 export function deletedIncludesActiveChat(
-  deletedIds: readonly string[],
+  deletedIds: readonly string[] | "all",
   activeChatId: string | null = getActiveChatIdGlobal(),
 ): boolean {
   if (!activeChatId) return false;
-  return deletedIds.includes(activeChatId);
+  return deletedIds === "all" || deletedIds.includes(activeChatId);
 }
 
 /** Send the home screen back to a fresh chat if a delete just removed the open one. */
-export function abandonActiveChatIfDeleted(deletedIds: readonly string[]) {
+export function abandonActiveChatIfDeleted(deletedIds: readonly string[] | "all") {
   if (!deletedIncludesActiveChat(deletedIds)) return;
   startNewChatGlobal({ force: true });
 }

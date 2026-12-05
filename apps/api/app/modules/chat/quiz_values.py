@@ -186,17 +186,17 @@ def server_value(canonical: str, options: list[Value]) -> Value | None:
 
 @dataclass(frozen=True)
 class Verdict:
-    """The server's word on a card: the option that is right, or that none (or several)
-    is."""
+    """The server's word on a card: the option that is right, or that none is."""
 
     right: int | None
 
 
-def verdict(canonical: str, options: list[str]) -> Verdict | None:
+def verdict(canonical: str, options: list[str], key: int | None = None) -> Verdict | None:
     """Which option the server's answer is, when every option is a value of its unit: one
-    option (``right``), or none or several (``right`` None, the card cannot stand). None when
-    the card is not judged: an option that is no value, units that differ from the server's,
-    or a server answer of another kind ("M(H2) = 2.02 g/mol" beside options in grams)."""
+    option (``right``), or none (``right`` None, the card cannot stand). None when the card is
+    not judged: an option that is no value, units that differ from the server's, a server
+    answer of another kind ("M(H2) = 2.02 g/mol" beside options in grams), or several options
+    holding its value, unless the card's ``key`` is the one written as the server writes it."""
     values = [read_value(option) for option in options]
     if len(values) < 2 or any(value is None for value in values):
         return None
@@ -211,7 +211,15 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     measured = bool(server.unit)
     holding = [i for i, value in enumerate(read) if same_value(value, server, measured=measured)]
     if len(holding) > 1:
-        return None  # "Simplify 6/8" beside 3/4 and 6/8: two right options are no verdict
+        # "Simplify 18/24" beside 3/4, 6/8 and 9/12: one exact value, and a key on the option
+        # written as the server writes it (SymPy keeps a fraction in lowest terms) is confirmed
+        # (live, 2026-12-04). The form only confirms, never picks against a key: "give it as
+        # a decimal" keys 0.75 beside 3/4 rightly (review of #2831). A rounded value, measured
+        # or a decimal (pH = 2.82), tells nothing by its form ("54 g" beside 53.6 g and 54 g).
+        written = [i for i in holding if _form(read[i]) == _form(server)]
+        exact = not measured and not any(_DECIMAL.search(w) for w in server.written)
+        confirmed = exact and written == [key]
+        return Verdict(key) if confirmed and key is not None else None
     if holding:
         return Verdict(holding[0])
     if measured and any(same_value(value, _negated(server)) for value in read):
@@ -221,6 +229,11 @@ def verdict(canonical: str, options: list[str]) -> Verdict | None:
     if any(_within(value, server) for value in read):
         return None  # the solver kept roots a condition drops ("x > 0")
     return Verdict(None)
+
+
+def _form(value: Value) -> tuple[str, ...]:
+    """How a value is written, brackets and spaces aside: "\\frac{3}{4}" and "3/4" alike."""
+    return tuple(re.sub(r"[()\s]", "", written) for written in value.written)
 
 
 def _near(option: Value, server: Value) -> bool:

@@ -18,7 +18,7 @@ export function canSend(input: {
   creating: boolean;
   /** A picked file is still being prepared; sending now would leave it behind. */
   attachPicking: boolean;
-  /** A free plan's messages are used up for today: the banner says so and offers the plans. */
+  /** The day's limit is reached (any plan by a refusal, Free by its count): the banner says so, and on Free offers the plans. */
   quotaBlocked?: boolean;
 }): SendGuardVerdict {
   // A send still preparing, or a routed chat with nothing on screen yet.

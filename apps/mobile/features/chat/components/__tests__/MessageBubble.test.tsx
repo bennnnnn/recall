@@ -442,6 +442,26 @@ describe("MessageBubble copy feedback timers", () => {
       mockFeedback = null;
     });
 
+    // Review: a clip refused for this minute (`speech_rate_limited`) was worded as the day's
+    // limit, renewing at midnight.
+    it("words a reading refused for this minute as a short wait, with Retry from the clip not heard", async () => {
+      mockAuthUser = { plan: "pro", features: ["speech_tts"], locale: "en", reply_voice: null };
+      mockFeedback = { error: jest.fn(), info: jest.fn() };
+      const resume = { chunk: 3, leadHash: "h", reading: { alias: "speech-tts-kokoro-model", language: "en" } };
+      mockReading = Promise.resolve({ ok: false, reason: "rate_limited", resume });
+      const view = await render(<MessageBubble message={assistantMessage} />);
+      await fireEvent.press(view.getByLabelText("chat.read_aloud_a11y"));
+      expect(mockFeedback.error).toHaveBeenCalledWith("chat.rate_limited", {
+        action: { label: "common.retry", onPress: expect.any(Function) },
+      });
+
+      mockReading = Promise.resolve({ ok: true });
+      const [, { action }] = mockFeedback.error.mock.calls[0] as [string, { action: { onPress: () => void } }];
+      await act(async () => action.onPress());
+      expect(jest.mocked(readReplyAloud).mock.calls.at(-1)?.[3]).toMatchObject({ resume });
+      mockFeedback = null;
+    });
+
     it("stops its own reading when pressed again", async () => {
       mockReading = new Promise(() => {});
       const view = await render(<MessageBubble message={assistantMessage} />);

@@ -18,7 +18,7 @@ from app.modules.math.schemas import MathIntent
 from app.modules.math.schemas.word_problem import WordProblemSetup
 from app.modules.math.solve.declines import declines
 from app.modules.math.solve.word_problem import WordSolution, solve_word_problem
-from app.modules.math.tools.block.canonical import _answer_canonical
+from app.modules.math.tools.canonical import _answer_canonical
 from app.services.solving import VerifiedMathBlock
 from app.services.stem.school_rounding import money_amount
 from app.services.stem.workout import Workout, math_line, render_workout

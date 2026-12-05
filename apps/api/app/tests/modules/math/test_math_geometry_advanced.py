@@ -16,6 +16,7 @@ from app.modules.math.schemas import (
     TriangleSidesInput,
 )
 from app.modules.math.solve.geometry import format_degree_label
+from app.modules.math.tools.needs import needs_symbolic
 from app.tests.modules.math.prompt_support import augment_prompt_messages
 
 
@@ -111,13 +112,13 @@ class TestNewShapeTextSignals:
             "sector of a circle with radius 5 and angle 90",
             "triangle with sides 3, 4, 5",
         ):
-            assert math_match.needs_symbolic(text) is True
+            assert needs_symbolic(text) is True
         # "sector" alone (no geometry context) must NOT false-positive on
         # the extremely common non-math usage ("the tech sector").
-        assert math_match.needs_symbolic("the tech sector is booming") is False
+        assert needs_symbolic("the tech sector is booming") is False
         # Partial sector dims used to invent the missing angle as 90° —
         # do not enter the verified path without both radius and angle.
-        assert math_match.needs_symbolic("sector of a circle with radius 5") is False
+        assert needs_symbolic("sector of a circle with radius 5") is False
 
 
 class TestAugmentPromptMessagesForNewShapes:

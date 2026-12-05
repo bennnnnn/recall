@@ -23,6 +23,7 @@ import {
   trialPriceLine,
   yearlySaving,
 } from "@/features/billing/model/planCopy";
+import { PLANS_PROFILE_STALE_MS, useRereadProfile } from "@/contexts/profileReread";
 import { FullScreenModal } from "@/ui/overlay/FullScreenModal";
 import { useLiveAnnouncement } from "@/ui/hooks/useLiveAnnouncement";
 import { Button } from "@/ui/controls/Button";
@@ -224,16 +225,20 @@ function usePeriodChoice(packages: Partial<Record<BillingPeriod, PlanPackage>>) 
   return { periods, period: periods.includes(picked) ? picked : periods[0], setPicked };
 }
 
-/** Counts each opening of the page once, and clears the last opening's error. */
+/** Counts each opening of the page once, clears the last opening's error, and reads the
+ * account again: a refusal from a plan the phone's copy no longer matches (a Pro that lapsed)
+ * opened a page with nothing to buy. */
 function usePaywallViewed(visible: boolean, source: UpgradeSource, setError: (error: string | null) => void) {
+  const rereadProfile = useRereadProfile();
   const wasVisible = useRef(false);
   useEffect(() => {
     if (visible && !wasVisible.current) {
       trackProductEvent("paywall_viewed", { source });
       setError(null);
+      rereadProfile(PLANS_PROFILE_STALE_MS);
     }
     wasVisible.current = visible;
-  }, [source, visible, setError]);
+  }, [source, visible, setError, rereadProfile]);
 }
 
 /** Monthly | Yearly · Save 37%, on the page's tint. Still while a purchase runs. */

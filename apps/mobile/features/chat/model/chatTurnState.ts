@@ -71,6 +71,7 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
     dispatched: false,
     // One name for every send of this message (a replay, Retry): the server runs it once.
     clientMessageId,
+    sentAt: now,
     options: {
       ...options,
       skipUserBubble: false,

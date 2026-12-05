@@ -37,6 +37,7 @@ from app.modules.math.solve.work_lines import (
     INEQUALITIES,
     OP_TEX,
     Line,
+    evaluated,
     exact,
     fixed_line,
     states_solution,
@@ -318,13 +319,7 @@ def _has_like_terms(written: Any) -> bool:
     """``3x + 2x`` as written: combining is the move, not scaling."""
     if written is None:
         return False
-    return len(Add.make_args(written)) > len(Add.make_args(_evaluated(written)))
-
-
-def _evaluated(expr: Any) -> Any:
-    if not getattr(expr, "args", ()):
-        return expr
-    return expr.func(*[_evaluated(arg) for arg in expr.args])
+    return len(Add.make_args(written)) > len(Add.make_args(evaluated(written)))
 
 
 def _bracket(written: Any, var: Any) -> tuple[Any, list[Any]] | None:
@@ -338,10 +333,10 @@ def _bracket(written: Any, var: Any) -> tuple[Any, list[Any]] | None:
         rest = [arg for arg in node.args if not (isinstance(arg, Add) and var in arg.free_symbols)]
         if len(sums) != 1 or any(var in arg.free_symbols for arg in rest):
             continue
-        multiplier = exact(_evaluated(Mul(*rest))) if rest else S.One
+        multiplier = exact(evaluated(Mul(*rest))) if rest else S.One
         if multiplier == 1:
             continue
-        return multiplier, list(Add.make_args(exact(_evaluated(sums[0]))))
+        return multiplier, list(Add.make_args(exact(evaluated(sums[0]))))
     return None
 
 
@@ -539,7 +534,7 @@ def _factor_root_sign(prev: Line, cur: Line, var: Any, number: int) -> Any:
     if prev.rhs != 0 or not isinstance(prev.written_lhs, Mul):
         return None
     factors = [
-        _evaluated(arg) for arg in prev.written_lhs.args if var in getattr(arg, "free_symbols", ())
+        evaluated(arg) for arg in prev.written_lhs.args if var in getattr(arg, "free_symbols", ())
     ]
     for factor in factors:
         roots = solveset(Eq(factor, 0), var, domain=S.Reals)

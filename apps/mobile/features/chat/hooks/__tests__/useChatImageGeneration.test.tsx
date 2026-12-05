@@ -10,6 +10,7 @@ import { uploadChatAttachment } from "@/features/attachments/model/attachments";
 import i18n, { ensureLocale } from "@/lib/i18n";
 import hi from "@/lib/i18n/hi.json";
 import fixture from "../../../../../../docs/fixtures/error_codes.json";
+import { reportFailure } from "@/lib/sentry";
 
 jest.mock("@/lib/api", () => ({ api: { generateImage: jest.fn() } }));
 jest.mock("@/lib/api/client", () => ({
@@ -19,6 +20,15 @@ jest.mock("@/features/attachments/model/attachments", () => ({ uploadChatAttachm
 jest.mock("@/lib/haptics", () => ({ notifyWarning: jest.fn() }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({ useActionFeedbackOptional: () => null }));
 jest.mock("@/lib/reportRecoverableError", () => ({ reportRecoverableError: jest.fn() }));
+jest.mock("@/lib/sentry", () => ({ ...jest.requireActual("@/lib/sentry"), reportFailure: jest.fn() }));
+// No account context unless a test reads the account again (the picture limit's re-read).
+let mockRefreshUser: jest.Mock | null = null;
+jest.mock("@/contexts/AuthContext", () => ({
+  useAuthOptional: () => (mockRefreshUser ? { refreshUser: mockRefreshUser } : null),
+}));
+afterEach(() => {
+  mockRefreshUser = null;
+});
 
 type Translate = (key: string) => string;
 
@@ -59,6 +69,31 @@ it.each([
   const row = await failedRow(isPaid, refusal(429, "daily_limit", "Image limit."));
   // Retry would meet the same cap until tomorrow: the card offers none.
   expect(row).toMatchObject({ image_gen_failure: "failed", image_gen_error: message, image_gen_refused: true });
+});
+
+// A phone still holding a Pro that lapsed said "wait for tomorrow" to a Free account the server
+// refused at Free's cap: the limit reads the account again and is worded by the server's plan.
+it.each([
+  ["a lapsed Pro", true, { plan: "free", features: ["image_generation"] }, "chat.image_daily_limit_free"],
+  ["a Pro the phone has not seen yet", false, { plan: "pro", features: ["all_models", "image_generation"] }, "chat.image_daily_limit_paid"],
+  ["an account it could not read", true, new Error("offline"), "chat.image_daily_limit_paid"],
+])("words a picture limit by the plan the server holds (%s)", async (_label, held, read, message) => {
+  mockRefreshUser = jest.fn(async () => {
+    if (read instanceof Error) throw read;
+    return read;
+  });
+  const row = await failedRow(held, refusal(429, "daily_limit", "Image limit."));
+  expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+  expect(row).toMatchObject({ image_gen_error: message, image_gen_refused: true });
+  // A read that failed is reported under its own area, never billing's sync (review of #2837).
+  if (read instanceof Error) expect(reportFailure).toHaveBeenCalledWith("plan_reread", read);
+  else expect(reportFailure).not.toHaveBeenCalled();
+});
+
+it("reads the account again for a picture limit only", async () => {
+  mockRefreshUser = jest.fn(async () => null);
+  await failedRow(true, refusal(422, "content_blocked", "Blocked."));
+  expect(mockRefreshUser).not.toHaveBeenCalled();
 });
 
 it("offers no Retry for a picture the content rules refused", async () => {

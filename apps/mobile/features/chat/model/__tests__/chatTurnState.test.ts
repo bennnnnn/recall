@@ -263,6 +263,59 @@ describe("errors", () => {
     expect(run.of("report_error")[0]).toMatchObject({ message: "No more pictures", code: "image_daily_limit" });
   });
 
+  // Review 2026-12-04: a send refused for the day stayed as a bubble with no reply and its text
+  // was gone; a spend cap or a picture's cap was offered as "wait, then retry" forever.
+  it.each(["quota_exceeded", "user_spend_cap", "spend_cap", "daily_limit", "content_blocked", "model_unavailable", "unknown_model"])(
+    "an unsaved send refused with %s leaves the thread and its text returns to the composer",
+    (code) => {
+      const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+      const draft = { text: "hello", attachment: null };
+      const run = play(
+        streaming({ pending: pending({ options: { composerDraft: draft } }) }),
+        [frame({ type: "error", code, user_message_saved: false, message: "No" })],
+        [user, bubble],
+      );
+      expect(headRejectedSend(run.state)).toBeNull();
+      expect(run.messages).toEqual([]);
+      expect(run.of("return_draft")).toEqual([{ type: "return_draft", draft }]);
+      expect(run.of("report_error")[0]).toMatchObject({ code });
+    },
+  );
+
+  // Review of #2835: returned, a picture's spend cap offered Retry, which redid the last answer.
+  it("a picture refused at its spend cap keeps its request, offered again", () => {
+    const user: Message = { id: "local-1", role: "user", content: "draw a cat", model: null, created_at: "t" };
+    const draft = { text: "draw a cat", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft } }) }),
+      [frame({ type: "error", code: "spend_cap", feature: "image_generation", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.of("return_draft")).toEqual([]);
+    expect(headRejectedSend(run.state)?.reason).toBe("send_rejected");
+  });
+
+  it("a refused tapped line leaves the thread and puts nothing in the composer: it was never typed", () => {
+    const user: Message = { id: "local-1", role: "user", content: "Tell me more", model: null, created_at: "t" };
+    const draft = { text: "Tell me more", attachment: null };
+    const run = play(
+      streaming({ pending: pending({ options: { composerDraft: draft, leavesComposer: true } }) }),
+      [frame({ type: "error", code: "quota_exceeded", user_message_saved: false, message: "No" })],
+      [user, bubble],
+    );
+    expect(run.messages).toEqual([]);
+    expect(run.of("return_draft")).toEqual([]);
+  });
+
+  it("a refusal of a saved message keeps its bubble and returns nothing", () => {
+    const user: Message = { id: "local-1", role: "user", content: "hello", model: null, created_at: "t" };
+    const run = play(streaming({ pending: pending() }), [
+      frame({ type: "error", code: "quota_exceeded", user_message_saved: true, message: "No" }),
+    ], [user, bubble]);
+    expect(run.messages).toEqual([user]);
+    expect(run.of("return_draft")).toEqual([]);
+  });
+
   it("consent_required opens the consent screen and keeps the message to resend", () => {
     const run = play(streaming({ pending: pending() }), [frame({ type: "error", code: "consent_required", user_message_saved: false, message: "Agree first" })], [bubble]);
     expect(run.of("consent_required")).toHaveLength(1);

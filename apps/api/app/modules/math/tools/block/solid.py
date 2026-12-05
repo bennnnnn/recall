@@ -8,9 +8,9 @@ from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent, SolidGeometryInput
 from app.modules.math.solve.geometry import answer_is_rounded
-from app.modules.math.tools.block.answer_text import format_quantity
-from app.modules.math.tools.block.canonical import finish_with_answer
+from app.modules.math.tools.answer_text import format_quantity
 from app.modules.math.tools.block.measures import measures_card
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 
 

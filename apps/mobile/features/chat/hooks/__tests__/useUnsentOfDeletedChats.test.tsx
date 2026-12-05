@@ -14,6 +14,10 @@ import type { PendingAttachment } from "@/features/attachments/model/attachments
 import { emitAppEvent } from "@/lib/appEvents";
 
 jest.mock("@/lib/auth/session", () => ({ getSessionGeneration: () => 1 }));
+const mockDiscard = jest.fn();
+jest.mock("@/features/attachments/model/localAttachmentFile", () => ({
+  discardLocalCopy: (uri: string) => mockDiscard(uri),
+}));
 /** The composer's thread on screen: a chat ("other") or New chat ("new"). */
 let mockThread = "other";
 const mockComposer = {
@@ -28,8 +32,9 @@ jest.mock("@/features/chat/context/ComposerDraftContext", () => ({
 
 const picked = { localUri: "file://photo.jpg", fileName: "photo.jpg", kind: "image", contentType: "image/jpeg" } as PendingAttachment;
 
-function rejected(text: string, attachment: PendingAttachment | null = null): RejectedSend {
+function rejected(text: string, attachment: PendingAttachment | null = null, sentAt?: number): RejectedSend {
   return {
+    sentAt,
     content: text,
     options: { composerDraft: { text, attachment } },
     messageId: `local-${text}`,
@@ -68,6 +73,30 @@ it("gives a deleted chat's unsent messages to New chat's composer, text and file
   expect(takeQueuedComposerAttachment("new")).toBe(picked);
   expect(turn.current.rejected.get("gone") ?? []).toEqual([]);
   expect(headRejectedSend({ ...turn.current, chatId: "other" })?.content).toBe("Keep me");
+});
+
+// Review of #2834: a give-back per chat found New chat's one slot taken by the first, and the
+// second chat's text was lost; the second file replaced the first, which was never discarded.
+// Round 2: a chat's turns keep the place its first refusal took, so A's newest file (a2) came
+// before B's older one; they go back in the order they were sent.
+it("gives back the unsent messages of every chat deleted at once as one draft, the newest file kept", async () => {
+  const a1 = { ...picked, localUri: "file://a1.jpg" };
+  const b1 = { ...picked, localUri: "file://b1.jpg" };
+  const a2 = { ...picked, localUri: "file://a2.jpg" };
+  const { turn, step } = harness({
+    gone: [rejected("First", a1, 1), rejected("Third", a2, 3)],
+    other: [rejected("Second", b1, 2)],
+  });
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => {
+    emitAppEvent("chatsDeleted", { chatIds: "all" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  expect(turn.current.rejected.size).toBe(0);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(1);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledWith("new", "First\n\nSecond\n\nThird");
+  expect(takeQueuedComposerAttachment("new")).toBe(a2);
+  expect(mockDiscard.mock.calls.map(([uri]) => uri).sort()).toEqual(["file://a1.jpg", "file://b1.jpg"]);
 });
 
 it("does nothing for a deleted chat with nothing unsent", async () => {
