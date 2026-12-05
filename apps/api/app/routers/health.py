@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 from collections.abc import Awaitable, Callable
 
@@ -11,6 +12,7 @@ from app.core.db import SessionLocal
 from app.core.redis import get_redis_client
 from app.core.unavailable import unavailable_response
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 # Fly's check timeout is 5s (fly.toml). Each probe answers well inside it, so a
@@ -21,7 +23,8 @@ READY_DB_TIMEOUT_SECONDS = 3.0
 READY_REDIS_TIMEOUT_SECONDS = 1.0
 # How long one process keeps the answer of /health/dependencies, which every phone asks.
 DEPENDENCY_CHECK_TTL_SECONDS = 5.0
-# How long one process keeps /health/ready's database answer. The route is public: a probe
+# How long one process keeps /health/ready's database and Redis answers ("degraded" may
+# outlast a Redis recovery by as long). The route is public: a probe
 # per call let anyone hold a pooled connection per request. Fly checks every 20 s (fly.toml), so an
 # answer at most this old still drains a Machine within one check.
 READY_CHECK_TTL_SECONDS = 3.0
@@ -33,7 +36,9 @@ async def database_answers() -> bool:
         async with asyncio.timeout(READY_DB_TIMEOUT_SECONDS):
             async with SessionLocal() as session:
                 await session.execute(text("SELECT 1"))
-    except Exception:
+    except Exception as exc:
+        # The class only: the message may carry a connection string.
+        logger.warning("health: postgres did not answer (%s)", type(exc).__name__)
         return False
     return True
 
@@ -43,7 +48,8 @@ async def redis_answers() -> bool:
     try:
         async with asyncio.timeout(READY_REDIS_TIMEOUT_SECONDS):
             await get_redis_client().ping()
-    except Exception:
+    except Exception as exc:
+        logger.warning("health: redis did not answer (%s)", type(exc).__name__)
         return False
     return True
 
@@ -95,6 +101,9 @@ class DependencyCheck:
 
 DEPENDENCY_CHECK = DependencyCheck(both_answer, ttl_seconds=DEPENDENCY_CHECK_TTL_SECONDS)
 READY_CHECK = DependencyCheck(database_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
+# Its Redis half the same way: a probe, and while Redis is down a warning, per call of a
+# public route let anyone grow the log as fast as they asked (review of #2832).
+READY_REDIS_CHECK = DependencyCheck(redis_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
 
 
 @router.get("/health")
@@ -108,8 +117,8 @@ async def ready() -> dict[str, str]:
     """Readiness — Postgres can take traffic.
 
     Redis is reported but not required. A Redis blip must not drain the Fly
-    fleet; chat/quota already fail closed per request. The database answer is this
-    process's, at most ``READY_CHECK_TTL_SECONDS`` old (``READY_CHECK``).
+    fleet; chat/quota already fail closed per request. Both answers are this process's,
+    at most ``READY_CHECK_TTL_SECONDS`` old (``READY_CHECK``, ``READY_REDIS_CHECK``).
     """
     if not await READY_CHECK.answers():
         # Don't leak the underlying exception text (it may include connection
@@ -118,7 +127,7 @@ async def ready() -> dict[str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Dependency check failed",
         )
-    return {"status": "ok", "redis": "ok" if await redis_answers() else "degraded"}
+    return {"status": "ok", "redis": "ok" if await READY_REDIS_CHECK.answers() else "degraded"}
 
 
 @router.get("/health/dependencies")

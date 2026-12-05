@@ -11,7 +11,6 @@ import asyncio
 import json
 import logging
 from collections.abc import AsyncIterator, Callable
-from contextlib import suppress
 from typing import Any
 from uuid import UUID
 
@@ -121,8 +120,8 @@ async def _run_stream(
         # refunded, but don't send events the client doesn't expect.
         finalize_db_task = pop_finalize_tasks(outcome)
         if finalize_db_task is not None:
-            with suppress(Exception):
-                await await_finalize_commit(finalize_db_task)
+            # Never raises: a failed commit is logged there, and by the task's own callback.
+            await await_finalize_commit(finalize_db_task)
         return
 
     # Set before sending: the client's next message can only answer this frame.

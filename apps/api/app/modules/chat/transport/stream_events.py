@@ -379,8 +379,8 @@ async def settle_after_transport(outcome: TurnOutcome, *, note: bool = True) -> 
     """
     finalize_db_task = pop_finalize_tasks(outcome)
     if finalize_db_task is not None:
-        with suppress(Exception):
-            await await_finalize_commit(finalize_db_task)
+        # Never raises: a failed commit is logged there, and by the task's own callback.
+        await await_finalize_commit(finalize_db_task)
     stopped = outcome.completion not in (None, "complete")
     # Seen: its done reached a phone in the foreground (``client_away``: in the background).
     seen = outcome.client_got_done and not outcome.client_away

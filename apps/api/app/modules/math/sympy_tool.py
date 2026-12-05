@@ -643,6 +643,7 @@ class SympyAdapter:
         except _StepFailed as failed:
             return self._failed(str(failed))
         except Exception as exc:
+            logger.info("sympy tool %s failed: %s", action, type(exc).__name__)
             return ToolResult(name=self.name, content=f"Math error: {exc}")
 
 
