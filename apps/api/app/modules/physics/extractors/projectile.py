@@ -170,25 +170,8 @@ def _launch_angle(lower: str, match: re.Match[str]) -> float | None:
     return -angle if angle > 0 and down else angle
 
 
-def _extract_projectile_intent(cleaned: str) -> PhysicsIntent | None:
-    lower = cleaned.lower()
-    if not has_cue(lower, _PROJECTILE_CUES, _PROJECTILE_CUE_RES):
-        return None
-    from app.modules.physics.extractors.drag import states_velocity_drag
-
-    if states_velocity_drag(cleaned):
-        return None
-    # A collision is not a projectile, whatever units it carries. The signature
-    # cue above is "a speed and an angle in one clause" — which a 2D collision
-    # also satisfies, and this extractor runs first. Without this guard,
-    # "a 2 kg ball at 3 m/s hits a 1 kg ball at rest ... at 30 degrees" was
-    # answered 0.79 m: the range of a ball lobbed at 3 m/s.
-    if _COLLISION_SUBJECT_RE.search(cleaned):
-        return None
-    if has_equation(strip_param_assignments(cleaned)):
-        return None
-
-    # Initial speed (v0): "at 15 m/s", "speed of 15 m/s", "velocity of 15 m/s"
+def _launch_speed(cleaned: str) -> tuple[float | None, str]:
+    """The initial speed (v0) and its unit: "at 15 m/s", "speed of 15 m/s"."""
     # Search for a number followed by a velocity unit (m/s, km/h) so "at 45 degrees"
     # isn't mistaken for the speed.
     v0: float | None = None
@@ -205,9 +188,12 @@ def _extract_projectile_intent(cleaned: str) -> PhysicsIntent | None:
         vu = find_value_with_unit(cleaned, ("speed of", "velocity of", "speed", "velocity"))
         if vu is not None:
             v0, v0_unit = vu
+    return v0, v0_unit
 
-    # Angle (theta): "angle of 45", "at an angle of 30", "at 45 degrees", "at 30°"
-    angle: float | None = None
+
+def _stated_angle_match(lower: str) -> re.Match[str] | None:
+    """Where the launch angle (theta) is written: "angle of 45", "at an angle of 30",
+    "at 45 degrees", "at 30°"."""
     # Prefer "angle of N" / "at an angle of N" — unambiguous.
     angle_m = re.search(
         r"(?:angle\s*(?:of|=)?\s*|at\s+an\s+angle\s*(?:of)?\s*)(-?\d+(?:\.\d+)?)\s*"
@@ -228,6 +214,30 @@ def _extract_projectile_intent(cleaned: str) -> PhysicsIntent | None:
             rf"({DECIMAL})\s*(?:degrees?|°|deg|radians?|rad)(?![A-Za-z0-9])",
             lower,
         )
+    return angle_m
+
+
+def _extract_projectile_intent(cleaned: str) -> PhysicsIntent | None:
+    lower = cleaned.lower()
+    if not has_cue(lower, _PROJECTILE_CUES, _PROJECTILE_CUE_RES):
+        return None
+    from app.modules.physics.extractors.drag import states_velocity_drag
+
+    if states_velocity_drag(cleaned):
+        return None
+    # A collision is not a projectile, whatever units it carries. The signature
+    # cue above is "a speed and an angle in one clause" — which a 2D collision
+    # also satisfies, and this extractor runs first. Without this guard,
+    # "a 2 kg ball at 3 m/s hits a 1 kg ball at rest ... at 30 degrees" was
+    # answered 0.79 m: the range of a ball lobbed at 3 m/s.
+    if _COLLISION_SUBJECT_RE.search(cleaned):
+        return None
+    if has_equation(strip_param_assignments(cleaned)):
+        return None
+
+    v0, v0_unit = _launch_speed(cleaned)
+    angle: float | None = None
+    angle_m = _stated_angle_match(lower)
     if angle_m:
         angle = _launch_angle(lower, angle_m)
         if angle is None:

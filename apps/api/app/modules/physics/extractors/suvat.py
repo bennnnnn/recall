@@ -224,6 +224,51 @@ def _extract_suvat_intent(cleaned: str) -> PhysicsIntent | None:
     if has_equation(strip_param_assignments(cleaned)):
         return None
 
+    asked = _asked_unknowns(cleaned)
+    if asked is None:
+        return None
+    listed, unknown = asked
+    givens = _suvat_givens(cleaned)
+    if givens is None:
+        return None
+    params, units = givens
+
+    # The unknown must not also be a given, and three of the other four are
+    # needed to reach it — every SUVAT equation relates exactly four variables.
+    if listed and len(listed) > 1:
+        for op in listed:
+            params.pop(_WANTED[op], None)
+            units.pop(_WANTED[op], None)
+        if len(listed) > 4 or any(not _determined(op, params) for op in listed):
+            return None
+        return PhysicsIntent(
+            kind="suvat",
+            physics_op=listed[0],
+            physics_params=params,
+            physics_units=units,
+            operation="solve",
+            # The ids are catalog strings; the model validates each one.
+            requested_ops=listed,  # type: ignore[arg-type]
+        )
+
+    wanted = _WANTED[unknown]
+    params.pop(wanted, None)
+    units.pop(wanted, None)
+    if len(params) < 3:
+        return None
+
+    return PhysicsIntent(
+        kind="suvat",
+        physics_op=unknown,
+        physics_params=params,
+        physics_units=units,
+        operation="solve",
+    )
+
+
+def _asked_unknowns(cleaned: str) -> tuple[list[str], str] | None:
+    """The unknowns the question lists, and the one it asks first; None when it asks
+    none this reads."""
     clause = ask_clause(cleaned)
     if clause is None:
         return None
@@ -243,7 +288,12 @@ def _extract_suvat_intent(cleaned: str) -> PhysicsIntent | None:
         unknown = min(matches)[1] if matches else None
     if unknown is None:
         return None
+    return listed, unknown
 
+
+def _suvat_givens(cleaned: str) -> tuple[dict[str, float], dict[str, str]] | None:
+    """The stated u, v, a, t and s with their units; None when two unlabelled speeds
+    leave which came first open."""
     params: dict[str, float] = {}
     units: dict[str, str] = {}
 
@@ -297,35 +347,4 @@ def _extract_suvat_intent(cleaned: str) -> PhysicsIntent | None:
     distances = ordered_values(cleaned, LENGTH_UNIT_PATTERN)
     if distances:
         params["d"], units["d"] = distances[0]
-
-    # The unknown must not also be a given, and three of the other four are
-    # needed to reach it — every SUVAT equation relates exactly four variables.
-    if listed and len(listed) > 1:
-        for op in listed:
-            params.pop(_WANTED[op], None)
-            units.pop(_WANTED[op], None)
-        if len(listed) > 4 or any(not _determined(op, params) for op in listed):
-            return None
-        return PhysicsIntent(
-            kind="suvat",
-            physics_op=listed[0],
-            physics_params=params,
-            physics_units=units,
-            operation="solve",
-            # The ids are catalog strings; the model validates each one.
-            requested_ops=listed,  # type: ignore[arg-type]
-        )
-
-    wanted = _WANTED[unknown]
-    params.pop(wanted, None)
-    units.pop(wanted, None)
-    if len(params) < 3:
-        return None
-
-    return PhysicsIntent(
-        kind="suvat",
-        physics_op=unknown,
-        physics_params=params,
-        physics_units=units,
-        operation="solve",
-    )
+    return params, units

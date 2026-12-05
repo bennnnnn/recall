@@ -223,51 +223,12 @@ def _extract_circuit_intent(cleaned: str) -> PhysicsIntent | None:
     ohms = ordered_values(cleaned, OHM_PATTERN)
     farads = ordered_values(cleaned, _FARAD_PATTERN)
 
-    # --- parallel-plate capacitance: C = epsilon_0 A / d ----------------
     if "parallel plate" in lower:
-        area = find_value_with_specific_unit(cleaned, AREA_PATTERN)
-        spacing = find_value_with_specific_unit(
-            cleaned,
-            LENGTH_UNIT_PATTERN,
-            ("separation", "spacing", "apart", "distance"),
-            require_keyword=True,
-        )
-        if area is None or spacing is None:
-            return None
-        # A stated dielectric is C = κ ε0 A / d. The vacuum formula would drop κ.
-        if "dielectric" in lower or "kappa" in lower:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="parallel_plate_capacitance",
-            physics_params={"area": area[0], "d": spacing[0]},
-            physics_units={"area": area[1] or "m^2", "d": spacing[1] or "m"},
-            operation="solve",
-        )
-
-    # --- capacitor stored energy: U = C V^2 / 2 -------------------------
+        return _parallel_plate_intent(cleaned, lower)
     if "capacitor" in lower and "energy" in lower:
-        if len(farads) != 1 or len(volts) != 1:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="capacitor_energy",
-            physics_params={"capacitance": farads[0][0], "V": volts[0][0]},
-            physics_units={"capacitance": farads[0][1] or "F", "V": volts[0][1] or "V"},
-            operation="solve",
-        )
-
-    # --- RC time constant: tau = RC -------------------------------------
+        return _capacitor_energy_intent(farads, volts)
     if "time constant" in lower or "rc circuit" in lower:
-        if len(ohms) != 1 or len(farads) != 1:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="rc_time_constant",
-            physics_params={"R": ohms[0][0], "capacitance": farads[0][0]},
-            physics_units={"R": ohms[0][1] or "ohm", "capacitance": farads[0][1] or "F"},
-            operation="solve",
-        )
+        return _rc_time_constant_intent(ohms, farads)
 
     # --- resistor networks: two or more resistances and a stated topology ---
     if "series" in lower and "parallel" in lower:
@@ -283,72 +244,21 @@ def _extract_circuit_intent(cleaned: str) -> PhysicsIntent | None:
         return None
     params, units = read
 
-    # --- terminal voltage: V = emf - I r ---------------------------------
     # Only when the question says both that there *is* an internal resistance
     # and that the terminal value is what it wants. Without the second half
     # this is an ordinary Ohm's law question and belongs below - choosing
     # between the EMF and the terminal voltage on the reader's behalf is the
     # kind of guess a verified block must not make.
     if "internal resistance" in lower and _TERMINAL_ASK_RE.search(cleaned):
-        r_internal = find_value_with_specific_unit(
-            cleaned, OHM_PATTERN, ("internal",), require_keyword=True
-        )
-        if r_internal is None or not volts or not amps:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="terminal_voltage",
-            physics_params={
-                "E_emf": volts[0][0],
-                "I": amps[0][0],
-                "r_int": r_internal[0],
-            },
-            physics_units={"E_emf": "volt", "I": "ampere", "r_int": "ohm"},
-            operation="solve",
-        )
-
-    # --- capacitance: C = Q / V ------------------------------------------
+        return _terminal_voltage_intent(cleaned, volts, amps)
     # Stored energy from Q and V is not this capacitance. The energy branch
     # above already declined when C was not stated.
     if "capacit" in lower and "energy" not in lower:
-        coulombs = ordered_values(cleaned, _COULOMB_PATTERN)
-        if not coulombs or not volts:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="capacitance",
-            physics_params={"Q": coulombs[0][0], "V": volts[0][0]},
-            physics_units={"Q": "coulomb", "V": "volt"},
-            operation="solve",
-        )
-
-    # --- charge: Q = I t --------------------------------------------------
+        return _capacitance_intent(cleaned, volts)
     if _CHARGE_FLOW_RE.search(cleaned):
-        seconds = find_value_with_specific_unit(cleaned, _CIRCUIT_TIME_UNITS)
-        if not amps or seconds is None:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="charge",
-            physics_params={"I": amps[0][0], "t": seconds[0]},
-            physics_units={"I": "ampere", "t": seconds[1] or "s"},
-            operation="solve",
-        )
-
-    # --- electrical energy: E = P t ---------------------------------------
+        return _charge_intent(cleaned, amps)
     if _ELECTRICAL_ENERGY_RE.search(cleaned):
-        watts = find_value_with_specific_unit(cleaned, _WATT_PATTERN)
-        seconds = find_value_with_specific_unit(cleaned, _CIRCUIT_TIME_UNITS)
-        if watts is None or seconds is None:
-            return None
-        return PhysicsIntent(
-            kind="circuit",
-            physics_op="electrical_energy",
-            physics_params={"power": watts[0], "t": seconds[0]},
-            physics_units={"power": watts[1] or "W", "t": seconds[1] or "s"},
-            operation="solve",
-        )
-
+        return _electrical_energy_intent(cleaned)
     # Electrical power needs electrical units present, which is what keeps it
     # from colliding with the mechanical `power` op (P = F v, in newtons and
     # m/s). Two different quantities that share a name and a unit.
@@ -362,10 +272,133 @@ def _extract_circuit_intent(cleaned: str) -> PhysicsIntent | None:
             physics_units=units,
             operation="solve",
         )
+    return _ohms_law_intent(params, units)
 
-    # V = I R: whichever of the three is absent is the one being asked for.
-    # That reads the question from its givens rather than from its wording,
-    # so all three rearrangements work without three sets of phrasings.
+
+def _parallel_plate_intent(cleaned: str, lower: str) -> PhysicsIntent | None:
+    """Parallel-plate capacitance, C = ε0 A / d, from a plate area and a stated spacing."""
+    area = find_value_with_specific_unit(cleaned, AREA_PATTERN)
+    spacing = find_value_with_specific_unit(
+        cleaned,
+        LENGTH_UNIT_PATTERN,
+        ("separation", "spacing", "apart", "distance"),
+        require_keyword=True,
+    )
+    if area is None or spacing is None:
+        return None
+    # A stated dielectric is C = κ ε0 A / d. The vacuum formula would drop κ.
+    if "dielectric" in lower or "kappa" in lower:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="parallel_plate_capacitance",
+        physics_params={"area": area[0], "d": spacing[0]},
+        physics_units={"area": area[1] or "m^2", "d": spacing[1] or "m"},
+        operation="solve",
+    )
+
+
+def _capacitor_energy_intent(
+    farads: list[tuple[float, str]], volts: list[tuple[float, str]]
+) -> PhysicsIntent | None:
+    """A capacitor's stored energy, U = C V^2 / 2, from one capacitance and one voltage."""
+    if len(farads) != 1 or len(volts) != 1:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="capacitor_energy",
+        physics_params={"capacitance": farads[0][0], "V": volts[0][0]},
+        physics_units={"capacitance": farads[0][1] or "F", "V": volts[0][1] or "V"},
+        operation="solve",
+    )
+
+
+def _rc_time_constant_intent(
+    ohms: list[tuple[float, str]], farads: list[tuple[float, str]]
+) -> PhysicsIntent | None:
+    """An RC circuit's time constant, tau = RC, from one resistance and one capacitance."""
+    if len(ohms) != 1 or len(farads) != 1:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="rc_time_constant",
+        physics_params={"R": ohms[0][0], "capacitance": farads[0][0]},
+        physics_units={"R": ohms[0][1] or "ohm", "capacitance": farads[0][1] or "F"},
+        operation="solve",
+    )
+
+
+def _terminal_voltage_intent(
+    cleaned: str, volts: list[tuple[float, str]], amps: list[tuple[float, str]]
+) -> PhysicsIntent | None:
+    """A cell's terminal voltage, V = emf - I r, from its emf, current and internal resistance."""
+    r_internal = find_value_with_specific_unit(
+        cleaned, OHM_PATTERN, ("internal",), require_keyword=True
+    )
+    if r_internal is None or not volts or not amps:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="terminal_voltage",
+        physics_params={
+            "E_emf": volts[0][0],
+            "I": amps[0][0],
+            "r_int": r_internal[0],
+        },
+        physics_units={"E_emf": "volt", "I": "ampere", "r_int": "ohm"},
+        operation="solve",
+    )
+
+
+def _capacitance_intent(cleaned: str, volts: list[tuple[float, str]]) -> PhysicsIntent | None:
+    """Capacitance, C = Q / V, from a stored charge and a voltage."""
+    coulombs = ordered_values(cleaned, _COULOMB_PATTERN)
+    if not coulombs or not volts:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="capacitance",
+        physics_params={"Q": coulombs[0][0], "V": volts[0][0]},
+        physics_units={"Q": "coulomb", "V": "volt"},
+        operation="solve",
+    )
+
+
+def _charge_intent(cleaned: str, amps: list[tuple[float, str]]) -> PhysicsIntent | None:
+    """The charge that flows, Q = I t, from a current and a time."""
+    seconds = find_value_with_specific_unit(cleaned, _CIRCUIT_TIME_UNITS)
+    if not amps or seconds is None:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="charge",
+        physics_params={"I": amps[0][0], "t": seconds[0]},
+        physics_units={"I": "ampere", "t": seconds[1] or "s"},
+        operation="solve",
+    )
+
+
+def _electrical_energy_intent(cleaned: str) -> PhysicsIntent | None:
+    """Electrical energy, E = P t, from a power and a time."""
+    watts = find_value_with_specific_unit(cleaned, _WATT_PATTERN)
+    seconds = find_value_with_specific_unit(cleaned, _CIRCUIT_TIME_UNITS)
+    if watts is None or seconds is None:
+        return None
+    return PhysicsIntent(
+        kind="circuit",
+        physics_op="electrical_energy",
+        physics_params={"power": watts[0], "t": seconds[0]},
+        physics_units={"power": watts[1] or "W", "t": seconds[1] or "s"},
+        operation="solve",
+    )
+
+
+def _ohms_law_intent(params: dict[str, float], units: dict[str, str]) -> PhysicsIntent | None:
+    """V = I R: whichever of the three is absent is the one being asked for.
+
+    That reads the question from its givens rather than from its wording,
+    so all three rearrangements work without three sets of phrasings.
+    """
     if len(params) != 2:
         return None
     missing = ({"V", "I", "R"} - set(params)).pop()

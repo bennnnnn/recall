@@ -179,10 +179,9 @@ def _values_and_units(result: PhysicsResult) -> tuple[tuple[float, ...], tuple[s
     )
 
 
-def _build_physics_block(
-    intent: PhysicsIntent, settings: Settings, lines: list[str]
-) -> VerifiedPhysicsBlock | None:
-    """Solve the physics problem and build a verified block with answer + graph."""
+def _solved_answer(intent: PhysicsIntent) -> PhysicsResult | None:
+    """The solve in the asked and the context's units, or None when it fails or answers
+    a different quantity than the one asked."""
     result: PhysicsResult | None = None
     try:
         result = _solve_requested_quantities(intent)
@@ -212,7 +211,12 @@ def _build_physics_block(
             intent.physics_op,
         )
         return None
+    return result
 
+
+def _layout_rules(intent: PhysicsIntent, result: PhysicsResult) -> list[str]:
+    """The prompt lines that tell the model how to lay out this verified solution."""
+    lines: list[str] = []
     if intent.requested_ops and intent.kind == "projectile":
         lines.append("Every requested projectile quantity below was solved for the same givens.")
         lines.append(
@@ -224,8 +228,6 @@ def _build_physics_block(
             "Every requested constant-acceleration quantity below was solved for the same givens. "
             "Copy each verified formula; do not recalculate its numbers."
         )
-    spec = formula_spec(intent.physics_op or "")
-    law = verified_law(spec, result.formulas)
     lines.append(
         "Use this user-visible layout for this verified physics solution: "
         f"{PHYSICS_WORKOUT_PROMPT_RULE} Put every equation on its own line. Under Given, list "
@@ -237,6 +239,18 @@ def _build_physics_block(
     )
     if result.simulation_specs:
         lines.append(NATIVE_VISUAL_RULE)
+    return lines
+
+
+def _build_physics_block(
+    intent: PhysicsIntent, settings: Settings, lines: list[str]
+) -> VerifiedPhysicsBlock | None:
+    """Solve the physics problem and build a verified block with answer + graph."""
+    result = _solved_answer(intent)
+    if result is None:
+        return None
+    lines.extend(_layout_rules(intent, result))
+    law = verified_law(formula_spec(intent.physics_op or ""), result.formulas)
     # Plain text for guards and readers without math; LaTeX for the card.
     answer, card = result.answer_value, result.answer_latex
     # The model sees the same rows the direct reply formats. The combined
