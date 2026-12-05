@@ -139,6 +139,16 @@ def extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     return None if frictionless or states_kinetic_and_static(cleaned) else intent
 
 
+_FrictionOp = Literal[
+    "friction_force",
+    "normal_force",
+    "incline_acceleration",
+    "friction_coefficient",
+    "minimum_force",
+    "incline_sliding",
+]
+
+
 def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _FRICTION_CUES, _FRICTION_CUE_RES):
@@ -158,11 +168,62 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     frictionless = "frictionless" in lower
     mu_match = _MU_RE.search(cleaned)
     mu = 0.0 if frictionless else (float(mu_match.group(1)) if mu_match else None)
-    static_mu_match = _MU_STATIC_RE.search(cleaned)
 
     angle_match = INCLINE_ANGLE_RE.search(cleaned)
     angle = float(angle_match.group(1)) if angle_match else 0.0
 
+    decided = _friction_op(cleaned, lower, mass, mu, angle)
+    if decided is None:
+        return None
+    op, mu = decided
+
+    params: dict[str, float] = {"angle": angle, "g": detect_gravity(cleaned)}
+    units: dict[str, str] = {
+        "angle": "rad" if re.search(r"\b(?:rad|radians)\b", lower) else "deg",
+        "g": "m/s^2",
+    }
+    # For `friction_coefficient` mu is the answer, not a given, so there is
+    # none to pass. Every other op has already refused a missing one above.
+    if op == "incline_sliding":
+        params["mu_s"] = mu if mu is not None else 0.0
+        units["mu_s"] = ""
+    elif mu is not None:
+        params["mu"] = mu
+        units["mu"] = ""
+    if mass is not None:
+        params["m"] = mass[0]
+        units["m"] = mass[1] or "kg"
+    if op == "normal_force" and angle != 0.0 and not frictionless:
+        # The diagram of a block resting on a slope shows what holds it there.
+        if _REST.search(cleaned) is not None and _MOVING.search(cleaned) is None:
+            params["static_equilibrium"] = 1.0
+            units["static_equilibrium"] = ""
+    if op in {"friction_force", "incline_acceleration"}:
+        flags = _motion_flags(cleaned, lower, frictionless)
+        if flags is None:
+            return None
+        params.update(flags)
+        units.update(dict.fromkeys(flags, ""))
+    return PhysicsIntent(
+        kind="friction",
+        physics_op=op,
+        physics_params=params,
+        physics_units=units,
+        operation="solve",
+    )
+
+
+def _friction_op(
+    cleaned: str,
+    lower: str,
+    mass: tuple[float, str] | None,
+    mu: float | None,
+    angle: float,
+) -> tuple[_FrictionOp, float | None] | None:
+    """The asked law and the coefficient it takes (the static one for whether a block
+    slides); None when the question leaves out what that law needs."""
+    frictionless = "frictionless" in lower
+    static_mu_match = _MU_STATIC_RE.search(cleaned)
     wants_normal = "normal force" in lower
     wants_acceleration = "acceleration" in lower or "accelerate" in lower
     wants_friction = _FRICTION_FORCE_ASK_RE.search(cleaned) is not None and not frictionless
@@ -170,14 +231,7 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
     wants_min_force = _MIN_FORCE_ASK_RE.search(cleaned) is not None
     wants_sliding = _SLIDING_ASK_RE.search(cleaned) is not None
 
-    op: Literal[
-        "friction_force",
-        "normal_force",
-        "incline_acceleration",
-        "friction_coefficient",
-        "minimum_force",
-        "incline_sliding",
-    ]
+    op: _FrictionOp
     if wants_coefficient:
         # mu = tan(theta) holds only at the angle where it *starts* to slide.
         # On any other incline the angle says nothing about mu, so the slipping
@@ -237,55 +291,28 @@ def _extract_friction_intent(cleaned: str) -> PhysicsIntent | None:
             return None
     else:
         return None
+    return op, mu
 
-    params: dict[str, float] = {"angle": angle, "g": detect_gravity(cleaned)}
-    units: dict[str, str] = {
-        "angle": "rad" if re.search(r"\b(?:rad|radians)\b", lower) else "deg",
-        "g": "m/s^2",
-    }
-    # For `friction_coefficient` mu is the answer, not a given, so there is
-    # none to pass. Every other op has already refused a missing one above.
-    if op == "incline_sliding":
-        params["mu_s"] = mu if mu is not None else 0.0
-        units["mu_s"] = ""
-    elif mu is not None:
-        params["mu"] = mu
-        units["mu"] = ""
-    if mass is not None:
-        params["m"] = mass[0]
-        units["m"] = mass[1] or "kg"
-    if op == "normal_force" and angle != 0.0 and not frictionless:
-        # The diagram of a block resting on a slope shows what holds it there.
-        if _REST.search(cleaned) is not None and _MOVING.search(cleaned) is None:
-            params["static_equilibrium"] = 1.0
-            units["static_equilibrium"] = ""
-    if op in {"friction_force", "incline_acceleration"}:
-        initially_at_rest = FROM_REST_RE.search(cleaned) is not None
-        at_rest = _REST.search(cleaned) is not None and not initially_at_rest
-        moving = _MOVING.search(cleaned) is not None
-        kinetic = "kinetic" in lower
-        static = "static" in lower
-        limiting = any(
-            word in lower for word in ("maximum", "limiting", "starts to", "just slides")
-        )
-        if (at_rest and (moving or kinetic)) or (static and moving):
+
+def _motion_flags(cleaned: str, lower: str, frictionless: bool) -> dict[str, float] | None:
+    """Whether the block rests, slides (and which way) or was released from rest, as the
+    solver's flags; None when the question says it both rests and moves."""
+    flags: dict[str, float] = {}
+    initially_at_rest = FROM_REST_RE.search(cleaned) is not None
+    at_rest = _REST.search(cleaned) is not None and not initially_at_rest
+    moving = _MOVING.search(cleaned) is not None
+    kinetic = "kinetic" in lower
+    static = "static" in lower
+    limiting = any(word in lower for word in ("maximum", "limiting", "starts to", "just slides"))
+    if (at_rest and (moving or kinetic)) or (static and moving):
+        return None
+    if (at_rest or static) and not limiting and not frictionless:
+        # A second horizontal/applied force needs another force balance.
+        if re.search(r"\b(?:push|pull|applied|external)\w*\b", cleaned, re.IGNORECASE):
             return None
-        if (at_rest or static) and not limiting and not frictionless:
-            # A second horizontal/applied force needs another force balance.
-            if re.search(r"\b(?:push|pull|applied|external)\w*\b", cleaned, re.IGNORECASE):
-                return None
-            params["static_equilibrium"] = 1.0
-            units["static_equilibrium"] = ""
-        if moving or kinetic:
-            params["motion_sign"] = -1.0 if _UPHILL.search(cleaned) else 1.0
-            units["motion_sign"] = ""
-        if initially_at_rest:
-            params["released_from_rest"] = 1.0
-            units["released_from_rest"] = ""
-    return PhysicsIntent(
-        kind="friction",
-        physics_op=op,
-        physics_params=params,
-        physics_units=units,
-        operation="solve",
-    )
+        flags["static_equilibrium"] = 1.0
+    if moving or kinetic:
+        flags["motion_sign"] = -1.0 if _UPHILL.search(cleaned) else 1.0
+    if initially_at_rest:
+        flags["released_from_rest"] = 1.0
+    return flags

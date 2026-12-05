@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from app.modules.physics.display import GIVEN_FIGURES, plain_number
 from app.modules.physics.schemas import (
@@ -129,6 +130,32 @@ def _road_result(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult | 
     )
 
 
+@dataclass(frozen=True)
+class _Round:
+    """A body going round: its radius, speed and angular speed in SI, and its plain scene."""
+
+    r: float
+    v: float
+    omega: float | None
+    scene: list[SimulationBlockSpec]
+
+
+def _circle_scene(r: float, v: float, asked: str, value: str) -> list[SimulationBlockSpec]:
+    """The lap with its speed on the velocity arrow and, when asked, the answer inward."""
+    shown_r = plain_number(r, GIVEN_FIGURES)
+    shown_v = plain_number(abs(v))
+    labels = {"velocity": f"v = {shown_v} m/s", "centripetal": "toward the centre"}
+    if asked:
+        labels["centripetal"] = value
+    return [
+        _orbit_scene(
+            r,
+            arrow_labels=labels,
+            alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",
+        )
+    ]
+
+
 def solve_circular(intent: PhysicsIntent) -> PhysicsResult:
     p = params_in_si(intent)
     road = _road_result(intent, p)
@@ -136,130 +163,142 @@ def solve_circular(intent: PhysicsIntent) -> PhysicsResult:
         return road
     op = intent.physics_op or "centripetal_acceleration"
     if op == "angular_velocity" and "rpm" in p:
-        # params_in_si already turned revolutions per minute into rad/s.
-        raw_rpm = (intent.physics_params or {})["rpm"]
-        omega_val = p["rpm"]
-        return PhysicsResult(
-            answer=(
-                rf"\omega = n\frac{{2\pi}}{{60}} = {raw_rpm:g}\cdot\frac{{2\pi}}{{60}} "
-                rf"\approx {omega_val:.2f} \text{{ rad/s}}"
-            ),
-            formulas=(r"\omega = n\frac{2\pi}{60}",),
-            substitutions=(rf"\omega = {raw_rpm:g}\cdot\frac{{2\pi}}{{60}}",),
-            quantities=(QuantityResult("", omega_val, "rad/s"),),
-        )
+        return _omega_from_rpm(intent, p)
     if op == "angular_velocity" and "period" in p and "v" not in p:
-        period = p["period"]
-        if period <= 0:
-            raise SolveServiceError("period must be positive")
-        omega_val = 2 * math.pi / period
-        return PhysicsResult(
-            answer=(
-                rf"\omega = \frac{{2\pi}}{{T}} = \frac{{2\pi}}{{{period:g}}} "
-                rf"\approx {omega_val:.2f} \text{{ rad/s}}"
-            ),
-            formulas=(r"\omega = \frac{2\pi}{T}",),
-            substitutions=(rf"\omega = \frac{{2\pi}}{{{period:g}}}",),
-            quantities=(QuantityResult("", omega_val, "rad/s"),),
-        )
+        return _omega_from_period(p)
     r = p["r"]
     omega = p.get("omega")
     v = p.get("v", abs(omega) * r if omega is not None else 0.0)
     if r <= 0:
         raise SolveServiceError("radius must be positive")
-
-    shown_r = plain_number(r, GIVEN_FIGURES)
-    shown_v = plain_number(abs(v))
-
-    def scene_with(asked: str, value: str) -> list[SimulationBlockSpec]:
-        labels = {"velocity": f"v = {shown_v} m/s", "centripetal": "toward the centre"}
-        if asked:
-            labels["centripetal"] = value
-        return [
-            _orbit_scene(
-                r,
-                arrow_labels=labels,
-                alt=f"Something going round a circle of radius {shown_r} m at {shown_v} m/s.",
-            )
-        ]
-
-    scene = scene_with("", "")
+    motion = _Round(r, v, omega, _circle_scene(r, v, "", ""))
 
     if op == "orbital_period":
-        if v == 0:
-            raise SolveServiceError("period needs a nonzero speed")
-        t_val = 2 * math.pi * r / abs(v)
-        if omega is not None and "v" not in p:
-            period_formula = r"T = \frac{2\pi}{\omega}"
-            period_substitution = rf"T = \frac{{2\pi}}{{{abs(omega):g}}}"
-            period_answer = (
-                rf"T = \frac{{2\pi}}{{\omega}} = \frac{{2\pi}}{{{abs(omega):g}}} "
-                rf"\approx {t_val:.2f} \text{{ s}}"
-            )
-        else:
-            period_formula = r"T = \frac{2\pi r}{v}"
-            period_substitution = rf"T = \frac{{2\pi \cdot {r:g}}}{{{abs(v):g}}}"
-            period_answer = (
-                rf"T = \frac{{2\pi r}}{{v}} = \frac{{2\pi \cdot {r:g}}}{{{abs(v):g}}} "
-                rf"\approx {t_val:.2f} \text{{ s}}"
-            )
-        return PhysicsResult(
-            answer=period_answer,
-            formulas=(period_formula,),
-            substitutions=(period_substitution,),
-            quantities=(QuantityResult("", t_val, "s"),),
-            simulation_specs=scene,
-        )
-
+        return _orbital_period(p, motion)
     if op == "angular_velocity":
-        if "v" not in p:
-            raise SolveServiceError(
-                "angular velocity needs a tangential speed and a radius, or rpm"
-            )
-        omega_val = abs(v) / r
-        return PhysicsResult(
-            answer=(
-                rf"\omega = \frac{{v}}{{r}} = \frac{{{abs(v):g}}}{{{r:g}}} "
-                rf"\approx {omega_val:.2f} \text{{ rad/s}}"
-            ),
-            formulas=(r"\omega = \frac{v}{r}",),
-            substitutions=(rf"\omega = \frac{{{abs(v):g}}}{{{r:g}}}",),
-            quantities=(QuantityResult("", omega_val, "rad/s"),),
-            simulation_specs=scene,
-        )
-
+        return _omega_from_speed(p, motion)
     a_c = v * v / r
     if op == "centripetal_acceleration":
-        if omega is not None:
-            law = r"a_c = \omega^2 r"
-            plugged = rf"{latex_num(omega, square=True)} \cdot {r:g}"
-        else:
-            law = r"a_c = \frac{v^2}{r}"
-            plugged = rf"\frac{{{latex_num(v, square=True)}}}{{{r:g}}}"
-        return PhysicsResult(
-            answer=rf"{law} = {plugged} \approx {a_c:.2f} \text{{ m/s}}^2",
-            formulas=(law,),
-            substitutions=(rf"a_c = {plugged}",),
-            quantities=(QuantityResult("", a_c, "m/s^2"),),
-            simulation_specs=scene_with("a", f"a = {plain_number(a_c)} m/s²"),
-        )
-
+        return _centripetal_acceleration(motion, a_c)
     if op == "centripetal_force":
-        if "m" not in p:
-            raise SolveServiceError("centripetal force needs a mass")
-        f_val = p["m"] * a_c
-        if omega is not None:
-            law = r"F_c = m\omega^2r"
-            plugged = rf"{p['m']:g} \cdot {latex_num(omega, square=True)} \cdot {r:g}"
-        else:
-            law = r"F_c = \frac{m v^2}{r}"
-            plugged = rf"\frac{{{p['m']:g} \cdot {latex_num(v, square=True)}}}{{{r:g}}}"
-        return PhysicsResult(
-            answer=rf"{law} = {plugged} \approx {f_val:.2f} \text{{ N}}",
-            formulas=(law,),
-            substitutions=(rf"F_c = {plugged}",),
-            quantities=(QuantityResult("", f_val, "N"),),
-            simulation_specs=scene_with("F", f"F = {plain_number(f_val)} N"),
-        )
-
+        return _centripetal_force(p, motion, a_c)
     raise SolveServiceError(f"unsupported circular op: {op}")
+
+
+def _omega_from_rpm(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
+    """ω = n 2π/60 from revolutions per minute."""
+    # params_in_si already turned revolutions per minute into rad/s.
+    raw_rpm = (intent.physics_params or {})["rpm"]
+    omega_val = p["rpm"]
+    return PhysicsResult(
+        answer=(
+            rf"\omega = n\frac{{2\pi}}{{60}} = {raw_rpm:g}\cdot\frac{{2\pi}}{{60}} "
+            rf"\approx {omega_val:.2f} \text{{ rad/s}}"
+        ),
+        formulas=(r"\omega = n\frac{2\pi}{60}",),
+        substitutions=(rf"\omega = {raw_rpm:g}\cdot\frac{{2\pi}}{{60}}",),
+        quantities=(QuantityResult("", omega_val, "rad/s"),),
+    )
+
+
+def _omega_from_period(p: dict[str, float]) -> PhysicsResult:
+    """ω = 2π/T from the period of one turn."""
+    period = p["period"]
+    if period <= 0:
+        raise SolveServiceError("period must be positive")
+    omega_val = 2 * math.pi / period
+    return PhysicsResult(
+        answer=(
+            rf"\omega = \frac{{2\pi}}{{T}} = \frac{{2\pi}}{{{period:g}}} "
+            rf"\approx {omega_val:.2f} \text{{ rad/s}}"
+        ),
+        formulas=(r"\omega = \frac{2\pi}{T}",),
+        substitutions=(rf"\omega = \frac{{2\pi}}{{{period:g}}}",),
+        quantities=(QuantityResult("", omega_val, "rad/s"),),
+    )
+
+
+def _orbital_period(p: dict[str, float], motion: _Round) -> PhysicsResult:
+    """The time for one turn: 2π/ω when the angular speed is stated, else 2πr/v."""
+    r, v, omega = motion.r, motion.v, motion.omega
+    if v == 0:
+        raise SolveServiceError("period needs a nonzero speed")
+    t_val = 2 * math.pi * r / abs(v)
+    if omega is not None and "v" not in p:
+        period_formula = r"T = \frac{2\pi}{\omega}"
+        period_substitution = rf"T = \frac{{2\pi}}{{{abs(omega):g}}}"
+        period_answer = (
+            rf"T = \frac{{2\pi}}{{\omega}} = \frac{{2\pi}}{{{abs(omega):g}}} "
+            rf"\approx {t_val:.2f} \text{{ s}}"
+        )
+    else:
+        period_formula = r"T = \frac{2\pi r}{v}"
+        period_substitution = rf"T = \frac{{2\pi \cdot {r:g}}}{{{abs(v):g}}}"
+        period_answer = (
+            rf"T = \frac{{2\pi r}}{{v}} = \frac{{2\pi \cdot {r:g}}}{{{abs(v):g}}} "
+            rf"\approx {t_val:.2f} \text{{ s}}"
+        )
+    return PhysicsResult(
+        answer=period_answer,
+        formulas=(period_formula,),
+        substitutions=(period_substitution,),
+        quantities=(QuantityResult("", t_val, "s"),),
+        simulation_specs=motion.scene,
+    )
+
+
+def _omega_from_speed(p: dict[str, float], motion: _Round) -> PhysicsResult:
+    """ω = v/r from a tangential speed and the radius."""
+    r, v = motion.r, motion.v
+    if "v" not in p:
+        raise SolveServiceError("angular velocity needs a tangential speed and a radius, or rpm")
+    omega_val = abs(v) / r
+    return PhysicsResult(
+        answer=(
+            rf"\omega = \frac{{v}}{{r}} = \frac{{{abs(v):g}}}{{{r:g}}} "
+            rf"\approx {omega_val:.2f} \text{{ rad/s}}"
+        ),
+        formulas=(r"\omega = \frac{v}{r}",),
+        substitutions=(rf"\omega = \frac{{{abs(v):g}}}{{{r:g}}}",),
+        quantities=(QuantityResult("", omega_val, "rad/s"),),
+        simulation_specs=motion.scene,
+    )
+
+
+def _centripetal_acceleration(motion: _Round, a_c: float) -> PhysicsResult:
+    """a_c = ω²r when the angular speed is stated, else v²/r."""
+    r, v, omega = motion.r, motion.v, motion.omega
+    if omega is not None:
+        law = r"a_c = \omega^2 r"
+        plugged = rf"{latex_num(omega, square=True)} \cdot {r:g}"
+    else:
+        law = r"a_c = \frac{v^2}{r}"
+        plugged = rf"\frac{{{latex_num(v, square=True)}}}{{{r:g}}}"
+    return PhysicsResult(
+        answer=rf"{law} = {plugged} \approx {a_c:.2f} \text{{ m/s}}^2",
+        formulas=(law,),
+        substitutions=(rf"a_c = {plugged}",),
+        quantities=(QuantityResult("", a_c, "m/s^2"),),
+        simulation_specs=_circle_scene(r, v, "a", f"a = {plain_number(a_c)} m/s²"),
+    )
+
+
+def _centripetal_force(p: dict[str, float], motion: _Round, a_c: float) -> PhysicsResult:
+    """F_c = m a_c, written mω²r or mv²/r as the speed was stated."""
+    r, v, omega = motion.r, motion.v, motion.omega
+    if "m" not in p:
+        raise SolveServiceError("centripetal force needs a mass")
+    f_val = p["m"] * a_c
+    if omega is not None:
+        law = r"F_c = m\omega^2r"
+        plugged = rf"{p['m']:g} \cdot {latex_num(omega, square=True)} \cdot {r:g}"
+    else:
+        law = r"F_c = \frac{m v^2}{r}"
+        plugged = rf"\frac{{{p['m']:g} \cdot {latex_num(v, square=True)}}}{{{r:g}}}"
+    return PhysicsResult(
+        answer=rf"{law} = {plugged} \approx {f_val:.2f} \text{{ N}}",
+        formulas=(law,),
+        substitutions=(rf"F_c = {plugged}",),
+        quantities=(QuantityResult("", f_val, "N"),),
+        simulation_specs=_circle_scene(r, v, "F", f"F = {plain_number(f_val)} N"),
+    )

@@ -44,6 +44,10 @@ _PLAIN_FORCE_RE = re.compile(
 )
 
 
+# A turning direction, as one word.
+_DIRECTION_PATTERN = r"\b(clockwise|counterclockwise|anticlockwise)\b"
+
+
 def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
     lower = cleaned.lower()
     if not has_cue(lower, _TORQUE_CUES, _TORQUE_CUE_RES):
@@ -62,57 +66,87 @@ def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
     if len(torque_values) >= 2 and (
         "clockwise" in lower or "counterclockwise" in lower or "anticlockwise" in lower
     ):
-        direction_marks = [
-            (match.start(), -1.0 if match.group(1).lower() == "clockwise" else 1.0)
-            for match in re.finditer(
-                r"\b(clockwise|counterclockwise|anticlockwise)\b", cleaned, re.I
-            )
-        ]
-        if not direction_marks:
-            return None
-        clause_spans: list[tuple[int, int, float]] = []
-        clause_start = 0
-        for separator in re.finditer(r"\b(?:against|versus|vs\.?)\b", cleaned, re.I):
-            clause = cleaned[clause_start : separator.start()]
-            direction = re.search(r"\b(clockwise|counterclockwise|anticlockwise)\b", clause, re.I)
-            if direction is not None:
-                clause_spans.append(
-                    (
-                        clause_start,
-                        separator.start(),
-                        -1.0 if direction.group(1).lower() == "clockwise" else 1.0,
-                    )
-                )
-            clause_start = separator.end()
-        final_clause = cleaned[clause_start:]
-        final_direction = re.search(
-            r"\b(clockwise|counterclockwise|anticlockwise)\b", final_clause, re.I
-        )
-        if final_direction is not None:
-            clause_spans.append(
-                (
-                    clause_start,
-                    len(cleaned),
-                    -1.0 if final_direction.group(1).lower() == "clockwise" else 1.0,
-                )
-            )
-        signed: list[float] = []
-        for position, value in torque_values:
-            clause_sign = next(
-                (sign for start, end, sign in clause_spans if start <= position < end),
-                None,
-            )
-            if clause_sign is None:
-                _, clause_sign = min(direction_marks, key=lambda item: abs(item[0] - position))
-            signed.append(clause_sign * value)
-        return PhysicsIntent(
-            kind="torque",
-            physics_op="net_torque",
-            physics_params={f"tau{index}": value for index, value in enumerate(signed, start=1)},
-            physics_units={f"tau{index}": "N*m" for index in range(1, len(signed) + 1)},
-            operation="solve",
-        )
+        return _net_torque_intent(cleaned, torque_values)
+    lever_arm = _lever_arm_intent(cleaned, torque_values)
+    if lever_arm is not None:
+        return lever_arm
 
+    placed_masses = positioned_values(cleaned, MASS_UNITS)
+    placed_distances = positioned_values(cleaned, LENGTH_UNIT_PATTERN)
+    balancing = "balance" in lower or "see-saw" in lower or "seesaw" in lower
+    if balancing and len(placed_masses) >= 2 and placed_distances:
+        return _mass_balance_intent(placed_masses, placed_distances[0])
+
+    placed_forces = positioned_values(cleaned, r"N")
+    placed_distances = positioned_values(cleaned, LENGTH_UNIT_PATTERN)
+    if not placed_forces or not placed_distances:
+        return None
+
+    # Two forces and one distance is the classic balance question. Pair the
+    # distance with the force it actually belongs to rather than taking them in
+    # written order: "the distance for a 10 N force to balance a 5 N force at
+    # 2 m" mentions the 10 N first, but the 2 m is the *5 N* force's arm.
+    # Written order answers 4 m there; the true answer is 1 m.
+    if balancing and len(placed_forces) >= 2:
+        return _force_balance_intent(placed_forces, placed_distances[0])
+    # One known force and two stated arms asks for the balancing force rather
+    # than another arm. The known force owns the first arm stated after it;
+    # this also handles question-first wording where the unknown arm comes
+    # before the known force ("force at 4 m balances 50 N at 2 m").
+    if balancing and len(placed_forces) == 1 and len(placed_distances) >= 2:
+        return _balancing_force_intent(placed_forces[0], placed_distances)
+    return _moment_of_force_intent(cleaned, lower, placed_forces, placed_distances)
+
+
+def _direction_sign(direction: str) -> float:
+    """-1 for a clockwise turn, +1 for a counterclockwise one."""
+    return -1.0 if direction.lower() == "clockwise" else 1.0
+
+
+def _net_torque_intent(
+    cleaned: str, torque_values: list[tuple[int, float]]
+) -> PhysicsIntent | None:
+    """Two or more torques, each signed by the turning direction its clause names."""
+    direction_marks = [
+        (match.start(), _direction_sign(match.group(1)))
+        for match in re.finditer(_DIRECTION_PATTERN, cleaned, re.I)
+    ]
+    if not direction_marks:
+        return None
+    clause_spans: list[tuple[int, int, float]] = []
+    clause_start = 0
+    for separator in re.finditer(r"\b(?:against|versus|vs\.?)\b", cleaned, re.I):
+        clause = cleaned[clause_start : separator.start()]
+        direction = re.search(_DIRECTION_PATTERN, clause, re.I)
+        if direction is not None:
+            clause_spans.append(
+                (clause_start, separator.start(), _direction_sign(direction.group(1)))
+            )
+        clause_start = separator.end()
+    final_clause = cleaned[clause_start:]
+    final_direction = re.search(_DIRECTION_PATTERN, final_clause, re.I)
+    if final_direction is not None:
+        clause_spans.append((clause_start, len(cleaned), _direction_sign(final_direction.group(1))))
+    signed: list[float] = []
+    for position, value in torque_values:
+        clause_sign = next(
+            (sign for start, end, sign in clause_spans if start <= position < end),
+            None,
+        )
+        if clause_sign is None:
+            _, clause_sign = min(direction_marks, key=lambda item: abs(item[0] - position))
+        signed.append(clause_sign * value)
+    return PhysicsIntent(
+        kind="torque",
+        physics_op="net_torque",
+        physics_params={f"tau{index}": value for index, value in enumerate(signed, start=1)},
+        physics_units={f"tau{index}": "N*m" for index in range(1, len(signed) + 1)},
+        operation="solve",
+    )
+
+
+def _lever_arm_intent(cleaned: str, torque_values: list[tuple[int, float]]) -> PhysicsIntent | None:
+    """One torque and one force, asking for the lever arm between them."""
     plain_forces = [
         (match.start(), float(match.group(1)), match.group(2))
         for match in _PLAIN_FORCE_RE.finditer(cleaned)
@@ -131,97 +165,110 @@ def _extract_torque_intent(cleaned: str) -> PhysicsIntent | None:
             physics_units={"tau": "N*m", "F": plain_forces[0][2] or "N"},
             operation="solve",
         )
+    return None
 
-    placed_masses = positioned_values(cleaned, MASS_UNITS)
-    placed_distances = positioned_values(cleaned, LENGTH_UNIT_PATTERN)
-    balancing = "balance" in lower or "see-saw" in lower or "seesaw" in lower
-    if balancing and len(placed_masses) >= 2 and placed_distances:
-        d_pos, d_val, d_unit = placed_distances[0]
-        preceding = [mass for mass in placed_masses if mass[0] < d_pos]
-        known = preceding[-1] if preceding else placed_masses[0]
-        others = [mass for mass in placed_masses if mass[0] != known[0]]
-        if not others:
-            return None
-        unknown = others[0]
-        return PhysicsIntent(
-            kind="torque",
-            physics_op="moment_balance",
-            physics_params={"m1": known[1], "d1": d_val, "m2": unknown[1]},
-            physics_units={
-                "m1": known[2] or "kg",
-                "d1": d_unit or "m",
-                "m2": unknown[2] or "kg",
-            },
-            operation="solve",
-        )
 
-    placed_forces = positioned_values(cleaned, r"N")
-    placed_distances = positioned_values(cleaned, LENGTH_UNIT_PATTERN)
-    if not placed_forces or not placed_distances:
+def _owner_and_other(
+    placed: list[tuple[int, float, str]], arm_position: int
+) -> tuple[tuple[int, float, str], tuple[int, float, str]] | None:
+    """The value nearest before the stated arm (it owns the arm) and the other value."""
+    preceding = [value for value in placed if value[0] < arm_position]
+    known = preceding[-1] if preceding else placed[0]
+    others = [value for value in placed if value[0] != known[0]]
+    if not others:
         return None
+    return known, others[0]
 
-    # Two forces and one distance is the classic balance question. Pair the
-    # distance with the force it actually belongs to rather than taking them in
-    # written order: "the distance for a 10 N force to balance a 5 N force at
-    # 2 m" mentions the 10 N first, but the 2 m is the *5 N* force's arm.
-    # Written order answers 4 m there; the true answer is 1 m.
-    if balancing and len(placed_forces) >= 2:
-        d_pos, d_val, d_unit = placed_distances[0]
-        preceding = [f for f in placed_forces if f[0] < d_pos]
-        # The force nearest *before* the distance owns it; the remaining force
-        # is the one whose arm we are solving for.
-        known = preceding[-1] if preceding else placed_forces[0]
-        others = [f for f in placed_forces if f[0] != known[0]]
-        if not others:
-            return None
-        unknown = others[0]
-        return PhysicsIntent(
-            kind="torque",
-            physics_op="moment_balance",
-            physics_params={"F1": known[1], "d1": d_val, "F2": unknown[1]},
-            physics_units={
-                "F1": known[2] or "N",
-                "d1": d_unit or "m",
-                "F2": unknown[2] or "N",
-            },
-            operation="solve",
+
+def _mass_balance_intent(
+    placed_masses: list[tuple[int, float, str]], arm: tuple[int, float, str]
+) -> PhysicsIntent | None:
+    """Two masses balanced on a see-saw, one arm stated: the other mass's arm."""
+    d_pos, d_val, d_unit = arm
+    pair = _owner_and_other(placed_masses, d_pos)
+    if pair is None:
+        return None
+    known, unknown = pair
+    return PhysicsIntent(
+        kind="torque",
+        physics_op="moment_balance",
+        physics_params={"m1": known[1], "d1": d_val, "m2": unknown[1]},
+        physics_units={
+            "m1": known[2] or "kg",
+            "d1": d_unit or "m",
+            "m2": unknown[2] or "kg",
+        },
+        operation="solve",
+    )
+
+
+def _force_balance_intent(
+    placed_forces: list[tuple[int, float, str]], arm: tuple[int, float, str]
+) -> PhysicsIntent | None:
+    """Two forces balanced about a pivot, one arm stated: the other force's arm."""
+    d_pos, d_val, d_unit = arm
+    # The force nearest *before* the distance owns it; the remaining force
+    # is the one whose arm we are solving for.
+    pair = _owner_and_other(placed_forces, d_pos)
+    if pair is None:
+        return None
+    known, unknown = pair
+    return PhysicsIntent(
+        kind="torque",
+        physics_op="moment_balance",
+        physics_params={"F1": known[1], "d1": d_val, "F2": unknown[1]},
+        physics_units={
+            "F1": known[2] or "N",
+            "d1": d_unit or "m",
+            "F2": unknown[2] or "N",
+        },
+        operation="solve",
+    )
+
+
+def _balancing_force_intent(
+    known_force: tuple[int, float, str], placed_distances: list[tuple[int, float, str]]
+) -> PhysicsIntent | None:
+    """One force and two arms: the force that balances it at the other arm."""
+    following = [distance for distance in placed_distances if distance[0] > known_force[0]]
+    known_distance = (
+        min(following, key=lambda distance: distance[0])
+        if following
+        else min(
+            placed_distances,
+            key=lambda distance: abs(distance[0] - known_force[0]),
         )
-    # One known force and two stated arms asks for the balancing force rather
-    # than another arm. The known force owns the first arm stated after it;
-    # this also handles question-first wording where the unknown arm comes
-    # before the known force ("force at 4 m balances 50 N at 2 m").
-    if balancing and len(placed_forces) == 1 and len(placed_distances) >= 2:
-        known_force = placed_forces[0]
-        following = [distance for distance in placed_distances if distance[0] > known_force[0]]
-        known_distance = (
-            min(following, key=lambda distance: distance[0])
-            if following
-            else min(
-                placed_distances,
-                key=lambda distance: abs(distance[0] - known_force[0]),
-            )
-        )
-        unknown_distances = [
-            distance for distance in placed_distances if distance[0] != known_distance[0]
-        ]
-        if not unknown_distances:
-            return None
-        unknown_distance = unknown_distances[0]
-        return PhysicsIntent(
-            kind="torque",
-            physics_op="moment_balance",
-            physics_params={
-                "F1": known_force[1],
-                "d1": known_distance[1],
-                "d2": unknown_distance[1],
-            },
-            physics_units={
-                "F1": known_force[2] or "N",
-                "d1": known_distance[2] or "m",
-                "d2": unknown_distance[2] or "m",
-            },
-            operation="solve",
-        )
+    )
+    unknown_distances = [
+        distance for distance in placed_distances if distance[0] != known_distance[0]
+    ]
+    if not unknown_distances:
+        return None
+    unknown_distance = unknown_distances[0]
+    return PhysicsIntent(
+        kind="torque",
+        physics_op="moment_balance",
+        physics_params={
+            "F1": known_force[1],
+            "d1": known_distance[1],
+            "d2": unknown_distance[1],
+        },
+        physics_units={
+            "F1": known_force[2] or "N",
+            "d1": known_distance[2] or "m",
+            "d2": unknown_distance[2] or "m",
+        },
+        operation="solve",
+    )
+
+
+def _moment_of_force_intent(
+    cleaned: str,
+    lower: str,
+    placed_forces: list[tuple[int, float, str]],
+    placed_distances: list[tuple[int, float, str]],
+) -> PhysicsIntent:
+    """The torque of the first force at the first distance, at a stated angle if any."""
     forces = [(f[1], f[2]) for f in placed_forces]
     distances = [(d[1], d[2]) for d in placed_distances]
 
