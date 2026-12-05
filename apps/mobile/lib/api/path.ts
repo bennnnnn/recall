@@ -34,11 +34,15 @@ export function apiPath(strings: TemplateStringsArray, ...values: (string | numb
 
 type QueryValue = string | number | boolean | null | undefined;
 
-/** `path` with a query of `params`; a null or undefined value is left out, and so is an empty query. */
-export function withQuery(path: string, params: Record<string, QueryValue>): string {
+/**
+ * `path` with a query of `params`; a null or undefined value is left out, and so is an empty query.
+ * A list repeats its name once per value (`ids=a&ids=b`).
+ */
+export function withQuery(path: string, params: Record<string, QueryValue | readonly (string | number)[]>): string {
   const query = new URLSearchParams();
   for (const [name, value] of Object.entries(params)) {
-    if (value !== null && value !== undefined) query.set(name, String(value));
+    if (Array.isArray(value)) value.forEach((item) => query.append(name, String(item)));
+    else if (value !== null && value !== undefined) query.set(name, String(value));
   }
   const text = query.toString();
   return text ? `${path}?${text}` : path;

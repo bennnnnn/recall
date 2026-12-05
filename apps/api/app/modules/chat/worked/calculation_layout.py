@@ -11,7 +11,12 @@ from __future__ import annotations
 import re
 
 from app.modules.chat.display_dollars import display_dollar_pair_end
-from app.modules.chat.inline_code import code_span_opens_within, escaped_at, is_bare_number
+from app.modules.chat.inline_code import (
+    code_span_opens_within,
+    escaped_at,
+    is_bare_number,
+    read_inline_code_span,
+)
 from app.modules.chat.markdown_regions import (
     display_math_lines,
     leave_prose_line,
@@ -286,18 +291,6 @@ def _plain_chain(body: str) -> str | None:
     return join_rows(rows, "$", punct)
 
 
-def _read_code_end(text: str, index: int) -> int | None:
-    length = 0
-    while index + length < len(text) and text[index + length] == "`":
-        length += 1
-    if length == 0:
-        return None
-    close = text.find("`" * length, index + length)
-    if close < 0 or close == index + length or "\n" in text[index + length : close]:
-        return None
-    return close + length
-
-
 def _read_math_span(text: str, index: int) -> tuple[str, str, int] | None:
     if text.startswith("$$", index):
         # ``$$`` pairs as every reader pairs it (``display_dollars``), on its own line here.
@@ -343,7 +336,7 @@ def _layout_inline(body: str) -> str:
             index = end
             continue
         if body[index] == "`":
-            code_end = _read_code_end(body, index)
+            code_end = read_inline_code_span(body, index)
             if code_end is None:
                 buf.append(body[index])
                 index += 1
@@ -446,7 +439,7 @@ def _find_paren_closer(text: str, start: int) -> int | None:
     length = len(text)
     while index < length:
         if text[index] == "`":
-            code_end = _read_code_end(text, index)
+            code_end = read_inline_code_span(text, index)
             if code_end is not None:
                 index = code_end
                 continue
@@ -469,7 +462,7 @@ def _fold_closed_paren_math(text: str) -> str:
     length = len(text)
     while index < length:
         if text[index] == "`":
-            code_end = _read_code_end(text, index)
+            code_end = read_inline_code_span(text, index)
             if code_end is not None:
                 out.append(text[index:code_end])
                 index = code_end

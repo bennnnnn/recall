@@ -73,7 +73,7 @@ function makeStyles(theme: Theme) {
       alignItems: "center",
       alignSelf: "stretch",
       gap: Space.sm,
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingHorizontal: Space.sm,
       paddingVertical: Space.sm,
       marginVertical: Space.xs,

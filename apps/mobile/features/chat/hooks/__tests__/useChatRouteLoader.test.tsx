@@ -154,7 +154,7 @@ describe("useChatRouteLoader", () => {
       render(<Probe />);
     });
     await waitFor(() => {
-      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
     });
     expect(api.getChat).not.toHaveBeenCalled();
   });
@@ -179,7 +179,7 @@ describe("useChatRouteLoader", () => {
       expect(setChatId).toHaveBeenCalledWith("chat-1");
     });
     expect(api.getChat).not.toHaveBeenCalled();
-    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
   });
 
   it("loads chat metadata and messages together for the route", async () => {
@@ -188,8 +188,8 @@ describe("useChatRouteLoader", () => {
     });
 
     await waitFor(() => {
-      expect(api.getChat).toHaveBeenCalledWith("token", "chat-1");
-      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40 });
+      expect(api.getChat).toHaveBeenCalledWith("token", "chat-1", { signal: expect.any(AbortSignal) });
+      expect(api.listMessages).toHaveBeenCalledWith("token", "chat-1", { limit: 40, signal: expect.any(AbortSignal) });
       expect(setChatId).toHaveBeenCalledWith("chat-1");
     });
   });
@@ -447,6 +447,19 @@ describe("chat history navigation races", () => {
     });
     expect(visibleMessages).toEqual([other]);
     expect(routeState.hasMoreOlder).toBe(false);
+  });
+
+  // Network audit 2026-12-05: switching through chats left each one's page read running.
+  it("stops the read of a chat switched past before its page landed", async () => {
+    const page = deferred<{ messages: Message[]; has_more: boolean }>();
+    (api.listMessages as jest.Mock).mockReturnValueOnce(page.promise);
+    const view = await render(<RouteProbe routeId="chat-a" />);
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledTimes(1));
+    const signal = (api.listMessages as jest.Mock).mock.calls[0][2].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await view.rerender(<RouteProbe routeId="chat-b" />);
+    expect(signal.aborted).toBe(true);
+    await act(async () => { page.resolve({ messages: [], has_more: false }); });
   });
 
   it("rejects a retained pagination callback from a previous route", async () => {
@@ -940,7 +953,7 @@ describe("opening a chat", () => {
     (getCachedChat as jest.Mock).mockImplementation((id: string) =>
       listedChat(id, id === "chat-a" ? "2026-01-02T00:00:00Z" : undefined));
     await view.rerender(<RouteProbe routeId="chat-a" />);
-    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 }));
+    await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) }));
   });
 
   it("reads the chat again after the app was in the background", async () => {
@@ -951,7 +964,7 @@ describe("opening a chat", () => {
     // Painted from memory at once, and read again.
     expect(visibleMessages).toEqual([hello, answer]);
     expect(routeState.historyPending).toBe(false);
-    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 });
+    expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) });
     expect(readCachedChatMessages).not.toHaveBeenCalled();
   });
 
@@ -979,7 +992,7 @@ describe("opening a chat", () => {
       (api.listMessages as jest.Mock).mockClear();
       await view.rerender(<RouteProbe routeId="chat-a" />);
       await act(async () => { for (const handler of [...appStateHandlers]) handler("active"); });
-      await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40 }));
+      await waitFor(() => expect(api.listMessages).toHaveBeenCalledWith("token", "chat-a", { limit: 40, signal: expect.any(AbortSignal) }));
     } finally {
       subscribe.mockRestore();
     }

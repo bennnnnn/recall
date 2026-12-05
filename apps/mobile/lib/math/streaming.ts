@@ -1,4 +1,5 @@
 import { displayDollarsMayOpen } from "@/lib/markdown/displayDollars";
+import { codeSpanMayStillClose, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { readInlineMathSpan } from "@/lib/markdown/inlineMath";
 import { revealCurrencyDollars } from "@/lib/markdown/preprocessMathInline";
 import { readGroup } from "@/lib/math/latexGroups";
@@ -78,11 +79,15 @@ export function prepareStreamingMathText(text: string): { text: string; pending:
       if (tier) { out += tier[0]; i += tier[0].length; continue; }
     }
     if (text[i] === "`") {
-      let openerEnd = i + 1;
-      while (text[openerEnd] === "`") openerEnd += 1;
-      const ticks = text.slice(i, openerEnd);
-      const end = text.indexOf(ticks, openerEnd);
-      const next = end < 0 ? text.length : end + ticks.length;
+      // A code span is copied as written; a run whose closer has not streamed in yet holds
+      // the rest of the tail as typed, so nothing after it is read as maths. A run that can
+      // no longer close (escaped, or its paragraph has ended) is literal ticks.
+      let next = readInlineCodeSpan(text, i);
+      if (next == null) {
+        next = i + 1;
+        while (text[next] === "`") next += 1;
+        if (codeSpanMayStillClose(text, i)) next = text.length;
+      }
       out += text.slice(i, next);
       i = next;
       continue;

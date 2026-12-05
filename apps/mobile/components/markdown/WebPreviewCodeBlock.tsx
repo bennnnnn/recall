@@ -117,8 +117,8 @@ function makeStyles(t: Theme) {
       gap: Space.xxs,
     },
     iconBtn: {
-      width: 44,
-      height: 44,
+      width: Space.minTouch,
+      height: Space.minTouch,
       borderRadius: Radius.xs,
       alignItems: "center",
       justifyContent: "center",

@@ -1,5 +1,5 @@
 import fixture from "@/../../docs/fixtures/script_glyphs.json";
-import { normalizeUnicodeScripts, scriptGlyphBase, toSuperscript } from "@/lib/unicodeSupSub";
+import { digitScript, normalizeUnicodeScripts, scriptGlyphBase, toSuperscript } from "@/lib/unicodeSupSub";
 
 describe("toSuperscript", () => {
   it("maps digits and common letters to Unicode superscripts", () => {
@@ -86,5 +86,21 @@ describe("the server's script table", () => {
     expect(normalizeUnicodeScripts("2ˣ⁺¹")).toBe("2^{x+1}");
     expect(normalizeUnicodeScripts("x\u{107A5}")).toBe("x^q");
     expect(normalizeUnicodeScripts("∫₀¹")).toBe("∫_0^1");
+  });
+});
+
+describe("digitScript", () => {
+  it("writes a signed whole number in script glyphs, a minus sign as the hyphen's", () => {
+    expect(digitScript("1", "sub")).toBe("₁");
+    expect(digitScript("2", "sup")).toBe("²");
+    expect(digitScript("-19", "sup")).toBe("⁻¹⁹");
+    expect(digitScript("−19", "sup")).toBe("⁻¹⁹");
+    expect(digitScript("+3", "sub")).toBe("₊₃");
+  });
+
+  it("leaves anything but a whole number to the caller", () => {
+    expect(digitScript("max", "sub")).toBeNull();
+    expect(digitScript("1.5", "sup")).toBeNull();
+    expect(digitScript("", "sup")).toBeNull();
   });
 });

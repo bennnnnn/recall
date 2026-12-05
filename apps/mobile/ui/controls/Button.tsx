@@ -27,6 +27,11 @@ type Variant = "primary" | "secondary" | "outline" | "ghost" | "destructive" | "
 /** sm 36 (inline actions), md 44 (default), lg 52 (a screen's main action). */
 type Size = "sm" | "md" | "lg";
 
+/** The small pill's drawn height; a hitSlop takes its target to `Space.minTouch`. */
+const SMALL_HEIGHT = Space.xl + Space.xxs;
+/** Above and below a small pill (ghost is 44 already), so its target is 44 pt like the others. */
+const SMALL_SLOP = (Space.minTouch - SMALL_HEIGHT) / 2;
+
 type Props = {
   title: string;
   onPress: () => void;
@@ -63,24 +68,7 @@ export function Button({
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
   const blocked = disabled || loading;
-  const ink =
-    variant === "primary" || variant === "destructive"
-      ? theme.onPrimary
-      : variant === "media"
-        ? theme.mediaScrim
-        : variant === "bubble"
-          ? theme.text
-          : variant === "ghost"
-            ? theme.primary
-            : theme.textSecondary;
-  const spinner =
-    variant === "primary" || variant === "destructive"
-      ? theme.onPrimary
-      : variant === "media"
-        ? theme.mediaScrim
-        : variant === "bubble"
-          ? theme.text
-          : theme.primary;
+  const { ink, spinner } = variantInks(variant, theme);
 
   return (
     <Pressable
@@ -110,6 +98,7 @@ export function Button({
         style,
       ]}
       onPress={onPress}
+      hitSlop={size === "sm" && variant !== "ghost" ? { top: SMALL_SLOP, bottom: SMALL_SLOP } : undefined}
       disabled={blocked}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? (loading && loadingLabel ? loadingLabel : title)}
@@ -150,6 +139,14 @@ export function Button({
   );
 }
 
+/** The icon's ink and the spinner's for a variant (the label's comes from its style). */
+function variantInks(variant: Variant, theme: Theme): { ink: string; spinner: string } {
+  if (variant === "primary" || variant === "destructive") return { ink: theme.onPrimary, spinner: theme.onPrimary };
+  if (variant === "media") return { ink: theme.mediaScrim, spinner: theme.mediaScrim };
+  if (variant === "bubble") return { ink: theme.text, spinner: theme.text };
+  return { ink: variant === "ghost" ? theme.primary : theme.textSecondary, spinner: theme.primary };
+}
+
 function makeStyles(theme: Theme) {
   return StyleSheet.create({
     base: {
@@ -163,7 +160,7 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
     },
     small: {
-      minHeight: Space.xl + Space.xxs,
+      minHeight: SMALL_HEIGHT,
       paddingHorizontal: Space.md,
       paddingVertical: Space.xs,
     },
@@ -181,7 +178,7 @@ function makeStyles(theme: Theme) {
     },
     ghost: {
       backgroundColor: "transparent",
-      minHeight: 44,
+      minHeight: Space.minTouch,
       paddingVertical: Space.xs,
     },
     destructive: {

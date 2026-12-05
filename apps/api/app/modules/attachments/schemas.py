@@ -37,6 +37,26 @@ class LibraryStorageOut(BaseModel):
     limit_bytes: int
 
 
+# The most files one status read names: a chat page shows far fewer.
+STATUS_IDS_MAX = 50
+
+
+class AttachmentStatusOut(BaseModel):
+    """Whether a file is read for chat (its text indexed), with no download link."""
+
+    id: UUID
+    indexed: bool
+    created_at: datetime
+    # The name it was uploaded with; the stored message only links the file.
+    original_filename: str | None = None
+
+
+class AttachmentStatusesOut(BaseModel):
+    """The statuses of the files asked for that the user still has; a gone file is left out."""
+
+    statuses: list[AttachmentStatusOut]
+
+
 class AttachmentOut(BaseModel):
     id: UUID
     content_type: str

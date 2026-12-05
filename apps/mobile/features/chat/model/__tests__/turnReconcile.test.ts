@@ -117,7 +117,8 @@ describe("pollDroppedTurn", () => {
     await pollDroppedTurn({
       fetchPage, known, stillWaiting: () => true, polls: 3, wait, random: () => draws.shift() ?? 0,
     });
-    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([1_500, 2_500, 2_000]);
+    // The one schedule, 2 s growing by half (`duplicateTurnPollMs`), each spread.
+    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([1_500, 3_750, 4_500]);
   });
 
   it("waits as long as a refused poll's Retry-After asks, spread up to a quarter past it", async () => {
@@ -126,10 +127,11 @@ describe("pollDroppedTurn", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(before);
     await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, polls: 3, wait, random: () => 1 });
-    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([DROPPED_TURN_POLL_MS * 1.25, 6_250, DROPPED_TURN_POLL_MS * 1.25]);
+    // The refused poll is not one of the three: the schedule goes on from where it was.
+    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([DROPPED_TURN_POLL_MS * 1.25, 6_250, 3_000 * 1.25, 4_500 * 1.25]);
   });
 
-  it("polls a server answering 503 Retry-After: 5 for 30 s five times, not fourteen", async () => {
+  it("polls a server answering 503 Retry-After: 5 for 30 s as often as it asks, not fourteen times", async () => {
     let clock = 0;
     const polledAt: number[] = [];
     const fetchPage = jest.fn(async () => {
@@ -142,6 +144,22 @@ describe("pollDroppedTurn", () => {
       wait: async (ms) => { clock += ms; },
     });
     expect(polledAt.filter((at) => at < 30_000)).toHaveLength(5);
+    // The refused polls were not the turn's: all six still follow it once the server answers.
+    expect(polledAt.filter((at) => at >= 30_000)).toHaveLength(DROPPED_TURN_POLLS);
+  });
+
+  // Review of the network audit: the six polls ran out during a minute of 503s.
+  it("still finds a turn saved after a minute of 503s", async () => {
+    let clock = 0;
+    const fetchPage = jest.fn(async () => {
+      if (clock < 60_000) throw new ApiRequestError(503, "", 5_000);
+      return [...before, msg(id(3), "user"), msg(id(4), "assistant")];
+    });
+    const result = await pollDroppedTurn({
+      fetchPage, known, stillWaiting: () => true, random: () => 0.5,
+      wait: async (ms) => { clock += ms; },
+    });
+    expect(result?.state).toBe("answered");
   });
 
   it("is unknown when no reload worked, and honours a shorter poll count", async () => {
@@ -193,5 +211,17 @@ describe("following a turn the server reported as a duplicate", () => {
       fetchPage, known, stillWaiting: () => true, polls: 4, pollMs: duplicateTurnPollMs, wait, random: () => 0.5,
     });
     expect(wait.mock.calls.map(([ms]) => ms)).toEqual([0, 1, 2, 3].map(duplicateTurnPollMs));
+  });
+});
+
+describe("the dropped socket's follow", () => {
+  it("polls six times on the backoff schedule, over a longer wait than fifteen polls 2 s apart", async () => {
+    const wait = jest.fn(async (_ms: number) => {});
+    const fetchPage = jest.fn().mockResolvedValue([]);
+    await pollDroppedTurn({ fetchPage, known: new Set(), stillWaiting: () => true, wait, random: () => 0.5 });
+    const waits = wait.mock.calls.map(([ms]) => ms as number);
+    expect(waits).toEqual([0, 1, 2, 3, 4, 5].map(duplicateTurnPollMs));
+    expect(fetchPage).toHaveBeenCalledTimes(DROPPED_TURN_POLLS);
+    expect(waits.reduce((sum, ms) => sum + ms, 0)).toBeGreaterThan(15 * DROPPED_TURN_POLL_MS);
   });
 });

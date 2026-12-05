@@ -339,10 +339,12 @@ function serverBody(method: string, path: string, body?: string): unknown {
   if (p === "/attachments") return { items: [], next_cursor: null };
   if (p === "/attachments/storage") return { used_bytes: 0, limit_bytes: 400 * 1024 ** 2 };
   if (p === "/auth/sessions") return { sessions: [] };
-  if (/^\/attachments\/[^/]+\/url$/.test(p)) {
+  if (p === "/attachments/status") {
+    const ids = new URLSearchParams(path.split("?")[1] ?? "").getAll("ids");
     return {
-      id: p.split("/")[2], content_type: "text/plain", size_bytes: 100, url: "x", indexed: true,
-      original_filename: "notes.txt", created_at: "2026-01-01T00:00:00Z",
+      statuses: ids.map((id) => ({
+        id, indexed: true, original_filename: "notes.txt", created_at: "2026-01-01T00:00:00Z",
+      })),
     };
   }
   return {};
@@ -709,9 +711,10 @@ const CEILINGS: Record<string, number> = {
   // a free account's first open of the day offers the plans: its paywall_viewed. No /models:
   // the Models screen reads it.
   "cold start after sign-in": 7,
-  // The newest page, each file's status (three). Reading a chat opens no socket: a send does
-  // (2026-11-08 feature test: a socket per chat opened or switched to, 49 in 48 turns).
-  "open chat 1": 4,
+  // The newest page and its three files' statuses in one read (network audit 2026-12-05: one
+  // read a file, each presigning a link the phone threw away). Reading a chat opens no socket: a
+  // send does (2026-11-08 feature test: a socket per chat opened or switched to, 49 in 48 turns).
+  "open chat 1": 2,
   "open chat 2": 1,
   // The page this run kept is shown without a read.
   "open chat 1 again within 20 s": 0,
@@ -921,6 +924,15 @@ it("keeps every step of an everyday session within its requests", async () => {
   // The model catalog is read where it shows, the Models screen, and nowhere else (network audit
   // 2026-12-05: every launch and return read it).
   expect(steps.filter((s) => s.requests.some((r) => r.startsWith("GET /models"))).map((s) => s.title)).toEqual(["open models"]);
+  // A relaunch revalidates the lists the last run read, whose ETags it kept on disk: an unchanged
+  // list is a 304, not the whole body again (network audit 2026-12-05).
+  const relaunchLists = steps.find((s) => s.title === "cold start again")?.requests
+    .filter((r) => /^GET \/(todos\/page|chats\?)/.test(r));
+  expect(relaunchLists).toHaveLength(2);
+  expect(relaunchLists?.every((r) => r.endsWith(" (304)"))).toBe(true);
+  expect(steps.find((s) => s.title === "open chat 1 after the relaunch")?.requests).toEqual([
+    `GET /chats/${uuid(1, 1)}/messages?limit=40 (304)`,
+  ]);
   expect(steps.find((s) => s.title === "open security again")?.requests).toEqual(["GET /auth/sessions (304)"]);
 });
 
@@ -948,9 +960,9 @@ const TYPICAL_CEILINGS: Record<string, number> = {
   // 304 when nothing changed. A chat started on another device showed only after a pull
   // (pre-launch review 2026-11-27); an open within the window reads nothing.
   "open the drawer again": 1,
-  // The old chat's page and its three files' statuses (this server's pages carry files);
-  // reading it opens no socket.
-  "open an old chat": 4,
+  // The old chat's page and its three files' statuses, in one read (this server's pages carry
+  // files); reading it opens no socket.
+  "open an old chat": 2,
   // The drawer opened past its stale window (a 304), and To-do read on the visit, its list past
   // the window (a 304); nothing while it sits there.
   "go to To-do and stay 3 minutes": 2,
@@ -1190,7 +1202,7 @@ function expectWithin(ceilings: Record<string, number>): void {
  */
 const OUTAGE_CEILINGS: Record<string, number> = {
   "cold start after sign-in": 8,
-  "open chat 1": 4,
+  "open chat 1": 2,
   // Reading the chat opened no socket, and nothing connects until the user types.
   "a deploy with the chat open, down 30 s, then a minute": 0,
   // A draft's first character opens the socket, once; the next waits out its backoff. Refused,
@@ -1202,10 +1214,12 @@ const OUTAGE_CEILINGS: Record<string, number> = {
   "send in chat 1": 3,
   // The reply's socket closes mid-stream. The phone reads the chat's newest rows until the
   // reply is saved, waiting as long as each 503's Retry-After (5 s) asks: at 1.5 to 2.5 s, then 5
-  // to 6.25 s apart, so five or six (at 2 s apart it was fourteen). The first 503 asks for a
+  // to 6.25 s apart, so five (at 2 s apart it was fourteen). A refused poll is not one of
+  // the six dropped-socket polls on the `duplicateTurnPollMs` schedule (network audit
+  // 2026-12-05). The first 503 asks for a
   // connection check (the API, then Google), which shows the banner; its loop checks again at
   // 1.5 s, 3 s, 6 s and 12 s (five checks, ten requests; before, no check and no banner).
-  "a deploy mid-reply, 503 Retry-After 5 for 30 s": 16,
+  "a deploy mid-reply, 503 Retry-After 5 for 30 s": 15,
   // Back: the next read finds the saved reply, then the full page. The first of them clears the
   // banner (the loop's check, 20 s later, did) and asks for no second read of the page (a 304
   // before): one landed since the outage.

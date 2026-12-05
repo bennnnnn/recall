@@ -37,10 +37,10 @@ const SERVER_REPLY_ID = "0190a000-0000-7000-8000-000000000002";
 /** The longest one reload waits: the poll spread by its 25% jitter (`droppedTurnWaitMs`). */
 const DROPPED_TURN_MAX_WAIT_MS = DROPPED_TURN_POLL_MS * 1.25;
 
-/** Let a dropped turn's reloads run out (each waits at most DROPPED_TURN_MAX_WAIT_MS). */
+/** Let a dropped turn's reloads run out (each waits at most its schedule's wait, spread 25%). */
 async function waitOutReconcile(polls = DROPPED_TURN_POLLS) {
   for (let poll = 0; poll < polls; poll += 1) {
-    await act(async () => { await jest.advanceTimersByTimeAsync(DROPPED_TURN_MAX_WAIT_MS); });
+    await act(async () => { await jest.advanceTimersByTimeAsync(duplicateTurnPollMs(poll) * 1.25); });
   }
 }
 

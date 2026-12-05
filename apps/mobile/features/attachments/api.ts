@@ -39,6 +39,14 @@ function stampLibraryChange<T>(write: Promise<T>): Promise<T> {
  */
 export type UploadPurpose = "chat" | "paste" | "avatar" | "reference";
 
+/** A file's indexing status, as the status read gives it. */
+export type AttachmentIndexRow = {
+  id: string;
+  indexed?: boolean;
+  created_at: string;
+  original_filename?: string | null;
+};
+
 export const attachmentsApi = {
   presignAttachment: (
     token: string,
@@ -63,16 +71,12 @@ export const attachmentsApi = {
     stampLibraryChange(request<void>(apiPath`/attachments/${attachmentId}/confirm`, token, {
       method: "POST",
     })),
-  getAttachmentUrl: (token: string, attachmentId: string) =>
-    request<{
-      id: string;
-      content_type: string;
-      size_bytes: number;
-      download_url: string;
-      created_at: string;
-      indexed?: boolean;
-      original_filename?: string | null;
-    }>(apiPath`/attachments/${attachmentId}/url`, token),
+  /**
+   * Whether each file is indexed for chat, many in one request and with no download link
+   * (`attachmentStatusBatch.ts`). A file the account no longer has is left out.
+   */
+  getAttachmentStatuses: (token: string, attachmentIds: readonly string[]) =>
+    request<{ statuses: AttachmentIndexRow[] }>(withQuery("/attachments/status", { ids: attachmentIds }), token),
   listAttachments: (
     token: string,
     params: {

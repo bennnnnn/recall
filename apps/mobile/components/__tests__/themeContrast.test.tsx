@@ -103,7 +103,7 @@ describe("semantic text contrast", () => {
     expect(contrastRatio(theme.danger, theme.dangerLight)).toBeGreaterThanOrEqual(AA);
   });
 
-  it("textDisabled may sit below AA (placeholders / decoration only)", () => {
+  it("textDisabled may sit below AA (disabled labels / decoration only; placeholders use `placeholder`)", () => {
     expect(contrastRatio(lightTheme.textDisabled, lightTheme.surfaceAlt)).toBeLessThan(AA);
     expect(contrastRatio(darkTheme.textDisabled, darkTheme.surfaceAlt)).toBeLessThan(AA);
   });
