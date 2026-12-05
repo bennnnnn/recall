@@ -1239,7 +1239,8 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (it was refused), else the chat is read again when that turn is over. A chat reopened within
   20 s of this phone keeping its page is not read again, unless the app went to the background
   since or the drawer's last read of the chat list (its first open, an open past its 20 s stale
-  window or after this phone changed a chat, a return from the background, or a pull) shows
+  window or after this phone changed a chat, a return from the background while the chat screen
+  is in view, or a pull) shows
   the chat changed; rows the server's page left unchanged are not redrawn.
 - ✅ **Chat screen** — single-purpose composer, top-right `＋` (new) and `⋯` (Share / Rename /
   Pin / Delete).

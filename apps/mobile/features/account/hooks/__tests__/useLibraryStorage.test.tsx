@@ -1,22 +1,31 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useLibraryStorage } from "@/features/account/hooks/useLibraryStorage";
+import { noteLibraryChanged } from "@/features/attachments/api";
+import { emitAppEvent } from "@/lib/appEvents";
 
 let mockAccount: string | null = "u1";
 let mockToken = "tok-1";
 let mockPlan = "free";
 const mockGetStorage = jest.fn();
 
+// The screen's focus: on mount and whenever its callback changes, and again when a test
+// comes back to it from a sub-page (`refocus`).
+let mockFocus: (() => void) | null = null;
 jest.mock("expo-router", () => ({
-  useFocusEffect: (effect: () => void | (() => void)) =>
-    (jest.requireActual("react") as typeof import("react")).useEffect(effect, [effect]),
+  useFocusEffect: (effect: () => void) => {
+    mockFocus = effect;
+    (jest.requireActual("react") as typeof import("react")).useEffect(effect, [effect]);
+  },
 }));
+const refocus = async () => { await act(async () => { mockFocus?.(); }); };
 jest.mock("@/contexts/accountSession", () => {
   const getToken = () => mockToken;
   return { useAccountSession: () => ({ account: mockAccount, getToken }) };
 });
 jest.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { plan: mockPlan } }) }));
 jest.mock("@/features/attachments/api", () => ({
+  ...jest.requireActual("@/features/attachments/model/libraryChanges"),
   attachmentsApi: { getLibraryStorage: (token: string) => mockGetStorage(token) },
 }));
 jest.mock("@/lib/network/useReconnectRefresh", () => ({ useReconnectRefresh: () => undefined }));
@@ -91,4 +100,41 @@ it("keeps the new plan's answer when the old read lands after it", async () => {
   await act(async () => proRead.resolve({ used_bytes: 120 * MB, limit_bytes: 4096 * MB }));
   await act(async () => freeRead.resolve({ used_bytes: 120 * MB, limit_bytes: 400 * MB }));
   expect(result.current).toEqual({ usedBytes: 120 * MB, limitBytes: 4096 * MB });
+});
+
+describe("coming back to Settings", () => {
+  const later = (ms: number) => jest.spyOn(Date, "now").mockReturnValue(Date.now() + ms);
+  afterEach(() => jest.restoreAllMocks());
+
+  it("reads nothing again within the context window", async () => {
+    mockGetStorage.mockResolvedValue({ used_bytes: 0, limit_bytes: 400 * MB });
+    await renderHook(() => useLibraryStorage());
+    await act(async () => {});
+    await refocus();
+    await refocus();
+    expect(mockGetStorage).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads again once the copy is past the window", async () => {
+    mockGetStorage.mockResolvedValue({ used_bytes: 0, limit_bytes: 400 * MB });
+    await renderHook(() => useLibraryStorage());
+    await act(async () => {});
+    later(21_000);
+    await refocus();
+    expect(mockGetStorage).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["a file uploaded or deleted", () => noteLibraryChanged()],
+    ["a picture saved into a chat", () => emitAppEvent("attachmentAdded", { chatId: "c1" })],
+  ])("reads again at once after %s", async (_case, change) => {
+    mockGetStorage.mockResolvedValue({ used_bytes: 0, limit_bytes: 400 * MB });
+    await renderHook(() => useLibraryStorage());
+    await act(async () => {});
+    later(1);
+    change();
+    later(2);
+    await refocus();
+    expect(mockGetStorage).toHaveBeenCalledTimes(2);
+  });
 });

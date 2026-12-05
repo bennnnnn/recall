@@ -254,7 +254,7 @@ describe("useNetworkStatus launch probe", () => {
     expect(probe).toHaveBeenCalledTimes(3);
   });
 
-  it("lets a probe already running answer for a return to the app", async () => {
+  it("sends no probe for a return while the status is online", async () => {
     let answer!: (status: "online") => void;
     probe.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
     await render(<Probe />);
@@ -273,8 +273,10 @@ describe("useNetworkStatus launch probe", () => {
     expect(probe).toHaveBeenCalledTimes(1);
 
     await act(async () => { answer("online"); await flush(); });
+    // The return's own reads find an outage that began in the background (a failure asks
+    // for a check); only a degraded status probes on a return.
     await leaveAndReturn();
-    expect(probe).toHaveBeenCalledTimes(2);
+    expect(probe).toHaveBeenCalledTimes(1);
   });
 
   it("does not probe for an iOS inactive blip, which never left the screen", async () => {
@@ -544,6 +546,23 @@ describe("useNetworkStatus failed requests", () => {
     expect(probe).toHaveBeenCalledTimes(3);
   });
 
+  // Review of the network audit: a return no longer probes when online, so the API gone down
+  // while the app was away is found by the return's first failed read, quiet minute or not.
+  it("checks the first failure after a return, inside the minute a check held off", async () => {
+    await launch();
+    await fail();
+    await elapse(1_500);
+    expect(probe).toHaveBeenCalledTimes(2);
+    await setAppState("background");
+    await elapse(20_000);
+    await setAppState("active");
+    probe.mockResolvedValue("api_unreachable");
+    await fail();
+    await elapse(1_500);
+    expect(probe).toHaveBeenCalledTimes(3);
+    expect(status).toBe("api_unreachable");
+  });
+
   it("checks at once for the next outage after the banner clears", async () => {
     await launch();
     probe.mockResolvedValue("api_unreachable");
@@ -573,10 +592,10 @@ describe("useNetworkStatus failed requests", () => {
     expect(probe).toHaveBeenCalledTimes(1);
 
     await setAppState("active");
-    expect(probe).toHaveBeenCalledTimes(2); // the return's own check
+    expect(probe).toHaveBeenCalledTimes(1); // online: the return checks nothing by itself
     await fail();
     await elapse(1_500);
-    expect(probe).toHaveBeenCalledTimes(3);
+    expect(probe).toHaveBeenCalledTimes(2);
   });
 
   it("starts nothing for a launch in the background until the app comes forward", async () => {
@@ -590,7 +609,7 @@ describe("useNetworkStatus failed requests", () => {
     await setAppState("active");
     await fail();
     await elapse(1_500);
-    expect(probe).toHaveBeenCalledTimes(launched + 2); // the return's check, then the failure's
+    expect(probe).toHaveBeenCalledTimes(launched + 1); // the failure's; online, the return checks nothing
   });
 });
 

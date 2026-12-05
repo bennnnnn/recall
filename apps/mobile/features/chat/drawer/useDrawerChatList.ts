@@ -1,4 +1,5 @@
 import { useAccountSession } from "@/contexts/accountSession";
+import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 import {
@@ -254,8 +255,11 @@ type RereadDeps = {
  * When the drawer reads its list again, besides its own edits: its first open (with the
  * spinner), a later open once this phone changed a chat since the last read (a turn it
  * finished, a title, a pin or archive: `noteChatListChanged`) or once the rows are past their
- * stale window (`CHAT_LIST_STALE_MS`), each return from the background
- * once the rows are stale (another device may have started or renamed a chat), and the API back
+ * stale window (`CHAT_LIST_STALE_MS`), a return from the background once the rows are stale
+ * (another device may have started or renamed a chat) while the chat screen is in view (Home
+ * shows the last chat; an open chat's header its title and flags, `useListedChat`), the chat
+ * screen coming back over a screen that covered it after a return that skipped that read, and
+ * the API back
  * after an outage while it is open. A read behind the rows warns of nothing when it fails, as
  * the closed drawer's warm-up: the user did not ask for it, and the rows stay. Returns whether
  * the drawer is open, as a ref.
@@ -270,10 +274,24 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
       if (getChatListFetchedAt() === readAt) failedAt.current = Date.now();
     });
   }, [load]);
-  // Past FOREGROUND_STALE_MS.chatList; Home's last chat reads this list too.
+  const openRef = useLatestRef(isDrawerOpen);
+  // A return past FOREGROUND_STALE_MS.chatList reads the list only while the chat screen, which
+  // shows it, is in view: not under To-do, Settings, Memory or Library. The chat screen coming
+  // back reads it then, if nothing has since the return.
+  const inView = useRef(true);
+  const skipped = useRef<{ readAt: number | undefined } | null>(null);
   const rereadStale = useCallback(() => {
-    if (!isChatListFresh()) readBehind(false);
-  }, [readBehind]);
+    if (isChatListFresh()) return;
+    if (openRef.current || inView.current) readBehind(false);
+    else skipped.current = { readAt: getChatListFetchedAt() };
+  }, [readBehind, openRef]);
+  useFocusEffect(useCallback(() => {
+    inView.current = true;
+    const skip = skipped.current;
+    skipped.current = null;
+    if (skip && getChatListFetchedAt() === skip.readAt) readBehind(false);
+    return () => { inView.current = false; };
+  }, [readBehind]));
   useEffect(() => {
     hydrateFromCache();
     // A list dropped since (an unarchive in Settings) is read again: it was never fetched.
@@ -291,7 +309,6 @@ function useListRereads({ isDrawerOpen, account, load, hydrateFromCache, hasLoad
   }, [isDrawerOpen, account, load, readBehind, hydrateFromCache, hasLoadedOnceRef]);
   useOnForeground(rereadStale, Boolean(account));
   // The API back after an outage: the open drawer's chats, read as opening it reads them.
-  const openRef = useLatestRef(isDrawerOpen);
   useReconnectRefresh(() => void load(), { onScreen: () => openRef.current, readAt: getChatListFetchedAt });
   return openRef;
 }

@@ -351,12 +351,12 @@ function serverBody(method: string, path: string, body?: string): unknown {
 }
 
 /** The reads the server answers with an ETag (`core/etag.py`): the drawer, to-dos, a chat's newest
- * page, memory's pages and the signed-in devices. */
+ * page, memory's pages, the signed-in devices and the account. */
 function revalidated(method: string, path: string): boolean {
   const p = path.split("?")[0];
   return method === "GET" && (
     (p === "/chats" && !/[?&]cursor=/.test(path)) || p === "/todos/page" || p === "/memories/documents" ||
-    p === "/auth/sessions" ||
+    p === "/auth/sessions" || p === "/auth/me" ||
     (/^\/chats\/[^/]+\/messages$/.test(p) && !/[?&](before|after|around)=/.test(path))
   );
 }
@@ -697,6 +697,9 @@ const SCREEN_READS: Record<string, number> = {
   settings: 2,
   // 30 s after Settings' read: the pages opened between it fall within the window.
   preferences: 1,
+  // The live catalog is read where it is shown, on the Models screen's focus (network audit
+  // 2026-12-05: every launch and return past 5 minutes read it for nothing).
+  models: 1,
 };
 
 /** Screens opened a second time, whose read the server answers 304. */
@@ -704,9 +707,10 @@ const REVISITED = ["memory", "security"];
 
 /** The most requests and sockets each step may send. */
 const CEILINGS: Record<string, number> = {
-  // /auth/me, the day's usage (free plan), to-dos, models, the check, the push token, the drawer;
-  // a free account's first open of the day offers the plans: its paywall_viewed.
-  "cold start after sign-in": 8,
+  // /auth/me, the day's usage (free plan), to-dos, the check, the push token, the drawer;
+  // a free account's first open of the day offers the plans: its paywall_viewed. No /models:
+  // the Models screen reads it.
+  "cold start after sign-in": 7,
   // The newest page and its three files' statuses in one read (network audit 2026-12-05: one
   // read a file, each presigning a link the phone threw away). Reading a chat opens no socket: a
   // send does (2026-11-08 feature test: a socket per chat opened or switched to, 49 in 48 turns).
@@ -730,35 +734,37 @@ const CEILINGS: Record<string, number> = {
   ...Object.fromEntries(REVISITED.map((name) => [`open ${name} again`, 1])),
   ...Object.fromEntries(REVISITED.map((name) => [`leave ${name} again`, 0])),
   "a minute in the background": 0,
-  // To-dos, the open chat and the drawer's chats (ETag, 304), the check, and the profile
-  // (/auth/me, older than 30 s: another device may have changed it); no socket until a send.
-  "return after a minute": 5,
-  // And the model list (older than 5 minutes).
-  "return after 10 minutes": 6,
+  // To-dos, the open chat and the chat list its header reads its row from (ETags, 304s), and
+  // the profile (/auth/me, older than 30 s: another device may have changed it; ETag, 304); no
+  // socket until a send. Nothing for what is not on screen (network audit 2026-12-05): no check
+  // while online (a failed read asks for one), no chat list under another screen, no model list.
+  "return after a minute": 4,
+  "return after 10 minutes": 4,
   // iOS goes inactive and back without leaving: nothing is read again.
   "Control Centre and back, 6 minutes on": 0,
   // The zone sent to the server, and the to-dos read again for their new notify_at.
   "the phone's zone changes while the app runs": 2,
   // A return's reads, the zone sent, and the to-dos and the profile read once: after the zone
   // landed, so neither carries the old zone.
-  "return after 10 minutes, in another zone": 7,
+  "return after 10 minutes, in another zone": 5,
   "50 minutes in the foreground": 0,
   // One refresh before the read, then the page.
   "open chat 2 after the token expired": 2,
   // One read per chat passed through.
   "switch chats 3 to 6 quickly": 4,
-  "new chat": 0,
+  // Home (its last chat) comes up after the returns that skipped the drawer's list: read once.
+  "new chat": 1,
   // The chat and its socket: the title follows the reply on that socket (it was read every 2 s
   // until the topic job wrote it, three reads here). Each screen opened since closed the last.
   "send in a new chat": 2,
   "20 s after the new chat's reply": 0,
   // No push registration this time: the last one is under 12 hours old.
-  "cold start again": 6,
+  "cold start again": 5,
   // The page; the files' statuses the first run settled come from disk.
   "open chat 1 after the relaunch": 1,
   // The token has expired: one refresh, which answers with the account (no /auth/me),
-  // then the day's usage, to-dos, models, the check and the drawer.
-  "cold start two hours later": 6,
+  // then the day's usage, to-dos, the check and the drawer.
+  "cold start two hours later": 5,
 };
 
 jest.setTimeout(120_000);
@@ -906,12 +912,18 @@ it("keeps every step of an everyday session within its requests", async () => {
   ]);
   // The profile: each launch, the first Settings page 30 s after the last read, each return;
   // never a token refresh (it answers with the account), a page hop or Control Centre.
-  expect(steps.filter((s) => s.requests.includes("GET /auth/me")).map((s) => s.title)).toEqual([
+  const profileRead = (r: string) => r === "GET /auth/me" || r === "GET /auth/me (304)";
+  expect(steps.filter((s) => s.requests.some(profileRead)).map((s) => s.title)).toEqual([
     "cold start after sign-in", "open settings", "open preferences", "return after a minute",
     "return after 10 minutes", "return after 10 minutes, in another zone", "cold start again",
   ]);
-  expect(steps.flatMap((s) => s.requests).filter((r) => r === "GET /auth/me")).toHaveLength(7);
+  expect(steps.flatMap((s) => s.requests).filter(profileRead)).toHaveLength(7);
+  // The account unchanged since the last read is a 304 (its ETag).
+  expect(steps.find((s) => s.title === "return after a minute")?.requests).toContain("GET /auth/me (304)");
   expect(steps.find((s) => s.title === "open memory again")?.requests).toEqual(["GET /memories/documents (304)"]);
+  // The model catalog is read where it shows, the Models screen, and nowhere else (network audit
+  // 2026-12-05: every launch and return read it).
+  expect(steps.filter((s) => s.requests.some((r) => r.startsWith("GET /models"))).map((s) => s.title)).toEqual(["open models"]);
   // A relaunch revalidates the lists the last run read, whose ETags it kept on disk: an unchanged
   // list is a 304, not the whole body again (network audit 2026-12-05).
   const relaunchLists = steps.find((s) => s.title === "cold start again")?.requests
@@ -934,7 +946,8 @@ it("keeps every step of an everyday session within its requests", async () => {
  * the conversation's one socket opens with its first message and closes a minute after its last.
  */
 const TYPICAL_CEILINGS: Record<string, number> = {
-  "open the app": 9,
+  // No /models: the Models screen reads it.
+  "open the app": 7,
   // The chat (made as its first message is typed) and the turn's socket; the title comes on it.
   "a first message in a new chat": 2,
   // Within a minute of the last reply: the conversation's socket, kept for it.
@@ -1433,7 +1446,9 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
   await app.show(null);
   await settle(15_000);
   step("the to-do list left as the API came back");
-  expect(listReads(steps[steps.length - 1].requests)).toEqual([]);
+  // The chat under it reads only the chat list the return skipped under To-do (its header shows
+  // the open chat's row), once: nothing else the outage called off.
+  expect(listReads(steps[steps.length - 1].requests)).toEqual([expect.stringMatching(/^GET \/chats\?/)]);
 
   // The connection lost again during the wait (a move to another network finds the API down):
   // nothing is read; once the API is back, the list on screen is read once.
@@ -1456,7 +1471,7 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
   expect(listReads(steps[steps.length - 1].requests)).toEqual([expect.stringMatching(/^GET \/todos\/page\b/)]);
 
   // The outage ends while the app is in the background: nothing is read then, and the return
-  // reads what any return does (to-dos, the models, the open chat, the check, the socket): the
+  // reads what any return does (to-dos, the open chat, the profile) and the check: the
   // chat once, the read the API's return asks for falling within its stale window.
   await RECOVERY_CASES[0].show(app);
   await returnIntoOutage();
@@ -1471,7 +1486,10 @@ it("reads the list on screen again once, 0 to 10 s after an outage ends, and not
   step("the return after it");
   const back = steps[steps.length - 1].requests;
   expect(back.filter((r) => r.startsWith(CHAT_1_PAGE))).toHaveLength(1);
-  expect(back.length).toBeLessThanOrEqual(CEILINGS["return after 10 minutes"]);
+  // A return with the outage still showing checks the connection too, which an online return
+  // leaves to its own reads.
+  expect(back.filter((r) => r.startsWith("GET /health"))).toHaveLength(1);
+  expect(back.length).toBeLessThanOrEqual(CEILINGS["return after 10 minutes"] + 1);
 });
 
 it("reads a list on screen as the API came back once: its own read is the reconnect's", async () => {
@@ -1508,7 +1526,11 @@ it("reads a list on screen as the API came back once: its own read is the reconn
   if (process.env.CENSUS) console.log(steps.map((s) => `${s.title}\n  ${s.requests.join("\n  ")}`).join("\n"));
   // Once: on opening it, or, for a list the screen shows as it holds it, once the API is back.
   // Before, a list read on opening was read again 0 to 10 s after the loop's check, 26.5 s later.
-  expect(reads).toEqual(reads.map(({ title }) => ({ title, reads: [expect.any(String)] })));
+  // The drawer's list is read as the chat comes back over Settings (the return skipped it there),
+  // and again by the drawer opened 20 s later, past its stale window.
+  expect(reads).toEqual(reads.map(({ title }) => ({
+    title, reads: title === "the drawer open over the chat" ? [expect.any(String), expect.any(String)] : [expect.any(String)],
+  })));
 });
 
 it("clears the banner at the first 200 after an outage and reads the open chat once", async () => {

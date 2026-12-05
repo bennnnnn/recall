@@ -6,7 +6,6 @@ import {
   getCachedMemories,
   invalidateMemoriesCache,
   memoriesReadAt,
-  prefetchMemories,
   setMemoriesCache,
   subscribeMemoriesCache,
 } from "@/features/memory/model/memoryListCache";
@@ -86,16 +85,16 @@ describe("memoryListCache", () => {
     expect(listMemories).toHaveBeenCalledTimes(1);
   });
 
-  it("prefetch skips when cache is already fresh", () => {
+  it("reads nothing while the cache is fresh", async () => {
     setMemoriesCache(sample);
-    prefetchMemories("token");
+    await fetchMemories("token");
     expect(listMemories).not.toHaveBeenCalled();
   });
 
-  it("shares a pending prefetch across token refresh within the same session", async () => {
+  it("shares a pending read across token refresh within the same session", async () => {
     const read = deferred();
     listMemories.mockReturnValueOnce(read.promise);
-    prefetchMemories("token");
+    void fetchMemories("token");
     const load = fetchMemories("refreshed-token", { force: true });
     read.resolve(sample);
     expect(await load).toEqual(ok(sample));
@@ -111,11 +110,10 @@ describe("memoryListCache", () => {
     expect(memoriesReadAt()).toBeUndefined();
   });
 
-  it("rejects an old account token before returning a fresh cache or prefetching", async () => {
+  it("rejects an old account token before returning a fresh cache", async () => {
     setMemoriesCache(sample);
     jest.mocked(requireTokenSession).mockImplementation(() => { throw new Error("old account"); });
     expect(await fetchMemories("old-token")).toEqual(failed());
-    prefetchMemories("old-token");
     expect(listMemories).not.toHaveBeenCalled();
     expect(getCachedMemories()).toEqual(sample);
     jest.mocked(requireTokenSession).mockReset();

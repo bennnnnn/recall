@@ -138,8 +138,10 @@ async def dev_login(
 
 
 @router.get("/me", response_model=UserOut)
-async def me(user: User = Depends(get_current_user)) -> UserOut:
-    return UserOut.model_validate(user)
+async def me(request: Request, user: User = Depends(get_current_user)) -> Response:
+    # Read at launch, on returns and on Settings focus: an unchanged account costs a 304
+    # (core/etag.py).
+    return conditional_json(request, UserOut.model_validate(user))
 
 
 def _refresh_refused() -> RateLimitedError:

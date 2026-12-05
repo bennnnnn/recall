@@ -18,7 +18,6 @@ import {
   fetchMemories,
   getCachedMemories,
   memoriesReadAt,
-  prefetchMemories,
   subscribeMemoriesCache,
 } from "@/features/memory/model/memoryListCache";
 
@@ -106,9 +105,8 @@ function MemorySettingsContent({ isCurrentView }: { isCurrentView: () => boolean
           }
           chevron
           onPress={() => {
-            if (!isCurrentView()) return;
-            if (token) prefetchMemories(token);
-            router.push("/memory");
+            // The Memory page reads its own pages (`/memories/documents`), never this list.
+            if (isCurrentView()) router.push("/memory");
           }}
         />
       </SettingsGroup>

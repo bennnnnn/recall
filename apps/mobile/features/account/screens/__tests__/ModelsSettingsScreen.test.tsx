@@ -10,6 +10,7 @@ let mockIsPro = true;
 let mockAutoEnabled = true;
 let mockEnabledModelIds = ["free-chat"];
 let mockUpgradeVisible = false;
+const mockRefreshIfStale = jest.fn();
 let mockModels = [
   {
     id: "free-chat",
@@ -30,6 +31,13 @@ jest.mock("expo-router", () => ({
   Redirect: () => null,
   useFocusEffect: (cb: () => void) => cb(),
 }));
+const mockAppStateListeners = new Set<(state: string, returned: boolean) => void>();
+jest.mock("@/lib/foregroundRefresh", () => ({
+  onAppStateChange: (listener: (state: string, returned: boolean) => void) => {
+    mockAppStateListeners.add(listener);
+    return () => mockAppStateListeners.delete(listener);
+  },
+}));
 jest.mock("@/contexts/AuthContext", () => ({
   useAuth: () => ({
     token: "tok",
@@ -44,6 +52,7 @@ jest.mock("@/hooks/useModels", () => ({
     isPaid: mockIsPro,
     autoEnabled: mockAutoEnabled,
     modelEnabledSet: new Set(mockEnabledModelIds),
+    refreshIfStale: mockRefreshIfStale,
   }),
 }));
 jest.mock("@/contexts/actionFeedbackCore", () => ({
@@ -60,6 +69,7 @@ describe("models settings", () => {
   beforeEach(() => {
     mockUpdateUser.mockReset().mockResolvedValue(undefined);
     mockBuildModelPreferences.mockClear();
+    mockRefreshIfStale.mockClear();
     mockIsPro = true;
     mockAutoEnabled = true;
     mockEnabledModelIds = ["free-chat"];
@@ -92,6 +102,35 @@ describe("models settings", () => {
     expect(queryByText("settings.usage_split")).toBeNull();
     expect(queryByText("settings.prompt_window")).toBeNull();
     expect(queryByText("settings.model_latency")).toBeNull();
+  });
+
+  it("reads the live catalog when the screen gains focus", async () => {
+    await render(<ModelsSettingsScreen />);
+    expect(mockRefreshIfStale).toHaveBeenCalled();
+  });
+
+  it("reads the live catalog again on a return while it shows", async () => {
+    mockAppStateListeners.clear();
+    await render(<ModelsSettingsScreen />);
+    mockRefreshIfStale.mockClear();
+    for (const listener of mockAppStateListeners) listener("active", false);
+    expect(mockRefreshIfStale).not.toHaveBeenCalled();
+    for (const listener of mockAppStateListeners) listener("active", true);
+    // The mocked focus effect runs on each render and is never cleaned up: one listener or more.
+    expect(mockRefreshIfStale).toHaveBeenCalled();
+  });
+
+  // Review of the network audit: with no catalog of this account's yet (its read out, failed or
+  // empty), Auto off saved the fallback's one model in place of the plan's models. The switches
+  // hold, and say the catalog is loading.
+  it("holds every switch while this account has no catalog", async () => {
+    const { MODEL_CATALOG_FALLBACK } = jest.requireActual("@/lib/models/catalogFallback");
+    mockModels = MODEL_CATALOG_FALLBACK;
+    const { getAllByRole, getByText } = await render(<ModelsSettingsScreen />);
+    expect(getByText("common.loading")).toBeTruthy();
+    for (const row of getAllByRole("switch")) expect(row.props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(getByText("settings.model_auto"));
+    expect(mockUpdateUser).not.toHaveBeenCalled();
   });
 
   it("still saves model preferences when Auto is toggled", async () => {

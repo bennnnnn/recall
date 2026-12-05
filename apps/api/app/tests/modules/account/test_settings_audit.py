@@ -34,6 +34,26 @@ def test_me_apple_sign_in_provider():
     assert r.json()["sign_in_provider"] == "apple"
 
 
+def test_me_answers_an_unchanged_account_with_304():
+    user = api_user(google_sub="google-abc")
+    client = TestClient(app_with_user(user))
+    headers = {"Authorization": "Bearer tok"}
+    first = client.get("/auth/me", headers=headers)
+    etag = first.headers["etag"]
+    again = client.get("/auth/me", headers={**headers, "If-None-Match": etag})
+    # Another device renamed the account: the body is sent again.
+    user.name = "Renamed"
+    moved = client.get("/auth/me", headers={**headers, "If-None-Match": etag})
+    assert first.status_code == 200
+    assert first.headers["cache-control"] == "private, no-cache"
+    assert first.json()["features"]
+    assert "google_sub" not in first.json()
+    assert again.status_code == 304
+    assert again.content == b""
+    assert moved.status_code == 200
+    assert moved.json()["name"] == "Renamed"
+
+
 def test_patch_quiet_hours():
     user = api_user()
     updated = api_user()
