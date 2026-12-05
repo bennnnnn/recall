@@ -8,12 +8,15 @@ import { asksWithCard } from "@/lib/clarify/clarifyCard";
 import type { Message } from "@/lib/api";
 import {
   findLastAssistantId,
-  nextUserTextFor,
-  priorUserTextFor,
+  neighbourSignature,
+  rowNeighbours,
   streamVisualActiveForRow,
+  type RowNeighbours,
 } from "@/features/chat/model/messageLogic";
 import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGenMessages";
-import { useLatestRef } from "@/lib/latestRef";
+
+/** A user row's neighbours: it answers nothing and is followed by nothing it shows. */
+const NO_NEIGHBOURS: RowNeighbours = { prior: null, next: null };
 
 type Options = {
   messages: Message[];
@@ -50,7 +53,13 @@ export function useChatMessageList({
     if (messages.length === 0) setMenuVisible(false);
   }, [messages.length, setMenuVisible]);
 
-  const messagesRef = useLatestRef(messages);
+  // Each reply's neighbours, read from the list being drawn. A ref written after commit gave
+  // rows drawn in the same update as a new list (another chat, an older page, a card's
+  // answer) the previous list's neighbours. Rebuilt only when a user message or the order
+  // changes, so renderItem keeps its identity while a reply's own text changes.
+  const signature = useMemo(() => neighbourSignature(messages), [messages]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on what decides the neighbours, which `messages` sets
+  const neighbours = useMemo(() => rowNeighbours(messages), [signature]);
   const emojiUse = useAuthOptional()?.user?.emoji_use;
 
   const lastAssistantId = useMemo(
@@ -74,12 +83,11 @@ export function useChatMessageList({
     [emojiUse, selectedModel, regenerateResponse, handleFeedback, onRetryImageGen],
   );
 
-  // Read messages from a ref so feedback/refetch/done does not change
-  // renderItem identity and force FlashList to revisit every visible row.
+  // Rows get strings, never the list: a reply's feedback, follow-ups or saved text changes
+  // neither `neighbours` nor renderItem, so FlashList does not revisit every visible row.
   const renderItem = useCallback(
-    ({ item, index }: { item: Message; index: number }) => {
-      const priorUserText = priorUserTextFor(messagesRef.current, index);
-      const nextUserText = nextUserTextFor(messagesRef.current, index);
+    ({ item }: { item: Message }) => {
+      const { prior: priorUserText, next: nextUserText } = neighbours.get(item.id) ?? NO_NEIGHBOURS;
       const imageGenPending = item.id === IMAGE_GEN_PENDING_ASSISTANT_ID;
       const live = item.id === "streaming" || imageGenPending;
       const streamVisualActive =
@@ -136,7 +144,7 @@ export function useChatMessageList({
       sendingMessageId,
       regenerating,
       onSelectSuggestion,
-      messagesRef,
+      neighbours,
     ],
   );
 
