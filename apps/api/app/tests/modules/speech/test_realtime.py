@@ -373,7 +373,13 @@ def test_persist_saves_a_running_call_s_turn_past_the_global_spend_cap():
             "app.modules.speech.realtime.live_talk_service.realtime_session_bound_chat_id",
             AsyncMock(return_value=chat_id),
         ),
-        patch("app.modules.speech.realtime._take_persist_slot_or_raise", AsyncMock()),
+        patch(
+            "app.modules.speech.realtime.allow_request_unless_down", AsyncMock(return_value=True)
+        ),
+        patch(
+            "app.modules.speech.realtime.quota_service.take_live_talk_save",
+            AsyncMock(return_value=True),
+        ),
         patch(
             "app.modules.speech.realtime.live_talk_service.load_live_talk_history",
             AsyncMock(return_value=([], False)),
