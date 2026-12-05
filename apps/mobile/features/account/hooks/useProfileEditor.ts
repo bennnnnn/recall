@@ -13,6 +13,7 @@ import {
 import { profilePhotoFailureMessage } from "@/features/attachments/model/attachmentErrors";
 import { apiPath } from "@/lib/api/path";
 import { getSessionGeneration } from "@/lib/auth/session";
+import { planOf } from "@/lib/plan";
 import { sanitizeDisplayName } from "@/lib/profile";
 import { discardProfilePhoto, pickProfilePhoto } from "@/features/account/model/profilePhoto";
 import { offerSettings } from "@/ui/overlay/dialogs";
@@ -169,12 +170,12 @@ export function useProfileEditor() {
     } catch (error) {
       cancelUpload();
       if (isCurrent(revision)) {
-        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t) : t("settings.proposal_failed") });
+        publish({ ...editor.current, error: photo ? profilePhotoFailureMessage(error, t, { isPaid: planOf(user) !== "free" }) : t("settings.proposal_failed") });
       }
     } finally {
       if (isCurrent(revision)) publish({ ...editor.current, saving: false });
     }
-  }, [dismiss, isCurrent, owner.session, publish, t, token, updateUser, user?.name]);
+  }, [dismiss, isCurrent, owner.session, publish, t, token, updateUser, user]);
 
   const current = state.owner === owner ? state : emptyEditor(owner, state.revision);
   return { visible: current.visible, name: current.name, setName, photo: current.photo,

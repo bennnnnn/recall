@@ -187,7 +187,8 @@ it("retains the selected photo after upload failure without issuing a profile re
 
 // Each said "Please try again", and asking again met the same refusal.
 it.each([
-  ["storage_full", "chat.attach_storage_full"],
+  // The test account is on Free: a full Library offers more room with an upgrade, as the chat says.
+  ["storage_full", "chat.attach_storage_full_free"],
   ["rate_limited", "chat.rate_limited"],
   ["unsupported_type", "chat.attach_unsupported_type"],
 ] as const)("says why a refused photo upload (%s) was refused", async (reason, key) => {

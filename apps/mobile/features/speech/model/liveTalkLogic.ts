@@ -276,8 +276,7 @@ export type LiveTalkCallTrouble = { type: "error"; fatal?: boolean; gate?: LiveT
  */
 export function liveTalkCallErrorKey(trouble: LiveTalkCallTrouble): string {
   if (trouble.type === "interrupted") return "chat.live_talk_interrupted";
-  // The server would not renew the call's lease: why, in that refusal's own words.
-  if (trouble.gate) return liveTalkGateMessageKey(trouble.gate);
+  // A refused renewal (a gate) never reaches here: the call's own trouble handler ends it.
   return trouble.fatal ? liveTalkGateMessageKey("connect_failed") : "chat.error_generic";
 }
 

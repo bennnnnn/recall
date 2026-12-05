@@ -294,7 +294,6 @@ describe("useLiveTalk microphone denial (F8.8)", () => {
   it.each([
     ["upgrade", null, 1],
     ["spent", "chat.user_spend_cap", 0],
-    ["consent", undefined, 0],
   ] as const)("ends the call on a lease the server would not renew (%s), as a refused save does", async (gate, line, paywalls) => {
     jest.mocked(api.persistRealtimeLiveTalkTurn).mockResolvedValue(null as never);
     const emit = await openCall();

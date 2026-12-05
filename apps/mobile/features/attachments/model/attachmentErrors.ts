@@ -67,9 +67,11 @@ const MESSAGE_KEYS: Record<AttachmentFailure, string> = {
  * is the unreachable line, as everywhere else; it said "Could not attach". Anything else
  * untyped is the generic message, never raw text.
  */
-export function attachmentErrorMessage(error: unknown, t: Translate): string {
+export function attachmentErrorMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
   if (isServerUnreachable(error)) return t("chat.error_unreachable");
   if (!(error instanceof AttachmentError)) return t("chat.attach_failed");
+  // A full Library on Free: the server's own words, which offer more room with an upgrade.
+  if (error.reason === "storage_full" && plan?.isPaid === false) return t("chat.attach_storage_full_free");
   return t(MESSAGE_KEYS[error.reason], { limit: MAX_ATTACHMENT_MEGABYTES, pages: PASTE_MAX_PAGES });
 }
 
@@ -87,10 +89,11 @@ const PROFILE_PHOTO_REFUSALS: ReadonlySet<AttachmentFailure> = new Set<Attachmen
  * A profile photo that could not be saved. A refused upload says why (a full Library, too many
  * requests, a type or size it cannot take, uploads off, Recall down); every one of them said
  * "Please try again", and asking again met the same refusal. Anything else is the photo's line.
+ * A full Library on Free says what the chat's upload says: more room comes with an upgrade.
  */
-export function profilePhotoFailureMessage(error: unknown, t: Translate): string {
+export function profilePhotoFailureMessage(error: unknown, t: Translate, plan?: { isPaid: boolean }): string {
   if (error instanceof AttachmentError && PROFILE_PHOTO_REFUSALS.has(error.reason)) {
-    return attachmentErrorMessage(error, t);
+    return attachmentErrorMessage(error, t, plan);
   }
   return t("settings.photo_update_failed");
 }

@@ -37,7 +37,7 @@ export function useUploadFailureReport({ isPaid, onChatError, openUpgrade }: Opt
         return;
       }
       if (!isPaid && isAttachmentFailure(error, "storage_full")) {
-        feedback?.error(t("chat.attach_storage_full_free"), {
+        feedback?.error(attachmentErrorMessage(error, t, { isPaid }), {
           action: { label: t("chat.quota_nudge_cta"), onPress: () => openUpgrade("other") },
         });
         return;

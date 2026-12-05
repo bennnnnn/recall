@@ -5,6 +5,7 @@ import { act, render } from "@testing-library/react-native";
 
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { AttachmentSourceSheet } from "@/features/attachments/components/AttachmentSourceSheet";
+import { AttachmentError } from "@/features/attachments/model/attachmentErrors";
 import { KEYBOARD_CHECK_MS } from "@/features/chat/hooks/useKeyboardCorrection";
 import HomeScreen from "@/features/chat/screens/ChatScreen";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
@@ -238,9 +239,10 @@ jest.mock("@/features/chat/hooks/useChatRouteLoader", () => ({
     return mockRouteLoader;
   },
 }));
-const mockSendOptions: { beforeSend?: () => Promise<void> }[] = [];
+type MockSendOptions = { beforeSend?: () => Promise<void>; reportUploadFailure?: (error: unknown) => void };
+const mockSendOptions: MockSendOptions[] = [];
 jest.mock("@/features/chat/hooks/useChatSend", () => ({
-  useChatSend: (options: { beforeSend?: () => Promise<void> }) => {
+  useChatSend: (options: MockSendOptions) => {
     mockSendOptions.push(options);
     return mockSend;
   },
@@ -650,6 +652,18 @@ describe("ChatScreen wiring, with nothing bound after the render", () => {
       expect([cancel, stop, dismiss].map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1]);
       // The loader's Stop (a deleted chat) is the same one, and stays the same across renders.
       expect(mockRouteLoaderOptions.at(-1)?.stopGeneration).toBe(wiredBody().composer.onStop);
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
+
+  it("sends an upload refused for the day's messages to the chat's quota banner", async () => {
+    // Review of #2845: without this wiring the refusal fell back to a toast with Send still on.
+    const handleChatError = jest.spyOn(mockErrorHandlers, "handleChatError");
+    try {
+      await render(<HomeScreen />);
+      await act(async () => mockSendOptions.at(-1)?.reportUploadFailure?.(new AttachmentError("messages_used")));
+      expect(handleChatError).toHaveBeenCalledWith("", "quota_exceeded");
     } finally {
       jest.restoreAllMocks();
     }

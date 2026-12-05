@@ -116,8 +116,8 @@ function showLiveTalkGate(
 
 /**
  * An error or interruption inside a call. A renewal the server refused for good ends the call
- * as a refused save does: a lapsed plan opens the plans (which read the account again), consent
- * its own step, any other refusal its own words; it said "Could not start live talk." with no
+ * as a refused save does: a lapsed plan opens the plans (which read the account again), any
+ * other refusal its own words; it said "Could not start live talk." with no
  * plans. Anything else is said, and a lost connection or the phone taking the audio hangs up.
  */
 function onCallTrouble(

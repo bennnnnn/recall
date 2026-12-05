@@ -2,6 +2,7 @@ import { ApiRequestError } from "@/lib/api/client";
 import {
   AttachmentError,
   attachmentErrorMessage,
+  profilePhotoFailureMessage,
   presignFailure,
   type AttachmentFailure,
 } from "@/features/attachments/model/attachmentErrors";
@@ -73,5 +74,15 @@ describe("attachmentErrorMessage", () => {
     const keys = reasons.map((reason) => attachmentErrorMessage(new AttachmentError(reason), (key) => key));
     for (const key of keys) expect(en).toHaveProperty([key]);
     expect(en["chat.attach_too_large"]).toContain("{{limit}}");
+  });
+
+  it("says a full Library on Free offers more room, the chat and the profile photo alike", () => {
+    // Review of #2845: the profile photo said the paid line while the chat offered the upgrade.
+    const full = new AttachmentError("storage_full");
+    const key = (key: string) => key;
+    expect(attachmentErrorMessage(full, key, { isPaid: false })).toBe("chat.attach_storage_full_free");
+    expect(profilePhotoFailureMessage(full, key, { isPaid: false })).toBe("chat.attach_storage_full_free");
+    expect(profilePhotoFailureMessage(full, key, { isPaid: true })).toBe("chat.attach_storage_full");
+    expect(attachmentErrorMessage(full, key)).toBe("chat.attach_storage_full");
   });
 });
