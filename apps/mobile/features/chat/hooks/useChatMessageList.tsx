@@ -18,6 +18,18 @@ import { IMAGE_GEN_PENDING_ASSISTANT_ID } from "@/features/images/model/imageGen
 /** A user row's neighbours: it answers nothing and is followed by nothing it shows. */
 const NO_NEIGHBOURS: RowNeighbours = { prior: null, next: null };
 
+/**
+ * Each reply's neighbours, read from the list being drawn. A ref written after commit gave
+ * rows drawn in the same update as a new list (another chat, an older page, a card's
+ * answer) the previous list's neighbours. Rebuilt only when a user message or the order
+ * changes, so renderItem keeps its identity while a reply's own text changes.
+ */
+function useRowNeighbours(messages: Message[]): ReadonlyMap<string, RowNeighbours> {
+  const signature = useMemo(() => neighbourSignature(messages), [messages]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on what decides the neighbours, which `messages` sets
+  return useMemo(() => rowNeighbours(messages), [signature]);
+}
+
 type Options = {
   messages: Message[];
   streaming: boolean;
@@ -53,13 +65,7 @@ export function useChatMessageList({
     if (messages.length === 0) setMenuVisible(false);
   }, [messages.length, setMenuVisible]);
 
-  // Each reply's neighbours, read from the list being drawn. A ref written after commit gave
-  // rows drawn in the same update as a new list (another chat, an older page, a card's
-  // answer) the previous list's neighbours. Rebuilt only when a user message or the order
-  // changes, so renderItem keeps its identity while a reply's own text changes.
-  const signature = useMemo(() => neighbourSignature(messages), [messages]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on what decides the neighbours, which `messages` sets
-  const neighbours = useMemo(() => rowNeighbours(messages), [signature]);
+  const neighbours = useRowNeighbours(messages);
   const emojiUse = useAuthOptional()?.user?.emoji_use;
 
   const lastAssistantId = useMemo(
