@@ -77,8 +77,11 @@ export default function RootLayout() {
   // A LaTeX command a reply used that the renderer has no entry for: reported by name.
   useEffect(() => subscribeUnknownLatexCommands(reportUnknownLatexCommandName), []);
 
-  // Work for later in the session, once the launch has settled.
+  // A development build only: Metro builds the figures' chunk on first use, seconds the first
+  // picture would wait. A release build has it in its bundle; the chat warms it when a thread
+  // will draw one (useWarmRenderers), so no launch evaluates Skia for nothing.
   useEffect(() => {
+    if (!__DEV__) return;
     return scheduleIdleTask(() => {
       preloadFigures();
     });

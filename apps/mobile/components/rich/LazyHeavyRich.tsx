@@ -159,9 +159,11 @@ function loadSimulationSizing(): Promise<SimulationSizing> {
 
 /**
  * Loads the figures' renderers and the scene sizing parsers ahead of the first answer that
- * draws one (the root layout calls this once the launch has settled). A picture then draws
- * as its reply settles, where it waited for its chunk behind a placeholder; on a
- * development build that chunk took Metro about 6 s to build the first time.
+ * draws one, so a picture draws as its reply settles instead of waiting behind a placeholder.
+ * The chat calls it once its thread holds a figure or a turn reads as maths or physics
+ * (`useWarmRenderers`): evaluating Skia and the figures is a long task no other chat pays.
+ * A development build also calls it once the launch has settled (the root layout), where
+ * Metro took about 6 s to build that chunk the first time.
  */
 export function preloadFigures(): void {
   Promise.all([

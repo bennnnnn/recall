@@ -49,6 +49,15 @@ const REVENUECAT_WEB_SDK = "@revenuecat/purchases-js-hybrid-mappings";
  */
 const SENTRY_ATTRIBUTES = "@sentry/conventions/attributes";
 const sentryAttributes = path.join(__dirname, "lib/sentryAttributes.js");
+/**
+ * @sentry/react's web router instrumentation (React Router 3 to 7, TanStack Router): about
+ * 27 KB of bytecode its index re-exports and nothing here uses (the app routes with Expo
+ * Router, and @sentry/react-native takes only its error boundary, profiler and browser
+ * helpers). Every bundle leaves those modules out; lib/__tests__/metroBundle.test.ts checks
+ * no Sentry package reads a name they export.
+ */
+const SENTRY_REACT_BUILD = /[\\/]@sentry[\\/]react[\\/]build[\\/]/;
+const SENTRY_ROUTER_MODULE = /^\.\/(?:reactrouter[\w.]*|tanstackrouter)\.js$/;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   const root = moduleName.split("/")[0];
@@ -66,6 +75,9 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return { type: "sourceFile", filePath: webrtcStub };
   }
   if (moduleName === REVENUECAT_WEB_SDK && !context.dev && platform !== "web") {
+    return { type: "empty" };
+  }
+  if (SENTRY_ROUTER_MODULE.test(moduleName) && SENTRY_REACT_BUILD.test(context.originModulePath)) {
     return { type: "empty" };
   }
   if (moduleName === SENTRY_ATTRIBUTES) {

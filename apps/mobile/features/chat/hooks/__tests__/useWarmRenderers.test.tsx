@@ -1,15 +1,18 @@
 import { act, renderHook } from "@testing-library/react-native";
 
+import { preloadFigures } from "@/components/rich/LazyHeavyRich";
 import {
   DISPLAY_MATHS_MARKERS,
-  useWarmMathRenderer,
-  WARM_MATH_AFTER_MS,
-} from "@/features/chat/hooks/useWarmMathRenderer";
+  FIGURE_MARKERS,
+  useWarmRenderers,
+  WARM_RENDERER_AFTER_MS,
+} from "@/features/chat/hooks/useWarmRenderers";
 import type { Message } from "@/lib/api";
 import { warmSvgMath } from "@/lib/math/svgMath";
 import { publishStreamingDraft } from "@/features/chat/model/streamingDraftStore";
 
 jest.mock("@/lib/math/svgMath", () => ({ warmSvgMath: jest.fn() }));
+jest.mock("@/components/rich/LazyHeavyRich", () => ({ preloadFigures: jest.fn() }));
 
 const message = (content: string): Message =>
   ({ id: content, role: "assistant", content, model: null, created_at: "2026-10-01T10:00:00Z" }) as Message;
@@ -19,6 +22,7 @@ const DISPLAY = [message("The roots are\n\n$$x = \\frac{-b \\pm \\sqrt{\\Delta}}
 beforeEach(() => {
   jest.useFakeTimers();
   jest.mocked(warmSvgMath).mockClear();
+  jest.mocked(preloadFigures).mockClear();
   publishStreamingDraft(null);
 });
 afterEach(() => {
@@ -26,29 +30,29 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-async function idle(ms = WARM_MATH_AFTER_MS + 100) {
+async function idle(ms = WARM_RENDERER_AFTER_MS + 100) {
   await act(async () => {
     jest.advanceTimersByTime(ms);
   });
 }
 
-describe("useWarmMathRenderer", () => {
+describe("useWarmRenderers: display maths", () => {
   it("never loads the maths renderer for a chat without display maths", async () => {
-    await renderHook(() => useWarmMathRenderer(PLAIN));
+    await renderHook(() => useWarmRenderers(PLAIN));
     await idle(60_000);
     expect(warmSvgMath).not.toHaveBeenCalled();
   });
 
   it("loads it once a thread with display maths has settled and gone idle", async () => {
-    await renderHook(() => useWarmMathRenderer(DISPLAY));
-    await idle(WARM_MATH_AFTER_MS - 1);
+    await renderHook(() => useWarmRenderers(DISPLAY));
+    await idle(WARM_RENDERER_AFTER_MS - 1);
     expect(warmSvgMath).not.toHaveBeenCalled();
     await idle(100);
     expect(warmSvgMath).toHaveBeenCalledTimes(1);
   });
 
   it("loads it when the reply streaming in starts display maths, a marker split across flushes too", async () => {
-    await renderHook(() => useWarmMathRenderer(PLAIN));
+    await renderHook(() => useWarmRenderers(PLAIN));
     await act(async () => {
       publishStreamingDraft({ content: "We integrate: \\in" });
     });
@@ -62,10 +66,58 @@ describe("useWarmMathRenderer", () => {
   });
 
   it("does nothing for a chat that closes first", async () => {
-    const { unmount } = await renderHook(() => useWarmMathRenderer(DISPLAY));
+    const { unmount } = await renderHook(() => useWarmRenderers(DISPLAY));
     await unmount();
     await idle(60_000);
     expect(warmSvgMath).not.toHaveBeenCalled();
+  });
+});
+
+const SCENE = message('A ball is thrown.\n\n```simulation\n{"type":"projectile_motion"}\n```');
+const GRAPH = message('Here is the parabola.\n\n```graph\n{"functions":["x^2"]}\n```');
+
+describe("useWarmRenderers: figures", () => {
+  it("never loads the figures for a chat that draws none, at launch or later", async () => {
+    await renderHook(() => useWarmRenderers(PLAIN));
+    await act(async () => {
+      publishStreamingDraft({ content: "Here is a plan", status: "composing" });
+    });
+    await idle(60_000);
+    expect(preloadFigures).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a scene", SCENE],
+    ["a graph", GRAPH],
+  ])("loads them once a thread holding %s has settled and gone idle", async (_label, figure) => {
+    await renderHook(() => useWarmRenderers([...PLAIN, figure]));
+    await idle(WARM_RENDERER_AFTER_MS - 1);
+    expect(preloadFigures).not.toHaveBeenCalled();
+    await idle(100);
+    expect(preloadFigures).toHaveBeenCalledTimes(1);
+    expect(warmSvgMath).not.toHaveBeenCalled();
+  });
+
+  it.each(["calculating", "physics"])(
+    "loads them when the turn reads as %s, before its saved reply brings the figure",
+    async (phase) => {
+      await renderHook(() => useWarmRenderers(PLAIN));
+      await act(async () => {
+        publishStreamingDraft({ content: "", status: phase });
+      });
+      await idle();
+      expect(preloadFigures).toHaveBeenCalledTimes(1);
+    },
+  );
+});
+
+describe("FIGURE_MARKERS", () => {
+  it.each(["```simulation\n{}", "```graph\n{}"])("finds %s", (text) => {
+    expect(FIGURE_MARKERS.test(text)).toBe(true);
+  });
+
+  it.each(["```graphql\nquery {}", "a graph of y = x", "```geometry\n{}"])("leaves %s", (text) => {
+    expect(FIGURE_MARKERS.test(text)).toBe(false);
   });
 });
 
