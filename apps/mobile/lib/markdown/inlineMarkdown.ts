@@ -8,35 +8,50 @@
  * in the full renderer. Lists/headings inside a fence body are intentionally
  * out of scope.
  */
+import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
+
 type InlineToken =
   | { type: "text"; value: string }
   | { type: "bold"; value: string }
   | { type: "italic"; value: string }
   | { type: "code"; value: string };
 
-// Order matters: code first (so `**not bold**` inside code stays literal), then
-// bold (`**`), then italic (`*`). Underscore italics are deliberately omitted to
-// avoid breaking snake_case identifiers.
-const INLINE_RE = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*)/g;
+// Code is read first, by the one code-span reader (`inlineCode.ts`), so `**not bold**` inside
+// code stays literal and `` `a``b` `` is one span, as markdown-it and `parseRichMathText`
+// read it. Then bold (`**`), then italic (`*`). Underscore italics are deliberately omitted
+// to avoid breaking snake_case identifiers.
+const EMPHASIS_RE = /(\*\*[^*]+\*\*)|(\*[^*\n]+\*)/y;
 
 export function parseInlineMarkdown(text: string): InlineToken[] {
   if (!text) return [];
   const tokens: InlineToken[] = [];
   let last = 0;
-  let m: RegExpExecArray | null;
-  INLINE_RE.lastIndex = 0;
-  while ((m = INLINE_RE.exec(text)) !== null) {
-    const [full, code, bold, italic] = m;
-    if (m.index > last) {
-      tokens.push({ type: "text", value: text.slice(last, m.index) });
+  const token = (at: number, next: InlineToken, end: number) => {
+    if (at > last) tokens.push({ type: "text", value: text.slice(last, at) });
+    tokens.push(next);
+    last = end;
+  };
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === "`") {
+      let openerEnd = i + 1;
+      while (text[openerEnd] === "`") openerEnd += 1;
+      const end = readInlineCodeSpan(text, i);
+      if (end != null) token(i, { type: "code", value: text.slice(openerEnd, end - (openerEnd - i)) }, end);
+      // A run that opens no span is literal ticks, the whole run.
+      i = end ?? openerEnd;
+      continue;
     }
-    if (code) tokens.push({ type: "code", value: code.slice(1, -1) });
-    else if (bold) tokens.push({ type: "bold", value: bold.slice(2, -2) });
-    else if (italic) tokens.push({ type: "italic", value: italic.slice(1, -1) });
-    last = m.index + full.length;
-    if (full.length === 0) {
-      INLINE_RE.lastIndex += 1; // guard against zero-width matches
+    EMPHASIS_RE.lastIndex = i;
+    const m = text[i] === "*" ? EMPHASIS_RE.exec(text) : null;
+    if (m) {
+      const [full, bold, italic] = m;
+      const value = bold ? bold.slice(2, -2) : italic.slice(1, -1);
+      token(i, { type: bold ? "bold" : "italic", value }, i + full.length);
+      i += full.length;
+      continue;
     }
+    i += 1;
   }
   if (last < text.length) {
     tokens.push({ type: "text", value: text.slice(last) });

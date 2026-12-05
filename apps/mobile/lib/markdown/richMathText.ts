@@ -1,3 +1,4 @@
+import { readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { readInlineMathSpan } from "@/lib/markdown/inlineMath";
 
 type RichMathPart = {
@@ -17,17 +18,14 @@ export function parseRichMathText(text: string, depth = 0): RichMathPart[] {
   };
   for (let i = 0; i < text.length;) {
     // Code wins over math, including examples of LaTeX source.
-    if (text[i] === "`") {
+    const codeEnd = readInlineCodeSpan(text, i);
+    if (codeEnd != null) {
       let openerEnd = i + 1;
       while (text[openerEnd] === "`") openerEnd += 1;
-      const ticks = text.slice(i, openerEnd);
-      const end = text.indexOf(ticks, openerEnd);
-      if (end >= 0) {
-        flush();
-        parts.push({ type: "code", value: text.slice(openerEnd, end) });
-        i = end + ticks.length;
-        continue;
-      }
+      flush();
+      parts.push({ type: "code", value: text.slice(openerEnd, codeEnd - (openerEnd - i)) });
+      i = codeEnd;
+      continue;
     }
     const math = readInlineMathSpan(text, i, true);
     if (math) {

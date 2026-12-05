@@ -22,14 +22,33 @@ def escaped_at(text: str, at: int) -> bool:
     return slashes % 2 == 1
 
 
+# A line that opens a block of its own: a list item, a heading or a table row.
+_BLOCK_START = re.compile(r"[-*+][ \t]|[0-9]{1,9}[.)][ \t]|#{1,6}(?:[ \t\n]|\Z)|\|")
+# A block that is one line only: a heading or a table row.
+_ONE_LINE_BLOCK = re.compile(r"#{1,6}(?:[ \t\n]|\Z)|\|")
+
+
+def _line_text_start(text: str, at: int) -> int:
+    """The first index at or after ``at`` that is not a space or tab: where a line's text starts."""
+    while at < len(text) and text[at] in " \t":
+        at += 1
+    return at
+
+
 def _paragraph_end(text: str, start: int) -> int:
-    """Start of the first blank line after ``start``: a code span ends there."""
-    newline = text.find("\n", start)
+    """Where the inline content holding ``start`` ends.
+
+    The line's end in a heading or table row; otherwise the first blank line, or line
+    opening a list item, heading or table row: markdown-it reads each of those as
+    its own block, so no code span crosses into one.
+    """
+    line_end = text.find("\n", start)
+    if _ONE_LINE_BLOCK.match(text, _line_text_start(text, text.rfind("\n", 0, start) + 1)):
+        return len(text) if line_end < 0 else line_end
+    newline = line_end
     while newline >= 0:
-        following = newline + 1
-        while following < len(text) and text[following] in " \t":
-            following += 1
-        if following < len(text) and text[following] == "\n":
+        following = _line_text_start(text, newline + 1)
+        if text.startswith("\n", following) or _BLOCK_START.match(text, following):
             return newline
         newline = text.find("\n", newline + 1)
     return len(text)

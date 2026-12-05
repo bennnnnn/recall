@@ -106,6 +106,46 @@ function bodies(requestRaw: jest.Mock): Record<string, unknown>[] {
   return requestRaw.mock.calls.map((call) => JSON.parse((call[2] as RequestInit).body as string) as Record<string, unknown>);
 }
 
+describe("the read-aloud latency log", () => {
+  const build = globalThis as { __DEV__?: boolean };
+  let info: jest.SpyInstance;
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.clearAllMocks();
+    mockPlayers.length = 0;
+    mockTtsModel = "speech-tts-model";
+    info = jest.spyOn(console, "info").mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    stopSpeaking();
+    jest.clearAllTimers();
+    jest.useRealTimers();
+    info.mockRestore();
+    delete build.__DEV__;
+  });
+
+  async function playOneClip(): Promise<void> {
+    const speaking = speakPlainText("hello", "en-US", { token: "tok", preferCloud: true });
+    await flush();
+    mockPlayers[0].emit({ playing: true });
+    mockPlayers[0].emit({ didJustFinish: true });
+    await speaking;
+  }
+
+  it("logs each stage in a development build", async () => {
+    build.__DEV__ = true;
+    await playOneClip();
+    const stages = info.mock.calls.filter(([tag]) => tag === "[tts-latency]").map(([, entry]) => entry.stage);
+    expect(stages).toEqual(expect.arrayContaining(["tap", "lead_request", "speech_started"]));
+  });
+
+  it("logs nothing in a release build", async () => {
+    build.__DEV__ = false;
+    await playOneClip();
+    expect(info).not.toHaveBeenCalled();
+  });
+});
+
 describe("cloud read-aloud lifetime", () => {
   beforeEach(() => {
     jest.useFakeTimers();

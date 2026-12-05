@@ -28,6 +28,7 @@ import {
 import { looksLikePipeRow } from "@/lib/markdown/streamTableHold";
 import { isPrimeScript } from "@/lib/math/glyphs";
 import { readGroup } from "@/lib/math/latexGroups";
+import { digitScript } from "@/lib/unicodeSupSub";
 
 /** Walk prose and fenced blocks, converting each; the fence's markers are not kept. */
 export function mapFenceRegions(
@@ -188,22 +189,6 @@ function stripMarkdownChrome(text: string): string {
   return out;
 }
 
-/** A script of digits and signs as pasted text writes it: m₁, v², 10⁻¹⁹. */
-const SUB_DIGITS: Record<string, string> = {
-  "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉",
-  "+": "₊", "-": "₋", "−": "₋",
-};
-const SUP_DIGITS: Record<string, string> = {
-  "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹",
-  "+": "⁺", "-": "⁻", "−": "⁻",
-};
-
-/** ``value`` in script characters when every one has one; otherwise null (``_{max}`` stays). */
-function scriptGlyphs(value: string, table: Record<string, string>): string | null {
-  if (!/^[+\-−]?\d+$/.test(value)) return null;
-  return [...value].map((ch) => table[ch]).join("");
-}
-
 /**
  * Copy needs explicit grouping; visual fraction bars and radical overbars vanish. With
  * ``glyphs`` a digit script reads as pasted text writes it (m₁, v²): prose only, since a card's
@@ -229,7 +214,7 @@ function copyMathSegments(segments: MathSegment[], depth = 0, glyphs = false): s
           : depth >= 12
             ? segment.value
             : copyMathSegments(parseSimpleLatex(segment.value), depth + 1, glyphs);
-        const script = glyphs ? scriptGlyphs(value, segment.type === "sup" ? SUP_DIGITS : SUB_DIGITS) : null;
+        const script = glyphs ? digitScript(value, segment.type) : null;
         if (script) return script;
         return `${segment.type === "sup" ? "^" : "_"}${value.length === 1 ? value : `{${value}}`}`;
       }

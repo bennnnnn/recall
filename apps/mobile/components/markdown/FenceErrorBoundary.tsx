@@ -1,8 +1,9 @@
-import { Component, type ErrorInfo, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { FallbackFence } from "@/components/markdown/FallbackMarkdown";
+import { ResettableErrorBoundary } from "@/components/ResettableErrorBoundary";
 import type { FenceReportName } from "@/lib/fence/reports";
 import { reportFenceCrash } from "@/lib/sentry";
 import { Space } from "@/lib/theme/space";
@@ -16,10 +17,6 @@ import { IconSize } from "@/ui/icons/sizes";
  * it in a crash report (`lib/fence/reports.ts`); the language and body never leave the phone.
  */
 type Props = { lang: string; content: string; fence: FenceReportName; children: ReactNode };
-
-type State = { failed: boolean; source: string };
-
-const sourceOf = (props: Props) => `${props.lang}\n${props.content}`;
 
 /** One quiet line over the fallback, as a chart that cannot draw says so (ChartFallback). */
 function FenceFallbackNote() {
@@ -44,34 +41,22 @@ function FenceFallbackNote() {
  * code, a chart or molecule named, never a JSON dump). Reported once, tagged with the
  * fence's id and never its body.
  */
-export class FenceErrorBoundary extends Component<Props, State> {
-  state: State = { failed: false, source: sourceOf(this.props) };
-
-  static getDerivedStateFromError(): Pick<State, "failed"> {
-    return { failed: true };
-  }
-
-  static getDerivedStateFromProps(props: Props, state: State): State | null {
-    const source = sourceOf(props);
-    return source === state.source ? null : { failed: false, source };
-  }
-
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    if (__DEV__) {
-      console.warn("[FenceErrorBoundary]", error.message, error.stack);
-    }
-    reportFenceCrash(this.props.fence, error, info.componentStack);
-  }
-
-  render() {
-    if (!this.state.failed) return this.props.children;
-    return (
-      <View>
-        <FenceFallbackNote />
-        <FallbackFence lang={this.props.lang} content={this.props.content} />
-      </View>
-    );
-  }
+export function FenceErrorBoundary({ lang, content, fence, children }: Props) {
+  return (
+    <ResettableErrorBoundary
+      area="fence"
+      resetKey={`${lang}\n${content}`}
+      report={(error, componentStack) => reportFenceCrash(fence, error, componentStack)}
+      fallback={
+        <View>
+          <FenceFallbackNote />
+          <FallbackFence lang={lang} content={content} />
+        </View>
+      }
+    >
+      {children}
+    </ResettableErrorBoundary>
+  );
 }
 
 const styles = StyleSheet.create({

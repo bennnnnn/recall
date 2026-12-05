@@ -16,6 +16,7 @@ from app.modules.chat.inline_code import (
     escaped_at,
     is_bare_number,
     is_ratio,
+    read_inline_code_span,
 )
 from app.modules.chat.markdown_regions import (
     PRICE_TIER,
@@ -98,19 +99,6 @@ def _read_url(text: str, index: int) -> int | None:
 def _read_price_tier(text: str, index: int) -> int | None:
     tier = PRICE_TIER.match(text, index)
     return tier.end() if tier is not None else None
-
-
-def _read_code(text: str, index: int) -> int | None:
-    if text[index] != "`":
-        return None
-    length = 0
-    while index + length < len(text) and text[index + length] == "`":
-        length += 1
-    token = "`" * length
-    close = text.find(token, index + length)
-    if close < 0 or "\n" in text[index + length : close] or close == index + length:
-        return None
-    return close + length
 
 
 def _ascii_digit(char: str) -> bool:
@@ -299,7 +287,7 @@ def _repair_line(line: str) -> str:
             out.append(line[index:verbatim_end])
             index = verbatim_end
             continue
-        for reader in (_read_code, _read_math, _read_link, _read_bold, _read_emphasis):
+        for reader in (read_inline_code_span, _read_math, _read_link, _read_bold, _read_emphasis):
             span_end = reader(line, index)
             if span_end is None:
                 continue

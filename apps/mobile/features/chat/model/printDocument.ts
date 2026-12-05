@@ -25,11 +25,6 @@ const PRINT_STYLES = `
   h3 { font-size: 15px; margin: 14px 0 4px; }
   p { font-size: 14px; margin: 0 0 10px; }
   .meta { font-size: 12px; color: #6B7280; margin: 0 0 18px; }
-  .item { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid #E5E7EB; }
-  .item:last-child { border-bottom: none; }
-  .def { font-size: 14px; color: #111827; margin: 2px 0; }
-  .example { font-size: 13px; color: #6B7280; font-style: italic; margin: 2px 0; }
-  .status { font-size: 11px; font-weight: 600; color: #9CA3AF; text-transform: uppercase; letter-spacing: 0.4px; }
   ul, ol { margin: 0 0 12px; padding-left: 22px; }
   li { font-size: 14px; margin: 0 0 4px; }
   pre { background: #F1F5F9; border-radius: 8px; padding: 12px; font-size: 12px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; }
@@ -78,8 +73,9 @@ async function typesetMath(html: string): Promise<string> {
   return html.replace(MATH_SLOT, () => drawn[next++] ?? "");
 }
 
+/** `title` comes translated from the caller (`exportConversationAsPdf` falls back to its own key). */
 function wrapPrintDocument(title: string, bodyHtml: string, meta?: string): string {
-  const safeTitle = escapeHtml(title.trim() || "Recall report");
+  const heading = title.trim() ? `<h1>${escapeHtml(title.trim())}</h1>` : "";
   const metaBlock = meta?.trim()
     ? `<p class="meta">${escapeHtml(meta.trim())}</p>`
     : "";
@@ -90,7 +86,7 @@ function wrapPrintDocument(title: string, bodyHtml: string, meta?: string): stri
 <style>${PRINT_STYLES}</style>
 </head>
 <body>
-  <h1>${safeTitle}</h1>
+  ${heading}
   ${metaBlock}
   ${bodyHtml}
 </body>

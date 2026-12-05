@@ -102,3 +102,9 @@ it("prints each line under a worked section's heading on its own line, as the ch
   expect(await body("**Tip**\nDrink water\nevery morning.")).toContain("Drink water every morning.");
   expect(await body("Plain prose that\nwraps on its own.")).toContain("<p>Plain prose that wraps on its own.</p>");
 });
+
+it("writes no heading of its own for an empty title: the caller's translated one is the only fallback", async () => {
+  const html = await markdownToStructuredPrintHtml(" ", "hello");
+  expect(html).not.toContain("<h1>");
+  expect(html).not.toContain("Recall report");
+});

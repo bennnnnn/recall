@@ -59,8 +59,9 @@ function ttsElapsedMs(): number {
   return ttsTapAt > 0 ? Date.now() - ttsTapAt : 0;
 }
 
+/** Each read-aloud's timings, in a development build only: a release logs nothing per play. */
 function logTtsLatency(stage: string, extra?: Record<string, string | number | boolean>): void {
-  console.info("[tts-latency]", { ms: ttsElapsedMs(), stage, ...extra });
+  if (typeof __DEV__ !== "undefined" && __DEV__) console.info("[tts-latency]", { ms: ttsElapsedMs(), stage, ...extra });
 }
 
 function logTtsSpeechStarted(): void {
