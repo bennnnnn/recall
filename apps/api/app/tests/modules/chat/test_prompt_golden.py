@@ -161,14 +161,19 @@ async def render(case: Case) -> tuple[list[dict[str, str]], dict[str, object]]:
             current_user_message_id=_row_id(current) if current is not None else None,
             **kwargs,
         )
-    # Recorded as ``out``: the stats the prompt filled in (none but a summary here), and the
-    # rules message ordinary chat would send instead of the second one (``ordinary_prompt``).
+    # Recorded as ``out``: the stats the prompt filled in (none but a summary here), the
+    # rules message ordinary chat would send instead of the second one (``ordinary_prompt``),
+    # and play's rules and context after the history (``play_turn``).
     # As the fixture's JSON holds them: a pair (``history_size``) is a list there.
     ordinary, stats.ordinary = stats.ordinary, None
     out = {name: value for name, value in asdict(stats).items() if value}
     if ordinary is not None:
         assert ordinary.full == messages[1]["content"]
         out["ordinary"] = ordinary.compact
+        if ordinary.play is not None:
+            assert any(m["content"] == ordinary.play.context for m in messages)
+            out["play"] = ordinary.play.rules
+            out["play_context"] = ordinary.play.play_context
     return messages, json.loads(json.dumps(out))
 
 
@@ -201,6 +206,10 @@ def prompt_copy() -> dict[str, str]:
     return copy
 
 
+# The messages ``out`` records, encoded like the prompt's own.
+_MESSAGES_OUT = ("ordinary", "play", "play_context")
+
+
 def load_golden() -> tuple[Case, list[str], list[Case]]:
     data = json.loads(GOLDEN.read_text(encoding="utf-8"))
     return data["defaults"], data["texts"], data["cases"]
@@ -222,10 +231,11 @@ def expected_of(texts: list[str], case: Case) -> list[dict[str, str]]:
 
 
 def expected_out(texts: list[str], case: Case) -> dict[str, object]:
-    """The case's ``out``, its ordinary rules message decoded like a message."""
+    """The case's ``out``, its ordinary and play messages decoded like a message."""
     out = dict(case["expected"]["out"])
-    if "ordinary" in out:
-        out["ordinary"] = _decode(texts, str(out["ordinary"]))
+    for key in _MESSAGES_OUT:
+        if key in out:
+            out[key] = _decode(texts, str(out[key]))
     return out
 
 
@@ -264,8 +274,9 @@ async def write_golden(defaults: Case, cases: list[Case]) -> None:
     stored = []
     for case in cases:
         messages, out = await render(resolve(case, defaults))
-        if "ordinary" in out:
-            out["ordinary"] = encode(str(out["ordinary"]))
+        for key in _MESSAGES_OUT:
+            if key in out:
+                out[key] = encode(str(out[key]))
         expected = {"messages": [[m["role"], encode(m["content"])] for m in messages], "out": out}
         stored.append({**{k: v for k, v in case.items() if k != "expected"}, "expected": expected})
     data = {"defaults": defaults, "texts": texts, "cases": stored}

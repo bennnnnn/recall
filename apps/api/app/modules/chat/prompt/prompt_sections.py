@@ -167,15 +167,34 @@ class PromptTurn:
     summarized: int = 0
     # Rendered for ordinary chat (``ordinary_prompt``): the turn's shorter rules message.
     ordinary: bool = False
+    # Rendered for play (``play_turn``): conversation answered in kind, with no layout,
+    # lookup or clarification rules and no clock.
+    play: bool = False
 
     @property
     def query(self) -> str:
         return self.query_text or ""
 
+    @property
+    def chat_only(self) -> bool:
+        """Small talk or play: no layout, lookup or fact rules."""
+        return self.lightweight or self.play
+
+    @cached_property
+    def plays(self) -> bool:
+        """Answered as play (``play_turn``): the read called it play, or it is small talk
+        that is no greeting (an emoji, a laugh, thanks), which the rules decide without the
+        read. An emoji run in the owner's chat (2026-12-05) got "🐒 Hey there! Want to chat
+        about something?" on every emoji under the small-talk hint; with play's hint after
+        the history, Claude Haiku riffed on the run in 10 of 10 tries."""
+        if self.play:
+            return True
+        return self.lightweight and greeting_run(self.query, exchange_pairs(self.exchange)) == 0
+
     @cached_property
     def style_hints(self) -> list[str]:
         """The layout and writing hints (``prompt_format``), worked out once per turn."""
-        return [] if self.lightweight else _style_hints(self)
+        return [] if self.chat_only else _style_hints(self)
 
     @cached_property
     def steps_open(self) -> bool:
@@ -424,23 +443,29 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
     # safety hint is enough — not the full math pack.
     PromptSection(
         lambda t: t.lightweight,
-        lambda t: [_social_hint(t), SHORT_RESPONSE_FORMAT_HINT, MATH_FENCE_SAFETY_HINT],
+        lambda t: (
+            [MATH_FENCE_SAFETY_HINT]
+            if t.plays
+            else [_social_hint(t), SHORT_RESPONSE_FORMAT_HINT, MATH_FENCE_SAFETY_HINT]
+        ),
         name="lightweight_social",
     ),
-    PromptSection(lambda t: not t.lightweight, lambda t: t.style_hints, name="style_hints"),
+    PromptSection(lambda t: not t.chat_only, lambda t: t.style_hints, name="style_hints"),
     # A fact that may have changed is looked up or offered, never guessed.
     PromptSection(
-        lambda t: not t.lightweight, lambda _t: [FACT_GROUNDING_HINT], name="fact_grounding"
+        lambda t: not t.chat_only, lambda _t: [FACT_GROUNDING_HINT], name="fact_grounding"
     ),
     # After the rules every turn of a kind shares: "in detail" changes this line alone.
-    PromptSection(_always, lambda t: [t.length_hint], name="length"),
+    PromptSection(lambda t: not t.plays, lambda t: [t.length_hint], name="length"),
     PromptSection(
         # Nothing to look up with this turn: say so, never offer (``search_off_hints``).
-        lambda t: not t.lightweight,
+        lambda t: not t.chat_only,
         lambda t: search_off_hints(t.user, t.settings),
         name="web_search_off",
     ),
-    PromptSection(lambda t: not t.slim, lambda t: lookup_hints(t.settings), name="lookup_hints"),
+    PromptSection(
+        lambda t: not (t.slim or t.play), lambda t: lookup_hints(t.settings), name="lookup_hints"
+    ),
     PromptSection(_always, _profile, name="profile"),
     # M8: inject the rolling summary even on the slim path. A slim long thread
     # (lightweight / not rich_context) still drops everything older than the
@@ -463,9 +488,9 @@ TURN_SECTIONS: tuple[PromptSection, ...] = (
 # follow-up policies that hang on it. Before the history, any of it would leave the
 # whole history uncached.
 CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
-    # Not on a greeting, an ack or a reaction unless it names a time (reactions.py).
+    # Not on a greeting, an ack, a reaction or play unless it names a time (reactions.py).
     PromptSection(
-        lambda t: clock_is_relevant(t.lightweight, t.query_text),
+        lambda t: clock_is_relevant(t.chat_only, t.query_text),
         lambda t: [
             time_context_service.format_now_awareness(t.local_tz, t.user.locale, t.query_text)
         ],
@@ -479,7 +504,9 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(_always, memory_notes, name="memory_notes"),
     PromptSection(
         _always,
-        lambda t: message_notes(t.query, t.exchange, t.user, t.memory_block),
+        lambda t: message_notes(
+            t.query, t.exchange, t.user, t.memory_block, light=t.lightweight, play=t.plays
+        ),
         name="message_notes",
     ),
     # A turn that only continues a subject's last problem: that subject's follow-up hints.
@@ -490,6 +517,7 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         lambda t: (
             bool(t.query)
+            and not t.play
             and is_personal_disclosure_turn(t.query)
             and not is_standing_preference(t.query)
         ),

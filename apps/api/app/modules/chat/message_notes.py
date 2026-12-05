@@ -22,6 +22,7 @@ from app.modules.chat.prompt_constants.care import DISTRESS_RULE
 from app.modules.chat.prompt_constants.conversation import NO_RECAP_NOTE, OWN_MISTAKE_HINT
 from app.modules.chat.prompt_constants.format import READER_NOTE
 from app.modules.chat.prompt_constants.list_reference import list_reference_hint
+from app.modules.chat.prompt_constants.play import PLAY_HINT
 from app.modules.chat.prompt_constants.reply_missed import reply_how_hint, reply_missed_hint
 from app.modules.chat.prompt_constants.school_question import question_hint
 from app.modules.chat.prompt_constants.shared_numbers import shared_numbers_hint
@@ -37,9 +38,27 @@ def _in_lesson(exchange: list[Any]) -> bool:
     return bool(active_lesson_step(exchange) or outline_awaits_pick(exchange))
 
 
-def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str = "") -> list[str]:
-    """The notes that apply to this message, in order; its language last, nearest it."""
+def message_notes(
+    query: str,
+    exchange: list[Any],
+    user: Any,
+    memory_block: str = "",
+    *,
+    light: bool = False,
+    play: bool = False,
+) -> list[str]:
+    """The notes that apply to this message, in order; its language last, nearest it. Small
+    talk (``light``) is never laid out to scan; play (``chat.play_turn``) gets play's hint and
+    only what any conversation needs: no recap, the distress rule, the Emoji line and the
+    language. Play's hint rides here, after the history: before it, Claude Haiku held to the
+    stiff register of its own earlier replies ("I'm an AI, so I don't get frightened") in 3 of
+    3 tries of the owner's chat, after it in none."""
     pairs = exchange_pairs(exchange)
+    if play:
+        recap = NO_RECAP_NOTE if any(role == "assistant" for role, _ in pairs) else None
+        emoji = emoji_note(user.emoji_use, memory_block)
+        language = reply_language_hint(query, pairs, user.locale, user.custom_instructions)
+        return [note for note in (PLAY_HINT, recap, DISTRESS_RULE, emoji, language) if note]
     lesson = _in_lesson(exchange)
     # A lesson, an outline awaiting a pick, or the turn after a clarify card.
     own_way = lesson or clarify_reply_hint(query, pairs) is not None
@@ -62,7 +81,7 @@ def message_notes(query: str, exchange: list[Any], user: Any, memory_block: str 
     recap = NO_RECAP_NOTE if after_reply and not lesson_like else None
     # A lesson lays out its own sections; every other reply is written to be scanned, the
     # answer after a clarify card too ("best laptop for me?", then the picks).
-    reader = None if lays_out_its_own(query, exchange) else READER_NOTE
+    reader = None if light or lays_out_its_own(query, exchange) else READER_NOTE
     notes = (
         shared_numbers_hint(query),
         # The problem's values, then what the message asks of them nearer it.

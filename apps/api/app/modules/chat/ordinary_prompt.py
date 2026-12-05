@@ -17,6 +17,10 @@ changes the prompt. With no read in time, or any other answer, the full prompt s
 
 Only that message changes: the first system message (the same on every turn) and the
 history keep their place, so a provider caching the prefix still can.
+
+The same turn rendered as play is held beside them (``play_turn``): when the read says the
+message is play to answer in kind, its rules message and its context after the history (no
+scan layout, no clock) take the place of both.
 """
 
 from __future__ import annotations
@@ -36,23 +40,55 @@ _ORDINARY_PICTURES = frozenset({"none", "photo"})
 
 
 @dataclass(frozen=True)
+class PlayPrompt:
+    """The turn rendered as play: its rules message, and its context as built and as play."""
+
+    rules: str
+    context: str
+    play_context: str
+
+
+@dataclass(frozen=True)
 class OrdinaryPrompt:
-    """The turn's rules message as built, and the same message for ordinary chat."""
+    """The turn's rules message as built, the same message for ordinary chat, and the turn as
+    play (``play_turn``)."""
 
     full: str
     compact: str
+    play: PlayPrompt | None = None
 
     def apply(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
         """``messages`` with the compact rules in place of the full ones; None when no system
         message holds the full rules as built (something changed them since)."""
-        for index, message in enumerate(messages):
-            if message.get("role") == "system" and message.get("content") == self.full:
-                return [
-                    *messages[:index],
-                    {**message, "content": self.compact},
-                    *messages[index + 1 :],
-                ]
-        return None
+        return _swapped(messages, self.full, self.compact)
+
+    def apply_play(self, messages: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+        """``messages`` with play's rules in place of the full ones, and play's context in
+        place of the context as built (without the scan layout when something changed it
+        since); None with no play rendering or no full rules as built."""
+        if self.play is None:
+            return None
+        swapped = _swapped(messages, self.full, self.play.rules)
+        if swapped is None:
+            return None
+        if self.play.context == self.play.play_context:
+            return swapped
+        with_context = _swapped(swapped, self.play.context, self.play.play_context)
+        if with_context is not None:
+            return with_context
+        from app.modules.chat.message_notes import without_reader_note
+
+        return without_reader_note(swapped)
+
+
+def _swapped(
+    messages: list[dict[str, Any]], built: str, instead: str
+) -> list[dict[str, Any]] | None:
+    """``messages`` with ``instead`` in the first system message that holds ``built``."""
+    for index, message in enumerate(messages):
+        if message.get("role") == "system" and message.get("content") == built:
+            return [*messages[:index], {**message, "content": instead}, *messages[index + 1 :]]
+    return None
 
 
 def is_ordinary(read: TurnDecision) -> bool:
