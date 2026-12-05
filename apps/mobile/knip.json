@@ -1,23 +1,23 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
-    "app/**/*.{ts,tsx}",
-    "app.config.ts",
+    "app/**/*.{ts,tsx}!",
+    "app.config.ts!",
     "jest.config.js",
     "jest.perf.config.js",
     "jest.componentsSetup.js",
     "jest.skiaMock.js",
     "jest.timeZoneEnvironment.js",
-    "plugins/*.js",
+    "plugins/*.js!",
     "scripts/*.{js,cjs,mjs}",
     "__mocks__/**/*.{ts,tsx,js}",
     "**/__tests__/**/*.{ts,tsx}",
     "**/*.test.{ts,tsx}",
-    "lib/webrtcStub.js",
-    "lib/sentryAttributes.js",
-    "lib/easBuildConfig.js"
+    "lib/webrtcStub.js!",
+    "lib/sentryAttributes.js!",
+    "lib/easBuildConfig.js!"
   ],
-  "project": ["**/*.{ts,tsx,js,cjs,mjs}"],
+  "project": ["**/*.{ts,tsx,js,cjs,mjs}!"],
   "ignore": ["vendor/**", "lib/vendor/**"],
   "ignoreUnresolved": ["./jest.timeZoneEnvironment.js", "./jest.timeZoneEnvironment.js`."],
   "ignoreDependencies": [

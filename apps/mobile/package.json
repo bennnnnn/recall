@@ -108,7 +108,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "lint": "expo lint app components ui features hooks lib contexts",
     "duplication": "jscpd --config .jscpd.json",
-    "unused": "knip --include files,dependencies,devDependencies,unlisted,unresolved,binaries --no-config-hints",
+    "unused": "knip --include files,dependencies,devDependencies,unlisted,unresolved,binaries --no-config-hints && knip --production --include files --no-config-hints",
     "test": "jest",
     "perf": "TEST_RUNNER_ARGS='--runInBand --config jest.perf.config.js' reassure",
     "icons": "node scripts/generate-icons.mjs",
