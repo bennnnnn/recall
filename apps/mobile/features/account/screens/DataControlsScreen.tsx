@@ -19,7 +19,7 @@ import { useLocationSwitch } from "@/features/account/hooks/useLocationSwitch";
 import { accountDeleteFailureKey } from "@/lib/auth/accountDelete";
 import { api } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/errorBody";
-import { invalidateChatListCache } from "@/features/chat/model/chatListCache";
+import { forgetAllChats, invalidateChatListCache } from "@/features/chat/model/chatListCache";
 import { notifyDestructive } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { shareFailureKey } from "@/lib/share/unavailable";
@@ -114,7 +114,8 @@ export default function DataControlsScreen() {
         if (!token) return;
         await api.deleteAllChats(token);
         notifyDestructive();
-        invalidateChatListCache({ rowsRemoved: true });
+        // As the drawer's delete: the open chat gives way to New chat, threads and files go.
+        void forgetAllChats();
       },
       {
         confirm: {

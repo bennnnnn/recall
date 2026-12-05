@@ -208,7 +208,8 @@ onAppEvent("attachmentDeleted", ({ chatId }) => {
 });
 // A deleted chat takes its saved thread with it, one deleted in Settings too.
 onAppEvent("chatsDeleted", ({ chatIds }) => {
-  chatIds.forEach((chatId) => void clearCachedChatMessages(chatId));
+  if (chatIds === "all") void clearAllCachedChatMessages();
+  else chatIds.forEach((chatId) => void clearCachedChatMessages(chatId));
 });
 
 export async function clearAllCachedChatMessages(): Promise<void> {

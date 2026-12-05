@@ -15,7 +15,7 @@ import { useLatestRef } from "@/lib/latestRef";
 export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (event: ChatTurnEvent) => void): void {
   const composer = useLatestRef(useComposerDraftApiOptional());
   useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    for (const chatId of chatIds) {
+    for (const chatId of chatIds === "all" ? [...turn.current.rejected.keys()] : chatIds) {
       const unsent = turn.current.rejected.get(chatId);
       if (!unsent?.length) continue;
       step({ type: "rejected_dropped", chatId });

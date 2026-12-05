@@ -6,8 +6,11 @@
 import type { User } from "@/lib/api/types";
 
 type AppEvents = {
-  /** Chats deleted: the gallery drops their photos and files, the drawer their rows, the chat cache their threads. */
-  chatsDeleted: { chatIds: readonly string[] };
+  /**
+   * Chats deleted: the gallery drops their photos and files, the drawer their rows, the chat
+   * cache their threads. `"all"`: every chat of the account (Settings' Delete all chats).
+   */
+  chatsDeleted: { chatIds: readonly string[] | "all" };
   /** A photo or file deleted from the gallery: the chat that showed it reads again. */
   attachmentDeleted: { attachmentId: string; chatId: string | null };
   /** A picture saved into a chat (image generation): the gallery reads again. */

@@ -70,6 +70,14 @@ it("gives a deleted chat's unsent messages to New chat's composer, text and file
   expect(headRejectedSend({ ...turn.current, chatId: "other" })?.content).toBe("Keep me");
 });
 
+it("gives back the unsent messages of every chat when every chat is deleted", async () => {
+  const { turn, step } = harness({ gone: [rejected("First")], other: [rejected("Second")] });
+  await renderHook(() => useUnsentOfDeletedChats(turn, step));
+  await act(async () => { emitAppEvent("chatsDeleted", { chatIds: "all" }); });
+  expect(turn.current.rejected.size).toBe(0);
+  expect(mockComposer.stashFailedDraftForThread).toHaveBeenCalledTimes(2);
+});
+
 it("does nothing for a deleted chat with nothing unsent", async () => {
   const { turn, step } = harness({});
   await renderHook(() => useUnsentOfDeletedChats(turn, step));

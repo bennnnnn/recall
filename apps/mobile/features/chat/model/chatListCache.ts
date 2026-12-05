@@ -210,6 +210,17 @@ export function forgetDeletedChat(chatId: string): Promise<void> {
 }
 
 /**
+ * Every chat deleted (Settings' Delete all chats) goes as the drawer's own delete takes one:
+ * every row, saved thread and file (`chatsDeleted` with `"all"`), unsent messages to New chat's
+ * composer, the open chat, which gives way to New chat, and the list read again.
+ */
+export function forgetAllChats(): Promise<void> {
+  emitAppEvent("chatsDeleted", { chatIds: "all" });
+  abandonActiveChatIfDeleted("all");
+  return invalidateChatListCache({ rowsRemoved: true });
+}
+
+/**
  * This phone changed a chat the list shows: a turn it finished (the chat moves up), a title it
  * received, a pin, an archive, a delete. The drawer reads the list again on its next open; until
  * then, and with nothing changed, it shows the list it holds (2026-11-08: a GET /chats on every
