@@ -18,8 +18,9 @@ jest.mock("@/contexts/accountSession", () => ({
 }));
 // The launch cache paints every plan as free until /auth/me answers.
 let mockProfileValidated = true;
+const mockRefreshUser = jest.fn(() => Promise.resolve());
 jest.mock("@/contexts/AuthContext", () => ({
-  useAuthOptional: () => ({ profileValidated: mockProfileValidated }),
+  useAuthOptional: () => ({ profileValidated: mockProfileValidated, refreshUser: mockRefreshUser }),
 }));
 
 const fetchUsage = fetchTodayUsage as jest.Mock;
@@ -46,6 +47,7 @@ beforeEach(() => {
   fetchUsage.mockResolvedValue(usage(50_000));
   mockSession = mockSessions.a;
   mockProfileValidated = true;
+  mockRefreshUser.mockClear();
   resetQuotaNudgeDismissal();
 });
 
@@ -138,6 +140,41 @@ describe("out of messages for today", () => {
     await act(async () => { result.current.markExhausted(); });
     expect(result.current.outOfMessages).toBe(true);
     expect(result.current.label).toBe("chat.quota_exceeded_free");
+  });
+
+  it("turns Send off after a refusal on a plan the phone holds as paid, and reads the plan again", async () => {
+    // Live, 2026-12-04: a Pro that lapsed on another device stayed Pro here, and every send
+    // went into a refusal with no reply.
+    const view = await renderHook(
+      ({ paid, refused }: { paid: boolean; refused: boolean }) =>
+        useQuotaNudge({ isPaid: paid, chatError: refused ? { outOfMessages: true } : null }),
+      { initialProps: { paid: true, refused: false } },
+    );
+    await act(async () => {});
+    expect(view.result.current.outOfMessages).toBe(false);
+
+    await act(async () => { view.rerender({ paid: true, refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_pro");
+    expect(mockRefreshUser).toHaveBeenCalledTimes(1);
+
+    // The server's plan read back as Free: still off, and in Free's words.
+    fetchUsage.mockResolvedValue(null);
+    await act(async () => { view.rerender({ paid: false, refused: true }); });
+    expect(view.result.current.outOfMessages).toBe(true);
+    expect(view.result.current.label).toBe("chat.quota_exceeded_free");
+  });
+
+  it("turns Send back on when the plan moves up to paid after a refusal", async () => {
+    fetchUsage.mockResolvedValue(null);
+    const view = await renderHook(
+      ({ paid }: { paid: boolean }) => useQuotaNudge({ isPaid: paid, chatError: { outOfMessages: true } }),
+      { initialProps: { paid: false } },
+    );
+    await act(async () => {});
+    expect(view.result.current.outOfMessages).toBe(true);
+    await act(async () => { view.rerender({ paid: true }); });
+    expect(view.result.current.outOfMessages).toBe(false);
   });
 
   it("turns Send back on at the next UTC midnight with the chat left open, and reads the new day", async () => {

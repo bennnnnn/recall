@@ -169,3 +169,15 @@ describe("the busy notice and its Stop", () => {
     expect(result.current.chatError).toEqual({ kind: "generic", message: "Connection lost" });
   });
 });
+
+// Live, 2026-12-04: a Pro that lapsed on another device read "resets at…" with no upgrade
+// offer; once the plan is read again the refusal speaks as Free's.
+it("words a refusal by the plan as it is now, not as it was when refused", async () => {
+  const { result, rerender } = await renderHook(({ paid }: { paid: boolean }) => useChatErrorHandlers(paid), {
+    initialProps: { paid: true },
+  });
+  await act(async () => { result.current.handleChatError("limit", "quota_exceeded"); });
+  expect(result.current.chatError).toMatchObject({ kind: "quota", message: "chat.quota_exceeded_pro", outOfMessages: true });
+  await rerender({ paid: false });
+  expect(result.current.chatError).toMatchObject({ kind: "quota", message: "chat.quota_exceeded_free", outOfMessages: true });
+});

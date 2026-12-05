@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useAccountSession } from "@/contexts/accountSession";
@@ -37,7 +37,9 @@ type Options = {
 export function useQuotaNudge({ isPaid, chatError = null }: Options) {
   const { account, getToken } = useAccountSession();
   // The launch cache's plan is the last one seen: an upgrade or a lapse since shows after /auth/me.
-  const planKnown = useAuthOptional()?.profileValidated ?? true;
+  const auth = useAuthOptional();
+  const planKnown = auth?.profileValidated ?? true;
+  const refreshUser = auth?.refreshUser;
   const { t } = useTranslation();
   const [show, setShow] = useState(false);
   const [usedPct, setUsedPct] = useState(0);
@@ -45,6 +47,10 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
   const [dayCount, setDayCount] = useState<Counted | null>(null);
   // The server's UTC day on which Free ran out: Send is off until the next one.
   const [exhaustedDay, setExhaustedDay] = useState<string | null>(null);
+  // The UTC day the server refused a send for the day's limit, on any plan: the server's word
+  // outranks the plan this phone holds, which may be stale (a Pro that lapsed on another
+  // device kept sending into refusals, 2026-12-04). Only an upgrade turns Send back on early.
+  const [refusedDay, setRefusedDay] = useState<string | null>(null);
   // Turns at each UTC midnight passed while out, so the day's usage is read again.
   const [dayTurn, setDayTurn] = useState(0);
 
@@ -59,7 +65,9 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
 
   /** A send the server refused for the day's messages: the next one waits for tomorrow. */
   const markExhausted = useCallback(() => {
-    setExhaustedDay(utcDayKey(new Date()));
+    const today = utcDayKey(new Date());
+    setExhaustedDay(today);
+    setRefusedDay(today);
     setDayCount((counted) => (counted ? { used: counted.total, total: counted.total } : counted));
   }, []);
 
@@ -84,16 +92,25 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
 
   // Out for the day: at the next UTC midnight Send comes back and the new day's count is read,
   // with the chat left open and nothing else re-rendering it.
+  const outDay = exhaustedDay ?? refusedDay;
   useEffect(() => {
-    if (!exhaustedDay) return;
+    if (!outDay) return;
     const timer = setTimeout(() => {
       setExhaustedDay(null);
+      setRefusedDay(null);
       setDayCount(null);
       setShow(false);
       setDayTurn((turn) => turn + 1);
     }, msToNextUtcDay(new Date()) + 1_000);
     return () => clearTimeout(timer);
-  }, [exhaustedDay]);
+  }, [outDay]);
+
+  // A move up to a paid plan lifts a refusal at once: the refused limit was the old plan's.
+  const wasPaid = useRef(isPaid);
+  useEffect(() => {
+    if (isPaid && !wasPaid.current) setRefusedDay(null);
+    wasPaid.current = isPaid;
+  }, [isPaid]);
 
   const applyTurnUsage = useCallback(
     (usage: TurnUsage) => {
@@ -105,22 +122,29 @@ export function useQuotaNudge({ isPaid, chatError = null }: Options) {
 
   // A send the server refused for the day's messages: Send waits for tomorrow from then on.
   const refusedForMessages = chatError?.outOfMessages === true;
+  // The plan is read again too: a refusal says the plan this phone holds may be stale, and the
+  // banner, its wording and the upgrade offer follow the server's.
   useEffect(() => {
-    if (refusedForMessages) markExhausted();
-  }, [refusedForMessages, markExhausted]);
+    if (!refusedForMessages) return;
+    markExhausted();
+    void refreshUser?.().catch(() => {});
+  }, [refusedForMessages, markExhausted, refreshUser]);
 
   const dismiss = useCallback(() => {
     dismissQuotaNudgeToday();
     setShow(false);
   }, []);
 
-  // Out for today (a free plan only): Send is off, and the banner stays to say why and offer
-  // the plans, closed or not. The next UTC day turns it back on.
-  const outOfMessages = !isPaid && planKnown && exhaustedDay === utcDayKey(new Date());
+  // Out for today: Send is off, and the banner stays to say why (and, on Free, offer the
+  // plans), closed or not. Free runs out by its count or a refusal, any plan by a refusal. The
+  // next UTC day turns it back on.
+  const today = utcDayKey(new Date());
+  const refused = refusedDay === today;
+  const outOfMessages = refused || (!isPaid && planKnown && exhaustedDay === today);
   const label = dayCount
     ? t("chat.quota_nudge_messages", { left: dayCount.total - dayCount.used, total: dayCount.total })
     : outOfMessages
-      ? t("chat.quota_exceeded_free")
+      ? t(isPaid ? "chat.quota_exceeded_pro" : "chat.quota_exceeded_free")
       : t("chat.quota_nudge_body", { pct: usedPct });
   return { show: show || outOfMessages, usedPct, label, dismiss, applyTurnUsage, outOfMessages, markExhausted };
 }

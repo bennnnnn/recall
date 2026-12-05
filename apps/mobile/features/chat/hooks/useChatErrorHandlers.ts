@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
@@ -25,33 +25,43 @@ async function checkChatGone(token: string, chatId: string): Promise<void> {
   }
 }
 
+/** An error as the server sent it: its words follow the plan as it is now (`useChatErrorHandlers`). */
+type RawChatError = { message: string; code?: string };
+
 export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | null; chatId: string | null }) {
   const { t } = useTranslation();
-  const [chatError, setChatError] = useState<ResolvedChatError | null>(null);
+  // The server's error, resolved on each render: a refusal re-reads a stale plan, and the
+  // banner's words and its upgrade offer follow the plan read (a lapsed Pro read "resets at…"
+  // with no way to upgrade, 2026-12-04).
+  const [raw, setRaw] = useState<RawChatError | null>(null);
+  const chatError = useMemo(
+    () => (raw ? resolveChatError({ ...raw, isPaid, t }) : null),
+    [raw, isPaid, t],
+  );
   const openRef = useLatestRef(open);
 
   const handleChatError = useCallback(
     (message: string, code?: string, cause?: string) => {
-      setChatError(resolveChatError({ message, code, isPaid, t }));
+      setRaw({ message, code });
       const { token, chatId } = openRef.current ?? {};
       // An unsaved send is reported as its retry; `cause` is the server's own code.
       if ((cause ?? code) === NOT_FOUND_CODE && token && chatId) void checkChatGone(token, chatId);
     },
-    [isPaid, t, openRef],
+    [openRef],
   );
 
   const handleStreamBusy = useCallback(() => {
-    setChatError(resolveChatError({ message: "", code: "busy", isPaid, t }));
-  }, [isPaid, t]);
+    setRaw({ message: "", code: "busy" });
+  }, []);
 
-  const dismissChatError = useCallback(() => setChatError(null), []);
+  const dismissChatError = useCallback(() => setRaw(null), []);
   /** "Still generating — tap Stop" is over once the reply's text is all in. */
   const dismissBusyNotice = useCallback(() => {
-    setChatError((current) => (current?.kind === "busy" ? null : current));
+    setRaw((current) => (current?.code === "busy" ? null : current));
   }, []);
   const handleRejectedSendChange = useCallback((reason: "send_rejected" | "attachment_rejected" | null) => {
     if (reason) handleChatError("", reason);
-    else setChatError((current) => current?.kind === "send_rejected" || current?.kind === "attachment_rejected" ? null : current);
+    else setRaw((current) => current?.code === "send_rejected" || current?.code === "attachment_rejected" ? null : current);
   }, [handleChatError]);
 
   return {
