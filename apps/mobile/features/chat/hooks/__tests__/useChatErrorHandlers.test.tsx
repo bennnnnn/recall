@@ -52,6 +52,13 @@ describe("a turn refused as not found", () => {
   });
 });
 
+// A regenerate refused for consent showed the server's English behind the consent screen.
+it("shows nothing for a refusal the consent screen answers", async () => {
+  const { result } = await renderHook(() => useChatErrorHandlers(false, { token: "token", chatId: "c" }));
+  await act(async () => { result.current.handleChatError("Agree to outside AI services first.", "consent_required"); });
+  expect(result.current.chatError).toBeNull();
+});
+
 it("clears the previous chat's rejection while preserving unrelated errors", async () => {
   const { result } = await renderHook(() => useChatErrorHandlers(false));
   await act(async () => { result.current.handleRejectedSendChange("send_rejected"); });

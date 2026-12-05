@@ -5,6 +5,7 @@ import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/send
 import { resolveChatError, type ResolvedChatError } from "@/features/chat/model/errorMessage";
 import { forgetChatIfGone } from "@/features/chat/model/chatGone";
 import { api } from "@/lib/api";
+import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { useLatestRef } from "@/lib/latestRef";
 
@@ -57,6 +58,9 @@ export function useChatErrorHandlers(isPaid: boolean, open?: { token: string | n
 
   const handleChatError = useCallback(
     (message: string, code?: string, cause?: string) => {
+      // No consent to outside AI: the consent screen says so (`notifyConsentRequired`). A banner
+      // showed the server's English under it, in every language, and stayed after agreeing.
+      if (code === CONSENT_REQUIRED_CODE) return;
       setRaw({ message, code });
       const { token, chatId } = openRef.current ?? {};
       // An unsaved send is reported as its retry; `cause` is the server's own code.
