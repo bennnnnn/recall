@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Pressable, Text } from "react-native";
 
 import { DrawerShell } from "@/features/chat/drawer/DrawerShell";
-import { useDrawerControls, useDrawerOpen } from "@/contexts/DrawerContext";
+import { useDrawerOpen } from "@/contexts/DrawerContext";
 import { closeDrawer, isDrawerOpenGlobal, openDrawer } from "@/features/chat/drawer/drawer";
 import { fakeAndroidBack } from "@/components/__tests__/support/androidBack";
 import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
@@ -19,12 +19,12 @@ jest.mock("@/features/chat/drawer/ConversationList", () => {
   };
 });
 
-const screenRendered = jest.fn<void, [ReturnType<typeof useDrawerControls>]>();
+const screenRendered = jest.fn<void, []>();
 const readerRendered = jest.fn<void, [boolean]>();
 
-/** Stands in for the chat screen: it holds the controls but not the open state. */
+/** Stands in for the chat screen: it does not read the open state. */
 function Screen() {
-  screenRendered(useDrawerControls());
+  screenRendered();
   return <OpenReader />;
 }
 
@@ -34,7 +34,6 @@ function OpenReader() {
   return null;
 }
 
-const controls = () => screenRendered.mock.calls.at(-1)![0];
 const renders = () => ({
   screen: screenRendered.mock.calls.length,
   reader: readerRendered.mock.calls.length,
@@ -52,31 +51,13 @@ describe("DrawerShell", () => {
         <Screen />
       </DrawerShell>,
     );
-    const initialControls = controls();
     expect(renders()).toEqual({ screen: 1, reader: 1, readerSawOpen: false });
 
     await act(async () => openDrawer());
-    expect(controls().isOpenNow()).toBe(true);
     expect(renders()).toEqual({ screen: 1, reader: 2, readerSawOpen: true });
 
     await act(async () => closeDrawer());
-    expect(controls().isOpenNow()).toBe(false);
     expect(renders()).toEqual({ screen: 1, reader: 3, readerSawOpen: false });
-    expect(controls()).toBe(initialControls);
-  });
-
-  it("answers isOpenNow before React has rendered the change", async () => {
-    await render(
-      <DrawerShell>
-        <Screen />
-      </DrawerShell>,
-    );
-    let seenInsideTheSameTask: boolean | null = null;
-    await act(async () => {
-      openDrawer();
-      seenInsideTheSameTask = controls().isOpenNow();
-    });
-    expect(seenInsideTheSameTask).toBe(true);
   });
 
   it("lets a screen reader reach one side at a time and close the panel with escape", async () => {

@@ -147,7 +147,7 @@ function makeStyles(theme: Theme) {
       justifyContent: "center",
     },
     saveText: { ...Type.h1, color: theme.onPrimary },
-    removePhoto: { alignSelf: "center", marginTop: Space.sm, minHeight: 44, justifyContent: "center", paddingHorizontal: Space.lg },
+    removePhoto: { alignSelf: "center", marginTop: Space.sm, minHeight: Space.minTouch, justifyContent: "center", paddingHorizontal: Space.lg },
     removePhotoText: { ...Type.body, color: theme.danger },
     cancel: { alignSelf: "center", marginTop: Space.sm, minHeight: 48, justifyContent: "center", paddingHorizontal: Space.lg },
     cancelText: { ...Type.body, ...Weight.semibold, color: theme.text },

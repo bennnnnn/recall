@@ -248,11 +248,8 @@ export function DrawerShell({ children }: { children: ReactNode }) {
     opacity: overlayOpacity.value,
   }));
 
-  const isOpenNow = useCallback(() => drawerOpenRef.current, [drawerOpenRef]);
-  const drawerControls = useMemo(() => ({ open, close, isOpenNow }), [open, close, isOpenNow]);
-
   return (
-    <DrawerProvider controls={drawerControls} isOpen={drawerOpen}>
+    <DrawerProvider isOpen={drawerOpen}>
       <GestureDetector gesture={pan}>
         <View style={s.root}>
           <View style={s.rootInner}>

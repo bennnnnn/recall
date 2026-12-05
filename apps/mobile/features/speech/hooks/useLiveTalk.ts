@@ -7,9 +7,8 @@ import {
   type MutableRefObject,
   type SetStateAction,
 } from "react";
-import { AppState, BackHandler } from "react-native";
+import { AppState } from "react-native";
 
-import { useDrawerControls } from "@/contexts/DrawerContext";
 import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api } from "@/lib/api";
@@ -38,6 +37,7 @@ import { stopReadAloud } from "@/features/speech/model/readAloudSession";
 import type { RealtimeVoiceEvent, RealtimeVoiceSession } from "@/features/speech/model/realtimeVoice";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import { offerSettings } from "@/ui/overlay/dialogs";
+import { useAndroidBack } from "@/ui/overlay/useAndroidBack";
 
 /**
  * What live talk takes from the chat screen it runs on: the chat a turn lands in and
@@ -152,8 +152,6 @@ export function useLiveTalk({
   t,
 }: Options) {
   const feedback = useActionFeedbackOptional();
-  // Read when Back is pressed, not subscribed: the chat screen must not render on every drawer move.
-  const drawer = useDrawerControls();
   const [visible, setVisible] = useState(false);
   useKeepAwakeWhile("live-talk", visible);
   const [phase, setPhase] = useState<LiveTalkPhase>("idle");
@@ -426,15 +424,9 @@ export function useLiveTalk({
     }
   }, [phase]);
 
-  useEffect(() => {
-    if (!visible) return;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (drawer.isOpenNow()) return false;
-      close();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, drawer, close]);
+  // Added once when the call opens, so the drawer, opened over it later, hears Back first; and
+  // asked only while the chat is the screen on top (AndroidBackScreen).
+  useAndroidBack(visible, close);
 
   useEffect(() => {
     if (!liveTalkShouldCloseOnChatChange(turnChatIdRef.current, chatId)) return;

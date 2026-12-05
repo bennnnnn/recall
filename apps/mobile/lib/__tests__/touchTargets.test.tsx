@@ -10,12 +10,14 @@ import { makeChatScreenStyles } from "@/features/chat/components/chatScreenStyle
 import { ScannerSubjectSwitcher } from "@/features/scanner/components/ScannerSubjectSwitcher";
 import { SCANNER_SUBJECTS } from "@/lib/scanner/subjects";
 import { lightTheme } from "@/lib/theme/colors";
+import { Button } from "@/ui/controls/Button";
 import { SearchField } from "@/ui/controls/SearchField";
 import { SegmentedControl } from "@/ui/controls/SegmentedControl";
 
 import { touchTargetHeight } from "./support/touchTarget";
 
 const MIN_TOUCH = 44;
+const BUTTON_VARIANTS = ["primary", "secondary", "outline", "ghost", "destructive", "media", "bubble"] as const;
 
 describe("touch targets", () => {
   it("the quota nudge's Upgrade and close reach 44pt", async () => {
@@ -62,5 +64,11 @@ describe("touch targets", () => {
       expect(touchTargetHeight(tab)).toBeGreaterThanOrEqual(MIN_TOUCH);
       expect(StyleSheet.flatten(tab.props.style).height).toBeUndefined();
     }
+  });
+
+  it.each(BUTTON_VARIANTS)("a small %s button reaches 44pt", async (variant) => {
+    const view = await render(<Button title="Open To-do" size="sm" variant={variant} onPress={jest.fn()} />);
+    const button = view.getByRole("button", { name: "Open To-do" });
+    expect(touchTargetHeight(button)).toBeGreaterThanOrEqual(MIN_TOUCH);
   });
 });

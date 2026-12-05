@@ -286,18 +286,17 @@ describe("useChatScreenBodyProps", () => {
   it("hides header chrome while the drawer is open without dropping the measured list inset", async () => {
     const { result } = await renderHook(() => useHarness(false, [message]));
     const header = result.current.bodyProps.list.header;
-    const controls = { open: jest.fn(), close: jest.fn(), isOpenNow: () => false };
 
-    const view = await render(<DrawerProvider controls={controls} isOpen={false}>{header}</DrawerProvider>);
+    const view = await render(<DrawerProvider isOpen={false}>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(1);
 
     // The same header element: it reads the drawer itself, so nothing rebuilds it.
-    await view.rerender(<DrawerProvider controls={controls} isOpen>{header}</DrawerProvider>);
+    await view.rerender(<DrawerProvider isOpen>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(1);
     expect(result.current.bodyProps.list.header).toBe(header);
     expect(result.current.bodyProps.layout.headerInset).toBe(72);
 
-    await view.rerender(<DrawerProvider controls={controls} isOpen={false}>{header}</DrawerProvider>);
+    await view.rerender(<DrawerProvider isOpen={false}>{header}</DrawerProvider>);
     expect(mockChatHeader).toHaveBeenCalledTimes(2);
   });
 });
