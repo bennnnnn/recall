@@ -140,7 +140,7 @@ describe("registerPlanChangeListener", () => {
     // The webhook told the server of the expiry first: the store's update sends nothing.
     server = "free";
     purchasesMod.default.__fire({ entitlements: { active: {} } });
-    // A renewal the server has not seen yet syncs.
+    // The store moving to pro again while the server says free (a purchase it has not seen) syncs.
     purchasesMod.default.__fire({ entitlements: { active: { recall_pro: {} } } });
     expect(changes).toEqual(["pro", "pro"]);
     cleanup?.();

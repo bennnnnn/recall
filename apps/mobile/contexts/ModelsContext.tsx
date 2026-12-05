@@ -72,7 +72,7 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
   const models =
     catalog && catalog.userId === userId ? catalog.models : MODEL_CATALOG_FALLBACK;
   const [loading, setLoading] = useState(false);
-  const inflightRef = useRef<Promise<void> | null>(null);
+  const inflightRef = useRef<{ userId: string; task: Promise<void> } | null>(null);
   // When this account's catalog was last read (an account switch reads its own).
   const lastFetchedRef = useRef<{ userId: string; at: number } | null>(null);
 
@@ -94,10 +94,8 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     const token = getToken();
     if (!account || !token || !userId) return;
-    if (inflightRef.current) {
-      await inflightRef.current;
-      return;
-    }
+    // Another account's read still out is not this one's: its answer is dropped at the session check.
+    if (inflightRef.current?.userId === userId) return inflightRef.current.task;
     setLoading(true);
     const session = getSessionGeneration();
     const task = (async () => {
@@ -116,11 +114,12 @@ export function ModelsProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     })();
-    inflightRef.current = task;
+    const entry = { userId, task };
+    inflightRef.current = entry;
     try {
       await task;
     } finally {
-      inflightRef.current = null;
+      if (inflightRef.current === entry) inflightRef.current = null;
     }
   }, [account, getToken, userId]);
 

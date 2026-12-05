@@ -13,6 +13,7 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { buildModelPreferences, useModels } from "@/hooks/useModels";
 import { MODEL_CATALOG_FALLBACK } from "@/lib/models/catalogFallback";
 import { onAppStateChange } from "@/lib/foregroundRefresh";
+import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
 import { planNameKey } from "@/lib/plan";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 
@@ -54,6 +55,8 @@ function awaitingCatalog(models: readonly unknown[]): boolean {
  * on focus, and on a return while it shows, for its availability and degraded notes.
  */
 function useCatalogRead(refreshIfStale: () => void): void {
+  // No catalog yet because the phone was offline: the API answering again reads it.
+  useReconnectRefresh(refreshIfStale);
   useFocusEffect(useCallback(() => {
     refreshIfStale();
     return onAppStateChange((_state, returned) => {
@@ -125,7 +128,7 @@ export default function ModelsSettingsScreen() {
           <SettingsSwitchRow
             title={t("settings.model_auto")}
             // A switch that cannot move says why, not only by looking pale.
-            subtitle={t(autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
+            subtitle={t(catalogPending ? "common.loading" : autoLocked ? "settings.model_auto_needs_model" : "settings.model_auto_summary")}
             value={effectiveAuto}
             disabled={autoLocked || catalogPending}
             onValueChange={toggleAuto}

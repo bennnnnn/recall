@@ -161,6 +161,33 @@ it("does not fetch /models again when the access token rotates", async () => {
   expect(api.listModels).toHaveBeenLastCalledWith("token-a-refreshed");
 });
 
+// Review of the network audit: a failed or empty read is no catalog, so the next focus asks again.
+it("reads again on the next focus after a failed or empty read", async () => {
+  jest.mocked(api.listModels).mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce([]);
+  await render(<Screen />);
+  await focusModelsScreen();
+  await waitFor(() => expect(api.listModels).toHaveBeenCalledTimes(1));
+  await focusModelsScreen();
+  await waitFor(() => expect(api.listModels).toHaveBeenCalledTimes(2));
+  jest.mocked(api.listModels).mockResolvedValueOnce([everyday, reasoning]);
+  await focusModelsScreen();
+  await waitFor(() => expect(shownIds()).toEqual(["free-chat", "smart-chat"]));
+  expect(api.listModels).toHaveBeenCalledTimes(3);
+});
+
+// The next account's read does not wait on the last account's, whose answer is dropped.
+it("reads the next account's catalog while the last account's read is still out", async () => {
+  jest.mocked(api.listModels).mockReturnValueOnce(new Promise(() => {}));
+  const ui = await render(<Screen />);
+  await focusModelsScreen();
+  mockSession++; mockToken = "token-b"; mockUserId = "account-b";
+  await ui.rerender(<Screen />);
+  jest.mocked(api.listModels).mockResolvedValueOnce([everyday, reasoning]);
+  await focusModelsScreen();
+  await waitFor(() => expect(api.listModels).toHaveBeenLastCalledWith("token-b"));
+  await waitFor(() => expect(shownIds()).toEqual(["free-chat", "smart-chat"]));
+});
+
 it("does not persist a /models response that lands after signout", async () => {
   const late = deferred<ModelInfo[]>();
   jest.mocked(api.listModels).mockReturnValue(late.promise);

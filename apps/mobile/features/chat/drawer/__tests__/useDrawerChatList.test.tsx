@@ -365,6 +365,8 @@ describe("a chat started on another device", () => {
     await act(async () => { await view.rerender(<Probe open />); });
     await act(async () => { await Promise.resolve(); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
+    // Past the list's freshness: only the skip's own guard keeps the focus from reading again.
+    later(90_000);
     await act(async () => { mockFocus(true); });
     expect(api.listChats).toHaveBeenCalledTimes(1);
   });
