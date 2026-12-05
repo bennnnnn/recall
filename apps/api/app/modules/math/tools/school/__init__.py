@@ -6,7 +6,6 @@ from collections.abc import Callable
 
 from app.core.config import Settings
 from app.modules.math.schemas import MathIntent
-from app.modules.math.tools.block import VerifiedMathBlock
 from app.modules.math.tools.extractors.fractions import extract_fraction_intent
 from app.modules.math.tools.extractors.teaching import extract_teaching_intent
 from app.modules.math.tools.school.algebra_facts import extract_algebra_fact_intent
@@ -42,6 +41,7 @@ from app.modules.math.tools.school.vectors import (
     _extract_vector_intent,
     _verified_block_vector,
 )
+from app.services.solving import VerifiedMathBlock
 
 __all__ = [
     "SCHOOL_BLOCK_BUILDERS",

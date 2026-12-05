@@ -2,6 +2,7 @@ import { api } from "@/lib/api";
 import {
   chatListRowsRemoved,
   fetchChatList,
+  forgetAllChats,
   forgetDeletedChat,
   isChatListDropped,
   fetchMoreArchivedChats,
@@ -262,6 +263,27 @@ it("lets a chat deleted in Settings go as the drawer's delete does, keeping ever
   expect(deleted).toHaveBeenCalledWith({ chatIds: ["c1"] });
   expect(newChat).toHaveBeenCalledWith({ force: true });
   expect([isChatListDropped(), chatListRowsRemoved()]).toEqual([true, false]);
+});
+
+it("lets every chat deleted in Settings go as the drawer's delete does: rows, threads and the open chat", async () => {
+  // Review: Delete all chats left the open chat painted and its saved thread on the phone.
+  seedChatListCacheForTest(sample);
+  const newChat = jest.fn();
+  const deleted = jest.fn();
+  const stops = [setActiveChatIdGlobal("c1"), registerNewChat(newChat), onAppEvent("chatsDeleted", deleted)];
+  await forgetAllChats();
+  stops.forEach((stop) => stop());
+  expect(deleted).toHaveBeenCalledWith({ chatIds: "all" });
+  expect(newChat).toHaveBeenCalledWith({ force: true });
+  expect([isChatListDropped(), chatListRowsRemoved()]).toEqual([true, true]);
+});
+
+it("leaves New chat alone when every chat is deleted with none open", async () => {
+  const newChat = jest.fn();
+  const stops = [setActiveChatIdGlobal(null), registerNewChat(newChat)];
+  await forgetAllChats();
+  stops.forEach((stop) => stop());
+  expect(newChat).not.toHaveBeenCalled();
 });
 
 it("does not return current cached history to a token from an old account", async () => {

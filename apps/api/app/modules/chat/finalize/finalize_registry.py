@@ -26,7 +26,6 @@ the machine.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import logging
 import time
 from collections.abc import Callable
@@ -71,8 +70,9 @@ async def _await_bounded(task: asyncio.Task[None], *, timeout_log: str) -> None:
     except TimeoutError:
         logger.warning(timeout_log)
     except Exception:
-        with contextlib.suppress(Exception):
-            logger.debug("In-flight chat task failed", exc_info=True)
+        # The task's owner reports its failure (``log_background_task_failure``, the
+        # transport); this only waits it out.
+        logger.debug("In-flight chat task failed", exc_info=True)
 
 
 def register_pending_finalize(chat_id: UUID, task: asyncio.Task[None]) -> None:

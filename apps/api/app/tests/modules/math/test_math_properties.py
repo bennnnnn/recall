@@ -22,12 +22,12 @@ import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
-from app.modules.math.match import needs_symbolic
 from app.modules.math.schemas import MathIntent
 from app.modules.math.solve import parse_expression
 from app.modules.math.solve.fractions import build_fraction_work
 from app.modules.math.solve.written_arithmetic import build_written_arithmetic_operands
 from app.modules.math.tools.extract import extract_math_intent
+from app.modules.math.tools.needs import needs_symbolic
 
 _SMALL_INT = st.integers(min_value=-50, max_value=50)
 _POS_INT = st.integers(min_value=1, max_value=9)

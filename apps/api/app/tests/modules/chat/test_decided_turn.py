@@ -1277,6 +1277,20 @@ async def test_a_practice_request_is_no_worked_layout() -> None:
     await decide_from_the_read(ctx, _SETTINGS)
     assert ctx.worked is None
     assert FOLLOW_NOTES["practice"] in [m["content"] for m in ctx.prompt_messages]
+    assert ctx.practising
+
+
+@pytest.mark.asyncio
+async def test_practice_in_a_lesson_is_the_lessons_own() -> None:
+    """Review of #2836: mid-lesson "another one like that" read as practice set the reply as
+    a plain question, cutting the lesson's title and its Check answer."""
+    ctx = _follow_turn(
+        "give me another one like that",
+        _follow_read("practice", "maths"),
+        recent_messages=[SimpleNamespace(role="assistant", content=_LESSON)],
+    )
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert not ctx.practising
 
 
 @pytest.mark.asyncio

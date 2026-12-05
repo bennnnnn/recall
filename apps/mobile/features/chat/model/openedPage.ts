@@ -85,20 +85,23 @@ type NewChatHome = DraftHome & {
  * A deleted chat's unsent turns (its Retry queue) go back to New Chat's composer, text and file.
  * Their texts go as one draft, a blank line between them (a slot takes one text, and the second
  * was dropped). With New Chat already open, the draft goes into the open composer, after any
- * text there: a stash to the thread on screen is skipped, and the text was lost.
+ * text there: a stash to the thread on screen is skipped, and the text was lost. The composer
+ * holds one file: the newest goes back, and the others' local copies are discarded, never left
+ * behind.
  */
 export function giveBackToNewChat(turns: PendingSend[], home: NewChatHome | null): void {
   const texts = turns
     .map((turn) => (turn.options.composerDraft?.text ?? turn.content).trim())
     .filter(Boolean);
-  for (const turn of turns) {
+  const files = turns.flatMap((turn) => {
     turn.takenBack = "page";
     const file = turn.options.composerDraft?.attachment;
-    if (!file) continue;
-    if (!home) discardLocalCopy(file.localUri);
-    // Queued once the view that moved on has settled, as giveBack does.
-    else void Promise.resolve().then(() => queueComposerAttachment(file, COMPOSER_NEW_THREAD_KEY));
-  }
+    return file ? [file] : [];
+  });
+  const kept = home ? files.at(-1) : undefined;
+  for (const file of files) if (file !== kept) discardLocalCopy(file.localUri);
+  // Queued once the view that moved on has settled, as giveBack does.
+  if (kept) void Promise.resolve().then(() => queueComposerAttachment(kept, COMPOSER_NEW_THREAD_KEY));
   if (!home || texts.length === 0) return;
   const text = texts.join("\n\n");
   if (home.getThreadKey() !== COMPOSER_NEW_THREAD_KEY) {

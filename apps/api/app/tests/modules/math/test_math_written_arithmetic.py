@@ -12,7 +12,8 @@ from app.modules.math import tools as math_tools
 from app.modules.math.fence import validate_math_fences
 from app.modules.math.response_intent import classify_math_response_intent
 from app.modules.math.tools.direct import maybe_direct_math_reply
-from app.modules.math.tools.direct_arithmetic import arithmetic_work_spec
+from app.modules.math.tools.needs import needs_symbolic
+from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.tests.modules.math.card_support import card_with_working
 
 _SETTINGS = Settings(math_tools_enabled=True)
@@ -47,7 +48,7 @@ def test_written_arithmetic_extracts_on_existing_kind(
     intent, block, _spec = _work(question)
     assert intent.school_op == school_op
     assert block.canonical_answer == answer
-    assert math_match.needs_symbolic(question) is True
+    assert needs_symbolic(question) is True
 
 
 def test_addition_trace_keeps_real_carry_state() -> None:

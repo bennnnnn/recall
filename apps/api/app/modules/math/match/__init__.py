@@ -49,7 +49,6 @@ from app.modules.math.match.graph import (
 )
 from app.modules.math.match.letter_runs import looks_like_math_expr
 from app.modules.math.match.modulo import power_mod_signal
-from app.modules.math.match.needs import needs_symbolic
 from app.modules.math.match.scan import has_equation, has_math_keyword, prepare
 from app.modules.math.match.written import (
     division_answer_mode,
@@ -80,7 +79,6 @@ __all__ = [
     "looks_like_math_expr",
     "matrix_signal",
     "measure_after",
-    "needs_symbolic",
     "number_after",
     "number_theory_signal",
     "parse_limit",

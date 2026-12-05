@@ -8,6 +8,7 @@ Recall" banner, and the list on screen was never read again when the outage ende
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Iterator
 from unittest.mock import AsyncMock, patch
 
@@ -249,3 +250,38 @@ async def test_ready_probes_the_database_at_most_once_a_window(deps: _Deps) -> N
             assert deps.database_probes == 2
             assert (await client.get("/health")).status_code == 200
     assert deps.database_probes == 2
+
+
+async def test_ready_probes_redis_at_most_once_a_window(
+    deps: _Deps, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A Redis outage reads "degraded", and a loop of the public route probes it, and logs
+    the warning, once a window rather than once a call (review of #2832)."""
+    deps.redis_up = False
+    redis = DependencyCheck(
+        health.redis_answers, ttl_seconds=health.READY_CHECK_TTL_SECONDS, clock=deps.clock
+    )
+    with (
+        patch.object(health, "READY_REDIS_CHECK", redis),
+        caplog.at_level(logging.WARNING, logger=health.logger.name),
+    ):
+        async with _client() as client:
+            answers = [await client.get("/health/ready") for _ in range(20)]
+    assert {r.json()["redis"] for r in answers} == {"degraded"}
+    assert deps.redis_probes == 1
+    assert len([r for r in caplog.records if "redis" in r.getMessage()]) == 1
+
+
+async def test_a_dependency_that_does_not_answer_is_logged_by_its_class_only(
+    deps: _Deps, caplog: pytest.LogCaptureFixture
+) -> None:
+    """An outage shows in production's logs, and the error's text (a host, a port) never."""
+    deps.database_up = deps.redis_up = False
+    with caplog.at_level(logging.WARNING, logger=health.logger.name):
+        assert await health.both_answer() is False
+
+    assert sorted(record.getMessage() for record in caplog.records) == [
+        "health: postgres did not answer (ConnectionRefusedError)",
+        "health: redis did not answer (ConnectionRefusedError)",
+    ]
+    assert all(record.exc_info is None for record in caplog.records)

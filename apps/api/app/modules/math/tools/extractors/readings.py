@@ -1,6 +1,6 @@
 """Each extractor reads a line once: the math gate's readings are the extraction step's.
 
-The gate (``match/needs.py``) asks some extractors whether they read a line, and
+The gate (``tools/needs.py``) asks some extractors whether they read a line, and
 when it says yes, extraction (``tools/extract.py``) walks its registry over the
 same prepared line. Both, and the extractors that call one another, read through
 here, so a turn runs each extractor on a line once.

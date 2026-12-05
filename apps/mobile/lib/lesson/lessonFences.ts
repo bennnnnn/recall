@@ -25,6 +25,12 @@ export type QuizFence = {
   /** 0-based index into `options`. */
   answer: number;
   explanation: string;
+  /**
+   * A problem to try that the server set after "Want to try a similar problem?": shown as
+   * its question in bold and its options lettered, answered in the chat, never checked on
+   * the card (``practice_question.py``).
+   */
+  plain: boolean;
 };
 
 type ArrayValue = string | number | boolean | null;
@@ -88,6 +94,7 @@ export function parseQuizFence(content: string): QuizFence | null {
     options,
     answer,
     explanation: trimmed(data.explanation),
+    plain: data.plain === true,
   };
 }
 

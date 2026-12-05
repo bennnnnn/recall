@@ -13,10 +13,10 @@ from types import FrameType
 
 import pytest
 
-from app.modules.math.match import needs_symbolic
 from app.modules.math.schemas import MathIntent
 from app.modules.math.tools import extract_math_intent, needs_symbolic_math
 from app.modules.math.tools.extractors import readings
+from app.modules.math.tools.needs import needs_symbolic
 from app.modules.math.tools.school.function_value import extract_function_value_intent
 from app.modules.math.tools.school.probability import extract_at_least_one_intent
 from app.modules.math.tools.school.units import extract_how_many_in_intent

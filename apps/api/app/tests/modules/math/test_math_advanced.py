@@ -20,6 +20,7 @@ from app.modules.math.schemas import (
     NumberTheoryInput,
     StatisticsInput,
 )
+from app.modules.math.tools.needs import needs_symbolic
 from app.services.solving import VERIFIED_MATH_BEGIN
 from app.tests.modules.math.prompt_support import augment_prompt_messages
 
@@ -229,7 +230,7 @@ class TestMathTextMatchSignals:
             "gcd of 12 and 18",
             "determinant of [[1,2],[3,4]]",
         ):
-            assert math_match.needs_symbolic(text) is True
+            assert needs_symbolic(text) is True
 
 
 class TestAugmentPromptMessagesForNewKinds:

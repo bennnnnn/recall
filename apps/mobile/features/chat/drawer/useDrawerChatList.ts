@@ -356,9 +356,10 @@ function useListEdits({ account, current, applyChatList, load, openRef }: ListEd
     const ids = new Set(chatIds);
     updateGroups(chatIds.map((chatId) => [chatId, null] as const), (prev) => removeChatsFromGroups(prev, ids));
   }, [updateGroups]);
-  // A chat deleted elsewhere (Settings' archived chats) leaves only its own row.
+  // A chat deleted elsewhere (Settings' archived chats) leaves only its own row. Every chat
+  // deleted ("all") comes with a list drop that removed rows, which clears them (useListEdits).
   useEffect(() => onAppEvent("chatsDeleted", ({ chatIds }) => {
-    removeChatsFromGroupsById(chatIds);
+    if (chatIds !== "all") removeChatsFromGroupsById(chatIds);
   }), [removeChatsFromGroupsById]);
   return {
     patchChatInGroups, patchChatsInGroups, insertChatInGroups, insertChatsInGroups,

@@ -1,7 +1,8 @@
 import { fireEvent, render } from "@testing-library/react-native";
-import { AccessibilityInfo } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 
 import { QuizCard } from "@/components/rich/QuizCard";
+import { Weight } from "@/lib/theme/type";
 
 jest.mock("@/lib/i18n", () => ({
   __esModule: true,
@@ -30,6 +31,29 @@ const quiz = (explanation = "Only 6 and 8 are greater than 4.") =>
   });
 
 describe("QuizCard", () => {
+  it("shows a problem to try as a plain question: bold, lettered options, nothing to check", async () => {
+    const content = JSON.stringify({
+      label: "Exercise 1",
+      question: "A 20 kg crate slides at 5.0 m/s up a frictionless hill. How high does it go?",
+      options: ["0.64 m", "5.10 m", "1.27 m", "2.55 m"],
+      answer: 3,
+      explanation: "h = v²/2g = 25/19.62 = 1.27 m",
+      plain: true,
+    });
+    const view = await render(<QuizCard content={content} />);
+    expect(view.getByTestId("quiz-question")).toBeTruthy();
+    expect(view.queryByTestId("quiz-card")).toBeNull();
+    const question = view.getByText(/How high does it go\?/);
+    expect(StyleSheet.flatten(question.props.style)).toEqual(expect.objectContaining(Weight.bold));
+    expect(view.getByText("A) 0.64 m")).toBeTruthy();
+    expect(view.getByText("D) 2.55 m")).toBeTruthy();
+    // The answer is the student's to give in the chat: no badge, button, radio or working.
+    expect(view.queryByText("Exercise 1")).toBeNull();
+    expect(view.queryByText("rich.quiz_check")).toBeNull();
+    expect(view.queryByRole("radio")).toBeNull();
+    expect(view.queryByText(/19\.62/)).toBeNull();
+  });
+
   it("checks a right answer and explains it", async () => {
     const view = await render(<QuizCard content={quiz()} />);
     expect(view.getByText("What will this print?")).toBeTruthy();

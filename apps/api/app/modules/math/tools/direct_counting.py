@@ -14,6 +14,7 @@ from typing import Literal
 
 from app.modules.math.schemas import ArithmeticWorkSpec
 from app.modules.math.schemas.teaching import CountingSpec
+from app.modules.math.tools.work_specs import arithmetic_work_spec
 from app.services.solving import VerifiedMathBlock
 
 # (emoji, one, many). The object is picked from the numbers, so the same
@@ -95,8 +96,6 @@ def verified_counting_fence(body: str, verified: VerifiedMathBlock | None) -> st
     sum gets no picture (2026-10-29), so one copied from an explained turn earlier in
     the chat is dropped too. A model-written or altered picture still does not pass.
     """
-    from app.modules.math.tools.direct_arithmetic import arithmetic_work_spec
-
     if verified is None or verified.response_intent is None:
         return None
     if not verified.response_intent.wants_explanation:

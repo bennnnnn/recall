@@ -220,7 +220,10 @@ async def _context_plan(
         try:
             rich_context = await attachments_service.chat_has_document_chunks(user.id, chat_id)
         except Exception:
-            logger.debug("has_chunks_for_chat probe failed for chat_id=%s", chat_id, exc_info=True)
+            # The turn goes on without the chat's documents: production should see that.
+            logger.warning(
+                "has_chunks_for_chat probe failed for chat_id=%s", chat_id, exc_info=True
+            )
     # Personal continuity only when this turn is actually about the user.
     # A normal question ("what is the capital of France") used to embed memory
     # and chat history on every non-greeting, which sat on the first token

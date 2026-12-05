@@ -8,7 +8,7 @@ from typing import Any
 from app.core.config import Settings
 from app.modules.math import solve as math_solve
 from app.modules.math.schemas import MathIntent, StatisticsInput
-from app.modules.math.tools.block.canonical import finish_with_answer
+from app.modules.math.tools.canonical import finish_with_answer
 from app.services.solving import VerifiedMathBlock
 
 _BIVARIATE_STATS_OPS = {
