@@ -26,6 +26,12 @@ export const DROPPED_TURN_PROBE_ROWS = 4;
  * fifteen polls 2 s apart did, with six reads instead of fifteen (network audit 2026-12-05).
  */
 export const DROPPED_TURN_POLLS = 6;
+/**
+ * Polls the server refused with a `Retry-After` (a deploy's 503s) count apart from those: each
+ * waits as long as it asks, and a turn saved after a minute of 503s is still found (review of
+ * the network audit: the six polls ran out at about 40 s; fifteen once lasted about 80 s).
+ */
+const REFUSED_POLLS_MAX = 15;
 /** A dropped SSE stream: the server stopped the turn and saved what it had at once. */
 export const SSE_DROPPED_TURN_POLLS = 3;
 /**
@@ -152,6 +158,7 @@ export async function pollDroppedTurn({
 }): Promise<DroppedTurnResult | null> {
   let last: DroppedTurnResult = { state: "unknown", page: null };
   let asked = 0;
+  let refused = 0;
   for (let poll = 0; poll < polls; poll += 1) {
     await wait(Math.max(droppedTurnWaitMs(random, pollMs(poll)), asked));
     asked = 0;
@@ -169,6 +176,11 @@ export async function pollDroppedTurn({
     } catch (error) {
       // The network that dropped the socket may be coming back; poll again, when the server asks.
       asked = askedWaitMs(error, random);
+      // A poll the server asked to wait out is not one of the turn's.
+      if (asked && refused < REFUSED_POLLS_MAX) {
+        refused += 1;
+        poll -= 1;
+      }
     }
   }
   return last;

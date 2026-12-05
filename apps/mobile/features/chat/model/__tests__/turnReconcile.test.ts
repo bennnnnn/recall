@@ -127,10 +127,11 @@ describe("pollDroppedTurn", () => {
       .mockRejectedValueOnce(new Error("offline"))
       .mockResolvedValue(before);
     await pollDroppedTurn({ fetchPage, known, stillWaiting: () => true, polls: 3, wait, random: () => 1 });
-    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([DROPPED_TURN_POLL_MS * 1.25, 6_250, 4_500 * 1.25]);
+    // The refused poll is not one of the three: the schedule goes on from where it was.
+    expect(wait.mock.calls.map(([ms]) => ms)).toEqual([DROPPED_TURN_POLL_MS * 1.25, 6_250, 3_000 * 1.25, 4_500 * 1.25]);
   });
 
-  it("polls a server answering 503 Retry-After: 5 for 30 s four times, not fourteen", async () => {
+  it("polls a server answering 503 Retry-After: 5 for 30 s as often as it asks, not fourteen times", async () => {
     let clock = 0;
     const polledAt: number[] = [];
     const fetchPage = jest.fn(async () => {
@@ -142,7 +143,23 @@ describe("pollDroppedTurn", () => {
       fetchPage, known, stillWaiting: () => true, random: () => 0.5,
       wait: async (ms) => { clock += ms; },
     });
-    expect(polledAt.filter((at) => at < 30_000)).toHaveLength(4);
+    expect(polledAt.filter((at) => at < 30_000)).toHaveLength(5);
+    // The refused polls were not the turn's: all six still follow it once the server answers.
+    expect(polledAt.filter((at) => at >= 30_000)).toHaveLength(DROPPED_TURN_POLLS);
+  });
+
+  // Review of the network audit: the six polls ran out during a minute of 503s.
+  it("still finds a turn saved after a minute of 503s", async () => {
+    let clock = 0;
+    const fetchPage = jest.fn(async () => {
+      if (clock < 60_000) throw new ApiRequestError(503, "", 5_000);
+      return [...before, msg(id(3), "user"), msg(id(4), "assistant")];
+    });
+    const result = await pollDroppedTurn({
+      fetchPage, known, stillWaiting: () => true, random: () => 0.5,
+      wait: async (ms) => { clock += ms; },
+    });
+    expect(result?.state).toBe("answered");
   });
 
   it("is unknown when no reload worked, and honours a shorter poll count", async () => {

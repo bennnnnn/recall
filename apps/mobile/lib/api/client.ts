@@ -422,8 +422,7 @@ export async function requestRevalidated<T>(
     }, true, timeoutMs);
     requireSession(generation);
     if (response.status === 304 && kept) {
-      revalidated.delete(path);
-      revalidated.set(path, kept);
+      keepRevalidated(path, kept);
       return kept.data as T;
     }
     if (!response.ok) throw await refusal(response);
@@ -431,15 +430,19 @@ export async function requestRevalidated<T>(
     requireSession(generation);
     const etag = responseHeader(response, "etag");
     revalidated.delete(path);
-    if (etag) {
-      revalidated.set(path, { generation, etag, data });
-      while (revalidated.size > MAX_REVALIDATED) {
-        revalidated.delete(revalidated.keys().next().value as string);
-      }
-    }
+    if (etag) keepRevalidated(path, { generation, etag, data });
     if (account) void validatorFiles().then((files) => files?.writeHeldValidator(account, path, etag ? { etag, data } : null));
     return data;
   });
+}
+
+/** `held` as the newest of `revalidated`, which keeps at most `MAX_REVALIDATED` (one read from disk included). */
+function keepRevalidated(path: string, held: { generation: number; etag: string; data: unknown }): void {
+  revalidated.delete(path);
+  revalidated.set(path, held);
+  while (revalidated.size > MAX_REVALIDATED) {
+    revalidated.delete(revalidated.keys().next().value as string);
+  }
 }
 
 /** The disk store, loaded with the first read that has an account to keep it for. */

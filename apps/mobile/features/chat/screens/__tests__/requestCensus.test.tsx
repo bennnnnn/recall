@@ -1198,8 +1198,9 @@ const OUTAGE_CEILINGS: Record<string, number> = {
   "send in chat 1": 3,
   // The reply's socket closes mid-stream. The phone reads the chat's newest rows until the
   // reply is saved, waiting as long as each 503's Retry-After (5 s) asks: at 1.5 to 2.5 s, then 5
-  // to 6.25 s apart, so five at most (at 2 s apart it was fourteen; six polls in all now span
-  // the duplicate-turn window, 41 s, network audit 2026-12-05). The first 503 asks for a
+  // to 6.25 s apart, so five or six (at 2 s apart it was fourteen). A refused poll is not one of
+  // the six dropped-socket polls on the `duplicateTurnPollMs` schedule (network audit
+  // 2026-12-05). The first 503 asks for a
   // connection check (the API, then Google), which shows the banner; its loop checks again at
   // 1.5 s, 3 s, 6 s and 12 s (five checks, ten requests; before, no check and no banner).
   "a deploy mid-reply, 503 Retry-After 5 for 30 s": 15,

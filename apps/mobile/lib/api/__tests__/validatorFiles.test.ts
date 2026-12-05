@@ -1,5 +1,7 @@
 const mockFiles = new Map<string, { text: string; modified: number }>();
 let mockNow = 1_000_000;
+let mockDeleteFails = false;
+jest.mock("@/lib/sentry", () => ({ reportFailure: jest.fn() }));
 
 jest.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
@@ -16,6 +18,7 @@ jest.mock("expo-file-system/legacy", () => ({
   },
   writeAsStringAsync: async (path: string, text: string) => { mockFiles.set(path, { text, modified: mockNow }); },
   deleteAsync: async (path: string) => {
+    if (mockDeleteFails && path.endsWith("/")) throw new Error("busy");
     for (const name of [...mockFiles.keys()]) if (name === path || name.startsWith(path)) mockFiles.delete(name);
   },
   makeDirectoryAsync: async () => {},
@@ -29,10 +32,14 @@ import {
   sweepHeldValidators,
   writeHeldValidator,
 } from "@/lib/api/validatorFiles";
+import { emitAppEvent } from "@/lib/appEvents";
+
+const chatPage = (n: number) => `/chats/00000000-0000-4000-8100-${String(n).padStart(12, "0")}/messages?limit=40`;
 
 const settle = () => readHeldValidator("nobody", "/settle");
 
 beforeEach(async () => {
+  mockDeleteFails = false;
   await clearHeldValidators();
   mockFiles.clear();
   mockNow = 1_000_000;
@@ -65,13 +72,41 @@ it("drops every account's bodies at sign-out, and a write queued before it", asy
 it("keeps the newest sixty paths, none older than thirty days", async () => {
   for (let n = 0; n < 62; n += 1) {
     mockNow = 1_000_000 + n * 1_000;
-    writeHeldValidator("ann", `/chats/${n}/messages`, { etag: `W/"${n}"`, data: [] });
-    await settle();
+    writeHeldValidator("ann", chatPage(n), { etag: `W/"${n}"`, data: [] });
+    await readHeldValidator("ann", chatPage(n));
   }
   await sweepHeldValidators(mockNow);
-  await expect(readHeldValidator("ann", "/chats/0/messages")).resolves.toBeNull();
-  await expect(readHeldValidator("ann", "/chats/1/messages")).resolves.toBeNull();
-  await expect(readHeldValidator("ann", "/chats/2/messages")).resolves.not.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(0))).resolves.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(1))).resolves.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.not.toBeNull();
   await sweepHeldValidators(mockNow + 31 * 24 * 60 * 60_000);
-  await expect(readHeldValidator("ann", "/chats/61/messages")).resolves.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(61))).resolves.toBeNull();
+});
+
+// Review of the network audit: memory's facts and the signed-in devices were written to disk.
+it("keeps only the lists a launch reads again: to-dos, the drawer's chats, a chat's page", async () => {
+  for (const path of ["/memories/documents", "/memories", "/auth/sessions", "/auth/me"]) {
+    writeHeldValidator("ann", path, { etag: 'W/"one"', data: ["fact"] });
+    await expect(readHeldValidator("ann", path)).resolves.toBeNull();
+  }
+  expect([...mockFiles.keys()]).toEqual([]);
+});
+
+it("drops a deleted chat's page, and every file when all chats go", async () => {
+  writeHeldValidator("ann", chatPage(1), { etag: 'W/"1"', data: [] });
+  writeHeldValidator("ann", chatPage(2), { etag: 'W/"2"', data: [] });
+  writeHeldValidator("ann", "/todos/page?limit=200", { etag: 'W/"t"', data: [] });
+  emitAppEvent("chatsDeleted", { chatIds: ["00000000-0000-4000-8100-000000000001"] });
+  await expect(readHeldValidator("ann", chatPage(1))).resolves.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.not.toBeNull();
+  await expect(readHeldValidator("ann", "/todos/page?limit=200")).resolves.not.toBeNull();
+  emitAppEvent("chatsDeleted", { chatIds: "all" });
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.toBeNull();
+});
+
+it("lands no write asked for before a sign-out whose delete failed", async () => {
+  mockDeleteFails = true;
+  writeHeldValidator("ann", "/chats", { etag: 'W/"one"', data: [] });
+  await clearHeldValidators();
+  await expect(readHeldValidator("ann", "/chats")).resolves.toBeNull();
 });

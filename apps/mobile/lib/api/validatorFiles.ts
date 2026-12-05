@@ -8,15 +8,17 @@ import {
   writeAsStringAsync,
 } from "expo-file-system/legacy";
 
+import { onAppEvent } from "@/lib/appEvents";
 import { reportFailure } from "@/lib/sentry";
 
 /**
- * The bodies `requestRevalidated` read with an ETag, kept on disk with their validator, so the
- * first read of a list after a launch sends `If-None-Match` and an unchanged list is a 304 (network
+ * The lists `requestRevalidated` read with an ETag, kept on disk with their validator, so the
+ * first read of one after a launch sends `If-None-Match` and an unchanged list is a 304 (network
  * audit 2026-12-05: every cold start downloaded the to-do list, the drawer's chats and each
- * reopened chat's page whole, though the phone had them). One file per path, each naming the
+ * reopened chat's page whole, though the phone had them). Only those lists are kept: memory, the
+ * profile and the signed-in devices stay in memory, as before. One file per path, each naming the
  * account and the path it was read for: another account's, or a path whose name collided, reads
- * as none. The body is the server's own, as it came; the screens' copies stay theirs.
+ * as none. A deleted chat's page goes with it; sign-out takes them all.
  */
 export type HeldValidator = { etag: string; data: unknown };
 
@@ -27,10 +29,24 @@ const DIR = `${cacheDirectory ?? ""}revalidated/`;
 const MAX_FILES = 60;
 const MAX_AGE_MS = 30 * 24 * 60 * 60_000;
 
+const CHAT_PAGE = /^\/chats\/([0-9a-f-]{36})\/messages(?:\?|$)/i;
+
+/** The lists a launch reads again: the to-do list, the drawer's chats, a chat's newest page. */
+function keptOnDisk(path: string): boolean {
+  return path.startsWith("/todos/page") || /^\/chats(?:\?|$)/.test(path) || CHAT_PAGE.test(path);
+}
+
 let swept = false;
-let writes: Promise<void> = Promise.resolve();
-/** Raised by a sign-out: a write queued before it lands nowhere. */
+/** Each file's last change still running: a read waits only for its own file. */
+const pending = new Map<string, Promise<void>>();
+/** A sign-out's delete, or a deleted chat's: changes asked for after it wait for it. */
+let clearing: Promise<void> = Promise.resolve();
+/** Raised by a sign-out: a write asked for before it lands nowhere. */
 let clearRevision = 0;
+
+function chatPrefix(chatId: string): string {
+  return `chat-${chatId.toLowerCase()}-`;
+}
 
 /** FNV-1a: a short, stable file name for a path (the file says its path, so a collision is safe). */
 function fileName(path: string): string {
@@ -39,12 +55,34 @@ function fileName(path: string): string {
     hash ^= path.charCodeAt(i);
     hash = Math.imul(hash, 0x01000193) >>> 0;
   }
-  return `${hash.toString(16)}-${path.length}.json`;
+  // A chat's page is named by its chat, so the chat's delete finds it.
+  const chat = CHAT_PAGE.exec(path)?.[1];
+  return `${chat ? chatPrefix(chat) : ""}${hash.toString(16)}-${path.length}.json`;
 }
 
-function queue(change: () => Promise<void>): Promise<void> {
-  writes = writes.then(change).catch((error: unknown) => reportFailure("validator_file", error));
-  return writes;
+function reported(change: Promise<void>): Promise<void> {
+  return change.catch((error: unknown) => reportFailure("validator_file", error));
+}
+
+/** `change` to `file`, after its last change and any delete asked for before it. */
+function change(file: string, run: () => Promise<void>): Promise<void> {
+  const done = reported(Promise.all([pending.get(file), clearing]).then(run));
+  pending.set(file, done);
+  void done.then(() => {
+    if (pending.get(file) === done) pending.delete(file);
+  });
+  return done;
+}
+
+/** Files of the folder, after every change asked for so far: `remove` says which go. */
+function removeFiles(remove: (name: string) => boolean): Promise<void> {
+  const before = [clearing, ...pending.values()];
+  clearing = reported(Promise.all(before).then(async () => {
+    if (!(await getInfoAsync(DIR)).exists) return;
+    const names = await readDirectoryAsync(DIR);
+    await Promise.allSettled(names.filter(remove).map((name) => deleteAsync(`${DIR}${name}`, { idempotent: true })));
+  }));
+  return clearing;
 }
 
 /** This folder made, once: the first write of a run, or the first after a sign-out. */
@@ -54,10 +92,10 @@ async function ensureDir(): Promise<void> {
 
 /** The body and ETag this account last read at `path`, or null. */
 export async function readHeldValidator(account: string, path: string): Promise<HeldValidator | null> {
-  if (!cacheDirectory) return null;
+  if (!cacheDirectory || !keptOnDisk(path)) return null;
   const file = `${DIR}${fileName(path)}`;
   try {
-    await writes;
+    await Promise.all([pending.get(file), clearing]);
     const info = await getInfoAsync(file);
     if (!info.exists) return null;
     const stored = JSON.parse(await readAsStringAsync(file)) as Partial<StoredValidator>;
@@ -72,14 +110,14 @@ export async function readHeldValidator(account: string, path: string): Promise<
 
 /** Keep `held` for `path` (null: forget it, the server sent no ETag). Best effort, off the read's path. */
 export function writeHeldValidator(account: string, path: string, held: HeldValidator | null): void {
-  if (!cacheDirectory) return;
+  if (!cacheDirectory || !keptOnDisk(path)) return;
   const revision = clearRevision;
   const file = `${DIR}${fileName(path)}`;
   if (!swept) {
     swept = true;
     void sweepHeldValidators();
   }
-  void queue(async () => {
+  void change(file, async () => {
     if (revision !== clearRevision) return;
     if (!held) {
       await deleteAsync(file, { idempotent: true });
@@ -94,7 +132,7 @@ export function writeHeldValidator(account: string, path: string, held: HeldVali
 /** Drop files past the age limit, then all but the newest `MAX_FILES`. */
 export function sweepHeldValidators(now: number = Date.now()): Promise<void> {
   if (!cacheDirectory) return Promise.resolve();
-  return queue(async () => {
+  return reported((async () => {
     if (!(await getInfoAsync(DIR)).exists) return;
     const names = await readDirectoryAsync(DIR);
     const files = (await Promise.all(names.map(async (name) => {
@@ -106,12 +144,27 @@ export function sweepHeldValidators(now: number = Date.now()): Promise<void> {
       .sort((a, b) => b.modifiedAt - a.modifiedAt);
     const old = files.filter((entry, index) => index >= MAX_FILES || now - entry.modifiedAt > MAX_AGE_MS);
     await Promise.allSettled(old.map((entry) => deleteAsync(entry.file, { idempotent: true })));
-  });
+  })());
 }
 
-/** Sign-out: every account's validators and bodies go. */
+/** Sign-out: every account's validators and bodies go, and no write asked for before it lands. */
 export function clearHeldValidators(): Promise<void> {
   clearRevision += 1;
   if (!cacheDirectory) return Promise.resolve();
-  return queue(() => deleteAsync(DIR, { idempotent: true }));
+  const before = [clearing, ...pending.values()];
+  clearing = reported(Promise.all(before).then(() => deleteAsync(DIR, { idempotent: true })));
+  return clearing;
 }
+
+/**
+ * A deleted chat's page goes with it. "all" (Delete all chats) empties the folder: the list's
+ * file has no chat in its name, and the to-do list's is read whole once more.
+ */
+export function forgetDeletedChats(chatIds: readonly string[] | "all"): Promise<void> {
+  if (!cacheDirectory) return Promise.resolve();
+  if (chatIds === "all") return removeFiles(() => true);
+  const prefixes = chatIds.map(chatPrefix);
+  return removeFiles((name) => prefixes.some((prefix) => name.startsWith(prefix)));
+}
+
+onAppEvent("chatsDeleted", ({ chatIds }) => void forgetDeletedChats(chatIds));

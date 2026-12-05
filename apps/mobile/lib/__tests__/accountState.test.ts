@@ -70,7 +70,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/models/cache.ts#cachedModelsFile": "clearCachedModels",
   // The lists read with an ETag, on disk with their validators (each file names its account too).
   "lib/api/validatorFiles.ts#clearRevision": "clearHeldValidators",
-  "lib/api/validatorFiles.ts#writes": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#pending": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#clearing": "clearHeldValidators",
   "lib/auth/cachedUser.ts#cachedUserFile": "clearCachedUser",
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",
