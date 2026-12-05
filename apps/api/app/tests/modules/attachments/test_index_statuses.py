@@ -71,7 +71,7 @@ def test_status_route_reads_the_ids_and_bounds_them() -> None:
     answer = AttachmentStatusesOut(statuses=[])
     with patch.object(workflow, "index_statuses", AsyncMock(return_value=answer)) as statuses:
         client = TestClient(app)
-        ok = client.get(f"/attachments/status?ids={first}&ids={second}")
+        ok = client.get(f"/attachments/status?ids={first}&ids=not-a-file&ids={second}")
         too_many = client.get(
             "/attachments/status?" + "&".join(f"ids={uuid4()}" for _ in range(STATUS_IDS_MAX + 1))
         )
@@ -79,6 +79,7 @@ def test_status_route_reads_the_ids_and_bounds_them() -> None:
     assert ok.status_code == 200
     assert ok.json() == {"statuses": []}
     assert statuses.await_args is not None
+    # An id that is no file id names no file: the others are still read.
     assert statuses.await_args.args[2] == [first, second]
     assert too_many.status_code == 422
     assert none.status_code == 422

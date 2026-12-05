@@ -1,9 +1,11 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import FileResponse, RedirectResponse, Response
+from pydantic import StringConstraints
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
@@ -110,13 +112,27 @@ async def get_library_storage(
 
 @router.get("/status", response_model=AttachmentStatusesOut)
 async def index_statuses(
-    ids: list[UUID] = Query(min_length=1, max_length=STATUS_IDS_MAX),
+    ids: list[Annotated[str, StringConstraints(max_length=64)]] = Query(
+        min_length=1, max_length=STATUS_IDS_MAX
+    ),
     user: User = Depends(get_current_user),
     session: AsyncSession = Depends(get_db),
 ) -> AttachmentStatusesOut:
     """Whether each of the user's files ``ids`` names is indexed for chat, in one request: the
-    phone's status line under each document on a chat page. No download link is made."""
-    return await attachment_workflow.index_statuses(session, user, ids)
+    phone's status line under each document on a chat page. No download link is made. An id
+    that is no file id names no file and is left out, as a gone file is: one bad reference in a
+    message fails none of the page's other files."""
+    return await attachment_workflow.index_statuses(session, user, _file_ids(ids))
+
+
+def _file_ids(values: list[str]) -> list[UUID]:
+    ids: list[UUID] = []
+    for value in values:
+        try:
+            ids.append(UUID(value))
+        except ValueError:
+            continue
+    return ids
 
 
 @router.post(

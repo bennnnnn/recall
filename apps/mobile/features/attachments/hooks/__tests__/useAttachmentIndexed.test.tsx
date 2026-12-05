@@ -280,6 +280,22 @@ it("reads every file a page shows in one status request", async () => {
   expect(mockGetStatuses).toHaveBeenCalledWith("token", ["a", "b", "c"]);
 });
 
+it("splits a page of more files than one read names, and finds a file under its lower-case id", async () => {
+  const { STATUS_BATCH_MAX } = jest.requireActual("@/features/attachments/model/attachmentStatusBatch") as {
+    STATUS_BATCH_MAX: number;
+  };
+  // The server answers each file under its lower-case id.
+  mockGetStatuses.mockImplementation(async (_token: string, ids: string[]) => ({
+    statuses: ids.map((id) => ({ id: id.toLowerCase(), indexed: true, created_at: "2026-01-01T00:00:00Z" })),
+  }));
+  const ids = Array.from({ length: STATUS_BATCH_MAX + 1 }, (_, n) => `F-${n}`);
+  await render(<>{ids.map((id) => <Probe key={id} attachmentId={id} />)}</>);
+  await waitFor(() => expect(mockGetStatuses).toHaveBeenCalledTimes(2));
+  expect(mockGetStatuses.mock.calls.map(([, sent]) => sent.length)).toEqual([STATUS_BATCH_MAX, 1]);
+  await waitFor(() => expect(indexed).toBe(true));
+  expect(failed).toBe(false);
+});
+
 it("names the file from the server, before it is indexed and after", async () => {
   // A reopened message links only the file; without this its card said "document.pdf".
   jest.useFakeTimers();

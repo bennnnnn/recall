@@ -2,7 +2,7 @@ import { api } from "@/lib/api";
 import type { AttachmentIndexRow } from "@/features/attachments/api";
 
 /** The most ids one status read names (the server's `STATUS_IDS_MAX`). */
-const BATCH_MAX = 50;
+export const STATUS_BATCH_MAX = 50;
 
 type Waiter = { id: string; resolve: (row: AttachmentIndexRow | null) => void; reject: (error: unknown) => void };
 
@@ -31,13 +31,16 @@ export function readAttachmentStatus(token: string, attachmentId: string): Promi
 async function flush(token: string): Promise<void> {
   const waiters = queued.get(token) ?? [];
   queued.delete(token);
-  const ids = [...new Set(waiters.map((waiter) => waiter.id))];
-  for (let start = 0; start < ids.length; start += BATCH_MAX) {
-    const batch = ids.slice(start, start + BATCH_MAX);
-    const asking = waiters.filter((waiter) => batch.includes(waiter.id));
+  // The server answers a file under its lower-case id, and leaves out an id that names no file
+  // (one it cannot read included), so one bad id fails no other file.
+  const idOf = (waiter: Waiter) => waiter.id.toLowerCase();
+  const ids = [...new Set(waiters.map(idOf))];
+  for (let start = 0; start < ids.length; start += STATUS_BATCH_MAX) {
+    const batch = new Set(ids.slice(start, start + STATUS_BATCH_MAX));
+    const asking = waiters.filter((waiter) => batch.has(idOf(waiter)));
     try {
-      const rows = await readBatch(token, batch);
-      for (const waiter of asking) waiter.resolve(rows.get(waiter.id) ?? null);
+      const rows = await readBatch(token, [...batch]);
+      for (const waiter of asking) waiter.resolve(rows.get(idOf(waiter)) ?? null);
     } catch (error) {
       for (const waiter of asking) waiter.reject(error);
     }
@@ -46,5 +49,5 @@ async function flush(token: string): Promise<void> {
 
 async function readBatch(token: string, ids: string[]): Promise<Map<string, AttachmentIndexRow>> {
   const { statuses } = await api.getAttachmentStatuses(token, ids);
-  return new Map(statuses.map((row) => [row.id, row]));
+  return new Map(statuses.map((row) => [row.id.toLowerCase(), row]));
 }

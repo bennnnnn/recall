@@ -1,6 +1,5 @@
 import NetInfo from "@react-native-community/netinfo";
 
-import { isGone } from "@/lib/api/gone";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { isNetworkOffline } from "@/lib/network/status";
 import type { SettledStatus } from "@/features/attachments/model/attachmentStatusFile";
@@ -160,10 +159,10 @@ async function poll(poller: Poller): Promise<void> {
     else publish(poller, named(poller.status));
     if (poller.settled) void keepSettled(poller);
   } catch (error) {
-    // Gone (deleted, or an upload the server threw away): nothing will index it, so it shows
-    // no indexing line, as an image does. Taken for pending, it read "Indexing…" for six
+    // Gone (deleted, or an upload the server threw away: the status read left it out): nothing
+    // will index it, so it shows no indexing line, as an image does. Taken for pending, it read "Indexing…" for six
     // minutes, then "Couldn't index", and again on every launch.
-    if (session === generation && (error === goneFile || isGone(error))) {
+    if (session === generation && error === goneFile) {
       publish(poller, INDEX_READY, true);
       void keepSettled(poller);
     }
