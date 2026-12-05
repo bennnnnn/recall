@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { HomeContent } from "@/features/home/components/HomeContent";
 import { LastChatCard } from "@/features/chat/components/LastChatCard";
 import type { ChatListScroll } from "@/features/chat/hooks/useChatScroll";
-import { useWarmMathRenderer } from "@/features/chat/hooks/useWarmMathRenderer";
+import { useWarmRenderers } from "@/features/chat/hooks/useWarmRenderers";
 import { useComposerDraftActivity } from "@/features/chat/context/ComposerDraftContext";
 import { SkeletonChatBubbles } from "@/ui/feedback/SkeletonLoader";
 import { Message } from "@/lib/api";
@@ -85,7 +85,7 @@ function ChatMessageListComponent({
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  useWarmMathRenderer(messages);
+  useWarmRenderers(messages);
   const s = useMemo(() => makeStyles(theme), [theme]);
   const composerActive = useComposerDraftActivity();
   // Memoized: an inline style object re-laid FlashList out on every parent render, every

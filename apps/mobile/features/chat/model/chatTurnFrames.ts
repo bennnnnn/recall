@@ -175,8 +175,13 @@ function onDuplicate(s: ChatTurnState, out: Out): void {
  * What a turn's draft keeps from frame to frame: its search sources, and the server's word
  * that the reply takes no emoji (the `composing` status's `emoji: "none"`).
  */
-function turnDraft(draft: StreamingDraft | null): Pick<StreamingDraft, "search_sources" | "noEmoji"> {
-  return { search_sources: draft?.search_sources, noEmoji: draft?.noEmoji };
+function turnDraft(draft: StreamingDraft | null): Pick<StreamingDraft, "search_sources" | "noEmoji" | "phases"> {
+  return { search_sources: draft?.search_sources, noEmoji: draft?.noEmoji, phases: draft?.phases };
+}
+
+/** The turn's steps so far, with `phase` once. */
+function withPhase(phases: readonly string[] | undefined, phase: string): readonly string[] {
+  return phases?.includes(phase) ? phases : [...(phases ?? []), phase];
 }
 
 /** Applies one socket or SSE frame; late deltas after Stop and unknown types change nothing. */
@@ -205,6 +210,7 @@ export function applyFrame(
         status: s.draft?.status,
         statusDetail: s.draft?.statusDetail,
         statusStartedAt: s.draft?.statusStartedAt,
+        phases: s.draft?.phases,
       };
       messages(out, (previous) => withStreamingPlaceholder(previous));
       return;
@@ -228,6 +234,7 @@ export function applyFrame(
         statusStartedAt: phaseStartedAt(s.draft, payload.phase, payload.elapsed_ms, now),
         // The server's word that this reply takes no emoji holds for the rest of the turn.
         noEmoji: payload.emoji === "none" || s.draft?.noEmoji || undefined,
+        phases: withPhase(s.draft?.phases, payload.phase),
       };
       return;
     case "token":
