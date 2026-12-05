@@ -30,7 +30,7 @@ it("greys Send out while a free plan's messages are used up, and says why", asyn
   const { screen, onSend } = renderSend(true);
   const button = (await screen).getByLabelText("chat.send_a11y");
   expect(button.props.accessibilityState.disabled).toBe(true);
-  expect(button.props.accessibilityHint).toBe("chat.quota_exceeded_free");
+  expect(button.props.accessibilityHint).toBe("chat.quota_exceeded_pro");
   fireEvent.press(button);
   expect(onSend).not.toHaveBeenCalled();
 });

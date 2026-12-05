@@ -88,7 +88,7 @@ type Options = {
   /** Says why a send stopped offline; `retry` sends it again once the connection is back. */
   onOfflineBlocked?: (retry?: () => void) => void;
   isOffline: boolean;
-  /** A free plan's messages are used up for today: no send leaves (the banner says why). */
+  /** The day's limit is reached (any plan by a refusal, Free by its count): no send leaves (the banner says why). */
   quotaBlocked?: boolean;
   /** Runs before a send is painted (a window around a search hit goes to the newest page). */
   beforeSend?: () => Promise<void>;
@@ -96,6 +96,19 @@ type Options = {
   onGenerateImage?: (request: ImageGenSubmit) => void;
   imageGenerating?: boolean;
 };
+
+/** A draft for another chat's composer: its text and file wait in that chat's own slot. */
+function useStashComposerDraft(
+  stashText: (key: string, text: string) => void,
+  stashAttachment: (key: string, openKey: string, attachment: ComposerSendDraft["attachment"]) => void,
+  getThreadKey: () => string,
+) {
+  return useCallback((forChatId: string | null, draft: ComposerSendDraft) => {
+    const key = composerThreadKey(forChatId);
+    stashText(key, draft.text);
+    stashAttachment(key, getThreadKey(), draft.attachment);
+  }, [stashText, stashAttachment, getThreadKey]);
+}
 
 export function useChatSend({
   token,
@@ -136,10 +149,8 @@ export function useChatSend({
     getThreadKey,
   } = useComposerDraftApi();
   const feedback = useActionFeedbackOptional();
-  const {
-    pendingAttachment, pendingAttachmentRef, setPendingAttachment, replacePendingAttachment, attachPastedText,
-    switchAttachmentThread, stashAttachmentForThread, resetAttachmentDrafts,
-  } = useSendAttachment(token);
+  const { pendingAttachment, pendingAttachmentRef, setPendingAttachment, replacePendingAttachment, attachPastedText,
+    switchAttachmentThread, stashAttachmentForThread, resetAttachmentDrafts } = useSendAttachment(token);
   const ensureChatId = useEnsureChatId({ chatId, selectedModel, draft, setChatId, setChatTitle, router });
   const [sendPhase, setSendPhase] = useState<ChatSendPhase>("idle");
   const [pendingOutboundId, setPendingOutboundId] = useState<string | null>(null);
@@ -405,6 +416,7 @@ export function useChatSend({
     setInput, setPendingAttachment, attachPickInFlightRef,
   ]);
 
+  const stashComposerDraft = useStashComposerDraft(stashFailedDraftForThread, stashAttachmentForThread, getThreadKey);
   const { handleMathScanCaptured } = useMathScanSend({
     inputRef,
     setInput,
@@ -414,7 +426,7 @@ export function useChatSend({
   });
 
   return {
-    setInput,
+    setInput, stashComposerDraft,
     pendingAttachment,
     setPendingAttachment,
     removePendingAttachment, attachPastedText,

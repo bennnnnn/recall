@@ -10,6 +10,7 @@ import { clearPendingChatTtft, markChatFirstToken } from "@/features/chat/model/
 import { withdrawFromOpenedPage } from "@/features/chat/model/openedPage";
 import type { createStreamCueGate } from "@/features/chat/model/streamFeedback";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
+import type { ComposerSendDraft } from "@/features/chat/model/sendLogic";
 import {
   beginTurnOutcome,
   noteTurnActivity,
@@ -29,6 +30,8 @@ export type ChatTurnEffects = {
   onError?: (message: string, code?: string, cause?: string) => void;
   onFirstReply?: (reply: FirstReply) => void;
   onUsage?: (usage: TurnUsage) => void;
+  /** A refused send's text, for the composer (`return_draft`). */
+  onDraftReturned?: (draft: ComposerSendDraft) => void;
   dropSocket: () => void;
   /** Close the SSE stream; `stop`: the user's Stop, said to the server first. */
   abortSse: (stop?: { shownChars?: number }) => void;
@@ -65,6 +68,9 @@ function runCommand(command: ChatTurnCommand, effects: ChatTurnEffects): void {
       return;
     case "consent_required":
       notifyConsentRequired();
+      return;
+    case "return_draft":
+      effects.onDraftReturned?.(command.draft);
       return;
     case "report_error":
       if (command.cause === undefined) effects.onError?.(command.message ?? effects.t(command.key), command.code);

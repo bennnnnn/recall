@@ -2,7 +2,7 @@ import type { Message } from "@/lib/api";
 import type { StreamingDraft } from "@/features/chat/model/streamingDraftStore";
 import { restoreAssistantMessage } from "@/features/chat/model/regenerateLogic";
 import { replaceStreamingMessageWithPartial, withStreamingPlaceholder } from "@/features/chat/model/partialStream";
-import type { PendingSend, RejectedSend, SendMessageOptions } from "@/features/chat/model/sendLogic";
+import type { ComposerSendDraft, PendingSend, RejectedSend, SendMessageOptions } from "@/features/chat/model/sendLogic";
 import type { ChatSsePayload } from "@/features/chat/model/sse";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
 import type { ChatTurnOutcomeProperties } from "@/features/chat/model/latencyReporter";
@@ -120,6 +120,9 @@ export type ChatTurnCommand =
   | { type: "clear_ttft"; turnId?: string | null }
   | { type: "announce"; key: string }
   | { type: "consent_required" }
+  /** A send the server refused before saving it, for a reason Retry cannot mend (the day's
+   * limit, a spend cap, a picture's cap or wording): its text goes back to the composer. */
+  | { type: "return_draft"; draft: ComposerSendDraft }
   /** The server's words when it sent some, else `key` translated. */
   // `cause`: the server's own code when an unsaved send is reported as its retry (a chat gone).
   | { type: "report_error"; message?: string; key: string; code?: string; cause?: string }

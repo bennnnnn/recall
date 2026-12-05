@@ -75,7 +75,7 @@ const router = {
   push: jest.fn(),
 } as never;
 
-function useHarness(streaming: boolean, messages: Message[], replySaving = false, isOffline = false) {
+function useHarness(streaming: boolean, messages: Message[], replySaving = false, isOffline = false, isPaid = false) {
   const bodyProps = useChatScreenBodyProps({
     styles,
     theme: lightTheme,
@@ -153,7 +153,7 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
     errors: { chatError: null, dismissChatError },
     retryChatError,
     upgrade: { visible: false, source: "other", open: openUpgrade, close: closeUpgrade },
-    isPaid: false,
+    isPaid,
     isOffline,
     onOfflineBlocked,
     streaming,
@@ -268,6 +268,12 @@ describe("useChatScreenBodyProps", () => {
     expect(openUpgrade).toHaveBeenLastCalledWith("quota");
     (chrome.onUpgrade as (event: unknown) => void)(press);
     expect(openUpgrade).toHaveBeenLastCalledWith("other");
+  });
+
+  // Review of #2835: a paid plan has nothing to upgrade to; its banner only says why Send is off.
+  it("gives a paid plan's banner no upgrade", async () => {
+    const { result } = await renderHook(() => useHarness(false, [message], false, false, true));
+    expect(result.current.bodyProps.chrome.onQuotaUpgrade).toBeUndefined();
   });
 
   it("hands the sheets the plans sheet's state and its close", async () => {

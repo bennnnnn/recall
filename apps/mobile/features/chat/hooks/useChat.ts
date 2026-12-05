@@ -15,7 +15,7 @@ import { runChatTurnCommands, type ChatTurnEffects } from "@/features/chat/model
 import { createTurnEffectsSlot } from "@/features/chat/model/turnEffectsSlot";
 import { reduceChatTurn } from "@/features/chat/model/chatTurnState";
 import { popLastAssistantMessage } from "@/features/chat/model/regenerateLogic";
-import type { RejectedSend } from "@/features/chat/model/sendLogic";
+import type { ComposerSendDraft, RejectedSend } from "@/features/chat/model/sendLogic";
 import type { TurnUsage } from "@/features/chat/model/socketReduce";
 import { createStreamCueGate } from "@/features/chat/model/streamFeedback";
 
@@ -26,6 +26,8 @@ type UseChatOptions = {
   onError?: (message: string, code?: string, cause?: string) => void;
   /** The day's usage a finished turn reports. */
   onUsage?: (usage: TurnUsage) => void;
+  /** A refused send's text, back for the composer. */
+  onDraftReturned?: (draft: ComposerSendDraft) => void;
 };
 
 /**
@@ -119,9 +121,8 @@ export function useChat(token: string | null, chatId: string | null, options: Us
       setMessages,
       popForRegenerate,
       cue,
-      onError: options.onError,
-      onFirstReply: options.onFirstReply,
-      onUsage: options.onUsage,
+      onError: options.onError, onFirstReply: options.onFirstReply,
+      onUsage: options.onUsage, onDraftReturned: options.onDraftReturned,
       dropSocket: transport.dropSocket,
       abortSse: transport.abortSse,
       cancelSocket: transport.cancelSocket,
@@ -129,7 +130,7 @@ export function useChat(token: string | null, chatId: string | null, options: Us
         followDroppedTurn((result) => step({ type: "dropped_turn", follow, result }), polls, pollMs),
     });
   }, [
-    t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage,
+    t, popForRegenerate, cue, options.onError, options.onFirstReply, options.onUsage, options.onDraftReturned,
     transport.dropSocket, transport.abortSse, transport.cancelSocket, followDroppedTurn, step, effects,
   ]);
 

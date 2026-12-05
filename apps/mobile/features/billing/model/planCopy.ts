@@ -39,7 +39,7 @@ function perPeriodKey(period: BillingPeriod): string {
   return period === "yearly" ? "upgrade.per_year_suffix" : "upgrade.per_month_suffix";
 }
 
-/** "$7.99 / month": a package's price with its period, as the button and the reminder say it. */
+/** "$9.99 / month": a package's price with its period, as the button and the reminder say it. */
 export function priceWithPeriod(pkg: { priceString: string; period: BillingPeriod }, t: Translate): string {
   return `${pkg.priceString}${t(perPeriodKey(pkg.period))}`;
 }
@@ -68,7 +68,7 @@ export function perMonthLine(pkg: { period: BillingPeriod; pricePerMonth?: strin
 }
 
 /**
- * "$7.99 / month after 3 days free": what a trial then costs, the page's main price line.
+ * "$9.99 / month after 3 days free": what a trial then costs, the page's main price line.
  * The store charges that price on its own when the trial ends, so it is said larger than
  * "Due today $0.00" (App Review 3.1.2: the amount billed is the most prominent price). None
  * without a trial: the timeline's own first row is then the price.

@@ -21,6 +21,8 @@ export type SendMessageOptions = {
   clientGeo?: ClientGeo | null;
   /** Original composer data, retained only for definitely-unsaved recovery. */
   composerDraft?: ComposerSendDraft;
+  /** A tapped line (a follow-up, a card's picks): nothing of the composer's went with it. */
+  leavesComposer?: boolean;
 };
 
 export type PendingSend = {
@@ -99,9 +101,11 @@ export function buildPendingSendAfterCreate(options: {
   optimisticId: string;
   clientGeo?: ClientGeo | null;
   model: string;
+  leavesComposer?: boolean;
 }): {
   text: string;
   composerDraft: ComposerSendDraft;
+  leavesComposer?: boolean;
   skipUserBubble: true;
   trackSendingMessageId: string;
   attachmentIds?: string[];
@@ -116,6 +120,7 @@ export function buildPendingSendAfterCreate(options: {
   return {
     text: sendText,
     composerDraft: { text: options.composerText ?? options.text, attachment: options.attached ? { ...options.attached } : null },
+    ...(options.leavesComposer ? { leavesComposer: true } : {}),
     skipUserBubble: true,
     trackSendingMessageId: options.optimisticId,
     attachmentIds: options.attachmentIds,
