@@ -295,7 +295,9 @@ fact stays a line or two; a conversation stays plain lines; a maths, physics or 
 working keeps its worked layout: no answer above the working, the answer once, at the end, in
 its card (a lead stating a card's value goes, `modules/chat/worked/worked_lead.py`); a worked maths,
 physics or chemistry answer ending on its card then gets one line offering a similar problem (not after a no, nor while one of the last three replies set a practice card), and a yes to it, or "give me a similar
-one", gets one practice card with no working (the read's `practice`, `modules/chat/practice_offer.py`).
+one", gets one practice card with no working (the read's `practice`, `modules/chat/practice_offer.py`),
+shown as a plain question: a line the model writes, then the question in bold and any options on
+lettered lines, no Check answer (owner, 2026-12-04; `modules/chat/practice_question.py`).
 `apps/api/app/tests/behavior/format_corpus.json` holds 42 chat questions by kind and
 `format_shape.py` judges a reply's layout; `python3 scripts/format_eval.py` sends them to the
 running API (Free and Pro) and reports each kind (`--rescore tmp/format/run.json` re-judges).
