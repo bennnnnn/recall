@@ -8,7 +8,7 @@ import {
   ConversationRow,
   makeConversationRowStyles,
 } from "@/features/chat/drawer/ConversationRow";
-import { DrawerLoadMore } from "@/features/chat/drawer/DrawerLoadMore";
+import { DrawerLoadMore, DrawerPageEnd } from "@/features/chat/drawer/DrawerLoadMore";
 import { makeConversationListStyles } from "@/features/chat/drawer/conversationListStyles";
 import {
   ARCHIVED_CHAT_SECTION,
@@ -19,6 +19,7 @@ import {
 } from "@/features/chat/model/listSections";
 import { isChatTitleGenerating } from "@/features/chat/drawer/drawer";
 import type { DrawerChatListItem } from "@/features/chat/drawer/drawerListItems";
+import type { DrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
 import { Chat, ChatList } from "@/lib/api";
 import { useTheme } from "@/lib/theme/colors";
 
@@ -41,9 +42,10 @@ type Props = {
   onRefresh: () => void;
   /** Read the next page of older chats; omitted when the list holds them all. */
   onLoadOlderChats?: () => void;
+  olderPaging?: DrawerPaging;
   /** Read more archived chats; omitted when the archived section holds them all. */
   onLoadMoreArchived?: () => void;
-  archivedPaging?: "idle" | "loading" | "failed";
+  archivedPaging?: DrawerPaging;
 };
 
 export function DrawerChatFlashList({
@@ -63,6 +65,7 @@ export function DrawerChatFlashList({
   refreshing,
   onRefresh,
   onLoadOlderChats,
+  olderPaging = "idle",
   onLoadMoreArchived,
   archivedPaging = "idle",
 }: Props) {
@@ -73,11 +76,9 @@ export function DrawerChatFlashList({
 
   const chatItems = useMemo<DrawerChatListItem[]>(() => {
     const items: DrawerChatListItem[] = [];
-    if (activeChatCount === 0 && groups.archived.length === 0) return items;
-
     // Archived waits until every dated page is read: the next page joins the dated sections,
     // so the list's end must be theirs, or it would load out of sight above the archived rows.
-    const datedPending = Boolean(onLoadOlderChats || groups.next_cursor);
+    const datedPending = Boolean(groups.next_cursor);
     const sections: { key: ChatListSectionKey; chats: Chat[] }[] = [
       { key: PINNED_CHAT_SECTION, chats: groups.pinned },
       ...CHAT_DATE_SECTIONS.map((key) => ({ key, chats: groups[key] })),
@@ -98,11 +99,16 @@ export function DrawerChatFlashList({
         items.push({ type: "archivedMore", key: "archived-more" });
       }
     }
+    // While a page remains the list has not ended (nor is it empty): its end row reads the next.
+    if (groups.next_cursor) items.push({ type: "olderMore", key: "older-more", cursor: groups.next_cursor });
     return items;
-  }, [activeChatCount, groups, onLoadOlderChats, onLoadMoreArchived, t]);
+  }, [groups, onLoadMoreArchived, t]);
 
   const renderChatItem = useCallback(
     ({ item }: { item: DrawerChatListItem }) => {
+      if (item.type === "olderMore") {
+        return <DrawerPageEnd paging={olderPaging} cursor={item.cursor} onLoadMore={onLoadOlderChats} />;
+      }
       if (item.type === "archivedMore") {
         return (
           <DrawerLoadMore
@@ -141,6 +147,8 @@ export function DrawerChatFlashList({
       selectionMode,
       selectedIds,
       onToggleSelect,
+      olderPaging,
+      onLoadOlderChats,
       archivedPaging,
       onLoadMoreArchived,
       t,

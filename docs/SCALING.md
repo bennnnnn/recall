@@ -148,6 +148,8 @@ plugs in.
     2026-12-05), and nothing reads `ix_messages_user_search_text_trgm` (migration 0124),
     `ix_chats_title_trgm` or the computed `messages.search_text`; every insert still pays
     for the GIN index. Needs a migration (`DROP INDEX CONCURRENTLY`, then the column).
+    The Library's search does not use them; an index for it is its own
+    ([COMPLEXITY_TICKETS](./COMPLEXITY_TICKETS.md) DB-10).
 14. **Share web-search results across users only for queries known not to be personal.**
     The cache is per user (`websearch:{user}:…`), so a popular query costs one Tavily call
     per user. A shared entry keyed by the query alone would let one account learn, from a

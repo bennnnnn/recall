@@ -143,7 +143,7 @@ then the most recently changed. Still open: done to-dos are never deleted.
 | ID | Where | Problem | Fix |
 |---|---|---|---|
 | DB-9 | `modules/notifications/push.py:391`, `send_backoff.py:78-83` | per-to-do backoff hold, 2 Redis round trips each | one pipeline |
-| DB-10 | `modules/attachments/repository.py:307-330` | gallery search ILIKEs every attachment's linked message plus a correlated subquery, no trigram | match `messages.search_text` through its trigram index |
+| DB-10 | `modules/attachments/repository.py:307-330` | gallery search ILIKEs every attachment's linked message plus a correlated subquery, no trigram | an index of its own on what the gallery matches (the file name, the linked message's text), measured first; not `messages.search_text` and its trigram index, which [SCALING](./SCALING.md) item 13 drops now the drawer's search is gone |
 | DB-11 | `modules/conversation/messages_repository.py:340,356` | no `(user_id, created_at)` index on messages; history backfill and account delete sort all the user's messages | replace `ix_messages_user_id` with `(user_id, created_at)` (still serves the cascade) |
 | DB-12 | `modules/account/lifecycle.py:320` | `SCAN MATCH *<uuid>*` over the whole Redis keyspace per account delete (worker) | a per-user key-registry set, or user-prefixed keys |
 | DB-13 | `background/billing_reconcile_scheduler.py:57` | one RevenueCat call + 0.2 s sleep + lock refresh per paid user, serially; no index on `users.plan`; past ~10k paid users a cycle outlasts the 3600 s interval | partial index `users(id) WHERE plan <> 'free'`, bounded concurrency, one lock refresh per batch |

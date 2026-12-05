@@ -510,13 +510,55 @@ describe("the archived section's Show more", () => {
     await act(async () => { page = current.loadMoreArchivedChats(); });
     expect(current.archivedPaging).toBe("loading");
 
+    // Account B's own list is still reading: only the switch itself can clear the spinner.
     mockSession++;
     mockToken = "b-token";
-    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    (api.listChats as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
     await view.rerender(<Probe />);
+    expect(current.archivedPaging).toBe("idle");
     await act(async () => { finish({ items: [], next_cursor: null }); await page; });
     expect(current.archivedPaging).toBe("idle");
   });
+
+  it("keeps a Show more's spinner through a fresh list read behind it, and sends it once", async () => {
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    let finish!: (value: unknown) => void;
+    (api.listArchivedChats as jest.Mock).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await render(<Probe />);
+    await act(async () => {});
+    let page!: Promise<void>;
+    await act(async () => { page = current.loadMoreArchivedChats(); });
+
+    (api.listChats as jest.Mock).mockResolvedValueOnce(withArchived);
+    await act(async () => { await current.load(true, true); });
+    expect(current.archivedPaging).toBe("loading");
+    await act(async () => { void current.loadMoreArchivedChats(); });
+    expect(api.listArchivedChats).toHaveBeenCalledTimes(1);
+
+    await act(async () => { finish({ items: [], next_cursor: null }); await page; });
+    expect(current.archivedPaging).toBe("idle");
+  });
+});
+
+it("ends on Retry, not an empty list, when every chat shown was archived and the next page fails", async () => {
+  // Select all, then Archive: the dated sections are empty while a page of them remains.
+  const listed = { ...emptyChatList(), older: [chat], next_cursor: "after-old" };
+  (api.listChats as jest.Mock).mockResolvedValueOnce(listed);
+  (api.listOlderChats as jest.Mock).mockRejectedValueOnce(new TypeError("Network request failed"));
+  await render(<Probe />);
+  await act(async () => {});
+  await act(async () => { current.patchChatsInGroups([["old", { archived: true }]]); });
+  expect(current.allChats).toEqual([]);
+
+  await act(async () => { await current.loadOlderChats(); });
+  expect(current.olderPaging).toBe("failed");
+  expect(current.hasOlderChats).toBe(true);
+
+  // Retry reads the page again; the chats it holds show.
+  (api.listOlderChats as jest.Mock).mockResolvedValueOnce({ ...emptyChatList(), older: [{ ...chat, id: "older", title: "Older" }], next_cursor: null });
+  await act(async () => { await current.loadOlderChats(); });
+  expect(current.olderPaging).toBe("idle");
+  expect(current.allChats.map((row) => row.id)).toEqual(["older"]);
 });
 
 it("keeps every chat when one is added after the list was dropped, and reads it again on the next open", async () => {

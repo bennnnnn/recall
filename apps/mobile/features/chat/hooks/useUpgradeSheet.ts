@@ -16,6 +16,6 @@ export function useUpgradeSheet() {
     setVisible(true);
   }, []);
   const close = useCallback(() => setVisible(false), []);
-  useEffect(() => registerPlansOpener(() => open()), [open]);
+  useEffect(() => registerPlansOpener(() => open("drawer")), [open]);
   return { visible, source, open, close };
 }

@@ -72,11 +72,8 @@ export function ConversationList() {
     patchChatInGroups,
     insertChatInGroups,
     removeChatFromGroupsById,
-    hasOlderChats,
-    loadOlderChats,
-    hasMoreArchived,
-    loadMoreArchivedChats,
-    archivedPaging,
+    hasOlderChats, loadOlderChats, olderPaging,
+    hasMoreArchived, loadMoreArchivedChats, archivedPaging,
     patchChatsInGroups, insertChatsInGroups, removeChatsFromGroupsById,
   } = useDrawerChatList({ isDrawerOpen: isOpen });
 
@@ -250,6 +247,7 @@ export function ConversationList() {
           refreshing={refreshing}
           onRefresh={handleRefresh}
           onLoadOlderChats={hasOlderChats ? loadOlderChats : undefined}
+          olderPaging={olderPaging}
           onLoadMoreArchived={hasMoreArchived ? loadMoreArchivedChats : undefined}
           archivedPaging={archivedPaging}
         />

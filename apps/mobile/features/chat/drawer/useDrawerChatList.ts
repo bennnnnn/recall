@@ -38,11 +38,12 @@ import {
   insertChatIntoGroups,
   shouldWarmClosedDrawerChatList,
 } from "@/features/chat/drawer/drawerChatList";
+import { useDrawerPaging } from "@/features/chat/drawer/useDrawerPaging";
 import { Chat, ChatList } from "@/lib/api";
 import { onAppEvent } from "@/lib/appEvents";
 import { getSessionGeneration } from "@/lib/auth/session";
 import { isContextFresh } from "@/lib/cache/freshness";
-import { isExpectedReadFailure, type ResourceUpdate } from "@/lib/cache/sessionResource";
+import type { ResourceUpdate } from "@/lib/cache/sessionResource";
 import { scheduleIdleTask } from "@/lib/scheduleIdle";
 import { useReadFailureReport } from "@/hooks/useReadFailureReport";
 import { useReconnectRefresh } from "@/lib/network/useReconnectRefresh";
@@ -92,14 +93,15 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     loadIdRef.current++;
   }, [session]);
   const current = useCallback(() => mountedRef.current && session === getSessionGeneration(), [session, mountedRef]);
-  const [archivedPaging, setArchivedPaging] = useState<"idle" | "loading" | "failed">("idle");
   useEffect(() => {
     setLoading(false);
     setRefreshing(false);
     setError(false);
-    // A Show more the last account started lands nowhere: its spinner must not stay.
-    setArchivedPaging("idle");
   }, [session]);
+  const { paging: olderPaging, readPage: readOlderPage, settleAfterFreshList: settleOlder } =
+    useDrawerPaging({ session, current, reportFailure });
+  const { paging: archivedPaging, readPage: readArchivedPage, settleAfterFreshList: settleArchived } =
+    useDrawerPaging({ session, current, reportFailure });
 
   const allChats = useMemo(() => activeChatsFromGroups(groups), [groups]);
 
@@ -129,48 +131,29 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
     if (!current() || loadId !== loadIdRef.current) return;
     // A failed read hands back the list already shown (one restored from disk, say): not loaded yet.
     if (result.data) applyChatList(getCachedChatList() ?? result.data, !result.error);
-    // A fresh list starts the archived paging over: no Retry left from a failed Show more.
-    if (result.data && !result.error) setArchivedPaging("idle");
+    if (result.data && !result.error) { settleOlder(); settleArchived(); }
     if (result.error && !background) setError(true);
     // The latest read ends the spinner, a background one too: it can overtake the drawer's own
     // (the read after Settings dropped the list), which then returns above and leaves it on.
     setLoading(false);
-  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure]);
+  }, [account, getToken, current, hydrateFromCache, applyChatList, reportFailure, settleOlder, settleArchived]);
 
-  const olderInFlightRef = useRef(false);
+  /** Reads one page through `fetchPage` and shows the list it grew to. */
+  const pageReader = useCallback(
+    (fetchPage: (token: string) => Promise<ChatList | null>) => async () => {
+      const token = getToken();
+      if (!account || !token) return;
+      const grown = await fetchPage(token);
+      if (grown && current()) applyChatList(grown, false);
+    },
+    [account, getToken, current, applyChatList],
+  );
   /** The next page of older dated chats, when the list's end comes into view (CLAR-12). */
-  const loadOlderChats = useCallback(async () => {
-    const token = getToken();
-    if (!account || !token || !current() || olderInFlightRef.current) return;
-    olderInFlightRef.current = true;
-    try {
-      const grown = await fetchOlderChats(token);
-      if (grown && current()) applyChatList(grown, false);
-    } catch (caught) {
-      // The rows shown stay; the next scroll to the end tries again.
-      const error = caught instanceof Error ? caught : new Error(String(caught));
-      if (current() && !isExpectedReadFailure(error)) reportFailure(error);
-    } finally {
-      olderInFlightRef.current = false;
-    }
-  }, [account, getToken, current, applyChatList, reportFailure]);
-
+  const loadOlderChats = useCallback(
+    () => readOlderPage(pageReader(fetchOlderChats)), [readOlderPage, pageReader]);
   /** The next page of archived chats, from the archived section's "Show more" row. */
-  const loadMoreArchivedChats = useCallback(async () => {
-    const token = getToken();
-    if (!account || !token || !current()) return;
-    setArchivedPaging("loading");
-    try {
-      const grown = await fetchMoreArchivedChats(token);
-      if (grown && current()) applyChatList(grown, false);
-      if (current()) setArchivedPaging("idle");
-    } catch (caught) {
-      const error = caught instanceof Error ? caught : new Error(String(caught));
-      if (!current()) return;
-      setArchivedPaging("failed");
-      if (!isExpectedReadFailure(error)) reportFailure(error);
-    }
-  }, [account, getToken, current, applyChatList, reportFailure]);
+  const loadMoreArchivedChats = useCallback(
+    () => readArchivedPage(pageReader(fetchMoreArchivedChats)), [readArchivedPage, pageReader]);
 
   const handleRefresh = useCallback(async () => {
     if (!account || !current()) return;
@@ -222,7 +205,7 @@ export function useDrawerChatList({ isDrawerOpen }: Params) {
 
   return {
     loading, error, refreshing, groups, allChats, load, handleRefresh,
-    hasOlderChats: Boolean(groups.next_cursor), loadOlderChats,
+    hasOlderChats: Boolean(groups.next_cursor), loadOlderChats, olderPaging,
     hasMoreArchived: Boolean(groups.archived_next_cursor), loadMoreArchivedChats, archivedPaging,
     patchChatInGroups, insertChatInGroups,
     removeChatFromGroupsById, ...bulkEdits,
