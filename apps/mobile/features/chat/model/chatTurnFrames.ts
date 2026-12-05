@@ -23,6 +23,7 @@ import {
   cue,
   headRejectedSend,
   keepStreamedBubble,
+  markUnanswered,
   messages,
   queueUnsaved,
   reportError,
@@ -110,6 +111,8 @@ function onError(s: ChatTurnState, out: Out, payload: ChatSsePayload, ttftTurnId
   const code = frameCode === undefined ? undefined : refusalCode(frameCode, payload.feature);
   // The event counts the server's own code: a picture's `daily_limit`, not the phone's wording.
   out.push({ type: "outcome", outcome: "report", completion: "error", code: frameCode });
+  // The server ended this turn: a page that ends on its question has no reply coming.
+  markUnanswered(s);
   // No consent to outside AI: the consent screen opens, the unsaved message waits as Retry.
   if (payload.code === CONSENT_REQUIRED_CODE) out.push({ type: "consent_required" });
   // Only an unsaved message is offered as Retry (resend); a saved one keeps Regenerate.

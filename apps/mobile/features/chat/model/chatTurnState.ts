@@ -4,12 +4,19 @@ import { ApiRequestError } from "@/lib/api/errorBody";
 import { refusalCode } from "@/features/chat/model/errorMessage";
 import { popLastAssistantMessage, restoreAssistantMessage } from "@/features/chat/model/regenerateLogic";
 import type { PendingSend } from "@/features/chat/model/sendLogic";
-import { mergeReconciledPage, SSE_DROPPED_TURN_POLLS } from "@/features/chat/model/turnReconcile";
+import {
+  duplicateTurnPollMs,
+  mergeReconciledPage,
+  OPENED_TURN_POLLS,
+  SSE_DROPPED_TURN_POLLS,
+} from "@/features/chat/model/turnReconcile";
 import type { ChatWsFallbackSignal, ChatWsTransport } from "@/features/chat/model/wsTransport";
 import { applyFrame } from "@/features/chat/model/chatTurnFrames";
 import {
   canRegenerate,
   clearStreamingBubble,
+  clearUnanswered,
+  markUnanswered,
   cue,
   dropUndispatchedRetry,
   keepStreamedBubble,
@@ -40,6 +47,7 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
   // The dots the composer raised at the tap are this send's: it takes them over.
   if (s.earlyDots !== null && s.earlyDots === s.attempt) s.earlyDots = null;
   const attempt = (s.attempt += 1);
+  clearUnanswered(s);
   leaveStoppedTurn(s, out);
   // Its own bubble, or the one painted at the tap again if a reload took it away.
   const bubbleId = options?.skipUserBubble ? options.trackSendingMessageId : `local-${now}-${attempt}`;
@@ -82,6 +90,8 @@ function onSend(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type
 
 function onRegenerateUi(s: ChatTurnState, out: Out, current: Message[]): void {
   s.attempt += 1;
+  // A new reply is asked for: left mid-way, it may be followed again (review of #2838).
+  clearUnanswered(s);
   s.pending = null;
   s.ttftTurnId = null;
   out.push({ type: "clear_ttft" });
@@ -92,6 +102,11 @@ function onRegenerateUi(s: ChatTurnState, out: Out, current: Message[]): void {
 }
 
 function onStop(s: ChatTurnState, out: Out, now: number): void {
+  if (s.openedFollow) {
+    endOpenedFollow(s, out);
+    return;
+  }
+  if (s.phase !== "idle") markUnanswered(s);
   cue(out, "stopped");
   out.push({ type: "outcome", outcome: "report", completion: "stopped" });
   s.attempt += 1;
@@ -137,6 +152,7 @@ function onStop(s: ChatTurnState, out: Out, now: number): void {
 
 function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, session: number): void {
   s.authFallback = null;
+  s.openedFollow = false;
   s.attempt += 1;
   dropUndispatchedRetry(s, out);
   s.pending = null;
@@ -144,6 +160,7 @@ function onViewChanged(s: ChatTurnState, out: Out, chatId: string | null, sessio
   if (session !== s.session) {
     s.rejected = new Map();
     s.heldEdits = new Map();
+    s.unanswered = new Set();
   }
   s.session = session;
   s.chatId = chatId;
@@ -382,6 +399,65 @@ function onUnconfirmedReply(s: ChatTurnState, out: Out, now: number): void {
   out.push({ type: "follow_dropped_turn", follow: { via: "socket", pending: null } });
 }
 
+/**
+ * A page just read ends on the user's own message, sent moments ago, with no turn in this
+ * view: the user left the chat mid-reply, and the server is still writing it. The typing
+ * bubble shows while the chat is read again until the reply lands; Stop or another chat
+ * ends the wait (the composer shows Stop, so no send can), and polls that run out leave the thread as it was, with no error.
+ */
+function onFollowOpenedTurn(s: ChatTurnState, out: Out, messageId: string): void {
+  if (s.phase !== "idle" || s.pending) return;
+  // The question is this view's own, stopped or refused: no reply is coming.
+  if (s.chatId && s.unanswered.has(s.chatId)) return;
+  s.attempt += 1;
+  s.openedFollow = true;
+  leaveStoppedTurn(s, out);
+  openStream(s, out);
+  out.push({
+    type: "follow_dropped_turn",
+    follow: { via: "opened", messageId },
+    polls: OPENED_TURN_POLLS,
+    pollMs: duplicateTurnPollMs,
+  });
+}
+
+/** Stop while an opened chat's reply is followed: only the wait ends. This view sent nothing, so
+ * no stop is reported, no connection cancelled and no stopped bubble kept (review of #2838). */
+function endOpenedFollow(s: ChatTurnState, out: Out): void {
+  s.openedFollow = false;
+  s.attempt += 1;
+  clearStreamingBubble(s, out);
+  s.phase = "idle";
+}
+
+/** The follow of a turn this view lost sight of has its answer: the reply, or how it ended. */
+function onDroppedTurn(s: ChatTurnState, out: Out, event: Extract<ChatTurnEvent, { type: "dropped_turn" }>, now: number): void {
+  const { follow, result } = event;
+  // A late answer of a follow that already ended (Stop, another chat), or one this view's
+  // opened follow outlived: neither touches the turn on screen now (review of #2838).
+  if ((follow.via === "opened") !== s.openedFollow) return;
+  if (follow.via === "opened") s.openedFollow = false;
+  if (result.state === "answered" && result.page) {
+    settleWithServerPage(s, out, result.page);
+    return;
+  }
+  if (follow.via === "opened") {
+    // Nothing was this view's to lose: the typing bubble goes, quietly.
+    clearStreamingBubble(s, out);
+    s.phase = "idle";
+    return;
+  }
+  // Offer again only what a reload showed is not in the chat.
+  const messageSaved = result.state !== "missing";
+  if (follow.via === "duplicate") {
+    // Minutes without the message in the chat: that send never saved, and the server's
+    // hold on its name can outlive a machine that died. Retry sends it under a new name.
+    const renamed = follow.pending && { ...follow.pending, clientMessageId: undefined };
+    settleDroppedSocketTurn(s, out, messageSaved ? follow.pending : renamed, messageSaved, now);
+  } else if (follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
+  else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+}
+
 /** One step of the chat turn at `now`: the next state and what useChat must do, in order. */
 export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: number): ChatTurnStep {
   const s = { ...state };
@@ -439,23 +515,9 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
     case "regenerate_failed":
       onRegenerateFailed(s, out, event.error, now);
       break;
-    case "dropped_turn": {
-      const { follow, result } = event;
-      if (result.state === "answered" && result.page) {
-        settleWithServerPage(s, out, result.page);
-        break;
-      }
-      // Offer again only what a reload showed is not in the chat.
-      const messageSaved = result.state !== "missing";
-      if (follow.via === "duplicate") {
-        // Minutes without the message in the chat: that send never saved, and the server's
-        // hold on its name can outlive a machine that died. Retry sends it under a new name.
-        const renamed = follow.pending && { ...follow.pending, clientMessageId: undefined };
-        settleDroppedSocketTurn(s, out, messageSaved ? follow.pending : renamed, messageSaved, now);
-      } else if (follow.via === "socket") settleDroppedSocketTurn(s, out, follow.pending, messageSaved, now);
-      else settleFailedSend(s, out, { error: follow.error, ttftTurnId: follow.ttftTurnId, pending: follow.pending, messageSaved }, now);
+    case "dropped_turn":
+      onDroppedTurn(s, out, event, now);
       break;
-    }
     case "rejected_draft_restored":
       if (s.chatId) setRejected(s, s.chatId, (s.rejected.get(s.chatId) ?? []).slice(1));
       break;
@@ -473,6 +535,9 @@ export function reduceChatTurn(state: ChatTurnState, event: ChatTurnEvent, now: 
       break;
     case "unconfirmed_reply":
       onUnconfirmedReply(s, out, now);
+      break;
+    case "follow_opened_turn":
+      onFollowOpenedTurn(s, out, event.messageId);
       break;
     case "thread_edit":
       onThreadEdit(s, out, event);
