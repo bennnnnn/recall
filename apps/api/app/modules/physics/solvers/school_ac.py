@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from functools import partial
 
 from app.modules.physics.solvers.results import PhysicsResult
@@ -74,7 +75,7 @@ def _ac_power(params: dict[str, float]) -> PhysicsResult:
     return result("P", "I^2 R", rf"{params['I']:g}^2\cdot {params['R']:g}", value, "W")
 
 
-AC_SOLVERS = {
+AC_SOLVERS: dict[str, Callable[[dict[str, float]], PhysicsResult]] = {
     "rms_voltage": partial(_rms, "V", "V"),
     "rms_current": partial(_rms, "I", "A"),
     "inductive_reactance": _xl,
