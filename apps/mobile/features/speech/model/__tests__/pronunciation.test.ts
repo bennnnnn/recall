@@ -343,21 +343,23 @@ describe("the read-aloud player", () => {
   });
 
   // Too many clips this minute (`speech_rate_limited`, server modules/speech/gates.py) is a
-  // wait-a-moment refusal, never the day's budget (that one is `device_voice`, below).
+  // wait-a-moment refusal, never the day's budget (that one is `device_voice`, below): the
+  // reading stops at the clip, and Retry goes on from it (review of #2834: Listen again read,
+  // and billed, the whole reply). Another refusal is the same on every ask: no Retry.
   it.each([
-    [429, '{"detail":{"code":"speech_rate_limited"}}', "rate_limited"],
-    [429, "{}", "rate_limited"],
-    [403, "{}", "refused"],
-  ])("stops at a later clip the server refused (%i %s), asked once, with no Retry", async (status, body, reason) => {
+    [429, '{"detail":{"code":"speech_rate_limited"}}', { ok: false, reason: "rate_limited", resume: expect.objectContaining({ chunk: 1 }) }],
+    [429, "{}", { ok: false, reason: "rate_limited", resume: expect.objectContaining({ chunk: 1 }) }],
+    [403, "{}", { ok: false, reason: "refused" }],
+  ])("stops at a later clip the server refused (%i %s), asked once", async (status, body, outcome) => {
     const { requestRaw } = jest.requireMock<{ requestRaw: jest.Mock }>("@/lib/api/client");
     requestRaw
       .mockImplementationOnce(async () => ok("QUJD"))
       .mockImplementation(async () => ({ ok: false, status, text: async () => body, json: async () => JSON.parse(body) }));
-    const rest = `refused rest ${status} ${reason} ${body.length}`;
+    const rest = `refused rest ${status} ${outcome.reason} ${body.length}`;
     const reading = readReplyAloud("m1", `lead|${rest}`, "en-US", { token: "tok", preferCloud: true });
     await flush();
     mockPlayers[0].emit({ didJustFinish: true });
-    await expect(reading).resolves.toEqual({ ok: false, reason });
+    await expect(reading).resolves.toEqual(outcome);
     expect(bodies(requestRaw).filter((body) => body.text === rest)).toHaveLength(1);
   });
 

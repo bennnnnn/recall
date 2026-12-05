@@ -25,6 +25,8 @@ export function useUnsentOfDeletedChats(turn: RefObject<ChatTurnState>, step: (e
       unsent.push(...turns);
       step({ type: "rejected_dropped", chatId });
     }
+    // In the order they were sent, whichever chat: the newest file is the one kept.
+    unsent.sort((a, b) => (a.sentAt ?? 0) - (b.sentAt ?? 0));
     if (unsent.length > 0) giveBackToNewChat(unsent, composer.current);
   }), [turn, step, composer]);
 }

@@ -153,24 +153,21 @@ function useReadAloud(messageId: string, markdown: string) {
       onDeviceVoice: () => feedbackApi?.info(t("chat.read_aloud_device_voice")),
     });
     if (result.ok) return;
-    if (result.reason === "cut") {
-      // Part of the reply was read: Retry goes on from the first clip not heard.
+    if (result.reason === "cut" || result.reason === "rate_limited") {
+      // Part of the reply was read: Retry goes on from the first clip not heard (after a
+      // minute's limit too: never the whole reply again, read and billed twice).
       const retry = () => {
         tap();
         void read(result.resume);
       };
-      const message = t("chat.read_aloud_rest_failed");
+      const message = t(result.reason === "rate_limited" ? "chat.rate_limited" : "chat.read_aloud_rest_failed");
       if (feedbackApi) feedbackApi.error(message, { action: { label: t("common.retry"), onPress: retry } });
       else reportRecoverableError(null, message);
       return;
     }
     reportRecoverableError(
       feedbackApi,
-      result.reason === "unavailable"
-        ? t("chat.read_aloud_unavailable_body")
-        : result.reason === "rate_limited"
-          ? t("chat.rate_limited")
-          : t("chat.read_aloud_failed_body"),
+      result.reason === "unavailable" ? t("chat.read_aloud_unavailable_body") : t("chat.read_aloud_failed_body"),
     );
   };
 

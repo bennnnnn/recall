@@ -114,7 +114,7 @@ export default function DataControlsScreen() {
         if (!token) return;
         await api.deleteAllChats(token);
         notifyDestructive();
-        void forgetAllChats(); // as the drawer's delete: the open chat, threads and files go
+        void forgetAllChats(); // as the drawer's delete: open chat and threads go, Library stays
       },
       {
         confirm: {

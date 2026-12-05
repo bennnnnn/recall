@@ -153,6 +153,8 @@ def test_presign_upload_returns_503_when_storage_unconfigured():
         )
 
     assert r.status_code == 503
+    # No storage behind uploads is no outage: its own code, so the phone does not say "try again".
+    assert r.json()["detail"]["code"] == "attachments_off"
     fake_redis.incrby.assert_not_called()
 
 

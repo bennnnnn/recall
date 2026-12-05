@@ -164,11 +164,15 @@ it("reads the count again once the API answers after an outage, only while the p
 // Review: an edit on a Memory page dropped the list, the count read none and hid, and the
 // page on screen never read it again.
 it("reads the count again when an edit drops the list, keeping it shown meanwhile", async () => {
-  mockFetch.mockResolvedValueOnce(loaded([{}, {}])).mockResolvedValueOnce(loaded([{}]));
+  let resolve!: (result: ReturnType<typeof loaded>) => void;
+  mockFetch.mockResolvedValueOnce(loaded([{}, {}])).mockReturnValueOnce(new Promise((done) => { resolve = done; }));
   await render(<MemorySettingsScreen />);
   expect(mockLink.value).toBe("2 saved");
   await act(async () => { mockCached = undefined; mockCacheListeners.forEach((notify) => notify()); });
   expect(mockFetch).toHaveBeenCalledTimes(2);
+  // The read is on its way: the count stays shown, never hidden as none.
+  expect(mockLink.value).toBe("2 saved");
+  await act(async () => { resolve(loaded([{}])); });
   expect(mockLink.value).toBe("1 saved");
 });
 

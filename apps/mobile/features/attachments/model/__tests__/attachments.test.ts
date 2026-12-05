@@ -290,6 +290,20 @@ describe("a file's upload to storage", () => {
     }
   });
 
+  it("ends as cancelled when Cancel is tapped while a refused confirm is on its way", async () => {
+    const controller = new AbortController();
+    let refuse: (error: unknown) => void = () => undefined;
+    jest.mocked(api.confirmAttachment).mockImplementationOnce(
+      () => new Promise<void>((_, reject) => { refuse = reject; }),
+    );
+    const upload = uploadChatAttachment("token", pending, "chat", { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    controller.abort();
+    refuse(new ApiRequestError(409, JSON.stringify({ detail: { code: "conflict" } })));
+    await expect(upload).rejects.toBeInstanceOf(UploadCancelledError);
+    expect(api.cancelAttachment).toHaveBeenCalledWith("token", "a1");
+  });
+
   it("stops waiting for the check on Cancel, refunding the upload", async () => {
     const controller = new AbortController();
     jest.mocked(api.confirmAttachment).mockRejectedValue(

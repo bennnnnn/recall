@@ -211,8 +211,9 @@ export function forgetDeletedChat(chatId: string): Promise<void> {
 
 /**
  * Every chat deleted (Settings' Delete all chats) goes as the drawer's own delete takes one:
- * every row, saved thread and file (`chatsDeleted` with `"all"`), unsent messages to New chat's
- * composer, the open chat, which gives way to New chat, and the list read again.
+ * every row and saved thread (`chatsDeleted` with `"all"`), unsent messages to New chat's
+ * composer, the open chat, which gives way to New chat, and the list read again. Library files
+ * stay (the server keeps them); the Library's list is read again.
  */
 export function forgetAllChats(): Promise<void> {
   emitAppEvent("chatsDeleted", { chatIds: "all" });
