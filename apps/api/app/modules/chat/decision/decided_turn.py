@@ -83,6 +83,7 @@ from app.modules.chat.model_routing.thinking import (
 from app.modules.chat.names_turn import link_the_names
 from app.modules.chat.ordinary_prompt import is_ordinary
 from app.modules.chat.photo_asked import open_with_the_photo
+from app.modules.chat.play_turn import take_the_play_prompt
 from app.modules.chat.posed_answer import note_the_posed_key
 from app.modules.chat.practice_offer import practises
 from app.modules.chat.prompt.prompt_format import without_confirmation_hints
@@ -166,8 +167,10 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     # Last, once the worked layout is settled: one procedure done in order gets the ```steps
     # card beside the message, and a calculation laid out never does (``steps_turn``); an
     # answer that recommends named things gets their links asked for there (``names_turn``).
-    lay_out_the_steps(ctx, read)
-    link_the_names(ctx, read)
+    # Play is answered in kind, with neither.
+    if not ctx.play:
+        lay_out_the_steps(ctx, read)
+        link_the_names(ctx, read)
 
 
 async def _apply_the_read(
@@ -214,10 +217,11 @@ async def _apply_the_read(
 
 def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> None:
     """Ordinary chat's shorter rules when the read calls the message everyday chat
-    (``ordinary_prompt``). Not on a turn a server path worked, a calculation laid out, an
-    instant reply, a photo the model reads, a regenerate or dispute, or a change to the draft
-    before ("In Amharic" after an ```email: its drafting rules stand), which keeps every rule
-    it had; the read late or saying anything else, the full prompt stands."""
+    (``ordinary_prompt``), and play's prompt when it calls it play (``play_turn``). Not on a
+    turn a server path worked, a calculation laid out, an instant reply, a photo the model
+    reads, a regenerate or dispute, or a change to the draft before ("In Amharic" after an
+    ```email: its drafting rules stand), which keeps every rule it had; the read late or
+    saying anything else, the full prompt stands."""
     ordinary = ctx.ordinary_prompt
     if ordinary is None or read is None or not is_ordinary(read):
         return
@@ -226,6 +230,8 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     if _worked(ctx) or ctx.worked is not None or ctx.solver_unverified or ctx.instant_reply:
         return
     if ctx.regenerate_backup is not None or ctx.thinking == "escalate" or _shows_a_picture(ctx):
+        return
+    if take_the_play_prompt(ctx, read):
         return
     compact = ordinary.apply(ctx.prompt_messages)
     if compact is None:
@@ -617,7 +623,8 @@ def _follow_note(ctx: StreamContext, read: TurnDecision) -> None:
     # explained: then the note says how (``TALKED_THROUGH``).
     elif (_worked(ctx) or ctx.worked is not None) and follow not in _TALKED_OR_PRACTISED:
         return
-    if note is None or ctx.after_card:
+    # Play is answered in kind: "Prove it" read as asking what the last reply meant is a dare.
+    if note is None or ctx.after_card or (ctx.play and follow == "explain"):
         return
     # A request to see the problem is told the app draws it in a lesson too (a quiz answer
     # was graded already, ``_grades_the_card``).

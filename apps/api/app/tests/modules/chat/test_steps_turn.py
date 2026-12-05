@@ -154,10 +154,14 @@ async def test_the_steps_question_is_its_own_call(monkeypatch: pytest.MonkeyPatc
     )
     assert fields is not None and fields["steps"] is True
     assert {"steps", "names", "todos", "place"} in asked and "steps" not in decider_read.QUESTIONS
+    # Play is asked in a call of its own beside them, and only with them (#2859).
+    assert {"play"} in asked and "play" not in decider_read.QUESTIONS
+    asked.clear()
     fields = await decider_read.decide_turn(
         _SETTINGS, "how to tie a tie", has_earlier=False, seconds=1.0
     )
-    assert fields is not None and fields["steps"] is None
+    assert fields is not None and fields["steps"] is None and fields["play"] is None
+    assert all("play" not in questions for questions in asked)
 
 
 @pytest.mark.parametrize(("odds", "card"), [(0.99, True), (0.46, False), (0.03, False)])

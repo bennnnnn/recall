@@ -1,0 +1,243 @@
+"""Play answered in kind (``play_turn``): the read calls a message play, and the turn's rules
+and context become play's one hint and a conversation's notes."""
+
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+from typing import Any
+from uuid import uuid4
+
+import pytest
+
+from app.models.orm import User
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.decision.turn_decision import TurnDecision
+from app.modules.chat.message_notes import message_notes
+from app.modules.chat.ordinary_prompt import OrdinaryPrompt, PlayPrompt
+from app.modules.chat.prompt.prompt_sections import _PLAY_PRIVACY
+from app.modules.chat.prompt_constants.care import DISTRESS_RULE
+from app.modules.chat.prompt_constants.format import READER_NOTE
+from app.modules.chat.prompt_constants.play import PLAY_HINT
+from app.modules.chat.turn_prep.context import StreamContext
+from app.modules.chat.turn_trace import begin_turn_trace
+from app.tests.fakes import isolated_settings
+from app.tests.modules.chat.test_prompt_golden import _CASES, _DEFAULTS, render, resolve
+
+_SETTINGS = isolated_settings()
+_PLAY = PlayPrompt(rules="play rules", context="context", play_context="play context")
+
+
+def _messages() -> list[dict[str, Any]]:
+    return [
+        {"role": "system", "content": "stable"},
+        {"role": "system", "content": "full rules"},
+        {"role": "user", "content": "Are u scared ?"},
+        {"role": "assistant", "content": "Nope."},
+        {"role": "system", "content": "context"},
+        {"role": "user", "content": "Prove it"},
+    ]
+
+
+def test_play_takes_the_place_of_the_rules_and_the_context() -> None:
+    swap = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    played = swap.apply_play(_messages())
+    assert played is not None
+    assert [m["content"] for m in played] == [
+        "stable",
+        "play rules",
+        "Are u scared ?",
+        "Nope.",
+        "play context",
+        "Prove it",
+    ]
+
+
+def test_a_context_changed_since_plays_nothing() -> None:
+    """Half a play prompt (its rules without its hint) would lose the layout rules and gain
+    nothing: the turn keeps the ordinary rules (review of #2859)."""
+    swap = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    messages = _messages()
+    messages[4] = {"role": "system", "content": f"a photo note\n\n{READER_NOTE}"}
+    assert swap.apply_play(messages) is None
+
+
+def test_no_play_rendering_or_changed_rules_play_nothing() -> None:
+    assert OrdinaryPrompt(full="full rules", compact="short").apply_play(_messages()) is None
+    changed = OrdinaryPrompt(full="other rules", compact="short", play=_PLAY)
+    assert changed.apply_play(_messages()) is None
+
+
+def test_plays_notes_lead_with_its_hint_keep_the_distress_rule_and_drop_the_scan_layout() -> None:
+    user = SimpleNamespace(emoji_use="some", locale="en", custom_instructions=None)
+    exchange = [
+        SimpleNamespace(role="user", content="Are u scared ?"),
+        SimpleNamespace(role="assistant", content="Nope."),
+    ]
+    notes = message_notes("Prove it", exchange, user, play=True)
+    assert notes.index(PLAY_HINT) < notes.index(DISTRESS_RULE)
+    assert READER_NOTE not in notes
+    assert READER_NOTE not in message_notes("😁", exchange, user, light=True)
+
+
+def _read(**fields: Any) -> TurnDecision:
+    return TurnDecision.model_validate(
+        {"live": False, "subject": "everyday", "think": False, **fields}
+    )
+
+
+def _done(read: TurnDecision | None) -> asyncio.Future[Any]:
+    future: asyncio.Future[Any] = asyncio.get_event_loop().create_future()
+    future.set_result(read)
+    return future
+
+
+def _ctx(read: TurnDecision | None) -> StreamContext:
+    ctx = StreamContext(
+        user_id=uuid4(),
+        chat_id=uuid4(),
+        model="free-chat",
+        prompt_messages=_messages(),
+        run_title=False,
+        user_message_content="Prove it",
+        reserved_tokens=100,
+        max_output_tokens=100,
+    )
+    ctx.user = User(id=uuid4(), email="a@b.c", plan="free")
+    ctx.auto_routed, ctx.thinking = True, "off"
+    ctx.recent_messages = []
+    ctx.live_read = _done(read)  # type: ignore[assignment]
+    ctx.ordinary_prompt = OrdinaryPrompt(full="full rules", compact="short rules", play=_PLAY)
+    ctx.steps_open = True
+    return ctx
+
+
+@pytest.mark.asyncio
+async def test_a_play_read_sends_plays_prompt() -> None:
+    trace = begin_turn_trace("new")
+    ctx = _ctx(_read(play=True))
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is True
+    assert ctx.prompt_messages[1]["content"] == "play rules"
+    assert ctx.prompt_messages[4]["content"] == "play context"
+    assert "read.play_prompt" in trace.prompt_rules
+    assert "read.ordinary_prompt" not in trace.prompt_rules
+
+
+@pytest.mark.parametrize("play", [True, False])
+@pytest.mark.asyncio
+async def test_play_takes_no_steps_card_name_links_or_explain_note(play: bool) -> None:
+    """ "Prove it" after a dare, read as one procedure that names things and asks what the last
+    reply meant, is still a dare: play's prompt adds none of the three (review of #2859)."""
+    trace = begin_turn_trace("new")
+    ctx = _ctx(_read(play=play, steps=True, names=True, follow="explain"))
+    await decide_from_the_read(ctx, _SETTINGS)
+    added = {"read.steps", "read.names", "read.follow_explain"} & set(trace.prompt_rules)
+    assert added == (set() if play else {"read.steps", "read.names", "read.follow_explain"})
+
+
+@pytest.mark.parametrize(
+    ("read", "rules"),
+    [
+        (_read(play=False), "short rules"),
+        (_read(), "short rules"),
+        (_read(play=True, picture="photo"), "short rules"),
+        (_read(play=True, subject="maths"), "full rules"),
+        (_read(play=True, work=True), "full rules"),
+        (None, "full rules"),
+    ],
+)
+@pytest.mark.asyncio
+async def test_anything_but_plain_play_keeps_its_rules(
+    read: TurnDecision | None, rules: str
+) -> None:
+    ctx = _ctx(read)
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert ctx.play is False
+    assert ctx.prompt_messages[1]["content"] == rules
+
+
+@pytest.mark.asyncio
+async def test_the_built_prompt_holds_plays_rendering() -> None:
+    case = next(case for case in _CASES if case["id"] == "branch:steps-career")
+    _messages_built, out = await render(resolve(case, _DEFAULTS))
+    rules, context = str(out["play"]), str(out["play_context"])
+    assert PLAY_HINT not in rules
+    assert context.index(PLAY_HINT) < context.index(DISTRESS_RULE)
+    assert READER_NOTE not in context
+
+
+@pytest.mark.parametrize(
+    ("history", "plays"),
+    [
+        # The owner's emoji run (2026-12-05): small talk that is no greeting is play.
+        ([["user", "🐐"], ["assistant", "GOAT energy."], ["user", "🐂"]], True),
+        ([["user", "lol"]], True),
+        # A greeting keeps the greeting hint, a wave included.
+        ([["user", "good morning!"]], False),
+        ([["user", "👋"]], False),
+        # "no" to a wrong fact disputes it: it keeps the rule that checks the claim (review).
+        (
+            [
+                ["user", "What's the capital of Australia?"],
+                ["assistant", "The capital of Australia is Sydney."],
+                ["user", "no"],
+            ],
+            False,
+        ),
+        (
+            [
+                ["user", "What's the capital of Australia?"],
+                ["assistant", "The capital of Australia is Sydney."],
+                ["user", "no 🙄"],
+            ],
+            False,
+        ),
+    ],
+)
+@pytest.mark.asyncio
+async def test_small_talk_that_is_no_greeting_is_answered_as_play(
+    history: list[list[str]], plays: bool
+) -> None:
+    case = {
+        "id": "probe",
+        "history": history,
+        "kwargs": {
+            "query_text": history[-1][1],
+            "current": len(history) - 1,
+            "lightweight": True,
+        },
+    }
+    messages, _out = await render(resolve(case, _DEFAULTS))
+    context = messages[-2]["content"] if messages[-1]["role"] == "user" else messages[-1]["content"]
+    texts = "\n".join(m["content"] for m in messages if m["role"] == "system")
+    assert (PLAY_HINT in texts) is plays
+    assert DISTRESS_RULE in context
+
+
+@pytest.mark.asyncio
+async def test_a_line_its_words_shape_may_still_be_played() -> None:
+    """ "My wife is driving me crazy" takes the disclosure pack, so it has no ordinary
+    rendering; read as play it still gets play's prompt, which keeps the privacy floor
+    (review of #2859)."""
+    case = {
+        "id": "probe",
+        "history": [["user", "My wife is driving me crazy"]],
+        "kwargs": {"query_text": "My wife is driving me crazy", "current": 0},
+    }
+    _messages_built, out = await render(resolve(case, _DEFAULTS))
+    assert "ordinary" not in out
+    rules = str(out["play"])
+    assert all(rule in rules for rule in _PLAY_PRIVACY)
+    assert PLAY_HINT in str(out["play_context"])
+
+
+@pytest.mark.asyncio
+async def test_small_talk_built_as_play_tells_the_turn() -> None:
+    case = {
+        "id": "probe",
+        "history": [["user", "😂"]],
+        "kwargs": {"query_text": "😂", "current": 0, "lightweight": True},
+    }
+    _messages_built, out = await render(resolve(case, _DEFAULTS))
+    assert out.get("plays") is True

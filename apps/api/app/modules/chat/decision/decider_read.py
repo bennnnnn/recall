@@ -22,7 +22,11 @@ from typing import Any, Literal
 from app.core.aio import gather_or_cancel
 from app.core.config import Settings
 from app.models.routing_lanes import ROUTING
-from app.modules.chat.decision.beside_questions import PLACE_QUESTION, TODOS_QUESTION
+from app.modules.chat.decision.beside_questions import (
+    PLACE_QUESTION,
+    PLAY_QUESTION,
+    TODOS_QUESTION,
+)
 from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.services.solving import SubjectName
 
@@ -66,6 +70,10 @@ TODOS_AT = 0.5
 # The place asked about is named (``beside_questions.PLACE_QUESTION``): every threshold from 0.2 to 0.6 split
 # the place-named corpus's tuning half cleanly; 0.5 is near that range's middle.
 PLACE_AT = 0.5
+# Play to answer in kind (``PLAY_QUESTION``): on the play-need corpus's tuning half 0.6 and 0.7
+# both read 96% of play and 2.4% of requests (one, "what's 12 times 13" to a dare, maths the
+# subject keeps); held out at 0.7, 91% of play and none of 24 requests and harm lines.
+PLAY_AT = 0.7
 # How long the turn's read waits for the work question's call once its own is in: both
 # start together and answer in about 0.33 s. The cards' call is waited for as long as the
 # read's own budget allows (and the reply waits no longer than ``live_read_wait_seconds``
@@ -550,6 +558,8 @@ def decision_fields(answers: dict[str, Any], *, has_earlier: bool) -> dict[str, 
         "todos": _yes(get("todos", "noul"), TODOS_AT),
         # None (unasked or late): the word rules say whether a place is named.
         "place": _yes(get("place", "noul"), PLACE_AT),
+        # None (unasked or late): the turn keeps the rules it was built with.
+        "play": _yes(get("play", "noul"), PLAY_AT),
     }
 
 
@@ -566,10 +576,11 @@ async def decide_turn(
 ) -> dict[str, Any] | None:
     """The Decider's read of ``state`` (the message, its earlier turns quoted), or None. With
     ``ask_work`` the work and the asks questions, with ``ask_photo`` the photo question, with
-    ``ask_steps`` the layout questions (steps, names, to-dos, place), and with ``lesson`` the
-    questions about the last reply's cards (``lesson_questions``), go in calls of their own
-    begun beside it: the Decider weighs one call's questions together. Each ends when the read
-    does, whatever ends it (an answer, a failure, the reply's wait, a Stop)."""
+    ``ask_steps`` the layout questions (steps, names, to-dos, place) and the play question, and
+    with ``lesson`` the questions about the last reply's cards (``lesson_questions``), go in
+    calls of their own begun beside it: the Decider weighs one call's questions together. Each
+    ends when the read does, whatever ends it (an answer, a failure, the reply's wait, a
+    Stop)."""
     from app.gateways.decider_gateway import decide
     from app.gateways.llm_spend import meter_reported_cost
 
@@ -586,6 +597,7 @@ async def decide_turn(
             (ASKS_QUESTION if ask_work else None, _WORK_GRACE_SECONDS),
             (PHOTO_QUESTION if ask_photo else None, _WORK_GRACE_SECONDS),
             (LAYOUT_QUESTIONS if ask_steps else None, _WORK_GRACE_SECONDS),
+            (PLAY_QUESTION if ask_steps else None, _WORK_GRACE_SECONDS),
             (lesson or None, None),
         )
         for questions, grace in calls:

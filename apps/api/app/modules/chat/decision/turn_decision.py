@@ -68,8 +68,7 @@ _EARLIER_MESSAGES = 4
 _CARD_CHARS = 300
 _CLOSING_CHARS = 200
 _MAX_TOKENS = 120  # Nine short keys: about 60 tokens of JSON.
-# The longest query a read keeps, its date included (``_dated``).
-_QUERY_CHARS = 200
+_QUERY_CHARS = 200  # The longest query a read keeps, its date included (``_dated``).
 # The backup read is asked only with this much of the budget left (it answers in ~0.7 s).
 _BACKUP_MIN_SECONDS = 0.8
 
@@ -166,10 +165,12 @@ class TurnDecision(BaseModel):
     # (``decider_read.NAMES_QUESTION``, asked with the steps question). The Decider's alone:
     # None from the text read, and the rules alone ask for the links (``chat.names_turn``).
     names: bool | None = None
-    # Only a question about the saved to-dos; the place asked about named (``beside_questions``,
-    # asked with the steps question). The Decider's alone: None, and the word rules decide.
+    # Only a question about the saved to-dos; the place asked about named; play to answer in
+    # kind, which takes the slim prompt (``chat.play_turn``). Each ``beside_questions``', asked
+    # with the steps question, the Decider's alone: None, and the rules decide.
     todos: bool | None = None
     place: bool | None = None
+    play: bool | None = None
     # The text read still writing the query when the Decider's answer came back (``_join``).
     _query_read: asyncio.Task[TurnDecision | None] | None = PrivateAttr(default=None)
 
