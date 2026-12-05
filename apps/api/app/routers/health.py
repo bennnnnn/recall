@@ -100,6 +100,9 @@ class DependencyCheck:
 
 DEPENDENCY_CHECK = DependencyCheck(both_answer, ttl_seconds=DEPENDENCY_CHECK_TTL_SECONDS)
 READY_CHECK = DependencyCheck(database_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
+# Its Redis half the same way: a probe, and while Redis is down a warning, per call of a
+# public route let anyone grow the log as fast as they asked (review of #2832).
+READY_REDIS_CHECK = DependencyCheck(redis_answers, ttl_seconds=READY_CHECK_TTL_SECONDS)
 
 
 @router.get("/health")
@@ -113,8 +116,8 @@ async def ready() -> dict[str, str]:
     """Readiness — Postgres can take traffic.
 
     Redis is reported but not required. A Redis blip must not drain the Fly
-    fleet; chat/quota already fail closed per request. The database answer is this
-    process's, at most ``READY_CHECK_TTL_SECONDS`` old (``READY_CHECK``).
+    fleet; chat/quota already fail closed per request. Both answers are this process's,
+    at most ``READY_CHECK_TTL_SECONDS`` old (``READY_CHECK``, ``READY_REDIS_CHECK``).
     """
     if not await READY_CHECK.answers():
         # Don't leak the underlying exception text (it may include connection
@@ -123,7 +126,7 @@ async def ready() -> dict[str, str]:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Dependency check failed",
         )
-    return {"status": "ok", "redis": "ok" if await redis_answers() else "degraded"}
+    return {"status": "ok", "redis": "ok" if await READY_REDIS_CHECK.answers() else "degraded"}
 
 
 @router.get("/health/dependencies")
