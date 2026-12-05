@@ -44,6 +44,23 @@ const pending = new Map<string, Promise<void>>();
 let clearing: Promise<void> = Promise.resolve();
 /** Raised by a sign-out: a write asked for before it lands nowhere. */
 let clearRevision = 0;
+/** Raised by each chat delete; a deleted chat's mark, and Delete all's, say when it went. */
+let deleteMark = 0;
+const chatDeletedAt = new Map<string, number>();
+let allDeletedAt = 0;
+
+/**
+ * Where the deletes stand, taken before a read goes out: its page is kept only if its chat was
+ * not deleted while it was out (the answer would write the deleted chat's messages back).
+ */
+export function deletesSoFar(): number {
+  return deleteMark;
+}
+
+function deletedSince(path: string, mark: number): boolean {
+  const chat = CHAT_PAGE.exec(path)?.[1]?.toLowerCase();
+  return chat !== undefined && (allDeletedAt > mark || (chatDeletedAt.get(chat) ?? 0) > mark);
+}
 
 function chatPrefix(chatId: string): string {
   return `chat-${chatId.toLowerCase()}-`;
@@ -110,9 +127,12 @@ export async function readHeldValidator(account: string, path: string): Promise<
   }
 }
 
-/** Keep `held` for `path` (null: forget it, the server sent no ETag). Best effort, off the read's path. */
-export function writeHeldValidator(account: string, path: string, held: HeldValidator | null): void {
-  if (!cacheDirectory || !keptOnDisk(path)) return;
+/**
+ * Keep `held` for `path` (null: forget it, the server sent no ETag), read from `deletesSoFar()`'s
+ * `mark`. Best effort, off the read's path.
+ */
+export function writeHeldValidator(account: string, path: string, held: HeldValidator | null, mark = deleteMark): void {
+  if (!cacheDirectory || !keptOnDisk(path) || deletedSince(path, mark)) return;
   followDeletes();
   const revision = clearRevision;
   const file = `${DIR}${fileName(path)}`;
@@ -153,6 +173,8 @@ export function sweepHeldValidators(now: number = Date.now()): Promise<void> {
 /** Sign-out: every account's validators and bodies go, and no write asked for before it lands. */
 export function clearHeldValidators(): Promise<void> {
   clearRevision += 1;
+  chatDeletedAt.clear();
+  allDeletedAt = 0;
   if (!cacheDirectory) return Promise.resolve();
   const before = [clearing, ...pending.values()];
   clearing = reported(Promise.all(before).then(() => deleteAsync(DIR, { idempotent: true })));
@@ -164,6 +186,9 @@ export function clearHeldValidators(): Promise<void> {
  * file has no chat in its name, and the to-do list's is read whole once more.
  */
 function forgetDeletedChats(chatIds: readonly string[] | "all"): Promise<void> {
+  deleteMark += 1;
+  if (chatIds === "all") allDeletedAt = deleteMark;
+  else for (const id of chatIds) chatDeletedAt.set(id.toLowerCase(), deleteMark);
   if (!cacheDirectory) return Promise.resolve();
   if (chatIds === "all") return removeFiles(() => true);
   const prefixes = chatIds.map(chatPrefix);

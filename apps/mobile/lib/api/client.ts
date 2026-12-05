@@ -410,6 +410,8 @@ export async function requestRevalidated<T>(
   const generation = getSessionGeneration();
   const account = tokenSubject(token);
   const kept = await heldFor(path, account, generation);
+  // Taken before the read: a chat deleted while it is out keeps no page on disk.
+  const mark = account ? (await validatorFiles())?.deletesSoFar() ?? 0 : 0;
   return withDeadline(timeoutMs, init?.signal, async (signal) => {
     const response = await requestRaw(path, token, {
       ...init,
@@ -431,7 +433,7 @@ export async function requestRevalidated<T>(
     const etag = responseHeader(response, "etag");
     revalidated.delete(path);
     if (etag) keepRevalidated(path, { generation, etag, data });
-    if (account) void validatorFiles().then((files) => files?.writeHeldValidator(account, path, etag ? { etag, data } : null));
+    if (account) void validatorFiles().then((files) => files?.writeHeldValidator(account, path, etag ? { etag, data } : null, mark));
     return data;
   });
 }

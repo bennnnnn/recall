@@ -40,6 +40,7 @@ jest.mock("@/lib/auth/session", () => ({
 const mockHeld = new Map<string, { etag: string; data: unknown }>();
 jest.mock("@/lib/api/validatorFiles", () => ({
   readHeldValidator: async (account: string, path: string) => mockHeld.get(`${account} ${path}`) ?? null,
+  deletesSoFar: () => 0,
   writeHeldValidator: (account: string, path: string, held: { etag: string; data: unknown } | null) => {
     if (held) mockHeld.set(`${account} ${path}`, held);
     else mockHeld.delete(`${account} ${path}`);

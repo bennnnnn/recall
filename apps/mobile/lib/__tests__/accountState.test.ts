@@ -72,6 +72,8 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "lib/api/validatorFiles.ts#clearRevision": "clearHeldValidators",
   "lib/api/validatorFiles.ts#pending": "clearHeldValidators",
   "lib/api/validatorFiles.ts#clearing": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#chatDeletedAt": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#allDeletedAt": "clearHeldValidators",
   "lib/auth/cachedUser.ts#cachedUserFile": "clearCachedUser",
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",
@@ -201,6 +203,7 @@ const NO_ACCOUNT_DATA = [
   "features/chat/model/messageCache.ts#swept",
   "lib/api/validatorFiles.ts#swept",
   "lib/api/validatorFiles.ts#following",
+  "lib/api/validatorFiles.ts#deleteMark",
   // The disk store's module, loaded once.
   "lib/api/client.ts#validatorFilesLoad",
   "features/home/model/homeOnScreen.ts#homeOnScreen",

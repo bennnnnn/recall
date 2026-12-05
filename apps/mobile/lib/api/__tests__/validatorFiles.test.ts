@@ -28,6 +28,7 @@ jest.mock("expo-file-system/legacy", () => ({
 
 import {
   clearHeldValidators,
+  deletesSoFar,
   readHeldValidator,
   sweepHeldValidators,
   writeHeldValidator,
@@ -102,6 +103,27 @@ it("drops a deleted chat's page, and every file when all chats go", async () => 
   await expect(readHeldValidator("ann", "/todos/page?limit=200")).resolves.not.toBeNull();
   emitAppEvent("chatsDeleted", { chatIds: "all" });
   await expect(readHeldValidator("ann", chatPage(2))).resolves.toBeNull();
+});
+
+// Review of #2852: a read out when its chat is deleted wrote the deleted chat's messages back.
+it("keeps no page read while its chat was deleted", async () => {
+  writeHeldValidator("ann", chatPage(3), { etag: 'W/"3"', data: [] });
+  const mark = deletesSoFar();
+  emitAppEvent("chatsDeleted", { chatIds: ["00000000-0000-4000-8100-000000000001"] });
+  writeHeldValidator("ann", chatPage(1), { etag: 'W/"1"', data: ["deleted"] }, mark);
+  writeHeldValidator("ann", chatPage(2), { etag: 'W/"2"', data: [] }, mark);
+  await expect(readHeldValidator("ann", chatPage(1))).resolves.toBeNull();
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.not.toBeNull();
+  // Delete all: no chat's page read before it is kept; the to-do list is.
+  const beforeAll = deletesSoFar();
+  emitAppEvent("chatsDeleted", { chatIds: "all" });
+  writeHeldValidator("ann", chatPage(2), { etag: 'W/"2"', data: [] }, beforeAll);
+  writeHeldValidator("ann", "/todos/page?limit=200", { etag: 'W/"t"', data: [] }, beforeAll);
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.toBeNull();
+  await expect(readHeldValidator("ann", "/todos/page?limit=200")).resolves.not.toBeNull();
+  // A page read after the delete is kept.
+  writeHeldValidator("ann", chatPage(2), { etag: 'W/"2"', data: [] });
+  await expect(readHeldValidator("ann", chatPage(2))).resolves.not.toBeNull();
 });
 
 it("lands no write asked for before a sign-out whose delete failed", async () => {
