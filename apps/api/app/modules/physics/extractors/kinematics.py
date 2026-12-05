@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from app.modules.physics.ask import asked_phrases
 from app.modules.physics.extractors.assignments import T_ASSIGN_RE, strip_param_assignments
@@ -163,25 +163,44 @@ def _answerable_without_height(op: str, v0: float, time_value: float | None) -> 
     return op == "acceleration"
 
 
-def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
-    lower = cleaned.lower()
-    # Must have a kinematics cue AND at least one number.
-    if not has_cue(lower, _KINEMATICS_CUES, _KINEMATICS_CUE_RES):
-        return None
+_VerticalOp = Literal[
+    "position",
+    "velocity",
+    "speed",
+    "acceleration",
+    "time_to_ground",
+    "time_to_peak",
+    "vertical_max_height",
+]
+
+
+class _VerticalAsks(NamedTuple):
+    """What the question asks of the vertical motion, each read once."""
+
+    speed: bool
+    velocity: bool
+    position: bool
+    max_height: bool
+    time_to_peak: bool
+
+
+def _owned_by_another_reader(cleaned: str, lower: str) -> bool:
+    """A drag fall, an angular speed, a non-gravity acceleration or a launch at an angle:
+    each is another extractor's law, and this one would answer it with the wrong number."""
     # A drop with F = -kv is not v = gt. The drag extractor owns that law.
     from app.modules.physics.extractors.drag import states_velocity_drag
 
     if states_velocity_drag(cleaned):
-        return None
+        return True
     # rad/s is not a linear speed. "Find the angular velocity" shares the
     # word velocity with free fall, and answering it as v = v0 + gt is wrong.
     if re.search(r"\bangular\b|\brad(?:ians?)?\s*/\s*s", cleaned, re.IGNORECASE):
-        return None
+        return True
     # Constant acceleration that is not gravity belongs to SUVAT, which runs
     # next. Claiming it here does not merely answer a different question — it
     # answers with the wrong acceleration.
     if _states_a_non_gravity_acceleration(cleaned):
-        return None
+        return True
     # A launch angle means the speed given is not the vertical speed, and this
     # extractor has no angle: it would use the whole 20 m/s as the vertical
     # component and answer 4.08 s where the projectile's answer is 2.04 s.
@@ -189,7 +208,15 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
     # answered with the wrong number, not merely a different question.
     # (``_PROJECTILE_CUE_RES`` is defined further down; module globals resolve
     # at call time.)
-    if any(rx.search(lower) for rx in _PROJECTILE_CUE_RES):
+    return any(rx.search(lower) for rx in _PROJECTILE_CUE_RES)
+
+
+def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
+    lower = cleaned.lower()
+    # Must have a kinematics cue AND at least one number.
+    if not has_cue(lower, _KINEMATICS_CUES, _KINEMATICS_CUE_RES):
+        return None
+    if _owned_by_another_reader(cleaned, lower):
         return None
     # A sideways launch leaves with no vertical speed. A stated speed is the
     # horizontal one: the projectile catalog's level launch reads it, and with no
@@ -201,17 +228,19 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
         # A given velocity cannot turn a request for an unknown acceleration
         # into a free-fall velocity calculation. SUVAT owns that request.
         return None
-    asks_speed = _asks_speed(lower, asked)
-    asks_velocity = _asks_velocity(lower, asked)
-    asks_position = _asks_position(lower)
-    asks_max_height = _asks_max_height(lower)
-    asks_time_to_peak = _asks_time_to_peak(lower)
+    asks = _VerticalAsks(
+        speed=_asks_speed(lower, asked),
+        velocity=_asks_velocity(lower, asked),
+        position=_asks_position(lower),
+        max_height=_asks_max_height(lower),
+        time_to_peak=_asks_time_to_peak(lower),
+    )
     # Defer to the equation extractor if there's an explicit "=" equation —
     # but strip "g = 1.6" parameter specs first (those are knowns, not algebra).
     # When they asked for v/speed/position at a time, ``t = 1`` is a given,
     # not the problem to solve.
     stripped = strip_param_assignments(cleaned)
-    if asks_speed or asks_velocity or asks_position:
+    if asks.speed or asks.velocity or asks.position:
         stripped = T_ASSIGN_RE.sub("", stripped)
     if has_equation(stripped):
         return None
@@ -230,82 +259,25 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
     if hu is not None:
         h0, h0_unit = hu
 
-    # Initial velocity (v0): velocity words or a velocity unit — never the
-    # substring "at" inside "What" / "with".
-    v0: float = 0.0
-    v0_unit = "m/s"
-    vu = find_value_with_specific_unit(
-        cleaned,
-        VELOCITY_UNIT_PATTERN,
-        ("velocity of", "speed of", "velocity", "speed", "initial velocity"),
-    )
-    if vu is None:
-        vu = find_value_after_keyword(
-            cleaned,
-            ("velocity of", "speed of", "initial velocity", "velocity", "speed"),
-        )
-    if sideways and vu is not None:
+    launch = _launch_velocity(cleaned, sideways)
+    if launch is None:
         return None
-    if vu is not None:
-        v0, v0_unit = vu
-    if vu is not None and _velocity_is_downward(cleaned, v0, v0_unit):
-        v0 = -v0
-    elif v0 != 0.0 and not _states_upward(cleaned):
-        # "A ball is thrown at 25 m/s": up, down or sideways is not said, and
-        # each gives a different flight.
-        return None
+    v0, v0_unit = launch
 
     # No height and no nonzero velocity: no solvable kinematics problem, the next extractor
     # tries. A fall's speed or velocity at a known time is the exception: v = v0 - g*t needs
     # no height ("how fast is a dropped ball going after 1 s"); a missing time returns None.
-    falls_for_a_time = (asks_speed or asks_velocity) and _gravity_moves_it(lower)
+    falls_for_a_time = (asks.speed or asks.velocity) and _gravity_moves_it(lower)
     if h0 is None and v0 == 0.0 and not falls_for_a_time:
         return None
 
-    # Decide what the user is asking for.
-    op: Literal[
-        "position",
-        "velocity",
-        "speed",
-        "acceleration",
-        "time_to_ground",
-        "time_to_peak",
-        "vertical_max_height",
-    ] = "time_to_ground"
-    if asks_time_to_peak and not (asks_speed or asks_velocity or asks_position):
-        # Only an upward throw has a top to reach after release.
-        if v0 <= 0:
-            return None
-        op = "time_to_peak"
-    elif asks_speed:
-        op = "speed"
-    elif asks_velocity:
-        op = "velocity"
-    elif asks_position:
-        op = "position"
-    elif asks_max_height:
-        # A downward launch has its maximum at the starting instant and needs
-        # different wording/working.  Refuse verification instead of showing
-        # the upward-launch formula for a negative initial velocity.
-        if v0 <= 0:
-            return None
-        op = "vertical_max_height"
-    elif _ASKS_ACCELERATION_RE.search(lower) is not None and _ASKS_TIME_RE.search(lower) is None:
-        if not _gravity_moves_it(lower) or _timed_drop(h0, cleaned):
-            return None
-        op = "acceleration"
-
-    time_value: float | None = None
-    time_unit = "s"
-    if op in ("position", "velocity", "speed"):
-        time_match = find_value_with_specific_unit(cleaned, _TIME_UNITS)
-        at_impact = op in ("speed", "velocity") and _IMPACT_RE.search(cleaned) is not None
-        if time_match is None and not at_impact:
-            # "velocity after" / "height after" without a duration is
-            # ambiguous; do not silently answer with impact time.
-            return None
-        if time_match is not None:
-            time_value, time_unit = time_match
+    op = _vertical_op(asks, v0, h0, cleaned, lower)
+    if op is None:
+        return None
+    timed = _stated_time(op, cleaned)
+    if timed is None:
+        return None
+    time_value, time_unit = timed
 
     if h0 is None and not _answerable_without_height(op, v0, time_value):
         # No height was stated, and h₀ = 0 is not one: a throw down a well or
@@ -331,3 +303,79 @@ def _extract_kinematics_intent(cleaned: str) -> PhysicsIntent | None:
         physics_units=units,
         operation="solve",
     )
+
+
+def _launch_velocity(cleaned: str, sideways: bool) -> tuple[float, str] | None:
+    """The initial velocity (v0), signed down when it is thrown down; (0, m/s) when none is
+    stated. None declines: a sideways launch, or a speed whose direction is not said."""
+    # Velocity words or a velocity unit — never the substring "at" inside "What" / "with".
+    v0: float = 0.0
+    v0_unit = "m/s"
+    vu = find_value_with_specific_unit(
+        cleaned,
+        VELOCITY_UNIT_PATTERN,
+        ("velocity of", "speed of", "velocity", "speed", "initial velocity"),
+    )
+    if vu is None:
+        vu = find_value_after_keyword(
+            cleaned,
+            ("velocity of", "speed of", "initial velocity", "velocity", "speed"),
+        )
+    if sideways and vu is not None:
+        return None
+    if vu is not None:
+        v0, v0_unit = vu
+    if vu is not None and _velocity_is_downward(cleaned, v0, v0_unit):
+        v0 = -v0
+    elif v0 != 0.0 and not _states_upward(cleaned):
+        # "A ball is thrown at 25 m/s": up, down or sideways is not said, and
+        # each gives a different flight.
+        return None
+    return v0, v0_unit
+
+
+def _vertical_op(
+    asks: _VerticalAsks, v0: float, h0: float | None, cleaned: str, lower: str
+) -> _VerticalOp | None:
+    """What the user is asking for, or None when that ask has no answer for this launch."""
+    op: _VerticalOp = "time_to_ground"
+    if asks.time_to_peak and not (asks.speed or asks.velocity or asks.position):
+        # Only an upward throw has a top to reach after release.
+        if v0 <= 0:
+            return None
+        op = "time_to_peak"
+    elif asks.speed:
+        op = "speed"
+    elif asks.velocity:
+        op = "velocity"
+    elif asks.position:
+        op = "position"
+    elif asks.max_height:
+        # A downward launch has its maximum at the starting instant and needs
+        # different wording/working.  Refuse verification instead of showing
+        # the upward-launch formula for a negative initial velocity.
+        if v0 <= 0:
+            return None
+        op = "vertical_max_height"
+    elif _ASKS_ACCELERATION_RE.search(lower) is not None and _ASKS_TIME_RE.search(lower) is None:
+        if not _gravity_moves_it(lower) or _timed_drop(h0, cleaned):
+            return None
+        op = "acceleration"
+    return op
+
+
+def _stated_time(op: _VerticalOp, cleaned: str) -> tuple[float | None, str] | None:
+    """The time a position, velocity or speed is asked at, (None, s) for any other ask.
+    None declines: "velocity after" with no duration and no impact is ambiguous."""
+    time_value: float | None = None
+    time_unit = "s"
+    if op in ("position", "velocity", "speed"):
+        time_match = find_value_with_specific_unit(cleaned, _TIME_UNITS)
+        at_impact = op in ("speed", "velocity") and _IMPACT_RE.search(cleaned) is not None
+        if time_match is None and not at_impact:
+            # "velocity after" / "height after" without a duration is
+            # ambiguous; do not silently answer with impact time.
+            return None
+        if time_match is not None:
+            time_value, time_unit = time_match
+    return time_value, time_unit
