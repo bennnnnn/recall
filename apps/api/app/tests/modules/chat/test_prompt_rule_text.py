@@ -204,8 +204,8 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then play's one hint and a move in banter never asked about (PLAY_HINT, UNCLEAR_MESSAGE_HINT;
 # the owner's banter chat, 2026-12-05).
 _RULES = 257
-_RULE_GRAMS = 20991
-_RULE_GRAMS_SHA = "de18177f379a5e46"
+_RULE_GRAMS = 20987
+_RULE_GRAMS_SHA = "5a0fd8a6346b91fe"
 
 
 def _rules() -> list[str]:

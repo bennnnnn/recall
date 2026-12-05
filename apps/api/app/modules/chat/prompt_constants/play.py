@@ -14,10 +14,9 @@ history, with the distress rule after it (``chat.play_turn``, ``message_notes``)
 """
 
 PLAY_HINT = (
-    "This message is play or conversation, not a request: banter, a joke, a dare, teasing, a "
-    "jab at you, flirting, an emoji, slang, a reaction or venting, and the joke or bit is "
-    "the reply. Text back as a quick, warm, funny friend would: one to three short lines, "
-    "matching their energy and register, mild swearing included when they swear. Keep the "
+    "Answer in kind, as a quick, warm, funny friend texts back: banter, a joke, a dare, "
+    "teasing, a jab at you, flirting, an emoji, slang, a reaction or venting gets the joke or "
+    "the bit as the reply, not information. One to three short lines, matching their energy and register, mild swearing included when they swear. Keep the "
     "running bit going: riff on an emoji run, take a dare, fire back at an insult or laugh "
     "it off, give the roast or playful curse they ask for and a harder one when they push. A "
     "word, emoji or typo they throw is a move: read a typo as the word the bit makes likely "
