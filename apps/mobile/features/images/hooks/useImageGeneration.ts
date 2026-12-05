@@ -11,6 +11,8 @@ import { useActionFeedbackOptional } from "@/contexts/actionFeedbackCore";
 import { useKeepAwakeWhile } from "@/hooks/useKeepAwakeWhile";
 import { api, type Message } from "@/lib/api";
 import { ApiRequestError } from "@/lib/api/client";
+import { CONSENT_REQUIRED_CODE } from "@/lib/api/consentRefusal";
+import { NOT_IN_PLAN_CODE } from "@/lib/api/errorBody";
 import { notifyWarning } from "@/lib/haptics";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
 import {
@@ -43,9 +45,14 @@ type Options = {
    * A failed request in the chat's words (its code, the plan's limits), and whether a
    * retry could go differently: the day's cap or a refused prompt fails again. `error` is
    * what was thrown, for a failure the API did not answer (no connection, the reference
-   * photo's upload).
+   * photo's upload). It may first read the account again (a picture limit worded by the
+   * server's plan, not the phone's copy): the card waits for its words.
    */
-  describeFailure: (message: string, code: string | undefined, error: unknown) => ImageGenFailureText;
+  describeFailure: (
+    message: string,
+    code: string | undefined,
+    error: unknown,
+  ) => ImageGenFailureText | Promise<ImageGenFailureText>;
   /**
    * Changes the thread on screen, which the chat owns: the picture turn's bubbles, named
    * "image_turn". Once the picture has its chat, each edit names it: a picture that
@@ -262,14 +269,21 @@ export function useImageGeneration({
           edit((prev) => applyImageGenFailure(prev, "canceled"));
           return;
         }
-        if (error instanceof ApiRequestError && error.status === 403) {
+        const code = error instanceof ApiRequestError ? (error.code ?? undefined) : undefined;
+        // No consent on the account: the API client has already opened the consent step
+        // (lib/api/client.ts); the card says nothing of its own and keeps Retry for after it.
+        if (code === CONSENT_REQUIRED_CODE) {
+          edit((prev) => applyImageGenFailure(prev, "failed"));
+          return;
+        }
+        // Only the plan's own refusal opens the plans: every 403 did, consent's too.
+        if (code === NOT_IN_PLAN_CODE) {
           edit((prev) => applyImageGenFailure(prev, "failed"));
           onOpenUpgrade();
           return;
         }
         const message = error instanceof Error ? error.message : t("common.error");
-        const code = error instanceof ApiRequestError ? (error.code ?? undefined) : undefined;
-        const failure = describeFailure(message, code, error);
+        const failure = await describeFailure(message, code, error);
         edit((prev) => applyImageGenFailure(prev, "failed", failure.message, !failure.retryable));
       } finally {
         if (abortRef.current === abort) abortRef.current = null;

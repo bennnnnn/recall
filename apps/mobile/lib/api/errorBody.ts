@@ -79,6 +79,10 @@ export const UNAVAILABLE_STATUSES: ReadonlySet<number> = new Set([502, 503, 504]
 /** The API's code for an outage of its database or Redis (core/unavailable.py). */
 export const UNAVAILABLE_CODE = "unavailable";
 
+/** A 403 for a feature the account's plan does not include: the plans page opens. Other 403s
+ * (`consent_required`: the consent step) are not the plan's. */
+export const NOT_IN_PLAN_CODE = "not_in_plan";
+
 /**
  * Recall cannot serve right now: the API's outage code, or a 502, 503 or 504 that names no
  * code (a gateway in front of it). A refusal that names another code is that refusal: live
