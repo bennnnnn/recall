@@ -189,125 +189,16 @@ def _extract_momentum_intent(cleaned: str) -> PhysicsIntent | None:
     masses = ordered_values(cleaned, MASS_UNITS)
     velocities = ordered_values(cleaned, VELOCITY_UNIT_PATTERN)
 
-    # --- Centre of mass: x_cm = sum(m_i x_i) / sum(m_i) ---------------
     if "center of mass" in lower or "centre of mass" in lower:
-        positions = ordered_values(cleaned, r"km|cm|mm|m|ft|yd|in|mi")
-        if len(masses) == 3 and len(positions) == 3:
-            return PhysicsIntent(
-                kind="momentum",
-                physics_op="center_of_mass_three",
-                physics_params={
-                    "m1": masses[0][0],
-                    "m2": masses[1][0],
-                    "m3": masses[2][0],
-                    "x1": positions[0][0],
-                    "x2": positions[1][0],
-                    "x3": positions[2][0],
-                },
-                physics_units={
-                    "m1": masses[0][1] or "kg",
-                    "m2": masses[1][1] or "kg",
-                    "m3": masses[2][1] or "kg",
-                    "x1": positions[0][1] or "m",
-                    "x2": positions[1][1] or "m",
-                    "x3": positions[2][1] or "m",
-                },
-                operation="solve",
-            )
-        if len(masses) != 2 or len(positions) != 2:
-            # Two and three stated point masses are closed. A fourth mass or a
-            # continuous distribution is a different shape and must not be truncated.
-            return None
-        return PhysicsIntent(
-            kind="momentum",
-            physics_op="center_of_mass",
-            physics_params={
-                "m1": masses[0][0],
-                "m2": masses[1][0],
-                "x1": positions[0][0],
-                "x2": positions[1][0],
-            },
-            physics_units={
-                "m1": masses[0][1] or "kg",
-                "m2": masses[1][1] or "kg",
-                "x1": positions[0][1] or "m",
-                "x2": positions[1][1] or "m",
-            },
-            operation="solve",
-        )
+        return _center_of_mass_intent(cleaned, masses)
 
     is_collision = (
         _COLLISION_SUBJECT_RE.search(cleaned) is not None or _INELASTIC_RE.search(lower) is not None
     )
-
-    # --- 1D collision: two masses, at least one velocity ---
     if is_collision and len(masses) >= 2:
-        # Only 1D conservation is implemented. Handing back the 1D number for a
-        # 2D question is the same defect as the projectile answer it replaces,
-        # just less obvious — the arithmetic is right for a problem nobody asked.
-        if _TWO_DIMENSIONAL_RE.search(cleaned):
-            return None
-        elastic = _ELASTIC_RE.search(lower) is not None and not _INELASTIC_RE.search(lower)
-        inelastic = _INELASTIC_RE.search(lower) is not None
-        # Refuse rather than guess. Elastic and inelastic give genuinely
-        # different answers from identical inputs, so an unstated collision type
-        # would produce a confidently wrong number — the same failure mode the
-        # tension guard closes off.
-        if not elastic and not inelastic:
-            return None
-        m1, m1_unit = masses[0]
-        m2, m2_unit = masses[1]
-        v1, v1_unit = velocities[0] if velocities else (0.0, "m/s")
-        # "hits a ball at rest" leaves v2 unwritten; "at rest" means zero.
-        v2, v2_unit = velocities[1] if len(velocities) > 1 else (0.0, "m/s")
-        return PhysicsIntent(
-            kind="momentum",
-            physics_op="final_velocity",
-            physics_params={
-                "m1": m1,
-                "m2": m2,
-                "v1": v1,
-                "v2": v2,
-                "elastic": 1.0 if elastic else 0.0,
-            },
-            physics_units={
-                "m1": m1_unit or "kg",
-                "m2": m2_unit or "kg",
-                "v1": v1_unit or "m/s",
-                "v2": v2_unit or "m/s",
-                "elastic": "",
-            },
-            operation="solve",
-        )
-
-    # --- Impulse: J = F dt, or J = m (v2 - v1) ---
+        return _collision_intent(cleaned, lower, masses, velocities)
     if "impulse" in lower:
-        forces = ordered_values(cleaned, r"N")
-        times = ordered_values(cleaned, _MOMENTUM_TIME_UNITS)
-        if forces and times:
-            f, f_unit = forces[0]
-            dt, dt_unit = times[0]
-            return PhysicsIntent(
-                kind="momentum",
-                physics_op="impulse",
-                physics_params={"F": f, "dt": dt},
-                physics_units={"F": f_unit or "N", "dt": dt_unit or "s"},
-                operation="solve",
-            )
-        if masses and len(velocities) >= 2:
-            m, m_unit = masses[0]
-            v1, v1_unit = velocities[0]
-            v2, v2_unit = velocities[1]
-            if _REVERSAL_RE.search(cleaned) and v1 * v2 > 0:
-                v2 = -v2
-            return PhysicsIntent(
-                kind="momentum",
-                physics_op="impulse",
-                physics_params={"m": m, "v1": v1, "v2": v2},
-                physics_units={"m": m_unit or "kg", "v1": v1_unit or "m/s", "v2": v2_unit or "m/s"},
-                operation="solve",
-            )
-        return None
+        return _impulse_intent(cleaned, masses, velocities)
 
     # --- Plain momentum: p = m v ---
     if "momentum" in lower and masses and velocities:
@@ -321,4 +212,130 @@ def _extract_momentum_intent(cleaned: str) -> PhysicsIntent | None:
             operation="solve",
         )
 
+    return None
+
+
+def _center_of_mass_intent(cleaned: str, masses: list[tuple[float, str]]) -> PhysicsIntent | None:
+    """The centre of two or three point masses, x_cm = sum(m_i x_i) / sum(m_i)."""
+    positions = ordered_values(cleaned, r"km|cm|mm|m|ft|yd|in|mi")
+    if len(masses) == 3 and len(positions) == 3:
+        return PhysicsIntent(
+            kind="momentum",
+            physics_op="center_of_mass_three",
+            physics_params={
+                "m1": masses[0][0],
+                "m2": masses[1][0],
+                "m3": masses[2][0],
+                "x1": positions[0][0],
+                "x2": positions[1][0],
+                "x3": positions[2][0],
+            },
+            physics_units={
+                "m1": masses[0][1] or "kg",
+                "m2": masses[1][1] or "kg",
+                "m3": masses[2][1] or "kg",
+                "x1": positions[0][1] or "m",
+                "x2": positions[1][1] or "m",
+                "x3": positions[2][1] or "m",
+            },
+            operation="solve",
+        )
+    if len(masses) != 2 or len(positions) != 2:
+        # Two and three stated point masses are closed. A fourth mass or a
+        # continuous distribution is a different shape and must not be truncated.
+        return None
+    return PhysicsIntent(
+        kind="momentum",
+        physics_op="center_of_mass",
+        physics_params={
+            "m1": masses[0][0],
+            "m2": masses[1][0],
+            "x1": positions[0][0],
+            "x2": positions[1][0],
+        },
+        physics_units={
+            "m1": masses[0][1] or "kg",
+            "m2": masses[1][1] or "kg",
+            "x1": positions[0][1] or "m",
+            "x2": positions[1][1] or "m",
+        },
+        operation="solve",
+    )
+
+
+def _collision_intent(
+    cleaned: str,
+    lower: str,
+    masses: list[tuple[float, str]],
+    velocities: list[tuple[float, str]],
+) -> PhysicsIntent | None:
+    """A 1D collision of two masses, at least one moving, stated elastic or inelastic."""
+    # Only 1D conservation is implemented. Handing back the 1D number for a
+    # 2D question is the same defect as the projectile answer it replaces,
+    # just less obvious — the arithmetic is right for a problem nobody asked.
+    if _TWO_DIMENSIONAL_RE.search(cleaned):
+        return None
+    elastic = _ELASTIC_RE.search(lower) is not None and not _INELASTIC_RE.search(lower)
+    inelastic = _INELASTIC_RE.search(lower) is not None
+    # Refuse rather than guess. Elastic and inelastic give genuinely
+    # different answers from identical inputs, so an unstated collision type
+    # would produce a confidently wrong number — the same failure mode the
+    # tension guard closes off.
+    if not elastic and not inelastic:
+        return None
+    m1, m1_unit = masses[0]
+    m2, m2_unit = masses[1]
+    v1, v1_unit = velocities[0] if velocities else (0.0, "m/s")
+    # "hits a ball at rest" leaves v2 unwritten; "at rest" means zero.
+    v2, v2_unit = velocities[1] if len(velocities) > 1 else (0.0, "m/s")
+    return PhysicsIntent(
+        kind="momentum",
+        physics_op="final_velocity",
+        physics_params={
+            "m1": m1,
+            "m2": m2,
+            "v1": v1,
+            "v2": v2,
+            "elastic": 1.0 if elastic else 0.0,
+        },
+        physics_units={
+            "m1": m1_unit or "kg",
+            "m2": m2_unit or "kg",
+            "v1": v1_unit or "m/s",
+            "v2": v2_unit or "m/s",
+            "elastic": "",
+        },
+        operation="solve",
+    )
+
+
+def _impulse_intent(
+    cleaned: str, masses: list[tuple[float, str]], velocities: list[tuple[float, str]]
+) -> PhysicsIntent | None:
+    """Impulse, J = F dt from a force and a time, or J = m (v2 - v1) from a mass's change."""
+    forces = ordered_values(cleaned, r"N")
+    times = ordered_values(cleaned, _MOMENTUM_TIME_UNITS)
+    if forces and times:
+        f, f_unit = forces[0]
+        dt, dt_unit = times[0]
+        return PhysicsIntent(
+            kind="momentum",
+            physics_op="impulse",
+            physics_params={"F": f, "dt": dt},
+            physics_units={"F": f_unit or "N", "dt": dt_unit or "s"},
+            operation="solve",
+        )
+    if masses and len(velocities) >= 2:
+        m, m_unit = masses[0]
+        v1, v1_unit = velocities[0]
+        v2, v2_unit = velocities[1]
+        if _REVERSAL_RE.search(cleaned) and v1 * v2 > 0:
+            v2 = -v2
+        return PhysicsIntent(
+            kind="momentum",
+            physics_op="impulse",
+            physics_params={"m": m, "v1": v1, "v2": v2},
+            physics_units={"m": m_unit or "kg", "v1": v1_unit or "m/s", "v2": v2_unit or "m/s"},
+            operation="solve",
+        )
     return None

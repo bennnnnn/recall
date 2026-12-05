@@ -339,16 +339,7 @@ def incline_scene(
     if (mu > 0 or held) and not uphill:
         arrows.append("friction")
 
-    labels: dict[ArrowKind, str] = {"gravity": "mg", "normal": "N", "friction": "f"}
-    if mass and g:
-        weight = mass * g
-        normal = weight * math.cos(theta)
-        labels["gravity"] = f"mg = {plain_number(weight)} N"
-        labels["normal"] = f"N = {plain_number(normal)} N"
-        if held:
-            labels["friction"] = f"f = {plain_number(weight * math.sin(theta))} N"
-        elif mu > 0:
-            labels["friction"] = f"f = {plain_number(mu * normal)} N"
+    labels = _incline_labels(theta, mu=mu, held=held, mass=mass, g=g)
     foot = _INCLINE_LENGTH * math.cos(theta)
     margin = _INCLINE_LENGTH * 0.18
     shown = f"{plain_number(abs(deg), GIVEN_FIGURES)}°"
@@ -401,6 +392,23 @@ def incline_scene(
             alt=_incline_alt(shown, mass, accel, held, along=along, friction="friction" in arrows),
         )
     ]
+
+
+def _incline_labels(
+    theta: float, *, mu: float, held: bool, mass: float | None, g: float | None
+) -> dict[ArrowKind, str]:
+    """The arrows' labels: their symbols, or their values when the mass is known."""
+    labels: dict[ArrowKind, str] = {"gravity": "mg", "normal": "N", "friction": "f"}
+    if mass and g:
+        weight = mass * g
+        normal = weight * math.cos(theta)
+        labels["gravity"] = f"mg = {plain_number(weight)} N"
+        labels["normal"] = f"N = {plain_number(normal)} N"
+        if held:
+            labels["friction"] = f"f = {plain_number(weight * math.sin(theta))} N"
+        elif mu > 0:
+            labels["friction"] = f"f = {plain_number(mu * normal)} N"
+    return labels
 
 
 def _incline_alt(

@@ -35,26 +35,31 @@ def _rms_params(value: float, unit: str, text: str) -> tuple[dict[str, float], d
     return params, units
 
 
-def extract_ac(text: str, lower: str) -> PhysicsIntent | None:
-    if re.search(r"\brms\b", lower):
-        # Average power with a stated phase is not an rms conversion.
-        if "phase" in lower:
-            return None
-        if "voltage" in lower or re.search(r"\bvolts?\b", lower):
-            given = _one(text, r"V|volts?")
-            if given is None:
-                return None
-            params, units = _rms_params(given[0], given[1] or "V", text)
-            return _intent("circuit", "rms_voltage", params, units)
-        given = _one(text, AMP_PATTERN)
+def _rms_intent(text: str, lower: str) -> PhysicsIntent | None:
+    """An rms voltage or current from its peak, or the peak from the rms value."""
+    # Average power with a stated phase is not an rms conversion.
+    if "phase" in lower:
+        return None
+    if "voltage" in lower or re.search(r"\bvolts?\b", lower):
+        given = _one(text, r"V|volts?")
         if given is None:
             return None
-        params = {"I": given[0]}
-        units = {"I": given[1] or "A"}
-        if _PEAK_ASK_RE.search(text) is not None and _GIVEN_PEAK_RE.search(text) is None:
-            params["to_peak"] = 1.0
-            units["to_peak"] = ""
-        return _intent("circuit", "rms_current", params, units)
+        params, units = _rms_params(given[0], given[1] or "V", text)
+        return _intent("circuit", "rms_voltage", params, units)
+    given = _one(text, AMP_PATTERN)
+    if given is None:
+        return None
+    params = {"I": given[0]}
+    units = {"I": given[1] or "A"}
+    if _PEAK_ASK_RE.search(text) is not None and _GIVEN_PEAK_RE.search(text) is None:
+        params["to_peak"] = 1.0
+        units["to_peak"] = ""
+    return _intent("circuit", "rms_current", params, units)
+
+
+def extract_ac(text: str, lower: str) -> PhysicsIntent | None:
+    if re.search(r"\brms\b", lower):
+        return _rms_intent(text, lower)
     frequency = _one(text, _HERTZ)
     inductance = _one(text, _HENRY)
     capacitance = _one(text, _FARAD)
