@@ -26,6 +26,13 @@ _NOW = datetime(2026, 12, 5, 5, 14, 51, tzinfo=UTC)
         ("Сколько времени в Москве?", []),  # "Москве" is no zone name; Moscow is
         ("сколько времени в Moscow", ["Europe/Moscow"]),
         ("what time is it in Apia", ["Pacific/Apia"]),
+        # Review of #2842, round 2: every city of a list is asked.
+        (
+            "what time is it in London and New York right now?",
+            ["Europe/London", "America/New_York"],
+        ),
+        ("time in Tokyo, Seoul and Sydney?", ["Asia/Tokyo", "Asia/Seoul", "Australia/Sydney"]),
+        ("hora en Madrid y Lisbon", ["Europe/Madrid", "Europe/Lisbon"]),
         ("what time is it in Ho Chi Minh", ["Asia/Ho_Chi_Minh"]),
     ],
 )
@@ -40,6 +47,12 @@ def test_named_zones_finds_each_place_a_time_question_names(message: str, zones:
         "what time is it",  # the user's own clock
         "what time is it in the north",  # an old alias, not a place
         "what time is it in Samoa",  # Pacific/Samoa is American Samoa, a day off
+        # A zone city inside another place's name (review of #2842, round 2).
+        "what time is it in Jersey City?",
+        "New Jersey time right now",
+        "what time is it in new jersey",
+        "what time is it in London, Ontario?",
+        "what time is it in Paris, Texas",
         "What time should I wake up for a 9am flight?",  # Pacific/Wake; and a written time
         "What time is the family reunion?",
         "what time is mass at Easter?",

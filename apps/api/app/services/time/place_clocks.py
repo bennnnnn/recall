@@ -45,6 +45,22 @@ _AFTER = re.compile(r"^(?:'?(?:da|de|ta|te)\b|\s+(?:time|में|के)\b|\s*
 _BETWEEN = re.compile(r"\bbetween\s+$", re.IGNORECASE)
 _BETWEEN_WORD = re.compile(r"\bbetween\b", re.IGNORECASE)
 _AND = re.compile(r"\band\s+$", re.IGNORECASE)
+# Cities in one list: "London and New York", "Tokyo, Seoul or Sydney" (and their peers).
+_LIST_JOIN = re.compile(
+    r"\s*(?:,\s*)?(?:(?:and|or|y|o|et|ou|e|и|или|ve|veya|और|या)\s+)?|\s*,\s*", re.IGNORECASE
+)
+# Words that make a city part of another place's name, in any case: "new jersey", "jersey city".
+_NAME_PREFIX = re.compile(
+    r"\b(?:new|nueva|nuevo|nova|novo|nouvelle|san|santa|saint|st\.?|port|fort|mount|east|"
+    r"west|north|south|upper|lower|little|great)\s+$",
+    re.IGNORECASE,
+)
+_NAME_SUFFIX = re.compile(
+    r"\s+(?:city|county|state|island|islands|province|beach|heights|park)\b", re.IGNORECASE
+)
+# A capitalised word joined to a city: "Paris Texas", "London, Ontario".
+_CAPITALISED_BEFORE = re.compile(r"\b[A-Z][\w'-]*\s+$")
+_CAPITALISED_AFTER = re.compile(r"(?:\s+|,\s*)([A-Z][\w'-]*)")
 # A clock time the message writes itself ("3 pm", "15:30"): a conversion or a word problem,
 # which the time now would mislead.
 _WRITTEN_TIME = re.compile(
@@ -79,21 +95,47 @@ def named_zones(message: str | None) -> list[tuple[str, str]]:
     if not text or _TIME_WORDS.search(text) is None or _WRITTEN_TIME.search(text):
         return []
     pattern, cities = _cities()
+    matches = [m for m in pattern.finditer(text) if not _part_of_longer_name(text, m, pattern)]
     named: list[tuple[str, str]] = []
-    for match in pattern.finditer(text):
+    last_asked_end: int | None = None
+    for match in matches:
         before = text[: match.start()]
         asked = (
             _BEFORE.search(before)
             or _AFTER.match(text[match.end() :])
             or _BETWEEN.search(before)
             or (_AND.search(before) and _BETWEEN_WORD.search(before))
+            # "in London and New York", "in Tokyo, Seoul or Sydney": the list goes on.
+            or (
+                last_asked_end is not None
+                and _LIST_JOIN.fullmatch(text[last_asked_end : match.start()]) is not None
+            )
         )
-        if asked is None:
+        if not asked:
             continue
+        last_asked_end = match.end()
         place = cities[match.group(0).lower()]
         if place not in named:
             named.append(place)
     return named[:_MAX_PLACES]
+
+
+def _part_of_longer_name(text: str, match: re.Match[str], pattern: re.Pattern[str]) -> bool:
+    """A zone city inside a longer place's name: "New Jersey", "Jersey City", "Paris, Texas",
+    "London, Ontario". A capitalised word joined to it on either side names another place,
+    unless that word is itself a zone city ("Tokyo, Seoul and Sydney")."""
+    before, after = text[: match.start()], text[match.end() :]
+    if _NAME_PREFIX.search(before) or _NAME_SUFFIX.match(after):
+        return True
+    joined_before = _CAPITALISED_BEFORE.search(before)
+    # A capitalised word that opens the message is the question's own ("What's Tokyo time").
+    if joined_before is not None and joined_before.start() > 0:
+        return True
+    joined_after = _CAPITALISED_AFTER.match(after)
+    if joined_after is None:
+        return False
+    word_at = match.end() + joined_after.start(1)
+    return pattern.match(text, word_at) is None
 
 
 def place_clock_lines(now: datetime, message: str | None, clock: Callable[[datetime], str]) -> str:
