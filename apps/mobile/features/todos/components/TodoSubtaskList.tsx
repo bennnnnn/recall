@@ -88,7 +88,7 @@ export function TodoSubtaskList({ items, onChange, editable = true, tickable = f
               onChangeText={(content) => update(item.key, { content })}
               onFocus={() => setFocus(item.key)}
               placeholder={t("todos.subtask_placeholder")}
-              placeholderTextColor={C.textTertiary}
+              placeholderTextColor={C.placeholder}
               returnKeyType="next"
               // Return keeps the keyboard up and starts the line under this one.
               submitBehavior="submit"

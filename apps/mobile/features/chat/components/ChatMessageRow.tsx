@@ -32,10 +32,14 @@ type Props = {
   emojiUse?: string;
   /** When true, show the image-generation status label instead of chat stream draft. */
   imageGenPending?: boolean;
-  lastAssistantId: string | null;
+  /**
+   * This row's own flags, worked out for it by the list: a turn that moves the last reply,
+   * the message being sent or the highlight re-renders only the rows whose flag changed.
+   */
+  isLastAssistant: boolean;
+  highlighted: boolean;
+  isSending: boolean;
   selectedModel: string;
-  highlightedMessageId: string | null;
-  sendingMessageId: string | null;
   onRegenerate: (model: string) => void;
   regenerating?: boolean;
   onFeedback: (messageId: string, next: "up" | "down" | null) => void;
@@ -50,10 +54,10 @@ export const ChatMessageRow = memo(function ChatMessageRow({
   live = false,
   emojiUse,
   imageGenPending = false,
-  lastAssistantId,
+  isLastAssistant,
+  highlighted,
+  isSending,
   selectedModel,
-  highlightedMessageId,
-  sendingMessageId,
   onRegenerate,
   regenerating = false,
   onFeedback,
@@ -69,7 +73,6 @@ export const ChatMessageRow = memo(function ChatMessageRow({
     [emojiUse, priorUserText, streamingDraft?.content, streamingDraft?.noEmoji],
   );
   const generating = live && streamVisualActive;
-  const isLastAssistant = item.role === "assistant" && item.id === lastAssistantId;
 
   const handleRegenerate = useCallback(() => {
     onRegenerate(selectedModel);
@@ -99,8 +102,8 @@ export const ChatMessageRow = memo(function ChatMessageRow({
           item.image_gen_failure && !item.image_gen_refused ? onRetryImageGen : undefined
         }
         onFeedback={onFeedback}
-        highlighted={item.id === highlightedMessageId}
-        isSending={item.id === sendingMessageId}
+        highlighted={highlighted}
+        isSending={isSending}
       />
       {stalled ? <StreamSilenceHint /> : null}
     </MessageRowErrorBoundary>

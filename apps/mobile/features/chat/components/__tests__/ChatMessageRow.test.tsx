@@ -47,10 +47,10 @@ const message = (id: string, content: string): Message =>
 const rowProps = {
   priorUserText: null,
   streamVisualActive: false,
-  lastAssistantId: null,
+  isLastAssistant: false,
   selectedModel: "free-chat",
-  highlightedMessageId: null,
-  sendingMessageId: null,
+  highlighted: false,
+  isSending: false,
   onRegenerate: jest.fn(),
   onFeedback: jest.fn(),
 };
@@ -74,11 +74,11 @@ describe("ChatMessageRow", () => {
   it("keeps the prebound regenerate callback stable across renders", async () => {
     const item = message("assistant-1", "Reply");
     const onRegenerate = jest.fn();
-    const props = { ...rowProps, item, priorUserText: "Question", lastAssistantId: item.id, onRegenerate };
-    const view = await render(<ChatMessageRow {...props} highlightedMessageId={null} />);
+    const props = { ...rowProps, item, priorUserText: "Question", isLastAssistant: true, onRegenerate };
+    const view = await render(<ChatMessageRow {...props} highlighted={false} />);
     const first = mockBubbleProps.onRegenerate;
 
-    await view.rerender(<ChatMessageRow {...props} highlightedMessageId="other" />);
+    await view.rerender(<ChatMessageRow {...props} highlighted />);
 
     expect(mockBubbleProps.onRegenerate).toBe(first);
     first?.();
@@ -122,12 +122,12 @@ describe("ChatMessageRow", () => {
     mockDraft = { content: "The whole answer" };
     const streaming = { ...message("streaming", ""), renderKey: "stream-1" };
     const view = await render(
-      <ChatMessageRow item={streaming} {...rowProps} live streamVisualActive lastAssistantId="streaming" />,
+      <ChatMessageRow item={streaming} {...rowProps} live streamVisualActive isLastAssistant />,
     );
     const before = view.getByText("The whole answer");
 
     const saved = { ...streaming, id: "m-1", content: "The whole answer" };
-    await view.rerender(<ChatMessageRow item={saved} {...rowProps} lastAssistantId="m-1" />);
+    await view.rerender(<ChatMessageRow item={saved} {...rowProps} isLastAssistant />);
     // The same host view, updated: not created again.
     expect(view.getByText("The whole answer")).toBe(before);
     expect(mockBubbleProps.liveContent).toBeUndefined();
