@@ -18,7 +18,7 @@ import {
 } from "@/lib/markdown/calculationLayoutTail";
 import { isMathFenceLang } from "@/lib/fence/registry";
 import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
-import { codeSpanOpensWithin, escapedAt } from "@/lib/markdown/inlineCode";
+import { codeSpanOpensWithin, escapedAt, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { displayMathLines, leaveProseLine, rewriteFenced } from "@/lib/markdown/markdownRegions";
 import { charAt, LETTER } from "@/lib/markdown/unicodeChars";
 import { parseFenceLang, readFenceMarker } from "@/lib/fence/scan";
@@ -250,17 +250,6 @@ function soleMath(stripped: string): { delim: string; inner: string; punct: stri
   return null;
 }
 
-function readCodeEnd(text: string, index: number): number | null {
-  let length = 0;
-  while (index + length < text.length && text[index + length] === "`") length += 1;
-  if (length === 0) return null;
-  const close = text.indexOf("`".repeat(length), index + length);
-  if (close < 0 || close === index + length || text.slice(index + length, close).includes("\n")) {
-    return null;
-  }
-  return close + length;
-}
-
 /**
  * The `$...$` span opening at `index`. A pair never reaches across an inline
  * code span, or splitting the "chain" at its `=` signs rewrites the code
@@ -303,7 +292,7 @@ function layoutInline(body: string): string {
       continue;
     }
     if (body[index] === "`") {
-      const end = readCodeEnd(body, index);
+      const end = readInlineCodeSpan(body, index);
       if (end == null) {
         buf += body[index];
         index += 1;
@@ -415,7 +404,7 @@ function findParenCloser(text: string, start: number): number | null {
   let index = start;
   while (index < text.length) {
     if (text[index] === "`") {
-      const codeEnd = readCodeEnd(text, index);
+      const codeEnd = readInlineCodeSpan(text, index);
       if (codeEnd != null) {
         index = codeEnd;
         continue;
@@ -435,7 +424,7 @@ function foldClosedParenMath(text: string): string {
   let index = 0;
   while (index < text.length) {
     if (text[index] === "`") {
-      const codeEnd = readCodeEnd(text, index);
+      const codeEnd = readInlineCodeSpan(text, index);
       if (codeEnd != null) {
         out += text.slice(index, codeEnd);
         index = codeEnd;

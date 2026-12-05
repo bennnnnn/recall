@@ -68,6 +68,12 @@ const CLEARED_AT_SIGN_OUT: Record<string, string> = {
   "features/chat/model/chatListFile.ts#chatListFile": "invalidateChatListCache",
   "lib/cache/usageCache.ts#resource": "invalidateUsageCache",
   "lib/models/cache.ts#cachedModelsFile": "clearCachedModels",
+  // The lists read with an ETag, on disk with their validators (each file names its account too).
+  "lib/api/validatorFiles.ts#clearRevision": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#pending": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#clearing": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#chatDeletedAt": "clearHeldValidators",
+  "lib/api/validatorFiles.ts#allDeletedAt": "clearHeldValidators",
   "lib/auth/cachedUser.ts#cachedUserFile": "clearCachedUser",
   // Only whether a share is busy, but one the last account left hanging must not hold the next's.
   "lib/share/file.ts#shareGeneration": "resetShareGuard",
@@ -197,6 +203,11 @@ const NO_ACCOUNT_DATA = [
   "features/chat/drawer/drawer.ts#_onTitlePendingChange",
   "features/chat/hooks/useMathKeyboardInsert.ts#lastSystemKeyboardHeight",
   "features/chat/model/messageCache.ts#swept",
+  "lib/api/validatorFiles.ts#swept",
+  "lib/api/validatorFiles.ts#following",
+  "lib/api/validatorFiles.ts#deleteMark",
+  // The disk store's module, loaded once.
+  "lib/api/client.ts#validatorFilesLoad",
   "features/home/model/homeOnScreen.ts#homeOnScreen",
   "features/images/components/dotField.ts#compiled",
   // The calls holding the phone's one audio route, counted so a stale hang-up keeps the live one's.

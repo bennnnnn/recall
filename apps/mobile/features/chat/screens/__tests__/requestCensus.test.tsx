@@ -912,6 +912,15 @@ it("keeps every step of an everyday session within its requests", async () => {
   ]);
   expect(steps.flatMap((s) => s.requests).filter((r) => r === "GET /auth/me")).toHaveLength(7);
   expect(steps.find((s) => s.title === "open memory again")?.requests).toEqual(["GET /memories/documents (304)"]);
+  // A relaunch revalidates the lists the last run read, whose ETags it kept on disk: an unchanged
+  // list is a 304, not the whole body again (network audit 2026-12-05).
+  const relaunchLists = steps.find((s) => s.title === "cold start again")?.requests
+    .filter((r) => /^GET \/(todos\/page|chats\?)/.test(r));
+  expect(relaunchLists).toHaveLength(2);
+  expect(relaunchLists?.every((r) => r.endsWith(" (304)"))).toBe(true);
+  expect(steps.find((s) => s.title === "open chat 1 after the relaunch")?.requests).toEqual([
+    `GET /chats/${uuid(1, 1)}/messages?limit=40 (304)`,
+  ]);
   expect(steps.find((s) => s.title === "open security again")?.requests).toEqual(["GET /auth/sessions (304)"]);
 });
 
@@ -1192,10 +1201,12 @@ const OUTAGE_CEILINGS: Record<string, number> = {
   "send in chat 1": 3,
   // The reply's socket closes mid-stream. The phone reads the chat's newest rows until the
   // reply is saved, waiting as long as each 503's Retry-After (5 s) asks: at 1.5 to 2.5 s, then 5
-  // to 6.25 s apart, so five or six (at 2 s apart it was fourteen). The first 503 asks for a
+  // to 6.25 s apart, so five (at 2 s apart it was fourteen). A refused poll is not one of
+  // the six dropped-socket polls on the `duplicateTurnPollMs` schedule (network audit
+  // 2026-12-05). The first 503 asks for a
   // connection check (the API, then Google), which shows the banner; its loop checks again at
   // 1.5 s, 3 s, 6 s and 12 s (five checks, ten requests; before, no check and no banner).
-  "a deploy mid-reply, 503 Retry-After 5 for 30 s": 16,
+  "a deploy mid-reply, 503 Retry-After 5 for 30 s": 15,
   // Back: the next read finds the saved reply, then the full page. The first of them clears the
   // banner (the loop's check, 20 s later, did) and asks for no second read of the page (a 304
   // before): one landed since the outage.

@@ -6,7 +6,7 @@
  */
 
 import { displayDollarPairEnd } from "@/lib/markdown/displayDollars";
-import { codeSpanOpensWithin, escapedAt } from "@/lib/markdown/inlineCode";
+import { codeSpanOpensWithin, escapedAt, readInlineCodeSpan } from "@/lib/markdown/inlineCode";
 import { isRatio } from "@/lib/markdown/inlineMath";
 import { leaveProseLine, PRICE_TIER } from "@/lib/markdown/markdownRegions";
 import { ALNUM, charAt, LETTER, lastChar } from "@/lib/markdown/unicodeChars";
@@ -68,17 +68,6 @@ function readUrl(text: string, index: number): number | null {
   let cursor = index;
   while (cursor < text.length && !/\s/.test(text[cursor])) cursor += 1;
   return cursor;
-}
-
-function readCode(text: string, index: number): number | null {
-  if (text[index] !== "`") return null;
-  let length = 0;
-  while (index + length < text.length && text[index + length] === "`") length += 1;
-  const close = text.indexOf("`".repeat(length), index + length);
-  if (close < 0 || close === index + length || text.slice(index + length, close).includes("\n")) {
-    return null;
-  }
-  return close + length;
 }
 
 const PRICE_TIER_AT = new RegExp(PRICE_TIER.source, "y");
@@ -230,7 +219,7 @@ function repairLine(line: string): string {
       index = verbatimEnd;
       continue;
     }
-    const readers = [readCode, readMath, readLink, readBold, readEmphasis];
+    const readers = [readInlineCodeSpan, readMath, readLink, readBold, readEmphasis];
     let matched = false;
     for (const reader of readers) {
       const end = reader(line, index);

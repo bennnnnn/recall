@@ -2,7 +2,7 @@
  * Where a label goes: its box, the gap it keeps from what it names, and the
  * origins the renderer works out every frame for a label that moves.
  */
-import { type Box } from "@/lib/physics/boxes";
+import { clipSegment, type Box, type Segment } from "@/lib/physics/boxes";
 import { ARROW_HEAD } from "@/lib/physics/simulation/arrows";
 import { type ScreenPoint } from "@/lib/physics/simulation/viewport";
 
@@ -180,31 +180,11 @@ export function clampBox(box: LabelBox, width: number, height: number, inset = 4
   return { ...box, x, y };
 }
 
-export type Segment = { x1: number; y1: number; x2: number; y2: number };
+export type { Segment } from "@/lib/physics/boxes";
 
-/** Whether a line segment passes through a box (Liang–Barsky clip). */
+/** Whether a line segment passes through a box. */
 export function segmentHitsBox(segment: Segment, box: LabelBox): boolean {
-  const dx = segment.x2 - segment.x1;
-  const dy = segment.y2 - segment.y1;
-  let t0 = 0;
-  let t1 = 1;
-  const edges: [number, number][] = [
-    [-dx, segment.x1 - box.x],
-    [dx, box.x + box.width - segment.x1],
-    [-dy, segment.y1 - box.y],
-    [dy, box.y + box.height - segment.y1],
-  ];
-  for (const [p, q] of edges) {
-    if (p === 0) {
-      if (q < 0) return false;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) t0 = Math.max(t0, r);
-    else t1 = Math.min(t1, r);
-    if (t0 > t1) return false;
-  }
-  return true;
+  return clipSegment(segment, box) !== null;
 }
 
 export type BodyLabelSide =

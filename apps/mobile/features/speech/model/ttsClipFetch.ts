@@ -251,7 +251,8 @@ export function prefetchChunk(
   return ensureChunk(state, index, token, signal).then(
     () => undefined,
     (error: unknown) => {
-      if (signal.aborted) return;
+      // A development build says why; a release logs nothing per play.
+      if (signal.aborted || typeof __DEV__ === "undefined" || !__DEV__) return;
       console.info("[tts-latency]", { stage: "prefetch_failed", chunk: index, error: errorName(error) });
     },
   );

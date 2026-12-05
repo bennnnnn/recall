@@ -3,7 +3,7 @@
 At SIGINT/SIGTERM (a deploy, a restart) uvicorn closes every chat socket with 1012
 and waits up to ``--timeout-graceful-shutdown`` (30 s) for the handlers. A turn whose
 socket closed keeps running and saves, as any dropped connection's turn does, and the
-phone reloads the chat until the reply lands (about 30 s, ``DROPPED_TURN_POLLS``); an
+phone reloads the chat until the reply lands (about 40 s, ``DROPPED_TURN_POLLS``); an
 SSE stream stays open and finishes on screen. So each turn gets ``FINISH_SECONDS`` to
 end on its own. Those still running then are stopped as the user's Stop would stop
 them (each partial reply saved, ``completion: "interrupted"``, its lock released),

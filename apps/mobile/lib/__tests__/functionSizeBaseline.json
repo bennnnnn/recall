@@ -92,7 +92,7 @@
   "features/todos/hooks/useTodosList.ts::useTodosList": 103,
   "features/todos/screens/TodosScreen.tsx::TodosContent": 291,
   "lib/network/useNetworkStatus.ts::useNetworkStatus": 146,
-  "ui/controls/Slider.tsx::Slider": 146,
+  "ui/controls/Slider.tsx::Slider": 143,
   "ui/icons/brand.tsx::BrandMark": 102,
   "ui/list/ListRow.tsx::ListRow": 149,
   "ui/overlay/Menu.tsx::MenuCard": 151,

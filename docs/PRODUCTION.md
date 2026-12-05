@@ -1095,7 +1095,7 @@ the app's shutdown only after that wait). Each turn still running gets 20 s to
 finish on its own and save in full. uvicorn closes chat WebSockets with 1012 at
 the signal, which is no Stop: the turn goes on and saves, and the phone
 reconnects to the new machine and reloads the chat until the reply lands (it
-polls for about 30 s); an SSE stream stays open and finishes on screen. A turn
+polls for about 40 s, longer while the server answers 503); an SSE stream stays open and finishes on screen. A turn
 still running after 20 s is stopped the way the user's Stop does: its partial
 reply is saved (`completion: "interrupted"`) and its chat's prepare lock and
 finalize marker are released within the 8 s left before

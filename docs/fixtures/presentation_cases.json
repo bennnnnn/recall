@@ -382,6 +382,19 @@
       "expected": "If $`total` + 2$ is even, stop."
     },
     {
+      "id": "code-run-inside-span",
+      "area": "inline_code",
+      "input": "`a``b` $x_1$",
+      "expected": "`a``b` $x_1$",
+      "note": "A code span closes only on a run as long as its opener: `a``b` is one span, never `a` `b`."
+    },
+    {
+      "id": "code-run-glued",
+      "area": "inline_code",
+      "input": "Use`a``b`here.",
+      "expected": "Use `a``b` here."
+    },
+    {
       "id": "equals-chain",
       "area": "calculation",
       "input": "$v = d/t = 50/10 = 5$",
@@ -1416,6 +1429,67 @@
       "area": "calculation",
       "input": "$F = ma = 2 (3) = 6$",
       "expected": "$F = ma$  \n$F = 2 (3)$  \n$F = 6$"
+    },
+    {
+      "id": "code-run-keeps-paren-maths",
+      "area": "calculation",
+      "input": "Type a``b, then `\\(x\\)` stays code.",
+      "expected": "Type a``b, then `\\(x\\)` stays code.",
+      "note": "An unclosed `` run is literal; the single-tick span after it is code, and \\(x\\) inside it is never folded to $x$."
+    },
+    {
+      "id": "code-run-before-chain",
+      "area": "calculation",
+      "input": "`a``b` $x = 2 = 2$",
+      "expected": "`a``b`\n$x = 2$  \n$x = 2$"
+    },
+    {
+      "id": "code-tick-stops-at-list-item",
+      "area": "calculation",
+      "input": "- Press the ` key\n- \\(F = ma = 2 \\cdot 3 = 6\\)\n- Type `y` next",
+      "expected": "- Press the ` key\n- $F = ma$  \n  $F = 2 \\cdot 3$  \n  $F = 6$\n- Type `y` next",
+      "note": "A lone tick in one list item never pairs with a tick in a later item: markdown-it ends inline content at each item, so the formula between them is laid out."
+    },
+    {
+      "id": "code-tick-stops-at-heading",
+      "area": "calculation",
+      "input": "## Press the ` key\n\\(F = ma = 2 \\cdot 3 = 6\\)\nType `y` next",
+      "expected": "## Press the ` key\n$F = ma$  \n$F = 2 \\cdot 3$  \n$F = 6$\nType `y` next",
+      "note": "A heading is one line: a tick in it pairs with nothing below."
+    },
+    {
+      "id": "code-tick-stops-at-table-row",
+      "area": "calculation",
+      "input": "| Key | Use |\n| --- | --- |\n| ` | tick |\n| \\(x = 2 = 2\\) | `y` |",
+      "expected": "| Key | Use |\n| --- | --- |\n| ` | tick |\n| $x = 2 = 2$ | `y` |",
+      "note": "A table row is one line: a tick in a cell pairs with nothing in the next row."
+    },
+    {
+      "id": "code-tick-stops-before-heading",
+      "area": "calculation",
+      "input": "Press the ` key\n## Step\n\\(F = ma = 2 \\cdot 3 = 6\\) and `y`",
+      "expected": "Press the ` key\n## Step\n$F = ma = 2 \\cdot 3 = 6$ and `y`",
+      "note": "A paragraph's tick never pairs across a heading line."
+    },
+    {
+      "id": "code-tick-stops-at-ordered-item",
+      "area": "calculation",
+      "input": "1. Press the ` key\n2. \\(F = ma = 2 \\cdot 3 = 6\\)\n3. Type `y` next",
+      "expected": "1. Press the ` key\n2. $F = ma$  \n   $F = 2 \\cdot 3$  \n   $F = 6$\n3. Type `y` next"
+    },
+    {
+      "id": "code-run-wraps-maths",
+      "area": "calculation",
+      "input": "`a``b $x = 2 = 2$ c`",
+      "expected": "`a``b $x = 2 = 2$ c`",
+      "note": "One span from the first tick to the last: the `` run inside is code, and so is the $...$ after it."
+    },
+    {
+      "id": "escaped-tick-opens-no-span",
+      "area": "calculation",
+      "input": "Type \\` then \\(x = 2 = 2\\) and `y`",
+      "expected": "Type \\` then $x = 2 = 2$ and `y`",
+      "note": "An escaped tick is a literal tick, so the \\(...\\) after it is maths and folds."
     },
     {
       "id": "mnemonic-word-heads",
