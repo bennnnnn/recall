@@ -10,6 +10,7 @@ import { isServerUnreachable } from "@/lib/api/deadline";
 import { useAuthOptional } from "@/contexts/AuthContext";
 import type { User } from "@/lib/api";
 import { hasPlanFeature } from "@/lib/plan";
+import { reportFailure } from "@/lib/sentry";
 
 type Options = Omit<Parameters<typeof useImageGeneration>[0], "uploadReference" | "describeFailure"> & {
   isPaid: boolean;
@@ -37,7 +38,8 @@ async function paidNow(refreshUser: () => Promise<User | null>, held: boolean): 
   try {
     const account = await refreshUser();
     return account ? hasPlanFeature(account, "all_models") : held;
-  } catch {
+  } catch (error) {
+    reportFailure("purchase_sync", error);
     return held;
   }
 }
