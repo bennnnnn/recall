@@ -8,17 +8,22 @@ import { attachmentRequestHeaders, resolveAttachmentUri } from "@/features/attac
 import { Theme, useTheme } from "@/lib/theme/colors";
 import { Weight } from "@/lib/theme/type";
 
-/** The profile picture when it loads, otherwise the user's initials (also when it fails). */
+/**
+ * The profile picture when it loads, otherwise the user's initials (also when it fails).
+ * `muted` draws the initials on a quiet grey instead of the accent (the drawer, owner 2026-12-05).
+ */
 export function Avatar({
   name,
   uri,
   token = null,
   size = 34,
+  muted = false,
 }: {
   name: string | null;
   uri?: string | null;
   token?: string | null;
   size?: number;
+  muted?: boolean;
 }) {
   const theme = useTheme();
   const { i18n } = useTranslation();
@@ -41,9 +46,9 @@ export function Avatar({
     );
   }
   return (
-    <View style={[dim, styles.fallback]}>
+    <View testID="avatar-initials" style={[dim, styles.fallback, muted && styles.fallbackMuted]}>
       {/* The circle is a fixed size, so its initials are too. */}
-      <Text style={[styles.text, { fontSize: size * 0.4 }]} allowFontScaling={false}>
+      <Text style={[styles.text, muted && styles.textMuted, { fontSize: size * 0.4 }]} allowFontScaling={false}>
         {getInitials(name, i18n.language)}
       </Text>
     </View>
@@ -57,6 +62,8 @@ function makeStyles(theme: Theme) {
       alignItems: "center",
       justifyContent: "center",
     },
+    fallbackMuted: { backgroundColor: theme.avatarFill },
     text: { color: theme.onPrimary, ...Weight.bold },
+    textMuted: { color: theme.textSecondary },
   });
 }
