@@ -428,7 +428,7 @@ export function useChatSend({
   });
 
   return {
-    setInput, stashComposerDraft,
+    setInput, inputRef, stashComposerDraft,
     pendingAttachment,
     setPendingAttachment,
     removePendingAttachment, attachPastedText,

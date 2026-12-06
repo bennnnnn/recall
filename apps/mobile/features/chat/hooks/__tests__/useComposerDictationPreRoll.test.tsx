@@ -107,6 +107,10 @@ let input = "";
 const setInput = jest.fn((next: string | ((prev: string) => string)) => {
   input = typeof next === "function" ? next(input) : next;
 });
+/** The composer's committed draft, as ChatScreen's draft context holds it. */
+const draftRef = { get current() { return input; } };
+/** The chat's send: Send tapped during a take. */
+const sendDraft = jest.fn();
 let current: ReturnType<typeof useComposerDictation>;
 
 /** The tap's recorder: it reports `levels` at once (speech, then a pause), and `level` more. */
@@ -130,6 +134,8 @@ function Probe() {
     user: proUser,
     routeChatId: "chat-1",
     setInput,
+    inputRef: draftRef,
+    sendDraft,
     openUpgrade: jest.fn(),
     t: (key) => key,
   });
@@ -208,6 +214,8 @@ describe("the recording from the tap, then the call", () => {
     expect(input).toBe("Hello Sam, see you at noon.");
     expect(deleteVoiceRecording).toHaveBeenCalledWith("file:///tap.m4a");
     expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
+    // A stop that is not Send leaves the words in the draft, unsent.
+    expect(sendDraft).not.toHaveBeenCalled();
   });
 
   it("keeps that order when the call's words come back before the recording's", async () => {
@@ -410,5 +418,106 @@ describe("a take the call never takes over", () => {
     expect(transcribeSpeech).not.toHaveBeenCalled();
     expect(input).toBe("draft");
     expect(reportRecoverableError).not.toHaveBeenCalled();
+  });
+});
+
+// Owner, 2026-12-05: Send stands in the stop's place. It ends the take and sends the draft with
+// the take's words once they land: the recording's, then the call's, once.
+describe("Send during the take", () => {
+  /** Send, not awaited: the take ends while the test speaks the call's last words. */
+  const tapSend = async () => {
+    await act(async () => { void current.sendVoiceTake(); });
+  };
+
+  it("sends the recording's words and the call's once, in order, after the draft", async () => {
+    input = "Typed first";
+    (transcribeSpeech as jest.Mock).mockResolvedValue("Hello Sam,");
+    await startTake();
+    await handedOff();
+    await waitFor(() => expect(transcribeSpeech).toHaveBeenCalled());
+
+    await tapSend();
+    expect(current.voiceRecording).toBe(false);
+    expect(current.voiceTranscribing).toBe(true);
+    expect(sendDraft).not.toHaveBeenCalled();
+    await callSays("see you at noon.");
+    await waitFor(() => expect(sendDraft).toHaveBeenCalledTimes(1));
+    expect(sendDraft).toHaveBeenCalledWith("Typed first Hello Sam, see you at noon.");
+    // The draft holds the same words, for a send the chat refuses (offline, the day's limit).
+    expect(input).toBe("Typed first Hello Sam, see you at noon.");
+    await waitFor(() => expect(current.voiceTranscribing).toBe(false));
+  });
+
+  it("sends once for a double tap", async () => {
+    (transcribeSpeech as jest.Mock).mockResolvedValue("Hello");
+    await startTake();
+    await handedOff();
+    await act(async () => {
+      void current.sendVoiceTake();
+      void current.sendVoiceTake(); // before the bar re-renders
+    });
+    await tapSend(); // while the words land
+    await callSays("there.");
+    await waitFor(() => expect(current.voiceTranscribing).toBe(false));
+    expect(sendDraft).toHaveBeenCalledTimes(1);
+    expect(sendDraft).toHaveBeenCalledWith("Hello there.");
+    expect(sent().filter((event) => event.type === "input_audio_buffer.commit")).toHaveLength(1);
+  });
+
+  it("sends nothing, and leaves the draft, when the take heard nothing", async () => {
+    input = "draft";
+    recorder = tapRecorder([QUIET]);
+    (startVoiceRecording as jest.Mock).mockResolvedValue(recorder);
+    await startTake();
+    await handedOff();
+    await tapSend();
+    await waitFor(() => expect(sent()).toContainEqual({ type: "input_audio_buffer.commit" }));
+    await emit({ type: "error", error: { code: "input_audio_buffer_commit_empty" } });
+    await waitFor(() => expect(current.voiceTranscribing).toBe(false));
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(input).toBe("draft");
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_transcribe_empty");
+  });
+
+  it("sends a short take's clip when the call was not up yet", async () => {
+    (speechApi.createDictationSession as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    (transcribeSpeech as jest.Mock).mockResolvedValue("hi");
+    await startTake();
+    await tapSend();
+    await waitFor(() => expect(sendDraft).toHaveBeenCalledWith("hi"));
+    expect(sendDraft).toHaveBeenCalledTimes(1);
+    expect(transcribeSpeech).toHaveBeenCalledWith("tok", "file:///tap.m4a", expect.anything(), null);
+  });
+
+  it("sends nothing when the clip's transcription fails, and says why", async () => {
+    (speechApi.createDictationSession as jest.Mock).mockReturnValue(new Promise(() => undefined));
+    (transcribeSpeech as jest.Mock).mockRejectedValue(
+      new ApiRequestError(429, JSON.stringify({ detail: { code: "daily_limit", message: "x" } })),
+    );
+    input = "draft";
+    await startTake();
+    await tapSend();
+    await waitFor(() => expect(current.voiceTranscribing).toBe(false));
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(input).toBe("draft");
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_daily_limit");
+
+    // The next take, ended by its stop, lands in the draft unsent: the failed Send left no mark.
+    (transcribeSpeech as jest.Mock).mockResolvedValue("again");
+    await act(async () => { current.toggleVoiceInput(null); });
+    await stop();
+    await waitFor(() => expect(input).toBe("draft again"));
+    expect(sendDraft).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing for a take cancelled while its words land", async () => {
+    (transcribeSpeech as jest.Mock).mockResolvedValue("Hello");
+    await startTake();
+    await handedOff();
+    await tapSend();
+    await act(async () => { current.cancelVoiceInput(); });
+    await completed("i1", "there.");
+    expect(sendDraft).not.toHaveBeenCalled();
+    expect(input).toBe("");
   });
 });

@@ -57,6 +57,7 @@ const stopGeneration = jest.fn();
 const toggleVoiceInput = jest.fn(async () => undefined);
 const onOfflineBlocked = jest.fn();
 const cancelVoiceInput = jest.fn();
+const sendVoiceTake = jest.fn(async () => undefined);
 const openLiveTalk = jest.fn();
 const openMathScanner = jest.fn();
 const handleMathChromeHeight = jest.fn();
@@ -141,6 +142,7 @@ function useHarness(streaming: boolean, messages: Message[], replySaving = false
         voiceTranscribing: false,
         voiceMeterLevel: METER,
         toggleVoiceInput,
+        sendVoiceTake,
         cancelVoiceInput,
         onLiveTalkPress: openLiveTalk,
       },
@@ -217,6 +219,8 @@ describe("useChatScreenBodyProps", () => {
     const offline = await renderHook(() => useHarness(false, [message], false, true));
     expect(offline.result.current.bodyProps.composer.onVoicePress).toBe(onOfflineBlocked);
     expect(offline.result.current.bodyProps.composer.onLiveTalkPress).toBe(onOfflineBlocked);
+    // A take's Send still ends the take offline: its words stay, and the send says why.
+    expect(offline.result.current.bodyProps.composer.onSendVoice).toBe(sendVoiceTake);
   });
 
   it("tells the composer when the reply is only saving, so Send is offered then", async () => {

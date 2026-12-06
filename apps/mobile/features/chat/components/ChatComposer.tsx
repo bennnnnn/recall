@@ -108,6 +108,8 @@ type Props = {
   voiceTranscribing?: boolean;
   voiceMeterLevel?: MeterLevel;
   onVoicePress?: () => void;
+  /** Send during a take: ends it and sends the draft once the take's words land. */
+  onSendVoice?: () => void;
   /** Drops the open mic take, including a transcription already in flight. */
   onCancelVoice?: () => void;
   onLiveTalkPress?: () => void;
@@ -151,7 +153,7 @@ export const ChatComposer = memo(function ChatComposer({
   voiceRecording = false,
   voiceTranscribing = false,
   voiceMeterLevel,
-  onVoicePress,
+  onVoicePress, onSendVoice,
   onCancelVoice,
   onLiveTalkPress,
   liveTalkActive = false,
@@ -321,7 +323,7 @@ export const ChatComposer = memo(function ChatComposer({
         showMic={showMic && !mathBarOpen}
         voiceRecording={voiceRecording}
         voiceTranscribing={voiceTranscribing}
-        onVoicePress={onVoicePress}
+        onVoicePress={onVoicePress} onSendVoice={onSendVoice}
         onLiveTalkPress={mathBarOpen ? undefined : onLiveTalkPress}
       />
     </View>

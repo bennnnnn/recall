@@ -207,15 +207,17 @@ export function composerNativeInputTraits(mathEditorOpen: boolean): ComposerNati
   return { autoCorrect: true, spellCheck: true, autoCapitalize: "sentences" };
 }
 
-/** Mic when empty; send when there is text/attachment. Never both (except stop while streaming). */
+/**
+ * Mic when empty; send when there is text/attachment. Never both (except stop while streaming).
+ * A take, recording or landing its words, shows Send in the stop's place (owner, 2026-12-05).
+ */
 export function composerShowsMic(options: {
   voiceAvailable: boolean;
   voiceRecording: boolean;
   voiceTranscribing: boolean;
   hasSendableContent: boolean;
 }): boolean {
-  if (!options.voiceAvailable || options.voiceTranscribing) return false;
-  if (options.voiceRecording) return true;
+  if (!options.voiceAvailable || options.voiceRecording || options.voiceTranscribing) return false;
   return !options.hasSendableContent;
 }
 
@@ -224,7 +226,7 @@ export function composerShowsSend(options: {
   voiceTranscribing: boolean;
   hasSendableContent: boolean;
 }): boolean {
-  if (options.voiceRecording || options.voiceTranscribing) return false;
+  if (options.voiceRecording || options.voiceTranscribing) return true;
   return options.hasSendableContent;
 }
 

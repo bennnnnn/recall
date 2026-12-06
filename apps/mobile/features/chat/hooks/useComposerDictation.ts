@@ -9,6 +9,7 @@ import {
   draftWithDictation,
   type TextCaret,
 } from "@/features/chat/model/dictationDraft";
+import { messageTooLong } from "@/features/chat/model/messageLimit";
 import type { User } from "@/lib/api";
 import { hasPlanFeature } from "@/lib/plan";
 import { useLatestRef } from "@/lib/latestRef";
@@ -18,10 +19,47 @@ type Options = {
   user: User | null;
   routeChatId: string | undefined;
   setInput: Dispatch<SetStateAction<string>>;
+  /** The composer's draft as last committed: a take sent with Send goes out with it. */
+  inputRef: { readonly current: string };
+  /** Sends the composer's whole text (the chat's `handleSend`): Send tapped during a take. */
+  sendDraft: (text: string) => unknown;
   /** Opens the plans: a plan without dictation, or the server's refusal of a take. */
   openUpgrade: (source: UpgradeSource) => void;
   t: (key: string) => string;
 };
+
+type LandTakeOptions = Pick<Options, "setInput" | "inputRef" | "sendDraft"> & {
+  /** The thread the take was started in, and the composer's thread now. */
+  voiceCaptureThreadRef: { readonly current: string };
+  composerThreadRef: { readonly current: string };
+  /** Where the take began in the field; read once, as the words land. */
+  caretRef: { current: TextCaret | null };
+};
+
+/**
+ * Where a take's whole text goes: the draft, at the caret it began at; and out with the draft
+ * when Send ended the take (`sendMarkRef`, set by that tap, one mark per tap).
+ */
+function useLandTake({ voiceCaptureThreadRef, composerThreadRef, caretRef, setInput, inputRef, sendDraft }: LandTakeOptions) {
+  const sendMarkRef = useRef<object | null>(null);
+  const sendDraftRef = useLatestRef(sendDraft);
+  const landTake = useCallback((text: string) => {
+    const sending = sendMarkRef.current != null;
+    sendMarkRef.current = null;
+    if (voiceCaptureThreadRef.current !== composerThreadRef.current) return;
+    const caret = caretRef.current;
+    caretRef.current = null;
+    if (!sending) {
+      setInput((prev) => draftWithDictation(dictationAnchor(prev, caret), text));
+      return;
+    }
+    const next = draftWithDictation(dictationAnchor(inputRef.current, caret), text);
+    setInput(next);
+    // Too long for a message: the words stay in the draft and the composer's note says why.
+    if (text.trim() && !messageTooLong(next)) sendDraftRef.current(next);
+  }, [voiceCaptureThreadRef, composerThreadRef, caretRef, inputRef, sendDraftRef, setInput]);
+  return { landTake, sendMarkRef };
+}
 
 /**
  * The composer mic: a take lands in the thread it was started in, at the caret where it
@@ -31,12 +69,18 @@ type Options = {
  * failed send restored never finds half-heard words in a draft.
  * A route change drops the open take, and a plan without dictation opens the plans
  * instead of recording.
+ *
+ * Send during a take (owner, 2026-12-05: Send takes the stop's place) ends it and sends the
+ * draft with the take's words once they land. Only that tap sends: the time limit, a dropped
+ * call or a chat left keep the words in the draft. A take that heard nothing sends nothing.
  */
 export function useComposerDictation({
   token,
   user,
   routeChatId,
   setInput,
+  inputRef,
+  sendDraft,
   openUpgrade,
   t,
 }: Options) {
@@ -46,14 +90,9 @@ export function useComposerDictation({
   const composerThreadRef = useLatestRef(composerThread);
   const voiceCaptureThreadRef = useRef(composerThread);
   const caretRef = useRef<TextCaret | null>(null);
-
-  /** The take's whole text, at the caret it began at. */
-  const landTake = useCallback((text: string) => {
-    if (voiceCaptureThreadRef.current !== composerThreadRef.current) return;
-    const caret = caretRef.current;
-    caretRef.current = null;
-    setInput((prev) => draftWithDictation(dictationAnchor(prev, caret), text));
-  }, [composerThreadRef, setInput]);
+  const { landTake, sendMarkRef } = useLandTake({
+    voiceCaptureThreadRef, composerThreadRef, caretRef, setInput, inputRef, sendDraft,
+  });
 
   const {
     voiceInputAvailable,
@@ -61,7 +100,8 @@ export function useComposerDictation({
     voiceTranscribing,
     voiceMeterLevel,
     toggleVoiceInput,
-    cancelVoiceInput,
+    finishRecording,
+    cancelVoiceInput: cancelTake,
   } = useVoiceInput({
     token,
     onTranscript: landTake,
@@ -69,6 +109,11 @@ export function useComposerDictation({
     onPlanRequired: () => openUpgrade("voice"),
     t,
   });
+
+  const cancelVoiceInput = useCallback(() => {
+    sendMarkRef.current = null;
+    cancelTake();
+  }, [cancelTake, sendMarkRef]);
 
   useLayoutEffect(() => {
     cancelVoiceInput();
@@ -92,12 +137,26 @@ export function useComposerDictation({
     void toggleVoiceInput();
   }, [canDictate, toggleVoiceInput, voiceRecording, voiceTranscribing, openUpgrade, composerThreadRef]);
 
+  /** Send during a take: ends it, and sends once its words land. A second tap does nothing. */
+  const sendVoiceTake = useCallback(async () => {
+    if (!voiceRecording || sendMarkRef.current) return;
+    const mark = {};
+    sendMarkRef.current = mark;
+    try {
+      await finishRecording();
+    } finally {
+      // Nothing heard, a failed transcription or a cancel: the next take starts unmarked.
+      if (sendMarkRef.current === mark) sendMarkRef.current = null;
+    }
+  }, [voiceRecording, finishRecording, sendMarkRef]);
+
   return {
     voiceInputAvailable,
     voiceRecording,
     voiceTranscribing,
     voiceMeterLevel,
     toggleVoiceInput: handleToggleVoiceInput,
+    sendVoiceTake,
     cancelVoiceInput,
   };
 }

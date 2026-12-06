@@ -38,6 +38,10 @@ let input = "";
 const setInput = jest.fn((next: string | ((prev: string) => string)) => {
   input = typeof next === "function" ? next(input) : next;
 });
+/** The composer's committed draft, as ChatScreen's draft context holds it. */
+const draftRef = { get current() { return input; } };
+/** The chat's send: Send tapped during a take. */
+const sendDraft = jest.fn();
 const openUpgrade = jest.fn();
 const plusUser = { plan: "pro", features: ["speech_transcription"] } as unknown as User;
 const freeUser = { plan: "free", features: [] } as unknown as User;
@@ -49,6 +53,8 @@ function Probe({ routeChatId, user = plusUser }: { routeChatId?: string; user?: 
     user,
     routeChatId,
     setInput,
+    inputRef: draftRef,
+    sendDraft,
     openUpgrade,
     t: (key) => key,
   });

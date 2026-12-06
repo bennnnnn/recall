@@ -91,6 +91,8 @@ export interface ChatScreenComposerProps {
   voiceTranscribing: boolean;
   voiceMeterLevel: SharedValue<number>;
   onVoicePress?: () => void;
+  /** Send during a take: ends it and sends the draft once its words land. */
+  onSendVoice?: () => void;
   onCancelVoice?: () => void;
   onLiveTalkPress?: () => void;
   /** A live talk call is up: the composer steps aside for the call's own controls. */
@@ -215,6 +217,7 @@ export const ChatScreenBody = memo(function ChatScreenBody({
           voiceTranscribing={composer.voiceTranscribing}
           voiceMeterLevel={composer.voiceMeterLevel}
           onVoicePress={composer.onVoicePress}
+          onSendVoice={composer.onSendVoice}
           onCancelVoice={composer.onCancelVoice}
           onLiveTalkPress={composer.onLiveTalkPress}
           liveTalkActive={composer.liveTalkActive}
