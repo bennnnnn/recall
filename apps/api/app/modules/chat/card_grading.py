@@ -1,5 +1,5 @@
 """An answer to a practice card graded against the server's own solve of its question; the
-card's key, when nothing confirms it, only as the card's claim.
+card's key, when nothing confirms it, as what stands unless the reply's working says otherwise.
 
 The STEM chat (2026-12-03/04): a card keyed 5.35 m/s² for a block sliding down a 40° slope
 with μk = 0.15 (5.18 is right) was answered "for the exercise i get 5.18 m/s², 9.81 x 0.5279.
@@ -15,21 +15,24 @@ So each card the message answers is solved by the checked solvers, as it was whe
   card's key named wrong (a lesson's retry follows the server's option too);
 - the server finds no option right: the reply is told so and works the question out;
 - the server has no word, or the card stands against it on its own working (the finalize
-  pass keeps such a card: two readings, ``quiz_hold.judged``): the key is given as what the
-  card was keyed to, never as the truth, and the reply works the question out and judges the
-  answer, and any working, on its merits; a lesson's card is judged so too, never retried on
-  that key.
+  pass keeps such a card: two readings, ``quiz_hold.judged``): the line says whether the
+  answer is the option the card was keyed to, and that key stands unless the reply's own
+  working of the question reaches another option or none (``KEY_STANDS``; kebede#21, #95,
+  #141, 2026-12-05); a lesson's card is judged by that working too, never retried on the key
+  alone.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decision.decider_read import OTHER_ANSWER
-from app.modules.chat.quiz_cards import PracticeCard
+from app.modules.chat.prompt_constants.practice import quiz_verdict_note
+from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import judged
 from app.modules.chat.quiz_values import Verdict
@@ -43,6 +46,10 @@ logger = logging.getLogger(__name__)
 _WAIT_SECONDS = 2.0
 # An option's words, cut to this many characters in a verdict.
 OPTION_CHARS = 120
+# An option that is a letter a learner could count to.
+_LETTER_OPTION = re.compile(r"[A-Fa-f]")
+# The letters a plain question shows, A to F (``lib/lesson/lessonFences.ts``).
+_SHOWN_LETTERS = 6
 
 
 @dataclass(frozen=True)
@@ -106,10 +113,61 @@ async def answered_cards(
     ]
 
 
+def asks_which(answered: Sequence[AnsweredCard]) -> bool:
+    """One answer the read places on several cards ("B" after three): which is it for? Not
+    when they ask one question and the message names at most one option: "278.5" after two
+    cards of the same patient's osmolality got "¿ejercicio 1 o 2?" back, not its grade
+    (sofia#53, round-2 live chat, 2026-12-05); a "B" there is still asked about, since B is
+    another value on each (review of #2877)."""
+    questions = {(item.card.question, item.card.code) for item in answered}
+    # The options' words, not their letters: "278.5" on two cards that both list it, at B
+    # and C, is one answer (review of #2877).
+    named = {_said(item) for item in answered if item.pick != OTHER_ANSWER}
+    return len(answered) > 1 and (len(questions) > 1 or len(named) > 1)
+
+
+def _said(item: AnsweredCard) -> str:
+    """The words of the option ``item``'s pick names, or the pick when it names none."""
+    index = ord(item.pick[:1].lower() or "?") - ord("a")
+    options = item.card.options
+    return options[index].strip().casefold() if 0 <= index < len(options) else item.pick
+
+
+def grading_note(answered: Sequence[AnsweredCard]) -> str | None:
+    """The note beside the message, its verdict on each card: the app's, or the key's claim
+    beside the app's lines on what it did work out. None when no card has a line."""
+    lined = [(item, found) for item in answered if (found := verdict_line(item))]
+    if not lined:
+        return None
+    # The app's lines alone, a key it found wrong among them, are graded as it checked them
+    # (m-a#42: "A ($7$) is wrong" beside "the keyed option is right", review of #2877).
+    unsolved = any(item.server is None for item, _ in lined)
+    solved = any(item.server is not None for item, _ in lined)
+    verdicts = [line for _, line in lined]
+    return quiz_verdict_note(verdicts, checked=not unsolved, solved=solved)
+
+
+def _named(card: PracticeCard, index: int) -> str:
+    """An option by its letter, counted from A, and its words: "D (4, 3, 2)". A model told the
+    words alone matched the learner's "D" against the card's 0-based index and wrote "Option
+    3" (kebede#36, 2026-12-05), and graded a "B" that was the keyed 2.0 "Not quite"
+    (kebede#95). A lesson's card shows no letters, so the reply names one only when the
+    message did (``NAMED_OPTION``). Options that are letters themselves (blood types O, AB, A,
+    B), and any past F, the last a plain question shows, go by their words alone."""
+    words = card.options[index][:OPTION_CHARS]
+    if index >= _SHOWN_LETTERS:
+        return words
+    if any(_LETTER_OPTION.fullmatch(option.strip()) for option in card.options):
+        return words
+    return f"{option_letter(index)} ({words})"
+
+
 def verdict_line(item: AnsweredCard) -> str | None:
     """One answer's grade in words the reply may repeat as they stand, or None for a card
-    with no right option named. An option goes by its words: the phone shows no letters.
-    Each line says whose answer it grades."""
+    with no right option named. Each option goes by its letter and words, and each line says
+    whose answer it grades. A key the app has not confirmed is the card's claim, and the line
+    says whether the answer is that option: told only "the answer picks 4, 3, 2" beside "keyed
+    to 4, 3, 2", replies graded the learner's right D "Not quite" (kebede#21, #95, #97)."""
     card, pick, server = item.card, item.pick, item.server
     if card.right is None or card.answer is None:
         return None
@@ -117,18 +175,30 @@ def verdict_line(item: AnsweredCard) -> str | None:
     index = ord(pick[:1] or "?") - ord("a")
     chosen = None
     if pick != OTHER_ANSWER and 0 <= index < len(card.options):
-        chosen = card.options[index][:OPTION_CHARS]
-    key = card.right[:OPTION_CHARS]
+        chosen = _named(card, index)
+    key = _named(card, card.answer)
     if server is None:
-        given = "is none of the options" if chosen is None else f"picks {chosen}"
-        written = f"keyed to {key} when it was written; not worked out by the app"
-        return f"{name} ({written}): the answer {given}."
+        unsolved = "the app has not worked this question out"
+        if chosen is None:
+            return (
+                f"{name}: the answer given is none of the options; the card was keyed to "
+                f"{key} when it was written, and {unsolved}."
+            )
+        if index == card.answer:
+            return (
+                f"{name}: the answer given, {chosen}, is the option the card was keyed to "
+                f"when it was written; {unsolved}."
+            )
+        return (
+            f"{name}: the answer given, {chosen}, is not the option the card was keyed to, "
+            f"{key}; {unsolved}."
+        )
     if server.right is None:
         return (
             f"{name}: the app worked this question out and none of the card's options is "
             f"right, so the card's key, {key}, is wrong."
         )
-    right = card.options[server.right][:OPTION_CHARS]
+    right = _named(card, server.right)
     wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
     if chosen is None:
         none = "the answer given is none of the options"

@@ -556,7 +556,7 @@ async def test_a_turn_after_a_card_waits_for_the_read(late: bool) -> None:
     if late:
         assert ctx.prompt_messages == [{"role": "user", "content": "b"}]
     else:
-        assert "Exercise 1: the answer given, 35, is right." in _note(ctx)
+        assert "Exercise 1: the answer given, B (35), is right." in _note(ctx)
 
 
 @pytest.mark.asyncio
@@ -935,24 +935,26 @@ def _note(ctx: StreamContext) -> str:
     ("content", "pick", "verdict"),
     [
         # "b", "the second one", "is it 1.204 x 10^24", "B": the read names option B. The
-        # verdict names it by its words, as the phone's card shows it, never its letter.
-        ("b", "b", "Exercise 2: the answer given, 1.204 × 10²⁴, is right."),
-        ("the second one", "b", "Exercise 2: the answer given, 1.204 × 10²⁴, is right."),
+        # verdict names it by its letter, as the learner counts it, and its words (kebede#36).
+        ("b", "b", "Exercise 2: the answer given, B (1.204 × 10²⁴), is right."),
+        ("the second one", "b", "Exercise 2: the answer given, B (1.204 × 10²⁴), is right."),
         (
             "a",
             "a",
-            "Exercise 2: the answer given, 6.02 × 10²³, is wrong; the right answer is 1.204 × 10²⁴.",
+            "Exercise 2: the answer given, A (6.02 × 10²³), is wrong; the right answer is B "
+            "(1.204 × 10²⁴).",
         ),
         (
             "is it 2 × 10^23",
             "c",
-            "Exercise 2: the answer given, 2 × 10²³, is wrong; the right answer is 1.204",
+            "Exercise 2: the answer given, C (2 × 10²³), is wrong; the right answer is B (1.204",
         ),
         # A value none of the options is: the reply judges whether it means the right one.
         (
             "1.2 times 10 to the 24?",
             "other",
-            "Exercise 2: the answer given is none of the options; the right answer is 1.204 × 10²⁴.",
+            "Exercise 2: the answer given is none of the options; the right answer is B "
+            "(1.204 × 10²⁴).",
         ),
     ],
 )
@@ -1024,8 +1026,8 @@ async def test_each_card_of_a_set_gets_its_own_verdict() -> None:
     ctx = _turn("y, z, x", _card_read(["b", "none", "a"], unplaced=False), recent_messages=recent)
     await decide_from_the_read(ctx, _SETTINGS)
     note = _note(ctx)
-    assert "Mixed 1: the answer given, y, is right." in note
-    assert "Mixed 3: the answer given, x, is right." in note
+    assert "Mixed 1: the answer given, B (y), is right." in note
+    assert "Mixed 3: the answer given, A (x), is right." in note
     assert "Mixed 2" not in note
 
 
@@ -1059,7 +1061,9 @@ async def test_one_answer_the_read_places_on_one_card_is_graded() -> None:
         trace = begin_turn_trace("new")
         ctx = _turn("Q2: B", _card_read(picks, unplaced=unplaced), recent_messages=_mixed_set())
         await decide_from_the_read(ctx, _SETTINGS)
-        assert "Mixed 2: the answer given, y, is wrong; the right answer is z." in _note(ctx)
+        assert "Mixed 2: the answer given, B (y), is wrong; the right answer is C (z)." in _note(
+            ctx
+        )
         assert "read.quiz_which" not in trace.prompt_rules
 
 
@@ -1071,7 +1075,7 @@ async def test_one_answer_the_read_places_on_one_card_is_graded() -> None:
         ("a.", "other", "Mixed 1: the answer given, A, is wrong; the right answer is AB."),
         # No option's words are the whole message: the read's letter stands.
         ("is it A?", "a", "Mixed 1: the answer given, O, is wrong; the right answer is AB."),
-        # The phone shows no letters: "b" on this card is the type B.
+        # The options are letters: "b" on this card is the type B, and each goes by its words.
         ("b", "b", "Mixed 1: the answer given, B, is wrong; the right answer is AB."),
         ("B, the second one", "b", "Mixed 1: the answer given, AB, is right."),
     ],

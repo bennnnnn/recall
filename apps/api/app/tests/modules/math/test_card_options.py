@@ -1,0 +1,129 @@
+"""The option of a practice card that says a verified antiderivative in a form of its own
+(``math.card_options``), and a balance's coefficients (``chemistry.card_options``)."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.modules.chemistry.card_options import option_holding as coefficients_holding
+from app.modules.math.card_options import option_holding
+from app.services.solving import VerifiedMathBlock
+
+_PARTS = (
+    "$-x \\sin x + \\cos x + C$",
+    "$x \\sin x + \\cos x + C$",
+    "$x \\sin x - \\cos x + C$",
+    "$x \\cos x - \\sin x + C$",
+)
+
+
+def _block(answer: str, *, antiderivative: bool = False) -> VerifiedMathBlock:
+    return VerifiedMathBlock(text="", canonical_answer=answer, antiderivative=antiderivative)
+
+
+@pytest.mark.parametrize(
+    ("answer", "options", "antiderivative", "expected"),
+    [
+        # kebede#140: SymPy's own spelling against the card's.
+        ("x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C", _PARTS, True, 1),
+        # An antiderivative shifted by a constant is the same one.
+        ("\\frac{x^{2}}{2} + C", ("$x^2 + C$", "$\\frac{x^2 + 1}{2} + C$", "$2x + C$"), True, 1),
+        # A thin space in an option is spacing, not a list.
+        (
+            "x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C",
+            ("$x\\,\\sin x + \\cos x + C$", *_PARTS[2:]),
+            True,
+            0,
+        ),
+        # Any other card's form is its answer: an option equal in value but written otherwise
+        # answers "Expand", "Factor" or "Simplify" not at all (review of #2877).
+        (
+            "x^{2} + 2 x + 1",
+            ("$(x+1)(x+1)$", "$x^2+1$", "$x^2+2x$", "$x^2+x+1$"),
+            False,
+            None,
+        ),
+        (
+            "6 x \\sin{\\left(x \\right)} + 3 x^{2} \\cos{\\left(x \\right)}",
+            ("$6x \\cos x$", "$6x \\sin x + 3x^2 \\cos x$", "$3x^2 \\cos x$"),
+            False,
+            None,
+        ),
+        # An option in words: no verdict.
+        (
+            "x \\sin{\\left(x \\right)} + \\cos{\\left(x \\right)} + C",
+            (*_PARTS[:3], "None of these"),
+            True,
+            None,
+        ),
+        # No option equal: no verdict (that none is right is never said from a reading).
+        ("x \\sin{\\left(x \\right)} + C", _PARTS, True, None),
+        # A plain number is a value: ``quiz_values`` compares it.
+        ("6", ("$6$", "$0$", "$9$"), False, None),
+        # An option with no constant is no antiderivative: no verdict.
+        ("\\frac{x^{2}}{2} + C", ("$\\frac{x^2}{2}$", "$x^2 + C$"), True, None),
+    ],
+)
+def test_the_one_option_equal_to_the_answer(
+    answer: str, options: tuple[str, ...], antiderivative: bool, expected: int | None
+) -> None:
+    block = _block(answer, antiderivative=antiderivative)
+    assert option_holding(block, options) == expected
+
+
+def _balance(answer: str, op: str = "balance", target: str | None = None) -> Any:
+    intent = SimpleNamespace(chemistry_op=op, target=target)
+    return SimpleNamespace(canonical_answer=answer, intent=intent)
+
+
+@pytest.mark.parametrize(
+    ("block", "options", "expected"),
+    [
+        # kebede#20.
+        (_balance("4 Al + 3 O2 -> 2 Al2O3"), ("3, 2, 4", "2, 2, 2", "1, 1, 1", "4, 3, 2"), 3),
+        (_balance("2 H2 + O2 -> 2 H2O"), ("2:1:2", "1:1:1", "2:2:1"), 0),
+        # Another operation's answer, or options that are no coefficients: no verdict.
+        (_balance("4 Al + 3 O2 -> 2 Al2O3", op="molar_mass"), ("4, 3, 2", "1, 1, 1"), None),
+        (_balance("4 Al + 3 O2 -> 2 Al2O3"), ("4 Al", "3 O2"), None),
+        # A check's answer is a sentence: "No, … Balanced: 4 Al" is no coefficient of 1
+        # (review of #2877).
+        (
+            _balance("No, it is not balanced. Balanced: 4 Al + 3 O2 -> 2 Al2O3", target="check"),
+            ("4, 3, 2", "1, 3, 2", "2, 3, 1"),
+            None,
+        ),
+        (
+            _balance("No, it is not balanced. Balanced: 4 Al + 3 O2 -> 2 Al2O3"),
+            ("4, 3, 2", "1, 3, 2", "2, 3, 1"),
+            None,
+        ),
+        # A count that is not the equation's species: none holds it.
+        (_balance("4 Al + 3 O2 -> 2 Al2O3"), ("4, 3", "2, 1"), None),
+    ],
+)
+def test_a_balances_coefficients(
+    block: Any, options: tuple[str, ...], expected: int | None
+) -> None:
+    question = "Balance the equation. What are the coefficients from left to right?"
+    assert coefficients_holding(block, question, options) == expected
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Balance: N2 + H2 -> NH3. Give the coefficients from right to left.",
+        "Balance N2 + H2 -> NH3, products first.",
+        "Balance it and give the coefficients of NH3, H2 and N2 in that order.",
+        "Balance N2 + H2 -> NH3. What are the coefficients of NH3, N2 and H2?",
+        "Balance N2 + H2 -> NH3 and give the coefficients from right-to-left.",
+        "Balance N2 + H2 -> NH3, left to right. What is the ratio of NH3 to N2?",
+    ],
+)
+def test_a_balance_asked_in_another_order_is_never_read(question: str) -> None:
+    # Right to left, N2 + 3 H2 -> 2 NH3 is "2, 3, 1": "1, 3, 2" would key the wrong one
+    # (review of #2877).
+    block = _balance("N2 + 3 H2 -> 2 NH3")
+    assert coefficients_holding(block, question, ("1, 3, 2", "2, 3, 1")) is None
