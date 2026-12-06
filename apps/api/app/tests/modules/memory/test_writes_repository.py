@@ -77,3 +77,25 @@ async def test_new_section_conflict_preserves_existing_memory(memory_sql):
     )
     rows = sync_session.query(Memory).filter_by(user_id=owner_id).all()
     assert {row.text for row in rows} == {"First fact", "Stale generated fact"}
+
+
+@pytest.mark.parametrize(
+    ("saved", "written", "kept"),
+    [
+        ("normal", "normal", "normal"),
+        ("normal", "health", "health"),
+        # A private label survives a rewrite labelled normal (review, #2868).
+        ("highly_sensitive", "normal", "highly_sensitive"),
+        ("health", "normal", "health"),
+        # A private topic may move to another, but never off highly_sensitive.
+        ("health", "finance", "finance"),
+        ("highly_sensitive", "health", "highly_sensitive"),
+        (None, "normal", "normal"),
+    ],
+)
+def test_kept_sensitivity_never_undoes_a_private_label(
+    saved: str | None, written: str, kept: str
+) -> None:
+    from app.modules.memory.writes_repository import _kept_sensitivity
+
+    assert _kept_sensitivity(saved, written) == kept
