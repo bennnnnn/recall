@@ -80,7 +80,6 @@ it("lays the bar out X, wave, Send, with neither the mic nor a stop", async () =
   // Send alone in the trailing slot, its last place: where Send sits for a typed draft.
   expect(slot.children.map((child) => child.props.testID)).toEqual(["composer-send"]);
   expect(view.queryByTestId("voice-mic-button")).toBeNull();
-  expect(view.queryByTestId("voice-stop-mark")).toBeNull();
   expect(view.queryByLabelText("chat.stop_a11y")).toBeNull();
 });
 

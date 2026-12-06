@@ -510,6 +510,19 @@ describe("Send during the take", () => {
     expect(sendDraft).not.toHaveBeenCalled();
   });
 
+  // The start of the message was lost: the user is asked to check it, so it waits in the draft.
+  it("lands a take whose recording's words were lost in the draft, unsent", async () => {
+    (transcribeSpeech as jest.Mock).mockRejectedValue(new Error("Network request failed"));
+    input = "Typed first";
+    await startTake();
+    await handedOff();
+    await tapSend();
+    await callSays("see you at noon.");
+    await waitFor(() => expect(input).toBe("Typed first see you at noon."));
+    expect(reportRecoverableError).toHaveBeenCalledWith(null, "chat.voice_preroll_failed");
+    expect(sendDraft).not.toHaveBeenCalled();
+  });
+
   it("sends nothing for a take cancelled while its words land", async () => {
     (transcribeSpeech as jest.Mock).mockResolvedValue("Hello");
     await startTake();

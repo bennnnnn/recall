@@ -4,6 +4,9 @@ import { deleteVoiceRecording, VOICE_MAX_RECORDING_MS } from "@/lib/speech/voice
 import type { LiveDictation } from "@/features/speech/model/liveDictation";
 import { liveDictationFallsBack, liveDictationUnavailable } from "@/features/speech/model/voiceRefusal";
 
+/** How a take's text landed: `cut` when its start was lost, so the user should check it. */
+export type TakeLanding = { cut: boolean };
+
 /** The tap's recording at the handoff: whether it heard speech, and its file once stopped. */
 export type PreRoll = { heardSpeech: boolean; file: Promise<string | null> };
 
@@ -13,7 +16,8 @@ export type LiveTakeHost = {
   setRecording: (on: boolean) => void;
   setTranscribing: (on: boolean) => void;
   setLevel: (level: number) => void;
-  onTranscript: (text: string) => void;
+  /** `cut`: what was said while the call connected was lost (its upload failed). */
+  onTranscript: (text: string, landing?: TakeLanding) => void;
   /** Says a dictation message by its i18n key. */
   say: (key: string) => void;
   /** A refusal the upload would meet too (the plan, the day's cap), said as it always was. */
@@ -155,7 +159,7 @@ function landTake(host: LiveTakeHost, preRoll: PreRollText, liveText: string): s
     else host.say("chat.voice_transcribe_empty");
     return null;
   }
-  host.onTranscript(text);
+  host.onTranscript(text, { cut: Boolean(preRoll.error) });
   return text;
 }
 

@@ -4,7 +4,7 @@ import type { SharedValue } from "react-native-reanimated";
 import type { ActionFeedbackApi } from "@/contexts/actionFeedbackCore";
 import { useLatestRef } from "@/lib/latestRef";
 import { reportRecoverableError } from "@/lib/reportRecoverableError";
-import { createLiveTake, type LiveTake, type LiveTakeHost } from "@/features/speech/model/liveTake";
+import { createLiveTake, type LiveTake, type LiveTakeHost, type TakeLanding } from "@/features/speech/model/liveTake";
 import { dictationFailureKey, dictationNeedsPlan } from "@/features/speech/model/voiceRefusal";
 
 type Say = {
@@ -32,7 +32,7 @@ type Options = Say & {
   meterLevel: SharedValue<number>;
   setRecording: (on: boolean) => void;
   setTranscribing: (on: boolean) => void;
-  onTranscript: (text: string) => void;
+  onTranscript: (text: string, landing?: TakeLanding) => void;
 };
 
 /**
@@ -48,7 +48,7 @@ export function useLiveTake(options: Options): LiveTake {
       setRecording: (on) => latest.current.setRecording(on),
       setTranscribing: (on) => latest.current.setTranscribing(on),
       setLevel: (level) => latest.current.meterLevel.set(level),
-      onTranscript: (text) => latest.current.onTranscript(text),
+      onTranscript: (text, landing) => latest.current.onTranscript(text, landing),
       say: (key) => reportRecoverableError(latest.current.feedback, latest.current.t(key)),
       sayRefusal: (error) => sayDictationFailure(error, latest.current),
       dropRecording: () => latest.current.recorder().dropRecording(),

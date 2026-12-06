@@ -3,7 +3,7 @@ import { useCallback, useLayoutEffect, useRef, type Dispatch, type SetStateActio
 import { useAuthOptional } from "@/contexts/AuthContext";
 import type { UpgradeSource } from "@/features/billing/components/UpgradeSheet";
 import { composerThreadKey } from "@/features/chat/model/composerThreadDraft";
-import { useVoiceInput } from "@/features/speech/hooks/useVoiceInput";
+import { type TakeLanding, useVoiceInput } from "@/features/speech/hooks/useVoiceInput";
 import {
   dictationAnchor,
   draftWithDictation,
@@ -43,8 +43,9 @@ type LandTakeOptions = Pick<Options, "setInput" | "inputRef" | "sendDraft"> & {
 function useLandTake({ voiceCaptureThreadRef, composerThreadRef, caretRef, setInput, inputRef, sendDraft }: LandTakeOptions) {
   const sendMarkRef = useRef<object | null>(null);
   const sendDraftRef = useLatestRef(sendDraft);
-  const landTake = useCallback((text: string) => {
-    const sending = sendMarkRef.current != null;
+  const landTake = useCallback((text: string, landing?: TakeLanding) => {
+    // A take whose start was lost lands in the draft for the user to check, even after Send.
+    const sending = sendMarkRef.current != null && !landing?.cut;
     sendMarkRef.current = null;
     if (voiceCaptureThreadRef.current !== composerThreadRef.current) return;
     const caret = caretRef.current;
@@ -64,15 +65,16 @@ function useLandTake({ voiceCaptureThreadRef, composerThreadRef, caretRef, setIn
 /**
  * The composer mic: a take lands in the thread it was started in, at the caret where it
  * began (after the draft when the field was not being edited), never over text the user
- * had typed. A take's words reach the draft once, whole, at the stop (the field is hidden
- * during a take, the waveform in its place): a take cancelled, a chat left mid-take or a
- * failed send restored never finds half-heard words in a draft.
+ * had typed. A take's words reach the draft once, whole, as the take ends (the field is
+ * hidden during a take, the waveform in its place): a take cancelled, a chat left mid-take
+ * or a failed send restored never finds half-heard words in a draft.
  * A route change drops the open take, and a plan without dictation opens the plans
  * instead of recording.
  *
  * Send during a take (owner, 2026-12-05: Send takes the stop's place) ends it and sends the
- * draft with the take's words once they land. Only that tap sends: the time limit, a dropped
- * call or a chat left keep the words in the draft. A take that heard nothing sends nothing.
+ * draft with the take's words once they land. Only that tap sends: the time limit or a
+ * dropped call leave the words in the draft (a chat left drops the take). A take that heard
+ * nothing sends nothing, and one whose start was lost lands in the draft to be checked.
  */
 export function useComposerDictation({
   token,

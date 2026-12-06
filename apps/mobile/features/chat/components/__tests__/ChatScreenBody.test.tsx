@@ -13,6 +13,8 @@ import type { Message } from "@/lib/api";
 import { lightTheme } from "@/lib/theme/colors";
 
 const mockChatMessageList = jest.fn();
+const sendVoiceTake = jest.fn();
+const cancelVoiceInput = jest.fn();
 const mockChatComposer = jest.fn();
 const mockAttachmentSourceSheet = jest.fn();
 const mockScrollFab = jest.fn();
@@ -152,6 +154,8 @@ const baseProps: ChatScreenBodyProps = {
     voiceRecording: false,
     voiceTranscribing: false,
     voiceMeterLevel: { value: 0.12 } as SharedValue<number>,
+    onSendVoice: sendVoiceTake,
+    onCancelVoice: cancelVoiceInput,
   },
   chrome: {
     actionBanner: null,
@@ -225,6 +229,15 @@ describe("ChatScreenBody", () => {
         onScroll,
         onScrollEnd,
       }),
+    );
+  });
+
+  // The bar while dictating: its Send and Cancel reach the composer (a dropped prop left a
+  // Send that looked live and did nothing).
+  it("hands the composer the take's Send and Cancel", async () => {
+    await render(<ChatScreenBody {...baseProps} />);
+    expect(mockChatComposer).toHaveBeenLastCalledWith(
+      expect.objectContaining({ onSendVoice: sendVoiceTake, onCancelVoice: cancelVoiceInput }),
     );
   });
 
