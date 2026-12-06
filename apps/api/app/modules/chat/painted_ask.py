@@ -12,7 +12,8 @@ So the read decides in every language: when it says the message asks for an imag
 picture and nothing answered the turn with one, a fast model writes what to paint from the
 message and the chat (one small call, only on these turns), the picture is painted beside
 the reply and goes above it (``images.reply_picture``, as a multi-part message's does), and
-a note beside the message tells the reply it is coming. No read, a read that asks for none,
+a note beside the message tells the reply it is coming; on a day whose pictures are used,
+or past a spend cap, the note says none comes and a line under the reply says why. No read, a read that asks for none,
 a picture the app draws itself, a plan without pictures or painting switched off: as before.
 """
 
@@ -25,17 +26,27 @@ from pydantic import BaseModel, Field
 
 from app.core.aio import settled_result
 from app.core.config import Settings
+from app.core.redis import get_redis_client
+from app.modules.billing import is_paid
 from app.modules.billing.entitlements import can_use
 from app.modules.chat.decision.referent_read import ask_read, chat_before
 from app.modules.chat.drawn_picture import app_draws, read_asks
 from app.modules.chat.prompt.prompt_inject import inject_before_last_user
-from app.modules.chat.prompt_constants.visuals import PAINTING_UNDER_WAY_NOTE
+from app.modules.chat.prompt_constants.visuals import (
+    PAINTING_NOT_NOW_NOTE,
+    PAINTING_UNDER_WAY_NOTE,
+)
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.images.reply_picture import ReplyPicture
+from app.services import quota as quota_service
+from app.services.quota import counters
 from app.services.text.text_normalize import collapse_ws
 
 if TYPE_CHECKING:
+    from redis.asyncio import Redis
+
+    from app.models.orm import User
     from app.modules.chat.decision.turn_decision import TurnDecision
     from app.modules.chat.turn_prep.context import StreamContext
 
@@ -44,17 +55,21 @@ _SYSTEM = (
     "model paints it from, in English, whatever language the message is in: what the "
     "picture shows (its subject, what they wear or do, the setting, the style), in one or "
     "two sentences, from the message and, for a word like it or that, the conversation. "
-    "Leave out the request itself, who it is for and why. Reply with JSON only: "
-    '{"prompt": "..."}.'
+    "Leave out the request itself, who it is for and why. Then name the picture in two to "
+    "six words in the language of the user's message, as a caption would. Reply with JSON "
+    'only: {"prompt": "...", "label": "..."}.'
 )
 # The last exchanges, each line cut: enough to say what "it" is.
 _MESSAGES = 4
 _LINE_CHARS = 300
 _PROMPT_CHARS = 600
+_LABEL_CHARS = 80
 
 
 class PaintingPrompt(BaseModel):
     prompt: str = Field(default="", max_length=_PROMPT_CHARS)
+    # The picture named in the user's language, for the line under a reply it misses.
+    label: str = Field(default="", max_length=_LABEL_CHARS)
 
 
 def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecision | None) -> bool:
@@ -62,7 +77,7 @@ def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecisi
     one yet, the app draws no picture in its place, and this user may have one painted."""
     if read is None or not read_asks(read, "image") or app_draws(read, ctx.verified_subject):
         return False
-    if ctx.reply_picture is not None or ctx.picture_declined or ctx.instant_reply:
+    if ctx.reply_picture is not None or ctx.picture_declined:
         return False
     user = ctx.user
     return (
@@ -78,30 +93,56 @@ async def paint_what_the_read_asks(ctx: StreamContext, settings: Settings) -> No
     read = settled_result(ctx.live_read) if isinstance(ctx.live_read, asyncio.Future) else None
     if not asks_for_a_painting(ctx, settings, read) or ctx.user is None:
         return
+    user = ctx.user
     line = ctx.user_message_content or ""
-    prompt = await _painting_prompt(settings, line, ctx.recent_messages or [])
-    note_prompt_rule("read.paints")
-    ctx.reply_picture = ReplyPicture.start(
-        settings,
-        user=ctx.user,
-        chat_id=ctx.chat_id,
-        prompt=prompt,
-        language=line_language(line, ctx.user.locale),
-    )
+    prompt, label = await _painting_prompt(settings, line, ctx.recent_messages or [])
+    language = line_language(line, user.locale)
     # A painting above the reply, never a looked-up photo beside it.
     ctx.no_answer_photo = True
+    refusal = await not_now(settings, user, get_redis_client())
+    if refusal is not None:
+        note_prompt_rule("read.paints_not_now")
+        ctx.reply_picture = ReplyPicture.refused(label, refusal, language, paid=is_paid(user))
+        ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, PAINTING_NOT_NOW_NOTE)
+        return
+    note_prompt_rule("read.paints")
+    ctx.reply_picture = ReplyPicture.start(
+        settings, user=user, chat_id=ctx.chat_id, prompt=prompt, language=language, subject=label
+    )
     ctx.prompt_messages = inject_before_last_user(ctx.prompt_messages, PAINTING_UNDER_WAY_NOTE)
 
 
-async def _painting_prompt(settings: Settings, line: str, recent: list[object]) -> str:
-    """What to paint, as a fast model writes it; the message itself when there is no
-    answer (an image model reads every language)."""
+async def not_now(settings: Settings, user: User, redis: Redis) -> str | None:
+    """Generation's code when the picture cannot be painted today (its day's pictures used,
+    a spend cap reached), read before the reply says one is coming; else None."""
+    if not counters.unlimited("image_generation", user, settings):
+        taken = await counters.used("image_generation", redis, user.id)
+        if taken >= counters.limit("image_generation", user, settings):
+            return "daily_limit"
+    if await quota_service.global_spend_exceeded(redis, settings):
+        return "user_spend_cap" if quota_service.user_spend_reached() else "spend_cap"
+    return None
+
+
+async def _painting_prompt(settings: Settings, line: str, recent: list[object]) -> tuple[str, str]:
+    """What to paint, as a fast model writes it, and the picture's name in the user's words;
+    the message itself for both when there is no answer (an image model reads every
+    language)."""
     before = chat_before(recent, line)[-_MESSAGES:]
     conversation = "\n".join(
         f"{role.capitalize()}: {collapse_ws(text)[:_LINE_CHARS]}" for role, text in before
     )
     written = await ask_read(
-        settings, _SYSTEM, line, conversation or "(none)", PaintingPrompt, max_tokens=160
+        settings, _SYSTEM, line, conversation or "(none)", PaintingPrompt, max_tokens=200
     )
     prompt = collapse_ws(written.prompt) if written is not None else ""
-    return prompt or collapse_ws(line)[:_PROMPT_CHARS]
+    label = collapse_ws(written.label) if written is not None else ""
+    return prompt or collapse_ws(line)[:_PROMPT_CHARS], label or _short(line)
+
+
+def _short(line: str) -> str:
+    """The message, cut at a word to a caption's length."""
+    text = collapse_ws(line)
+    if len(text) <= _LABEL_CHARS:
+        return text
+    return text[:_LABEL_CHARS].rsplit(" ", 1)[0] + "…"

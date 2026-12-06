@@ -19,9 +19,14 @@ import pytest
 from app.core.config import Settings
 from app.modules.chat import painted_ask
 from app.modules.chat.decision.turn_decision import TurnDecision
-from app.modules.chat.prompt_constants.visuals import PAINTING_UNDER_WAY_NOTE
+from app.modules.chat.prompt_constants.visuals import (
+    PAINTING_NOT_NOW_NOTE,
+    PAINTING_UNDER_WAY_NOTE,
+)
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.images.reply_picture import ReplyPicture
+from app.services import quota as quota_service
+from app.services.quota import counters
 
 _SOFIA_127 = (
     "vale gracias. ahora una tontería: hazme un dibujo de una enfermera superheroína con capa, "
@@ -52,25 +57,27 @@ def _ctx(line: str, read: asyncio.Future[TurnDecision | None], **extra: Any) -> 
         "verified_subject": None,
         "reply_picture": None,
         "picture_declined": False,
-        "instant_reply": None,
         "no_answer_photo": False,
     }
     fields.update(extra)
     return SimpleNamespace(**fields)
 
 
-async def _paint(ctx: SimpleNamespace, written: str | None) -> list[dict[str, Any]]:
+async def _paint(
+    ctx: SimpleNamespace, written: str | None, *, label: str = "", not_now: str | None = None
+) -> list[dict[str, Any]]:
     started: list[dict[str, Any]] = []
 
     def start(_settings: Settings, **kwargs: Any) -> str:
         started.append(kwargs)
         return "picture"
 
-    answer = None if written is None else painted_ask.PaintingPrompt(prompt=written)
+    answer = None if written is None else painted_ask.PaintingPrompt(prompt=written, label=label)
     with (
         patch.object(painted_ask, "ask_read", AsyncMock(return_value=answer)),
         patch.object(ReplyPicture, "start", side_effect=start),
         patch.object(painted_ask, "can_use", lambda *_a: True),
+        patch.object(painted_ask, "not_now", AsyncMock(return_value=not_now)),
     ):
         await painted_ask.paint_what_the_read_asks(cast(StreamContext, ctx), Settings())
     return started
@@ -91,6 +98,28 @@ async def test_a_picture_the_read_asks_for_is_painted_in_any_language(line: str)
 async def test_with_no_written_prompt_the_message_is_painted() -> None:
     started = await _paint(_ctx(_SOFIA_128, _read("everyday", "image")), None)
     assert [call["prompt"] for call in started] == [_SOFIA_128]
+    assert [call["subject"] for call in started] == [_SOFIA_128]
+
+
+async def test_the_line_under_a_missed_picture_names_it_in_the_user_s_words() -> None:
+    """The refusal line names the picture, never the English prompt (review of #2875)."""
+    started = await _paint(
+        _ctx(_SOFIA_127, _read("everyday", "image")),
+        "A comic-style nurse superhero in a flowing red cape.",
+        label="enfermera superheroína con capa",
+    )
+    assert [call["subject"] for call in started] == ["enfermera superheroína con capa"]
+
+
+async def test_a_day_whose_pictures_are_used_says_so_and_paints_nothing() -> None:
+    """Free's fourth picture of the day: no "here it is" over a refusal (review of #2875)."""
+    ctx = _ctx(_SOFIA_128, _read("everyday", "image"))
+    started = await _paint(ctx, "a nurse", label="enfermera con capa", not_now="daily_limit")
+    assert started == []
+    notes = [m["content"] for m in ctx.prompt_messages if m["role"] == "system"]
+    assert PAINTING_NOT_NOW_NOTE in notes and PAINTING_UNDER_WAY_NOTE not in notes
+    text, pictures = await ctx.reply_picture.attach("Vale.")
+    assert pictures == [] and "enfermera con capa" in text and text.startswith("Vale.")
 
 
 @pytest.mark.parametrize(
@@ -101,7 +130,6 @@ async def test_with_no_written_prompt_the_message_is_painted() -> None:
         ("maths", "diagram", {}),  # the app draws a maths figure itself
         ("everyday", "image", {"picture_declined": True}),
         ("everyday", "image", {"reply_picture": "multi-part"}),
-        ("everyday", "image", {"instant_reply": "Done."}),
         ("everyday", "image", {"user": None}),
     ],
 )
@@ -123,3 +151,21 @@ async def test_painting_switched_off_paints_nothing() -> None:
     with patch.object(ReplyPicture, "start") as start:
         await painted_ask.paint_what_the_read_asks(cast(StreamContext, ctx), settings)
     start.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("taken", "spend", "code"),
+    [(3, False, "daily_limit"), (2, True, "spend_cap"), (2, False, None)],
+)
+async def test_not_now_reads_the_day_s_pictures_and_the_spend_cap(
+    taken: int, spend: bool, code: str | None
+) -> None:
+    user = SimpleNamespace(id=uuid4(), plan="free", locale="es")
+    with (
+        patch.object(counters, "unlimited", lambda *_a: False),
+        patch.object(counters, "limit", lambda *_a: 3),
+        patch.object(counters, "used", AsyncMock(return_value=taken)),
+        patch.object(quota_service, "global_spend_exceeded", AsyncMock(return_value=spend)),
+        patch.object(quota_service, "user_spend_reached", lambda: False),
+    ):
+        assert await painted_ask.not_now(Settings(), cast(Any, user), cast(Any, object())) == code

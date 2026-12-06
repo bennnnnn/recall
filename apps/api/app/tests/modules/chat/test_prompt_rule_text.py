@@ -211,11 +211,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a greeting answered as a friend texts back, never with an offer of help
 # (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
 # (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
-# then the note beside a picture the read asks for, painted in any language
-# (PAINTING_UNDER_WAY_NOTE; sofia#127, 2026-12-06).
-_RULES = 259
-_RULE_GRAMS = 21081
-_RULE_GRAMS_SHA = "0aa4114b09829c32"
+# then the notes beside a picture the read asks for, painted in any language, or not today
+# (PAINTING_UNDER_WAY_NOTE, PAINTING_NOT_NOW_NOTE; sofia#127, 2026-12-06).
+_RULES = 260
+_RULE_GRAMS = 21129
+_RULE_GRAMS_SHA = "dae96a534365c5e5"
 
 
 def _rules() -> list[str]:
