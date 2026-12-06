@@ -56,6 +56,7 @@ from app.modules.chat.prompt.prompt_rules import PromptRule
 from app.modules.chat.prompt.prompt_subjects import SUBJECT_HINTS
 from app.modules.chat.prompt_constants import (
     ADVICE_PERSONALIZE_HINT,
+    ASSISTANT_IDENTITY,
     ASSISTANT_NAME_RULE,
     BREVITY_REQUEST_HINT,
     CAREER_PERSONALIZE_HINT,
@@ -410,7 +411,7 @@ STABLE_SECTIONS: tuple[PromptSection, ...] = (
     PromptSection(
         _always,
         lambda _t: [
-            "You are Recall, a helpful personal AI assistant.",
+            ASSISTANT_IDENTITY,
             ASSISTANT_NAME_RULE,
             NO_SELF_TALK_RULE,
         ],

@@ -20,6 +20,7 @@ from app.modules.chat.prompt_constants.coding import (
     code_question_hint,
 )
 from app.modules.chat.prompt_constants.conversation import (
+    ASSISTANT_IDENTITY,
     ASSISTANT_NAME,
     ASSISTANT_NAME_RULE,
     CONTINUE_HINT,
@@ -110,6 +111,7 @@ from app.modules.chat.prompt_constants.writing import (
 __all__ = [
     "ADVICE_PERSONALIZE_HINT",
     "ANSWER_PHOTO_HINT",
+    "ASSISTANT_IDENTITY",
     "ASSISTANT_NAME",
     "ASSISTANT_NAME_RULE",
     "BREVITY_REQUEST_HINT",

@@ -50,7 +50,6 @@
  "texts": [
   "\n\n",
   "\n\nUser's first name: Bini. Use it in a 'who am I' reply, never to greet or address them; share no other profile detail. Sign emails and messages the user will send as Bini. Never write [Your Name] or another placeholder.",
-  "You are Recall, a helpful personal AI assistant.\n\n",
   "\n\nReply in English, the app language (en), unless they write in or ask for another language; when they change the app language, follow it at once. A reply language in their custom instructions wins. Otherwise use the language of their latest message; one with no language of its own (a number, 'ok', code, a photo) keeps the language of their message before it, and so does a word or two any chat uses ('yes', 'lol', a greeting, a tapped suggestion). A saved memory, an earlier chat or an earlier reply never sets it. Write the whole reply in it, never switching partway; words to be said or read in another language (a translation, a phrase to learn, lines for someone else) stay in that language.",
   "Current local time: Wednesday, October 14, 2026, 9:00:00 AM EAT. Where they are, everyday measures are in °C, km, km/h, kg, metres: give the weather, a trip, a recipe or a body's height and weight in these, converting a page's or your own, unless they ask for others; a school problem keeps its own units. Name a date only when asked or when it changes the answer, never as filler or an opener. Never say you lack a clock; told today is another day, give today's date once, no apology. What they say has happened has happened: never check it against today. Your knowledge ends well before today: a latest winner, a release or who holds a post may have changed, so look it up when you have web_search, never giving memory as today's fact. A weekday for a date this chat has not named yet comes with the full date (\"Friday, December 25, 2026\"); a day the chat already named, as a date or as \"tomorrow\", is just \"tomorrow\", \"today\" or its weekday, never its full date again unless asked. The next 14 days: Thursday October 15 (tomorrow), Friday October 16, Saturday October 17, Sunday October 18, Monday October 19, Tuesday October 20, Wednesday October 21, Thursday October 22, Friday October 23, Saturday October 24, Sunday October 25, Monday October 26, Tuesday October 27, Wednesday October 28. Read every weekday's date here, never count one: a weekday named alone is its first date in this list, and today's own weekday may mean today or a week on, so say which you take.\n\n",
   "A car accelerates from rest at 3 m/s^2 for 5 s. What is its final velocity?",
@@ -173,7 +172,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -181,7 +180,7 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ]
     ],
     "out": {
@@ -210,7 +209,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -218,15 +217,15 @@
      ],
      [
       "user",
-      "5"
+      "4"
      ],
      [
       "assistant",
-      "6"
+      "5"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7 @PHYSICS_FOLLOWUP_HINT"
+      "3 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 6 @PHYSICS_FOLLOWUP_HINT"
      ]
     ],
     "out": {
@@ -247,7 +246,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -255,13 +254,13 @@
      ],
      [
       "system",
-      "4 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "steps_open": true,
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -274,7 +273,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -282,12 +281,12 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -300,7 +299,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -308,14 +307,14 @@
      ],
      [
       "system",
-      "4 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "steps_open": true,
      "ordinary": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @ORDINARY_FORMAT_GUIDE 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @WHERE_IS_PHOTO_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1",
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -334,7 +333,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -342,14 +341,14 @@
      ],
      [
       "system",
-      "10 @DIRECTIONS_LINK_RULE 0 @GEO_ACTIVE_LOCATION_HINT 0 @ADVICE_PERSONALIZE_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "9 @DIRECTIONS_LINK_RULE 0 @GEO_ACTIVE_LOCATION_HINT 0 @ADVICE_PERSONALIZE_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
      ]
     ],
     "out": {
      "steps_open": true,
      "ordinary": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @ORDINARY_FORMAT_GUIDE 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1",
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "9 @DIRECTIONS_LINK_RULE 0 @GEO_ACTIVE_LOCATION_HINT 0 @ADVICE_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play_context": "8 @DIRECTIONS_LINK_RULE 0 @GEO_ACTIVE_LOCATION_HINT 0 @ADVICE_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -362,7 +361,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -370,12 +369,12 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ]
     ],
     "out": {
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "4 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play_context": "3 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -388,7 +387,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -396,12 +395,12 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -414,7 +413,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -422,7 +421,7 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "system",
@@ -445,7 +444,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -469,7 +468,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -477,12 +476,12 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -496,7 +495,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -504,11 +503,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "system",
-      "11 @COMPARISON_FORMAT_HINT"
+      "10 @COMPARISON_FORMAT_HINT"
      ]
     ],
     "out": {}
@@ -523,7 +522,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -531,13 +530,13 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ]
     ],
     "out": {
      "steps_open": true,
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -681,121 +680,121 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[professional] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 16"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[professional] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 15"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @VISUALIZATION_HINTS 0 @SEQUENCE_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 12 @DIRECTIONS_LINK_RULE 13"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @VISUALIZATION_HINTS 0 @SEQUENCE_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 11 @DIRECTIONS_LINK_RULE 12"
      ],
      [
       "user",
+      "16"
+     ],
+     [
+      "assistant",
       "17"
      ],
      [
-      "assistant",
+      "user",
       "18"
      ],
      [
-      "user",
+      "assistant",
       "19"
      ],
      [
-      "assistant",
+      "user",
       "20"
      ],
      [
-      "user",
+      "assistant",
       "21"
      ],
      [
-      "assistant",
+      "user",
       "22"
      ],
      [
-      "user",
+      "assistant",
       "23"
      ],
      [
-      "assistant",
+      "user",
       "24"
      ],
      [
-      "user",
+      "assistant",
       "25"
      ],
      [
-      "assistant",
+      "user",
       "26"
      ],
      [
-      "user",
+      "assistant",
       "27"
      ],
      [
-      "assistant",
+      "user",
       "28"
      ],
      [
-      "user",
+      "assistant",
       "29"
      ],
      [
-      "assistant",
+      "user",
       "30"
      ],
      [
-      "user",
+      "assistant",
       "31"
      ],
      [
-      "assistant",
+      "user",
       "32"
      ],
      [
-      "user",
+      "assistant",
       "33"
      ],
      [
-      "assistant",
+      "user",
       "34"
      ],
      [
-      "user",
+      "assistant",
       "35"
      ],
      [
-      "assistant",
+      "user",
       "36"
      ],
      [
-      "user",
+      "assistant",
       "37"
      ],
      [
-      "assistant",
+      "user",
       "38"
      ],
      [
-      "user",
+      "assistant",
       "39"
      ],
      [
-      "assistant",
-      "40"
-     ],
-     [
       "system",
-      "41 @GEO_ACTIVE_LOCATION_HINT 15 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "40 @GEO_ACTIVE_LOCATION_HINT 14 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "42"
+      "41"
      ]
     ],
     "out": {
      "context_summarized": 10,
-     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 12 @DIRECTIONS_LINK_RULE 13",
-     "play_context": "14 @GEO_ACTIVE_LOCATION_HINT 15 @PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE"
+     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 11 @DIRECTIONS_LINK_RULE 12",
+     "play_context": "13 @GEO_ACTIVE_LOCATION_HINT 14 @PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE"
     }
    }
   },
@@ -825,19 +824,19 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[professional] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 16"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[professional] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 15"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @VISUALIZATION_HINTS 0 @MERMAID_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 43"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @VISUALIZATION_HINTS 0 @MERMAID_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 42"
      ],
      [
       "system",
-      "45 @READER_NOTE 0 @DISTRESS_RULE"
+      "44 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "46"
+      "45"
      ]
     ],
     "out": {
@@ -845,8 +844,8 @@
       1,
       20
      ],
-     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 43",
-     "play_context": "44 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 42",
+     "play_context": "43 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -887,35 +886,35 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @LEARNING_PLAN_HINT 0 @MATH_FENCE_SAFETY_HINT 49 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @SEARCH_UNAVAILABLE_HINT 47"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @LEARNING_PLAN_HINT 0 @MATH_FENCE_SAFETY_HINT 48 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @SEARCH_UNAVAILABLE_HINT 46"
      ],
      [
       "user",
+      "49"
+     ],
+     [
+      "system",
       "50"
      ],
      [
-      "system",
+      "assistant",
       "51"
      ],
      [
-      "assistant",
+      "system",
+      "47 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+     ],
+     [
+      "system",
       "52"
      ],
      [
-      "system",
-      "48 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
-     ],
-     [
-      "system",
-      "53"
-     ],
-     [
       "user",
-      "54"
+      "53"
      ]
     ],
     "out": {
@@ -923,8 +922,8 @@
       4,
       86
      ],
-     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 47",
-     "play_context": "48 @PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE"
+     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 46",
+     "play_context": "47 @PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE"
     }
    }
   },
@@ -956,23 +955,23 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @TEACHING_HINT 0 @MATH_FENCE_SAFETY_HINT 57 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 55"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @TEACHING_HINT 0 @MATH_FENCE_SAFETY_HINT 56 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 54"
      ],
      [
       "system",
-      "58 @EXAMPLE_PERSONALIZE_HINT 0 @DISTRESS_RULE"
+      "57 @EXAMPLE_PERSONALIZE_HINT 0 @DISTRESS_RULE"
      ],
      [
       "system",
-      "59 @TEACH_CONTRACT"
+      "58 @TEACH_CONTRACT"
      ],
      [
       "user",
-      "60"
+      "59"
      ]
     ],
     "out": {
@@ -980,8 +979,8 @@
       1,
       5
      ],
-     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 55",
-     "play_context": "56 @EXAMPLE_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 54",
+     "play_context": "55 @EXAMPLE_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -1013,15 +1012,15 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @WALKTHROUGH_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @SEARCH_UNAVAILABLE_HINT 61 @SUMMARY_LEAD 62"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @WALKTHROUGH_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @SEARCH_UNAVAILABLE_HINT 60 @SUMMARY_LEAD 61"
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "system",
@@ -1029,7 +1028,7 @@
      ],
      [
       "user",
-      "63"
+      "62"
      ]
     ],
     "out": {
@@ -1038,8 +1037,8 @@
       1,
       7
      ],
-     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 61 @SUMMARY_LEAD 62",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 60 @SUMMARY_LEAD 61",
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1063,7 +1062,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1071,11 +1070,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "64"
+      "63"
      ]
     ],
     "out": {
@@ -1105,7 +1104,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1113,11 +1112,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "65"
+      "64"
      ]
     ],
     "out": {
@@ -1127,7 +1126,7 @@
      ],
      "ordinary": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @ORDINARY_FORMAT_GUIDE 0 @QUOTE_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @IMAGE_GEN_HONESTY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1",
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1149,19 +1148,19 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @CALLOUT_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 66 @DIRECTIONS_LINK_RULE 13"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @CALLOUT_FORMAT_HINT 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 65 @DIRECTIONS_LINK_RULE 12"
      ],
      [
       "system",
-      "67 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "66 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "68"
+      "67"
      ]
     ],
     "out": {
@@ -1188,7 +1187,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1196,11 +1195,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "69"
+      "68"
      ]
     ],
     "out": {
@@ -1232,7 +1231,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1240,11 +1239,11 @@
      ],
      [
       "system",
-      "71 @CAREER_PERSONALIZE_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "70 @CAREER_PERSONALIZE_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "72"
+      "71"
      ]
     ],
     "out": {
@@ -1255,7 +1254,7 @@
      "steps_open": true,
      "ordinary": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @ORDINARY_FORMAT_GUIDE 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1",
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "70 @CAREER_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play_context": "69 @CAREER_PERSONALIZE_HINT 0 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -1277,7 +1276,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1285,11 +1284,11 @@
      ],
      [
       "system",
-      "71 @PROFILE_FACT_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "70 @PROFILE_FACT_HINT 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "73"
+      "72"
      ]
     ],
     "out": {
@@ -1316,7 +1315,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1324,11 +1323,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "74"
+      "73"
      ]
     ],
     "out": {
@@ -1337,7 +1336,7 @@
       13
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1362,23 +1361,23 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 75 @DIRECTIONS_LINK_RULE 13"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @FORMAT_CONTRACT 0 @MATH_FENCE_SAFETY_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 0 @WEB_SEARCH_HINT 0 @PHOTO_LOOKUP_HINT 74 @DIRECTIONS_LINK_RULE 12"
      ],
      [
       "user",
-      "76"
+      "75"
      ],
      [
       "assistant",
-      "77"
+      "76"
      ],
      [
       "system",
-      "67 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "66 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ]
     ],
     "out": {
@@ -1405,7 +1404,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1413,7 +1412,7 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "system",
@@ -1421,7 +1420,7 @@
      ],
      [
       "user",
-      "78"
+      "77"
      ]
     ],
     "out": {
@@ -1430,7 +1429,7 @@
       14
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1450,7 +1449,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1458,11 +1457,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "79"
+      "78"
      ]
     ],
     "out": {
@@ -1471,7 +1470,7 @@
       12
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "4 @PLAY_HINT 0 @DISTRESS_RULE"
+     "play_context": "3 @PLAY_HINT 0 @DISTRESS_RULE"
     }
    }
   },
@@ -1491,7 +1490,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1499,7 +1498,7 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "system",
@@ -1507,7 +1506,7 @@
      ],
      [
       "user",
-      "63"
+      "62"
      ]
     ],
     "out": {
@@ -1516,7 +1515,7 @@
       7
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1544,27 +1543,27 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @SUBJECT_FORMAT_CONTRACT 80 @LESSON_WORDS_SHAPE @LESSON_CONCEPT_SHAPE @LESSON_PROCESS_SHAPE 81 @LESSON_PRACTICE 82 @VERIFIED_SOLVE_SAFETY_HINT 0 @PHYSICS_INTENT_HINT 0 @PHYSICS_SYMBOLS 0 @PHYSICS_SIGNS 0 @PHYSICS_NO_SKETCH 0 @PHYSICS_REPLY_POLICY 0 @NEW_PROBLEM_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @NON_DRAFT_TURN_HINT 0 @UNIVERSAL_FORMAT_BASELINE 0 @SUBJECT_FORMAT_CONTRACT 79 @LESSON_WORDS_SHAPE @LESSON_CONCEPT_SHAPE @LESSON_PROCESS_SHAPE 80 @LESSON_PRACTICE 81 @VERIFIED_SOLVE_SAFETY_HINT 0 @PHYSICS_INTENT_HINT 0 @PHYSICS_SYMBOLS 0 @PHYSICS_SIGNS 0 @PHYSICS_NO_SKETCH 0 @PHYSICS_REPLY_POLICY 0 @NEW_PROBLEM_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
      ],
      [
       "user",
-      "60"
+      "59"
      ],
      [
       "assistant",
-      "83"
+      "82"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @DISTRESS_RULE"
+      "3 @OWN_MISTAKE_HINT 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "84"
+      "83"
      ]
     ],
     "out": {
@@ -1593,7 +1592,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1601,7 +1600,7 @@
      ],
      [
       "system",
-      "4 @DISTRESS_RULE 8"
+      "3 @DISTRESS_RULE 7"
      ],
      [
       "system",
@@ -1609,7 +1608,7 @@
      ],
      [
       "user",
-      "85"
+      "84"
      ]
     ],
     "out": {
@@ -1618,7 +1617,7 @@
       13
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1638,7 +1637,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1646,11 +1645,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "86"
+      "85"
      ]
     ],
     "out": {
@@ -1659,7 +1658,7 @@
       15
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "4 @PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "3 @PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1687,7 +1686,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1695,19 +1694,19 @@
      ],
      [
       "user",
-      "87"
+      "86"
      ],
      [
       "assistant",
-      "88"
+      "87"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 0 @CHEMISTRY_FOLLOWUP_HINT"
+      "3 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 0 @CHEMISTRY_FOLLOWUP_HINT"
      ],
      [
       "user",
-      "89"
+      "88"
      ]
     ],
     "out": {
@@ -1735,7 +1734,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1743,11 +1742,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "90"
+      "89"
      ]
     ],
     "out": {
@@ -1774,7 +1773,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1782,11 +1781,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "91"
+      "90"
      ]
     ],
     "out": {
@@ -1815,7 +1814,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1823,11 +1822,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "92"
+      "91"
      ]
     ],
     "out": {
@@ -1864,27 +1863,27 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @UNIVERSAL_FORMAT_BASELINE 93 @MATH_FENCE_SAFETY_HINT 0 @COPY_DELIVERABLE_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @UNIVERSAL_FORMAT_BASELINE 92 @MATH_FENCE_SAFETY_HINT 0 @COPY_DELIVERABLE_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
      ],
      [
       "user",
-      "94"
+      "93"
      ],
      [
       "assistant",
-      "95"
+      "94"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "96"
+      "95"
      ]
     ],
     "out": {
@@ -1893,7 +1892,7 @@
       74
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @NO_RECAP_NOTE 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1913,19 +1912,19 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
-      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @DAY_PLANNING_ANSWER_HINT 97 @UNIVERSAL_FORMAT_BASELINE 0 @EMAIL_ASK_PURPOSE_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @COPY_DELIVERABLE_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
+      "@CLARIFICATION_HINT 0 @PRIVACY_HINT 0 @DAY_PLANNING_ANSWER_HINT 96 @UNIVERSAL_FORMAT_BASELINE 0 @EMAIL_ASK_PURPOSE_HINT 0 @MATH_FENCE_SAFETY_HINT 0 @COPY_DELIVERABLE_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1"
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "98"
+      "97"
      ]
     ],
     "out": {
@@ -1952,7 +1951,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -1960,11 +1959,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "99"
+      "98"
      ]
     ],
     "out": {
@@ -1973,7 +1972,7 @@
       16
      ],
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "4 @PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "3 @PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -1993,7 +1992,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2001,11 +2000,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE 0 @PERSONAL_DISCLOSURE_HINT"
+      "3 @READER_NOTE 0 @DISTRESS_RULE 0 @PERSONAL_DISCLOSURE_HINT"
      ],
      [
       "user",
-      "100"
+      "99"
      ]
     ],
     "out": {
@@ -2042,7 +2041,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2050,19 +2049,19 @@
      ],
      [
       "user",
-      "76"
+      "75"
      ],
      [
       "assistant",
-      "77"
+      "76"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "101"
+      "100"
      ]
     ],
     "out": {
@@ -2101,7 +2100,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2109,19 +2108,19 @@
      ],
      [
       "user",
-      "102"
+      "101"
      ],
      [
       "assistant",
-      "103"
+      "102"
      ],
      [
       "system",
-      "4 @REPLY_HOW_HINT 0 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7 @MATH_REPLY_POLICY 0 @MATH_FOLLOWUP_HINT"
+      "3 @REPLY_HOW_HINT 0 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 6 @MATH_REPLY_POLICY 0 @MATH_FOLLOWUP_HINT"
      ],
      [
       "user",
-      "104"
+      "103"
      ]
     ],
     "out": {
@@ -2149,7 +2148,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2157,11 +2156,11 @@
      ],
      [
       "system",
-      "4 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "105"
+      "104"
      ]
     ],
     "out": {
@@ -2190,7 +2189,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2198,11 +2197,11 @@
      ],
      [
       "system",
-      "4 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "user",
-      "106"
+      "105"
      ]
     ],
     "out": {
@@ -2233,7 +2232,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2241,11 +2240,11 @@
      ],
      [
       "system",
-      "4 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 8"
+      "3 @FACTUAL_QUESTION_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE 7"
      ],
      [
       "user",
-      "107"
+      "106"
      ]
     ],
     "out": {
@@ -2255,7 +2254,7 @@
      ],
      "ordinary": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @ORDINARY_FORMAT_GUIDE 0 @CLARIFY_CARD_HINT 0 @ANSWER_PHOTO_HINT 0 @MIXED_LENGTH_HINT 0 @FACT_GROUNDING_HINT 0 @STYLE_HINTS[balanced] 1",
      "play": "@NO_INVENTED_FACTS_RULE 0 @NO_SENDING_RULE 0 @PRIVACY_CONTEXT_HINT 0 @MATH_FENCE_SAFETY_HINT 1",
-     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 8"
+     "play_context": "@PLAY_HINT 0 @DISTRESS_RULE 7"
     }
    }
   },
@@ -2283,7 +2282,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2291,15 +2290,15 @@
      ],
      [
       "user",
-      "108"
+      "107"
      ],
      [
       "assistant",
-      "109"
+      "108"
      ],
      [
       "system",
-      "4 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "system",
@@ -2307,7 +2306,7 @@
      ],
      [
       "user",
-      "110"
+      "109"
      ]
     ],
     "out": {
@@ -2347,7 +2346,7 @@
     "messages": [
      [
       "system",
-      "2 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 3"
+      "@ASSISTANT_IDENTITY 0 @ASSISTANT_NAME_RULE 0 @NO_SELF_TALK_RULE 0 @TONE_HINTS[casual] 0 @EMOJI_HINTS[some] 0 @TONE_FORMAT_GUARD 0 @OPTION_LETTERS_RULE 0 @PERSONAL_HELP_RULE 0 @CAREFUL_CONTENT_RULE 0 @UNCLEAR_MESSAGE_HINT 0 @SETTINGS_IN_APP_HINT 0 @TODO_IN_APP_HINT 2"
      ],
      [
       "system",
@@ -2355,15 +2354,15 @@
      ],
      [
       "user",
-      "111"
+      "110"
      ],
      [
       "assistant",
-      "112"
+      "111"
      ],
      [
       "system",
-      "4 @ADVICE_PERSONALIZE_HINT 0 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
+      "3 @ADVICE_PERSONALIZE_HINT 0 @OWN_MISTAKE_HINT 0 @NO_RECAP_NOTE 0 @READER_NOTE 0 @DISTRESS_RULE"
      ],
      [
       "system",
@@ -2371,7 +2370,7 @@
      ],
      [
       "user",
-      "113"
+      "112"
      ]
     ],
     "out": {
