@@ -32,3 +32,22 @@ def test_history_keeps_the_verified_value_as_a_line(reply: str, history: str) ->
 def test_history_never_carries_the_verified_marker() -> None:
     stripped = strip_prompt_owned_fences("```answer\nverified: true\nx = 6\n```")
     assert "verified" not in stripped and "```" not in stripped
+
+
+@pytest.mark.parametrize(
+    ("heading", "value"),
+    [
+        # sofia#115-#116 (2026-12-06): under "**Respuesta**" the history said "Answer: …", and
+        # the next Spanish reply wrote "Answer: $D = 0$" under its own heading.
+        ("**Respuesta**", "D = 0\\,\\mathrm{mg}"),
+        ("**Respuesta (b)**", "M = 0,154\\,\\mathrm{mol/L}"),
+        ("**Réponse**", "x = 6"),
+        ("**Ответ**", "x = 6"),
+        ("**መልስ**", "x = 6"),
+    ],
+)
+def test_a_heading_in_the_reply_s_language_takes_no_english_label(heading: str, value: str) -> None:
+    reply = f"{heading}\n\n```answer\nverified: false\n{value}\n```\nFin."
+    history = strip_prompt_owned_fences(reply)
+    assert "Answer" not in history
+    assert history.startswith(f"{heading}\n\n")

@@ -112,6 +112,7 @@ from app.modules.turn_reading.lesson_flow import (
 from app.modules.turn_reading.personal import (
     is_career_personal_question,
     is_personal_disclosure_turn,
+    teach_me_after_a_disclosure,
 )
 from app.modules.turn_reading.plan import TurnPlan
 from app.modules.turn_reading.profile_ask import (
@@ -573,6 +574,8 @@ CONTEXT_SECTIONS: tuple[PromptSection, ...] = (
             and not t.play
             and is_personal_disclosure_turn(t.query)
             and not is_standing_preference(t.query)
+            # "my textbook is in english … teach me osmolarity" asks for a lesson (sofia#44).
+            and not teach_me_after_a_disclosure(t.query)
         ),
         lambda _t: [PERSONAL_DISCLOSURE_HINT],
         name="personal_disclosure",

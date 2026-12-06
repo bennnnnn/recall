@@ -100,7 +100,10 @@ from app.modules.turn_reading.format import (
     is_structured_comparison_question,
 )
 from app.modules.turn_reading.length import ReplyLength, is_brevity_request, reply_length
-from app.modules.turn_reading.personal import is_personal_disclosure_turn
+from app.modules.turn_reading.personal import (
+    is_personal_disclosure_turn,
+    teach_me_after_a_disclosure,
+)
 from app.modules.turn_reading.practice import is_practice_request
 from app.modules.turn_reading.routing import is_short_confirmation
 from app.modules.turn_reading.teaching import (
@@ -558,7 +561,11 @@ def _exclusive_pack(
             STANDING_PREFERENCE_HINT,
             MATH_FENCE_SAFETY_HINT,
         ]
-    if is_personal_disclosure_turn(query_text) and not (lesson or outline_pick):
+    # "my textbook is in english so lets do this in english. teach me osmolarity" asks for a
+    # lesson (sofia#44, 2026-12-06): a teach-me is never a disclosure only.
+    if is_personal_disclosure_turn(query_text) and not (
+        lesson or outline_pick or teach_me_after_a_disclosure(query_text)
+    ):
         # A first-person update is not an invitation to generate a guide. Keep
         # the contract small and decisive so the general rich-format pack
         # cannot turn "I work at Uber..." into an unsolicited career plan.
