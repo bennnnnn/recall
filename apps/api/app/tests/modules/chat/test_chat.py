@@ -1264,8 +1264,8 @@ async def test_build_prompt_minimal_for_who_am_i():
     assert "secret@example.com" not in system
     assert "San Francisco" not in system
     assert BROAD_SELF_ANSWER_HINT in system
-    assert "Recall has two features" not in system
-    assert "Recall has two todo features" not in system
+    assert "Raylem has two features" not in system
+    assert "Raylem has two todo features" not in system
 
 
 @pytest.mark.asyncio

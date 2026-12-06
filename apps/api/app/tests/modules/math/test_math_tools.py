@@ -2233,7 +2233,7 @@ async def test_vertical_line_graph_builds_canonical_fence() -> None:
     # Sample window stays on the fence; don't give the model y=±10 to parrot.
     assert "from y" not in verified.text.lower()
     assert "y = -10" not in verified.text
-    assert "Recall will attach" not in verified.text
+    assert "Raylem will attach" not in verified.text
     assert "Do not mention attaching" not in verified.text
     assert VERIFIED_MATH_BEGIN in verified.text
     assert verified.canonical_fence["x_min"] == 0.0
@@ -2372,7 +2372,7 @@ async def test_graph_sample_respects_math_graph_max_points_above_200() -> None:
     assert len(verified.canonical_fence["points"]) == 220
     assert VERIFIED_MATH_BEGIN in verified.text
     assert "Do not mention attaching" not in verified.text
-    assert "Recall will attach" not in verified.text
+    assert "Raylem will attach" not in verified.text
     assert "```graph\n" not in verified.text
 
 

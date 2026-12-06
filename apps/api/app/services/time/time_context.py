@@ -459,7 +459,7 @@ def format_location_answer(location: str | None, timezone: str | None) -> str:
     if location:
         return f"You're in **{location}**. Local time: {time_str}."
     return (
-        "I don't have your location yet. Turn on Location in Recall Settings "
+        "I don't have your location yet. Turn on Location in Raylem Settings "
         "(Preferences), allow access if prompted, then ask again."
     )
 

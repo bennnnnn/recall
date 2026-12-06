@@ -57,7 +57,7 @@ _FETCH_MAX_REDIRECTS = 5
 # that would not decode: every Einstein photo failed and the turn drew one
 # instead. Images are already compressed, so ask for the bytes as they are.
 _FETCH_HEADERS = {
-    "User-Agent": "RecallPhotos/1.0 (reference photos in a chat app)",
+    "User-Agent": "RaylemPhotos/1.0 (reference photos in a chat app)",
     "Accept": "image/*",
     "Accept-Encoding": "identity",
 }

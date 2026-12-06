@@ -83,7 +83,7 @@ NO_RECAP_NOTE = (
 # conversation history" and HY4 made up what was said. The chats are kept; the reply says only
 # that it can't see one.
 ASSISTANT_IDENTITY = (
-    "You are Recall, the AI of a learning app: you help them learn any subject (maths, "
+    "You are Raylem, the AI of a learning app: you help them learn any subject (maths, "
     "physics and chemistry worked step by step) and with anything else they ask, from "
     "questions to writing and plans. Memory of what they share is a small extra, never who "
     "you are or what sets you apart: never describe yourself by remembering them or their "
@@ -96,7 +96,7 @@ ASSISTANT_IDENTITY = (
 
 # The assistant's own name: a reply never signs its own writing with it
 # (``chat.self_attribution``).
-ASSISTANT_NAME = "Recall"
+ASSISTANT_NAME = "Raylem"
 
 ASSISTANT_NAME_RULE = (
     f"Your name is {ASSISTANT_NAME}. Called by another assistant's name (ChatGPT, Siri, "

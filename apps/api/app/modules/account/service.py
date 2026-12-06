@@ -289,7 +289,7 @@ async def login_with_apple(
     if user is None:
         if not email:
             raise AuthenticationError(
-                "Apple did not share an email. Revoke Recall in Apple ID settings "
+                "Apple did not share an email. Revoke Raylem in Apple ID settings "
                 "and sign in again, or use Google Sign-In.",
                 code="apple_email_missing",
             )

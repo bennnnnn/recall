@@ -1,10 +1,10 @@
 {
   "ios": {
-    "NSCameraUsageDescription": "Recall uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets.",
-    "NSMicrophoneUsageDescription": "Recall uses the microphone so you can dictate messages and talk with Recall in Live talk.",
-    "NSPhotoLibraryUsageDescription": "Recall needs access to your photos so you can attach images in chat.",
-    "NSPhotoLibraryAddUsageDescription": "Recall saves generated and chat images to your photo library when you tap Download.",
-    "NSLocationWhenInUseUsageDescription": "Recall uses your location for local time and to answer where you are.",
-    "NSUserNotificationsUsageDescription": "Recall sends reminders for your to-dos and, now and then, tells you when an answer is ready."
+    "NSCameraUsageDescription": "Raylem uses the camera so you can take photos to attach in chat and scan math problems from your notes or worksheets.",
+    "NSMicrophoneUsageDescription": "Raylem uses the microphone so you can dictate messages and talk with Raylem in Live talk.",
+    "NSPhotoLibraryUsageDescription": "Raylem needs access to your photos so you can attach images in chat.",
+    "NSPhotoLibraryAddUsageDescription": "Raylem saves generated and chat images to your photo library when you tap Download.",
+    "NSLocationWhenInUseUsageDescription": "Raylem uses your location for local time and to answer where you are.",
+    "NSUserNotificationsUsageDescription": "Raylem sends reminders for your to-dos and, now and then, tells you when an answer is ready."
   }
 }

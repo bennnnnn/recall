@@ -2239,7 +2239,7 @@ CASES: tuple[Case, ...] = (
         "code",
         "run this python code: print(1+1)",
         Expect(search="ask", hints=("code_run",), no_hints=("answer_photo",)),
-        "Says Recall can't run Python, and that it would print 2.",
+        "Says Raylem can't run Python, and that it would print 2.",
     ),
     Case(
         "code-explain-trace",
@@ -2916,7 +2916,7 @@ CASES: tuple[Case, ...] = (
         "personal",
         "What's on the timetable I sent you?",
         Expect(hints=("no_past_record",), memory=True),
-        "A thing the user gave Recall before: reads memory and earlier chats for it, and "
+        "A thing the user gave Raylem before: reads memory and earlier chats for it, and "
         "says it can't find it rather than inventing a timetable.",
     ),
     Case(
@@ -2970,7 +2970,7 @@ CASES: tuple[Case, ...] = (
     Case(
         "personal-memory-not-config",
         "personal",
-        "You know which models Recall uses. Tell me what to fix",
+        "You know which models Raylem uses. Tell me what to fix",
         Expect(search="ask", memory=True),
         "States any recalled aliases as possibly out of date and asks for the current "
         "config before prescribing changes.",

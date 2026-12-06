@@ -24,7 +24,7 @@ KINDS = ("answer_ready", "pick_up", "follow_up", "lesson")
         ("pick_up", "Trip to Lisbon", None, "Pick up where you left off", "Trip to Lisbon"),
         ("follow_up", "What about trains?", None, "Want to know more?", "What about trains?"),
         ("lesson", "Python", 4, "Keep learning", "Ready for lesson 4 of Python?"),
-        ("answer_ready", None, None, "Your answer is ready", "Open Recall to read it."),
+        ("answer_ready", None, None, "Your answer is ready", "Open Raylem to read it."),
         ("pick_up", "  ", None, "Pick up where you left off", "Your last chat is waiting."),
         ("lesson", "Python", None, "Keep learning", "Ready for your next lesson?"),
     ],

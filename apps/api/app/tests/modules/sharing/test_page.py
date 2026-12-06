@@ -60,7 +60,7 @@ def test_page_holds_the_preview_tags_and_noindex() -> None:
         f'<meta property="og:description" content="{PAGE_COPY["en"]["description"]}">',
     ):
         assert tag in page
-    assert "<title>Quadratics · Recall</title>" in page
+    assert "<title>Quadratics · Raylem</title>" in page
     assert "<strong>x = ±2</strong>" in page
     assert 'href="https://apps.example/recall?ref=share_page"' in page
     assert "remembers you" not in page
@@ -84,7 +84,7 @@ def test_page_words_follow_the_sharers_language() -> None:
 
     assert '<html lang="es"' in page
     assert "<h1>Chat compartido</h1>" in page
-    assert "Obtener Recall" in page
+    assert "Obtener Raylem" in page
 
 
 def test_gone_page_has_no_chat_and_no_preview() -> None:
@@ -123,14 +123,14 @@ def test_page_locale(stored: str | None, page: str) -> None:
 def test_get_app_follows_the_device(agent: str, store: str) -> None:
     settings = Settings(
         share_app_store_url="https://apps.apple.com/app/id1",
-        share_play_store_url="https://play.google.com/store/apps/details?id=com.recall.app",
+        share_play_store_url="https://play.google.com/store/apps/details?id=com.raylem.app",
     )
     url = app_links.get_app_url(settings, agent)
 
     assert url is not None and url.endswith("ref=share_page")
     assert (urlsplit(url).hostname == "apps.apple.com") == (store == "apple")
     if store == "play":
-        assert "id=com.recall.app&ref=share_page" in url
+        assert "id=com.raylem.app&ref=share_page" in url
 
 
 def test_get_app_uses_either_store_alone_and_nothing_without_one() -> None:
@@ -147,19 +147,19 @@ def test_app_link_files_name_the_app_only_when_configured() -> None:
     assert app_links.android_asset_links(Settings(android_cert_sha256="")) is None
 
     aasa = app_links.apple_app_site_association(
-        Settings(apple_team_id="TEAM123", ios_bundle_id="com.recall.app")
+        Settings(apple_team_id="TEAM123", ios_bundle_id="com.raylem.app")
     )
     assert aasa is not None
     [detail] = aasa["applinks"]["details"]
-    assert detail["appIDs"] == ["TEAM123.com.recall.app"]
+    assert detail["appIDs"] == ["TEAM123.com.raylem.app"]
     assert detail["components"][0]["/"] == "/s/*"
 
     links = app_links.android_asset_links(
-        Settings(android_package="com.recall.app", android_cert_sha256="aa:bb, CC:DD")
+        Settings(android_package="com.raylem.app", android_cert_sha256="aa:bb, CC:DD")
     )
     assert links is not None
     assert links[0]["target"] == {
         "namespace": "android_app",
-        "package_name": "com.recall.app",
+        "package_name": "com.raylem.app",
         "sha256_cert_fingerprints": ["AA:BB", "CC:DD"],
     }

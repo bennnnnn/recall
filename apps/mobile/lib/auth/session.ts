@@ -8,7 +8,7 @@ type TokenPair = { accessToken: string; refreshToken: string | null };
 
 class AuthStorageError extends Error {
   constructor() {
-    super("Recall could not access secure sign-in storage on this device. Please restart the app and try again.");
+    super("Raylem could not access secure sign-in storage on this device. Please restart the app and try again.");
     this.name = "AuthStorageError";
   }
 }

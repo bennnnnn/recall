@@ -6,7 +6,7 @@ import { isExpoGo } from "@/lib/expoRuntime";
 export { isExpoGo } from "@/lib/expoRuntime";
 
 const EXPO_GO_MESSAGE =
-  "Google Sign-In does not work in Expo Go. Build and run the Recall app on your simulator or device:\n\ncd apps/mobile && pnpm expo run:ios";
+  "Google Sign-In does not work in Expo Go. Build and run the Raylem app on your simulator or device:\n\ncd apps/mobile && pnpm expo run:ios";
 
 type GoogleSignInModule = typeof import("@react-native-google-signin/google-signin");
 

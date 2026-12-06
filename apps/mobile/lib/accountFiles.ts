@@ -7,7 +7,7 @@ import { cacheDirectory, deleteAsync, getInfoAsync, makeDirectoryAsync, readDire
  */
 const ACCOUNT_FILE_PREFIX = {
   /** Settings → Data controls: the whole account export (chats, memories). */
-  export: "recall-export-",
+  export: "raylem-export-",
   /** A chat's HTML opened in the system browser, as earlier versions wrote it; it now goes in a share folder. */
   htmlPreview: "recall-preview-",
   /** A reply read aloud; deleted after it plays, unless the app stopped first. */
@@ -60,7 +60,7 @@ export function documentFileName(title: string, extension: string): string {
     .replace(/\s+/g, " ")
     .trim();
   const base = Array.from(cleaned).slice(0, DOCUMENT_NAME_MAX_CHARS).join("").trim();
-  return `${base || "Recall"}.${extension}`;
+  return `${base || "Raylem"}.${extension}`;
 }
 
 /** A new, empty-named folder for `kind` in the cache directory: `recall-share-<ms>-<n>/`. */

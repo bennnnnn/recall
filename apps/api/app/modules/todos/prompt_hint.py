@@ -4,15 +4,15 @@ from __future__ import annotations
 
 # Every turn that loads the list gets this.
 TODO_READ_HINT = (
-    "Recall **To-do** holds the user's tasks, which they add in the app. A to-do may have a "
+    "Raylem **To-do** holds the user's tasks, which they add in the app. A to-do may have a "
     "date and a time, or neither. A dated to-do can repeat and can fire a device "
     "notification.\n\n"
     "When they ask about tasks, to-dos, reminders, or what is due → use **To-do** below. "
     "When they ask what time / when something is (flight, meeting, appointment, …), answer "
     "from **To-do** if a matching item exists — do not ask "
     "for flight number or other details first.\n"
-    "Recall does not connect to any calendar. When they ask about their calendar or "
-    "meetings, answer from **To-do** and say these are their Recall to-dos, not their "
+    "Raylem does not connect to any calendar. When they ask about their calendar or "
+    "meetings, answer from **To-do** and say these are their Raylem to-dos, not their "
     "calendar.\n"
     "Reply directly with the list — use its day headings (Overdue, Today, Tomorrow, "
     "Anytime, Completed). No apologies or product explanations unless they ask.\n\n"

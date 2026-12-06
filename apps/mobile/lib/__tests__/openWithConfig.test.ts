@@ -24,7 +24,7 @@ const { addOpenedDocumentHook } = require("../../plugins/withOpenedDocumentInten
 };
 
 /** Expo 58's MainActivity.kt (node_modules/expo/template.tgz), its comments and back-button override left out. */
-const TEMPLATE_MAIN_ACTIVITY = `package com.recall.app
+const TEMPLATE_MAIN_ACTIVITY = `package com.raylem.app
 
 import android.os.Build
 import android.os.Bundle
@@ -186,7 +186,7 @@ describe("Android", () => {
   });
 
   it("imports Intent in a MainActivity with no package line", () => {
-    const patched = addOpenedDocumentHook(TEMPLATE_MAIN_ACTIVITY.replace("package com.recall.app\n\n", ""));
+    const patched = addOpenedDocumentHook(TEMPLATE_MAIN_ACTIVITY.replace("package com.raylem.app\n\n", ""));
     expect(patched.startsWith("import android.content.Intent\n")).toBe(true);
   });
 

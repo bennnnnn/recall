@@ -106,5 +106,5 @@ it("prints each line under a worked section's heading on its own line, as the ch
 it("writes no heading of its own for an empty title: the caller's translated one is the only fallback", async () => {
   const html = await markdownToStructuredPrintHtml(" ", "hello");
   expect(html).not.toContain("<h1>");
-  expect(html).not.toContain("Recall report");
+  expect(html).not.toContain("Raylem report");
 });

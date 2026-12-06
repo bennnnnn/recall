@@ -38,7 +38,7 @@ from app.services.time import time_context as time_context_service
 logger = logging.getLogger(__name__)
 
 _MEMORY_IN_SETTINGS = {
-    "clear": "You can delete everything Recall has saved about you in Settings → Memory.",
+    "clear": "You can delete everything Raylem has saved about you in Settings → Memory.",
     "off": "You can turn memory off in Settings → Memory.",
 }
 

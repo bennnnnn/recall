@@ -8,7 +8,7 @@ export function isServerId(id: unknown): id is string {
 
 /**
  * The id a route or deep-link param names, or none. A link can carry any text
- * (`recall://?chatId=..%2Fchats`), and the chat it opened once became `DELETE /chats` (pre-launch
+ * (`raylem://?chatId=..%2Fchats`), and the chat it opened once became `DELETE /chats` (pre-launch
  * review B1, 2026-11-27): anything but one server id names no such item, so the screen opens
  * as it does with none (a fresh chat, the whole list).
  */

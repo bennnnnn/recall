@@ -24,7 +24,7 @@ class PushCopy(NamedTuple):
 # Every app language (services/text/locale.py), each kind's title and its two bodies.
 _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
     "en": {
-        "answer_ready": PushCopy("Your answer is ready", "{detail}", "Open Recall to read it."),
+        "answer_ready": PushCopy("Your answer is ready", "{detail}", "Open Raylem to read it."),
         "pick_up": PushCopy("Pick up where you left off", "{detail}", "Your last chat is waiting."),
         "follow_up": PushCopy(
             "Want to know more?", "{detail}", "A follow-up question is waiting in your last chat."
@@ -34,7 +34,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
         ),
     },
     "es": {
-        "answer_ready": PushCopy("Tu respuesta está lista", "{detail}", "Abre Recall para leerla."),
+        "answer_ready": PushCopy("Tu respuesta está lista", "{detail}", "Abre Raylem para leerla."),
         "pick_up": PushCopy("Retoma donde lo dejaste", "{detail}", "Tu último chat te espera."),
         "follow_up": PushCopy(
             "¿Quieres saber más?", "{detail}", "Hay una pregunta más en tu último chat."
@@ -47,7 +47,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
     },
     "fr": {
         "answer_ready": PushCopy(
-            "Votre réponse est prête", "{detail}", "Ouvrez Recall pour la lire."
+            "Votre réponse est prête", "{detail}", "Ouvrez Raylem pour la lire."
         ),
         "pick_up": PushCopy(
             "Reprenez là où vous en étiez", "{detail}", "Votre dernière conversation vous attend."
@@ -64,7 +64,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
         ),
     },
     "pt": {
-        "answer_ready": PushCopy("Sua resposta está pronta", "{detail}", "Abra o Recall para ler."),
+        "answer_ready": PushCopy("Sua resposta está pronta", "{detail}", "Abra o Raylem para ler."),
         "pick_up": PushCopy(
             "Continue de onde parou", "{detail}", "Sua última conversa está esperando."
         ),
@@ -79,7 +79,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
     },
     "ru": {
         "answer_ready": PushCopy(
-            "Ваш ответ готов", "{detail}", "Откройте Recall, чтобы прочитать."
+            "Ваш ответ готов", "{detail}", "Откройте Raylem, чтобы прочитать."
         ),
         "pick_up": PushCopy(
             "Продолжите с того места, где остановились",
@@ -96,7 +96,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
         ),
     },
     "tr": {
-        "answer_ready": PushCopy("Yanıtınız hazır", "{detail}", "Okumak için Recall’u açın."),
+        "answer_ready": PushCopy("Yanıtınız hazır", "{detail}", "Okumak için Raylem’i açın."),
         "pick_up": PushCopy(
             "Kaldığınız yerden devam edin", "{detail}", "Son sohbetiniz sizi bekliyor."
         ),
@@ -112,7 +112,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
         ),
     },
     "hi": {
-        "answer_ready": PushCopy("आपका जवाब तैयार है", "{detail}", "पढ़ने के लिए Recall खोलें।"),
+        "answer_ready": PushCopy("आपका जवाब तैयार है", "{detail}", "पढ़ने के लिए Raylem खोलें।"),
         "pick_up": PushCopy(
             "जहाँ छोड़ा था, वहीं से शुरू करें", "{detail}", "आपकी पिछली चैट आपकी राह देख रही है।"
         ),
@@ -122,7 +122,7 @@ _COPY: dict[str, dict[EngagementKind, PushCopy]] = {
         "lesson": PushCopy("सीखते रहें", "{detail} का पाठ {lesson} शुरू करें?", "अगला पाठ शुरू करें?"),
     },
     "am": {
-        "answer_ready": PushCopy("መልስዎ ዝግጁ ነው", "{detail}", "ለማንበብ Recallን ይክፈቱ።"),
+        "answer_ready": PushCopy("መልስዎ ዝግጁ ነው", "{detail}", "ለማንበብ Raylemን ይክፈቱ።"),
         "pick_up": PushCopy("ካቆሙበት ይቀጥሉ", "{detail}", "የመጨረሻው ውይይትዎ ይጠብቅዎታል።"),
         "follow_up": PushCopy("ተጨማሪ ማወቅ ይፈልጋሉ?", "{detail}", "በመጨረሻው ውይይትዎ ውስጥ ሌላ ጥያቄ ይጠብቅዎታል።"),
         "lesson": PushCopy(

@@ -9,10 +9,10 @@ import html
 import re
 
 # Shown at the top of the privacy policy and terms. Change it with any edit to their text.
-LEGAL_EFFECTIVE_DATE = "December 5, 2026"
+LEGAL_EFFECTIVE_DATE = "December 6, 2026"
 
 # Without SUPPORT_EMAIL (local dev) the pages still render; production boot refuses it.
-_NO_EMAIL_CONTACT = "use the support link on Recall's app-store listing"
+_NO_EMAIL_CONTACT = "use the support link on Raylem's app-store listing"
 # Dot-separated domain labels, none empty: one way to read each address. Anchored, though
 # it is only ever fullmatched, so CodeQL's ReDoS check does not try it from every character.
 _PLAIN_EMAIL = re.compile(r"\A[^@\s()<>\[\]]+@[^@\s()<>\[\].]+(?:\.[^@\s()<>\[\].]+)+\Z")

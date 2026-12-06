@@ -434,7 +434,7 @@ def test_title_reads_a_scans_confirmed_reading_as_the_problem():
 @pytest.mark.parametrize(
     "note",
     [
-        "[File attached: application/zip. Recall can't read this file type yet — tell the "
+        "[File attached: application/zip. Raylem can't read this file type yet — tell the "
         "user to try a PDF, Word (.docx), or plain text file instead.]",
         "[File note: only the first 30 pages were read; later pages may be missing.]",
     ],

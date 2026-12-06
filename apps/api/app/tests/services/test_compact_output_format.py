@@ -573,6 +573,9 @@ def test_compact_quote_turn_uses_blockquote_not_plain_prose():
     [
         ("What can you help me with? Give a few concrete examples.", True),
         ("What can you do?", True),
+        # The app's name around the ask is filler, as "hey" is.
+        ("what can you do raylem", True),
+        ("Hey Raylem, what can you do?", True),
         ("How can you help me?", True),
         ("¿En qué puedes ayudarme? Dame algunos ejemplos concretos.", True),
         ("En quoi peux-tu m'aider ? Donne quelques exemples concrets.", True),

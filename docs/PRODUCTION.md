@@ -1,4 +1,4 @@
-# Recall — Production Provisioning Checklist
+# Raylem — Production Provisioning Checklist
 
 Step-by-step guide to provision production infrastructure. Pair with [`README.md`](../README.md) §Production deployment and run [`scripts/verify-production.sh`](../scripts/verify-production.sh) after each stage.
 
@@ -422,7 +422,7 @@ the app shows the store's localized price from the RevenueCat offering.
 
 ### What to create (owner)
 
-1. **App Store Connect** — one subscription group (e.g. "Recall") holding two
+1. **App Store Connect** — one subscription group (e.g. "Raylem") holding two
    auto-renewable subscriptions to Pro: a monthly one (e.g. `recall_pro_monthly`)
    and a yearly one (e.g. `recall_pro_yearly`), at the same level, so a switch
    between them is a crossgrade. If a Pro product already exists, keep it as the
@@ -636,7 +636,7 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 - **Export compliance:** `ios.config.usesNonExemptEncryption: false` (HTTPS
   only), so App Store Connect does not ask on every build.
 - **Privacy manifest:** `ios.privacyManifests` in `app.json`, which `expo prebuild`
-  writes to `ios/Recall/PrivacyInfo.xcprivacy`. It lists the data the app
+  writes to `ios/Raylem/PrivacyInfo.xcprivacy`. It lists the data the app
   collects (the [App Privacy answers](#app-privacy-answers-draft) below) with
   `NSPrivacyTracking: false`, and the one required-reason API the app's own code
   reaches: file timestamps, `C617.1`, for the modification times and sizes of its
@@ -687,7 +687,7 @@ fingerprint, so it needs a new store build ([Over-the-air updates](#over-the-air
 
 #### Age rating: 13+ (owner)
 
-Recall is for people 13 and older: the Terms say so (`content/terms.py`, "You must be at least
+Raylem is for people 13 and older: the Terms say so (`content/terms.py`, "You must be at least
 13 years old"; under the age of majority, with a parent's or guardian's permission), and the
 privacy policy says it is not meant for children under 13. The store listings are framed for
 13+ to match: no "for kids" wording, no Kids category, no Designed for Families. Answers to
@@ -722,7 +722,7 @@ below 13+). **Age Ratings Override**: none.
   USK 12; the IARC certificate replaces it if it differs.
 - **Target audience and content:** age groups **13–15, 16–17 and 18 and over** only, never
   under 13, so the app is outside the Families policy. "Appeal to children": No.
-- **AI-generated content:** Recall generates text and images with AI. Play's policy asks for
+- **AI-generated content:** Raylem generates text and images with AI. Play's policy asks for
   an in-app way to report offensive output: the thumbs-down on every reply ("Bad response")
   is that report.
 - **News app:** No. **Government app:** No. **Health app:** No.
@@ -742,7 +742,7 @@ every row, and the manifest says `NSPrivacyTracking: false`.
 | Location → Precise Location | Yes | No | App Functionality | A nearby or "where am I" message carries the phone's coordinates; when the phone finds no place name, the label sent is the coordinates to four decimals, which reaches the model and the web search |
 | Location → Coarse Location | Yes | No | App Functionality | The city, region and country saved while Use my location is on |
 | User Content → Photos or Videos | Yes | No | App Functionality | Attached photos, maths scans, the profile photo |
-| User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk (sent to OpenAI; Recall keeps the text, not the audio) |
+| User Content → Audio Data | Yes | No | App Functionality | Voice input and Live Talk (sent to OpenAI; Raylem keeps the text, not the audio) |
 | User Content → Other User Content | Yes | No | App Functionality, Product Personalization | Messages, chats, memory, to-dos, attached files, custom instructions, thumbs-up/down feedback |
 | Identifiers → User ID | Yes | No | App Functionality, Analytics | The account id, also RevenueCat's app user id; product events are stored under it |
 | Identifiers → Device ID | Yes | No | App Functionality, Analytics | This install's id (`lib/installationId.ts`), sent with the push token and product events; the push token |
@@ -779,7 +779,7 @@ whenever either changes.
   app (Settings → Data controls → Delete your account) and on the web
   (`https://<api-host>/legal/delete-account`).
 - **Shared:** No for every row. Each outside service that receives data processes it for
-  Recall (OpenRouter and the model hosts it routes to, with `data_collection: "deny"`;
+  Raylem (OpenRouter and the model hosts it routes to, with `data_collection: "deny"`;
   OpenAI; Mathpix; Tavily; R2, Neon, Upstash, Fly, Sentry, Resend, RevenueCat, Expo), which
   Play does not count as sharing. Two transfers are the user's own action, also not sharing:
   a search the user's question needs, which falls back to DuckDuckGo when Tavily fails, and
@@ -880,7 +880,7 @@ background, and runs the new code from the next launch.
 - [ ] OAuth consent screen published (sign-in scopes only: openid, email, profile)
 - [ ] Client IDs match the mobile bundle IDs and `GOOGLE_CLIENT_ID`
 - [ ] **Android: one Android OAuth client per signing certificate**, all with
-      package `com.recall.app` (the app signs in with the web client ID; these
+      package `com.raylem.app` (the app signs in with the web client ID; these
       clients only vouch for the certificate). Google is the only sign-in on
       Android, so a missing one fails every sign-in with `DEVELOPER_ERROR`:
   - **Play app signing key**: Play Console → Test and release → App integrity
@@ -909,7 +909,7 @@ background, and runs the new code from the next launch.
 - [ ] `EXPO_PUBLIC_SHARE_URL` (EAS environment variable) set to the app's get link on our own
       domain (for example `https://recall.com/get`), and that path redirecting an iPhone to the
       App Store listing and anything else to Google Play. Every shared chat and PDF ends with
-      "Shared from Recall …" and this link, with `?ref=share` added so installs from shares can
+      "Shared from Raylem …" and this link, with `?ref=share` added so installs from shares can
       be counted; a build without it names the app with no link
 - [ ] Privacy policy + terms URLs for both stores: `https://<api-host>/legal/privacy` and
       `https://<api-host>/legal/terms`
@@ -935,7 +935,7 @@ background, and runs the new code from the next launch.
 ### Shared links (`modules/sharing/`)
 
 Share in a chat's menu makes `https://<share host>/s/<id>`: a web page anyone holding it can
-read, which opens in Recall instead when the app is installed. The API serves everything the
+read, which opens in Raylem instead when the app is installed. The API serves everything the
 host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
 `/.well-known/assetlinks.json`); the host only has to reach it.
 
@@ -946,16 +946,16 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       trailing slash). Empty, a link names the API as the request reached it: fine locally,
       wrong behind a proxy.
 - [ ] `SHARE_APP_STORE_URL` and `SHARE_PLAY_STORE_URL` (Fly secrets) set to the store listings:
-      the page's **Get Recall** goes to the App Store on an iPhone or iPad, Google Play
+      the page's **Get Raylem** goes to the App Store on an iPhone or iPad, Google Play
       elsewhere, with `?ref=share_page` added. Neither set: the page has no button.
 - [ ] `APPLE_TEAM_ID` (Fly secret, Apple Developer → Membership; the same one Sign in with Apple's
       revoke uses, §4) and, if the bundle id is not
-      `com.recall.app`, `IOS_BUNDLE_ID`: the association file is served only with a team id.
+      `com.raylem.app`, `IOS_BUNDLE_ID`: the association file is served only with a team id.
       Check `https://<share host>/.well-known/apple-app-site-association` answers JSON with
-      `<TEAM>.com.recall.app` and `/s/*`.
+      `<TEAM>.com.raylem.app` and `/s/*`.
 - [ ] `ANDROID_CERT_SHA256` (Fly secret): the SHA-256 fingerprint of the **app signing key**
       from Play Console → Setup → App signing (and the upload key's, comma-separated, to test
-      a sideloaded build), and `ANDROID_PACKAGE` if not `com.recall.app`. Check
+      a sideloaded build), and `ANDROID_PACKAGE` if not `com.raylem.app`. Check
       `https://<share host>/.well-known/assetlinks.json`, then Play Console → Deep links
       shows the host verified.
 - [ ] `EXPO_PUBLIC_SHARE_HOST` (EAS environment variable) set to the bare host (`recall.com`):
@@ -964,7 +964,7 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       Apple: the App ID needs the Associated Domains capability (EAS turns it on when it
       syncs capabilities).
 - [ ] Open a link on a phone with the app (opens the read-only chat) and without it (the
-      page, with Get Recall), and paste one in Messages and WhatsApp (the preview card).
+      page, with Get Raylem), and paste one in Messages and WhatsApp (the preview card).
 - [ ] `SHARE_LINKS_ENABLED=false` is the kill switch: every sharing route answers 404 and
       existing links show the "not available" page.
 
@@ -1167,7 +1167,7 @@ these Sentry events to the owner's phone (an alert rule on the message prefix
 Once the day's total reaches a plan's cap, until 00:00 UTC, for that plan's users:
 
 - a new chat message or regenerate is refused before any model call. Both
-  transports send `{"type": "error", "code": "spend_cap", "message": "Recall is at
+  transports send `{"type": "error", "code": "spend_cap", "message": "Raylem is at
   capacity for today, so new messages are paused. Try again after midnight
   UTC."}`. It has no `quota_exceeded` code, so the phone shows that text and
   not its upgrade prompt (the user's own allowance is not used up);
