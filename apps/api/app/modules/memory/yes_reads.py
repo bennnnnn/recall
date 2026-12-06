@@ -119,13 +119,18 @@ def restates_forgotten_rules(forgotten: Sequence[str]) -> str:
     )
 
 
-def _agreed(count: int, reads: Sequence[_Answers | None]) -> list[bool]:
-    """For each of ``count`` items, whether every read said yes."""
+def _agreed(count: int, reads: Sequence[_Answers | None]) -> list[bool | None]:
+    """For each of ``count`` items, what every read said: True all yes, False all no, None
+    when one disagreed, left it out, or failed."""
     present = every_read(reads)
     if present is None:
-        return [False] * count
+        return [None] * count
     answers = [{answer.item: answer.yes for answer in read.items} for read in present]
-    return [all(said.get(index, False) for said in answers) for index in range(1, count + 1)]
+    found: list[bool | None] = []
+    for index in range(1, count + 1):
+        said = {answer.get(index) for answer in answers}
+        found.append(said.pop() if len(said) == 1 and None not in said else None)
+    return found
 
 
 async def _read[S: BaseModel](
@@ -146,41 +151,84 @@ async def _read[S: BaseModel](
         return None
 
 
-async def both_say_yes(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool]:
-    """For each text, whether both reads said yes; all no with nothing to read or offline."""
+async def both_answer(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool | None]:
+    """For each text, True when both reads said yes, False when both said no, None when
+    they disagreed or a read failed; all None with nothing to read or offline."""
     if not texts or mock_llm.should_mock_llm(settings):
-        return [False] * len(texts)
-    return await read_twice(texts, partial(_read, settings, rules, _Answers), _agreed)
+        return [None] * len(texts)
+    folded = [" ".join(text.split()) for text in texts]
+    return await read_twice(folded, partial(_read, settings, rules, _Answers), _agreed)
+
+
+async def both_say_yes(settings: Settings, rules: str, texts: Sequence[str]) -> list[bool]:
+    """For each text, whether both reads said yes (each text read on one line: a pasted
+    "2. …" would shift the numbering)."""
+    return [answer is True for answer in await both_answer(settings, rules, texts)]
+
+
+class _Note(BaseModel):
+    item: int
+    forgets: str = ""
+
+
+class _Notes(BaseModel):
+    items: list[_Note] = Field(default_factory=list)
+
+
+# Each forget line, in a few words: what it asks to forget, and nothing else it says.
+FORGET_NOTE_RULES = (
+    "Each numbered item is a line in which the user asked the assistant to forget or stop "
+    "mentioning something. A line may also ask a question, ask for something or ask to keep "
+    "something: leave those out. For each, write in a few words only the thing about the "
+    "user it asks to forget or stop mentioning.\n"
+    'Return ONLY JSON (no markdown): {"items": [{"item": 1, "forgets": "…"}]} .'
+)
+
+
+async def forget_notes(settings: Settings, forgotten: Sequence[str]) -> list[str] | None:
+    """What each forget line asks to forget, in a few words; None when the read fails or
+    leaves a line out. The retire read matches facts to these, never to the lines: a line
+    that also asks to keep something ("… y recuerda lo del piso") otherwise matched the
+    thing it kept (replays of #2876)."""
+    if not forgotten or mock_llm.should_mock_llm(settings):
+        return None
+    read = await _read(
+        settings, FORGET_NOTE_RULES, _Notes, [" ".join(line.split()) for line in forgotten]
+    )
+    notes = {note.item: note.forgets.strip() for note in read.items} if read else {}
+    found = [notes.get(index, "") for index in range(1, len(forgotten) + 1)]
+    return found if all(found) else None
 
 
 class _Pick(BaseModel):
     item: int
-    # The forget line's letter ("A"), or "none"; the subject is the read's own note first.
-    line: str = ""
+    # The letters ("A") of every forgotten thing on the fact's subject; the subject is the
+    # read's own note first.
+    lines: list[str] = Field(default_factory=list)
 
 
 class _Picks(BaseModel):
     items: list[_Pick] = Field(default_factory=list)
 
 
-def retires_forget_rules(forgotten: Sequence[str]) -> str:
-    """The rules for ``retires_forget``, with the user's forget lines lettered (numbers
-    beside the numbered items read as item numbers, and named the wrong line)."""
-    said = "\n".join(f'{_letter(index)}: "{line}"' for index, line in enumerate(forgotten))
+def retires_forget_rules(notes: Sequence[str]) -> str:
+    """The rules for ``retired_forgets``, with what each forget line asks to forget
+    lettered (numbers beside the numbered items read as item numbers)."""
+    said = "\n".join(f"{_letter(index)}: {note}" for index, note in enumerate(notes))
     return (
-        "Earlier the user asked the assistant to forget or stop mentioning something, in these "
-        f"lines (their own words):\n{said}\n"
-        "Each numbered item is a fact the user has now told again, and their message. For each, "
-        "first write the fact's subject in a few words (their job, their pet, their exam), "
-        "then give the letter of the line above that asked to forget or stop mentioning that "
-        'same subject, or "none". A fact that only says they want something left out or not '
-        'mentioned is "none".\n'
+        "The user asked the assistant to forget or stop mentioning these things about "
+        f"them:\n{said}\n"
+        "Each numbered item is a fact the user has just told in a new message. For each, "
+        "write the fact's subject in a few words, then list the letters "
+        "above that name that same subject, or an empty list. A fact that only says they "
+        "want something left out or not mentioned gets an empty list.\n"
         'Return ONLY JSON (no markdown): {"items": [{"item": 1, "subject": "…", '
-        '"line": "A|B|none"}]} .'
+        '"lines": ["A"]}]} .'
     )
 
 
 def _letter(index: int) -> str:
+    """The line's letter (the store keeps 20 lines: A to T)."""
     return chr(ord("A") + index)
 
 
@@ -190,21 +238,26 @@ def _line_number(letter: str) -> int:
     return ord(letter) - ord("A") + 1 if len(letter) == 1 and "A" <= letter <= "Z" else 0
 
 
-def _same_line(count: int, reads: Sequence[_Picks | None]) -> list[int]:
-    """For each item, the line every read named; 0 when one named another or none."""
+def _same_lines(count: int, reads: Sequence[_Picks | None]) -> list[frozenset[int]]:
+    """For each item, the lines every read named; none when a read failed."""
     present = every_read(reads)
     if present is None:
-        return [0] * count
-    answers = [{pick.item: _line_number(pick.line) for pick in read.items} for read in present]
-    found = []
-    for index in range(1, count + 1):
-        lines = {said.get(index, 0) for said in answers}
-        found.append(lines.pop() if len(lines) == 1 else 0)
-    return found
+        return [frozenset()] * count
+    answers = [
+        {pick.item: {_line_number(line) for line in pick.lines} - {0} for pick in read.items}
+        for read in present
+    ]
+    return [
+        frozenset(set.intersection(*(said.get(index, set()) for said in answers)))
+        for index in range(1, count + 1)
+    ]
 
 
-async def both_name_line(settings: Settings, rules: str, texts: Sequence[str]) -> list[int]:
-    """For each text, the line number both reads named; 0 for none, offline, or none read."""
+async def both_name_lines(
+    settings: Settings, rules: str, texts: Sequence[str]
+) -> list[frozenset[int]]:
+    """For each text, the line numbers both reads named; none offline or with none read."""
     if not texts or mock_llm.should_mock_llm(settings):
-        return [0] * len(texts)
-    return await read_twice(texts, partial(_read, settings, rules, _Picks), _same_line)
+        return [frozenset()] * len(texts)
+    folded = [" ".join(text.split()) for text in texts]
+    return await read_twice(folded, partial(_read, settings, rules, _Picks), _same_lines)

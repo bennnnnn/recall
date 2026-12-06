@@ -315,6 +315,14 @@ _STOP_ANYWHERE = re.compile(
 )
 
 
+def stops_mentioning_anywhere(text: str) -> bool:
+    """An ongoing "stop mentioning" anywhere in the line and no forget word: "damn ok. can u
+    stop mentioning my typos tho" asks what "stop mentioning my typos" asks (review of
+    #2876)."""
+    lowered = _fold_quotes(text)
+    return _asks_to_stop_anywhere(lowered) and not _REMOVAL_WORDS.search(lowered)
+
+
 def _asks_to_stop_anywhere(lowered: str) -> bool:
     """An ongoing "stop mentioning" anywhere in a line that asks for nothing written: "Draft
     a reply to my landlord. Never mention my kids." shapes the draft (review of #2876)."""

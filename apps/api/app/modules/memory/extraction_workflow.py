@@ -35,6 +35,7 @@ from app.modules.memory.locks import (
 )
 from app.modules.memory.pass_reads import (
     ForgetChanges,
+    Restated,
     forget_changes,
     settled_ops,
     without_restated,
@@ -296,9 +297,12 @@ async def _locked_pass(
     )
     if not finished or screened_writes is None:
         return "skipped_lock"
-    writes, screened = screened_writes
+    restated, screened = screened_writes
+    writes = restated.kept
     skipped += screened
-    changes = None if from_history else await _forget_changes(settings, user_id, ops, writes, read)
+    changes = (
+        None if from_history else await _forget_changes(settings, user_id, ops, restated.news, read)
+    )
     if writes:
         await apply_memory_facts(
             settings,
@@ -327,7 +331,7 @@ async def _forget_changes(
     settings: Settings,
     user_id: UUID,
     ops: list[MemoryFactOp],
-    writes: list[MemoryFactWrite],
+    news: list[MemoryFactWrite],
     read: _PassInput,
 ) -> ForgetChanges | None:
     """A forget the rules did not read, that the model's delete did, holds from now on;
@@ -336,7 +340,7 @@ async def _forget_changes(
     _, changes = await unless_user_waits(
         user_id,
         forget_changes(
-            settings, ops, writes, forgotten=read.snapshot.forgotten, sources=read.read.sources
+            settings, ops, news, forgotten=read.snapshot.forgotten, sources=read.read.sources
         ),
         after_seconds=settings.memory_pass_yield_seconds,
     )
@@ -353,16 +357,16 @@ async def _hold_forgets(user_id: UUID, changes: ForgetChanges) -> None:
 
 async def _screened(
     settings: Settings, writes: list[MemoryFactWrite], read: _PassInput
-) -> tuple[list[MemoryFactWrite], int]:
+) -> tuple[Restated, int]:
     """The writes each fact's own sentence keeps (``lasting_facts``), without a passing
     restatement of what the user asked to forget (``pass_reads``); how many went."""
     kept, screened = await screen_writes(
         settings, writes, include_sensitive=read.snapshot.include_sensitive
     )
-    kept, restated = await without_restated(
+    restated = await without_restated(
         settings, kept, forgotten=read.snapshot.forgotten, sources=read.read.sources
     )
-    return kept, screened + restated
+    return restated, screened + restated.gone
 
 
 def _small_talk(lines: str, asks: Asks) -> bool:

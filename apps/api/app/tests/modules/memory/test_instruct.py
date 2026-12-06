@@ -264,7 +264,13 @@ async def test_a_forget_typed_on_the_memory_page_holds_like_a_chat_forget():
         ops=[MemoryFactOp(op="add", type="fact", text="User likes coffee", confidence=1.0)],
         reply="Saved.",
     )
-    for result, line, noted in ((delete, "forget the tea", True), (add, "I like coffee", False)):
+    # A cleanup that deletes ("merge my two tea facts") forgets nothing (review of #2876).
+    cases = (
+        (delete, "forget the tea", True),
+        (delete, "merge my two tea facts", False),
+        (add, "I like coffee", False),
+    )
+    for result, line, noted in cases:
         note = AsyncMock()
         with _patches(result=result), patch.object(instruct_service, "note_forget_ask", note):
             await instruct_service.apply_memory_instruction(

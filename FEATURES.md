@@ -908,7 +908,13 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   using), and nothing new is saved from the line. Only the user's own thing, said to last,
   counts: "stop mentioning sources in your answers" asks for a style, and "Draft a reply to my
   landlord. Never mention my kids." shapes the draft; one that names nothing saved only leaves
-  the thing out of the replies and cuts no earlier line off (review, #2866). "Forget
+  the thing out of the replies and cuts no earlier line off (review, #2866). A forget holds:
+  the line is kept (Redis, the newest 20, 400 days; `modules/memory/forget_asks.py`, a private
+  matter's line never shown to a reply), so a later memory pass does not learn the thing back
+  from a passing mention (two reads call it a restatement; one the user states as news, or
+  asks to keep, is saved and ends the hold), and a past-chat block tells the reply to leave it
+  out. A deleted fact's past-chat snippets go, and so do the replies that name it by two of
+  its whole names (`modules/memory/erase.py`). "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
   pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the

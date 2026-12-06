@@ -42,7 +42,11 @@ from app.modules.memory import llm as memory_llm
 from app.modules.memory import locks
 from app.modules.memory import repository as memories_repo
 from app.modules.memory.apply import apply_memory_facts
-from app.modules.memory.commands import MemoryCommand, asks_only_to_stop_mentioning
+from app.modules.memory.commands import (
+    MemoryCommand,
+    asks_only_to_stop_mentioning,
+    stops_mentioning_anywhere,
+)
 from app.modules.memory.fact_quality import memory_command
 from app.modules.memory.facts import without_unasked_private
 from app.modules.memory.forget_asks import note_forget_ask
@@ -102,7 +106,9 @@ async def apply_chat_command(
         return None
     cutoff = said_at - _BEFORE_LINE if said_at is not None else None
     asked: Literal["forget", "stop_mentioning"] = (
-        "stop_mentioning" if asks_only_to_stop_mentioning(line) else "forget"
+        "stop_mentioning"
+        if asks_only_to_stop_mentioning(line) or stops_mentioning_anywhere(line)
+        else "forget"
     )
     try:
         done = await _remove(

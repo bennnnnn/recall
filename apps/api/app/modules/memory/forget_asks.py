@@ -18,6 +18,8 @@ from __future__ import annotations
 import logging
 from uuid import UUID
 
+from app.modules.memory.text import classify_memory_sensitivity, is_sensitive_memory_text
+
 logger = logging.getLogger(__name__)
 
 _KEY = "recall:memory:forget_asks:{}"
@@ -86,12 +88,19 @@ HELD_BACK = (
 )
 
 
+def _private(line: str) -> bool:
+    """Whether the line names a private matter, by the store's own checks."""
+    return classify_memory_sensitivity(line) != "normal" or is_sensitive_memory_text(line)
+
+
 async def holding_back(user_id: UUID, block: str) -> str:
     """A past-chat block with the user's forget lines after it, so the reply leaves out what
     a snippet said before the forget; the block as it is with none (or none to read)."""
     if not block:
         return block
-    asks = await forget_asks(user_id)
+    # A line about a private matter ("forget that I have herpes") is not shown to a reply
+    # about anything else: its snippets were purged with the fact (review of #2876).
+    asks = [line for line in await forget_asks(user_id) if not _private(line)]
     if not asks:
         return block
     said = "\n".join(f"- {line}" for line in asks)

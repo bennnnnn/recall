@@ -207,7 +207,7 @@ async def test_a_pass_runs_its_reads_and_holds_its_forgets():
     """The pass gives the model the user's forget lines, settles its ops, drops a passing
     restatement, and starts and ends the holds its reads found (``pass_reads``)."""
     from app.modules.memory.extraction_workflow import extract_and_store_memories
-    from app.modules.memory.pass_reads import ForgetChanges
+    from app.modules.memory.pass_reads import ForgetChanges, Restated
     from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
 
     held = ("deja de mencionar mi trabajo",)
@@ -223,7 +223,8 @@ async def test_a_pass_runs_its_reads_and_holds_its_forgets():
 
     async def restated(_settings, writes, **kwargs):
         assert kwargs["forgotten"] == held
-        return [w for w in writes if "night" not in w.text], 1
+        kept = [w for w in writes if "night" not in w.text]
+        return Restated(kept=kept, gone=1, news=kept)
 
     revise = AsyncMock(return_value=extraction)
     apply = AsyncMock()
@@ -263,7 +264,7 @@ async def test_a_pass_runs_its_reads_and_holds_its_forgets():
         patch(f"{workflow}.memory_llm.revise_memory_facts", revise),
         patch(f"{workflow}.settled_ops", AsyncMock(side_effect=settled)) as settle,
         patch(f"{workflow}.without_restated", AsyncMock(side_effect=restated)),
-        patch(f"{workflow}.forget_changes", AsyncMock(return_value=changes)),
+        patch(f"{workflow}.forget_changes", AsyncMock(return_value=changes)) as reads,
         patch(f"{workflow}.note_forget_ask", note),
         patch(f"{workflow}.retire_forget_ask", retire),
         patch(f"{workflow}.apply_memory_facts", apply),
@@ -277,6 +278,8 @@ async def test_a_pass_runs_its_reads_and_holds_its_forgets():
     assert revise.await_args.kwargs["forgotten"] == held
     settle.assert_awaited_once()
     assert [w.text for w in apply.await_args.kwargs["writes"]] == ["User has an exam"]
+    # Only the news may end a hold.
+    assert [w.text for w in reads.await_args.args[2]] == ["User has an exam"]
     assert note.await_args.args[1] == "olvida lo del banco"
     assert retire.await_args.args[1] == held[0]
 

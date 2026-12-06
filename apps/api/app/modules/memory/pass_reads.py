@@ -9,14 +9,15 @@ forget when it asks for one.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from app.core.aio import gather_or_cancel
 from app.core.config import Settings
+from app.modules.memory.commands import is_explicit_memory_command
 from app.modules.memory.facts import should_skip_sensitive_persist
 from app.modules.memory.grounding import SourceLine, quoted_line
-from app.modules.memory.ops import EXPLICIT_IMPORTANCE, normalize_memory_text
+from app.modules.memory.ops import normalize_memory_text
 from app.modules.memory.pass_writes import forget_lines
 from app.modules.memory.schemas import MemoryFactOp
 from app.modules.memory.writes_repository import MemoryFactWrite
@@ -25,8 +26,10 @@ from app.modules.memory.yes_reads import (
     ASKS_TO_KEEP,
     PLANS_NOT_MONEY,
     STRAY_DELETE,
-    both_name_line,
+    both_answer,
+    both_name_lines,
     both_say_yes,
+    forget_notes,
     restates_forgotten_rules,
     retires_forget_rules,
 )
@@ -111,27 +114,51 @@ def _item(write: MemoryFactWrite, sources: Sequence[SourceLine]) -> str:
     return f"fact: {write.text} | message: {_source_text(write, sources)}"
 
 
+@dataclass(frozen=True)
+class Restated:
+    """The writes a pass keeps, how many went as a passing restatement of a forget, and
+    the kept ones that tell something again as news (both reads said so, or their own
+    line asks to keep it): only those may end a forget's hold (``retired_forgets``)."""
+
+    kept: list[MemoryFactWrite]
+    gone: int = 0
+    news: list[MemoryFactWrite] = field(default_factory=list)
+
+
 async def without_restated(
     settings: Settings,
     writes: list[MemoryFactWrite],
     *,
     forgotten: Sequence[str],
     sources: Sequence[SourceLine],
-) -> tuple[list[MemoryFactWrite], int]:
+) -> Restated:
     """The writes without a new fact both reads call a passing restatement of something the
-    user asked to forget. What the user asked to keep ("remember …") is news and stays."""
+    user asked to forget. A fact whose own line asks to keep it ("remember …") is news and
+    is not read: another line's "remember" in the same pass exempts nothing (review of
+    #2876)."""
     if not forgotten:
-        return writes, 0
+        return Restated(kept=writes)
+    asked = {
+        index
+        for index, write in enumerate(writes)
+        if write.op in _TEXT_OPS
+        and write.text
+        and is_explicit_memory_command(_source_text(write, sources))
+    }
     read = [
         index
         for index, write in enumerate(writes)
-        if write.op in _TEXT_OPS and write.text and write.importance < EXPLICIT_IMPORTANCE
+        if write.op in _TEXT_OPS and write.text and index not in asked
     ]
     items = [_item(writes[index], sources) for index in read]
-    restated = await both_say_yes(settings, restates_forgotten_rules(forgotten), items)
-    gone = {index for index, yes in zip(read, restated, strict=True) if yes}
-    kept = [write for index, write in enumerate(writes) if index not in gone]
-    return kept, len(gone)
+    answers = await both_answer(settings, restates_forgotten_rules(forgotten), items)
+    gone = {index for index, answer in zip(read, answers, strict=True) if answer is True}
+    news = asked | {index for index, answer in zip(read, answers, strict=True) if answer is False}
+    return Restated(
+        kept=[write for index, write in enumerate(writes) if index not in gone],
+        gone=len(gone),
+        news=[write for index, write in enumerate(writes) if index in news],
+    )
 
 
 async def asked_forgets(
@@ -151,20 +178,30 @@ async def retired_forgets(
     forgotten: Sequence[str],
     sources: Sequence[SourceLine],
 ) -> list[str]:
-    """The forget lines a kept write tells again as news, by both reads: their hold ends."""
+    """The forget lines a write told again as news names, by both reads: their hold ends.
+    ``writes`` are the news ``without_restated`` found, never a write a read was unsure of:
+    a restatement one read missed must not end the hold (review of #2876)."""
     said = {" ".join(line.split()) for line in forgotten}
-    # A fact read from a forget line itself ("does not want their job mentioned") is the
-    # forget, never news about its subject.
-    texts = [
-        write
-        for write in writes
-        if write.op in _TEXT_OPS and write.text and _source_text(write, sources) not in said
-    ]
+    # A pass that reads a forget line itself ("stop mentioning my job, and remember the
+    # flat") ends no hold: its facts are read beside the forget, never news against it
+    # (replays of #2876: a flat goal, or "the bot uses JavaScript", ended the job's hold).
+    if any(" ".join(line.text.split()) in said for line in sources):
+        return []
+    texts = [write for write in writes if write.op in _TEXT_OPS and write.text]
     if not forgotten or not texts:
         return []
-    items = [_item(write, sources) for write in texts]
-    named = await both_name_line(settings, retires_forget_rules(forgotten), items)
-    return list(dict.fromkeys(forgotten[n - 1] for n in named if 0 < n <= len(forgotten)))
+    # The fact alone: its message may mention the forgotten thing in passing ("finals in 2
+    # weeks and i work every weekend"), and the fact, not the message, is the news.
+    items = [write.text or "" for write in texts]
+    notes = await forget_notes(settings, forgotten)
+    if notes is None:
+        return []
+    named = await both_name_lines(settings, retires_forget_rules(notes), items)
+    return list(
+        dict.fromkeys(
+            forgotten[n - 1] for lines in named for n in sorted(lines) if 0 < n <= len(forgotten)
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -178,14 +215,16 @@ class ForgetChanges:
 async def forget_changes(
     settings: Settings,
     ops: Sequence[MemoryFactOp],
-    writes: Sequence[MemoryFactWrite],
+    news: Sequence[MemoryFactWrite],
     *,
     forgotten: Sequence[str],
     sources: Sequence[SourceLine],
 ) -> ForgetChanges:
-    """Both at once (``asked_forgets``, ``retired_forgets``)."""
-    noted, retired = await asyncio.gather(
+    """Both at once (``asked_forgets``, ``retired_forgets``). A pass that asks to forget
+    ends no hold: the line it notes is not yet among ``forgotten``, and a fact read
+    beside it ("deja de mencionar mi trabajo … y el piso") is no news against it."""
+    noted, retired = await gather_or_cancel(
         asked_forgets(settings, ops, sources),
-        retired_forgets(settings, writes, forgotten=forgotten, sources=sources),
+        retired_forgets(settings, news, forgotten=forgotten, sources=sources),
     )
-    return ForgetChanges(noted=noted, retired=retired)
+    return ForgetChanges(noted=noted, retired=[] if noted else retired)

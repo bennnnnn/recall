@@ -129,9 +129,17 @@ def test_a_forget_the_model_read_is_kept_as_the_users_line():
 def test_a_read_holds_only_when_both_reads_say_yes():
     both = yes_reads._Answers(items=[{"item": 1, "yes": "yes"}, {"item": 2, "yes": "yes"}])
     one = yes_reads._Answers(items=[{"item": 1, "yes": "yes"}, {"item": 2, "yes": "no"}])
-    assert yes_reads._agreed(2, [both, one]) == [True, False]
-    # A read that failed changes nothing.
-    assert yes_reads._agreed(2, [both, None]) == [False, False]
+    none = yes_reads._Answers(items=[{"item": 1, "yes": "no"}, {"item": 2, "yes": "no"}])
+    # Both yes, both no, or a disagreement (None): only a both-yes holds a label, and only
+    # a both-no is a plain no (a restatement read's "news", ``pass_reads``).
+    assert yes_reads._agreed(2, [both, one]) == [True, None]
+    assert yes_reads._agreed(2, [none, one]) == [None, False]
+    # A read that failed, or left an item out, says nothing.
+    assert yes_reads._agreed(2, [both, None]) == [None, None]
+    assert yes_reads._agreed(2, [both, yes_reads._Answers(items=[{"item": 1, "yes": "yes"}])]) == [
+        True,
+        None,
+    ]
 
 
 def _answers(*flags: bool):
@@ -180,8 +188,16 @@ async def test_a_private_fact_is_kept_when_its_line_asks_to_keep_it(monkeypatch)
 
 
 async def test_a_passing_restatement_of_a_forget_is_not_written(monkeypatch):
-    read, calls = _answers(True, False)
-    monkeypatch.setattr(pass_reads, "both_say_yes", read)
+    calls: list[str] = []
+
+    async def answer(_settings, rules, texts):
+        calls.append(rules)
+        # The night shift is a restatement; the exam both reads call news.
+        return [True if "night" in text else False for text in texts]
+
+    monkeypatch.setattr(pass_reads, "both_answer", answer)
+    remember = "remember I work at Sip & Grind"
+    line = "turnos de noche, examen"
     writes = [
         MemoryFactWrite(
             op="add",
@@ -193,26 +209,124 @@ async def test_a_passing_restatement_of_a_forget_is_not_written(monkeypatch):
         MemoryFactWrite(
             op="add", type="fact", text="User has an exam", confidence=1.0, source_quote="examen"
         ),
-        # What the user asked to keep is news, never read.
+        # Its own line asks to keep it: news, never read.
         MemoryFactWrite(
             op="add",
             type="fact",
             text="User works at Sip & Grind",
             confidence=1.0,
             importance=EXPLICIT_IMPORTANCE,
+            source_quote=remember,
+        ),
+        # Another line's "remember" in the same pass exempts nothing (review of #2876).
+        MemoryFactWrite(
+            op="add",
+            type="fact",
+            text="User works night shifts again",
+            confidence=1.0,
+            importance=EXPLICIT_IMPORTANCE,
+            source_quote="night shift again",
         ),
     ]
-    kept, gone = await pass_reads.without_restated(
-        object(), writes, forgotten=[_JOB], sources=[SourceLine(text="turnos de noche, examen")]
+    sources = [
+        SourceLine(text=line),
+        SourceLine(text=remember),
+        SourceLine(text="night shift again tomorrow"),
+    ]
+    restated = await pass_reads.without_restated(
+        object(), writes, forgotten=[_JOB], sources=sources
     )
-    assert [write.text for write in kept] == ["User has an exam", "User works at Sip & Grind"]
-    assert gone == 1
+    assert [write.text for write in restated.kept] == [
+        "User has an exam",
+        "User works at Sip & Grind",
+    ]
+    assert restated.gone == 2
+    assert [write.text for write in restated.news] == [
+        "User has an exam",
+        "User works at Sip & Grind",
+    ]
     assert _JOB in calls[0]
     # With nothing forgotten, nothing is read.
-    read, calls = _answers(True)
-    monkeypatch.setattr(pass_reads, "both_say_yes", read)
-    assert (await pass_reads.without_restated(object(), writes, forgotten=[], sources=[]))[1] == 0
-    assert calls == []
+    calls.clear()
+    nothing = await pass_reads.without_restated(object(), writes, forgotten=[], sources=[])
+    assert (nothing.gone, nothing.news, calls) == (0, [], [])
+
+
+async def test_a_hold_ends_only_on_news_naming_its_line(monkeypatch):
+    """A fact told again as news names its forget line by letter, both reads naming the
+    same line; a pass that reads a forget line itself ends no hold."""
+    forgotten = ["stop mentioning my job", "forget about my dog"]
+    seen: list[list[str]] = []
+
+    async def name(_settings, rules, texts):
+        seen.append(list(texts))
+        return [frozenset({2}) if "puppy" in text else frozenset() for text in texts]
+
+    async def notes(_settings, lines):
+        return ["their job", "their dog"] if lines == forgotten else None
+
+    monkeypatch.setattr(pass_reads, "both_name_lines", name)
+    monkeypatch.setattr(pass_reads, "forget_notes", notes)
+    news = [
+        MemoryFactWrite(
+            op="add",
+            type="fact",
+            text="User has a puppy named Max",
+            confidence=1.0,
+            source_quote="we got a puppy",
+        ),
+        MemoryFactWrite(
+            op="add",
+            type="fact",
+            text="User does not want their job mentioned",
+            confidence=1.0,
+            source_quote="stop mentioning my job",
+        ),
+    ]
+    puppy = [SourceLine(text="we got a puppy called Max")]
+    retired = await pass_reads.retired_forgets(object(), news, forgotten=forgotten, sources=puppy)
+    assert retired == ["forget about my dog"]
+    # The facts alone: a message may mention a forgotten thing in passing.
+    assert seen == [["User has a puppy named Max", "User does not want their job mentioned"]]
+    # A pass that reads a forget line itself ends no hold, whatever else it says.
+    seen.clear()
+    beside = [*puppy, SourceLine(text=forgotten[0])]
+    assert (
+        await pass_reads.retired_forgets(object(), news, forgotten=forgotten, sources=beside) == []
+    )
+    assert seen == []
+    # No note of what the lines forget (a failed read): no hold ends.
+    other = ["forget my car"]
+    assert await pass_reads.retired_forgets(object(), news, forgotten=other, sources=puppy) == []
+    assert seen == []
+
+
+def test_the_retire_read_matches_facts_to_what_each_line_forgets_not_its_other_words():
+    rules = yes_reads.retires_forget_rules(["their job", "their dog"])
+    assert "A: their job\nB: their dog" in rules
+
+
+def test_the_retire_read_names_lines_by_letter_and_both_must_agree():
+    assert [yes_reads._line_number(x) for x in ("A", "b", "none", "", "AB", "1")] == [
+        1,
+        2,
+        0,
+        0,
+        0,
+        0,
+    ]
+    a = yes_reads._Picks(items=[{"item": 1, "lines": ["A", "C"]}, {"item": 2, "lines": ["B"]}])
+    b = yes_reads._Picks(items=[{"item": 1, "lines": ["c", "a"]}, {"item": 2, "lines": []}])
+    c = yes_reads._Picks(items=[{"item": 1, "lines": ["A"]}])
+    # Only the lines both reads named; a read that failed names none.
+    assert yes_reads._same_lines(2, [a, b]) == [frozenset({1, 3}), frozenset()]
+    assert yes_reads._same_lines(2, [a, c]) == [frozenset({1}), frozenset()]
+    assert yes_reads._same_lines(2, [a, None]) == [frozenset(), frozenset()]
+
+
+def test_a_private_forget_line_is_never_shown_to_a_reply():
+    assert forget_asks._private("forget that I have depression")
+    assert not forget_asks._private("stop mentioning my job")
 
 
 async def test_a_delete_keeps_its_line_as_a_forget_only_when_it_asks_for_one(monkeypatch):

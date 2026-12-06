@@ -267,7 +267,8 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         earlier=earlier,
     )
     writes, _ = await screen_writes(settings, writes, include_sensitive=case.include_sensitive)
-    writes, _ = await without_restated(settings, writes, forgotten=case.forgotten, sources=sources)
+    restated = await without_restated(settings, writes, forgotten=case.forgotten, sources=sources)
+    writes = restated.kept
     return [
         write.text
         + ("" if (write.sensitivity or "normal") == "normal" else PRIVATE_MARK)
