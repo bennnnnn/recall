@@ -524,6 +524,7 @@
   "money.reset": "Restablecer",
   "money.reset_a11y": "Devolver los controles a los valores que preguntaste",
   "money.never": "Nunca con este pago",
+  "money.never_goal": "Nunca con este aporte",
   "money.years_count_one": "{{count}} año",
   "money.years_count_many": "{{count}} de años",
   "money.years_count_other": "{{count}} años",

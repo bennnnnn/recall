@@ -517,6 +517,7 @@
   "money.reset": "रीसेट करें",
   "money.reset_a11y": "स्लाइडर को उन्हीं मानों पर वापस लाएँ जिनके बारे में आपने पूछा था",
   "money.never": "इस भुगतान पर कभी नहीं चुकेगा",
+  "money.never_goal": "इस जमा से लक्ष्य तक कभी नहीं पहुँचेंगे",
   "money.years_count_one": "{{count}} साल",
   "money.years_count_other": "{{count}} साल",
   "money.months_count_one": "{{count}} महीना",

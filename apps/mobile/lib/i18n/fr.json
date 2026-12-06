@@ -524,6 +524,7 @@
   "money.reset": "Réinitialiser",
   "money.reset_a11y": "Remettre les curseurs aux valeurs demandées",
   "money.never": "Jamais à ce paiement",
+  "money.never_goal": "Jamais à ce versement",
   "money.years_count_one": "{{count}} an",
   "money.years_count_many": "{{count}} d'années",
   "money.years_count_other": "{{count}} ans",
