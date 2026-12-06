@@ -56,7 +56,53 @@ QUIZ_FORMAT_HINT = (
 )
 
 
-def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
+# A verdict on what the learner wrote, never on what they did not. The round-2 live chat
+# (2026-12-05): "Your squaring slipped too: 16.1² = 259.21, not the 12,700-ish" of a learner
+# whose squaring was right (kebede#9); "Your 6x cos x came from differentiating only the 3x²
+# and keeping sin x", which gives 6x sin x (kebede#137); "1.5 ft/s comes from dividing by the
+# ladder's length" (that is 1.8) and "you kept the sign straight" of a bare "b?" (jordan#71).
+THEIR_SLIPS_ONLY = (
+    "Name a mistake of theirs only by quoting the part of their own line that holds it, "
+    "checked as written (their `a/2*b` where the right working has `a/(2b)`). Never say how "
+    "they reached a result whose steps they did not write (a letter, a number or a final "
+    "answer alone): give the right working instead, and never praise a step they did not "
+    "write."
+)
+# The learner names an option by its letter, counting from A, or by its words: the card's
+# 0-based index is no name of it. "D obviously" was graded "Option 3, 5 m/s² … is right"
+# (kebede#36, 2026-12-05).
+NAMED_OPTION = (
+    "Name an option by its words, with its letter only when the message gave one (a lesson's "
+    "card shows no letters), never by the card's 0-based answer index."
+)
+
+
+# A key the app has not confirmed stands, and the verdict follows whether the answer is it;
+# working that reaches no option makes the card wrong, so a right 5.18 m/s² that is none of
+# the options is graded right (p-a#33, kept in review of #2877).
+KEY_STANDS = (
+    "The key is the answer the card was written with. An answer that is the keyed option is "
+    'right: open with "Correct!". One that is not is wrong: open with "Not quite", then '
+    "the one fix. Only your own working of the question, from its own numbers, overrides the "
+    "key: when it reaches another option, the key is wrong, said plainly, and the answer is "
+    "graded against that option; when it reaches none, the card is wrong, said plainly, and an "
+    "answer that means your value is right. Settle the verdict before your first word and give "
+    "it once, never one verdict and then the other."
+)
+
+
+# Beside KEY_STANDS when the app did work some card out and found its key wrong: its line is
+# the verdict, never the key it names wrong (review of #2877: "A ($7$) is wrong … The card's
+# key, A ($7$), is wrong" beside "the keyed option is right").
+APP_LINES_STAND = (
+    "A line that says the app worked its question out is the verdict on that card, whatever "
+    "the card was keyed to. For a card the app has not worked out:"
+)
+
+
+def quiz_verdict_note(
+    verdicts: Sequence[str], *, checked: bool = True, solved: bool = False
+) -> str:
     """Beside a message that answers the last reply's cards: the verdict on each.
 
     "1.2 times 10 to the 24?" answered a lesson's card on the molecules in 2 mol of water; the
@@ -67,28 +113,30 @@ def quiz_verdict_note(verdicts: Sequence[str], *, checked: bool = True) -> str:
     ``checked``: the app solved every card and its key is the app's. Otherwise a key is the
     card's claim: told "the right answer is 5.35 m/s²" of a card the app had not solved, a
     reply worked out the learner's right 5.18, then "I must follow this instruction", and
-    graded them wrong (STEM chat, p-a#33, 2026-12-03)."""
+    graded them wrong (STEM chat, p-a#33, 2026-12-03). Told only that "a card can be keyed
+    wrong", a reply graded "Not quite — … so option D is correct" of the learner's right D,
+    and "Correct … the card's key was wrong, not you … hold on … Your pick was wrong" of a
+    wrong one whose key was right (round-2 live chat, kebede#21, #95, #141, 2026-12-05): each
+    line now says whether the answer is the keyed option, and the key stands unless the
+    working reaches another. ``solved``: the app worked at least one card out, so its line
+    on that card stands over the card's key (``APP_LINES_STAND``)."""
     listed = "\n".join(f"- {verdict}" for verdict in verdicts)
     if not checked:
+        stands = f"{APP_LINES_STAND} {KEY_STANDS}" if solved else KEY_STANDS
         return (
             "This message answers the practice card in your last reply:\n"
             f"{listed}\n"
-            "A card can be keyed wrong. Work the question out from its own numbers, then judge "
-            "the answer, and any working the message shows, on its merits: an answer right for "
-            "the question as written is right, whatever the card was keyed to, and a wrong key "
-            "is said plainly, with the right value. Open with your verdict in a sentence or "
-            'two, the way a tutor does ("Correct! 🎉", or "Not quite" and what to fix), naming '
-            "an option by its words. No Given, Required or worked layout and no answer card. "
-            "Then go on as the conversation does."
+            f"{stands} {THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked "
+            "layout and no answer card. Then go on as the conversation does."
         )
     return (
         "Grade this message's answer to the practice card in your last reply as the app "
         f"checked it:\n{listed}\n"
         'Open with that verdict in a sentence or two, the way a tutor does ("Correct! 🎉", or '
-        '"Not quite" and the one fix), naming the option by its words. An answer that is none '
-        "of the options is right only when it means the same as the right one, rounded or "
-        "reworded. No Given, Required or worked layout and no answer card. Then go on as the "
-        "conversation does."
+        '"Not quite" and the one fix), and give it once. An answer that is none of the options '
+        "is right only when it means the same as the right one, rounded or reworded. "
+        f"{THEIR_SLIPS_ONLY} {NAMED_OPTION} No Given, Required or worked layout and no answer "
+        "card. Then go on as the conversation does."
     )
 
 

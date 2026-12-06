@@ -1,0 +1,230 @@
+"""A learner's answer graded on the facts: the server's key when it has one, whether the answer
+is the card's keyed option when it has none, and no slip the learner did not make.
+
+The cards and messages are the round-2 live chat's (2026-12-05): "D. easy bro its the same as
+iron lol" (right) graded "Not quite — … so option D is correct" (kebede#21); "C" (wrong)
+graded "Correct … the card's key was wrong, not you … hold on … Your pick was wrong"
+(kebede#141); "D obviously, mass cancels" graded "Option 3 … is right" (kebede#36); "278.5"
+after two cards of one question asked "¿ejercicio 1 o 2?" (sofia#53).
+"""
+
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from typing import Any
+
+import pytest
+
+from app.modules.chat import card_grading
+from app.modules.chat.card_grading import (
+    AnsweredCard,
+    answered_cards,
+    asks_which,
+    grading_note,
+    verdict_line,
+)
+from app.modules.chat.decision.decided_turn import decide_from_the_read
+from app.modules.chat.prompt_constants.conversation import CHECK_BEFORE_VERDICT, FOLLOW_NOTES
+from app.modules.chat.prompt_constants.practice import (
+    APP_LINES_STAND,
+    KEY_STANDS,
+    NAMED_OPTION,
+    THEIR_SLIPS_ONLY,
+    quiz_verdict_note,
+)
+from app.modules.chat.prompt_constants.worked import CHECKED_ANSWER_RECORDS
+from app.modules.chat.quiz_cards import PracticeCard
+from app.modules.chat.quiz_check import server_verdicts
+from app.modules.chat.quiz_values import Verdict
+from app.modules.chat.turn_trace import begin_turn_trace
+from app.tests.fakes import isolated_settings
+from app.tests.modules.chat.test_decided_turn import _card_read, _turn
+
+_SETTINGS = isolated_settings()
+
+# kebede#20: keyed D, right.
+_ALUMINIUM = PracticeCard(
+    "Exercise 1",
+    "Balance the chemical equation: Al + O₂ → Al₂O₃. What are the coefficients from left to right?",
+    ("3, 2, 4", "2, 2, 2", "1, 1, 1", "4, 3, 2"),
+    3,
+)
+# kebede#140: keyed B, right; the learner picked C.
+_PARTS = PracticeCard(
+    "Exercise 1",
+    "Evaluate $\\int x \\cos x \\, dx$",
+    (
+        "$-x \\sin x + \\cos x + C$",
+        "$x \\sin x + \\cos x + C$",
+        "$x \\sin x - \\cos x + C$",
+        "$x \\cos x - \\sin x + C$",
+    ),
+    1,
+)
+# kebede#35: keyed D, right.
+_SLOPE = PracticeCard(
+    "Exercise 3",
+    "A 4 kg block slides down a frictionless slope at 30°, with g = 10 m/s². What is its "
+    "acceleration down the slope?",
+    ("20 m/s²", "2.5 m/s²", "10 m/s²", "5 m/s²"),
+    3,
+)
+
+
+def _as_dict(card: PracticeCard) -> dict[str, Any]:
+    return {"question": card.question, "options": list(card.options), "answer": card.answer}
+
+
+@pytest.mark.asyncio
+async def test_the_app_solves_cards_whose_options_are_no_values() -> None:
+    # An antiderivative's options and a balance's coefficients: SymPy and the balancer have
+    # the answer; the comparison of values could not name the option.
+    found = await server_verdicts([_as_dict(_PARTS), _as_dict(_ALUMINIUM)], _SETTINGS)
+    assert found == [Verdict(1), Verdict(3)]
+
+
+@pytest.mark.asyncio
+async def test_kebede_141_is_graded_wrong_against_the_apps_key() -> None:
+    [item] = await answered_cards([(_PARTS, "c")], _SETTINGS)
+    assert item.checked
+    assert verdict_line(item) == (
+        "Exercise 1: the answer given, C ($x \\sin x - \\cos x + C$), is wrong; the right "
+        "answer is B ($x \\sin x + \\cos x + C$)."
+    )
+
+
+def test_kebede_36_names_the_pick_by_its_letter_and_words() -> None:
+    line = verdict_line(AnsweredCard(_SLOPE, "d", Verdict(3)))
+    assert line == "Exercise 3: the answer given, D (5 m/s²), is right."
+    note = quiz_verdict_note([str(line)])
+    assert NAMED_OPTION in note
+
+
+def test_a_letter_past_f_or_an_option_of_letters_is_no_name() -> None:
+    blood = PracticeCard("Mixed 1", "Universal recipient?", ("O", "AB", "A", "B"), 1)
+    assert verdict_line(AnsweredCard(blood, "b", Verdict(1))) == (
+        "Mixed 1: the answer given, AB, is right."
+    )
+    many = PracticeCard("Exercise 1", "Pick seven.", tuple(str(n) for n in range(1, 8)), 6)
+    assert verdict_line(AnsweredCard(many, "g", Verdict(6))) == (
+        "Exercise 1: the answer given, 7, is right."
+    )
+
+
+def test_kebede_21_says_the_pick_is_the_keyed_option() -> None:
+    # The app has no word: the line says the learner's D is the option the card was keyed
+    # to, and the note that such an answer is right unless the working reaches another.
+    line = str(verdict_line(AnsweredCard(_ALUMINIUM, "d", None)))
+    assert line == (
+        "Exercise 1: the answer given, D (4, 3, 2), is the option the card was keyed to when "
+        "it was written; the app has not worked this question out."
+    )
+    note = quiz_verdict_note([line], checked=False)
+    assert KEY_STANDS in note
+    assert KEY_STANDS not in quiz_verdict_note([line], checked=True)
+
+
+def test_an_unchecked_wrong_pick_names_the_key_it_is_not() -> None:
+    line = verdict_line(AnsweredCard(_PARTS, "c", None))
+    assert line == (
+        "Exercise 1: the answer given, C ($x \\sin x - \\cos x + C$), is not the option the "
+        "card was keyed to, B ($x \\sin x + \\cos x + C$); the app has not worked this "
+        "question out."
+    )
+
+
+def test_no_slip_the_learner_did_not_make() -> None:
+    # kebede#9's squaring, kebede#137's product rule, jordan#71's "you kept the sign
+    # straight" after "b?", sofia#51's "306 leaves out the urea term": each note that judges
+    # a learner's answer says a slip must be in what they wrote.
+    assert THEIR_SLIPS_ONLY in quiz_verdict_note(["x"], checked=True)
+    assert THEIR_SLIPS_ONLY in quiz_verdict_note(["x"], checked=False)
+    assert THEIR_SLIPS_ONLY in CHECK_BEFORE_VERDICT
+    assert THEIR_SLIPS_ONLY in CHECKED_ANSWER_RECORDS
+
+
+def test_jordan_135_an_explain_follow_up_checks_their_working_first() -> None:
+    # "wait if u = x then dv is ln(x) dx so v should be x ln x - x right?" was read as asking
+    # what the last reply meant, and answered "No" though it was right.
+    assert FOLLOW_NOTES["explain"].endswith(CHECK_BEFORE_VERDICT)
+
+
+def _two_of_one_question() -> list[Any]:
+    # sofia#52: the same patient twice, one card keyed 283 (278.5 is right), one 278.5.
+    question = (
+        "A patient in the emergency department has Na⁺ 132 mmol/L, glucose 126 mg/dL and BUN "
+        "21 mg/dL. Calculate the plasma osmolality in mOsm/kg."
+    )
+    first = {
+        "label": "Exercise 1",
+        "question": question,
+        "options": ["107 mOsm/kg", "274 mOsm/kg", "283 mOsm/kg", "288 mOsm/kg"],
+        "answer": 2,
+    }
+    second = {
+        "label": "Exercise 2",
+        "question": question,
+        "options": ["139.5 mOsm/kg", "271.5 mOsm/kg", "288.5 mOsm/kg", "278.5 mOsm/kg"],
+        "answer": 3,
+    }
+    reply = "\n\n".join(
+        f"```quiz\n{json.dumps(card, ensure_ascii=False)}\n```" for card in (first, second)
+    )
+    return [SimpleNamespace(role="assistant", content=f"Here is one to try.\n\n{reply}")]
+
+
+async def _no_word(cards: list[Any], _settings: Any) -> list[None]:
+    return [None for _ in cards]
+
+
+@pytest.mark.asyncio
+async def test_sofia_53_one_answer_to_two_cards_of_one_question_is_graded(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    trace = begin_turn_trace("new")
+    message = "278.5. pero por qué hay dos preguntas iguales y en una pone 283?"
+    read = _card_read(["other", "d"], unplaced=True)
+    ctx = _turn(message, read, recent_messages=_two_of_one_question())
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.quiz_which" not in trace.prompt_rules
+    assert "read.quiz_answer" in trace.prompt_rules
+    note = str(ctx.prompt_messages[-2]["content"])
+    assert (
+        "Exercise 1: the answer given is none of the options; the card was keyed to C (283 " in note
+    )
+    assert "the answer given, D (278.5 mOsm/kg), is the option the card was keyed to" in note
+
+
+@pytest.mark.asyncio
+async def test_a_letter_on_two_cards_of_one_question_is_asked_about(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # "B" is 274 on one card and 271.5 on the other: which it means is asked (review of #2877).
+    monkeypatch.setattr(card_grading, "server_verdicts", _no_word)
+    trace = begin_turn_trace("new")
+    read = _card_read(["b", "b"], unplaced=True)
+    ctx = _turn("B", read, recent_messages=_two_of_one_question())
+    await decide_from_the_read(ctx, _SETTINGS)
+    assert "read.quiz_which" in trace.prompt_rules
+    assert "read.quiz_answer" not in trace.prompt_rules
+
+
+def test_one_value_both_cards_list_is_one_answer() -> None:
+    # sofia#52's duplicate cards: "278.5" read as B on one and C on the other names one value.
+    first = PracticeCard("Exercise 1", "Osmolality?", ("274", "278.5", "283"), 1)
+    second = PracticeCard("Exercise 2", "Osmolality?", ("271.5", "288.5", "278.5"), 2)
+    assert not asks_which([AnsweredCard(first, "b"), AnsweredCard(second, "c")])
+    assert asks_which([AnsweredCard(first, "b"), AnsweredCard(second, "b")])
+
+
+def test_the_apps_line_stands_over_a_key_it_found_wrong() -> None:
+    # m-a#42: the app worked the remainder out as 3; the card was keyed 7, the learner sent 7.
+    card = PracticeCard("Exercise 1", "Remainder?", ("$7$", "$3$"), 0)
+    item = AnsweredCard(card, "a", Verdict(1))
+    note = str(grading_note([item]))
+    assert "the answer given, A ($7$), is wrong; the right answer is B ($3$)" in note
+    assert APP_LINES_STAND in note
+    unsolved = str(grading_note([AnsweredCard(card, "a", None)]))
+    assert APP_LINES_STAND not in unsolved and KEY_STANDS in unsolved

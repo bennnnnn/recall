@@ -19,7 +19,7 @@ from app.modules.chat import card_grading
 from app.modules.chat.card_grading import AnsweredCard, answered_cards, verdict_line
 from app.modules.chat.decision.decided_turn import decide_from_the_read
 from app.modules.chat.prompt_constants.lesson_flow import lesson_judge_contract
-from app.modules.chat.prompt_constants.practice import quiz_verdict_note
+from app.modules.chat.prompt_constants.practice import KEY_STANDS, quiz_verdict_note
 from app.modules.chat.quiz_cards import PracticeCard
 from app.modules.chat.quiz_values import Verdict
 from app.modules.chat.turn_trace import begin_turn_trace
@@ -61,41 +61,42 @@ async def test_the_server_solves_each_answered_card() -> None:
 
 def test_a_right_answer_to_a_wrong_key_is_graded_right() -> None:
     line = verdict_line(AnsweredCard(_REMAINDER, "b", Verdict(1)))
-    assert line == ("Exercise 1: the answer given, $3$, is right. The card's key, $7$, is wrong.")
+    assert line == (
+        "Exercise 1: the answer given, B ($3$), is right. The card's key, A ($7$), is wrong."
+    )
     wrong = verdict_line(AnsweredCard(_REMAINDER, "a", Verdict(1)))
     assert wrong == (
-        "Exercise 1: the answer given, $7$, is wrong; the right answer is $3$. The card's "
-        "key, $7$, is wrong."
+        "Exercise 1: the answer given, A ($7$), is wrong; the right answer is B ($3$). The "
+        "card's key, A ($7$), is wrong."
     )
 
 
 def test_an_unconfirmed_key_is_context_not_a_verdict() -> None:
     line = str(verdict_line(AnsweredCard(_SLOPE, "other", None)))
     assert line == (
-        "Exercise 1 (keyed to 5.35 m/s² when it was written; not worked out by the app): the "
-        "answer is none of the options."
+        "Exercise 1: the answer given is none of the options; the card was keyed to A "
+        "(5.35 m/s²) when it was written, and the app has not worked this question out."
     )
     assert "the right answer is" not in line
     note = quiz_verdict_note([line], checked=False)
     assert "as the app checked it" not in note and "that verdict" not in note
-    assert "Work the question out from its own numbers" in note
-    assert "whatever the card was keyed to" in note
+    assert KEY_STANDS in note
 
 
 def test_a_card_no_option_of_is_right_says_so() -> None:
     line = verdict_line(AnsweredCard(_SLOPE, "a", Verdict(None)))
     assert line == (
         "Exercise 1: the app worked this question out and none of the card's options is "
-        "right, so the card's key, 5.35 m/s², is wrong."
+        "right, so the card's key, A (5.35 m/s²), is wrong."
     )
 
 
 def test_a_checked_note_reads_as_before() -> None:
     line = verdict_line(AnsweredCard(_SOUND, "b", Verdict(1)))
-    assert line == "Exercise 1: the answer given, 340 m/s, is right."
+    assert line == "Exercise 1: the answer given, B (340 m/s), is right."
     assert quiz_verdict_note([line]).startswith(
         "Grade this message's answer to the practice card in your last reply as the app "
-        "checked it:\n- Exercise 1: the answer given, 340 m/s, is right.\n"
+        "checked it:\n- Exercise 1: the answer given, B (340 m/s), is right.\n"
     )
 
 
@@ -137,7 +138,7 @@ async def test_p_a_33_is_graded_on_its_merits(
     note = _note(ctx)
     assert "the right answer is 5.35" not in note
     assert "as the app checked it" not in note
-    assert "keyed to 5.35 m/s² when it was written" in note
+    assert "keyed to A (5.35 m/s²) when it was written" in note
     assert "read.quiz_answer" in trace.prompt_rules
 
 
@@ -146,7 +147,7 @@ async def test_m_a_42_is_graded_against_the_server() -> None:
     ctx = _turn("i got 3", _card_read(["b"], follow="answer"), recent_messages=_after(_REMAINDER))
     await decide_from_the_read(ctx, _SETTINGS)
     note = _note(ctx)
-    assert "the answer given, $3$, is right. The card's key, $7$, is wrong." in note
+    assert "the answer given, B ($3$), is right. The card's key, A ($7$), is wrong." in note
 
 
 def _lesson(card: PracticeCard) -> list[Any]:

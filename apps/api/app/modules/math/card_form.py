@@ -37,7 +37,7 @@ logger = logging.getLogger(__name__)
 # A card of one expression: no relation, list, words or several branches.
 _NOT_ONE_EXPRESSION = re.compile(r"=|,|;|\\(?:text|mathrm|quad|pm|mp|approx|begin|cup)\b|\n|≈")
 # The constant of integration as a reply writes it: "+ C", "- C", "+ c". The card writes "+ C".
-_CONSTANT = re.compile(r"\s*[+-]\s*[Cc]\s*$")
+CONSTANT = re.compile(r"\s*[+-]\s*[Cc]\s*$")
 _DECIMAL = re.compile(r"\d\.\d")
 # A script TeX reads as one character, written as more: "x^12" is x^1 times 2, "x^-1".
 _LOOSE_SCRIPT = re.compile(r"[\^_](?:-|\d{2})")
@@ -140,11 +140,11 @@ def in_working_form(reply: str, answer_body: str, *, antiderivative: bool) -> st
     its operation says: a "+ C" of the user's own letter ("Expand A(A + 2) + C") is no
     constant of integration. Runs in the SymPy pool, as the fence pass does."""
     value = answer_fence_value(answer_body)
-    if not antiderivative or not value or not _CONSTANT.search(value):
+    if not antiderivative or not value or not CONSTANT.search(value):
         return answer_body
     if _NOT_ONE_EXPRESSION.search(_SPACING.sub(" ", value)) is not None:
         return answer_body
-    server = read_tex(_CONSTANT.sub("", value))
+    server = read_tex(CONSTANT.sub("", value))
     if server is None or "C" in {str(symbol) for symbol in server.free_symbols}:
         return answer_body  # C is one of the question's own letters
     answer, working = stated_answers(reply)
@@ -154,33 +154,33 @@ def in_working_form(reply: str, answer_body: str, *, antiderivative: bool) -> st
             continue
         # A line before its constant is written, or one writing "- C" or "+ c": the card
         # writes " + C" (Gemini on #2481: "- C + C").
-        shown = _CONSTANT.sub("", shown) + " + C"
+        shown = CONSTANT.sub("", shown) + " + C"
         if _copies(shown, value, server):
             continue  # the Answer copies the server's form: the working says it the reply's way
-        return card_maths(shown) if _same_antiderivative(shown, server) else answer_body
+        return card_maths(shown) if same_antiderivative(shown, server) else answer_body
     return answer_body
 
 
 def _as_written(shown: str) -> Any | None:
     """``shown`` read without SymPy evaluating it."""
-    return read_tex(_CONSTANT.sub("", shown), evaluate=False)
+    return read_tex(CONSTANT.sub("", shown), evaluate=False)
 
 
 def _copies(shown: str, value: str, server: Any) -> bool:
     """``shown`` is the server's own form, however it is spaced or bracketed."""
     if same_spelling(shown, value):
         return True
-    mine, theirs = _as_written(shown), read_tex(_CONSTANT.sub("", value), evaluate=False)
+    mine, theirs = _as_written(shown), read_tex(CONSTANT.sub("", value), evaluate=False)
     return mine is not None and theirs is not None and mine == theirs
 
 
-def _same_antiderivative(shown: str, server: Any) -> bool:
+def same_antiderivative(shown: str, server: Any) -> bool:
     """``shown`` is ``server`` up to a constant, written as a finished answer."""
     if _NOT_ONE_EXPRESSION.search(_SPACING.sub(" ", shown)) or "\\int" in shown:
         return False
     if _DECIMAL.search(shown) or _LOOSE_SCRIPT.search(shown):
         return False  # a rounded coefficient, or a script TeX reads otherwise
-    mine = read_tex(_CONSTANT.sub("", shown))
+    mine = read_tex(CONSTANT.sub("", shown))
     written = _as_written(shown)
     if mine is None or written is None:
         return False

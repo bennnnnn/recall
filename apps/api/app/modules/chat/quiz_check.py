@@ -4,8 +4,9 @@ A card's question is a problem like any the user types: the checked solvers read
 SymPy pool, beside one another (``services.subjects.dispatch``), with no model asked to read
 what they cannot (``math_llm_extract_enabled`` is off for it; with ``formal_reader_enabled``
 off, maths still asks its word-problem reader). A solve answering only a step of the question
-judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``) and the card held
-to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
+judges nothing (``whole_question.answers_with``). What they answer is compared with the card's options (``quiz_values``), or,
+for options that are no values (antiderivatives, a balance's coefficients), read by the
+solve's subject (``SubjectFence.option_holding``), and the card held to it (``quiz_hold``). The reply waits at most ``quiz_check_wait_seconds`` for them all; a
 card whose solve is not in by then is held to its own working alone. A lesson card on
 Python, history or a word is read by no solver and costs only that reading. A card on a turn
 that asked for none goes first (``practice_asked_for``).
@@ -28,9 +29,11 @@ from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_prep.intents import plan_turn
 from app.modules.chat.whole_question import answers_with
 from app.services.subjects.dispatch import build_subject_augmentation
+from app.services.subjects.registry import fence_owner
 
 if TYPE_CHECKING:
     from app.modules.chat.finalize.finalize_passes import FinalizeState
+    from app.services.solving import VerifiedSolveBlock
 
 logger = logging.getLogger(__name__)
 
@@ -81,7 +84,24 @@ async def _server_verdict(
     key = card.get("answer")
     if not confirm_key or not isinstance(key, int) or isinstance(key, bool):
         key = None
-    return verdict(solved.canonical_answer, options, key)
+    valued = verdict(solved.canonical_answer, options, key)
+    if valued is not None:
+        return valued
+    # Options that are no values (antiderivatives, a balance's coefficients): the subject
+    # reads them, in the pool, and names the one that says its answer (``option_holding``).
+    holding = await read_aside(
+        option_holding_of,
+        solved,
+        question,
+        options,
+        timeout=settings.subject_read_timeout_seconds,
+    )
+    return Verdict(holding) if holding is not None else None
+
+
+def option_holding_of(solved: VerifiedSolveBlock, question: str, options: list[str]) -> int | None:
+    """The one option the solve's subject reads as its answer, or None. Run in the pool."""
+    return fence_owner(solved).fence.option_holding(solved, question, options)
 
 
 async def server_verdicts(
