@@ -7,9 +7,11 @@ from typing import Any, NamedTuple
 from app.core.background_tasks import create_background_task
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm, provider_call
+from app.gateways.content_filter import log_filtered
 from app.gateways.prompt_cache import with_cache_breakpoint
 from app.gateways.provider_call import ModelUnavailableError as ModelUnavailableError
 from app.gateways.stream_signals import (
+    CONTENT_FILTER,
     REQUEST_FAULT,
     THOUGHT_OUT,
     FirstReplyWatch,
@@ -121,6 +123,8 @@ async def stream_chat_completion(
         except ModelUnavailableError as exc:
             last_error = exc
             attempt.end(failed=True, cause=exc.cause)
+            if exc.cause == CONTENT_FILTER:
+                _note_filtered(alias, started=lead.started, has_next=has_next)
             # Text already shown: a fallback would join two replies into one saved reply.
             if lead.started:
                 raise
@@ -136,6 +140,13 @@ async def stream_chat_completion(
 
     if last_error is not None:
         raise last_error
+
+
+def _note_filtered(alias: str, *, started: bool, has_next: bool) -> None:
+    """A content filter withheld this attempt: before its text the next model answers,
+    after it the reply is cut as any provider failure partway cuts it."""
+    outcome = "cut partway" if started else "next model" if has_next else "no model left"
+    log_filtered(alias, "stream", outcome)
 
 
 class _BlankLead:
@@ -202,7 +213,8 @@ _FINAL_FINISH_REASONS = frozenset({"length", "max_tokens", "content_filter"})
 _LENGTH_FINISH_REASONS = frozenset({"length", "max_tokens"})
 # A retry gives a reply that never got going a second chance, not a second full reply.
 # Thinking that ran out was already tried again without (``ThinkingPlan.drop``).
-_NO_RETRY_CAUSES = frozenset({REQUEST_FAULT, "rate_limit", THOUGHT_OUT})
+# A content filter reads the same request the same way.
+_NO_RETRY_CAUSES = frozenset({REQUEST_FAULT, "rate_limit", THOUGHT_OUT, CONTENT_FILTER})
 
 
 def _try_again(
@@ -444,10 +456,18 @@ async def _stream_chat_once(
     except ModelUnavailableError:
         raise
     except Exception as exc:
-        logger.exception("LiteLLM streaming failed for alias=%s", model_alias)
-        raise ModelUnavailableError.for_alias(model_alias, cause=provider_fault(exc)) from exc
+        raise _provider_failed(model_alias, exc) from exc
     finally:
         await _close_response(response)
+
+
+def _provider_failed(model_alias: str, exc: Exception) -> ModelUnavailableError:
+    """The error a provider's failure raises, logged with its traceback; a content filter is
+    logged once, at warning, by the caller (``_note_filtered``). Called inside the except."""
+    cause = provider_fault(exc)
+    if cause != CONTENT_FILTER:
+        logger.exception("LiteLLM streaming failed for alias=%s", model_alias)
+    return ModelUnavailableError.for_alias(model_alias, cause=cause)
 
 
 async def _close_response(response: Any) -> None:

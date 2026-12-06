@@ -64,6 +64,57 @@ def test_saturation_warns_on_loop_lag(caplog: pytest.LogCaptureFixture) -> None:
     alert.assert_called_once()
 
 
+@pytest.mark.parametrize(
+    "awake, running, lag_ms",
+    [
+        (0.1, 0.1, 0.0),  # on time
+        (2.1, 2.1, 2000.0),  # a real stall of two seconds still reports
+        (30.1, 30.1, 30000.0),  # so does a long one
+        (0.1, 977.0, None),  # the machine slept: the awake clock stopped, the other ran on
+        (3.0, 640.0, None),  # it stalled a little, then slept: still a sleep
+        (600.1, 600.1, 600000.0),  # a stall of minutes, awake throughout, reports too
+    ],
+)
+def test_saturation_tick_lag_ignores_a_sleeping_machine(
+    awake: float, running: float, lag_ms: float | None
+) -> None:
+    measured = saturation.tick_lag_ms((100.0, 500.0), (100.0 + awake, 500.0 + running))
+    assert measured == (None if lag_ms is None else pytest.approx(lag_ms))
+
+
+def test_saturation_reads_a_clock_that_stops_in_sleep_and_one_that_runs_on() -> None:
+    # macOS's monotonic clock counts sleep and its uptime clock does not; on Linux the
+    # monotonic clock stops in a suspend and boot time counts it. Swapped, a sleep is lag.
+    assert saturation.clock_names("darwin") == ("CLOCK_UPTIME_RAW", "CLOCK_MONOTONIC")
+    assert saturation.clock_names("linux") == ("CLOCK_MONOTONIC", "CLOCK_BOOTTIME")
+    assert saturation.clock_names("win32") is None
+    import time
+
+    names = saturation.clock_names()
+    assert saturation._CLOCK_IDS == tuple(getattr(time, name) for name in names or ())
+    # Read in that order: (awake, running), each from its own clock.
+    readings = {1: 10.0, 2: 99.0}
+    assert saturation._now(readings.__getitem__, (1, 2)) == (10.0, 99.0)
+
+
+async def test_saturation_monitor_reports_a_stall_and_not_a_sleep() -> None:
+    import asyncio
+
+    # Per tick: (awake, running) at its start, then at its end.
+    readings = iter([(0.0, 0.0), (0.1, 900.0), (1.0, 901.0), (2.6, 902.6)])
+    reported: list[float] = []
+
+    def report(max_lag_ms: float) -> dict[str, object]:
+        reported.append(max_lag_ms)
+        if len(reported) == 2:
+            raise asyncio.CancelledError
+        return {}
+
+    with patch.object(saturation, "report", report), pytest.raises(asyncio.CancelledError):
+        await saturation.monitor_loop(lambda: next(readings), tick_s=0.0, report_every_s=0.0)
+    assert reported == [0.0, pytest.approx(1600.0)]
+
+
 def test_saturation_warns_when_the_db_pool_is_full(caplog: pytest.LogCaptureFixture) -> None:
     with (
         patch.object(

@@ -10,6 +10,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.gateways import llm_spend, mock_llm, provider_call
+from app.gateways.content_filter import is_content_filter, log_filtered
 from app.gateways.structured_completion import fallback_alias
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,10 @@ async def acompletion_with_fallback(
                 settings.background_llm_timeout_seconds,
             )
             return None
-        except Exception:
+        except Exception as exc:
+            filtered = is_content_filter(exc)
+            if filtered:
+                log_filtered(alias, "text")
             if alias == primary_alias and fallback is not None:
                 logger.warning(
                     "Background LLM %s unavailable; retrying with fallback %s",
@@ -68,7 +72,8 @@ async def acompletion_with_fallback(
                     fallback,
                 )
                 continue
-            logger.exception("Background LLM %s failed", alias)
+            if not filtered:  # the provider's filter is no failure of ours: no error report
+                logger.exception("Background LLM %s failed", alias)
             return None
     return None
 
