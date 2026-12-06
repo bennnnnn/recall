@@ -10,6 +10,7 @@ from app.services.text.text_normalize import collapse_ws, straighten_apostrophes
 from app.services.time.calendar_facts import calendar_lines
 from app.services.time.calendar_facts import correct_weekday_dates as correct_weekday_dates
 from app.services.time.place_clocks import place_clock_lines
+from app.services.time.zone_units import everyday_units
 
 __all__ = ["DEFAULT_TIMEZONE", "resolve_timezone"]
 
@@ -469,6 +470,15 @@ def _clock_text(when: datetime, locale: str | None) -> str:
     return clock[1:] if clock.startswith("0") else clock
 
 
+# The units where the phone is (``zone_units``): a page's Celsius forecast went to a user in
+# Chicago as Celsius (jordan#87). A school problem keeps the units it is set in.
+EVERYDAY_UNITS_RULE = (
+    "Where they are, everyday measures are in {units}: give the weather, a trip, a recipe "
+    "or a body's height and weight in these, converting a page's or your own, unless they "
+    "ask for others; a school problem keeps its own units."
+)
+
+
 def format_now_awareness(
     timezone: str | None, locale: str | None = None, message: str | None = None
 ) -> str:
@@ -479,10 +489,12 @@ def format_now_awareness(
     month = now.strftime("%B")
     tzname = now.tzname() or ""
     places = place_clock_lines(now, message, lambda there: _clock_text(there, locale))
+    units = everyday_units(timezone)
     return (
         f"Current local time: {now.strftime('%A')}, {month} {now.day}, {now.year}, "
         f"{clock} {tzname}. "
         f"{places + ' ' if places else ''}"
+        f"{EVERYDAY_UNITS_RULE.format(units=units) + ' ' if units else ''}"
         "Name a date only when asked or when it changes the answer, never as filler or an "
         "opener. Never say you lack a clock; told today is another day, give today's date "
         "once, no apology. "
