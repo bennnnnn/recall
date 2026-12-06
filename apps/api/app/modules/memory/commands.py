@@ -60,8 +60,9 @@ _FORGET_MARKERS = (
     "do not remember",
 )
 
-# "Stop mentioning my job": a forget in other words. These say "from now on" themselves,
-# so a possessive object is enough ("never mention the war" is not).
+# "Stop mentioning my job": a forget in other words, so its object is the user's own ("my
+# …"): "stop mentioning sources in your answers" asks for a style, and forgets nothing
+# (review, #2866). These say "from now on" themselves; "never mention the war" is not one.
 _STOP_MENTIONING_ONGOING = (
     "stop mentioning",
     "stop bringing up",
@@ -335,7 +336,8 @@ def is_explicit_forget_command(text: str) -> bool:
 
 
 def _asks_to_stop_mentioning(lowered: str) -> bool:
-    """True for "stop mentioning my job" (``lowered`` by ``_fold_quotes``): a forget."""
+    """True for "stop mentioning my job" (``lowered`` by ``_fold_quotes``): a forget of
+    something of the user's, said to last."""
     lasting = any(_has_phrase(lowered, cue) for cue in _STOP_MENTIONING_LASTING)
     for marker in _STOP_MENTIONING_MARKERS:
         for index in _marker_positions(lowered, marker):
@@ -347,7 +349,8 @@ def _asks_to_stop_mentioning(lowered: str) -> bool:
             ]
             if _DRAFT_WORDS.intersection(words):
                 continue
-            if lasting or (marker in _STOP_MENTIONING_ONGOING and words and words[0] == "my"):
+            mine = marker.endswith(" my") or words[:1] == ["my"]
+            if mine and (lasting or marker in _STOP_MENTIONING_ONGOING):
                 return True
     return False
 

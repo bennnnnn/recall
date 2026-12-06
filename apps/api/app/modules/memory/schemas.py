@@ -42,7 +42,7 @@ class MemoryOut(BaseModel):
 
 class MemoryUpdate(BaseModel):
     """The user's edit of one fact: its words only. A fact's status is the server's own
-    (recheck, the sensitive switch, a chat "mute"): the Memory page neither mutes nor
+    (recheck's verdict): the Memory page neither mutes nor
     unmutes, so a body naming ``status`` is refused."""
 
     model_config = ConfigDict(extra="forbid")

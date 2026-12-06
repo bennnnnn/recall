@@ -15,6 +15,7 @@ from app.models.orm import Memory, Message, User
 from app.modules.memory.fact_quality import is_learning_line
 from app.modules.memory.ops import (
     ACTIVE_STATUS,
+    EXPLICIT_IMPORTANCE,
     MEMORY_FULL,
     MUTED_STATUS,
     SUPERSEDED_STATUS,
@@ -58,6 +59,20 @@ async def lock_memory_enabled(session: AsyncSession, user_id: UUID) -> bool:
         select(User.memory_enabled).where(User.id == user_id).with_for_update()
     )
     return bool(result.scalar_one_or_none())
+
+
+def _revived(fact: Memory, write: MemoryFactWrite, facts: list[Memory], cap: int) -> bool | None:
+    """Whether the user's own "remember …" (or hand edit) brings back a fact recheck muted.
+
+    The Memory page shows no muted fact and has no Unmute (owner, 2026-12-05), so the user
+    saying it again is the way back: it is used again, unless memory is full (None). A fact
+    the model alone says again stays muted, recheck's verdict standing."""
+    if fact.status != MUTED_STATUS or write.importance < EXPLICIT_IMPORTANCE:
+        return False
+    if grows_past_cap(facts, answered_slot(write.slot, fact.text), cap):
+        return None
+    fact.status = ACTIVE_STATUS
+    return True
 
 
 def _snapshot_ok(fact: Memory, expected_facts: dict[UUID, str] | None) -> bool:
@@ -107,9 +122,12 @@ async def apply_fact_ops(
                 continue
             existing = exact_fact(facts, clean)
             if existing is not None:
-                if not _snapshot_ok(existing, expected_facts):
+                revived = _revived(existing, write, facts, active_cap)
+                if revived is None:
+                    _note(applied, MEMORY_FULL)
                     continue
-                # A muted fact said again stays muted (recheck's verdict stands).
+                if not revived and not _snapshot_ok(existing, expected_facts):
+                    continue
                 _apply_update(existing, write, clean)
                 _retire_same_slot(facts, existing)
                 touched.append(existing.id)

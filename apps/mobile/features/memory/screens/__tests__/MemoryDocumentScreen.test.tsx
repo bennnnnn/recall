@@ -165,16 +165,21 @@ describe("MemoryDocumentScreen", () => {
   it("shows no fact menu, no mute and no source chat line", async () => {
     mockDocuments[0].facts[0] = {
       ...mockDocuments[0].facts[0],
+      // An older server's muted fact reads as a plain row: no Muted line, no Unmute.
+      status: "muted",
       source_chat_id: "chat-9",
       source_chat_title: "Building Recall",
       source_message_id: "message-3",
-    };
+    } as MemoryDocument["facts"][number];
     const ui = await render(<MemoryDocumentScreen />);
     expect(ui.queryByText(/^memory\.source_chat/)).toBeNull();
     expect(ui.queryByText("Building Recall")).toBeNull();
     expect(ui.queryByTestId("memory-fact-source-f1")).toBeNull();
     // No mute or unmute anywhere on the page (owner, 2026-12-05).
     expect(ui.queryByText(/mute/i)).toBeNull();
+    expect(ui.queryByText("memory.muted_label")).toBeNull();
+    expect(ui.queryByTestId("memory-unmute-f1")).toBeNull();
+    expect(ui.getByText("Is building Recall with Expo")).toBeTruthy();
     // A tap on a fact opens nothing: no menu, no edit.
     await fireEvent.press(ui.getByText("Is building Recall with Expo"));
     // Only the page menu's own Edit: no per-fact Edit or Delete appeared.

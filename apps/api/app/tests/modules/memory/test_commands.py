@@ -65,6 +65,11 @@ def test_remember_requests_name_the_fact():
         ("Never mention the war, Basil", False),
         ("stop using my phone before bed is hard, any tips?", False),
         ("Please don't bring up the budget in the meeting", False),
+        # A style for the replies, nothing of the user's to forget (review, #2866).
+        ("Can you stop mentioning sources in your answers?", False),
+        ("stop mentioning the weather again", False),
+        ("don't mention the disclaimer anymore", False),
+        ("never bring up politics again", False),
     ],
 )
 def test_stop_mentioning_is_a_forget_when_it_lasts_and_is_about_the_user(text, forget):

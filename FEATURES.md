@@ -998,7 +998,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   menu, Mute, Unmute or "From" line: the page lists only the facts Recall uses, and a page
   with none in use is not listed (owner, 2026-12-05). `GET /memories/documents` and
   `GET /memories` return only active facts; a muted fact is the server's own state (recheck's
-  verdict, the sensitive switch) and is on no list. `PATCH /memories/{id}` updates a fact's
+  verdict) and is on no list. `PATCH /memories/{id}` updates a fact's
   text only (a body naming `status` is refused, 422); `DELETE /memories/{id}` deletes one fact
   with the versions it superseded; `DELETE /memories` clears all, Clear <page> deletes every
   fact the page files, and account deletion every fact, muted ones included; the export
