@@ -257,6 +257,32 @@ def test_a_solve_set_aside_is_not_offered_to_the_tool_loop() -> None:
                 ],
             },
         ),
+        # A pick of a problem the reply listed is that problem, its numbers the reply's
+        # (review of #2896).
+        (
+            "pick",
+            {
+                "user_message_content": "the second one, 5x - 2 = 13",
+                "recent_messages": [
+                    SimpleNamespace(
+                        role="assistant",
+                        content="I can work $2x + 3 = 9$ or $5x - 2 = 13$. Which one?",
+                    ),
+                    SimpleNamespace(role="user", content="the second one, 5x - 2 = 13"),
+                ],
+            },
+        ),
+        # A reply that ends on maths it only states asks nothing (review of #2896).
+        (
+            "answer",
+            {
+                "user_message_content": "I got x = 7 for 3x - 4 = 17, right?",
+                "recent_messages": [
+                    SimpleNamespace(role="assistant", content="So the answer is $x = 4$."),
+                    SimpleNamespace(role="user", content="I got x = 7 for 3x - 4 = 17, right?"),
+                ],
+            },
+        ),
     ],
 )
 @pytest.mark.asyncio
@@ -290,10 +316,10 @@ _POSED = "Now try one yourself: solve $5x - 3 = 2x + 9$. What do you get?"
 @pytest.mark.parametrize(
     ("last", "line", "follow"),
     [
-        (_CARD, "x ≥ 12", "answer"),
+        # Answers whose numbers are none of the reply's: the card or the question decides.
+        (_CARD, "x ≥ 5", "answer"),
         (_CARD, "x ≥ 4", "pick"),
-        # A free answer, its number not the reply's, to a question the reply set as text.
-        (_POSED, "x = 5", "answer"),
+        (_POSED, "x = 4", "answer"),
     ],
 )
 @pytest.mark.asyncio

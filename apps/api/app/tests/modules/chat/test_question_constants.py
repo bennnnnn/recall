@@ -20,7 +20,7 @@ import math
 
 import pytest
 
-from app.modules.chat.worked.question_values import stated_pi, worked_results
+from app.modules.chat.worked.question_values import question_decimals, stated_pi, worked_results
 from app.modules.chat.worked.working_pass import checked_working
 
 _CYLINDER = "Find the volume of a cylinder with radius 3.5 cm and height 10 cm. Use π = 22/7."
@@ -83,6 +83,9 @@ def _checked(reply: str, question: str) -> str:
         # No approximation of π, or a number that is no rounding of it.
         ("Find the area of a circle of radius 5 cm.", None),
         ("A rod 3.1 m long.", None),
+        # A 3.14 the question only gives is a length or an angle, never π (review of #2896).
+        ("A circle has radius 3.14 cm. Find its area.", None),
+        ("Convert 3.14 rad to degrees.", None),
     ],
 )
 def test_the_question_s_own_pi(question: str, pi: float | None) -> None:
@@ -100,6 +103,10 @@ def test_the_question_s_own_pi(question: str, pi: float | None) -> None:
         ("A 2 kg ball, g = 9.8 m/s^2, falls 5 m.", set()),
         ("Solve 2x + 5 = 21", set()),
         ("density = volume/mass = 50/400 = 0.125 g/cm3", {"0.125"}),
+        # A side with a quantity's letters states, never works out, and the givens after
+        # "with" or "where" are no results (review of #2896).
+        ("a^2 + b^2 = c^2 with a = 3.6 cm, b = 4.8 cm", set()),
+        ("E = mc^2 where m = 0.25 kg", set()),
     ],
 )
 def test_the_results_the_question_s_own_working_reaches(question: str, results: set[str]) -> None:
@@ -146,3 +153,32 @@ def test_without_a_stated_pi_the_card_is_held_to_pi() -> None:
     """No approximation in the question: the card is π's value, as before."""
     checked = _checked(_CIRCLE_REPLY, "Find the area of a circle of radius 5 cm.")
     assert "A = 78.54\\,\\mathrm{cm}^{2}" in checked
+
+
+def test_a_result_of_the_question_s_working_is_no_exact_decimal() -> None:
+    """kofi#30: 285.4 is the student's rounding; 80 and 9.8 stay givens."""
+    assert question_decimals(_BANKED) == {"9.8"}
+
+
+def test_a_length_of_3_14_leaves_pi_exact() -> None:
+    """Review of #2896: "radius 3.14 cm" took π as 3.14, and the right A = π × 3.14² = 30.97
+    got "Corrected … 30.96"."""
+    reply = (
+        "**Given**  \n$r = 3.14\\,\\mathrm{cm}$\n\n**Required**  \n$A$\n\n**Solution**\n\n"
+        "**Substitution**  \n$A = \\pi \\times 3.14^2$  \n$A = 30.97\\,\\mathrm{cm^2}$\n\n"
+        "**Answer**\n\n```answer\nverified: false\nA = 30.97\\,\\mathrm{cm}^{2}\n```\n"
+    )
+    checked = _checked(reply, "A circle has radius 3.14 cm. Find its area.")
+    assert "Check" not in checked and "Corrected" not in checked
+    assert "A = 30.97" in checked
+
+
+def test_an_equation_s_givens_stay_exact() -> None:
+    """Review of #2896: "a^2 + b^2 = c^2 with a = 3.6 cm" made 3.6 a result, and the slip at
+    3.6² = 13.2 went unchecked."""
+    reply = (
+        "**Given**  \n$a = 3.6\\,\\mathrm{cm}$  \n$b = 4.8\\,\\mathrm{cm}$\n\n**Solution**\n\n"
+        "$c^2 = 3.6^2 + 4.8^2$  \n$c^2 = 13.2 + 23.04$  \n$c^2 = 36.24$\n"
+    )
+    checked = _checked(reply, "a^2 + b^2 = c^2 with a = 3.6 cm, b = 4.8 cm. Find c.")
+    assert "36.24" not in checked

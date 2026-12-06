@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass, field, replace
 
 from app.modules.chat.prose_arithmetic import statement_spans
-from app.modules.chat.worked.question_values import question_decimals, stated_pi, states_pi
+from app.modules.chat.worked.question_values import question_decimals, stated_pi
 from app.modules.chat.worked.statement_sides import names_a_value as names_a_value
 
 # statement_parts is re-exported: the chain reader takes it with NAME and OPERATOR.
@@ -304,7 +304,7 @@ def _wrong_steps(reply: str, question: str) -> list[WrongStep]:
             left_tex, right_tex = parts[index].strip(), parts[index + 1].strip()
             left, right = plain_arithmetic(left_tex), plain_arithmetic(right_tex)
             _note_rounded(left_tex, left, right, memory)
-            if right is None or left == right or states_pi(left, right):
+            if right is None or left == right:
                 continue
             step = _slip_branches(left_tex, right_tex, relations[index] != "=", memory)
             if step is not None:

@@ -154,7 +154,11 @@ def _hydrogen_energy_level(intent: PhysicsIntent, p: dict[str, float]) -> Physic
 
 
 def _compton_shift(intent: PhysicsIntent, p: dict[str, float]) -> PhysicsResult:
-    value = stated(PLANCK_H) / (ELECTRON_MASS * stated(SPEED_OF_LIGHT)) * (1 - math.cos(p["angle"]))
+    value = (
+        stated(PLANCK_H)
+        / (stated(ELECTRON_MASS) * stated(SPEED_OF_LIGHT))
+        * (1 - math.cos(p["angle"]))
+    )
     return PhysicsResult(
         answer=(
             rf"\Delta\lambda = \frac{{h}}{{m_ec}}(1-\cos\theta) = "

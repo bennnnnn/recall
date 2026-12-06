@@ -25,9 +25,9 @@ from app.modules.math.match.circle_parts import (
     other_piece_of_circle,
 )
 from app.modules.math.match.measure_relations import another_shape_named
-from app.modules.math.match.stated_pi import stated_pi
 from app.modules.math.schemas import MathIntent
 from app.services.stem.school_rounding import MOST_DIGITS, asked_rounding
+from app.services.stem.stated_pi import stated_pi
 from app.services.stem.unit_text import LENGTH_UNITS
 from app.services.text.number_text import count_word_pattern
 

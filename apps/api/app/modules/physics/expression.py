@@ -26,6 +26,7 @@ from app.modules.physics.constants import (
     RYDBERG,
     SPEED_OF_LIGHT,
     STEFAN_BOLTZMANN,
+    WIEN_B,
     stated,
     stating,
 )
@@ -67,32 +68,47 @@ PHYSICS_NOTATION = Notation(
 
 
 # A question's own value of a constant: "h = 6.63e-34", "G = 6.67 x 10^-11" (folded to
-# 6.67e-11 or written out), after a name.
+# 6.67e-11 or written out), after a name. A full stop after the number ends a sentence.
 _STATED = re.compile(
-    r"(?<![\w.])[A-Za-z\u0370-\u03ff\u0127][\w\u0370-\u03ff]{0,8}\s*(?:=|≈)\s*"
-    r"(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?![\d.])"
+    r"(?<![\w.])([^\W\d]\w{0,8})\s*(?:=|≈)\s*(\d+(?:\.\d+)?(?:e[-+]?\d+)?)(?!\d|\.\d)"
 )
 # How near the constant a stated value must be to be its value: a rounding of it (6.63e-34
 # for 6.62607e-34 is 0.06% off, 3e8 for c 0.07%), never another quantity.
 _STATED_REACH = 0.01
+# The names each constant goes by in a question, by the name an expression uses (Wien's b,
+# which no expression names, by its own). A value is the constant's only under one of its
+# names: "V = 8.3 L" is a volume, never R, and "d = 3.0e8 m" a distance, never c (review).
+_STATED_NAMES: Mapping[str, tuple[float, frozenset[str]]] = {
+    "mu_0": (MU_0, frozenset({"μ0", "μ_0", "mu0", "mu_0"})),
+    "epsilon_0": (EPSILON_0, frozenset({"ε0", "ε_0", "ϵ0", "ϵ_0", "epsilon0", "epsilon_0"})),
+    "k_e": (COULOMB_K, frozenset({"k", "K", "k_e", "ke"})),
+    "G_grav": (BIG_G, frozenset({"G"})),
+    "h_planck": (PLANCK_H, frozenset({"h"})),
+    "c_light": (SPEED_OF_LIGHT, frozenset({"c"})),
+    "e_charge": (ELEMENTARY_CHARGE, frozenset({"e", "q_e", "qe"})),
+    "m_e": (ELECTRON_MASS, frozenset({"m", "m_e", "me"})),
+    "R_gas": (GAS_CONSTANT, frozenset({"R"})),
+    "k_B": (BOLTZMANN, frozenset({"k", "k_B", "kB", "k_b"})),
+    "hbar": (HBAR, frozenset({"ħ", "ℏ", "hbar", "h_bar"})),
+    "R_inf": (RYDBERG, frozenset({"R", "R_H", "RH", "R_inf"})),
+    "a_0": (BOHR_RADIUS, frozenset({"a_0", "a0"})),
+    "sigma": (STEFAN_BOLTZMANN, frozenset({"σ", "sigma"})),  # noqa: RUF001 -- sigma is its own Greek name
+    "b_wien": (WIEN_B, frozenset({"b"})),
+}
 
 
 def stated_constants(text: str) -> dict[str, float]:
-    """Each constant ``text`` states its own value of, by the name an expression uses: a
-    value after a name, within ``_STATED_REACH`` of one constant. "Find the de Broglie
+    """Each constant ``text`` states its own value of: a value after one of the constant's
+    names (``_STATED_NAMES``), within ``_STATED_REACH`` of it. "Find the de Broglie
     wavelength … m = 9.11e-31 kg, h = 6.63e-34" was worked with h = 6.6261e-34, and its
     7.27e-10 m missed the 7.28e-10 m the question's own h gives (kofi#103, STEM round,
     2026-12-06)."""
     found: dict[str, float] = {}
     for match in _STATED.finditer(text):
-        value = float(match.group(1))
-        near = [
-            (abs(value - constant) / constant, name)
-            for name, (constant, _symbol) in PHYSICS_NOTATION.constants.items()
-            if constant > 0 and abs(value - constant) <= _STATED_REACH * constant
-        ]
-        if near:
-            found[min(near)[1]] = value
+        name, value = match.group(1), float(match.group(2))
+        for key, (constant, names) in _STATED_NAMES.items():
+            if name in names and abs(value - constant) <= _STATED_REACH * constant:
+                found[key] = value
     return found
 
 
@@ -101,9 +117,7 @@ def taking_stated(constants: Mapping[str, float]) -> Iterator[None]:
     """A question's ``stated_constants`` taken for their constants inside the block, by every
     solver and expression (``constants.stated``)."""
     values = {
-        PHYSICS_NOTATION.constants[name][0]: value
-        for name, value in constants.items()
-        if name in PHYSICS_NOTATION.constants
+        _STATED_NAMES[name][0]: value for name, value in constants.items() if name in _STATED_NAMES
     }
     with stating(values):
         yield

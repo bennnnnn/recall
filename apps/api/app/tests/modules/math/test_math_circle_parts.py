@@ -15,9 +15,9 @@ import pytest
 from app.core.config import Settings
 from app.modules.math.match.circle_parts import circle_parts, other_piece_of_circle
 from app.modules.math.match.geometry import pi_value_set
-from app.modules.math.match.stated_pi import stated_pi
 from app.modules.math.tools.block import _build_verified_block
 from app.modules.math.tools.extract import extract_math_intent
+from app.services.stem.stated_pi import stated_pi
 
 _SETTINGS = Settings(math_tools_enabled=True)
 

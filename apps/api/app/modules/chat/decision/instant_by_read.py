@@ -47,6 +47,7 @@ from app.modules.chat.decision.follow_kinds import ANSWERS_IT, TALKED_THROUGH
 from app.modules.chat.message_notes import lays_out_its_own, with_reader_note
 from app.modules.chat.posed_answer import poses_a_question
 from app.modules.chat.prompt.prompt_repeats import REPLY_POLICIES
+from app.modules.chat.quiz_cards import practice_cards
 from app.modules.chat.turn_prep.context import StreamContext
 from app.modules.chat.turn_trace import note_prompt_rule
 from app.modules.web_search import LOCATION_ASK_OPENING
@@ -138,7 +139,12 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
     location_ask = bool(reply) and str(reply).startswith(LOCATION_ASK_OPENING)
     own = not location_ask and _solved_its_own_words(ctx)
     said_back = own and _says_the_reply_back(ctx)
-    answered = own and (said_back or poses_a_question(_last_reply(ctx)))
+    last = _last_reply(ctx) if own else None
+    # A pick of a card's option is the student's answer; a pick of a problem the reply listed
+    # ("the second one, 5x - 2 = 13" after "I can work … or …. Which one?") is the problem to
+    # solve, its numbers the reply's (review of #2896).
+    carded = bool(practice_cards(last))
+    answered = own and (said_back or carded or poses_a_question(last))
     if not location_ask and not answered and not (reply and ctx.verified_subject is not None):
         return
     if not task.done():
@@ -154,7 +160,7 @@ async def instant_reply_by_read(ctx: StreamContext, settings: Settings) -> None:
             ctx.instant_reply = None
             note_prompt_rule("read.place_named")
         return
-    if read.follow in ANSWERS_IT and answered:
+    if read.follow in ANSWERS_IT and (carded if read.follow == "pick" else answered):
         # The student's answer to the reply's card or question: graded, never solved.
         ctx.instant_reply = None
         _without_the_solve(ctx, "read.answer_not_solved")

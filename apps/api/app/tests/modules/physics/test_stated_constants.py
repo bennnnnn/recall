@@ -33,6 +33,15 @@ _GRAVITY = "Find the gravitational force between two 1000 kg masses 2 m apart. G
         ("G = 7e-11", {}),
         ("a 2 kg mass at 5 m/s", {}),
         ("R = 4.7 ohm", {}),
+        # A sentence-final full stop after the value (review of #2896).
+        ("Take G = 6.67e-11.", {"G_grav": 6.67e-11}),
+        ("h = 6.63e-34.", {"h_planck": 6.63e-34}),
+        ("b = 2.9e-3 m K", {"b_wien": 2.9e-3}),
+        # A value near a constant under another quantity's name is that quantity (review of
+        # #2896: "V = 8.3 L" read as R, "d = 3.0e8 m" as c).
+        ("2 mol of an ideal gas at T = 300 K fills V = 8.3 L.", {}),
+        ("a mirror d = 3.0e8 m away", {}),
+        ("g = 6.67e-11", {}),
     ],
 )
 def test_a_stated_constant_is_read(text: str, found: dict[str, float]) -> None:
@@ -55,6 +64,34 @@ def test_a_solve_works_with_the_question_s_constant(
     result = solve_physics(intent)
     assert math.isclose(result.quantities[0].value, value, rel_tol=1e-9)
     assert shown in result.substitutions[0]
+
+
+def test_a_volume_near_r_is_worked_as_a_volume() -> None:
+    """Review of #2896: "V = 8.3 L" took the place of R, and the card said 600000 Pa."""
+    intent = extract_physics_intent(
+        "2 mol of an ideal gas at T = 300 K fills V = 8.3 L. Find the pressure."
+    )
+    assert intent is not None and intent.stated_constants == {}
+    result = solve_physics(intent)
+    expected = 2 * constants.GAS_CONSTANT * 300 / 0.0083
+    assert math.isclose(result.quantities[0].value, expected, rel_tol=1e-9)
+
+
+def test_a_compton_shift_works_with_the_stated_electron_mass() -> None:
+    """Review of #2896: the working showed m = 9.1e-31 kg and the card used CODATA's."""
+    intent = extract_physics_intent(
+        "A photon scatters off an electron at 90 degrees. Find the Compton shift. "
+        "Use m = 9.1e-31 kg."
+    )
+    assert intent is not None
+    result = solve_physics(intent)
+    expected = constants.PLANCK_H / (9.1e-31 * constants.SPEED_OF_LIGHT)
+    assert math.isclose(result.quantities[0].value, expected, rel_tol=1e-9)
+
+
+def test_wien_s_b_is_taken_as_stated() -> None:
+    with taking_stated({"b_wien": 2.9e-3}):
+        assert constants.stated(constants.WIEN_B) == 2.9e-3
 
 
 def test_with_no_constant_stated_the_codata_value_stands() -> None:

@@ -83,10 +83,27 @@ def posed_question(reply: str | None) -> tuple[str, str] | None:
 
 
 def poses_a_question(reply: str | None) -> bool:
-    """The reply set a practice card or ended on a maths question: a line answering it is the
-    student's answer, whatever numbers it writes. A reply that asks which problem to work
-    ("What equation would you like to solve?") poses none."""
-    return bool(practice_cards(reply)) or posed_question(reply) is not None
+    """The reply set a practice card or ended on a maths question that asks something: a line
+    answering it is the student's answer, whatever numbers it writes. A reply that asks which
+    problem to work ("What equation would you like to solve?") poses none, and neither does
+    one that ends on maths it only states ("So the answer is $x = 4$.", review of #2896)."""
+    if practice_cards(reply):
+        return True
+    posed = posed_question(reply)
+    return posed is not None and _asks(posed[0])
+
+
+# A sentence that asks: a question, or an instruction to work something out.
+_ASKS_SOMETHING = re.compile(
+    r"\?|(?:^|[.!:]\s+)(?:now\s+|next,?\s+|so\s+)?(?:try|solve|find|work\s+out|calculate|"
+    r"compute|simplify|evaluate|factori[sz]e|expand|differentiate|integrate|prove|show|"
+    r"determine|write)\b",
+    re.IGNORECASE,
+)
+
+
+def _asks(sentence: str) -> bool:
+    return _ASKS_SOMETHING.search(INLINE_MATH.sub(" ", sentence)) is not None
 
 
 def problem_of(maths: str) -> str:
