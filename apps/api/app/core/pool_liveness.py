@@ -140,3 +140,25 @@ async def run_unit[T](
             return await work(session)
     finally:
         _SUCCEEDED.reset(token)
+
+
+async def run_read_unit[T](
+    open_session: Callable[[], AbstractAsyncContextManager[AsyncSession]],
+    work: Callable[[AsyncSession], Awaitable[T]],
+) -> T:
+    """``run_unit`` for a unit that only reads: its statements run outside a transaction.
+
+    A session's first statement sends BEGIN, and closing it sends ROLLBACK: a single read
+    in a transaction costs three round trips, outside one a single one. A turn's first
+    reads (its history, the account) wait on those trips before the turn's read can
+    start. Each statement still sees the latest committed rows, as it does inside a READ
+    COMMITTED transaction. Only for units that write nothing. A session that is not
+    SQLAlchemy's (a test's fake) runs as given.
+    """
+
+    async def read(session: AsyncSession) -> T:
+        if isinstance(session, AsyncSession):
+            await session.connection(execution_options={"isolation_level": "AUTOCOMMIT"})
+        return await work(session)
+
+    return await run_unit(open_session, read)
