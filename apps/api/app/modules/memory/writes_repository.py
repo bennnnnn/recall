@@ -247,6 +247,16 @@ def _write_topic(write: MemoryFactWrite) -> str:
     return write.topic or TYPE_DEFAULT_TOPIC.get(write.type, "notes")
 
 
+def _kept_sensitivity(saved: str | None, written: str) -> str:
+    """A private label is never undone by a rewrite of the fact: the memory model that writes
+    it again cannot see a private fact with the switch off, so its ``normal`` would put the
+    fact back in use (review, #2868). ``highly_sensitive`` is never lowered to another topic."""
+    saved = saved or "normal"
+    if saved == "highly_sensitive" or (saved != "normal" and written == "normal"):
+        return saved
+    return written
+
+
 def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:
     if clean != fact.text:
         fact.embedding = None
@@ -257,7 +267,7 @@ def _apply_update(fact: Memory, write: MemoryFactWrite, clean: str) -> None:
         fact.type = write.type
     fact.text = clean
     fact.confidence = write.confidence
-    fact.sensitivity = write.sensitivity
+    fact.sensitivity = _kept_sensitivity(fact.sensitivity, write.sensitivity)
     fact.importance = write.importance
     fact.last_confirmed_at = datetime.now(UTC)
     if write.source_chat_id is not None:

@@ -213,7 +213,9 @@ _SENSITIVITY_RULES = (
     "life or partner; their family is normal (children, parents, siblings, a sister's "
     "wedding), and so are their pets. identity: gender identity, immigration status, or "
     "disability. highly_sensitive: race or ethnicity, religion, politics, "
-    "sexual orientation, and sex life.\n"
+    "sexual orientation, and anything sexual about the user: their sex life, sexual wants, "
+    "arousal, acts, habits or tastes, however it is said (slang, a joke, an emoji, any "
+    "language).\n"
     "- Label the user's life, not the subject of their work: building a dating "
     "app or a health tracker is a normal project fact."
 )

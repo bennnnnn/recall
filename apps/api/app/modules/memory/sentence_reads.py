@@ -1,0 +1,51 @@
+"""Reading saved facts by their own sentences, twice, and keeping only what both reads say.
+
+The shape both sentence reads share (``world_facts``, ``lasting_facts``): the facts are
+numbered, sent in batches with nothing of the chat they came from, read ``READS`` times at
+once, and a label holds only when every read gives it. A read that fails, or a batch with
+fewer reads, changes nothing; nor does one that raises.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable, Sequence
+
+from pydantic import BaseModel
+
+from app.services.prompt_safety import wrap_untrusted
+
+READS = 2
+# Facts read in one call: a short label each fits the model's output room many times over.
+BATCH = 40
+
+
+def numbered_messages(rules: str, texts: Sequence[str]) -> list[dict[str, str]]:
+    """The rules, then the facts numbered from 1, wrapped as untrusted text."""
+    numbered = "\n".join(f"{index}. {text}" for index, text in enumerate(texts, start=1))
+    return [
+        {"role": "system", "content": rules},
+        {"role": "user", "content": wrap_untrusted("saved facts", numbered)},
+    ]
+
+
+def every_read[S: BaseModel](reads: Sequence[S | None]) -> list[S] | None:
+    """All ``READS`` reads, or None when one is missing: then no label holds."""
+    present = [read for read in reads if read is not None]
+    return present if len(reads) >= READS and len(present) == len(reads) else None
+
+
+async def read_twice[S: BaseModel, T](
+    texts: Sequence[str],
+    read: Callable[[Sequence[str]], Awaitable[S | None]],
+    agree: Callable[[int, Sequence[S | None]], list[T]],
+) -> list[T]:
+    """For each text, what ``agree`` makes of its batch's reads, in order."""
+    found: list[T] = []
+    for start in range(0, len(texts), BATCH):
+        batch = texts[start : start + BATCH]
+        answers = await asyncio.gather(*(read(batch) for _ in range(READS)), return_exceptions=True)
+        # A read that raised is no read: its batch keeps every fact as it is.
+        reads = [None if isinstance(answer, BaseException) else answer for answer in answers]
+        found.extend(agree(len(batch), reads))
+    return found

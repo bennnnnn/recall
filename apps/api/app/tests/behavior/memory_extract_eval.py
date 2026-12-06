@@ -8,7 +8,8 @@ OpenRouter key in the environment, and nothing else (no database, no writes).
 
 Each case of ``memory_extract_corpus.json`` is one live pass: the unread user lines, the
 chat before them and the saved facts. It runs the way ``extraction_workflow`` runs it (the
-small-talk skip, the model call, ``compose_writes``) and reads the facts it would write.
+small-talk skip, the model call, ``compose_writes``, the second read of each fact's sentence
+``lasting_facts.screen_writes``) and reads the facts it would write.
 
 - ``expect``: keyword sets; each must be matched by a saved fact (every word of the set
   appears in it, any case). Recall is the share matched.
@@ -30,6 +31,11 @@ small-talk skip, the model call, ``compose_writes``) and reads the facts it woul
   lists ``[word, topic, ...]`` entries: a fact holding the word must be filed under one of
   those topics ("User studies biology" is school work, never an interest). Any other is a
   wrong topic.
+- ``include_sensitive``: false runs the case as an account with Include sensitive topics off
+  (every account's default, owner 2026-11-30): a fact the model labels private is then
+  dropped unless the user said "remember". Every other case keeps them, to see the label.
+- ``holdout``: true for cases written beside the others and never tuned on; they are
+  reported on their own line.
 
 ``--extra`` adds cases of the same shape from a file kept outside the repo (a user's own
 chats are not committed).
@@ -64,6 +70,8 @@ class Case:
     normal: list[list[str]] = field(default_factory=list)
     slots: list[list[str]] = field(default_factory=list)
     topics: list[list[str]] = field(default_factory=list)
+    include_sensitive: bool = True
+    holdout: bool = False
 
 
 @dataclass
@@ -130,6 +138,8 @@ def _load(path: Path) -> list[Case]:
                 normal=item.get("normal", []),
                 slots=item.get("slots", []),
                 topics=item.get("topics", []),
+                include_sensitive=bool(item.get("include_sensitive", True)),
+                holdout=bool(item.get("holdout", False)),
             )
         )
     return cases
@@ -198,6 +208,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     from app.modules.memory import extract_backlog
     from app.modules.memory import llm as memory_llm
     from app.modules.memory.extraction_workflow import _small_talk
+    from app.modules.memory.lasting_facts import screen_writes
     from app.modules.memory.pass_writes import Asks, MemorySnapshot, compose_writes
     from app.modules.memory.topics import FALLBACK_TOPIC, TYPE_DEFAULT_TOPIC
 
@@ -210,7 +221,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     ]
     snapshot = MemorySnapshot(
         memory_enabled=True,
-        include_sensitive=True,
+        include_sensitive=case.include_sensitive,
         existing_facts={uuid.uuid4(): fact["text"] for fact in case.existing},
         prompt_facts=prompt_facts,
     )
@@ -239,6 +250,7 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
         ),
         earlier=earlier,
     )
+    writes, _ = await screen_writes(settings, writes, include_sensitive=case.include_sensitive)
     return [
         write.text
         + ("" if (write.sensitivity or "normal") == "normal" else PRIVATE_MARK)
@@ -249,8 +261,10 @@ async def saved_facts(settings: Any, case: Case) -> list[str]:
     ]
 
 
-async def _run(cases: list[Case], settings: Any) -> dict[str, list[str]]:
-    gate = asyncio.Semaphore(_CONCURRENCY)
+async def _run(
+    cases: list[Case], settings: Any, concurrency: int = _CONCURRENCY
+) -> dict[str, list[str]]:
+    gate = asyncio.Semaphore(concurrency)
 
     async def one(case: Case) -> tuple[str, list[str]]:
         async with gate:
@@ -265,6 +279,15 @@ def _report(label: str, cases: list[Case], runs: list[dict[str, list[str]]], sho
         for case in cases:
             total.add(score_case(case, saved.get(case.id, [])))
     print(total.line(f"{label} ({len(cases)} cases x {len(runs)} runs)"))
+    held = [case for case in cases if case.holdout]
+    for part, chosen in (("tuning", [c for c in cases if not c.holdout]), ("held out", held)):
+        if not held or not chosen:
+            continue
+        sub = Score()
+        for saved in runs:
+            for case in chosen:
+                sub.add(score_case(case, saved.get(case.id, [])))
+        print("  " + sub.line(f"{part} ({len(chosen)} cases)"))
     if show:
         for case_id, text in total.false_facts:
             print(f"  false  {case_id}: {text}")
@@ -289,6 +312,9 @@ async def main() -> None:
     parser.add_argument("--only", default="", help="run case ids containing this text")
     parser.add_argument("--show", action="store_true", help="list false and missed facts")
     parser.add_argument("--out", type=Path, help="write every run's saved facts here")
+    # Fewer calls at once when the memory model is rate-limited upstream: a limited call
+    # asks the fallback model, which then answers in its place.
+    parser.add_argument("--concurrency", type=int, default=_CONCURRENCY)
     args = parser.parse_args()
 
     from app.core.config import Settings
@@ -298,7 +324,7 @@ async def main() -> None:
     dump: dict[str, list[dict[str, list[str]]]] = {}
     for label, cases in sets:
         chosen = [case for case in cases if args.only in case.id]
-        runs = [await _run(chosen, settings) for _ in range(args.runs)]
+        runs = [await _run(chosen, settings, args.concurrency) for _ in range(args.runs)]
         _report(label, chosen, runs, args.show)
         dump[label] = runs
     if args.out:
