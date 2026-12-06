@@ -158,6 +158,7 @@ def test_refused_pictures_a_network_that_is_not_the_question_s(block: dict[str, 
         "An ammeter measures the current.",
         "A switch is open.",
         "A 2 µF capacitor is added.",
+        "A lamp is added in series.",
     ],
 )
 def test_refused_pictures_a_network_with_another_part_is_another_circuit(part: str) -> None:

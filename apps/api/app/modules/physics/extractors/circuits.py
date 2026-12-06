@@ -196,11 +196,15 @@ def _resistor_network(
     return False, None
 
 
-# Parts a network of resistors on one ideal supply leaves out: the circuit is another one.
+# Parts a network of resistors on one ideal supply leaves out, or a part with no value:
+# the circuit is another one.
 _OTHER_PARTS = re.compile(
     r"\binternal\s+resistance|\be\.?m\.?f\b|\bcapacit|\bswitch|\bdiodes?\b|\bLEDs?\b"
     r"|\b(?:am|volt|gal[vw]ano)meters?\b|\bfuses?\b|\bthermistors?\b|\bLDRs?\b"
-    r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b",
+    r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b"
+    # A part brought in with no value of its own: "in series with a lamp".
+    r"|\b(?:a|an|one|another)\s+(?:lamps?|bulbs?|motors?|bells?|buzzers?|heaters?)\b"
+    r"(?!\s+(?:of\s+)?(?:resistance\s+)?(?:of\s+)?\d)",
     re.IGNORECASE,
 )
 
