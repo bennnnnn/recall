@@ -712,6 +712,36 @@ async def test_the_prompt_dates_snippets_in_the_turn_s_zone_for_its_own_chat() -
 
 
 @pytest.mark.asyncio
+async def test_the_prompt_s_past_chats_carry_what_the_user_asked_to_forget() -> None:
+    """A snippet said before "stop mentioning my job" still holds the job, and the reply
+    said "I can also see from your earlier chats: you work at Sip & Grind" (jordan#152)."""
+    from app.models.orm import User
+    from app.modules.chat.prompt.prompt_builder import _history_rag_block
+    from app.modules.memory.forget_asks import HELD_BACK
+
+    user = User(id=uuid4(), timezone="UTC")
+    asks = AsyncMock(return_value=("stop mentioning my job",))
+    with (
+        patch(
+            "app.modules.conversation.history_rag.retrieve_for_prompt",
+            AsyncMock(return_value="[1] User: I work at Sip & Grind"),
+        ),
+        patch("app.modules.memory.forget_asks.forget_asks", asks),
+    ):
+        block = await _history_rag_block(
+            Settings(_env_file=None),  # type: ignore[call-arg]
+            user,
+            "what do you know about me",
+            vector=[0.0],
+            exclude_message_ids=set(),
+            chat_id=uuid4(),
+            client_timezone=None,
+        )
+    assert block.endswith(f"{HELD_BACK}\n- stop mentioning my job")
+    asks.assert_awaited_once_with(user.id)
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("carries_line", [True, False])
 async def test_index_turn_messages_indexes_the_turns_own_line(carries_line: bool) -> None:
     """The job runs after the turn: by then the chat's latest user line may be the next

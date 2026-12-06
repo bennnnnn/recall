@@ -9,6 +9,8 @@ question is not a fact; these rules hold it in code:
 
 - Lines that only ask for work (a task verb, a question, an expression) and say nothing
   of the user (no I, my, we, our) state no fact: the model's facts from them are dropped.
+  A line in another language (on positive evidence, ``turn_reading.readable``) is the
+  model's to read: the words are English. Maths alone is a task in any language.
 - Numbers a request hands over (a list of three or more, or an equation) are the task's
   material: a fact that repeats two or more of them, and no other number, is dropped,
   unless a clause says them of the user ("I got 85 in maths").
@@ -24,6 +26,7 @@ from collections.abc import Iterable, Sequence
 
 from app.modules.memory.text import is_memory_candidate
 from app.modules.memory.writes_repository import MemoryFactWrite
+from app.modules.turn_reading.readable import other_language
 from app.services.text.text_normalize import straighten_apostrophes
 
 # Verbs that ask for work on something the message hands over or names.
@@ -155,6 +158,12 @@ def _names_the_user(line: str) -> bool:
 
 
 def _task_saying_nothing_of_user(line: str) -> bool:
+    """A request in English with no I, my, we or our. A line in another language is the
+    model's to read: these words never name its writer, so "no vivo en un piso mío, quiero
+    COMPRAR uno … no te lo había dicho?" read as a bare question (live chat round 2,
+    2026-12-06). Maths alone ("x^2 - 5x + 6 = 0") is a task in any language."""
+    if not _is_expression(line) and other_language(line):
+        return False
     return _is_request(line) and not _names_the_user(line)
 
 

@@ -125,6 +125,9 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # Every turn's message_index job reads when the user last forgot something in chat (one GET,
 # ``history_rag.last_forget``): a line said before a forget is not indexed again after it
 # (the forget guard, review of #2777).
+# A memory pass over a store with facts reads the user's own forget lines (one LRANGE,
+# ``memory.forget_asks``): what they asked to forget is not learned back from a line said in
+# passing (live chat round 2, 2026-12-06). Each job ceiling that runs it rose by one.
 CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=20, models=1),
@@ -133,12 +136,12 @@ CEILINGS: dict[str, Ceiling] = {
     ),
     "question": Ceiling(
         Counts(sql=6, checkouts=4, transactions=3, redis=25, models=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=25, models=2, embeds=1),
         _FIRST,
     ),
     "follow-up, short chat": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=26, models=3),
-        Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
+        Counts(sql=12, checkouts=3, transactions=3, redis=19, models=1, embeds=1),
         _NEXT,
     ),
     "follow-up, long chat": Ceiling(
@@ -148,7 +151,7 @@ CEILINGS: dict[str, Ceiling] = {
     ),
     "maths": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=21, models=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=25, models=2, embeds=1),
         _FIRST,
     ),
     # "Who won …?" is about now: a dated news search runs beside the general one, with
@@ -159,28 +162,28 @@ CEILINGS: dict[str, Ceiling] = {
     # (one transaction a search, two searches).
     "web search": Ceiling(
         Counts(sql=5, checkouts=3, transactions=2, redis=36, models=4, searches=2),
-        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=25, models=2, embeds=1),
         _FIRST,
     ),
     "reminder": Ceiling(
         Counts(sql=10, checkouts=8, transactions=3, redis=24, models=1, embeds=1),
-        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=25, models=2, embeds=1),
         _FIRST,
     ),
     "photo lookup": Ceiling(
         # The lookup is the turn: its Redis count holds the turn's chat message (one INCR).
         Counts(sql=6, checkouts=4, transactions=3, redis=27, models=2, searches=1),
-        Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
+        Counts(sql=13, checkouts=4, transactions=4, redis=25, models=2, embeds=1),
         _FIRST,
     ),
     "picture": Ceiling(
         Counts(sql=8, checkouts=3, transactions=2, redis=13, models=1),
-        Counts(sql=16, checkouts=5, transactions=5, redis=30, models=2, embeds=1),
+        Counts(sql=16, checkouts=5, transactions=5, redis=31, models=2, embeds=1),
         _FIRST_UNTOLD,
     ),
     "attachment question": Ceiling(
         Counts(sql=13, checkouts=8, transactions=4, redis=27, models=2, embeds=1),
-        Counts(sql=14, checkouts=5, transactions=5, redis=28, models=2, embeds=1),
+        Counts(sql=14, checkouts=5, transactions=5, redis=29, models=2, embeds=1),
         ("attachment_index", *_FIRST),
     ),
     "regenerate": Ceiling(
@@ -190,7 +193,7 @@ CEILINGS: dict[str, Ceiling] = {
     ),
     "clarify picks": Ceiling(
         Counts(sql=9, checkouts=7, transactions=3, redis=27, models=2, embeds=1),
-        Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
+        Counts(sql=12, checkouts=3, transactions=3, redis=19, models=1, embeds=1),
         _NEXT,
     ),
 }

@@ -302,21 +302,26 @@ async def test_a_forget_records_its_time_for_the_recall_index(line, model, comma
     with (
         _memory([_row(_REACT), _row(_JOB)], model=model),
         patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+        patch.object(chat_command, "note_forget_ask", AsyncMock()) as kept,
     ):
         done = await _run(line, command=command, said_at=_SAID_AT)
     assert done is not None
     assert done.command in {"forget", "stop_mentioning"}
     assert note.await_args.args[1] == _CUTOFF
+    # The line itself is kept, so a later line said in passing does not teach it back.
+    assert kept.await_args.args[1] == line
 
 
 async def test_an_unavailable_forget_records_nothing():
     with (
         _memory([_row(_REACT)], lock="down"),
         patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+        patch.object(chat_command, "note_forget_ask", AsyncMock()) as kept,
     ):
         done = await _run("forget that I use React")
     assert done is not None and done.outcome == "unavailable"
     note.assert_not_awaited()
+    kept.assert_not_awaited()
 
 
 async def test_a_stop_mentioning_that_names_nothing_saved_cuts_nothing_off():
@@ -326,6 +331,7 @@ async def test_a_stop_mentioning_that_names_nothing_saved_cuts_nothing_off():
     with (
         _memory([_row(_JOB)], model=_ops()) as (applied, _),
         patch.object(chat_command.history_rag, "note_forget", AsyncMock()) as note,
+        patch.object(chat_command, "note_forget_ask", AsyncMock()) as kept,
     ):
         done = await _run("stop mentioning my typos", said_at=_SAID_AT)
     assert done is not None
@@ -333,3 +339,4 @@ async def test_a_stop_mentioning_that_names_nothing_saved_cuts_nothing_off():
     applied.assert_not_awaited()
     applied.stamped.assert_not_awaited()
     note.assert_not_awaited()
+    kept.assert_not_awaited()

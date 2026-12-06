@@ -1208,11 +1208,14 @@ async def test_delete_all_memories_releases_lock():
         patch("app.modules.memory.locks.release_memory_write_lock", AsyncMock()) as release_lock,
         patch("app.modules.memory.repository.delete_all_for_user", AsyncMock(return_value=3)),
         patch("app.modules.memory.cache.invalidate_memory_block", AsyncMock()) as invalidate,
+        patch("app.modules.memory.crud.clear_forget_asks", AsyncMock()) as clear_asks,
     ):
         removed = await delete_all_memories(session, user_id)
 
     assert removed == 3
     invalidate.assert_awaited_once()
+    # Nothing is left to hold back after Reset memory (``forget_asks``).
+    clear_asks.assert_awaited_once_with(user_id)
     acquire_lock.assert_awaited_once_with(user_id)
     release_lock.assert_awaited_once()
 
