@@ -238,6 +238,9 @@ class PhysicsFence:
             return None  # a Celsius reading moved by a change keeps its places, as in chemistry
         return own_card_precision(question)
 
+    def option_holding(self, verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
+        return None  # a physics answer is a value, compared as one (``chat.quiz_values``)
+
 
 def _read_as_physics() -> bool:
     """The turn's read, settled, calls the message physics (a phase diagram the subject

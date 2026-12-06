@@ -16,14 +16,18 @@ reasoning on the way is the model's own. The one-line **Check** an unverified an
 
 from __future__ import annotations
 
+from app.modules.chat.prompt_constants.practice import THEIR_SLIPS_ONLY
+
 # The reply's working, once (Grade 11 physics round, 2026-11-26): no reasoning on the way,
 # second try or correction, and the one-line Check SELF_CHECK_PROMPT_RULE asks for kept.
 # A check-my-work card read "7π/6 is the one that slipped" (leo#41) or held part (a) alone
-# (leo#86; the 500-turn chat, 2026-12-03).
+# (leo#86; the 500-turn chat, 2026-12-03). "Not quite: 306 leaves out the urea term", which
+# gives 305 (sofia#51, round-2 live chat, 2026-12-05).
 CHECKED_ANSWER_RECORDS = (
     "When the message gives their own answer to check, the answer records hold the right "
     "result itself, every part's value (never a sentence, never one part for all), and "
-    "the verdict on theirs is one line after the block, where the working reaches it."
+    "the verdict on theirs is one line after the block, where the working reaches it. "
+    + THEIR_SLIPS_ONLY
 )
 WORKING_ONCE = (
     "The reply shows the finished working once: never your reasoning on the way, a second "

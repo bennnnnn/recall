@@ -174,6 +174,11 @@ class ChemistryFence:
 
         return card_precision(question, value, places, unit)
 
+    def option_holding(self, verified: VerifiedSolveBlock, options: Sequence[str]) -> int | None:
+        from app.modules.chemistry.card_options import option_holding
+
+        return option_holding(verified, options)
+
 
 @dataclass(frozen=True)
 class ChemistryPhoto:

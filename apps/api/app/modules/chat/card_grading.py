@@ -24,12 +24,13 @@ So each card the message answers is solved by the checked solvers, as it was whe
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from app.modules.chat.decision.decider_read import OTHER_ANSWER
-from app.modules.chat.quiz_cards import PracticeCard
+from app.modules.chat.quiz_cards import PracticeCard, option_letter
 from app.modules.chat.quiz_check import server_verdicts
 from app.modules.chat.quiz_hold import judged
 from app.modules.chat.quiz_values import Verdict
@@ -43,6 +44,8 @@ logger = logging.getLogger(__name__)
 _WAIT_SECONDS = 2.0
 # An option's words, cut to this many characters in a verdict.
 OPTION_CHARS = 120
+# An option that is a letter a learner could count to.
+_LETTER_OPTION = re.compile(r"[A-Ha-h]")
 
 
 @dataclass(frozen=True)
@@ -106,10 +109,24 @@ async def answered_cards(
     ]
 
 
+def _named(card: PracticeCard, index: int) -> str:
+    """An option as the learner counts it, from A, and its words: "D (4, 3, 2)". A model
+    told the words alone matched the learner's "D" against the card's 0-based index and
+    wrote "Option 3" (kebede#36, 2026-12-05). A card whose options are letters themselves
+    (blood types O, AB, A, B) names them by their words alone: "C (A)" would read as two
+    answers."""
+    words = card.options[index][:OPTION_CHARS]
+    if any(_LETTER_OPTION.fullmatch(option.strip()) for option in card.options):
+        return words
+    return f"{option_letter(index)} ({words})"
+
+
 def verdict_line(item: AnsweredCard) -> str | None:
     """One answer's grade in words the reply may repeat as they stand, or None for a card
-    with no right option named. An option goes by its words: the phone shows no letters.
-    Each line says whose answer it grades."""
+    with no right option named. Each option goes by its letter and words, and each line says
+    whose answer it grades. A key the app has not confirmed is the card's claim, and the line
+    says whether the answer is that option: told only "the answer picks 4, 3, 2" beside "keyed
+    to 4, 3, 2", replies graded the learner's right D "Not quite" (kebede#21, #95, #97)."""
     card, pick, server = item.card, item.pick, item.server
     if card.right is None or card.answer is None:
         return None
@@ -117,18 +134,30 @@ def verdict_line(item: AnsweredCard) -> str | None:
     index = ord(pick[:1] or "?") - ord("a")
     chosen = None
     if pick != OTHER_ANSWER and 0 <= index < len(card.options):
-        chosen = card.options[index][:OPTION_CHARS]
-    key = card.right[:OPTION_CHARS]
+        chosen = _named(card, index)
+    key = _named(card, card.answer)
     if server is None:
-        given = "is none of the options" if chosen is None else f"picks {chosen}"
-        written = f"keyed to {key} when it was written; not worked out by the app"
-        return f"{name} ({written}): the answer {given}."
+        unsolved = "the app has not worked this question out"
+        if chosen is None:
+            return (
+                f"{name}: the answer given is none of the options; the card was keyed to "
+                f"{key} when it was written, and {unsolved}."
+            )
+        if index == card.answer:
+            return (
+                f"{name}: the answer given, {chosen}, is the option the card was keyed to "
+                f"when it was written; {unsolved}."
+            )
+        return (
+            f"{name}: the answer given, {chosen}, is not the option the card was keyed to, "
+            f"{key}; {unsolved}."
+        )
     if server.right is None:
         return (
             f"{name}: the app worked this question out and none of the card's options is "
             f"right, so the card's key, {key}, is wrong."
         )
-    right = card.options[server.right][:OPTION_CHARS]
+    right = _named(card, server.right)
     wrong_key = "" if server.right == card.answer else f" The card's key, {key}, is wrong."
     if chosen is None:
         none = "the answer given is none of the options"
