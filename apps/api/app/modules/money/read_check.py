@@ -108,6 +108,11 @@ def checked_request(reading: MoneyReading, chat: Chat) -> MoneyRequest | None:
                 # Two values for one slot over the chat: a misreading or a change of mind,
                 # never two options (review of #2878).
                 return None
+            if item.name in _BOUGHT:
+                # A price or a down payment compared moves the amount borrowed and the cash
+                # paid at once, which the block's totals do not weigh: "10% down or 20% down"
+                # is the reply's (review of #2878).
+                return None
             other[item.name] = item.value
             continue
         stated[item.name] = item.value
@@ -187,6 +192,12 @@ _SAID_RATE = re.compile(
 )
 
 
+# What is paid for the thing beside the loan: a comparison of these is no slider's.
+_BOUGHT = frozenset({"price", "down", "down_percent"})
+# Sums a saver's line gives once each: what they have, what they put in, what they save for.
+_SAVED_SUMS = frozenset({"goal", "start", "deposit"})
+
+
 def _said_twice(
     item: StatedValue, stated: dict[str, float], quotes: dict[str, str], chat: Chat
 ) -> bool:
@@ -195,9 +206,12 @@ def _said_twice(
     im at 1800" read as a goal of 1800 and a start of 1800; round 2, jordan#94). "8k at 5 for
     5 years" says 5 twice, at two places, and "financing all 20k" for "a 20k car" names 20k
     twice: a quote the lines hold more than once is no one place."""
+    if item.name not in _SAVED_SUMS:
+        return False  # a price equal to the amount is nothing down, no sum read twice
     here = _number_at(item.quote, chat)
     return here is not None and any(
         name != item.name
+        and name in _SAVED_SUMS
         and math.isclose(value, item.value)
         and _number_at(quotes[name], chat) == here
         for name, value in stated.items()
@@ -223,14 +237,22 @@ def _number_at(quote: str, chat: Chat) -> tuple[int, int] | None:
 
 
 def _repeated_by_user(item: StatedValue, chat: Chat) -> bool:
-    """A sum a reply proposed that a user's own line names again, as a whole number: "the extra
-    50" is the user's, but no rate a reply assumed is ("6%" inside "16%"), nor "5 years" inside
-    "15 years" (review of #2878)."""
-    if item.name not in _PROPOSED | {"extra"}:
+    """A sum a reply proposed that the user's last line, written after it, names again in words,
+    as a whole number: "the extra 50" is the user's. No rate a reply assumed is ("6%" inside
+    "16%"), nor a bare "50" ("im 50 lol"), nor a line before the reply ("$50 on gas a week";
+    reviews of #2878)."""
+    if item.name not in _PROPOSED | {"extra"} or not chat.user_lines:
         return False
     plain = _plain(item.quote)
+    return any(char.isalpha() for char in plain) and _said_in(plain, chat.user_lines[-1])
+
+
+def _said_in(quote: str, line: str) -> bool:
+    """``quote`` is in ``line`` as whole words and a whole number: "5 years" is not inside
+    "15 years", nor "6" inside "16 percent" (review of #2878)."""
+    plain = _plain(quote)
     pattern = re.compile(rf"(?<![\w.,]){re.escape(plain)}(?![\w]|[.,]\d)")
-    return bool(plain) and any(pattern.search(_plain(line)) for line in chat.user_lines)
+    return bool(plain) and pattern.search(_plain(line)) is not None
 
 
 def _in_last(chat: Chat, *quotes: str) -> bool:
@@ -238,8 +260,8 @@ def _in_last(chat: Chat, *quotes: str) -> bool:
     loan"), never two lines' values for one slot: "The interest is 6", then "Down payment is
     20 percent" read as a second rate, or "actually make it 5 years" after 3 years, a change
     the card's own follow-up reads (review of #2878)."""
-    last = _plain(chat.user_lines[-1]) if chat.user_lines else ""
-    return all(_plain(quote) and _plain(quote) in last for quote in quotes)
+    last = chat.user_lines[-1] if chat.user_lines else ""
+    return all(_said_in(quote, last) for quote in quotes)
 
 
 def _quoted_in(item: StatedValue, chat: Chat) -> str | None:

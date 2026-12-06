@@ -586,3 +586,96 @@ async def test_a_comparison_turn_is_worked_both_ways_by_the_service(
     )
     assert "Results with term in years 5: monthly payment 162.21" in turn.block
     assert "monthly payment 88.48 less" in turn.block
+
+
+# --- Review of #2878, round 2 -------------------------------------------------------------
+
+
+def test_a_down_payment_compared_is_the_replys() -> None:
+    """Two down payments move the amount and the cash at once: no card's totals weigh both."""
+    line = "30k car, 10% down or 20% down at 6% for 5 years"
+    reading = _reading(
+        "car",
+        ("price", 30000, "30k"),
+        ("down_percent", 10, "10% down"),
+        ("down_percent", 20, "20% down"),
+        ("rate", 6, "6%"),
+        ("years", 5, "5 years"),
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is None
+
+
+@pytest.mark.parametrize(
+    ("lines", "values"),
+    [
+        (
+            ["loan 8k at 8% for 5 years", "hmm what about 15 years"],
+            (
+                ("amount", 8000, "8k"),
+                ("rate", 8, "8%"),
+                ("years", 5, "5 years"),
+                ("years", 15, "15 years"),
+            ),
+        ),
+        (
+            ["a car for 40k", "The interest is 6", "Down payment is 16 percent"],
+            (("price", 40000, "40k"), ("rate", 6, "6"), ("rate", 16, "16 percent")),
+        ),
+    ],
+)
+def test_a_quote_inside_a_bigger_number_is_not_in_the_last_line(
+    lines: list[str], values: tuple[tuple[str, float, str], ...]
+) -> None:
+    reading = _reading("car" if values[0][0] == "price" else "loan", *values)
+    assert checked_request(reading, Chat(user_lines=lines, replies=[])) is None
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        ["20k car at 7% for 5 years", "im 50 lol, can i pay it off early?"],
+        ["i spend $50 on gas a week", "20k car at 7% for 5 years, can i pay it off early?"],
+    ],
+)
+def test_a_bare_number_or_an_older_line_does_not_make_a_replys_extra_the_users(
+    lines: list[str],
+) -> None:
+    reading = _reading("car", ("price", 20000, "20k"), ("rate", 7, "7%"), ("years", 5, "5 years"))
+    extra = _reading("car", ("extra", 50, "50"), by="assistant").values
+    request = checked_request(
+        reading.model_copy(update={"values": [*reading.values, *extra]}),
+        Chat(user_lines=lines, replies=["Paying an extra 50 a month would save interest."]),
+    )
+    assert request is not None and "extra" not in request.values
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "the laptop costs 45000 birr, i save 3500 birr a month at 7%, how long until i have enough",
+        "need $3,000 for a trip, saving $250 a month at 4%, when will I have it",
+    ],
+)
+def test_a_price_beside_a_deposit_is_never_the_start(line: str) -> None:
+    assert read_money_request(line) is None
+
+
+@pytest.mark.parametrize(
+    "line", ["invest 10k plus 500 a month at 7%", "i invest 10k now and 500 a month at 7%"]
+)
+def test_a_sum_invested_now_is_the_start(line: str) -> None:
+    request = read_money_request(line)
+    assert request is not None
+    assert request.values["start"] == 10000 and request.values["deposit"] == 500
+
+
+def test_a_price_equal_to_the_loan_is_nothing_down() -> None:
+    line = "a 20k car loan at 6% for 5 years"
+    reading = _reading(
+        "car",
+        ("price", 20000, "20k"),
+        ("amount", 20000, "20k"),
+        ("rate", 6, "6%"),
+        ("years", 5, "5 years"),
+    )
+    assert checked_request(reading, Chat(user_lines=[line], replies=[])) is not None

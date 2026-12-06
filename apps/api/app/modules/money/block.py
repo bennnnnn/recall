@@ -87,7 +87,7 @@ MONEY_STANDING = (
 # Two options that differ in one value ("a 3yr loan vs 5yr loan on 8k at 8%"): both worked,
 # with what one costs beside the other, so the reply never subtracts (round 2, jordan#155).
 MONEY_COMPARED = (
-    "The user compares two options that differ only in the {what}: {first} and {second}. "
+    "Two options, differing only in the {what}: {first} and {second}. "
     "Both are worked below; compare them with these numbers only, never with your own. The "
     "card under the reply shows the first option; its sliders reach the other."
 )

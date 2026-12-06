@@ -372,7 +372,8 @@ sliders reaching the other (the reply had worked them itself, $250.73 and $1,732
 $250.69 and $1,732.67; jordan#155). Both values must be in the user's last line: a second
 value a later line gives is a change of mind or a misreading ("Down payment is 20 percent"
 read as a rate), never an option. Options that differ in more than one value, a third
-option, a value no slider holds (two home prices beside an income), two terms at a rate the
+option, a value no slider holds (two home prices beside an income), a price or a down payment
+compared (each moves the amount and the cash paid at once), two terms at a rate the
 user did not give (each term has its own average), or a value compared that another product
 would work, work nothing. A reply that
 compares states two payments, so the agreement line (`agreement.py`) is not added to it.
