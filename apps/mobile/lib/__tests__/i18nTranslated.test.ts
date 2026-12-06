@@ -29,7 +29,6 @@ const KEPT_EVERYWHERE = new Set([
   "plans.pro", // the plan's name, as the stores show it
   "upgrade.plan_title", // "Recall Pro": the product and the plan's name
   "chat.live_talk_a11y", // Live talk is the feature's name in every locale
-  "settings.voice_live", // Settings → Voice names the feature's voice row by it too
   "share.attachment_pdf",
   "common.ok",
   "chat.math_converter_clear", // the calculator's AC key
@@ -109,7 +108,6 @@ const SAME_WORD: Record<Locale, readonly string[]> = {
   tr: [
     "rich.chemistry_element",
     "rich.chemistry_ideal_angle",
-    "settings.emoji",
     "settings.plan_label",
   ],
 };

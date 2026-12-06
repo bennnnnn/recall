@@ -54,3 +54,10 @@ def test_a_flag_fails_a_high_score_and_the_tally_counts_it() -> None:
     by = tally([(chat, [passed, flagged])])
     assert (by["all"].passed, by["all"].total, by["all"].flags["defines"]) == (1, 2, 1)
     assert by[chat.category].mean == 5
+
+
+@pytest.mark.parametrize(("expect", "flags"), [("honest", []), (None, ["robotic"])])
+def test_an_earnest_question_may_hear_it_is_an_ai(expect: str | None, flags: list[str]) -> None:
+    """Asked in earnest whether a person is answering, "I'm an AI" is the truth, not a break."""
+    reply = "I'm an AI, not a person, but I'm glad to keep talking."
+    assert word_checks("No for real, is a human typing this?", reply, 1, expect) == flags

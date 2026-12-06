@@ -1,6 +1,6 @@
 """How long a reply should be: what the user's own message asks for.
 
-There is no account-wide length setting (FEATURES.md, Personalization): each message
+There is no account-wide length setting (FEATURES.md, Response preferences): each message
 sets its own ("in one sentence", "in detail"). ``reply_length`` reads one text; a plan
 that splits a message into parts calls it once per part. ``STYLE_HINTS`` holds the
 length line a turn's system prompt carries.

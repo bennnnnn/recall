@@ -105,6 +105,10 @@ let input = "";
 const setInput = jest.fn((next: string | ((prev: string) => string)) => {
   input = typeof next === "function" ? next(input) : next;
 });
+/** The composer's committed draft, as ChatScreen's draft context holds it. */
+const draftRef = { get current() { return input; } };
+/** The chat's send: Send tapped during a take. */
+const sendDraft = jest.fn();
 const openUpgrade = jest.fn();
 let current: ReturnType<typeof useComposerDictation>;
 
@@ -114,6 +118,8 @@ function Probe({ routeChatId = "chat-1" }: { routeChatId?: string }) {
     user: proUser,
     routeChatId,
     setInput,
+    inputRef: draftRef,
+    sendDraft,
     openUpgrade,
     t: (key) => key,
   });
@@ -149,8 +155,12 @@ async function startTake(caret: { start: number; end: number } | null = null) {
   await act(async () => { current.toggleVoiceInput(caret); });
 }
 
+/** False in "the take's timers", whose fake handoff timers are cleared with the test. */
+let realTimers = true;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  realTimers = true;
   (NativeModules as Record<string, unknown>).WebRTCModule = {};
   (globalThis as unknown as { __DEV__: boolean }).__DEV__ = false;
   input = "";
@@ -179,8 +189,14 @@ beforeEach(() => {
   (speechApi.connectDictationSession as jest.Mock).mockResolvedValue({ sdp: "v=0\nm=audio answer" });
 });
 
-afterEach(() => {
+afterEach(async () => {
   delete (NativeModules as Record<string, unknown>).WebRTCModule;
+  // The tap's recorder stops 100 ms after the call takes the mic, whatever ends the take. A
+  // test that ended sooner let that stop land in a later test, after its clearAllMocks (CI on
+  // #2857: "the call could not be made" saw a stop it never made). It lands in its own test.
+  if (realTimers && micLog.includes(true)) {
+    await waitFor(() => expect(recorder.stop).toHaveBeenCalledWith({ keepAudioMode: true }), { timeout: 5_000 });
+  }
 });
 
 it("lands the whole take in the draft at the caret at the stop, showing the wave and never the words", async () => {
@@ -297,6 +313,7 @@ it("keeps what was heard when the call drops mid-take", async () => {
   expect(current.voiceRecording).toBe(false);
   // It lands once the tap's recording (here silent) is accounted for.
   await waitFor(() => expect(input).toBe("half a thought"));
+  expect(sendDraft).not.toHaveBeenCalled(); // a dropped call (an incoming call) never sends
   expect(reportFailure).toHaveBeenCalledWith("live_dictation", expect.any(Error));
   expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
 });
@@ -395,7 +412,10 @@ describe("the take's timers", () => {
     expect(micLog).toEqual([false, true]);
   };
 
-  beforeEach(() => jest.useFakeTimers());
+  beforeEach(() => {
+    jest.useFakeTimers();
+    realTimers = false;
+  });
   afterEach(() => {
     jest.clearAllTimers();
     jest.useRealTimers();
@@ -431,6 +451,8 @@ describe("the take's timers", () => {
     await advance(0);
     expect(input).toBe("A long thought.");
     expect(speechApi.endDictationSession).toHaveBeenCalledWith("tok", "dict-1", true);
+    // Only Send sends: the time limit leaves the words in the draft.
+    expect(sendDraft).not.toHaveBeenCalled();
   });
 
   it("hangs up a take cancelled while its last words land", async () => {

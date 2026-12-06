@@ -15,6 +15,14 @@ type Props = {
   accessibilityLabel: string;
   size?: number;
   color?: string;
+  /**
+   * A filled round well of this diameter behind the icon, in the kit's `control` grey (or
+   * `wellColor`): a round icon button set in a row of controls this size, as the composer's.
+   * A well smaller than 44 pt keeps the 44 pt target through its hit slop.
+   */
+  well?: number;
+  /** The well's fill where `control` would not show on the plane under it. */
+  wellColor?: string;
   /** Greyed and inert, as a field's remove button is while its form saves. */
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -30,22 +38,40 @@ export function IconButton({
   accessibilityLabel,
   size = IconSize.sm,
   color,
+  well,
+  wellColor,
   disabled = false,
   style,
   testID,
 }: Props) {
   const theme = useTheme();
   const s = useMemo(() => makeStyles(theme), [theme]);
+  const wellStyle = useMemo<ViewStyle | null>(
+    () =>
+      well == null
+        ? null
+        : {
+            width: well,
+            height: well,
+            minWidth: well,
+            minHeight: well,
+            borderRadius: well / 2,
+            backgroundColor: wellColor ?? theme.control,
+          },
+    [well, wellColor, theme.control],
+  );
+  const slop = well == null ? undefined : Math.max(0, Math.ceil((Space.minTouch - well) / 2));
 
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
+      hitSlop={slop}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       testID={testID}
-      style={({ pressed }) => [s.hit, pressed && !disabled && s.pressed, disabled && s.disabled, style]}
+      style={({ pressed }) => [s.hit, wellStyle, pressed && !disabled && s.pressed, disabled && s.disabled, style]}
     >
       {icon ?? (name ? <Icon name={name} size={size} color={color} /> : null)}
     </Pressable>

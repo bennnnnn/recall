@@ -27,11 +27,31 @@ type Props = {
   showMic: boolean;
   voiceRecording: boolean;
   voiceTranscribing: boolean;
+  /** Send ended the take and its words are landing (a take the time limit ended is not sent). */
+  voiceSending?: boolean;
   onVoicePress?: () => void;
+  /** Send during a take: ends it and sends once its words land (the composer's own Send). */
+  onSendVoice?: () => void;
   onLiveTalkPress?: () => void;
 };
 
-/** Stop while a reply streams; otherwise mic, live talk or send, whichever the draft calls for. */
+/** The accent Stop in Send's place: a reply streaming, or a send's file uploading. */
+function StopButton({ s, onPress, label, testID }: Pick<Props, "s"> & { onPress: () => void; label: string; testID?: string }) {
+  const theme = useTheme();
+  return (
+    <View style={s.sendBtnSlot}>
+      <Pressable style={s.sendBtn} onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
+        <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
+      </Pressable>
+    </View>
+  );
+}
+
+/**
+ * Stop while a reply streams; otherwise mic, live talk or send, whichever the draft calls for.
+ * During a take Send stands where it always does, in the stop's old place: it ends the take and
+ * sends, busy while the take's words land.
+ */
 export function ComposerSendControls({
   s,
   streaming,
@@ -46,54 +66,31 @@ export function ComposerSendControls({
   showMic,
   voiceRecording,
   voiceTranscribing,
+  voiceSending = false,
   onVoicePress,
+  onSendVoice,
   onLiveTalkPress,
 }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const upload = useSendUpload();
+  // A file on its way: Cancel stops it and gives the draft back.
   if (sendBusy && upload) {
-    // A file on its way: Cancel stops it and gives the draft back.
-    return (
-      <View style={s.sendBtnSlot}>
-        <Pressable
-          style={s.sendBtn}
-          onPress={upload.cancel}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.cancel_upload")}
-          testID="composer-cancel-upload"
-        >
-          <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
-        </Pressable>
-      </View>
-    );
+    return <StopButton s={s} onPress={upload.cancel} label={t("chat.cancel_upload")} testID="composer-cancel-upload" />;
   }
-  if (streaming) {
-    return (
-      <View style={s.sendBtnSlot}>
-        <Pressable
-          style={s.sendBtn}
-          onPress={onStop}
-          hitSlop={6}
-          accessibilityRole="button"
-          accessibilityLabel={t("chat.stop_a11y")}
-        >
-          <Icon name="stop" size={IconSize.xxs} color={theme.onPrimary} />
-        </Pressable>
-      </View>
-    );
-  }
+  if (streaming) return <StopButton s={s} onPress={onStop} label={t("chat.stop_a11y")} />;
   const voiceActive = voiceRecording || voiceTranscribing;
-  // Offline, Send looks dimmed but still takes the tap: the send says why, with Retry.
-  const sendDisabled = sendBusy || attachBusy || quotaBlocked || tooLong;
+  // Busy only for a Send: a take the time limit ended lands unsent, its Send just waits.
+  const busy = sendBusy || voiceSending;
+  const held = isOffline || quotaBlocked || tooLong;
+  // Offline, Send looks dimmed but still takes the tap: the send says why, with Retry. A take's
+  // Send always ends it: when the send cannot go, the words stay in the draft and it says why.
+  const sendDisabled = busy || voiceTranscribing || (!voiceRecording && (attachBusy || quotaBlocked || tooLong));
   return (
     <View style={s.sendBtnSlot}>
       {showMic && onVoicePress ? (
         <VoiceMicButton
           size={COMPOSER_CONTROL_SIZE}
-          recording={voiceRecording}
-          transcribing={voiceTranscribing}
           disabled={attachBusy || sendBusy}
           dimmed={isOffline}
           onPress={onVoicePress}
@@ -102,25 +99,26 @@ export function ComposerSendControls({
       {onLiveTalkPress && !voiceActive && !showSend && !sendBusy ? (
         <LiveTalkButton size={COMPOSER_CONTROL_SIZE} disabled={attachBusy} dimmed={isOffline} onPress={onLiveTalkPress} />
       ) : null}
-      {showSend || sendBusy ? (
+      {showSend || busy ? (
         <Pressable
-          style={[s.sendBtn, (sendDisabled || isOffline) && s.sendBtnDisabled]}
-          onPress={onSend}
+          style={[s.sendBtn, (sendDisabled || held) && s.sendBtnDisabled]}
+          onPress={voiceActive ? onSendVoice : onSend}
           disabled={sendDisabled}
           hitSlop={6}
           accessibilityRole="button"
           accessibilityLabel={sendBusy ? t("chat.sending") : t("chat.send_a11y")}
           // The day's limit on any plan: Free's words offered an upgrade to a Pro at its own stop.
           accessibilityHint={isOffline ? t("chat.offline_body") : quotaBlocked ? t("chat.quota_exceeded_pro") : undefined}
-          accessibilityState={{ disabled: sendDisabled, busy: sendBusy }}
+          accessibilityState={{ disabled: sendDisabled, busy }}
+          testID="composer-send"
         >
-          {sendBusy ? (
+          {busy ? (
             <ActivityIndicator size="small" color={theme.textTertiary} />
           ) : (
             <Icon
               name="arrow-up"
               size={IconSize.sm}
-              color={isOffline || quotaBlocked || tooLong ? theme.textTertiary : theme.onPrimary}
+              color={held ? theme.textTertiary : theme.onPrimary}
             />
           )}
         </Pressable>

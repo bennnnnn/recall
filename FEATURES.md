@@ -75,7 +75,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   at most 400 MB (free) or 4 GiB (Pro) in it, checked at presign
   (`library_storage_bytes`; over it, 409 `storage_full`). A web lookup's reference photos
   are part of their message and not counted; a resend's copy counts (it goes with its chat),
-  so resending a file cannot store without limit. Settings → Account → **Storage**
+  so resending a file cannot store without limit. Settings → Account → **Library storage**
   shows what is kept of that total ("123 MB of 400 MB", `GET /attachments/storage`, the
   sum the presign checks) and opens Library.
   Search is a case-insensitive substring on filename, MIME type, and the **linked message
@@ -322,16 +322,21 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   connected is lost and nothing is heard twice. That recording is transcribed under the take
   (`/speech/transcribe` with `dictation_call_id`: the take's own slot, `dictation.claim_slot`)
   and its words go before the call's (owner, 2026-12-05: no "Starting…"). The composer's row
-  shows only the full-width wave, never the words (owner, 2026-12-05). The stop commits the
-  last audio, and the whole take lands in the draft about half a second later (after the
-  draft, never over typed text): a cancelled take,
-  a chat left mid-take or a failed send restored never finds half-heard words in a draft. The server mints the session and
+  shows only the full-width wave, never the words (owner, 2026-12-05): a Cancel X in a filled
+  well, the wave, and the composer's own Send where Send always sits. Send ends the take: the
+  last audio is committed, and once the whole take's words land, about half a second later,
+  the draft (typed text first, then the words) is sent, once; Send shows busy meanwhile. A take
+  that heard nothing sends nothing, a failed transcription or a refused send says why and sends
+  nothing, and a take whose start was lost lands in the draft to be checked. The time limit or
+  a dropped call ends a take without sending: its words land in the draft (after the draft,
+  never over typed text). A cancelled take, a chat left mid-take or a failed send restored
+  never finds half-heard words in a draft. The server mints the session and
   keeps its secret (`POST /speech/dictation/session`, `/connect`, `/end`;
   `modules/speech/dictation.py`), charges one `speech_transcription` slot per take (given back
   when nothing was heard, at most 10 times a day on the phone's word), and hangs the call up
   itself `SPEECH_DICTATION_MAX_SECONDS` (45 s, the phone's own limit) + 15 s after the connect by a delayed
   `dictation_hangup` job. Where WebRTC is missing (Expo Go, the iOS Simulator) or the call
-  cannot be made, or the stop comes before the call is up, the recording from the tap is the
+  cannot be made, or the take ends before the call is up, the recording from the tap is the
   take (at most 45 s) and is uploaded to `/speech/transcribe`, charged to the take's slot when
   one was minted. Which
   transcriber writes it follows the app's language (`speech.service.STT_ROUTES`): English,
@@ -397,7 +402,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   in the response, the rest of that reading. On the phone a later clip that fails is asked
   once more; failed again, the reading stops there with a "Couldn't read the rest" toast whose
   Retry goes on from that clip, never from the start, and never in the phone's own voice
-  (which reads only when no cloud clip could play, or by the user's "Phone's voice"). On the
+  (which reads only when no cloud clip could play, or by the user's "Your phone's built-in voice"). On the
   corpus replies (sweep, STEM, replays; 2026-11-24) 98.1% of English clips play on Kokoro, and
   every Spanish, French, Portuguese and Hindi one. Each
   clip records its spend by its characters at its model's catalog rate (Kokoro priced at
@@ -1115,16 +1120,19 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   stay in accessibility hints. Nested screens omit row icons except connected-app marks.
   Choice rows (appearance, accent, language, style, tone, voice, speed, reminder lead)
   open a floating popup — they do **not** expand inside the gray card.
-- ✅ **Experience** — Appearance (System / Light / Dark), Accent color, Language and
-  Haptics, all on the Settings page itself. Appearance, accent and haptics are saved on
-  the device; Haptics off silences every `lib/haptics` call.
-- ✅ **Personalization** — tone labels, emoji and custom instructions. Stored tone ids stay
+- ✅ **Experience** — Appearance (System / Light / Dark), Accent color and Language, all on
+  the Settings page itself. Appearance and accent are saved on the device.
+- ✅ **Response preferences** (was Personalization) — tone labels, emoji frequency, Show suggested questions, Haptic feedback (saved on the device; off silences every `lib/haptics` call) and Instructions for Recall. Stored tone ids stay
   `soft` / `casual` / `professional` / `funny`. Emoji (`users.emoji_use`: `off` /
-  `some` / `more`, a new account starts at `more`, "Lots", and the tone at `professional`,
-  the owner's defaults of 2026-11-11, migration 0130) is the one emoji rule in the prompt
+  `some` / `more`, a new account starts at `more`, "More", and the tone at `professional`,
+  the owner's defaults of 2026-11-11, migration 0130) is the emoji rule in the prompt
   (`modules/chat/response_tone.emoji_hint`): a few lead headings and list labels, never in
   numbers, maths, code, cards, a worked solution, a draft or a painful reply; no tone
-  speaks about emoji. The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
+  speaks about emoji. Beside the message, when one of the last two replies ended a sentence
+  on an emoji, one line names it and asks for a different one or none
+  (`modules/chat/emoji_repeat.repeat_notes`; not with Emoji off, in a lesson or on a school
+  question, and dropped once the read makes the turn one, `drop_on_school_turn`); the reply
+  is never cut for repeating one (owner, 2026-12-05). The finalize pass `emoji_use` (`modules/chat/emoji_placement.py`)
   keeps it whatever the model wrote: at A few an emoji moves to the front of its label
   and any in a sentence goes; at None they all go unless the user wrote one. There is no response-length setting:
   each message sets its own ("briefly", "in detail"), and how hard a turn thinks is
@@ -1149,7 +1157,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   another language than the app's plays in that language's voice, and a clip Kokoro fails to
   play twice is played by tts-1 (the rest of that reading stays on tts-1). **Live talk**
   (`users.tts_voice`, the realtime model's voices; Default keeps the server's). **Speed**
-  (0.75×–1.5×, on the device, pitch kept) and **Phone's voice** ("Plays replies offline with your
+  (0.75×–1.5×, on the device, pitch kept) and **Your phone's built-in voice** ("Plays replies offline with your
   phone's built-in voice."). A voice picked in either menu says "Hi, I'm {Name}." in the app's
   language, through the engine that will speak it (`POST /speech/voice-preview`,
   `modules/speech/voice_preview.py`): a TTS voice by Kokoro or tts-1 (never a fallback in
@@ -1159,7 +1167,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   Default (the server's live talk voice) says nothing.
 - ✅ **Memory** — on/off, Manage saved memories, clear all (`DELETE /memories`).
 - ✅ **Notifications** — push (On only if pref and OS permission) with its own switch per
-  kind under it: to-do reminders, and Suggestions and updates (the engagement pushes below)
+  kind under it: to-do reminders, and Reply updates and occasional nudges (the engagement pushes below)
   (`users.push_*_enabled`; the scheduler skips a kind that is off, and to-do reminders
   off also stops the on-device ones). Reminder lead, quiet hours. No email reminders: push
   took their place (2026-11-28).
@@ -1213,7 +1221,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   there (owner, 2026-11-30); three in a row with no turn stop them until
   the next turn. A sensitive title, question or subject gets the kind's plain line, and so does
   any outside English (the check reads English words only). Every app
-  language; Settings → Notifications → Suggestions and updates (`push_engagement_enabled`); its
+  language; Settings → Notifications → Reply updates and occasional nudges (`push_engagement_enabled`); its
   own Android channel; kill switch `engagement_push_enabled`. Welcome and Pro receipt emails
   are the only emails.
 - ✅ **Reminder delivery limits** — reminder pushes go `priority: high` with a `ttl`

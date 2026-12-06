@@ -1,4 +1,4 @@
-"""Emoji follow the user's setting, whatever the model wrote (Settings → Emoji)."""
+"""Emoji follow the user's setting, whatever the model wrote (Settings → Response preferences → Emoji frequency)."""
 
 from __future__ import annotations
 

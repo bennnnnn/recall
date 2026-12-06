@@ -168,6 +168,9 @@ def _turn_may_ask(state: FinalizeState) -> bool:
     # The turn after a card answers; asking again ignored the user's picks.
     if ctx.after_card:
         return False
+    # Play is answered in kind: "Come" opening a chat got a card asking what it meant.
+    if ctx.play:
+        return False
     # A maths, physics or chemistry problem, solved or declined, is answered, not asked.
     if state.server_text or ctx.verified_subject is not None or ctx.solver_unverified:
         return False

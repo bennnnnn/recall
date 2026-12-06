@@ -1,4 +1,4 @@
-"""Emoji where the user's setting puts them (``users.emoji_use``, Settings → Emoji).
+"""Emoji where the user's setting puts them (``users.emoji_use``, Settings → Response preferences → Emoji frequency).
 
 The prompt says where, and a model does not always listen: at "A few", "what are the
 benefits of drinking water" ended every list line with an emoji ("…the fuel for that
@@ -41,7 +41,6 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
-from app.modules.chat.emoji_repeat import LESSON_HEADING
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.response_tone import DEFAULT_EMOJI_USE
 from app.modules.chat.turn_prep.reading import plan_of
@@ -55,6 +54,8 @@ if TYPE_CHECKING:
     from app.core.config import Settings
     from app.modules.chat.finalize.finalize_passes import FinalizeState
 
+# "### Lesson 2: Loops": a lesson outside school keeps the emoji its own rules give it.
+_LESSON_HEADING = re.compile(r"^#{1,6}\s.*\bLesson\s+\d", re.MULTILINE)
 # A heading, a list item or a bold label paragraph: its marker, then the text it leads.
 _LABELLED = re.compile(r"^(?P<lead>\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(?P<body>.*)$")
 _BOLD_START = re.compile(r"^(?:\*\*|__)")
@@ -241,7 +242,7 @@ def place_emoji(
         return text
     if homework:
         level, user_wrote_emoji = "off", False
-    elif LESSON_HEADING.search(text) and level != "off":
+    elif _LESSON_HEADING.search(text) and level != "off":
         return text
     elif _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
@@ -308,11 +309,18 @@ def reply_takes_no_emoji(ctx: object, settings: Settings) -> bool:
     (``school_turn``) and the user wrote no emoji. The finalize pass holds the saved reply to
     it, and the composing status tells the phone, whose draft holds to it as it streams."""
     asked = getattr(ctx, "user_message_content", None) or ""
-    return (
-        EMOJI.search(asked) is None
-        and not plan_of(asked, settings).multi
-        and school_turn(ctx, asked)
+    return whole_school_question(
+        asked, multi=lambda: plan_of(asked, settings).multi, school=lambda: school_turn(ctx, asked)
     )
+
+
+def whole_school_question(
+    asked: str, *, multi: Callable[[], bool], school: Callable[[], bool]
+) -> bool:
+    """``asked`` is all one school question (``school``) with no emoji of the user's: a
+    message with an emoji, or several requests (``multi``), keeps the user's setting. Each
+    check is asked only when the ones before it hold."""
+    return EMOJI.search(asked) is None and not multi() and school()
 
 
 # The read's subjects that are school subjects.

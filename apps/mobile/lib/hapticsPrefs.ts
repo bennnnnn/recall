@@ -1,5 +1,5 @@
 /**
- * Persist Settings → Haptics. Not a secret — a file, like the appearance
+ * Persist Settings → Response preferences → Haptic feedback. Not a secret — a file, like the appearance
  * preference, so a simulator build without Keychain entitlements keeps it.
  */
 

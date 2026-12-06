@@ -22,7 +22,8 @@ Three parts, in this order:
 
 Recall asks only when the picks would change the answer in a real way. When a good general
 answer exists it gives it in full and does not ask. **Never** for a plain fact, a sum or a
-STEM problem, a greeting, a reminder, a picture, a draft whose purpose was given, a question
+STEM problem, a greeting or banter (a bare first "Come" that reads as chat is played along;
+owner, 2026-12-05), a reminder, a picture, a draft whose purpose was given, a question
 about an idea or project the chat is already about (it takes Recall's view), or a message
 that is merely garbled (that keeps its one-line "did you mean…?" reply,
 `prompt_constants/unclear.py`). It never asks what a plain word means ("clean food",
@@ -49,6 +50,8 @@ question itself come first: Recall never asks what it already knows.
 - The turn after a card never asks again, whatever the user sent: no card and no questions;
   anything still unknown gets a sensible default said in one short line. A card the model
   writes anyway is removed at finalize, with the ask that led into it (`after_card`).
+- A turn the read calls play (`chat.play_turn`) never asks with a card either: one the model
+  writes is removed at finalize (`finalize_text._turn_may_ask`).
 
 ## What is sent
 
