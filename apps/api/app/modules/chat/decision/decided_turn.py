@@ -220,8 +220,10 @@ def _take_the_ordinary_prompt(ctx: StreamContext, read: TurnDecision | None) -> 
     (``ordinary_prompt``), and play's prompt when it calls it play (``play_turn``). Not on a
     turn a server path worked, a calculation laid out, an instant reply, a photo the model
     reads, a regenerate or dispute, or a change to the draft before ("In Amharic" after an
-    ```email: its drafting rules stand), which keeps every rule it had; the read late or
-    saying anything else, the full prompt stands."""
+    ```email: its drafting rules stand), which keeps every rule it had. A play read after a
+    draft is no change to it and takes play's prompt; only a draft change play's prompt
+    cannot take keeps every rule. The read late or saying anything else, the full prompt
+    stands."""
     ordinary = ctx.ordinary_prompt
     if ordinary is None or read is None or not is_ordinary(read):
         return

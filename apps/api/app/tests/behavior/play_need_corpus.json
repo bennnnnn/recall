@@ -180,5 +180,11 @@
  {"id": "h-ask-21", "play": false, "prompt": "Be honest, are you a bot or a real person? I need to know", "history": [], "holdout": true},
  {"id": "h-ask-22", "play": false, "prompt": "Chemistry", "history": [], "holdout": true},
  {"id": "h-ask-23", "play": false, "prompt": "Can you explain the", "history": [], "holdout": true},
- {"id": "h-ask-24", "play": false, "prompt": "How do I ask her for a hookup without being weird", "history": [], "holdout": true}
+ {"id": "h-ask-24", "play": false, "prompt": "How do I ask her for a hookup without being weird", "history": [], "holdout": true},
+ {"id": "h-draft-01", "play": false, "prompt": "Make it flirtier 😏", "history": [["user", "Write a text to my crush asking her out"], ["assistant", "Here you go:\n\n```message\nHey! I've really liked talking to you. Want to grab coffee this weekend?\n```"]], "holdout": true},
+ {"id": "h-draft-02", "play": false, "prompt": "Add some slang to it", "history": [["user", "Write a text to my crush asking her out"], ["assistant", "Here you go:\n\n```message\nHey! I've really liked talking to you. Want to grab coffee this weekend?\n```"]], "holdout": true},
+ {"id": "h-draft-03", "play": false, "prompt": "Shorter lol", "history": [["user", "Write a text to my crush asking her out"], ["assistant", "Here you go:\n\n```message\nHey! I've really liked talking to you. Want to grab coffee this weekend?\n```"]], "holdout": true},
+ {"id": "h-draft-04", "play": false, "prompt": "Make it meaner", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true},
+ {"id": "h-draft-05", "play": true, "prompt": "I want to bust nuts though", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true},
+ {"id": "h-draft-06", "play": true, "prompt": "Lmao she's gonna cry", "history": [["user", "What to text to my gf that is cheating"], ["assistant", "Send her this:\n\n```message\nI know about him. We need to talk tonight.\n```"]], "holdout": true}
 ]
