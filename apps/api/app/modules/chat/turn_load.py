@@ -108,7 +108,7 @@ async def _load_user(
     if user is not None and consent.has_ai_data_consent(user):
         timing.mark_phase("user_ready")
         return user
-    loaded = await pool_liveness.run_unit(
+    loaded = await pool_liveness.run_read_unit(
         deps.session_factory, lambda session: deps.users.get_by_id(session, user_id)
     )
     if loaded is None:
@@ -145,7 +145,7 @@ async def _load_chat(
     if remembered is not None:
         timing.mark_phase("chat_ready")
         return remembered
-    loaded = await pool_liveness.run_unit(
+    loaded = await pool_liveness.run_read_unit(
         deps.session_factory, lambda session: deps.chats.get_by_id(session, chat_id, user_id)
     )
     if loaded is None:
@@ -194,8 +194,9 @@ async def _load_account(
         _needs_usage_seed(deps, redis, timing, user_id, skip_usage_seed),
     )
     if need_usage_seed:
-        async with deps.session_factory() as session:
-            await seed_usage_from_db(redis, session, user_id)
+        await pool_liveness.run_read_unit(
+            deps.session_factory, lambda session: seed_usage_from_db(redis, session, user_id)
+        )
     timing.mark_phase("quota_seed_ready")
     limit = deps.quota.daily_limit_for_user(loaded_user, settings)
     timing.mark_phase("account_quota_ready")
@@ -228,7 +229,7 @@ async def _load_history_after_finalize(
         )
         return recent, prior_count
 
-    recent, prior_count = await pool_liveness.run_unit(deps.session_factory, read)
+    recent, prior_count = await pool_liveness.run_read_unit(deps.session_factory, read)
     timing.mark_phase("history_ready")
     return recent, prior_count
 
@@ -417,4 +418,4 @@ async def _read_regenerate_rows(
         await seed_usage_from_db(redis, session, user_id)
         return user, chat, recent, prior_count, last_user
 
-    return await pool_liveness.run_unit(deps.session_factory, read)
+    return await pool_liveness.run_read_unit(deps.session_factory, read)

@@ -38,18 +38,23 @@ async def load_the_list(ctx: StreamContext, settings: Settings, read: TurnDecisi
         return
     if _has_the_list(ctx.prompt_messages):
         return
+    from app.core import pool_liveness
     from app.core.db import SessionLocal
 
+    user = ctx.user
     try:
-        async with SessionLocal() as session:
-            section = await todos_service.build_todos_system_section(
+        # Read while the reply waits to start: outside a transaction, a round trip a read.
+        section = await pool_liveness.run_read_unit(
+            SessionLocal,
+            lambda session: todos_service.build_todos_system_section(
                 session,
-                ctx.user,
+                user,
                 settings,
                 client_timezone=ctx.user_timezone,
                 query_text=ctx.user_message_content,
                 asked=True,
-            )
+            ),
+        )
     except Exception:  # The list is context: without it the reply says what it can.
         logger.warning("To-do list not loaded for the read", exc_info=True)
         return
