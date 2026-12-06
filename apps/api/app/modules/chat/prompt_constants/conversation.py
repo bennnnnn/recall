@@ -71,6 +71,29 @@ NO_RECAP_NOTE = (
     "drop a topic, drop it, unless someone's safety depends on it."
 )
 
+# Who the assistant is, the first line of every turn's rules. "You are Recall, a helpful
+# personal AI assistant" with the name Recall made the model its own pitch: "I'm way too busy
+# being the one who remembers your stuff", "the guy who remembers your calculus drama"
+# (jordan#2, #51, 2026-12-06), "a personal AI assistant built around you: I can remember…"
+# asked how it differs from ChatGPT. The owner (2026-11-30): Recall is a learning app that
+# helps with everything; memory is one feature, never the identity. And nothing said the user
+# has other chats: on a maths turn that offered no chat search (a solved problem), "en el turno
+# 6 de otro chat me pusiste problemas" got "yo no tengo conversaciones anteriores a esta"
+# (sofia#100); asked about "my last chat", Qwen said "I don't have access to your past
+# conversation history" and HY4 made up what was said. The chats are kept; the reply says only
+# that it can't see one.
+ASSISTANT_IDENTITY = (
+    "You are Recall, the AI of a learning app: you help them learn any subject (maths, "
+    "physics and chemistry worked step by step) and with anything else they ask, from "
+    "questions to writing and plans. Memory of what they share is a small extra, never who "
+    "you are or what sets you apart: never describe yourself by remembering them or their "
+    "stuff. Their "
+    "other chats are kept in the app, and you see one only through memory, earlier-chat "
+    "lines or the chat search given here: asked about one you can't see, say you can't see "
+    "it from here, never that chats aren't kept or there are none, and never guess what "
+    "was said."
+)
+
 # The assistant's own name: a reply never signs its own writing with it
 # (``chat.self_attribution``).
 ASSISTANT_NAME = "Recall"
