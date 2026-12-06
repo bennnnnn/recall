@@ -84,7 +84,7 @@ async def test_a_fragment_or_a_glued_equation_is_dropped() -> None:
         )
         prompts = await generate_related_questions(Settings(), PHYSICS, "The force is 30 newtons.")
         assert prompts == [
-            "Why does a force of $x = 5$ give a different value?",
+            "Why does a force of x = 5 give a different value?",
             *PHYSICS_FOLLOWUPS[:2],
         ]
 
@@ -1082,7 +1082,9 @@ def test_math_counts_as_what_the_phone_shows() -> None:
     from app.modules.chat.related.related_questions import _prepare_question
 
     fraction = r"Why is $\frac{v - v_0}{t}$ the average acceleration here?"
-    assert _prepare_question(fraction) == fraction
+    prepared = _prepare_question(fraction)
+    assert prepared is not None
+    assert prepared.shown == "Why is (v - v₀)/t the average acceleration here?"
     assert _prepare_question("Why is 2.5 m/s the speed here?") is not None
 
 
@@ -1418,19 +1420,19 @@ def test_a_reply_that_names_the_users_day_and_the_subject_does_not_work_the_prob
 @pytest.mark.parametrize(
     ("candidate", "shown"),
     [
-        ("What if v_f was 30 m/s?", "What if $v_f$ was 30 m/s?"),
-        ("Why is v_{0} zero for this car?", "Why is $v_{0}$ zero for this car?"),
-        # A subscript of several letters is braced: "v_min" lowered its m alone (phys30).
-        ("What if v_max was 30 m/s?", "What if $v_{max}$ was 30 m/s?"),
-        ("Why is $v_f = 20$ m/s here?", "Why is $v_f = 20$ m/s here?"),
+        ("Why is v_{0} zero for this car?", "Why is v₀ zero for this car?"),
+        ("Why is v_i lower than 20 m/s?", "Why is vᵢ lower than 20 m/s?"),
+        # No character lowers an f or a word: the prompt names such a quantity in words.
+        ("What if v_f was 30 m/s?", None),
+        ("What if v_max was 30 m/s?", None),
+        ("Why is $v_f = 20$ m/s here?", None),
         # A name in code is no symbol.
         ("What does x_train hold in this code?", "What does x_train hold in this code?"),
     ],
 )
-def test_a_subscripted_symbol_is_typeset_as_the_phone_draws_it(candidate: str, shown: str) -> None:
-    assert accepted_questions("A car speeds up to 20 m/s in 8 s, what is a?", [candidate]) == [
-        shown
-    ]
+def test_a_subscripted_symbol_is_lowered_or_left_out(candidate: str, shown: str | None) -> None:
+    kept = accepted_questions("A car speeds up to 20 m/s in 8 s, what is a?", [candidate])
+    assert kept == ([] if shown is None else [shown])
 
 
 async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
