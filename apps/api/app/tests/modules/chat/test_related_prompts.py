@@ -1450,4 +1450,14 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
     call = complete.await_args
     assert call is not None
     sent = call.kwargs["messages"][-1]["content"]
-    assert sent.endswith(related_prompts._SAME_LANGUAGE)
+    # Live after the first fix (2026-12-06): the same turn told only "the language the user
+    # writes in" still got "What if $C_a$ was 0.2 M?". The worked headings name Spanish.
+    assert sent.endswith("Write every question in Spanish, the language of this chat.")
+
+
+@pytest.mark.parametrize(
+    "answer",
+    ["**Given**\n$v = 3$ m/s\n\n**Answer**\n\n$t = 2$ s", "A plain answer with no headings."],
+)
+def test_a_reply_with_no_foreign_headings_keeps_the_general_language_line(answer: str) -> None:
+    assert related_prompts._language_line(answer) == related_prompts._SAME_LANGUAGE

@@ -166,6 +166,15 @@ def localized_working(text: str, language: str) -> str:
     return "\n".join(lines)
 
 
+def headings_language(text: str) -> str | None:
+    """The language a worked reply's own headings are in ("**Datos**" is Spanish), or None
+    for a reply with none: the server's words, read back."""
+    for code, words in WORKED_WORDS.items():
+        if f"**{words['given']}**" in text or f"**{words['required']}**" in text:
+            return code
+    return None
+
+
 def layout_language(ctx: StreamContext) -> str:
     """The language a reply's worked layout is written in: the one its ```worked block named
     for the reply, else the one the message alone gives the reply (``message_reply_language``,
