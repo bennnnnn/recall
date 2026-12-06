@@ -336,7 +336,9 @@ async def test_a_unit_that_dies_twice_raises_the_second_failure(
 
 async def _in_transaction(session: AsyncSession) -> bool:
     raw = await (await session.connection()).get_raw_connection()
-    return bool(raw.driver_connection.is_in_transaction())
+    driver = raw.driver_connection
+    assert driver is not None
+    return bool(driver.is_in_transaction())
 
 
 async def test_a_read_unit_runs_its_statements_outside_a_transaction(engines) -> None:

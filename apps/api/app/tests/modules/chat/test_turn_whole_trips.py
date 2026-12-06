@@ -84,6 +84,8 @@ class Ceiling:
 _FIRST = ("memory", "topic", "message_index")
 _NEXT = ("memory", "message_index")
 _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
+# A turn's reads before its first token run outside a transaction (``pool_liveness.run_read_unit``):
+# their statements are counted, and only the turn's writes are transactions.
 # The day's chat message is counted when a turn starts (an INCR and its EXPIRE, two calls).
 # Measured with the user, today's usage and the chat already known to Redis, as for
 # every message after the day's first. To update: ``pytest -s`` prints every count.
@@ -125,27 +127,27 @@ _FIRST_UNTOLD = ("memory", "topic", "compress", "message_index")
 # (the forget guard, review of #2777).
 CEILINGS: dict[str, Ceiling] = {
     "greeting": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=20, models=1),
+        Counts(sql=5, checkouts=3, transactions=2, redis=20, models=1),
         Counts(sql=11, checkouts=4, transactions=4, redis=22, embeds=1),
         _FIRST,
     ),
     "question": Ceiling(
-        Counts(sql=6, checkouts=4, transactions=4, redis=25, models=2),
+        Counts(sql=6, checkouts=4, transactions=3, redis=25, models=2),
         Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "follow-up, short chat": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=26, models=3),
+        Counts(sql=5, checkouts=3, transactions=2, redis=26, models=3),
         Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
         _NEXT,
     ),
     "follow-up, long chat": Ceiling(
-        Counts(sql=8, checkouts=5, transactions=5, redis=28, models=3),
+        Counts(sql=8, checkouts=5, transactions=2, redis=28, models=3),
         Counts(sql=18, checkouts=5, transactions=5, redis=25, models=2, embeds=1),
         _NEXT,
     ),
     "maths": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=21, models=2),
+        Counts(sql=5, checkouts=3, transactions=2, redis=21, models=2),
         Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
@@ -156,38 +158,38 @@ CEILINGS: dict[str, Ceiling] = {
     # Each search that reached Tavily adds its dollars to everyone's and the user's spend
     # (one transaction a search, two searches).
     "web search": Ceiling(
-        Counts(sql=5, checkouts=3, transactions=3, redis=36, models=4, searches=2),
+        Counts(sql=5, checkouts=3, transactions=2, redis=36, models=4, searches=2),
         Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "reminder": Ceiling(
-        Counts(sql=10, checkouts=8, transactions=8, redis=24, models=1, embeds=1),
+        Counts(sql=10, checkouts=8, transactions=3, redis=24, models=1, embeds=1),
         Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "photo lookup": Ceiling(
         # The lookup is the turn: its Redis count holds the turn's chat message (one INCR).
-        Counts(sql=6, checkouts=4, transactions=4, redis=27, models=2, searches=1),
+        Counts(sql=6, checkouts=4, transactions=3, redis=27, models=2, searches=1),
         Counts(sql=13, checkouts=4, transactions=4, redis=24, models=2, embeds=1),
         _FIRST,
     ),
     "picture": Ceiling(
-        Counts(sql=8, checkouts=3, transactions=3, redis=13, models=1),
+        Counts(sql=8, checkouts=3, transactions=2, redis=13, models=1),
         Counts(sql=16, checkouts=5, transactions=5, redis=30, models=2, embeds=1),
         _FIRST_UNTOLD,
     ),
     "attachment question": Ceiling(
-        Counts(sql=13, checkouts=8, transactions=8, redis=27, models=2, embeds=1),
+        Counts(sql=13, checkouts=8, transactions=4, redis=27, models=2, embeds=1),
         Counts(sql=14, checkouts=5, transactions=5, redis=28, models=2, embeds=1),
         ("attachment_index", *_FIRST),
     ),
     "regenerate": Ceiling(
-        Counts(sql=10, checkouts=3, transactions=3, redis=29, models=3),
+        Counts(sql=10, checkouts=3, transactions=1, redis=29, models=3),
         Counts(sql=15, checkouts=4, transactions=4, redis=23, models=1, embeds=1),
         _NEXT,
     ),
     "clarify picks": Ceiling(
-        Counts(sql=9, checkouts=7, transactions=7, redis=27, models=2, embeds=1),
+        Counts(sql=9, checkouts=7, transactions=3, redis=27, models=2, embeds=1),
         Counts(sql=12, checkouts=3, transactions=3, redis=18, models=1, embeds=1),
         _NEXT,
     ),
@@ -343,10 +345,18 @@ def _count_sql(ledger: Ledger, monkeypatch: pytest.MonkeyPatch) -> list[tuple[st
 
         return count
 
+    count_transaction = counter("transactions")
+
+    def transaction(conn: Any) -> None:
+        # A read unit's connection (``pool_liveness.run_read_unit``) runs in AUTOCOMMIT:
+        # SQLAlchemy begins there too, but no BEGIN or ROLLBACK reaches the server.
+        if conn.get_execution_options().get("isolation_level") != "AUTOCOMMIT":
+            count_transaction()
+
     listeners = [
         ("before_cursor_execute", statement),
         ("checkout", counter("checkouts")),
-        ("begin", counter("transactions")),
+        ("begin", transaction),
     ]
     for name, listener in listeners:
         event.listen(engine.sync_engine, name, listener)
