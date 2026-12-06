@@ -900,14 +900,14 @@ background, and runs the new code from the next launch.
 
 - [ ] Landing page live
 - [ ] Support URL for store listings
-- [ ] `SUPPORT_EMAIL` (Fly secret) set to `support@recall.com`, a mailbox you read. The privacy
+- [ ] `SUPPORT_EMAIL` (Fly secret) set to `support@getraylem.com`, a mailbox you read. The privacy
       policy, terms and account-deletion pages show it as the contact; production boot refuses
       to start while it is empty
-- [ ] `EXPO_PUBLIC_SUPPORT_EMAIL` (EAS environment variable) set to `support@recall.com` too.
+- [ ] `EXPO_PUBLIC_SUPPORT_EMAIL` (EAS environment variable) set to `support@getraylem.com` too.
       Settings → Help's Contact support emails it; a build
       without it hides that row and says support is not set up
 - [ ] `EXPO_PUBLIC_SHARE_URL` (EAS environment variable) set to the app's get link on our own
-      domain (for example `https://recall.com/get`), and that path redirecting an iPhone to the
+      domain (for example `https://getraylem.com/get`), and that path redirecting an iPhone to the
       App Store listing and anything else to Google Play. Every shared chat and PDF ends with
       "Shared from Raylem …" and this link, with `?ref=share` added so installs from shares can
       be counted; a build without it names the app with no link
@@ -940,9 +940,9 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
 `/.well-known/assetlinks.json`); the host only has to reach it.
 
 - [ ] Pick the share host. The API's own host works (`https://<api-host>`); a short domain of
-      our own (for example `https://recall.com`) needs its `/s/*` and `/.well-known/*` paths
+      our own (for example `https://getraylem.com`) needs its `/s/*` and `/.well-known/*` paths
       proxied to the API, without redirects (Apple fetches the association file directly).
-- [ ] `PUBLIC_SHARE_BASE_URL` (Fly secret) set to that host's origin (`https://recall.com`, no
+- [ ] `PUBLIC_SHARE_BASE_URL` (Fly secret) set to that host's origin (`https://getraylem.com`, no
       trailing slash). Empty, a link names the API as the request reached it: fine locally,
       wrong behind a proxy.
 - [ ] `SHARE_APP_STORE_URL` and `SHARE_PLAY_STORE_URL` (Fly secrets) set to the store listings:
@@ -958,9 +958,9 @@ host needs (`/s/*`, `/s/assets/*`, `/.well-known/apple-app-site-association`,
       a sideloaded build), and `ANDROID_PACKAGE` if not `com.raylem.app`. Check
       `https://<share host>/.well-known/assetlinks.json`, then Play Console → Deep links
       shows the host verified.
-- [ ] `EXPO_PUBLIC_SHARE_HOST` (EAS environment variable) set to the bare host (`recall.com`):
-      the build adds `applinks:recall.com` (iOS Associated Domains) and a verified Android
-      app link for `https://recall.com/s/*`. Native: a new store build, not an OTA update.
+- [ ] `EXPO_PUBLIC_SHARE_HOST` (EAS environment variable) set to the bare host (`getraylem.com`):
+      the build adds `applinks:getraylem.com` (iOS Associated Domains) and a verified Android
+      app link for `https://getraylem.com/s/*`. Native: a new store build, not an OTA update.
       Apple: the App ID needs the Associated Domains capability (EAS turns it on when it
       syncs capabilities).
 - [ ] Open a link on a phone with the app (opens the read-only chat) and without it (the
@@ -1305,7 +1305,7 @@ var names.
      account needs before production;
    - declare trader status (due by February 2027);
    - review the public developer name.
-5. **Domain `getraylem.com`, owner:** register it, then publish:
+5. **Domain `getraylem.com` (planned; §7 uses it), owner:** register it, then publish:
    - the landing page, support email, privacy policy and terms (§7);
    - the share host (§7, Shared links).
 
@@ -1314,7 +1314,8 @@ var names.
 6. **Android OAuth clients** for the EAS upload key and the Play app-signing key (§6).
 7. **EAS:**
    - the production builds (iOS and Android);
-   - `EXPO_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN`;
+   - `EXPO_PUBLIC_SENTRY_DSN`, `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` (`ubyte`) and
+     `SENTRY_PROJECT` (`recall-mobile`) (§5);
    - `EXPO_PUBLIC_EAS_PROJECT_ID`, which is not set yet.
 8. **Deploy:** the remaining Fly secrets (`SUPPORT_EMAIL`, `REVENUECAT_SECRET_KEY`,
    `APPLE_*`), then the deploy and `/health/ready`, then on-device QA.
