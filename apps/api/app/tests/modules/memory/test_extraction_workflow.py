@@ -687,3 +687,103 @@ async def test_a_pass_that_gives_way_to_a_forget_writes_nothing_and_keeps_its_li
     assert outcome == "skipped_lock"
     apply.assert_not_awaited()
     failed.assert_not_awaited()
+
+
+def _screened_pass_patches(extraction: Any, apply: AsyncMock, *, include_sensitive: bool) -> Any:
+    from contextlib import ExitStack
+
+    stack = ExitStack()
+    _, session_locals = _memory_extraction_sessions(count=2)
+    owner = MagicMock(
+        memory_enabled=True, memory_include_sensitive=include_sensitive, memory_edited_at=None
+    )
+    for target, value in (
+        ("SessionLocal", MagicMock(side_effect=session_locals)),
+        ("users_repo.get_by_id", AsyncMock(return_value=owner)),
+        ("memories_repo.list_for_user", AsyncMock(return_value=[])),
+        ("memory_llm.revise_memory_facts", AsyncMock(return_value=extraction)),
+        ("apply_memory_facts", apply),
+    ):
+        stack.enter_context(patch(f"app.modules.memory.extraction_workflow.{target}", value))
+    return stack
+
+
+@pytest.mark.asyncio
+async def test_a_pass_writes_no_fact_the_sentence_reads_call_passing_or_keep_sexual():
+    """The pass runs every fact through the sentence read (``lasting_facts``) before it
+    writes: a mood both reads call passing never reaches the write, nor a sexual fact
+    with Include sensitive topics off."""
+    from app.modules.memory import lasting_facts
+    from app.modules.memory.extraction_workflow import extract_and_store_memories
+    from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
+
+    extraction = MemoryFactUpdateResult(
+        ops=[
+            MemoryFactOp(op="add", type="fact", text="Uses Vim daily.", confidence=0.9),
+            MemoryFactOp(op="add", type="fact", text="Is bored right now.", confidence=0.9),
+            MemoryFactOp(op="add", type="fact", text="Is into feet.", confidence=0.9),
+        ]
+    )
+    labels = {
+        "Is bored right now": {"lasting": "passing"},
+        "Is into feet": {"lasting": "lasting", "sexual": "yes"},
+    }
+
+    async def read(**call: Any) -> Any:
+        listed = call["messages"][1]["content"].splitlines()
+        texts = [line.split(". ", 1)[1] for line in listed if line[:1].isdigit()]
+        return call["schema"].model_validate(
+            {
+                "facts": [
+                    {"fact": n, **labels.get(text, {"lasting": "lasting"})}
+                    for n, text in enumerate(texts, start=1)
+                ]
+            }
+        )
+
+    apply = AsyncMock()
+    with (
+        _screened_pass_patches(extraction, apply, include_sensitive=False),
+        patch.object(lasting_facts.litellm_gateway, "complete_structured", side_effect=read),
+    ):
+        await extract_and_store_memories(
+            Settings(mock_llm_enabled=False),
+            user_id=uuid4(),
+            chat_id=uuid4(),
+            transcript="I use Vim daily. I'm bored right now. I'm into feet.",
+        )
+    assert [write.text for write in apply.await_args.kwargs["writes"]] == ["Uses Vim daily"]
+
+
+@pytest.mark.asyncio
+async def test_a_pass_gives_way_to_a_forget_during_the_sentence_read():
+    """A forget that arrives after the model answered waits no longer for the sentence
+    read than for the model: the read stops and nothing is written."""
+    import asyncio
+
+    from app.modules.memory import lasting_facts, locks
+    from app.modules.memory.extraction_workflow import extract_and_store_memories
+    from app.modules.memory.schemas import MemoryFactOp, MemoryFactUpdateResult
+
+    user_id = uuid4()
+    extraction = MemoryFactUpdateResult(
+        ops=[MemoryFactOp(op="add", type="fact", text="Uses Vim daily.", confidence=0.9)]
+    )
+
+    async def slow_read(**_call: Any) -> None:
+        await locks.note_user_write_waiting(user_id)
+        await asyncio.sleep(30)
+
+    apply = AsyncMock()
+    with (
+        _screened_pass_patches(extraction, apply, include_sensitive=True),
+        patch.object(lasting_facts.litellm_gateway, "complete_structured", side_effect=slow_read),
+    ):
+        outcome = await extract_and_store_memories(
+            Settings(mock_llm_enabled=False, memory_pass_yield_seconds=0),
+            user_id=user_id,
+            chat_id=uuid4(),
+            transcript="I use Vim daily.",
+        )
+    assert outcome == "skipped_lock"
+    apply.assert_not_awaited()

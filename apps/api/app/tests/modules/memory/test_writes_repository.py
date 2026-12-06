@@ -126,3 +126,25 @@ async def test_the_users_own_remember_brings_back_a_fact_recheck_muted(memory_sq
     sync_session.refresh(muted)
     assert muted.status == ("muted" if full else "active")
     assert done == ([MEMORY_FULL] if full else ["add"])
+
+
+@pytest.mark.parametrize(
+    ("saved", "written", "kept"),
+    [
+        ("normal", "normal", "normal"),
+        ("normal", "health", "health"),
+        # A private label survives a rewrite labelled normal (review, #2868).
+        ("highly_sensitive", "normal", "highly_sensitive"),
+        ("health", "normal", "health"),
+        # A private topic may move to another, but never off highly_sensitive.
+        ("health", "finance", "finance"),
+        ("highly_sensitive", "health", "highly_sensitive"),
+        (None, "normal", "normal"),
+    ],
+)
+def test_kept_sensitivity_never_undoes_a_private_label(
+    saved: str | None, written: str, kept: str
+) -> None:
+    from app.modules.memory.writes_repository import _kept_sensitivity
+
+    assert _kept_sensitivity(saved, written) == kept
