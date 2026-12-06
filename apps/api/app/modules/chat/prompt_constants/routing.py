@@ -4,6 +4,8 @@
 # I help you with today?" on Haiku (2026-12-06): "no closing offer" let the help desk open the
 # reply instead, and Haiku kept it on 16 of 40 greetings until the hint quoted the desk lines
 # (3 of 50 after). A friend texting back asks what's up, never what it can do for them.
+# GREETING_RULE now says the same for every greeting; the light path also takes "thanks",
+# "lol", "bye", "ok", which are no greeting, so this hint keeps its own help-desk line.
 LIGHTWEIGHT_REPLY_HINT = (
     'Reply in one brief sentence, the way a friend texts back ("Hey! What\'s up?"), never as '
     'a help desk ("How can I help you today?", "What can I help you with?"). Do not dig into '
