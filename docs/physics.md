@@ -748,16 +748,21 @@ masses one graph each, upward positive, titled with the mass. A block its fricti
 equal masses, a block moving at the start or a span the question does not give draw no graph.
 The Atwood scene draws each mass's weight beside the tension, sized to each other. A stage
 that ends at rest ("decelerates uniformly to rest in 6 s") ends at 0, as "from rest" starts
-there.
+there; one that comes "almost to rest" or "nearly stops" states no final speed, and draws
+nothing.
 
 A graph of one school law between two quantities, asked to be seen, is its own block,
 `{"kind":"relation","law":"ohm","values":{"resistance":"5 Ω"},"x":"voltage","from":"0 V",
 "to":"10 V"}` (`scene_drawing/relation_graph.py`): Ohm's law (I against V, or V against I, for
-a resistor; never a filament lamp, a diode or a thermistor), Boyle's law (P against V at a
-constant temperature, between the volumes stated; a second state that does not keep PV is
-another gas) and a decay (the amount left against time, named by its half-life, to the time
-stated or four half-lives). Every value and each end of the axis is one the question states,
-the words name the law's setting, and the server works every point out from its own law. A
+a resistor; never a filament lamp, a diode, a thermistor or a cell's own line, by its internal
+resistance, emf or terminal voltage), Boyle's law (P against V at a constant temperature,
+between the axis's stated ends, or else from half the smallest volume stated to 1.25 times the
+largest; a second state that does not keep PV is another gas) and a decay (the amount left
+against time, named by its half-life, to the time stated or four half-lives). Every value and
+each end of the axis the block names is one the question states, a stated value of a kind the
+law takes and the block leaves out (a second state's 300 kPa, an 80 g the curve does not start
+from) draws nothing, the words name the law's setting, and the server works every point out
+from its own law. A
 heating curve and any other law draw nothing (STEM round, 2026-12-06: the I–V line, the decay
 curve and the P–V curve each got "I couldn't draw this graph").
 
@@ -923,14 +928,19 @@ other circuits). A network no solve reads (a question that asks several things a
 the equivalent resistance, total current and the current in each", or writes its resistors as
 a list, "2, 3 and 5 ohm") is the circuit reader's own reading of the setup
 (`extractors/circuits.stated_network`): all in series or all in parallel, its resistors the
-block's, its supply the one voltage stated. A question that also asks to draw ("Find the
+block's, its supply the one voltage stated. On either path every resistance and voltage the
+question states is the block's, and a lamp, a bulb or another device with no value, a meter,
+a switch or an internal resistance beside the resistors makes it another circuit
+(`extractors/circuits.names_another_part`). A question that also asks to draw ("Find the
 angle of refraction and draw the ray.") is read for its setup without that request
 (`scene_drawing/setup.without_picture_requests`): the picture answers it.
 
 Two blocks joined by a rope on a level floor, one pulled by a force, are drawn one free-body
 diagram each (`force_joined.py`): the back block with m₁g, N and the tension T forward, the
-pulled one with m₂g, N, T backward and F forward, and friction f on each on a rough floor.
-Over a pulley, on a slope or touching with no rope is another situation.
+pulled one with m₂g, N, T backward and F forward (a read may name F a push or the rope's
+tension), and friction f on each unless the floor is smooth or frictionless. Over a pulley, on a
+slope, a pull at an angle, a block hanging over the edge, a pull on the rope or on the rear
+block, or touching with no rope is another situation.
 
 A picture made only of the question's own arrows has no scene: two cars meeting at a junction,
 two balls about to collide head-on, forces on one point, a walk in legs, a boat and the current

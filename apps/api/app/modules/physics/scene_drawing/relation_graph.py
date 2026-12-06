@@ -64,8 +64,12 @@ _SETTING: dict[Law, re.Pattern[str]] = {
     ),
     "decay": re.compile(r"\bhalf[\s-]?li(?:fe|ves)\b", re.IGNORECASE),
 }
+# A cell's own line falls (V = E - Ir): its internal resistance, emf or terminal voltage is
+# no resistor's I-V line (review of #2898).
 _NOT_OHMIC = re.compile(
-    r"\b(?:lamps?|bulbs?|filaments?|diodes?|LEDs?|thermistors?|LDRs?)\b", re.IGNORECASE
+    r"\b(?:lamps?|bulbs?|filaments?|diodes?|LEDs?|thermistors?|LDRs?)\b"
+    r"|\binternal\s+resistance|\be\.?m\.?f\b|\bterminal\s+(?:voltage|p\.?d\b|potential)",
+    re.IGNORECASE,
 )
 # Each law's parts: the kinds its value may be (sample units), and whether the curve needs it.
 # A decaying amount is a mass, an activity, or a count of nuclei.
@@ -133,9 +137,20 @@ def _checked(relation: _Relation, text: str) -> Curve | None:
     if x is None:
         return None
     span = _span(relation, stated, X_KIND[x])
-    if span is False:
+    if span is False or _leaves_out(stated, law):
         return None
     return LAWS[law](held, x, span, stated)
+
+
+def _leaves_out(stated: Stated, law: Law) -> bool:
+    """A stated value of a kind the law's parts take that the block left out: a second
+    state at 300 kPa beside 2 L at 100 kPa, an 80 g the curve does not start from. Such a
+    value is a point the curve would contradict (review of #2898); a time the question asks
+    about ("after 20 days?") is no such point."""
+    kinds = {dimension_of(sample) for samples, _ in _PARTS[law].values() for sample in samples}
+    kinds.discard(None)
+    own = [given for given in stated.left if given.dimension in kinds]
+    return Stated(stated.text, own, stated.taken).leaves_out(())
 
 
 def _along(relation: _Relation, law: Law) -> str | None:

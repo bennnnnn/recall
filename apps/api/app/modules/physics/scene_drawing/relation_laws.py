@@ -74,6 +74,8 @@ def ohm(held: dict[str, Given], x: str, span: Span, stated: Stated) -> Curve | N
     volts = axis("V", top if x == "voltage" else None, "V")
     amps = axis("I", top if x == "current" else None, "A")
     start = si(low) if low is not None else 0.0
+    if si(top) <= start:
+        return None
     if x == "voltage":
         return Curve(lambda v: v / resistance, start, si(top), volts, amps)
     return Curve(lambda i: i * resistance, start, si(top), amps, volts)

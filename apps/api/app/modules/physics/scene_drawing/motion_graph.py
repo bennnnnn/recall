@@ -47,6 +47,13 @@ _AT_REST = re.compile(
     r"\b(?:from|at|to)\s+rest\b|\b(?:stops?|stopped|stopping|stationary|parked|halts?|halted)\b",
     re.IGNORECASE,
 )
+# Words that bring a body close to rest and no further ("decelerates almost to rest",
+# "nearly stops"): no stage of it ends at 0 (review of #2898).
+_NEAR_REST = re.compile(
+    r"\b(?:almost|nearly|virtually|practically|near|close\s+to)\s+(?:\w+\s+){0,2}?"
+    r"(?:(?:to|at)\s+)?(?:rest|stops?|stopped|stopping|stationary|halts?|halted)\b",
+    re.IGNORECASE,
+)
 _OPPOSITE = (("north", "south"), ("east", "west"), ("left", "right"), ("up", "down"))
 _KM_PER_HOUR = re.compile(r"(?<=\d)(\s*)km\s*/\s*hrs?\b", re.IGNORECASE)
 _REVERSES = re.compile(r"\bopposite\s+direction|\brevers|\bturns?\s+(?:back|around)\b", re.I)
@@ -198,7 +205,7 @@ def _velocity(written: str, reading: _Reading) -> _Velocity | None:
     cleaned = written.strip().replace("\u2212", "-")
     # "0" or "0 km/h", never "0.5m/s".
     if re.fullmatch(r"-?0+(?:\.0+)?(?:\s+\S+)?", cleaned):
-        return (0.0, None) if _AT_REST.search(reading.text) else None
+        return (0.0, None) if _AT_REST.search(_NEAR_REST.sub("", reading.text)) else None
     backward = cleaned.startswith("-")
     if backward and not _two_ways(reading.text):
         return None

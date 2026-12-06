@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-from app.modules.physics.force_rigs import SLOPE, listed
+from app.modules.physics.force_rigs import ANGLE, SLOPE, listed
 from app.modules.physics.schemas import SimulationBlockSpec, SimulationBody, SimulationVector
 
 # Two bodies on the rope: "two blocks", "both crates", "a pair of boxes".
@@ -31,12 +31,28 @@ _PULLED = re.compile(
     r"\b(?:pull(?:s|ed|ing)?|tow(?:s|ed|ing)?|drag(?:s|ged|ging)?)\b", re.IGNORECASE
 )
 _PULLEY = re.compile(r"\bpulleys?\b", re.IGNORECASE)
+# A pull on the rope between the blocks, or on the block behind: the front block pulled is
+# the picture's (review of #2898).
+_ROPE_OR_REAR = r"(?:rope|string|cord|cable|chain|thread|rear|back|trailing|middle|behind)"
+_PULLED_ELSEWHERE = re.compile(
+    rf"\b(?:pull|tow|drag)\w*\s+(?:on\s+)?(?:the\s+)?{_ROPE_OR_REAR}\b"
+    rf"|\b{_ROPE_OR_REAR}\b[^.?!\n]{{0,25}}?\b(?:is|are)\s+(?:being\s+)?"
+    r"(?:pulled|towed|dragged)\b",
+    re.IGNORECASE,
+)
 
 _SIZE = 0.4
+# The front block's applied pull, labelled F: a read may name it a push or, as the forces
+# vocabulary names a pull, the rope's tension (``scene_drawing.forces``).
+THE_PULL = "the pull F forward"
 
 
-def joined_blocks(text: str, friction: bool) -> tuple[list[SimulationBlockSpec], str] | None:
-    """Each block's free-body diagram, and what they show; None for any other situation."""
+def joined_blocks(
+    text: str, friction: bool, *, hanging: bool
+) -> tuple[list[SimulationBlockSpec], str] | None:
+    """Each block's free-body diagram, and what they show; None for any other situation:
+    a pull at an angle, a block ``hanging`` over the edge, a pull on the rope or the rear
+    block. ``friction``: the floor rubs (it is not said to be smooth)."""
     joined = (
         _PAIR.search(text) is not None
         and _JOINED.search(text) is not None
@@ -44,6 +60,9 @@ def joined_blocks(text: str, friction: bool) -> tuple[list[SimulationBlockSpec],
         and _PULLED.search(text) is not None
         and SLOPE.search(text) is None
         and _PULLEY.search(text) is None
+        and ANGLE.search(text) is None
+        and _PULLED_ELSEWHERE.search(text) is None
+        and not hanging
     )
     if not joined:
         return None
@@ -51,7 +70,7 @@ def joined_blocks(text: str, friction: bool) -> tuple[list[SimulationBlockSpec],
     front = [
         "its weight m₂g and the normal force N",
         "the tension T backward",
-        "the pull F forward",
+        THE_PULL,
     ]
     if friction:
         back.append("friction f backward")

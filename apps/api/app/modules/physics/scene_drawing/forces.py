@@ -25,6 +25,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
+from app.modules.physics.force_joined import THE_PULL
 from app.modules.physics.force_pictures import force_picture
 from app.modules.physics.scene_drawing.weight_parts import with_weight_parts
 from app.modules.physics.schemas import SimulationBlockSpec
@@ -138,5 +139,9 @@ def _agree(server: set[Force], read: set[Force], shows: str) -> bool:
         server = server | {"drag"}
         if "friction" in read:
             read = read | {"drag"}
+    # Two joined blocks' pull F on the front one: a read that calls it the rope's tension
+    # ("a pull by a rope is tension") agrees with it (review of #2898).
+    if THE_PULL in shows and "tension" in read:
+        read = read | {"push"}
     extra = server - read
     return read <= server and extra <= _ALWAYS

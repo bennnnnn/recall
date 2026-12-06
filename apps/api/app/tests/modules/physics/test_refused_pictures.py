@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
-from app.modules.physics.scene_drawing.figure_read import normalized, problem_fences
+from app.modules.physics.force_pictures import force_picture_block
+from app.modules.physics.scene_drawing.contract import RELATION_VOCABULARY
+from app.modules.physics.scene_drawing.figure_read import _prompt, normalized, problem_fences
 from app.modules.physics.scene_drawing.setup import without_picture_requests
 
 _CAR = (
@@ -159,6 +161,11 @@ def test_refused_pictures_a_network_that_is_not_the_question_s(block: dict[str, 
         "A switch is open.",
         "A 2 µF capacitor is added.",
         "A lamp is added in series.",
+        # Review of #2898: any determiner or count before a part with no value.
+        "The bulb is in series with them.",
+        "Two lamps are added in series.",
+        "A light bulb is added in series.",
+        "A kettle is added in series.",
     ],
 )
 def test_refused_pictures_a_network_with_another_part_is_another_circuit(part: str) -> None:
@@ -409,6 +416,161 @@ def test_refused_pictures_a_law_s_curve(
     ],
 )
 def test_refused_pictures_a_law_s_curve_that_does_not_hold(
+    question: str, block: dict[str, Any]
+) -> None:
+    assert _drawn(question, [], block) == []
+
+
+def test_refused_pictures_a_changed_resistor_is_another_circuit() -> None:
+    """Review of #2898: the 10 ohm the question brings in is no resistor of the 2/3/5 ohm
+    block, on the request-free path too."""
+    question = (
+        "Resistors of 2, 3 and 5 ohm are in series across 20 V. If the 5 ohm resistor is "
+        "changed to 10 ohm, find the new current. Draw the circuit."
+    )
+    assert _drawn(question, [], _SERIES_BLOCK) == []
+
+
+def test_refused_pictures_a_lamp_beside_a_pair_is_another_circuit() -> None:
+    """Review of #2898: the request-free reading reads the plain pair; the lamp is still
+    there."""
+    question = (
+        "Resistors of 4 Ω and 6 Ω are in series with a lamp across 12 V. Find the current and "
+        "draw the circuit."
+    )
+    block = {
+        "kind": "circuit",
+        "arrangement": "series",
+        "supply": "12 V",
+        "resistors": ["4 Ω", "6 Ω"],
+    }
+    assert _drawn(question, [], block) == []
+
+
+def test_refused_pictures_a_motion_that_comes_almost_to_rest() -> None:
+    """Review of #2898: "almost to rest" states no final speed."""
+    for near in ("almost to rest", "close to rest", "nearly to a stop", "until it nearly stops"):
+        question = _CAR.replace("uniformly to rest", near)
+        assert _drawn(question, [], _CAR_STAGES) == [], near
+
+
+_ROUGH_CRATES = (
+    "Two crates tied together with a rope on the floor; the front crate is pulled. Show the "
+    "forces acting on the crates."
+)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        # Review of #2898: a pull at an angle, a block over the edge, a pull on the rope or
+        # on the rear block.
+        "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. A 50 N "
+        "force at 30° to the horizontal pulls the 6 kg block. Draw the free-body diagram of "
+        "each block.",
+        "Two blocks are connected: a 3 kg block on a frictionless table is tied by a string to "
+        "a 2 kg block hanging over the edge. Draw the free-body diagram of each block.",
+        "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. A 50 N "
+        "force pulls the rope between them. Draw the free-body diagram of each block.",
+        "Two blocks of 4 kg and 6 kg are tied by a light rope on a frictionless floor. The rear "
+        "block is pulled by a 50 N force. Draw the free-body diagram of each block.",
+    ],
+)
+def test_refused_pictures_joined_blocks_pulled_another_way(question: str) -> None:
+    block = {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension", "push"]}
+    drawn = _drawn(question, [], block)
+    assert not any("joined to the other by a rope" in fence.get("alt", "") for fence in drawn)
+
+
+def test_refused_pictures_joined_blocks_on_a_floor_not_said_smooth_rub() -> None:
+    """Review of #2898: a pulled body on a real surface rubs unless the question calls it
+    smooth, as one body does; a read without friction disagrees."""
+    with_friction = {
+        "kind": "forces",
+        "body": "crate",
+        "forces": ["weight", "normal", "tension", "push", "friction"],
+    }
+    back, front = _drawn(_ROUGH_CRATES, [], with_friction)
+    assert "f" in {v["label"] for v in back["vectors"]}
+    assert "f" in {v["label"] for v in front["vectors"]}
+    without = {"kind": "forces", "body": "crate", "forces": ["weight", "normal", "tension", "push"]}
+    assert _drawn(_ROUGH_CRATES, [], without) == []
+
+
+def test_refused_pictures_joined_blocks_pull_read_as_tension() -> None:
+    """Review of #2898: the vocabulary calls a pull tension; a read of n108 that names no push
+    draws both blocks."""
+    block = {"kind": "forces", "body": "block", "forces": ["weight", "normal", "tension"]}
+    back, front = _drawn(_BLOCKS, [], block)
+    assert {v["label"] for v in front["vectors"]} == {"m₂g", "N", "T", "F"}
+    assert {v["label"] for v in back["vectors"]} == {"m₁g", "N", "T"}
+
+
+def test_refused_pictures_joined_blocks_asked_in_words_carry_both_fences() -> None:
+    """Review of #2898: the asked path (no solver answers n108) shows each block."""
+    block = force_picture_block(_BLOCKS)
+    assert block is not None and block.canonical_fence is not None
+    fences = [block.canonical_fence, *block.canonical_fences]
+    assert [fence["alt"].split(",")[0] for fence in fences] == [
+        "The back block",
+        "The front block",
+    ]
+
+
+def test_refused_pictures_the_relation_block_is_offered_only_when_asked() -> None:
+    assert RELATION_VOCABULARY in _prompt(True)
+    assert RELATION_VOCABULARY not in _prompt(False)
+
+
+@pytest.mark.parametrize(
+    ("question", "block"),
+    [
+        # Review of #2898: a second state the block leaves out.
+        (
+            "At constant temperature a gas goes from 2 L at 100 kPa to 0.5 L at 300 kPa. "
+            "Sketch the P-V graph.",
+            {
+                "kind": "relation",
+                "law": "boyle",
+                "values": {"pressure": "100 kPa", "volume": "2 L"},
+                "x": "volume",
+            },
+        ),
+        # An amount the curve does not start from.
+        (
+            "A sample of 80 g decays to 5 g. Its half-life is 5 days. Draw the decay graph.",
+            {
+                "kind": "relation",
+                "law": "decay",
+                "values": {"amount": "5 g", "half_life": "5 days"},
+            },
+        ),
+        # A cell's own line falls: V = E - Ir.
+        (
+            "A cell has an emf of 12 V and an internal resistance of 0.5 Ω. As the load "
+            "changes, the current rises to 24 A. Draw the V-I graph.",
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "0.5 Ω"},
+                "x": "current",
+                "to": "24 A",
+            },
+        ),
+        # An axis whose stated start is its end.
+        (
+            _RESISTOR,
+            {
+                "kind": "relation",
+                "law": "ohm",
+                "values": {"resistance": "5 ohm"},
+                "x": "voltage",
+                "from": "10 V",
+            },
+        ),
+    ],
+)
+def test_refused_pictures_a_law_s_curve_against_the_question(
     question: str, block: dict[str, Any]
 ) -> None:
     assert _drawn(question, [], block) == []

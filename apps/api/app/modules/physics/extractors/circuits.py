@@ -202,11 +202,25 @@ _OTHER_PARTS = re.compile(
     r"\binternal\s+resistance|\be\.?m\.?f\b|\bcapacit|\bswitch|\bdiodes?\b|\bLEDs?\b"
     r"|\b(?:am|volt|gal[vw]ano)meters?\b|\bfuses?\b|\bthermistors?\b|\bLDRs?\b"
     r"|\bvariable\s+resistors?\b|\brheostats?\b|\bpotentiometers?\b"
-    # A part brought in with no value of its own: "in series with a lamp".
-    r"|\b(?:a|an|one|another)\s+(?:lamps?|bulbs?|motors?|bells?|buzzers?|heaters?)\b"
+    # A part brought in with no value of its own: "in series with a lamp", "the bulb", "two
+    # lamps", "a light bulb", "a kettle".
+    r"|\b(?:a|an|one|another|the|this|that|its|some|two|three|four|five|\d+)\s+"
+    r"(?:(?:light|filament|electric)\s+)?"
+    r"(?:lamps?|(?:light\s*)?bulbs?|motors?|bells?|buzzers?|heaters?|kettles?|toasters?|fans?"
+    r"|irons?|appliances?|devices?)\b"
     r"(?!\s+(?:of\s+)?(?:resistance\s+)?(?:of\s+)?\d)",
     re.IGNORECASE,
 )
+
+
+def names_another_part(text: str) -> bool:
+    """The circuit ``text`` sets out has a part beyond resistors with values and one ideal
+    supply (an internal resistance, a meter, a switch, a lamp with no value): a schematic
+    of its resistors alone would be another circuit."""
+    lower = text.lower()
+    return (
+        unvalued_part(lower) or "parallel plate" in lower or _OTHER_PARTS.search(text) is not None
+    )
 
 
 def stated_network(cleaned: str) -> PhysicsIntent | None:
@@ -225,7 +239,7 @@ def stated_network(cleaned: str) -> PhysicsIntent | None:
     network = resistor_values(readable)
     if series == parallel or len(network) < 2 or len(network) > _MAX_COUNTED_RESISTORS:
         return None
-    if unvalued_part(lower) or "parallel plate" in lower or _OTHER_PARTS.search(readable):
+    if names_another_part(readable):
         return None
     volts = ordered_values(readable, _VOLT_PATTERN)
     amps = ordered_values(readable, AMP_PATTERN)

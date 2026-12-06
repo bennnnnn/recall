@@ -184,7 +184,9 @@ def force_picture(text: str, *, asked: bool = True) -> ForcePicture | None:
     if _on_something_else(text):
         return None
     friction = _FRICTION.search(text) is not None and _NO_FRICTION.search(text) is None
-    joined = joined_blocks(text, friction)
+    # Two blocks pulled along a floor rub against it unless it is smooth (``rubs`` below).
+    rough = friction or _NO_FRICTION.search(text) is None
+    joined = joined_blocks(text, rough, hanging=_HANGING.search(text) is not None)
     if joined is not None:
         (first, *rest), shows = joined
         return ForcePicture(first, shows, tuple(rest))
