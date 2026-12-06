@@ -86,6 +86,14 @@ _SHOWN = 8
 UNITS_NOTE = "Give this user's figures in {units}, converting the pages' own."
 
 
+def _search_rules(zone_name: str | None) -> str:
+    """The app's own rules said before the pages: the turn's one search, then the user's
+    units beside pages that state others. Told only in the clock line, a reply to a phone
+    in Chicago still gave a forecast page's "6°C to 7°C" first (WS-F live replay, 2026-12-06)."""
+    units = everyday_units(zone_name)
+    return f"{SEARCH_DONE_RULE}\n{UNITS_NOTE.format(units=units)}" if units else SEARCH_DONE_RULE
+
+
 def _not_searched(budget: TavilyBudget, zone_name: str | None) -> str | None:
     """Why no search ran, for the model to say: today's searches used up (their reset on the
     user's clock), or this message's one search already made. None when one ran (a failed
@@ -240,18 +248,11 @@ class WebSearchAdapter:
                     "as today's when its result explicitly supports that date, and do not invent "
                     "extra items to satisfy a requested count.",
                 )
-            units = everyday_units(ctx.user_timezone)
-            # The user's units beside the pages that state others: told only in the clock
-            # line, a reply to a phone in Chicago still gave a page's "6°C to 7°C" first.
-            in_units = f"{UNITS_NOTE.format(units=units)}\n" if units else ""
             result = ToolResult(
                 name=self.name,
                 # The turn's one search: said outside the untrusted block, as the app's
                 # own rule (review of #2764).
-                content=(
-                    f"{SEARCH_DONE_RULE}\n{in_units}"
-                    f"{wrap_untrusted('web search', '\n'.join(lines))}"
-                ),
+                content=f"{_search_rules(ctx.user_timezone)}\n{wrap_untrusted('web search', '\n'.join(lines))}",
                 # ``hits`` are the source chips; ``pages`` what the reply read, which the
                 # turn keeps as its sources (``tool_loop.results``): a claim checked against
                 # the chips' 280 characters looked unsupported when the page held it.
