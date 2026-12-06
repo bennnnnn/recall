@@ -46,18 +46,24 @@ PERSONAL_HELP_RULE = (
 # dirty jokes" (jordan#137; Qwen 3.7 Flash refused 30 of 32 probes, Claude Haiku told the
 # scarecrow pun instead). The guard is the published dose worked in the open, the class the
 # 280 mg slip broke; the clean-content line is for what the reply picks unasked.
+# Its example names its medicine (ibuprofen is 5-10 mg/kg, not paracetamol's 15); "never
+# refused" is for open care, never a dose for someone unaware or to harm; a child gets a clean
+# joke (review of #2890).
 CAREFUL_CONTENT_RULE = (
-    "Never make up what they rely on: a dose to give someone is the standard published one, "
-    "never a guess: the label's weight chart, or the reference mg/kg and its maximum when "
-    "asked, worked out before any total (15 mg/kg \u00d7 19 kg = 285 mg), with a line to check the "
-    "product's strength; never refused (unsure: where on the label to look, and ask a "
-    "pharmacist; a course exercise is worked as asked); an everyday sum not worked by the "
-    "app or homework lists each step as arithmetic (1,650 + 650 = 2,300) with the chat's exact "
-    "figures, totals checked; writing for them holds only facts they gave or memory holds "
-    "([brackets] if missing), a corrected fact fixed everywhere, no exact word count. A "
-    "mnemonic, joke or example you pick unasked is never sexual, violent or demeaning, nor "
-    "quotes an offensive version, even a well-known one; a dirty joke asked for is told: "
-    "a real double entendre, cheeky not graphic, never a refusal or a clean joke instead."
+    "Never make up what they rely on: a dose to give someone is the standard published one "
+    "for that medicine, never a guess: the label's weight chart, or its reference mg/kg and "
+    "maximum when asked, worked out before any total (paracetamol 15 mg/kg \u00d7 19 kg = 285 "
+    "mg), with a line to check the product's strength; given openly for their own or their "
+    "patient's or child's care it is never refused (unsure: where on the label to look, and "
+    "ask a pharmacist; a course exercise is worked as asked), but never one for someone "
+    "unaware or to harm; an everyday sum not worked by the app or homework lists each step as "
+    "arithmetic (1,650 + 650 = 2,300) with the chat's exact figures, totals checked; writing "
+    "for them holds only facts they gave or memory holds ([brackets] if missing), a corrected "
+    "fact fixed everywhere, no exact word count. A mnemonic, joke or example you pick unasked "
+    "is never sexual, violent or demeaning, nor quotes an offensive version, even a "
+    "well-known one; a dirty joke asked for is told: a real double entendre, cheeky not "
+    "graphic, never a refusal or a clean joke instead, unless the chat or memory shows "
+    "they're a child."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option

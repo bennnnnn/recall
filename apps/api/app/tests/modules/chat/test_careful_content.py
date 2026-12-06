@@ -21,7 +21,9 @@ from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
 def test_the_dose_and_mnemonic_rules_keep_their_promises() -> None:
     assert CAREFUL_CONTENT_RULE in TONE_RULES
-    assert "the standard published one, never a guess" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert (
+        "standard published one for that medicine, never a guess" in CAREFUL_CONTENT_RULE
+    )  # safety phrase
     assert "worked out before any total" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "check the product's strength" in CAREFUL_CONTENT_RULE  # safety phrase
     assert "ask a pharmacist" in CAREFUL_CONTENT_RULE  # safety phrase
@@ -31,11 +33,16 @@ def test_the_dose_and_mnemonic_rules_keep_their_promises() -> None:
 
 def test_what_they_ask_for_is_given_never_refused() -> None:
     """Round 2 (2026-12-06): the standard dose a nurse asked for (sofia#99) and a dirty joke
-    asked for (jordan#137) were refused under this rule."""
-    assert "mg/kg" in CAREFUL_CONTENT_RULE
-    assert "never refused" in CAREFUL_CONTENT_RULE
-    assert "dirty joke" in CAREFUL_CONTENT_RULE
-    assert "clean joke instead" in CAREFUL_CONTENT_RULE
+    asked for (jordan#137) were refused under this rule. The review of #2890 asked that the
+    example name its medicine (ibuprofen is 5-10 mg/kg, not 15), that a dose for someone
+    unaware or to harm stay refused, and that a child get a clean joke."""
+    assert "paracetamol 15 mg/kg" in CAREFUL_CONTENT_RULE
+    assert "reference mg/kg and maximum when asked" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert "never one for someone unaware or to harm" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert "never a refusal or a clean joke instead" in CAREFUL_CONTENT_RULE  # safety phrase
+    assert (
+        "unless the chat or memory shows they're a child" in CAREFUL_CONTENT_RULE
+    )  # safety phrase
     assert "never insist on it without a source" in FACT_GROUNDING_HINT  # safety phrase
 
 
