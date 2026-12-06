@@ -23,7 +23,7 @@ const ACCOUNT_EXISTS = JSON.stringify({
   detail: {
     code: "account_exists",
     sign_in_with: "apple",
-    message: "This email already has a Recall account.",
+    message: "This email already has a Raylem account.",
   },
 });
 

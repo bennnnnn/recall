@@ -233,7 +233,7 @@ describe("useVoiceInput plan refusal", () => {
   // offered an upgrade on top of the consent step the API client opens.
   it.each([
     [{ code: "not_in_plan", message: "Voice input isn't part of your plan." }, 1],
-    [{ code: "consent_required", message: "Agree to how Recall uses outside AI services to continue." }, 0],
+    [{ code: "consent_required", message: "Agree to how Raylem uses outside AI services to continue." }, 0],
   ])("opens the plans only when voice input is not in the plan: %j", async (detail, paywalls) => {
     const { reportRecoverableError } = jest.requireMock("@/lib/reportRecoverableError") as {
       reportRecoverableError: jest.Mock;
