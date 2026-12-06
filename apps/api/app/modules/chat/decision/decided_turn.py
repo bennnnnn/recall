@@ -65,6 +65,7 @@ from app.modules.chat.decision.referent_read import asks_for_a_referent
 from app.modules.chat.decision.turn_decision import TurnDecision, asks_steps, turn_decision_result
 from app.modules.chat.drawing_turn import ask_for_a_drawing
 from app.modules.chat.drawn_picture import app_draws, solve_draws
+from app.modules.chat.emoji_repeat import drop_on_school_turn
 from app.modules.chat.figure_turn import shows_it
 from app.modules.chat.follow_up_read import note_the_follow_up
 from app.modules.chat.json_output import is_json_request
@@ -171,6 +172,8 @@ async def decide_from_the_read(ctx: StreamContext, settings: Settings) -> None:
     if not ctx.play:
         lay_out_the_steps(ctx, read)
         link_the_names(ctx, read)
+    # A school question after all takes no emoji: no note naming the last replies' own.
+    drop_on_school_turn(ctx, settings)
 
 
 async def _apply_the_read(
