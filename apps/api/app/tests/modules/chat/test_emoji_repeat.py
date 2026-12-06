@@ -213,3 +213,27 @@ async def test_the_turns_read_drops_the_note_on_a_school_question(subject: str, 
     ctx.live_read = done  # type: ignore[assignment]
     await decide_from_the_read(ctx, isolated_settings())
     assert (_NOTE in ctx.prompt_messages[0]["content"]) is kept
+
+
+@pytest.mark.parametrize(
+    ("query", "followup", "multi", "noted"),
+    [
+        # A subject's follow-up ("and b?" after a maths reply) is a school question.
+        ("and b?", "math", False, False),
+        # A textbook exercise beside another request keeps the user's setting.
+        ("Which is a noble gas? A) Neon B) Iron C) Salt D) Water", None, True, True),
+        ("Which is a noble gas? A) Neon B) Iron C) Salt D) Water", None, False, False),
+    ],
+)
+def test_the_section_passes_the_turns_follow_up_and_plan(
+    query: str, followup: str | None, multi: bool, noted: bool
+) -> None:
+    turn = SimpleNamespace(
+        query=query,
+        exchange=_exchange("Ha, glad that got a laugh 😄 Careful, though."),
+        user=SimpleNamespace(emoji_use="more"),
+        multi=multi,
+        followup=followup,
+    )
+    section = next(rule for rule in CONTEXT_SECTIONS if rule.name == "emoji_repeat")
+    assert bool(section.render(cast(PromptTurn, turn))) is noted
