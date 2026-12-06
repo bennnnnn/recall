@@ -37,6 +37,8 @@ _FUNCTIONS: dict[str, Callable[[float], float]] = {
     "exp": math.exp,
     "log": math.log,
     "abs": abs,
+    # The whole periods before a last part one: a loan paid off early ends on a smaller payment.
+    "floor": lambda value: float(math.floor(value)),
 }
 _FUNCTION_LATEX = {
     "sin": r"\sin",
@@ -353,6 +355,8 @@ def _latex(
             return rf"e^{{{inner}}}"
         if name == "abs":
             return rf"\left|{inner}\right|"
+        if name == "floor":
+            return rf"\left\lfloor {inner}\right\rfloor"
         return f"{_FUNCTION_LATEX[name]}({inner})"
     if not isinstance(node, ast.BinOp):
         raise ExpressionError(f"cannot typeset {type(node).__name__}")

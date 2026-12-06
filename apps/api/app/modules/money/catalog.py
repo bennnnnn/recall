@@ -23,7 +23,7 @@ from typing import Literal
 from app.modules.money.periods import FREQUENCIES
 
 Format = Literal["money", "percent", "years", "months", "number"]
-Family = Literal["loan", "card_payoff", "savings", "afford", "goal"]
+Family = Literal["loan", "card_payoff", "savings", "afford", "goal", "goal_time"]
 
 
 @dataclass(frozen=True)
@@ -69,6 +69,12 @@ class Output:
     # four times a year is "Quarterly payment" (``Product.outputs_at``).
     labelled_by: str = ""
     labels: Mapping[float, str] = field(default_factory=dict)
+    # The block's words for it, where the shared table's would be another product's
+    # ("months to pay off" is a card's).
+    said: str = ""
+    # False: said in the block only, never a readout on the card (the balance a month before
+    # a savings goal is reached).
+    on_card: bool = True
 
 
 @dataclass(frozen=True)
@@ -152,6 +158,14 @@ class Product:
     # The rule the outputs follow, said in the block so the reply names it (a lender's
     # guideline, not a law): "the common 28/36 rule".
     basis: str = ""
+    # What the block calls it, where its key is no words ("goal_time" is "time to a savings
+    # goal"); "" says its key.
+    said: str = ""
+
+    @property
+    def goods_word(self) -> str:
+        """What the loan buys, in a word ("car", "house"); "" for none."""
+        return self.goods[0] if self.goods else ""
 
     def input(self, name: str) -> Input | None:
         return next((item for item in self.inputs if item.name == name), None)
@@ -254,6 +268,9 @@ _DEPOSIT = Input(
 )
 
 
+_EXTRA = Input(
+    "extra", "money.extra_payment", "money", Span("scale", 0.0, 4.0, base=100, ceiling=100_000)
+)
 _GOAL = Input(
     "goal", "money.goal", "money", Span("scale", 0.25, 3.0, base=5000, ceiling=10_000_000)
 )
@@ -269,6 +286,50 @@ _NEEDED = f"({_TO_SAVE} if {_TO_SAVE} > 0 else 0)"
 # read "interest earned -$3,000").
 _ENDS = f"(start*{_GROWN} if start*{_GROWN} > goal else goal)"
 _GOAL_INTEREST = f"({_ENDS} - start - {_NEEDED}*months)"
+
+
+# How long a monthly deposit takes to reach the goal, with the start growing beside it at the
+# monthly rate: "a 45000 birr laptop, i can save 3500 a month at 7%, how long" (round 2 live
+# chat, 2026-12-06, kebede#76) was worked as savings that started at 45,000. A whole number of
+# deposits: the goal is reached on the last one (a hair under a whole month is that month).
+_GOAL_R = "(rate/1200)"
+_REACH = (
+    f"(0 if start >= goal else (log((goal*{_GOAL_R} + deposit)/(start*{_GOAL_R} + deposit))"
+    f"/log(1 + {_GOAL_R}) if rate > 0 else (goal - start)/deposit))"
+)
+# "+ 0" turns a goal already reached from -0 into 0 (review of #2878).
+_WHOLE_MONTHS = f"(0 - floor(-{_REACH} + 1e-9) + 0)"
+
+
+def _saved_after(months: str) -> str:
+    """The balance after ``months`` monthly deposits, the start growing beside them."""
+    grown = f"(1 + {_GOAL_R})**({months})"
+    return (
+        f"(start*{grown} + deposit*({grown} - 1)/{_GOAL_R} if rate > 0"
+        f" else start + deposit*({months}))"
+    )
+
+
+# A loan paid off sooner with an extra sum each month on top of its payment: "how much would i
+# actually save w the extra 50" got "roughly $250 to $270 ... about 9 months" where it is
+# $291.73 and 12 (round 2, jordan#10-11). The months are whole payments, the last one smaller;
+# the interest is that schedule's to the cent: every whole payment, then the balance left.
+_EXTRA_R = "(rate/1200)"
+_EXTRA_PAYMENT = (
+    f"(amount*{_EXTRA_R}/(1 - (1 + {_EXTRA_R})**(-months)) if rate > 0 else amount/months)"
+)
+_PAID = f"({_EXTRA_PAYMENT} + extra)"
+_PAYOFF = (
+    f"(-log(1 - {_EXTRA_R}*amount/{_PAID})/log(1 + {_EXTRA_R}) if rate > 0 else amount/{_PAID})"
+)
+_WHOLE = f"floor({_PAYOFF})"
+_LEFT = (
+    f"((amount*(1 + {_EXTRA_R})**{_WHOLE} - {_PAID}*((1 + {_EXTRA_R})**{_WHOLE} - 1)/{_EXTRA_R})"
+    f"*(1 + {_EXTRA_R}))"
+)
+_LEFT_OVER = f"({_LEFT} if rate > 0 else amount - {_WHOLE}*{_PAID})"
+_EXTRA_INTEREST = f"({_WHOLE}*{_PAID} + {_LEFT} - amount if rate > 0 else 0)"
+_PLAIN_INTEREST = f"({_EXTRA_PAYMENT}*months - amount)"
 
 
 def _years(low: float, high: float) -> Input:
@@ -481,6 +542,112 @@ PRODUCTS: tuple[Product, ...] = (
             ),
         ),
         defaults={"start": 0, "rate": 0},
+    ),
+    # How long a monthly deposit takes to reach a sum (``_REACH``). Read only by the model's
+    # reading of the chat: a goal the user names with what they can put away each month and
+    # no time to reach it by. Its rate is the user's, else none, as a goal's is.
+    Product(
+        key="goal_time",
+        family="goal_time",
+        said="time to reach a savings goal",
+        title_key="money.title.goal",
+        words=(),
+        inputs=(_GOAL, _START, _DEPOSIT, _RATE),
+        outputs=(
+            Output(
+                "months",
+                "money.months_to_goal",
+                "months",
+                _WHOLE_MONTHS,
+                True,
+                "money.never",
+                said="monthly deposits until the goal is reached",
+            ),
+            Output(
+                "deposited",
+                "money.total_deposited",
+                "money",
+                f"start + deposit*{_WHOLE_MONTHS}",
+                # The start is in it: "pongo lo mismo de mi bolsillo?" (round 2, sofia#63).
+                said="total deposited, the starting sum included",
+            ),
+            Output(
+                "balance",
+                "money.final_balance",
+                "money",
+                _saved_after(_WHOLE_MONTHS),
+                said="balance after the last of those deposits",
+            ),
+            Output(
+                "before",
+                "money.final_balance",
+                "money",
+                f"({_saved_after(f'{_WHOLE_MONTHS} - 1')} if {_WHOLE_MONTHS} >= 1 else 1/0)",
+                said="balance a month before, still short of the goal",
+                on_card=False,
+            ),
+        ),
+        defaults={"start": 0, "rate": 0},
+    ),
+    # A loan with an extra sum paid each month on top of its payment, the extra the user's own
+    # (``_PAYOFF``). Read only by the model's reading of the chat; no average is looked up.
+    Product(
+        key="extra",
+        family="loan",
+        said="loan paid off sooner with an extra each month",
+        title_key="money.title.loan",
+        words=(),
+        inputs=(_AMOUNT, _RATE, _months(6, 480, 1), _EXTRA),
+        outputs=(
+            Output(
+                "months",
+                "money.months_to_payoff",
+                "months",
+                f"(-floor(-{_PAYOFF} + 1e-9))",
+                said="monthly payments with the extra, the last one smaller",
+            ),
+            Output(
+                "saved",
+                "money.interest_saved",
+                "money",
+                f"{_PLAIN_INTEREST} - {_EXTRA_INTEREST}",
+                primary=True,
+                said="interest saved by the extra",
+            ),
+            Output(
+                "interest",
+                "money.total_interest",
+                "money",
+                _EXTRA_INTEREST,
+                said="total interest with the extra",
+            ),
+            Output(
+                "required",
+                "money.monthly_payment",
+                "money",
+                _EXTRA_PAYMENT,
+                said="the loan's own monthly payment, without the extra",
+                on_card=False,
+            ),
+            Output(
+                "plain_interest",
+                "money.total_interest",
+                "money",
+                _PLAIN_INTEREST,
+                said="total interest without the extra, over the full term",
+                on_card=False,
+            ),
+            Output(
+                "last",
+                "money.monthly_payment",
+                "money",
+                # A payoff in whole payments leaves nothing over: its last payment is a full
+                # one (review of #2878).
+                f"({_LEFT_OVER} if {_LEFT_OVER} > 0.005 else {_PAID})",
+                said="the last payment",
+                on_card=False,
+            ),
+        ),
     ),
 )
 

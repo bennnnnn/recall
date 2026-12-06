@@ -1545,5 +1545,160 @@
   "history": [],
   "expect": "ask",
   "or_none": true
+ },
+ {
+  "id": "r2-goal-time-01",
+  "prompt": "lol no dares. i wanna save for a laptop, its 45000 birr. i can save 3500 birr a month, bank gives 7% interest per year. how long",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "goal": 45000,
+   "deposit": 3500,
+   "rate": 7,
+   "start": null
+  },
+  "products": [
+   "goal_time"
+  ]
+ },
+ {
+  "id": "r2-goal-time-02",
+  "prompt": "quiero ahorrar para la entrada de un piso en madrid. necesito unos 40.000 euros, ahora tengo 8.000 ahorrados y puedo meter 600 al mes. cuánto tardo?",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "goal": 40000,
+   "start": 8000,
+   "deposit": 600
+  },
+  "products": [
+   "goal_time"
+  ]
+ },
+ {
+  "id": "r2-goal-time-03",
+  "prompt": "¿Puedo subir el ahorro a 800€?",
+  "history": [
+   [
+    "user",
+    "quiero ahorrar para la entrada de un piso en madrid. necesito unos 40.000 euros, ahora tengo 8.000 ahorrados y puedo meter 600 al mes. cuánto tardo?"
+   ],
+   [
+    "assistant",
+    "Con 600 € al mes tardas 54 meses."
+   ]
+  ],
+  "expect": "request",
+  "values": {
+   "goal": 40000,
+   "start": 8000,
+   "deposit": 800
+  },
+  "products": [
+   "goal_time"
+  ]
+ },
+ {
+  "id": "r2-down-01",
+  "prompt": "im saving for a used car btw, like 9k. if i put 2k down and take a loan for the rest at 7.5% for 4 years whats my monthly",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "amount": 7000,
+   "rate": 7.5,
+   "months": 48
+  },
+  "products": [
+   "car"
+  ]
+ },
+ {
+  "id": "r2-extra-01",
+  "prompt": "ok so how much would i actually save w the extra 50",
+  "history": [
+   [
+    "user",
+    "im saving for a used car btw, like 9k. if i put 2k down and take a loan for the rest at 7.5% for 4 years whats my monthly"
+   ],
+   [
+    "assistant",
+    "Your monthly payment would be **$169.25** over 48 months."
+   ],
+   [
+    "user",
+    "u literally said it included it and then said it didnt lol. anyway can i pay it off early and save"
+   ],
+   [
+    "assistant",
+    "Yes, you can usually pay off an auto loan early. For example, adding $50 a month to your $169.25 payment would pay the loan off sooner."
+   ]
+  ],
+  "expect": "request",
+  "values": {
+   "amount": 7000,
+   "rate": 7.5,
+   "months": 48,
+   "extra": 50
+  },
+  "products": [
+   "extra"
+  ]
+ },
+ {
+  "id": "r2-extra-like-01",
+  "prompt": "u literally said it included it and then said it didnt lol. anyway can i pay it off early and save",
+  "history": [
+   [
+    "user",
+    "im saving for a used car btw, like 9k. if i put 2k down and take a loan for the rest at 7.5% for 4 years whats my monthly"
+   ],
+   [
+    "assistant",
+    "Your monthly payment would be **$169.25** over 48 months."
+   ]
+  ],
+  "expect": "request",
+  "or_none": true,
+  "values": {
+   "amount": 7000,
+   "extra": null
+  },
+  "products": [
+   "car",
+   "loan"
+  ]
+ },
+ {
+  "id": "r2-compare-01",
+  "prompt": "bored. compare a 3yr loan vs 5yr loan on 8k at 8% for me, which is smarter",
+  "history": [],
+  "expect": "request",
+  "values": {
+   "amount": 8000,
+   "rate": 8,
+   "years": 3
+  },
+  "versus": {
+   "years": 5
+  },
+  "products": [
+   "loan",
+   "personal"
+  ]
+ },
+ {
+  "id": "r2-compare-like-01",
+  "prompt": "Should I pay extra each month on the 3yr?",
+  "history": [
+   [
+    "user",
+    "bored. compare a 3yr loan vs 5yr loan on 8k at 8% for me, which is smarter"
+   ],
+   [
+    "assistant",
+    "The 3-year loan is the smarter pick: $250.69 a month against $162.21."
+   ]
+  ],
+  "expect": "none"
  }
 ]

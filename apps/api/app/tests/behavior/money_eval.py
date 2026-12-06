@@ -8,7 +8,8 @@ OpenRouter key in the environment and nothing else (no database).
 Every turn of ``money_corpus.json`` is a line after a chat, labelled with what the server
 must make of it: ``request`` (a loan, card payoff or saving it works, with the values it
 must work from; ``null`` for a value the user never gave, which the server assumes),
-``ask`` (a request with no amount yet; ``or_ask`` and ``or_none`` take that too) or ``none`` (advice, a look-alike, another
+``ask`` (a request with no amount yet; ``versus`` the values a comparison's other option
+changes; ``or_ask`` and ``or_none`` take that too) or ``none`` (advice, a look-alike, another
 subject: no calculator). It scores the word rules alone (``before``: ``read``,
 ``follow_up``, ``purchase``) and the turn as it runs now (``after``: the rules, then the
 turn's read and, when it says money, the model's reading held to the chat,
@@ -93,8 +94,18 @@ def judge(row: dict[str, Any], request: Any) -> bool:
         return not sized(request)
     if row.get("products") and request.product.key not in row["products"]:
         return False
-    for name, value in row["values"].items():
-        got = request.values.get(name)
+    if not _holds(request.values, row["values"]):
+        return False
+    # A comparison's other option ("3yr vs 5yr"): the values it changes.
+    versus = row.get("versus")
+    if versus is None:
+        return request.versus is None
+    return request.versus is not None and _holds(request.versus.values, versus)
+
+
+def _holds(values: dict[str, float], expected: dict[str, float | None]) -> bool:
+    for name, value in expected.items():
+        got = values.get(name)
         if value is None and got is not None:
             return False
         if value is not None and (got is None or abs(got - value) > 1e-6):

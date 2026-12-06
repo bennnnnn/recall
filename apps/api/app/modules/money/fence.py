@@ -57,6 +57,7 @@ def calculator_fence(worked: Worked, average: MarketRate | None, currency: str) 
                     never_key=item.never_key,
                 )
                 for item in outputs
+                if item.on_card
             ],
         )
     except (ValidationError, ValueError):

@@ -68,6 +68,14 @@ _CASES: list[tuple[str, str, dict[str, float]]] = [
     # "3% per quarter … 8 equal quarterly payments" (2026-11-14): 20,000·0.03/(1 - 1.03^-8).
     ("loan-quarterly", product("loan").outputs_at({"payments": 4})[0].expression, {"amount": 20000, "rate": 12, "years": 2}),
     ("car-weekly", product("car").outputs_at({"payments": 52})[0].expression, {"amount": 20000, "rate": 6, "months": 60}),
+    # Round 2 live chat (2026-12-06): a goal's whole deposits (kebede#76), a loan paid off
+    # sooner with the user's extra (jordan#10), and floor's edges.
+    ("goal-time-months", _output("goal_time", "months"), {"goal": 45000, "start": 0, "deposit": 3500, "rate": 7}),
+    ("goal-time-zero-rate", _output("goal_time", "months"), {"goal": 40000, "start": 8000, "deposit": 800, "rate": 0}),
+    ("goal-time-never", _output("goal_time", "months"), {"goal": 1000, "start": 0, "deposit": 0, "rate": 0}),
+    ("extra-saved", _output("extra", "saved"), {"amount": 7000, "rate": 7.5, "months": 48, "extra": 50}),
+    ("floor-negative", "floor(x)", {"x": -2.5}),
+    ("floor-whole", "floor(x)", {"x": 3}),
 ]  # fmt: skip
 
 
@@ -124,9 +132,10 @@ def _walk(tree: dict[str, Any], values: dict[str, float]) -> float:
         )
         return _walk(args[1] if holds else args[2], values)
     left, right = _walk(args[0], values), _walk(args[1], values)
-    return {"+": left + right, "-": left - right, "*": left * right}.get(op) or (
-        left / right if op == "/" else left**right
-    )
+    if op in ("+", "-", "*"):
+        # Looked up by the operation, never by its value: a 0 is a result, not a miss.
+        return {"+": left + right, "-": left - right, "*": left * right}[op]
+    return left / right if op == "/" else left**right
 
 
 @pytest.mark.parametrize("item", [o for p in PRODUCTS for o in p.outputs], ids=lambda o: o.name)
@@ -136,9 +145,14 @@ def test_every_catalog_tree_walks_to_the_servers_number(item: Any) -> None:
     values.update({"rate": 5.0, "apr": 20.0, "payment": 500.0})
     values = {name: values[name] for name in names(item.expression)}
     assert owner.key
-    assert math.isclose(
-        _walk(to_tree(item.expression), values), evaluate(item.expression, values, _PLAIN)
-    )
+    try:
+        expected = evaluate(item.expression, values, _PLAIN)
+    except (ValueError, ZeroDivisionError):
+        # No number here (a goal already reached has no month before it): none either way.
+        with pytest.raises((ValueError, ZeroDivisionError)):
+            _walk(to_tree(item.expression), values)
+        return
+    assert math.isclose(_walk(to_tree(item.expression), values), expected, abs_tol=1e-9)
 
 
 @pytest.mark.parametrize(
