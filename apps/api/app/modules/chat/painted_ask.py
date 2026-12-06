@@ -38,6 +38,7 @@ from app.modules.chat.prompt_constants.visuals import (
 )
 from app.modules.chat.reply_language import line_language
 from app.modules.chat.turn_trace import note_prompt_rule
+from app.modules.chat.worked.worked_lead import sent_a_picture
 from app.modules.images.reply_picture import ReplyPicture
 from app.services import quota as quota_service
 from app.services.quota import counters
@@ -63,6 +64,7 @@ _SYSTEM = (
 _MESSAGES = 4
 _LINE_CHARS = 300
 _PROMPT_CHARS = 600
+_MESSAGE_CHARS = 2000
 _LABEL_CHARS = 80
 
 
@@ -78,6 +80,10 @@ def asks_for_a_painting(ctx: StreamContext, settings: Settings, read: TurnDecisi
     if read is None or not read_asks(read, "image") or app_draws(read, ctx.verified_subject):
         return False
     if ctx.reply_picture is not None or ctx.picture_declined:
+        return False
+    if sent_a_picture(ctx):
+        # "conviérteme en un superhéroe" under a selfie: a painting from text alone would
+        # hand over a stranger as them; the chat turn never paints over a sent photo.
         return False
     user = ctx.user
     return (
@@ -133,7 +139,14 @@ async def _painting_prompt(settings: Settings, line: str, recent: list[object]) 
         f"{role.capitalize()}: {collapse_ws(text)[:_LINE_CHARS]}" for role, text in before
     )
     written = await ask_read(
-        settings, _SYSTEM, line, conversation or "(none)", PaintingPrompt, max_tokens=200
+        settings,
+        _SYSTEM,
+        line,
+        conversation or "(none)",
+        PaintingPrompt,
+        max_tokens=200,
+        # The whole message: a story that ends "… hazme un dibujo de un gato astronauta".
+        line_chars=_MESSAGE_CHARS,
     )
     prompt = collapse_ws(written.prompt) if written is not None else ""
     label = collapse_ws(written.label) if written is not None else ""

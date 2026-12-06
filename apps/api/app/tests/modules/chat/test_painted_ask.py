@@ -131,6 +131,23 @@ async def test_a_day_whose_pictures_are_used_says_so_and_paints_nothing() -> Non
         ("everyday", "image", {"picture_declined": True}),
         ("everyday", "image", {"reply_picture": "multi-part"}),
         ("everyday", "image", {"user": None}),
+        # A selfie sent with "conviérteme en un superhéroe" (review of #2875).
+        (
+            "everyday",
+            "image",
+            {
+                "prompt_messages": [
+                    {"role": "system", "content": "Rules."},
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": "conviérteme en un superhéroe"},
+                            {"type": "image_url", "image_url": {"url": "data:image/png;base64,"}},
+                        ],
+                    },
+                ]
+            },
+        ),
     ],
 )
 async def test_nothing_else_is_painted(subject: str, picture: str, extra: dict[str, Any]) -> None:
