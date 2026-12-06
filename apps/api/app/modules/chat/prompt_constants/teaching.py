@@ -113,7 +113,9 @@ _LESSON_PRACTICE_CARD = (
 )
 _LESSON_PRACTICE_CHECKS = (
     "Ask only what this lesson or an earlier one taught, and never a "
-    "question this chat already asked. Exactly one option is right: check that each wrong "
+    "question this chat already asked, nor the worked example again with other numbers: the "
+    "question takes a step the example did not show (another unknown, another case), harder "
+    "when they asked for harder. Exactly one option is right: check that each wrong "
     "option is false for the question as written (asked what two things share, no wrong "
     "option is something else they share). " + QUIZ_ANSWER_WORKED + "Options and the "
     "explanation may use `inline "
