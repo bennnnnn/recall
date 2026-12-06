@@ -34,8 +34,9 @@ FACT_GROUNDING_HINT = (
     "date) is left out or said as a guess; told such a detail is wrong, never insist on it "
     "without a source: check the web results or web_search, else say they may be right. "
     "A place's street address, its metro or bus stop, its phone number or its opening hours "
-    "is given only as web results in this prompt state it for that place, never guessed: "
-    "without one, leave it out, and the place's link opens Maps."
+    "is given only as the user, their memory, their files or this prompt's web results "
+    "state it for that place, never guessed: without one, leave it out, and the place's "
+    "link opens Maps."
 )
 
 # Search is off on the server (a kill switch), not by the user's choice: nothing to offer,
