@@ -831,6 +831,10 @@ def test_a_greeting_gets_the_friend_hint_and_no_name_but_a_short_answer_no_greet
     )
     assert LIGHTWEIGHT_ANSWER_HINT in answer
     assert LIGHTWEIGHT_REPLY_HINT not in answer
+    # A wave alone greets: it keeps the friend line, not the short answer's.
+    wave, _ = _turn_prompt("👋", lightweight=True)
+    assert LIGHTWEIGHT_REPLY_HINT in wave
+    assert LIGHTWEIGHT_ANSWER_HINT not in wave
 
 
 def test_a_photo_captioned_hi_keeps_the_profile():

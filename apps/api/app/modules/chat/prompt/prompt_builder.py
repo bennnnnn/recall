@@ -192,7 +192,8 @@ class PromptStats:
 class _ContextPlan:
     """What a turn loads beyond the recent window."""
 
-    # Memory and integration context; a slim turn gets the name-only profile.
+    # Memory and integration context; a slim turn gets the name-only profile, a greeting
+    # or social turn none.
     slim: bool
     load_memory: bool
     # "What did we decide last time": memory and past chats answer even a slim turn.

@@ -148,7 +148,8 @@ class PromptTurn:
     query_text: str | None
     local_tz: str
     lightweight: bool
-    # Name-only profile and no integration context: casual or not about the user.
+    # Name-only profile (none on a greeting or social turn) and no integration context:
+    # casual or not about the user.
     slim: bool
     # Memory or earlier chats may answer this turn (slim turns state them on their own).
     recall_memory: bool
@@ -447,7 +448,8 @@ def _social_hint(turn: PromptTurn) -> str:
     prior = exchange_pairs(turn.exchange)
     run = greeting_run(turn.query, prior)
     if run == 0:
-        return LIGHTWEIGHT_ANSWER_HINT
+        # A wave alone greets, though no greeting words are left once its emoji is read.
+        return LIGHTWEIGHT_REPLY_HINT if _WAVE in turn.query else LIGHTWEIGHT_ANSWER_HINT
     if run == 1:
         return LIGHTWEIGHT_REPLY_HINT
     last_reply = next((content for role, content in reversed(prior) if role == "assistant"), None)
