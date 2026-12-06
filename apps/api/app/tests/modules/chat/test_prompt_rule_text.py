@@ -227,9 +227,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a place's address, stop, phone or hours only as the user, their memory or files, or web
 # results state it (FACT_GROUNDING_HINT;
 # sofia#93, #94, 2026-12-06).
-_RULES = 264
-_RULE_GRAMS = 21398
-_RULE_GRAMS_SHA = "c465e922189193df"
+# then who Recall is: a learning app's AI, memory one feature and never its pitch, and the
+# user's other chats kept though unseen, never denied or guessed (ASSISTANT_IDENTITY; jordan#2,
+# #51, sofia#100, 2026-12-06).
+_RULES = 265
+_RULE_GRAMS = 21509
+_RULE_GRAMS_SHA = "d1c05bca242b78fc"
 
 
 def _rules() -> list[str]:
