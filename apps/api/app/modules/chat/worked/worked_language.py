@@ -170,9 +170,12 @@ def headings_language(text: str) -> str | None:
     """The language a worked reply's own headings are in ("**Datos**" is Spanish), or None
     for a reply with none: the server's words, read back."""
     for code, words in WORKED_WORDS.items():
-        if f"**{words['given']}**" in text or f"**{words['required']}**" in text:
+        if f"**{words['given']}**" in text:
             return code
-    return None
+    # A layout with no givens names its language by what it finds, when only one language
+    # writes that word: Spanish and Portuguese both write "Incógnita" (review of #2873).
+    found = [code for code, words in WORKED_WORDS.items() if f"**{words['required']}**" in text]
+    return found[0] if len(found) == 1 else None
 
 
 def layout_language(ctx: StreamContext) -> str:

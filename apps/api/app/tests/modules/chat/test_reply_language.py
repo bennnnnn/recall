@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.modules.chat.reply_language import reply_language_hint
+from app.modules.chat.reply_language import message_reply_language, reply_language_hint
 
 
 @pytest.mark.parametrize(
@@ -155,3 +155,10 @@ def test_a_full_english_line_after_spanish_keeps_the_note() -> None:
     prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien.")]
     query = "What is the molar mass of glucose and how do you work it out?"
     assert reply_language_hint(query, prior, "en", None)
+
+
+def test_a_window_ending_on_the_turn_s_own_line_reads_the_line_before_it() -> None:
+    """``layout_language`` passes the chat's recent rows, which end on the turn's own line:
+    the line before it is the one that holds the language (review of #2873)."""
+    prior = [("user", _SPANISH_PROBLEM), ("assistant", "Sí, está bien."), ("user", "yes")]
+    assert message_reply_language("yes", prior, None) is None

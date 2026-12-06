@@ -13,7 +13,9 @@ a wrong one. It is left out when the reading is unsure (one stray word: "Los Ang
 weather"; a Cyrillic name in an English line), and whenever a language is named — in the
 message ("write an email in Spanish", "translate …"), earlier in the chat ("reply in
 Spanish from now on", "Teach me Spanish") or in their custom instructions, in any of the
-app's languages ("responde en inglés", "अंग्रेज़ी में जवाब दो"): that choice is theirs.
+app's languages ("responde en inglés", "अंग्रेज़ी में जवाब दो"): that choice is theirs. A
+line of three words or fewer after a user line in another language ("yes" after a Spanish
+problem, sofia#150) gets none either: a word any chat uses keeps the conversation's language.
 """
 
 from __future__ import annotations
@@ -144,10 +146,12 @@ def message_reply_language(
     if _names_a_language(query, *earlier):
         return None
     found = _plainly(query)
-    if found is not None and earlier and _words_in(query) <= _SHORT_WORDS:
+    # The line before this one: a caller's window may end on the turn's own line.
+    before = next((text for text in reversed(earlier) if text.strip() != query.strip()), None)
+    if found is not None and before is not None and _words_in(query) <= _SHORT_WORDS:
         # "yes" after a Spanish line: a word or two any chat uses is no language of its own,
         # and the conversation's holds (sofia#150 got English).
-        return None if _another_language(earlier[-1], found) else found
+        return None if _another_language(before, found) else found
     return found
 
 

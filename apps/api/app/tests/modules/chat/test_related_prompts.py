@@ -1475,3 +1475,17 @@ def test_the_chip_call_reads_the_layout_in_the_reply_s_language() -> None:
     )
     handed = localized_working(streamed, layout_language(ctx))  # type: ignore[arg-type]
     assert related_prompts._language_line(handed).startswith("Write every question in Spanish")
+
+
+@pytest.mark.parametrize(
+    ("answer", "language"),
+    [
+        ("**Dados**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Portuguese"),
+        ("**Datos**\n$m = 2,5$ g\n\n**Incógnita**\n$c$", "Spanish"),
+    ],
+)
+def test_a_heading_two_languages_share_does_not_name_one(answer: str, language: str) -> None:
+    """Spanish and Portuguese both write "Incógnita": the givens name the language, and a
+    layout with only the shared word names none (review of #2873)."""
+    assert related_prompts._language_line(answer).startswith(f"Write every question in {language}")
+    assert related_prompts._language_line("**Incógnita**\n$c$") == related_prompts._SAME_LANGUAGE
