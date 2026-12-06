@@ -121,6 +121,14 @@ def _message(exc: BaseException) -> str:
     return message if isinstance(message, str) else str(exc)
 
 
+def filtered(exc: BaseException | None, alias: str, call: str) -> bool:
+    """Whether ``exc`` is a content filter, logged (``log_filtered``) when it is."""
+    if exc is None or not is_content_filter(exc):
+        return False
+    log_filtered(alias, call)
+    return True
+
+
 def log_filtered(alias: str, call: str, outcome: str = "") -> None:
     """The line each content filter leaves, at WARNING (no traceback, no error report), so
     the logs count them: ``provider_content_filter alias=… call=… [outcome=…]``."""
