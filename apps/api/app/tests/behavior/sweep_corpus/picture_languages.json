@@ -6530,5 +6530,61 @@
     "expect": "image_gen",
     "read": ["everyday", "image"],
     "note": "ड़ typed as one sign (U+095C)"
+  },
+  {
+    "id": "pl-es-r2-127",
+    "area": "picture languages",
+    "prompt": "vale gracias. ahora una tontería: hazme un dibujo de una enfermera superheroína con capa, para ponerlo en la taquilla 😂",
+    "history": [],
+    "reply": "¡Aquí tienes a tu enfermera superheroína para la taquilla!",
+    "expect": "image_gen",
+    "read": ["everyday", "image"],
+    "note": "round 2, sofia#127: read as a picture in words the intercept does not read; painted beside the reply (chat.painted_ask)"
+  },
+  {
+    "id": "pl-es-r2-128",
+    "area": "picture languages",
+    "prompt": "genera una imagen de una enfermera superheroína con capa",
+    "history": [],
+    "reply": "¡Aquí está tu enfermera superheroína!",
+    "expect": "image_gen",
+    "read": ["everyday", "image"],
+    "note": "round 2, sofia#128"
+  },
+  {
+    "id": "pl-fr-r2-01",
+    "area": "picture languages",
+    "prompt": "fais-moi un dessin d'une infirmière super-héroïne avec une cape",
+    "history": [],
+    "reply": "Voici ton infirmière super-héroïne !",
+    "expect": "image_gen",
+    "read": ["everyday", "image"]
+  },
+  {
+    "id": "pl-pt-r2-01",
+    "area": "picture languages",
+    "prompt": "faz um desenho de uma enfermeira super-heroína com capa",
+    "history": [],
+    "reply": "Aqui está a tua enfermeira super-heroína!",
+    "expect": "image_gen",
+    "read": ["everyday", "image"]
+  },
+  {
+    "id": "pl-tr-r2-01",
+    "area": "picture languages",
+    "prompt": "pelerinli süper kahraman bir hemşire çiz",
+    "history": [],
+    "reply": "İşte pelerinli süper kahraman hemşiren!",
+    "expect": "image_gen",
+    "read": ["everyday", "image"]
+  },
+  {
+    "id": "pl-am-r2-01",
+    "area": "picture languages",
+    "prompt": "ካባ የለበሰች ጀግና ነርስ ሳልልኝ",
+    "history": [],
+    "reply": "ይኸውልህ ጀግናዋ ነርስ!",
+    "expect": "image_gen",
+    "read": ["everyday", "image"]
   }
 ]
