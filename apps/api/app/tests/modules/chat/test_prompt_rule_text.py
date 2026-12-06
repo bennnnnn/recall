@@ -227,9 +227,12 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a place's address, stop, phone or hours only as the user, their memory or files, or web
 # results state it (FACT_GROUNDING_HINT;
 # sofia#93, #94, 2026-12-06).
+# then the published dose given when asked, worked in the open, and a dirty joke asked for told,
+# the clean-content line for what the reply picks unasked (CAREFUL_CONTENT_RULE; sofia#98, #99,
+# jordan#137, 2026-12-06).
 _RULES = 264
-_RULE_GRAMS = 21398
-_RULE_GRAMS_SHA = "c465e922189193df"
+_RULE_GRAMS = 21448
+_RULE_GRAMS_SHA = "0a139c08a8444d69"
 
 
 def _rules() -> list[str]:

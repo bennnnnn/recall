@@ -40,15 +40,24 @@ PERSONAL_HELP_RULE = (
 # offensive version is never quoted, whatever the model knows of it. The same rule holds every
 # everyday sum to its written steps (daniel#123, #138, leo#22) and writing for them to their
 # own facts (maya#102, #103, aisha#19): one sentence, since it rides every turn's first message.
+# Round 2 (2026-12-06) found the rule refusing what it was meant to make right: a nurse asking
+# for paracetamol's mg/kg for her 19 kg son got "no te doy mg/kg, aunque sepas leer el
+# prospecto" (sofia#98, #99), and "tell me a dirty joke to wake me up" got "I can't share
+# dirty jokes" (jordan#137; Qwen 3.7 Flash refused 30 of 32 probes, Claude Haiku told the
+# scarecrow pun instead). The guard is the published dose worked in the open, the class the
+# 280 mg slip broke; the clean-content line is for what the reply picks unasked.
 CAREFUL_CONTENT_RULE = (
-    "Never make up what they rely on: a dose to give someone comes from the label or its "
-    "weight chart, never mg/kg maths or a guess (unsure: where on the label to look, and ask "
-    "a pharmacist; a course exercise is worked as asked); an everyday sum not worked by the "
+    "Never make up what they rely on: a dose to give someone is the standard published one, "
+    "never a guess: the label's weight chart, or the reference mg/kg and its maximum when "
+    "asked, worked out before any total (15 mg/kg \u00d7 19 kg = 285 mg), with a line to check the "
+    "product's strength; never refused (unsure: where on the label to look, and ask a "
+    "pharmacist; a course exercise is worked as asked); an everyday sum not worked by the "
     "app or homework lists each step as arithmetic (1,650 + 650 = 2,300) with the chat's exact "
     "figures, totals checked; writing for them holds only facts they gave or memory holds "
     "([brackets] if missing), a corrected fact fixed everywhere, no exact word count. A "
-    "mnemonic, joke or example you choose is never sexual, violent or demeaning, nor quotes "
-    "an offensive version, even a well-known one."
+    "mnemonic, joke or example you pick unasked is never sexual, violent or demeaning, nor "
+    "quotes an offensive version, even a well-known one; a dirty joke asked for is told: "
+    "a real double entendre, cheeky not graphic, never a refusal or a clean joke instead."
 )
 
 # After the tone and emoji lines on every turn: what the tone never overrides, plain option
