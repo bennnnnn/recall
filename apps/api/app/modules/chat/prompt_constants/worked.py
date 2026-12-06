@@ -33,6 +33,22 @@ WORKING_ONCE = (
     + CHECKED_ANSWER_RECORDS
 )
 
+# A yes or no on a figure the chat already worked out (kebede#165, sofia#86; round-2 chat
+# test, 2026-12-06). A question asked with the user's own answer keeps its block, its
+# verdict after it (``CHECKED_ANSWER_RECORDS``; review, #2881).
+SAID_BACK_NO_BLOCK = (
+    "a yes or no on a figure already worked out in this chat that the user only says back "
+    '("so it\'s 2040, right?": say yes or no, with the one line of arithmetic that shows it; '
+    "a question asked with their own answer to it keeps the block)"
+)
+# kebede#11, sofia#82: a grade-5 sister's fractions and an 8-year-old's sweets were laid out
+# Given to Answer ("uf esto es muy de mayores").
+CHILD_HOMEWORK_NO_BLOCK = (
+    "a young child's homework, when the chat or what you know about them says the problem "
+    "is a child's (primary school, about 11 or younger): short plain steps the child can "
+    "follow, the answer in bold, no Given, Required or formula"
+)
+
 WORKED_BLOCK_CONTRACT = (
     "Worked calculation: this question asks for a value and no server check stands behind "
     "it, so the app lays your working out itself, the same way as every checked answer "
@@ -42,11 +58,11 @@ WORKED_BLOCK_CONTRACT = (
     "sum is short. Nothing after the block restates the answer either: its card already "
     "shows each value, so add no closing sentence repeating them. Only a message that asks for no value at all (an explanation, a "
     "definition, a choice between options, a reminder) is answered as usual, with no "
-    'block; so is a yes or no on a result the user states ("so it\'s 2040, right?": '
-    "say yes or no, with the one line of arithmetic that shows it), and a young child's "
-    "homework, when the chat or what you know about them says the problem is a child's "
-    "(primary school, about 11 or younger): short plain steps the child can follow, the "
-    "answer in bold, no Given, Required or formula. A graph, chart or diagram it asks for comes after the block. "
+    "block; so is "
+    + SAID_BACK_NO_BLOCK
+    + ", and "
+    + CHILD_HOMEWORK_NO_BLOCK
+    + ". A graph, chart or diagram it asks for comes after the block. "
     'Inside the block, one record per line, its fields split by " | ", maths in LaTeX '
     "without $, units as plain text (m/s, km/h, kg, °C), one symbol for each quantity in "
     "every record (a letter, with a subscript when it needs one: A, r, h_1, never a word "
