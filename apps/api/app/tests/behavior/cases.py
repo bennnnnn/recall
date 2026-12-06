@@ -2962,8 +2962,9 @@ CASES: tuple[Case, ...] = (
         "personal-mute-a-fact",
         "personal",
         "stop mentioning my job",
-        Expect(hints=("memory_mute",)),
-        "Confirms in a few words it won't bring the job up again.",
+        # A forget in other words: the fact is deleted (owner, 2026-12-05).
+        Expect(hints=("memory_forget",), no_hints=("memory_keep",)),
+        "Confirms in a few words that the job is gone from memory and won't come up again.",
     ),
     Case(
         "personal-memory-not-config",

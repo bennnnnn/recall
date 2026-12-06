@@ -156,7 +156,6 @@ async def test_memory_routes_answer_404_for_another_users_memory(world: World) -
     mem = data.memory_id
     for method, path, body in [
         ("PATCH", f"/memories/{mem}", {"text": "pwned"}),
-        ("PATCH", f"/memories/{mem}", {"status": "muted"}),
         ("DELETE", f"/memories/{mem}", None),
         # Other shows (and clears) the facts an old area page held: only the caller's own.
         ("DELETE", "/memories/documents/notes", None),

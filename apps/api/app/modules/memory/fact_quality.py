@@ -186,7 +186,6 @@ def memory_command(text: str) -> MemoryCommand | None:
     from app.modules.memory.commands import (
         is_explicit_forget_command,
         is_explicit_memory_command,
-        is_explicit_mute_command,
         is_memory_correction,
         memory_reset_request,
     )
@@ -195,8 +194,6 @@ def memory_command(text: str) -> MemoryCommand | None:
         return None
     if is_explicit_forget_command(text):
         return "forget"
-    if is_explicit_mute_command(text):
-        return "mute"
     if asks_to_keep(text):
         return "keep"
     if is_explicit_memory_command(text):

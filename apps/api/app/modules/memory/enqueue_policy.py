@@ -72,7 +72,8 @@ async def list_user_memories(
     redis: Redis,
     user: User,
 ) -> list[Memory]:
-    memories = await memories_repo.list_for_user(session, user.id)
+    # The facts in use only, as the Memory pages show them: a muted fact is on no list.
+    memories = await memories_repo.list_for_user(session, user.id, include_muted=False)
     await maybe_request_consolidation(redis, user, memories)
     return memories
 

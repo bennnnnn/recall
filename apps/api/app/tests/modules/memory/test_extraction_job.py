@@ -1079,8 +1079,9 @@ async def test_forget_that_i_live_somewhere_leaves_my_sisters_home():
 
 
 @pytest.mark.asyncio
-async def test_stop_bringing_up_my_job_mutes_the_fact_not_deletes_it():
-    """M11: the model's mute op reaches the writes, and counts as a hand edit."""
+async def test_stop_bringing_up_my_job_deletes_the_fact():
+    """Owner, 2026-12-05: "stop bringing up my job" is a forget. A model that still answers
+    "mute" names a delete, and it counts as a hand edit."""
     apply = AsyncMock()
     _, session_locals = _extraction_sessions()
     extraction = _ops(
@@ -1100,13 +1101,13 @@ async def test_stop_bringing_up_my_job_mutes_the_fact_not_deletes_it():
 
     kwargs = apply.await_args.kwargs
     assert [(write.op, write.match_text) for write in kwargs["writes"]] == [
-        ("mute", "User works at Uber")
+        ("delete", "User works at Uber")
     ]
     assert kwargs["manual_edit"] is True
 
 
 @pytest.mark.asyncio
-async def test_a_mute_the_model_missed_still_mutes_the_named_fact():
+async def test_a_stop_mentioning_the_model_missed_still_deletes_the_named_fact():
     apply = AsyncMock()
     _, session_locals = _extraction_sessions()
     with _extract_patches(
@@ -1124,13 +1125,14 @@ async def test_a_mute_the_model_missed_still_mutes_the_named_fact():
 
     writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
     assert [(write.op, write.match_text) for write in writes] == [
-        ("mute", "User has a dog named Max")
+        ("delete", "User has a dog named Max")
     ]
 
 
 @pytest.mark.asyncio
-async def test_a_do_not_mention_preference_is_kept_even_when_sensitive():
-    """M11: "don't bring up my divorce again" is saved like an explicit remember."""
+async def test_a_do_not_mention_line_keeps_nothing_new():
+    """Owner, 2026-12-05: "don't bring up my divorce again" is a forget. It is no "remember":
+    a sensitive fact the model adds from it is not kept as asked for."""
     apply = AsyncMock()
     _, session_locals = _extraction_sessions()
     extraction = _ops(
@@ -1151,10 +1153,8 @@ async def test_a_do_not_mention_preference_is_kept_even_when_sensitive():
             transcript="User: don't bring up my divorce again",
         )
 
-    writes: list[MemoryFactWrite] = apply.await_args.kwargs["writes"]
-    assert [write.text for write in writes] == ["User does not want their divorce brought up"]
-    # Asked for in so many words: the 150-fact cap never pushes it out (M8).
-    assert writes[0].importance == 1.0
+    writes = apply.await_args.kwargs["writes"] if apply.await_args else []
+    assert [write.text for write in writes if write.op == "add"] == []
 
 
 @pytest.mark.asyncio
@@ -1219,8 +1219,9 @@ async def test_a_correction_supersedes_and_counts_as_a_hand_edit():
 
 
 @pytest.mark.asyncio
-async def test_the_extraction_prompt_names_decisions_mutes_and_corrections(monkeypatch):
-    """M1/M9/M11: the memory model is told to keep decisions, mute, and supersede."""
+async def test_the_extraction_prompt_names_decisions_forgets_and_corrections(monkeypatch):
+    """M1/M9/M11: the memory model is told to keep decisions, to delete what the user asks it
+    to stop mentioning, and to supersede; it is offered no mute."""
     from app.modules.memory import llm as memory_llm
 
     captured: dict[str, object] = {}
@@ -1235,5 +1236,6 @@ async def test_the_extraction_prompt_names_decisions_mutes_and_corrections(monke
     )
     system = captured["messages"][0]["content"]
     assert "Garden Planner uses Neon (chosen over Supabase)" in system
-    assert "op=mute" in system
+    assert "mute" not in system
+    assert "'don't bring up my divorce again'), it is a forget: op=delete" in system
     assert "that's wrong, I'm at Stripe now" in system

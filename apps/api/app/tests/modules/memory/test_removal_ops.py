@@ -42,6 +42,7 @@ def _lines(*texts: str) -> list[SourceLine]:
         ("what's a good pasta recipe", "forget that I use React", False),
     ],
 )
+# A model's "mute" is read as a delete (owner, 2026-12-05): it needs the user's words too.
 @pytest.mark.parametrize("op", ["delete", "mute"])
 def test_a_model_removal_needs_the_users_words(said, quote, kept, op):
     writes, skipped = writes_from_ops(
@@ -71,6 +72,7 @@ def test_a_plain_words_edit_needs_no_quote():
 
 
 def test_a_told_story_takes_no_saved_fact_away():
+    """A story's delete, and its "mute" (read as a delete), are both dropped."""
     result = MemoryFactUpdateResult(
         conversation="story",
         ops=[

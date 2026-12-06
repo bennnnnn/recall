@@ -892,16 +892,17 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   corrections are evaluated without requiring phrases such as “I am” or “remember.” Ops can
   raise N to skip intermediate LLM cost. Each pass includes
   user messages not processed by the previous pass (per-chat extract cursor), so a fact
-  on turn 2 is not dropped if the chat ends there. Explicit “remember this” / “forget that”,
-  a mute ("stop mentioning my job") and a correction ("that's wrong, I'm at Stripe now")
+  on turn 2 is not dropped if the chat ends there. Explicit “remember this” / “forget that”
+  ("stop mentioning my job" included) and a correction ("that's wrong, I'm at Stripe now")
   still extract when N>1. No remember/forget chip or confirmation sheet.
-- ✅ **Forget, mute, reset** (`modules/memory/commands.py`) — "forget that I use React"
+- ✅ **Forget, reset** (`modules/memory/commands.py`) — "forget that I use React"
   deletes the fact the phrase names, never a broader one sharing a word ("builds Recall with
   React Native") or someone else's ("my sister lives in Nairobi"). "Stop mentioning my job" /
-  "don't bring up my divorce again" **mutes** the fact (kept, never injected, its past-chat
-  snippets dropped); a do-not-mention preference is kept even when sensitive. "Forget
+  "don't bring up my divorce again" is a forget: it **deletes** the fact the same way, its
+  past-chat snippets with it (owner, 2026-12-05: memory keeps nothing the user asked it to stop
+  using), and nothing new is saved from the line. "Forget
   everything you know about me" and "stop remembering things about me" get a one-line reply
-  pointing to Settings → Memory: chat changes no setting but the theme. A forget or mute is done
+  pointing to Settings → Memory: chat changes no setting but the theme. A forget is done
   before the reply (`modules/memory/chat_command.py`: the memory model names the facts, the
   server holds each to a saved fact exactly; the user's own words when the spend cap is reached),
   and the reply says only what was removed, or that nothing saved matched. At the 150 cap nothing
@@ -939,7 +940,7 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   records `users.memory_history_scanned_at`; the screen shows "Reading your recent chats…"
   until it finishes. Chats are read newest first and a pass only adds facts memory is
   missing, so an old line never overrules a newer fact. Lines written before the user's last
-  hand edit (`users.memory_edited_at`: a delete, edit, mute, clear, or a "forget …" or
+  hand edit (`users.memory_edited_at`: a delete, edit, clear, or a "forget …" or
   plain-words edit that changed saved facts) are skipped, so a deleted fact cannot come back.
   A chat the model or database could not read is retried on a later pass (30 minutes apart,
   3 passes at most); the chats already read are skipped.
@@ -989,9 +990,14 @@ Neon Postgres + Upstash Redis + LiteLLM (OpenRouter).
   (You pages, then Topics), no composer. A page is its title, last updated and its facts; its
   ⋯ menu has **Edit** (every fact a field with a remove button, Cancel and Save, which writes
   only what changed) and **Clear <page>** (`DELETE /memories/documents/{topic}`). No per-fact
-  menu, Mute or "From" line. `PATCH /memories/{id}` updates text or status;
-  `DELETE /memories/{id}` deletes one fact with the versions it superseded; `DELETE /memories`
-  clears all. A delete, clear or mute also purges the past-chat snippets that repeat it, so
+  menu, Mute, Unmute or "From" line: the page lists only the facts Recall uses, and a page
+  with none in use is not listed (owner, 2026-12-05). `GET /memories/documents` and
+  `GET /memories` return only active facts; a muted fact is the server's own state (recheck's
+  verdict, the sensitive switch) and is on no list. `PATCH /memories/{id}` updates a fact's
+  text only (a body naming `status` is refused, 422); `DELETE /memories/{id}` deletes one fact
+  with the versions it superseded; `DELETE /memories` clears all, Clear <page> deletes every
+  fact the page files, and account deletion every fact, muted ones included; the export
+  holds every fact. A delete or clear also purges the past-chat snippets that repeat it, so
   chat-history recall cannot bring a deleted fact back.
 - ✅ **Memory toggle** — off means no personal recall: no new learning, no saved facts in
   replies, no chat-history retrieval or indexing, no instant profile answers (saved facts

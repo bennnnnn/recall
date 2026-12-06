@@ -27,7 +27,7 @@ from app.modules.memory.slots import answered_slot
 from app.modules.memory.topics import LEGACY_AREA_PREFIX, TYPE_DEFAULT_TOPIC, fact_topic
 
 # The ops that take a fact away; each names it exactly (``_matched``).
-_REMOVING_OPS = frozenset({"delete", "mute"})
+_REMOVING_OPS = frozenset({"delete"})
 
 
 @dataclass(frozen=True)
@@ -77,13 +77,15 @@ async def apply_fact_ops(
     applied: list[str] | None = None,
     purge_history: bool = False,
 ) -> list[UUID]:
-    """Apply add/update/supersede/delete/mute. Returns ids whose text changed.
+    """Apply add/update/supersede/delete. Returns ids whose text changed.
 
     The caller owns commit and rollback. When ``expected_facts`` is set, a
     late background write is skipped if the matched row's text changed.
     ``applied`` collects the op of every write that took effect, and ``MEMORY_FULL`` for
     an add the active-fact cap refused (``ops.grows_past_cap``).
-    ``purge_history``: the user removed these facts (``_remove_fact``).
+    ``purge_history``: the user removed these facts ("forget ...", a hand edit): the
+    past-chat snippets that repeat each go too. The memory model's own housekeeping keeps
+    chat history; the snippets near a routine fact are often a whole unrelated chat.
     """
     if not writes:
         return []
@@ -107,7 +109,7 @@ async def apply_fact_ops(
             if existing is not None:
                 if not _snapshot_ok(existing, expected_facts):
                     continue
-                # A muted fact said again stays muted: only the user unmutes it.
+                # A muted fact said again stays muted (recheck's verdict stands).
                 _apply_update(existing, write, clean)
                 _retire_same_slot(facts, existing)
                 touched.append(existing.id)
@@ -129,9 +131,9 @@ async def apply_fact_ops(
         matched = _matched(facts, write, needle)
         if matched is None or not _snapshot_ok(matched, expected_facts):
             continue
-        if op in {"delete", "mute"}:
+        if op == "delete":
             purge = purge_history and not write.stale
-            removed = await _remove_fact(session, user_id, matched, op, purge=purge)
+            removed = await erase.delete_fact_rows(session, user_id, matched.id, purge=purge)
             facts = [fact for fact in facts if fact.id not in removed]
             _note(applied, op)
             continue
@@ -163,7 +165,7 @@ async def apply_fact_ops(
 
 
 def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory | None:
-    """The fact a write names. A delete or mute names one exactly: "User uses React" must
+    """The fact a write names. A delete names one exactly: "User uses React" must
     never remove "User uses React Native and FastAPI", as a match inside its text did
     (pre-launch review). A change may name it by part of its text, its own type first."""
     if write.op in _REMOVING_OPS:
@@ -171,23 +173,6 @@ def _matched(facts: list[Memory], write: MemoryFactWrite, needle: str) -> Memory
     return match_fact(facts, memory_type=write.type, match_text=needle) or match_fact(
         facts, memory_type=None, match_text=needle
     )
-
-
-async def _remove_fact(
-    session: AsyncSession, user_id: UUID, fact: Memory, op: str, *, purge: bool
-) -> set[UUID]:
-    """Delete or mute ``fact``. Returns the ids deleted.
-
-    ``purge`` when the user removed it ("forget ...", a hand edit): the past-chat
-    snippets that repeat it go too. The memory model's own housekeeping keeps chat
-    history; the snippets near a routine fact are often a whole unrelated chat.
-    """
-    if op == "delete":
-        return await erase.delete_fact_rows(session, user_id, fact.id, purge=purge)
-    fact.status = MUTED_STATUS
-    if purge:
-        await erase.purge_fact_chunks(session, user_id, [fact])
-    return set()
 
 
 def _new_fact(user_id: UUID, write: MemoryFactWrite, clean: str, topic: str) -> Memory:

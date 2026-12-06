@@ -1,5 +1,5 @@
-"""A forget or mute in chat is done before the reply, which is told only what was
-removed; it works under the spend cap; a "remember" at the cap says memory is full
+"""A forget in chat ("stop mentioning my job" included: it deletes the fact too, owner,
+2026-12-05) is done before the reply, which is told only what was removed; it works under the spend cap; a "remember" at the cap says memory is full
 (pre-launch review H6 and the cap medium)."""
 
 from __future__ import annotations
@@ -54,14 +54,8 @@ def _memory(rows, *, model=None, lock="token"):
 
     async def apply(_settings, *, writes, **_kwargs):
         named = {write.match_text: write.op for write in writes}
-        state["rows"] = [
-            row
-            if row.text not in named
-            else SimpleNamespace(**{**vars(row), "status": "muted"})
-            if named[row.text] == "mute"
-            else SimpleNamespace(**{**vars(row), "status": "deleted"})
-            for row in state["rows"]
-        ]
+        assert set(named.values()) <= {"delete"}
+        state["rows"] = [row for row in state["rows"] if row.text not in named]
 
     take = (
         AsyncMock(side_effect=RedisUnavailableError())
@@ -129,12 +123,36 @@ async def test_a_forget_that_names_no_saved_fact_removes_nothing_and_says_so():
     assert done is not None and (done.outcome, done.facts) == ("nothing", ())
 
 
-async def test_a_mute_keeps_the_fact_and_says_it_stopped():
-    with _memory([_row(_JOB)], model=_ops(("mute", _JOB))) as (applied, _):
-        done = await _run("stop mentioning my job")
+@pytest.mark.parametrize(
+    "model",
+    [
+        _ops(("delete", _JOB)),
+        # A model that still answers "mute" names the same delete.
+        _ops(("mute", _JOB)),
+    ],
+)
+async def test_stop_mentioning_deletes_the_fact_as_a_forget_does(model):
+    """Owner, 2026-12-05: "stop mentioning my job" forgets the job; nothing stays muted."""
+    with _memory([_row(_JOB), _row(_REACT)], model=model) as (applied, _):
+        done = await _run("stop mentioning my job", said_at=_SAID_AT)
     assert done is not None
-    assert (done.command, done.outcome, done.facts) == ("mute", "removed", (_JOB,))
-    assert [write.op for write in applied.await_args.kwargs["writes"]] == ["mute"]
+    assert (done.command, done.outcome, done.facts) == ("forget", "removed", (_JOB,))
+    kwargs = applied.await_args.kwargs
+    assert [(write.op, write.match_text) for write in kwargs["writes"]] == [("delete", _JOB)]
+    # As a forget: a hand edit, cut off just before its own line.
+    assert kwargs["manual_edit"] is True
+    assert kwargs["edited_at"] == _CUTOFF
+
+
+async def test_stop_mentioning_with_no_model_deletes_what_its_words_name():
+    """The spend cap or a failed call: the user's own words name the fact, as a forget's do."""
+    dog = "User has a dog named Max"
+    with _memory([_row(dog), _row(_JOB)], model=None) as (applied, _):
+        done = await _run("stop mentioning my dog Max")
+    assert done is not None
+    assert (done.command, done.outcome, done.facts) == ("forget", "removed", (dog,))
+    writes = applied.await_args.kwargs["writes"]
+    assert [(write.op, write.match_text) for write in writes] == [("delete", dog)]
 
 
 @pytest.mark.parametrize("lock", [None, "down"])
@@ -169,14 +187,19 @@ async def test_other_lines_do_nothing_before_the_reply(line):
     instruct.assert_not_awaited()
 
 
-def test_removal_writes_take_only_exact_names_of_the_asked_kind():
-    ops = _ops(("delete", "user uses react."), ("delete", "User uses"), ("mute", _JOB)).ops
-    writes = chat_command.removal_writes(ops, "delete", [_REACT, _NATIVE, _JOB])
-    assert [(write.op, write.match_text) for write in writes] == [("delete", _REACT)]
+def test_removal_writes_take_only_exact_names_and_read_a_mute_as_a_delete():
+    ops = _ops(
+        ("delete", "user uses react."), ("delete", "User uses"), ("mute", _JOB), ("add", _NATIVE)
+    ).ops
+    writes = chat_command.removal_writes(ops, [_REACT, _NATIVE, _JOB])
+    assert [(write.op, write.match_text) for write in writes] == [
+        ("delete", _REACT),
+        ("delete", _JOB),
+    ]
 
 
 async def test_a_forget_deletes_a_muted_fact_too():
-    # Muting kept the fact saved; "forget" is asked to delete it.
+    # A fact recheck muted is on no Memory page, but "forget" still reaches and deletes it.
     with _memory([_row(_JOB, status="muted")], model=_ops(("delete", _JOB))) as (applied, _):
         done = await _run("forget my job")
     assert done is not None
@@ -245,6 +268,8 @@ async def test_a_forget_stamps_the_edit_just_before_its_own_line():
         ("forget that I live in Paris", _SAID_AT, _CUTOFF),
         # The line's time unknown: the edit is stamped now.
         ("forget that I live in Paris", None, None),
+        # "Stop mentioning …" is a forget: one that finds nothing cuts off as one does.
+        ("stop mentioning my car", _SAID_AT, _CUTOFF),
     ],
 )
 async def test_a_forget_that_finds_nothing_still_cuts_off_the_lines_before_it(line, said_at, stamp):
@@ -256,28 +281,22 @@ async def test_a_forget_that_finds_nothing_still_cuts_off_the_lines_before_it(li
     assert applied.stamped.await_args.kwargs["at"] == stamp
 
 
-async def test_a_mute_that_finds_nothing_cuts_off_nothing():
-    with _memory([_row(_JOB)], model=_ops()) as (applied, _):
-        done = await _run("stop mentioning my car", said_at=_SAID_AT)
-    assert done is not None and done.outcome == "nothing"
-    applied.stamped.assert_not_awaited()
-
-
 # daniel#129 (live chat, 2026-12-03): "ok. also forget the thing about my niece doing physics"
 # missed the forget rule; the turn's forget read names it a forget (``forget_read``).
 _NIECE = "ok. also forget the thing about my niece doing physics, not important"
 
 
 @pytest.mark.parametrize(
-    ("line", "model", "command", "noted"),
+    ("line", "model", "command"),
     [
-        ("forget that my laptop wifi keeps dropping", _ops(), None, True),
-        ("Forget that I use React", _ops(("delete", _REACT)), None, True),
-        (_NIECE, _ops(), "forget", True),
-        ("stop mentioning my job", _ops(("mute", _JOB)), None, False),
+        ("forget that my laptop wifi keeps dropping", _ops(), None),
+        ("Forget that I use React", _ops(("delete", _REACT)), None),
+        (_NIECE, _ops(), "forget"),
+        # A forget in other words (owner, 2026-12-05).
+        ("stop mentioning my job", _ops(("mute", _JOB)), None),
     ],
 )
-async def test_a_forget_records_its_time_for_the_recall_index(line, model, command, noted):
+async def test_a_forget_records_its_time_for_the_recall_index(line, model, command):
     """A turn said before the forget, its index job pending, is not indexed afterwards: the
     forget's own time is recorded, not the memory edit stamp a Memory-page edit moves."""
     with (
@@ -286,11 +305,8 @@ async def test_a_forget_records_its_time_for_the_recall_index(line, model, comma
     ):
         done = await _run(line, command=command, said_at=_SAID_AT)
     assert done is not None
-    if noted:
-        assert done.command == "forget"
-        assert note.await_args.args[1] == _CUTOFF
-    else:
-        note.assert_not_awaited()
+    assert done.command == "forget"
+    assert note.await_args.args[1] == _CUTOFF
 
 
 async def test_an_unavailable_forget_records_nothing():

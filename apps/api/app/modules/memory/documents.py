@@ -59,4 +59,8 @@ def build_documents(facts: list[Memory]) -> list[MemoryDocument]:
 
 
 async def list_documents(session: AsyncSession, user_id: UUID) -> list[MemoryDocument]:
-    return build_documents(await memories_repo.list_for_user(session, user_id))
+    """The pages of the facts Recall uses. A muted fact is the server's own state (recheck,
+    the sensitive switch, a chat "mute") and is on no page; a page with none in use is not
+    listed."""
+    facts = await memories_repo.list_for_user(session, user_id, include_muted=False)
+    return build_documents(facts)

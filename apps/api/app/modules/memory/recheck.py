@@ -11,8 +11,8 @@ many plainly true ("User speaks Amharic", "User grew up on the Zege peninsula"),
 runs disagreed (2026-11-30). They hold every new extraction (``grounding``). ``--strict``
 applies them here too: it reads each fact's source chat twice, asks the model to quote the
 words that state it and say how they were said, keeps a fact only when both reads do, and
-writes its source message and slot back. A muted fact can be unmuted on its Memory page.
-Nothing is deleted.
+writes its source message and slot back. A muted fact is on no Memory page and is not used;
+Reset memory, account deletion and a forget still erase it. Recheck deletes nothing.
 
     python -m app.modules.memory.recheck --email someone@example.com          # dry run
     python -m app.modules.memory.recheck --email someone@example.com --apply

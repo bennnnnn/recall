@@ -83,7 +83,7 @@ async def test_a_line_the_rule_reads_needs_no_read() -> None:
     [
         "whats the capital of peru",  # names no removal
         "forget that my laptop wifi keeps dropping",  # the rule reads it
-        "stop mentioning my job from now on",  # the rule reads it as a mute
+        "stop mentioning my job from now on",  # the rule reads it as a forget
         "forget everything you know about me",  # a reset: its card asks first
     ],
 )

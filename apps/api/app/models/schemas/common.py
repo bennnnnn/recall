@@ -21,7 +21,7 @@ MemorySensitivity = Literal[
     "highly_sensitive",
 ]
 
-MemoryOpKind = Literal["add", "update", "supersede", "delete", "mute"]
+MemoryOpKind = Literal["add", "update", "supersede", "delete"]
 
 
 ResponseTone = Literal["funny", "professional", "casual", "soft"]

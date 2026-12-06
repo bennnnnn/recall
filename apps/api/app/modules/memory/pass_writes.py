@@ -14,10 +14,8 @@ from app.modules.memory.commands import (
     forget_requests,
     is_explicit_forget_command,
     is_explicit_memory_command,
-    is_explicit_mute_command,
     is_memory_correction,
     memory_reset_request,
-    mute_requests,
     remember_requests,
 )
 from app.modules.memory.fact_quality import (
@@ -42,7 +40,7 @@ from app.modules.memory.writes_repository import MemoryFactWrite
 
 logger = logging.getLogger(__name__)
 
-_MATCH_ONLY_OPS = frozenset({"delete", "mute"})
+_MATCH_ONLY_OPS = frozenset({"delete"})
 
 
 @dataclass(frozen=True)
@@ -70,8 +68,8 @@ class MemorySnapshot:
 class Asks:
     """What the lines ask of memory in the user's own words."""
 
+    # "Forget my job", or "stop mentioning my job", which deletes it too.
     forget: bool
-    mute: bool
     # A correction changes a saved fact by the user's word, like a hand edit.
     correction: bool
     remember: bool
@@ -81,7 +79,6 @@ class Asks:
         forget = is_explicit_forget_command(lines)
         return cls(
             forget=forget,
-            mute=is_explicit_mute_command(lines),
             correction=is_memory_correction(lines),
             remember=is_explicit_memory_command(lines) and not forget,
         )
@@ -131,10 +128,6 @@ def compose_writes(
         writes.extend(
             named_forget_deletes(lines, existing_facts=snapshot.existing_facts, chat_id=chat_id)
             or forget_points_back(lines, earlier, snapshot.existing_facts, chat_id)
-        )
-    if asks.mute and not from_history and not any(write.op == "mute" for write in writes):
-        writes.extend(
-            named_mute_ops(lines, existing_facts=snapshot.existing_facts, chat_id=chat_id)
         )
     if not asks.forget and not told_story:
         writes.extend(
@@ -209,7 +202,7 @@ def _without_learning_lines(
     writes: list[MemoryFactWrite],
 ) -> tuple[list[MemoryFactWrite], int]:
     """No model write adds or rewrites a lesson chat's progress line: the lesson_progress
-    job builds it from the lessons. A forget or mute of it is the user's and stays."""
+    job builds it from the lessons. A forget of it is the user's and stays."""
     kept = [
         write
         for write in writes
@@ -280,7 +273,7 @@ def writes_from_ops(
             )
             skipped += 1
             continue
-        # A delete or mute names an existing fact by match_text; it writes no text.
+        # A delete names an existing fact by match_text; it writes no text.
         writes_text = op.op not in _MATCH_ONLY_OPS
         if writes_text and not text:
             skipped += 1
@@ -413,16 +406,6 @@ def forget_points_back(
             if body.casefold().endswith(phrase.casefold())
         )
     return _named_fact_ops("delete", asked, existing_facts, chat_id)
-
-
-def named_mute_ops(
-    transcript: str,
-    *,
-    existing_facts: dict[UUID, str],
-    chat_id: UUID | None,
-) -> list[MemoryFactWrite]:
-    """Mute stored facts the user named ("stop mentioning my job") when the model did not."""
-    return _named_fact_ops("mute", mute_requests(transcript), existing_facts, chat_id)
 
 
 def _named_fact_ops(

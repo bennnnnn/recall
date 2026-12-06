@@ -1,4 +1,7 @@
-"""What the user tells memory to do in a chat line: remember, forget, mute, reset, correct.
+"""What the user tells memory to do in a chat line: remember, forget, reset, correct.
+
+"Stop mentioning my job" is a forget: it deletes the fact as "forget my job" does (owner,
+2026-12-05). Memory keeps no fact the user asked it to stop using.
 
 Pure text rules, no IO. Markers are scanned as literals, not a regex (CodeQL ReDoS),
 and only count at the start of a clause, after nothing but "please", "can you" or
@@ -12,8 +15,8 @@ from itertools import islice, pairwise
 from typing import Literal
 
 MemoryReset = Literal["clear", "off"]
-# What the post-turn memory pass does with a chat line: save, delete, mute or update a fact.
-MemoryCommand = Literal["keep", "forget", "mute", "correct"]
+# What the post-turn memory pass does with a chat line: save, delete or update a fact.
+MemoryCommand = Literal["keep", "forget", "correct"]
 
 # "Save to memory that I'm allergic to peanuts", "add this to your memory: …".
 _SAVE_TO_MEMORY = tuple(
@@ -57,9 +60,9 @@ _FORGET_MARKERS = (
     "do not remember",
 )
 
-# "Stop mentioning my job": keep the fact, stop using it. These say "from now on"
-# themselves, so a possessive object is enough ("never mention the war" is not).
-_MUTE_ONGOING = (
+# "Stop mentioning my job": a forget in other words. These say "from now on" themselves,
+# so a possessive object is enough ("never mention the war" is not).
+_STOP_MENTIONING_ONGOING = (
     "stop mentioning",
     "stop bringing up",
     "quit mentioning",
@@ -69,7 +72,7 @@ _MUTE_ONGOING = (
 )
 # These need the line to say it lasts: "don't mention my name" is about the draft
 # in hand; "don't bring up my divorce again" is about every reply.
-_MUTE_IF_LASTING = (
+_STOP_MENTIONING_IF_LASTING = (
     "stop using my",
     "don't mention",
     "do not mention",
@@ -78,8 +81,8 @@ _MUTE_IF_LASTING = (
     "do not bring up",
     "dont bring up",
 )
-_MUTE_MARKERS = (*_MUTE_ONGOING, *_MUTE_IF_LASTING)
-_MUTE_LASTING = (
+_STOP_MENTIONING_MARKERS = (*_STOP_MENTIONING_ONGOING, *_STOP_MENTIONING_IF_LASTING)
+_STOP_MENTIONING_LASTING = (
     "again",
     "anymore",
     "any more",
@@ -296,7 +299,7 @@ def names_a_removal(text: str) -> bool:
 
 
 def is_explicit_memory_command(text: str) -> bool:
-    """True when the user asked memory to remember, forget, mute or reset in this turn."""
+    """True when the user asked memory to remember, forget or reset in this turn."""
     lowered = _fold_quotes(text)
     if not lowered:
         return False
@@ -306,38 +309,35 @@ def is_explicit_memory_command(text: str) -> bool:
         for index in _marker_positions(lowered, marker)
     ):
         return True
-    return is_explicit_mute_command(text) or memory_reset_request(text) is not None
+    return _asks_to_stop_mentioning(lowered) or memory_reset_request(text) is not None
 
 
 def asks_to_remember(text: str) -> bool:
-    """True when the user asked memory to keep something: not forget, mute or reset."""
+    """True when the user asked memory to keep something: not forget or reset."""
     return (
         is_explicit_memory_command(text)
         and not is_explicit_forget_command(text)
-        and not is_explicit_mute_command(text)
         and memory_reset_request(text) is None
     )
 
 
 def is_explicit_forget_command(text: str) -> bool:
-    """True when the user asked to drop a stored fact, not to remember one."""
+    """True when the user asked to drop a stored fact, not to remember one: "forget that I
+    use React", and "stop mentioning my job", which deletes it too."""
     lowered = _fold_quotes(text)
     if not lowered:
         return False
-    return any(
+    return _asks_to_stop_mentioning(lowered) or any(
         not _forget_marker_is_negated(lowered, index) and _is_command_at(lowered, marker, index)
         for marker in _FORGET_MARKERS
         for index in _marker_positions(lowered, marker)
     )
 
 
-def is_explicit_mute_command(text: str) -> bool:
-    """True for "stop mentioning my job": keep a saved fact but stop using it."""
-    lowered = _fold_quotes(text)
-    if not lowered:
-        return False
-    lasting = any(_has_phrase(lowered, cue) for cue in _MUTE_LASTING)
-    for marker in _MUTE_MARKERS:
+def _asks_to_stop_mentioning(lowered: str) -> bool:
+    """True for "stop mentioning my job" (``lowered`` by ``_fold_quotes``): a forget."""
+    lasting = any(_has_phrase(lowered, cue) for cue in _STOP_MENTIONING_LASTING)
+    for marker in _STOP_MENTIONING_MARKERS:
         for index in _marker_positions(lowered, marker):
             if not _is_command_at(lowered, marker, index):
                 continue
@@ -347,26 +347,27 @@ def is_explicit_mute_command(text: str) -> bool:
             ]
             if _DRAFT_WORDS.intersection(words):
                 continue
-            if lasting or (marker in _MUTE_ONGOING and words and words[0] == "my"):
+            if lasting or (marker in _STOP_MENTIONING_ONGOING and words and words[0] == "my"):
                 return True
     return False
 
 
 def forget_requests(text: str) -> list[str]:
-    """What each "forget …" instruction names: "forget that I use React" → "I use React"."""
-    return _named_after(text, _FORGET_MARKERS, forget=True)
+    """What each "forget …" instruction names: "forget that I use React" → "I use React",
+    "stop mentioning my job" → "my job"."""
+    named = _named_after(text, _FORGET_MARKERS, forget=True)
+    if _asks_to_stop_mentioning(_fold_quotes(text)):
+        named.extend(
+            phrase
+            for phrase in _named_after(text, _STOP_MENTIONING_MARKERS, forget=False)
+            if all(phrase not in seen and seen not in phrase for seen in named)
+        )
+    return named
 
 
 def remember_requests(text: str) -> list[str]:
     """What each "remember …" instruction names: "remember I'm vegetarian" → "vegetarian"."""
     return _named_after(text, tuple(_REMEMBER_MARKERS), forget=False)
-
-
-def mute_requests(text: str) -> list[str]:
-    """What each "stop mentioning …" instruction names: "my job"."""
-    if not is_explicit_mute_command(text):
-        return []
-    return _named_after(text, _MUTE_MARKERS, forget=False)
 
 
 def _named_after(text: str, markers: tuple[str, ...], *, forget: bool) -> list[str]:
@@ -507,7 +508,9 @@ def _is_command_at(lowered: str, marker: str, index: int) -> bool:
     if at < len(clause):
         return False
     after = _words_from(lowered, index + len(marker), 3)
-    if (marker.startswith("forget") or marker in _MUTE_MARKERS) and _names_a_chat_part(after):
+    if (marker.startswith("forget") or marker in _STOP_MENTIONING_MARKERS) and _names_a_chat_part(
+        after
+    ):
         return False
     if marker.startswith("forget") and _withdraws_the_ask(lowered, index + len("forget")):
         return False
