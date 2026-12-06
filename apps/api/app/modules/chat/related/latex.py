@@ -42,21 +42,27 @@ _COMMAND = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])")
 # A command, and the blanks after its name when a letter or a digit follows them.
 _NAMED_COMMAND = re.compile(r"\\([A-Za-z]+)(?![A-Za-z])([ \t]+(?=\w))?")
 # An inline maths span, "$x^2$" (the other follow-up rules read it too). Its opener is
-# followed and its closer preceded by no space, and no digit follows its closer: in "$150
-# instead of $100" the second dollar opens a sum of money, as the phone reads a reply.
-MATH_SPAN = re.compile(r"(?<![\\$])\$(?![\s$])([^$\n]*?[^\s$\\])\$(?![\d$])")
+# followed and its closer preceded by no space, and money is none, as the phone reads a
+# reply: no digit follows its closer ("$150 instead of $100": the second dollar opens a sum),
+# and a dollar after a digit opens nothing ("20$/month").
+MATH_SPAN = re.compile(r"(?<![\\$\d])\$(?![\s$])([^$\n]*?[^\s$\\])\$(?![\d$])")
+# A span padded on both sides, "$ x^2 $", read without its padding; a padded opener before a
+# digit is a sum of money ("$ 5 and $ 6").
+_PADDED_SPAN = re.compile(r"(?<![\\$\d])\$[ \t]+(?=[^\d\s$])([^$\n]*?[^\s$\\])[ \t]+\$(?![\d$])")
 # An inline code span, kept whole (its backticks included) when the question is split on it.
 _CODE_SPAN = re.compile(r"(`+[^`\n]*`+)")
 # A script: its mark, then a group with no group inside, a bracketed run (the converter
-# writes ``x^{n+1}`` as ``x^(n+1)``), or one character (TeX raises one token).
-_SCRIPT = r"(MARK)(?:\{([^{}]*)\}|\(([^()]*)\)|(-?\d+(?:\.\d+)?|[A-Za-z+-]))"
+# writes ``x^{n+1}`` as ``x^(n+1)``), or one token: in maths TeX raises a lone sign ([H^+]);
+# in prose a sign goes with what follows it ("e^-x" is e⁻ˣ, never e⁻x).
+_SCRIPT = r"(MARK)(?:\{([^{}]*)\}|\(([^()]*)\)|(ONE))"
+_ONE_CHARACTER = r"[+-]?(?:\d+(?:\.\d+)?|[A-Za-z])"
 # A script inside a script's group: a power on a power (``e^{x^2}``), which raised characters
 # misread (eˣ² is (eˣ)²).
 _NESTED = re.compile(r"[\^_]\s*\{[^{}]*[\^_]")
-_SCRIPTS = re.compile(_SCRIPT.replace("MARK", r"[\^_]"))
+_SCRIPTS = re.compile(_SCRIPT.replace("MARK", r"[\^_]").replace("ONE", _ONE_CHARACTER + "|[+-]"))
 # Prose raises only a caret's power on what it stands against: "x_train" is a name, and
 # "what does ^ do?" raises nothing.
-_POWERS = re.compile(r"(?<=[\w)])" + _SCRIPT.replace("MARK", r"\^"))
+_POWERS = re.compile(r"(?<=[\w)])" + _SCRIPT.replace("MARK", r"\^").replace("ONE", _ONE_CHARACTER))
 _POWER_LEFT = re.compile(r"[\w)]\^")
 _ROOT = re.compile(r"sqrt\(([^()]*)\)")
 _RAISED = {plain: glyph for glyph, plain in SUPERSCRIPT_GLYPHS.items() if len(glyph) == 1}
@@ -107,7 +113,7 @@ def _character(found: re.Match[str]) -> str:
     glyph = _SYMBOLS.get(found.group(1))
     if glyph is None:
         return found.group(0)
-    letter = len(glyph) == 1 and glyph.isalpha()  # not "lim x"
+    letter = len(glyph) == 1 and (glyph.isalpha() or glyph == "∂")  # not "lim x"
     return glyph if letter else glyph + (found.group(2) or "")
 
 
@@ -166,6 +172,7 @@ def chip_text(question: str) -> str | None:
 
     def prose(piece: str) -> str:
         nonlocal unclear
+        piece = _PADDED_SPAN.sub(r"$\1$", piece)
         # A command outside maths is LaTeX source the model left in the words.
         unclear = unclear or _COMMAND.search(MATH_SPAN.sub(" ", piece)) is not None
         text = MATH_SPAN.sub(span, piece) if "$" in piece else piece

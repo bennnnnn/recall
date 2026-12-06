@@ -329,8 +329,9 @@ def accepted_questions(
 
 def _changes_a_kept_quantity(prepared: _Prepared, kept: Sequence[_Prepared]) -> bool:
     """A second what-if in one set on a symbol, or in a unit, one before it changes."""
-    if changes_a_kept_symbol(prepared.compared, [line.compared for line in kept]):
-        return True
+    for form in ("compared", "shown"):  # $v_0$ as the model wrote it, v₀ as it shows
+        if changes_a_kept_symbol(getattr(prepared, form), [getattr(line, form) for line in kept]):
+            return True
     return changes_a_kept_unit(prepared.shown, [line.shown for line in kept])
 
 

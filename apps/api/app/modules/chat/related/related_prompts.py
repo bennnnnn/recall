@@ -71,13 +71,15 @@ class RelatedQuestions(BaseModel):
     # only to return an empty list for news and corrections, the model wrote chips under 25
     # of 60 such turns (live test turns, 2026-12-03).
     asks: bool | None = None
-    # What the reply and the earlier replies already told, listed before the questions so
-    # none asks it again; read by no code. Told only to ask nothing the reply answers, the
-    # model asked "When does the match start?" under the kickoff time (round 2, 2026-12-06).
-    # Any shape passes: a list written another way never costs the questions.
-    told: list[Any] = Field(default_factory=list)
-    # Asked for five; three are shown, so a weak one is dropped, not a failed call.
+    # Asked for five; three are shown, so a weak one is dropped, not a failed call. The first
+    # list field: a bare array the model returns is read as the questions.
     questions: list[str] = Field(default_factory=list, max_length=2 * MAX_QUESTIONS)
+    # What the reply and the earlier replies already told, written before the questions (the
+    # prompt's order) so none asks it again; read by no code. Told only to ask nothing the
+    # reply answers, the model asked "When does the match start?" under the kickoff time
+    # (round 2, 2026-12-06). Any shape passes: a list written another way never costs the
+    # questions.
+    told: list[Any] = Field(default_factory=list)
 
 
 async def generate_related_questions(

@@ -15,6 +15,7 @@ from app.core.config import Settings
 from app.modules.chat.related import related_prompts
 from app.modules.chat.related.related_prompts import (
     RelatedQuestions,
+    _earlier_replies,
     _related_prompts_event,
     generate_related_questions,
 )
@@ -93,3 +94,25 @@ async def test_a_line_asking_what_recall_knows_about_the_user_gets_no_chips(fake
 
     assert event is None
     complete.assert_not_awaited()
+
+
+def test_the_chip_model_reads_the_last_two_replies_newest_first_and_cut() -> None:
+    """Jordan #8: the reply before held the rate and the term the chips asked for."""
+    prior = [
+        {"role": "assistant", "content": "The oldest reply."},
+        {"role": "user", "content": "And then?"},
+        {"role": "assistant", "content": "The middle reply."},
+        {"role": "assistant", "content": "The newest reply. " + "Rate 6%. " * 200},
+    ]
+    lines = _earlier_replies(prior).splitlines()
+    assert len(lines) == 2
+    assert lines[0].startswith("- The newest reply.")
+    assert len(lines[0]) < 700
+    assert lines[1] == "- The middle reply."
+
+
+def test_the_questions_are_the_schema_s_first_list() -> None:
+    """Review round 2: a bare array the model returns fills the first list field, so it
+    must be the questions, never the told list."""
+    lists = [name for name in RelatedQuestions.model_fields if name in {"questions", "told"}]
+    assert lists == ["questions", "told"]

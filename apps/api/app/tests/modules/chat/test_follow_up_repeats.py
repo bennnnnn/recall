@@ -368,6 +368,11 @@ def test_one_set_sets_each_unit_once() -> None:
             "What if the rate was 5%?",
             "What if I put 25% down?",
         ),
+        (  # under "Two blocks: m_1 = 2 kg and m_2 = 4 kg" (review round 2)
+            "What if m₁ = 4 kg?",
+            "What if m₂ = 8 kg?",
+        ),
+        ("What if v₀ = 30 m/s?", "What if v = 20 m/s?"),
         (
             "What if the car cost $12,000?",
             "What if I put $4,000 down?",
@@ -400,3 +405,17 @@ def test_two_evaluations_of_one_variable_are_two_chips() -> None:
     assert not changes_a_kept_symbol(
         "What is the sum for $n = 10$?", ["What is the sum for $n = 5$?"]
     )
+
+
+@pytest.mark.parametrize(
+    ("candidate", "kept"),
+    [
+        ("What if a₁ = 7?", "What if a₁ = 5?"),
+        ("What if a₁ = 7?", "What if $a_1 = 5$?"),
+        ("What if λ = 600 nm?", "What if λ = 500 nm?"),
+    ],
+)
+def test_a_symbol_written_as_characters_is_changed_once(candidate: str, kept: str) -> None:
+    """Review round 2 (2026-12-06): the chips write a₁ now, and "What if a₁ = 5?" beside
+    "What if a₁ = 7?" (a sequence with a_1 = 2) is the 2026-11-07 repeat again."""
+    assert changes_a_kept_symbol(candidate, [kept])

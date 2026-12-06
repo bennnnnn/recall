@@ -45,6 +45,13 @@ _INCLINE = "A 2 kg block slides down a frictionless 30 degree incline. Find its 
         (r"Why is the area $\pi r^2$?", "Why is the area πr²?"),
         (r"Why is $2 \times 3 = 6$?", "Why is 2 × 3 = 6?"),
         (r"Is $\alpha \text{ and } \beta$ one angle?", "Is α and β one angle?"),
+        # Review round 2 (2026-12-06): a padded span pairs, as the phone reads it; a sign
+        # goes with its power; ∂ closes on its letter.
+        (r"What if $ \theta $ was 30 degrees?", "What if θ was 30 degrees?"),
+        ("What if $ x^2 $ were 9?", "What if x² were 9?"),
+        ("What does e^-x look like?", "What does e⁻ˣ look like?"),
+        ("How does 2^-x decay?", "How does 2⁻ˣ decay?"),
+        (r"What is $\partial f/\partial x$ here?", "What is ∂f/∂x here?"),
     ],
 )
 def test_a_chip_writes_its_maths_as_characters(written: str, shown: str) -> None:
@@ -103,6 +110,9 @@ def test_a_chip_with_no_plain_form_is_left_out(written: str) -> None:
         "What if the balance was $600 instead of $1200?",
         "What if I paid $50 each month instead of $100?",
         "How much total interest is paid with $100 payments?",
+        # Review round 2: a dollar after a digit, or a padded one before a digit, opens no maths.
+        "What if it costs 20$/month and 5$/day?",
+        "What if I pay $ 5 and $ 6 a week?",
     ],
 )
 def test_a_sum_of_money_keeps_its_dollars(chip: str) -> None:
