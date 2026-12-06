@@ -30,7 +30,7 @@ CLARIFY_CARD_HINT = (
     "has one). Never ask what a plain "
     "word or phrase means ('clean food', 'healthy', 'cheap') when its everyday sense or "
     "this chat's is enough; read a typo as the word they meant. Never for a plain fact, a sum, a "
-    "maths, physics or chemistry problem, a greeting, a reminder, a picture, a draft whose "
+    "maths, physics or chemistry problem, a greeting or banter (a bare 'come'), a reminder, a picture, a draft whose "
     "purpose they gave, or an idea this chat is about ('would users want this?'), which "
     "takes your view. The reply: a short useful start (the strongest few options, each its "
     "own paragraph with a bold line and a short why, '🇨🇭 **Switzerland — best for quality of "
