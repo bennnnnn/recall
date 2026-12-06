@@ -103,14 +103,31 @@ def _ddg_item_to_hit(item: dict[str, object]) -> WebSearchHit | None:
         title=title or url or "Untitled",
         url=url,
         snippet=snippet[:SNIPPET_CHARS],
+        # A news item says when it was published; a text hit does not.
+        published=_ddg_published(item.get("date")),
         provider="duckduckgo",
     )
 
 
+def _ddg_published(raw: object) -> str:
+    """A DuckDuckGo news item's ISO ``date``, or "" when it has none that reads."""
+    text = str(raw or "").strip()
+    try:
+        datetime.fromisoformat(text)
+    except ValueError:
+        return ""
+    return text
+
+
+# A search for the news over a range, as DuckDuckGo's time limit: Tavily's "day" or "week".
+_DDG_NEWS_LIMIT = {"day": "d", "week": "w"}
+
+
 def _search_duckduckgo_sync(
-    query: str, max_results: int, recent: bool = False
+    query: str, max_results: int, recent: bool = False, news_range: str | None = None
 ) -> list[WebSearchHit]:
-    """DuckDuckGo news then text. Raises when every call it made failed."""
+    """DuckDuckGo news then text; a search for the news over a range keeps both to it.
+    Raises when every call it made failed."""
     try:
         from ddgs import DDGS
     except ImportError as exc:
@@ -153,14 +170,13 @@ def _search_duckduckgo_sync(
             # Grokipedia, Brave, Google, Yandex and others, which the privacy policy
             # does not name.
             only_ddg: dict[str, Any] = {"backend": _DDG_BACKEND, "max_results": max_results}
-            newsish = _is_newsish_query(query)
+            news_limit = _DDG_NEWS_LIMIT.get(news_range or "")
+            newsish = bool(news_limit) or _is_newsish_query(query)
+            text_limit = news_limit or ("y" if recent else None)
             if newsish:
-                _try(lambda: ddgs.news(query, **only_ddg), "news search")
+                _try(lambda: ddgs.news(query, timelimit=news_limit, **only_ddg), "news search")
             if not hits:
-                _try(
-                    lambda: ddgs.text(query, timelimit="y" if recent else None, **only_ddg),
-                    "text search",
-                )
+                _try(lambda: ddgs.text(query, timelimit=text_limit, **only_ddg), "text search")
             if not hits and not newsish:
                 _try(lambda: ddgs.news(query, **only_ddg), "news fallback")
     except Exception as exc:
@@ -172,14 +188,16 @@ def _search_duckduckgo_sync(
 
 
 async def _search_duckduckgo(
-    query: str, max_results: int, *, recent: bool = False
+    query: str, max_results: int, *, recent: bool = False, news_range: str | None = None
 ) -> list[WebSearchHit]:
     if not has_room("web_search"):
         # Both fallback threads are still on earlier searches: fail this one fast.
         raise WebSearchUnavailableError("DuckDuckGo fallback busy")
     try:
         return await asyncio.wait_for(
-            run_blocking("web_search", _search_duckduckgo_sync, query, max_results, recent),
+            run_blocking(
+                "web_search", _search_duckduckgo_sync, query, max_results, recent, news_range
+            ),
             timeout=_DDG_TIMEOUT_SECONDS,
         )
     except WebSearchUnavailableError:
@@ -290,8 +308,8 @@ async def search_web(
     published; with no Tavily it finds nothing, since the turn's own search runs beside it.
     ``recent`` keeps to pages from the last year (an ask about the latest or how things
     stand now); a page with no date it can read is kept. ``news_range`` ("day", "week") is
-    a search for the news itself: Tavily's news pages from that range, then DuckDuckGo as
-    for any search.
+    a search for the news itself: Tavily's news pages from that range, then DuckDuckGo's
+    from the same range.
     Raises ``WebSearchUnavailableError`` when the search failed rather than found nothing.
     """
     cleaned = query.strip()
@@ -330,7 +348,7 @@ async def search_web(
 
     if settings.web_search_fallback_enabled:
         try:
-            hits = await _search_duckduckgo(cleaned, limit, recent=recent)
+            hits = await _search_duckduckgo(cleaned, limit, recent=recent, news_range=news_range)
         except WebSearchUnavailableError:
             fallback_failed = True
         else:

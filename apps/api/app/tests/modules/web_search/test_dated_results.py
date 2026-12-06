@@ -278,11 +278,59 @@ async def test_a_search_for_the_news_asks_tavily_for_that_range_s_news_pages() -
 
 
 @pytest.mark.asyncio
-async def test_a_search_for_the_news_falls_back_as_any_search() -> None:
-    """Unlike the news pages beside a general search, it is the turn's own search: with no
-    Tavily, DuckDuckGo answers it."""
-    settings = Settings(mock_llm_enabled=True, tavily_api_key="", web_search_fallback_enabled=True)
-    assert await search_web(settings, "top news today", news_range="day")
+async def test_a_search_for_the_news_falls_back_to_duckduckgo_s_news_of_that_range() -> None:
+    """Unlike the news pages beside a general search, it is the turn's own search: when
+    Tavily fails, DuckDuckGo answers it from the same range, and its news items keep the day
+    they were published (review of #2885)."""
+    from app.gateways import web_search_gateway as gw
+
+    settings = Settings(
+        mock_llm_enabled=False, tavily_api_key="key", web_search_fallback_enabled=True
+    )
+    asked: list[dict[str, object]] = []
+
+    async def ddg(query: str, limit: int, **kind: object) -> list[WebSearchHit]:
+        asked.append({"query": query, **kind})
+        return [_hit("ddg-news", "2026-12-06T07:00:00+00:00")]
+
+    failing = AsyncMock(side_effect=gw.WebSearchUnavailableError("down"))
+    with patch.object(gw, "_search_tavily", failing), patch.object(gw, "_search_duckduckgo", ddg):
+        hits = await search_web(settings, "top news today", news_range="day")
+    assert [hit.title for hit in hits] == ["ddg-news"]
+    assert asked == [{"query": "top news today", "recent": False, "news_range": "day"}]
+
+
+def test_duckduckgo_keeps_the_news_range_and_the_day_an_item_was_published() -> None:
+    from app.gateways import web_search_gateway as gw
+
+    calls: list[tuple[str, object]] = []
+
+    class _Ddgs:
+        def __init__(self, **_kw: object) -> None: ...
+        def __enter__(self) -> _Ddgs:
+            return self
+
+        def __exit__(self, *_exc: object) -> None: ...
+        def news(self, query: str, *, timelimit: object = None, **_kw: object) -> list[dict]:
+            calls.append(("news", timelimit))
+            return [
+                {
+                    "title": "T",
+                    "url": "https://n.example",
+                    "body": "b",
+                    "date": "2026-12-06T07:00:00+00:00",
+                }
+            ]
+
+        def text(self, query: str, *, timelimit: object = None, **_kw: object) -> list[dict]:
+            calls.append(("text", timelimit))
+            return []
+
+    fake = MagicMock(DDGS=_Ddgs)
+    with patch.dict("sys.modules", {"ddgs": fake}):
+        hits = gw._search_duckduckgo_sync("top news", 5, False, "day")
+    assert calls == [("news", "d")]
+    assert hits[0].published == "2026-12-06T07:00:00+00:00"
 
 
 @pytest.mark.asyncio
@@ -351,12 +399,17 @@ async def test_the_tool_searches_news_asks_for_news_pages_with_the_read_s_words(
         ("news 2026-12-06", "news"),
         ("news December 16 2026", "news December 16 2026"),
         ("Sunday", "Sunday"),
+        ("Sunday Night Football latest news", "Sunday Night Football latest news"),
+        ("top news December 6th, 2026", "top news"),
+        ("news on Dec 6", "news"),
+        ("December 6 news", "December 6 news"),
     ],
 )
 def test_a_ranged_news_search_drops_today_s_date(query: str, searched: str) -> None:
     """The read dates "What is the top breaking news?" with today, and the words found
     "December 6" topic pages and a date-named clickbait store (WS-F live replay,
-    2026-12-06); the provider's day range already keeps the news to today's."""
+    2026-12-06); the provider's day range already keeps the news to today's. Only a closing
+    date goes, never a weekday or a date inside a name (review of #2885)."""
     from app.modules.web_search import query_builders
 
     class _Sunday(datetime):

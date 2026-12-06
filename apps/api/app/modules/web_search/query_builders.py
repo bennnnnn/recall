@@ -72,18 +72,24 @@ def _blob_has_date_marker(blob: str, marker: str) -> bool:
 
 
 def without_today_date(query: str, user_timezone: str | None) -> str:
-    """``query`` with today's date and weekday taken out, for a search the provider already
-    keeps to the last day's news. Written into the words, the date found pages about the date:
-    "December 6" topic pages, a date-named clickbait store and a "today" link list beside the
-    day's roundups for "What is the top breaking news?" (WS-F live replay, 2026-12-06)."""
+    """``query`` without the date of today closing it, for a search the provider already keeps
+    to the last day's or week's news. The turn's read ends its query with the day it is about
+    ("… Sunday December 6 2026", ``read_day``), and those words found pages about the date:
+    "December 6" topic pages and a date-named clickbait store beside the day's roundups for
+    "What is the top breaking news?" (WS-F live replay, 2026-12-06). Only a closing date
+    goes: "Cyber Monday news" on a Monday and "Sunday Night Football" keep their words."""
     now = datetime.now(time_context_service.resolve_timezone(user_timezone))
-    words = sorted(
-        _today_date_markers(now) | {now.strftime("%A").casefold()}, key=len, reverse=True
+    dates = "|".join(
+        re.escape(marker).replace(r"\ ", r",?\s+")
+        for marker in sorted(_today_date_markers(now), key=len, reverse=True)
     )
-    left = query
-    for marker in words:
-        left = re.sub(rf"\b{re.escape(marker)}(?!\d)", " ", left, flags=re.IGNORECASE)
-    return " ".join(left.split()) or query
+    weekday = re.escape(now.strftime("%A"))
+    closing = re.compile(
+        rf"(?:\s+(?:on|for))?(?:\s*,?\s*\b{weekday},?)?\s*\b(?:{dates})(?:st|nd|rd|th)?(?:,?\s+{now.year})?\W*$",
+        re.IGNORECASE,
+    )
+    left = closing.sub("", query).strip()
+    return left or query
 
 
 # Today's news, by its publication: the last day's, whatever the user's clock. At 1:30 on a
