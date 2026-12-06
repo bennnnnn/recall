@@ -187,7 +187,7 @@ def start_figure(settings: Settings, ctx: StreamContext) -> asyncio.Task[str | N
         graphs_only=graphs_only,
         own=own,
         after_card=_after_a_practice_card(ctx),
-        reworked=ctx.followup_problem is not None,
+        reworked=_reworked(ctx),
         asked_back=_asked_back(ctx),
     )
     return asyncio.create_task(task)
@@ -243,13 +243,14 @@ def _figure_wanted(
     practice = decision is not None and decision.follow == "practice" and not own
     if decision is None or subject is None or practice or decision.answers:
         return None
-    # A line about the last reply, or the student's answer to it, is no problem to teach with
-    # a picture: "wait so is x ≥ 12 right or not?", after a reply that marked x ≥ 12 wrong for
-    # 3x + 7 ≥ 19, got a number line of x ≥ 12 (lena#12, STEM round, 2026-12-06). Its
-    # problem's picture is the turn's that posed it; one asked for still comes, and so does
-    # the picture of a problem the line poses itself (a check of its own working).
+    # A maths line about the last reply, or the student's answer to it, is no problem to
+    # teach with a picture: maths draws the line's own values, here the student's. "wait so
+    # is x ≥ 12 right or not?", after a reply that marked x ≥ 12 wrong for 3x + 7 ≥ 19, got a
+    # number line of x ≥ 12 (lena#12, STEM round, 2026-12-06). One asked for still comes,
+    # and so does the picture of a problem the line poses itself (a check of its own
+    # working). Physics and chemistry draw the chat's problem or compound, and keep theirs.
     about = decision.follow in TALKED_THROUGH or (decision.follow in ANSWERS_IT and asked_back)
-    teaching = teaching and (reworked or own or not about)
+    teaching = teaching and (subject != "math" or reworked or own or not about)
     if subject == "physics":
         # Asked: a diagram or a graph, or the chat's problem ("draw it"). Not asked: the
         # problem's own picture, unless the read says the message works nothing out ("why
@@ -339,6 +340,11 @@ def _own_problem(ctx: StreamContext) -> bool:
     if not poses_its_own_problem(ctx, answering=True):
         return False
     return ctx.verified_subject is not None or not _after_a_practice_card(ctx)
+
+
+def _reworked(ctx: StreamContext) -> bool:
+    """The subjects read the line into the problem it points back to (``followup_problem``)."""
+    return getattr(ctx, "followup_problem", None) is not None
 
 
 def _asked_back(ctx: StreamContext) -> bool:
@@ -570,11 +576,7 @@ async def attach_figure(state: FinalizeState) -> str:
     if task is None:
         return state.text
     read, teaching = ctx.live_read, state.settings.teaching_figures_enabled
-    own, reworked, asked_back = (
-        _own_problem(ctx),
-        ctx.followup_problem is not None,
-        _asked_back(ctx),
-    )
+    own, reworked, asked_back = _own_problem(ctx), _reworked(ctx), _asked_back(ctx)
     wanted = (
         _figure_wanted(read, teaching=teaching, own=own, reworked=reworked, asked_back=asked_back)
         if read is not None

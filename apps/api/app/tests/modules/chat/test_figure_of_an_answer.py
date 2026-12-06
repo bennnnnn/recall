@@ -57,12 +57,18 @@ def test_a_new_question_still_gets_its_teaching_figure() -> None:
     assert _wanted("none") == ("math", "teach")
 
 
-@pytest.mark.parametrize("subject", ["maths", "physics"])
 @pytest.mark.parametrize("follow", ["explain", "more"])
-def test_a_line_about_the_last_reply_gets_no_teaching_figure(follow: str, subject: str) -> None:
+def test_a_maths_line_about_the_last_reply_gets_no_teaching_figure(follow: str) -> None:
     """lena#12 (STEM round, 2026-12-06): "wait so is x ≥ 12 right or not?", after a reply that
     marked x ≥ 12 wrong for 3x + 7 ≥ 19, got a number line of x ≥ 12."""
-    assert _wanted(follow, subject) is None
+    assert _wanted(follow) is None
+
+
+@pytest.mark.parametrize("follow", ["explain", "more"])
+def test_a_physics_line_about_the_last_reply_keeps_its_problem_s_picture(follow: str) -> None:
+    """Physics draws the chat's problem, not the line's values (review of #2791's regenerate
+    case: "why does a ball thrown straight up slow down?" keeps its picture)."""
+    assert _wanted(follow, "physics") == ("physics", "teach")
 
 
 @pytest.mark.parametrize("follow", ["answer", "pick"])
