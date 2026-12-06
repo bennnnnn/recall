@@ -41,7 +41,6 @@ from typing import TYPE_CHECKING
 
 from app.core.aio import settled_result
 from app.modules.chat.decision.decider_read import READ_SUBJECTS
-from app.modules.chat.emoji_repeat import LESSON_HEADING
 from app.modules.chat.markdown_regions import map_prose_outside_fences
 from app.modules.chat.response_tone import DEFAULT_EMOJI_USE
 from app.modules.chat.turn_prep.reading import plan_of
@@ -55,6 +54,8 @@ if TYPE_CHECKING:
     from app.core.config import Settings
     from app.modules.chat.finalize.finalize_passes import FinalizeState
 
+# "### Lesson 2: Loops": a lesson outside school keeps the emoji its own rules give it.
+_LESSON_HEADING = re.compile(r"^#{1,6}\s.*\bLesson\s+\d", re.MULTILINE)
 # A heading, a list item or a bold label paragraph: its marker, then the text it leads.
 _LABELLED = re.compile(r"^(?P<lead>\s*(?:#{1,6}\s+|(?:[-*+]|\d{1,3}[.)])\s+)?)(?P<body>.*)$")
 _BOLD_START = re.compile(r"^(?:\*\*|__)")
@@ -241,7 +242,7 @@ def place_emoji(
         return text
     if homework:
         level, user_wrote_emoji = "off", False
-    elif LESSON_HEADING.search(text) and level != "off":
+    elif _LESSON_HEADING.search(text) and level != "off":
         return text
     elif _is_worked_solution(text):
         level, user_wrote_emoji = "off", False
