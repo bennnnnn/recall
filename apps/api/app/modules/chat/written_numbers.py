@@ -106,12 +106,14 @@ def writes_decimal_comma(question: str, locale: str | None) -> bool:
 
 
 # A decimal comma in a number standing alone, before one or two digits ("0,9 %", "58,44
-# g/mol", "\frac{2,25}{58,44}"), or TeX's "0{,}5"; never a script's index, a point, an
-# interval, a vector or a name's locants ("x_{1,2}", "(2,3)", "[0,5]", "\langle 3,4
-# \rangle", "2,4-dinitrophenol").
+# g/mol", "\frac{2,25}{58,44}") or after a leading zero, which no thousands group has
+# ("0,250 L", "0,0385 mol"), or TeX's "0{,}5"; never a script's index, a point, an
+# interval, a set, a vector or a name's locants ("x_{1,2}", "(2,3)", "[0,5]", "\{0,1\}",
+# "\langle 3,4 \rangle", "2,4-dinitrophenol").
 _WORKING_DECIMAL_COMMA = re.compile(
-    r"(?<![\w(\[|⟨,.\\])(?<!_\{)(?<!\^\{)(?<!\\langle)(?<!\\langle )"
-    r"\d+,\d{1,2}(?![\d\-,])|\d\{,\}\d"
+    r"(?<![\w(\[|⟨,.\\])(?<!_\{)(?<!\^\{)(?<!\\\{)(?<!\\\{-)(?<!\\lbrace)(?<!\\lbrace )"
+    r"(?<!\\langle)(?<!\\langle )"
+    r"(?:\d+,\d{1,2}|0,\d+)(?![\d\-,])|\d\{,\}\d"
 )
 
 

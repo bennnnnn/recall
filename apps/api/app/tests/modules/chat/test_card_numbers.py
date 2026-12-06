@@ -767,7 +767,9 @@ def test_an_english_card_with_thousands_commas_still_follows_the_rule() -> None:
     no decimal commas (review of #2872)."""
     from app.modules.chat.worked.card_numbers import format_card_numbers
 
-    working = "$x_{1,2} = 3$ at the point $(2,3)$, as in 2,4-dinitrophenol"
+    working = (
+        "$x_{1,2} = 3$ at the point $(2,3)$, as in 2,4-dinitrophenol, each bit $b_i \\in \\{0,1\\}$"
+    )
     reply = f"{working}\n\n**Answer**\n\n" + _card("A = 12,345\\,\\mathrm{m^2}")
     question = "Find the area to 2 significant figures."
     laid = format_card_numbers(_state(reply, question, None))  # type: ignore[arg-type]
@@ -796,6 +798,10 @@ def test_every_pass_reads_the_working_s_decimal_commas() -> None:
         # An interval, a uniform's range, a vector, an absolute value: no decimal comma.
         ("$t \\in [0,5]$ and $X \\sim U[0,1]$", False),
         ("$\\langle 3,4 \\rangle$ and $|0,5|$ and $x^{1,2}$", False),
+        # A set (review of #2872).
+        ("each bit $b_i \\in \\{0,1\\}$ and the set $\\{-1,2\\}$", False),
+        # Decimals of three places or more, after a leading zero (review of #2872).
+        ("$V = 0,250\\,\\mathrm{L}$, $n = 0,250 \\cdot 0,154 = 0,0385\\,\\mathrm{mol}$", True),
     ],
 )
 def test_the_working_s_decimal_commas_are_read_in_tex_too(working: str, comma: bool) -> None:
