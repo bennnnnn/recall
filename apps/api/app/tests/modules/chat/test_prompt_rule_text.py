@@ -211,9 +211,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a greeting answered as a friend texts back, never with an offer of help
 # (LIGHTWEIGHT_REPLY_HINT; owner's chat, 2026-12-06), and a short answer keeping the old line
 # (LIGHTWEIGHT_ANSWER_HINT; review of #2865).
+# then a problem to try in the conversation's language, which a "yes" keeps (FOLLOW_NOTES
+# "practice"; sofia#150, 2026-12-06).
 _RULES = 258
-_RULE_GRAMS = 21039
-_RULE_GRAMS_SHA = "0a49af1faecdbaee"
+_RULE_GRAMS = 21046
+_RULE_GRAMS_SHA = "69f9d9e349a7a014"
 
 
 def _rules() -> list[str]:

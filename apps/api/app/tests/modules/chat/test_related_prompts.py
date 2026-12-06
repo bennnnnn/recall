@@ -1441,10 +1441,7 @@ async def test_the_questions_are_asked_in_the_chat_s_language_last() -> None:
         "son 2 y 11?"
     )
     answer = "**Datos**\n$C_{HCl} = 0,01\\,\\mathrm{M}$\n\n**Respuesta**\n\npH = 2 y pH = 11."
-    with patch(
-        "app.modules.chat.related.related_prompts.complete_structured",
-        new_callable=AsyncMock,
-    ) as complete:
+    with patch.object(related_prompts, "complete_structured", new_callable=AsyncMock) as complete:
         complete.return_value = RelatedQuestions(questions=[])
         await generate_related_questions(Settings(), question, answer)
     call = complete.await_args
