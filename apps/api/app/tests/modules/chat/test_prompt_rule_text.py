@@ -227,9 +227,11 @@ from app.modules.chemistry.reply_policy import CHEMISTRY_FENCE_HINT
 # then a place's address, stop, phone or hours only as the user, their memory or files, or web
 # results state it (FACT_GROUNDING_HINT;
 # sofia#93, #94, 2026-12-06).
-_RULES = 264
-_RULE_GRAMS = 21398
-_RULE_GRAMS_SHA = "c465e922189193df"
+# then any greeting, in any language and on any path, met as a friend texts back, never as a
+# help desk (GREETING_RULE; sofia#90, #1, jordan#1, 2026-12-06).
+_RULES = 265
+_RULE_GRAMS = 21437
+_RULE_GRAMS_SHA = "0d5d407b0481e94a"
 
 
 def _rules() -> list[str]:
