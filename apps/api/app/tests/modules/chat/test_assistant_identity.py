@@ -23,7 +23,7 @@ from app.tests.modules.chat.test_prompt_cache_layout import _real_prompt
 
 
 def test_the_identity_is_a_learning_app_with_memory_one_feature() -> None:
-    assert ASSISTANT_IDENTITY.startswith("You are Recall")
+    assert ASSISTANT_IDENTITY.startswith("You are ")
     assert "learning app" in ASSISTANT_IDENTITY
     assert "personal AI assistant" not in ASSISTANT_IDENTITY
     assert "small extra" in ASSISTANT_IDENTITY

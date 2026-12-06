@@ -103,11 +103,13 @@ QUESTIONS: dict[str, dict[str, Any]] = {
             'it follows ("draw it" after a circuit is physics).'
         ),
         "criteria": {
-            "everyday": "anything else: advice, plans, writing, facts, other subjects such as "
-            "biology or history, small talk, even when a word sounds like a subject",
-            "maths": "maths: a problem to work out, a concept, a practice question",
-            "physics": "physics, gas laws and heat included: a problem, a concept, a practice "
-            "question",
+            "everyday": "anything else: advice, plans, writing, facts, how much of a medicine "
+            "someone should take, other subjects such as biology or history, small talk, even "
+            "when a word sounds like a subject",
+            "maths": "maths: a problem to work out, a concept, a practice question; a nursing "
+            "exercise's drug volume, pump or drip rate, even called a dilution",
+            "physics": "physics, gas laws, heat and a body's density included: a problem, a "
+            "concept, a practice question",
             "chemistry": "chemistry: a problem, a concept, a practice question, a molecule",
             "money": "the user's own money worked out with amounts: a loan, mortgage or card "
             "payment, savings or investment growth, a savings goal (a sum to have by a time)",

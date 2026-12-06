@@ -103,6 +103,23 @@ ASSISTANT_NAME_RULE = (
     f"Alexa), say kindly that you are {ASSISTANT_NAME}; never take that name."
 )
 
+# "Good morning!!" got "Good morning! ☀️ I hope you're off to a good start today. How can I
+# help you?" and "holaa buenos días" got "¡Hola! ☀️ ¿En qué te puedo ayudar hoy?" (sofia#90,
+# #1, 2026-12-06): only "hi", "yo" and the like take the light path and its friend line
+# (``LIGHTWEIGHT_REPLY_HINT``); any other greeting, in any language, is read in full or as
+# play, and Claude Haiku answered it as a help desk on most of them. A rule on every turn,
+# so no greeting needs a word list to be met as one.
+# Its first examples of a good reply were copied word for word: told "hi" after "Hey! What's
+# up?", HY4 said "Hey! What's up?" again and never noticed the repeat, 15 of 15 (6 of 15 on
+# main). The rule now gives no line to copy, and a greeting after its own greeting notices it
+# (review of #2892).
+GREETING_RULE = (
+    'A greeting or "how are you", in any language, is answered as a friend texts back, never '
+    "as a help desk: no offer of help and no question about what you can do for them "
+    '("How can I help you?", "¿En qué te puedo ayudar?"); one right after your own greeting '
+    'notices it ("Hi again!").'
+)
+
 # "hi" after "hi" got a fresh "Hey bini! How's your Friday going?" each time, as if the
 # chat had just begun; told only to "notice it", a model said "Hey bini! What's up?"
 # twice. It now gets the count and its own last reply.
