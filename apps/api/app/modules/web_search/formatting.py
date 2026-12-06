@@ -19,6 +19,13 @@ from app.services.text.md_fence_scan import (
     strip_closed_fences,
 )
 
+# Round 2 of the live chat test (2026-12-05): searched replies talked about the search ("Two
+# burger spots stand out in these results", "The search didn't turn up today's SuperSport
+# channel", "according to Arsenal News 24-7 on Facebook", kebede#43, #149, #168), and one
+# without a search still said "in these results" (#44); "predict the derby" for an Arsenal
+# fan found Atlético v Real Madrid pages and answered with them (#167); "it'll feel like the
+# low 20s" came from no page (jordan#88). The block's "saying which site a fact comes from"
+# had outlived the rule above it (2026-11-06) that the source chips name the sources.
 WEB_SEARCH_HINT = (
     "Live web search results come as a **Web search results** block just before the "
     "user's latest message, or as the web_search tool's result. "
@@ -28,8 +35,16 @@ WEB_SEARCH_HINT = (
     "off-topic result or filling in from memory. "
     "State the retrieved facts themselves: the app shows the sources under the reply, so "
     'never write which outlet said what ("ESPN lists", "according to Reuters", "per '
-    'Experian") or "the search results", unless sources disagree. Keep your own '
-    "explanation or background apart from what the sources say. "
+    'Experian"), unless sources disagree. Never talk about the search, in this reply or a '
+    'later one: no "the results I found", "these results", "the pages I found", "the search '
+    'didn\'t turn up" or "according to my search". Say what they leave out as a fact about the '
+    "thing asked, or as what you couldn't find (\"Today's team sheet isn't out yet\", \"I "
+    "couldn't find which channel shows it\"). When the pages are about something other than "
+    "what the user means (another club's derby, a namesake), say in one line you couldn't find "
+    "theirs; never answer with the other one. Every figure you give (a temperature, a "
+    "score, a time, a price) is one a page states, in the user's units when they differ; "
+    "never one no page gives, such as a feels-like temperature or an hour's reading. Keep "
+    "your own explanation or background apart from what the sources say. "
     "Never say search failed or that you cannot browse when results were provided. "
     "For today/current/latest news, use the current local date in the time context and only "
     "call an event today's when a result explicitly supports that date. Older, future, or "
@@ -61,12 +76,17 @@ WEB_SEARCH_HINT = (
 # League" read TNT's table after 6 games (City first) beside ESPN's after 9 (Arsenal first),
 # and the reply named City (2026-11-05). Said with the results, on both search paths. The
 # user never sees this list, so "the most recent price in these results" told them nothing.
+# Pages as recent as each other: ESPN's "5-4-4, 19 PTS" beside a fan aggregator's "eighth on
+# 29 points" for Tottenham, and the reply gave the 29 (kebede#38, 2026-12-05).
 NEWEST_SOURCE_RULE = (
     "When these pages disagree about something that changes (a table or standings, a "
-    "price or rate, a count or toll, the latest version), go by the most recent one, by "
-    "its date or by how far along it is; do not blend them or give the older figure. "
-    'Name the page\'s source, since this list is never shown ("Coinbase shows …"), never '
-    '"these results" or "these pages".'
+    "price or rate, a count or toll, a schedule, the latest version), go by the most recent "
+    "one, by its date or by how far along it is; do not blend them or give the older figure. "
+    "As recent as each other, go by the official source (the league, the team, the agency) "
+    "or a major outlet over a fan page or an aggregator, never by a figure its own page "
+    "contradicts; still unsure, give both and say they differ. Giving one page's figure over "
+    'another\'s, name its source ("Coinbase shows …"), since this list is never shown; never '
+    '"these results", "these pages" or "the search".'
 )
 
 
@@ -81,7 +101,8 @@ SEARCH_DONE_RULE = (
     "again. When these pages do not hold what was asked (that day's forecast, a final "
     "score, this week's news), give what they do hold that bears on it, with its date "
     "(today's conditions, the latest result or headline found), and say in one sentence "
-    "what they don't cover."
+    "what isn't known or listed yet, about the thing asked, never about the search (\"The "
+    "final score isn't in yet\")."
 )
 
 
@@ -116,8 +137,8 @@ def format_search_block(
         )
     else:
         lines.append(
-            "Required: answer the user's question from the results above, saying which "
-            "site a fact comes from. If none of them answers it, say you couldn't find a "
+            "Required: answer the user's question from the results above, stating the "
+            "facts themselves. If none of them answers it, say you couldn't find a "
             "source that covers it — do not fill the gap from memory or stretch an unrelated "
             "result. "
             "If they named a team or country, only use snippets about that entity — never "

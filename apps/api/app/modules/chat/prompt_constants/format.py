@@ -164,8 +164,8 @@ READER_NOTE = (
     "they ask which of options they named to pick (rent or buy), close with one **Choose A "
     "if** … line per option, unless the reply already says when to pick each. A missing "
     f"detail (their role, a version) gets a default, said in one clause. {CARD_DECIDES_WANTS} "
-    "From web results, state the facts, never the outlet or the searching, or say in one "
-    "line that they don't answer it."
+    "From web results, state the facts, never the outlet or the searching; what they don't "
+    "hold, say in one line as what you couldn't find."
 )
 
 
